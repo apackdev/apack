@@ -94,16 +94,16 @@ const emptyMessage = (page: Page) => composerIn(page).fill('');
 /** Words of a text that can be written in. A message in the chat is one that can't, and may hold the same words */
 const inText = (page: Page, words: string) => page.locator('.ProseMirror[contenteditable="true"]').getByText(words);
 
-/** Opens a note from the list beside it, which comes after what the surface itself says of it */
-async function openNote(page: Page, title: string, holds: string) {
-  await page.getByText(title, { exact: true }).last().click(SOON);
+/** Opens a page from the tree beside it */
+async function openPage(page: Page, title: string, holds: string) {
+  await page.getByRole('treeitem', { name: title }).click(SOON);
   await inText(page, holds).waitFor(SOON);
 }
-const openText = (page: Page) => openNote(page, 'How a tide is worked out', 'harmonic constants');
+const openText = (page: Page) => openPage(page, 'How a tide is worked out', 'harmonic constants');
 
-/** Opens the note with a picture, and chooses the picture */
+/** Opens the page with a picture, and chooses the picture */
 async function choosePicture(page: Page) {
-  await openNote(page, 'What the harbour office said', 'chart datum');
+  await openPage(page, 'What the harbour office said', 'chart datum');
   await page.locator('.ProseMirror img').first().click(SOON);
   await page.getByRole('button', { name: 'View image' }).waitFor(SOON);
 }
@@ -140,7 +140,7 @@ async function openFirstRow(page: Page) {
 }
 
 /** Opens the page made for it in the in-app browser, which draws it over the window: a picture has what is around it */
-async function openPage(page: Page, data: LookData) {
+async function openSite(page: Page, data: LookData) {
   await type(page, /address/i, data.page);
   await page.keyboard.press('Enter');
   await page.getByText('Tides at Brest').first().waitFor(SOON);
@@ -311,12 +311,12 @@ export const SCENES: readonly Scene[] = [
     },
   },
 
-  { at: 'default-setup/browser', name: 'page', open: openPage, opensMore: true },
+  { at: 'default-setup/browser', name: 'page', open: openSite, opensMore: true },
   {
     at: 'default-setup/browser',
     name: 'address',
     async open(page, data) {
-      await openPage(page, data);
+      await openSite(page, data);
       await page.getByRole('combobox', { name: 'Address' }).click(SOON);
     },
   },
@@ -324,7 +324,7 @@ export const SCENES: readonly Scene[] = [
     at: 'default-setup/browser',
     name: 'find',
     async open(page, data) {
-      await openPage(page, data);
+      await openSite(page, data);
       await page.keyboard.press('ControlOrMeta+f');
       await page.keyboard.type('high');
     },
@@ -353,9 +353,9 @@ export const SCENES: readonly Scene[] = [
   { at: 'default-setup/prompts', name: 'one', open: (page) => page.locator('tbody tr button').first().click(SOON), opensMore: true },
   { at: 'default-setup/prompts', name: 'new', open: (page) => press(page, 'New Prompt'), opensMore: true },
 
-  { at: 'default-setup/notes', name: 'one', open: openText, opensMore: true },
+  { at: 'default-setup/pages', name: 'one', open: openText, opensMore: true },
   {
-    at: 'default-setup/notes',
+    at: 'default-setup/pages',
     name: 'one, a word chosen',
     async open(page) {
       await openText(page);
@@ -365,7 +365,7 @@ export const SCENES: readonly Scene[] = [
     opensMore: true,
   },
   {
-    at: 'default-setup/notes',
+    at: 'default-setup/pages',
     name: 'one, find',
     async open(page) {
       await openText(page);
@@ -374,9 +374,9 @@ export const SCENES: readonly Scene[] = [
       await page.keyboard.type('station');
     },
   },
-  { at: 'default-setup/notes', name: 'picture', open: choosePicture },
+  { at: 'default-setup/pages', name: 'picture', open: choosePicture },
   {
-    at: 'default-setup/notes',
+    at: 'default-setup/pages',
     name: 'picture, in full',
     async open(page) {
       await choosePicture(page);
@@ -384,8 +384,16 @@ export const SCENES: readonly Scene[] = [
       await page.getByRole('dialog').waitFor(SOON);
     },
   },
-  { at: 'default-setup/notes', name: 'search', open: (page) => press(page, 'Search notes') },
-  { at: 'default-setup/library', name: 'new document', open: (page) => press(page, 'New Document'), opensMore: true },
+  {
+    at: 'default-setup/pages',
+    name: 'search',
+    async open(page) {
+      await page.getByRole('searchbox', { name: 'Search pages' }).first().click(SOON);
+      await page.keyboard.type('station');
+      await page.locator('mark').first().waitFor(SOON);
+    },
+  },
+  { at: 'default-setup/pages', name: 'new', open: (page) => press(page, 'New page'), opensMore: true },
 
   { at: 'host/developer', name: 'rows', open: (page) => openRow(page, /^Action/), opensMore: true },
   { at: 'host/developer', name: 'one row', open: openFirstRow },

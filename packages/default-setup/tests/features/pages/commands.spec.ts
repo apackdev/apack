@@ -1,6 +1,7 @@
 // What a person does to pages, asked as a window asks it, and what the pages are then.
 import { describe, expect, it } from 'vitest';
-import { create, query, settingsOf, write } from '#features/pages/doors.ts';
+import { create, query, write } from '#generated/ears.ts';
+import { settingsOf } from '#generated/settings.ts';
 import type { PageId } from '#features/pages/entities.ts';
 import type { PagePlace } from '#features/pages/tree.ts';
 import { views } from '#features/pages/views.ts';

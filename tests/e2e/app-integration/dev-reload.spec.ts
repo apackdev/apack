@@ -1,7 +1,7 @@
 // `apack pack dev` and the built-in pack's watcher rebuild a pack and then ask the app to reload it. The reload has to
-// leave the pack as a boot would: its runtime pointed at the compiled content, and content a rebuild changed
-// imported. This asks the running app the same, and the library's tree is what shows it: the document it renames is
-// one of default-setup's command documents, compiled under its `commands` key.
+// leave the pack as a boot would: its runtime pointed at what was built, and what a rebuild changed in it taken in. This asks
+// the running app the same, and Pages is what shows it: the page that the pack ships gets another title, and a picture, which
+// the API copies into the app's media folder and the window loads through main's `media://`.
 //
 // The rebuild is modelled on the app's installed copy of the pack, in this worker's own data dir, never on the
 // checkout's `packages/default-setup/dist`: that tree is the shipped source other chain steps install and build
@@ -13,44 +13,31 @@ import * as path from 'node:path';
 import { resolveAppEnvironment } from '@apackdev/sdk/env';
 import { test, expect } from '@apackdev/testing';
 import { PACK_LAYOUT, readPackBuild, sealPackBuild } from '@apackdev/host/packs';
-import { libraryDocuments } from './library-documents.ts';
+import { PAGES, rowOf } from '../pages-window.ts';
 
 const PACK_ID = 'default-setup';
-const WRITTEN_DOCUMENT = 'Codex commands';
-const REBUILT_DOCUMENT = 'Codex commands after a rebuild';
-
-interface LibraryRecord {
-  entity?: string;
-  name?: string;
-  children?: LibraryRecord[];
-}
-
-/** Renames a compiled record, as recompiling the pack's content sources after an edit would */
-function renameWrittenDocument(records: LibraryRecord[], from: string, to: string): boolean {
-  for (const record of records) {
-    if (record.entity === 'Document' && record.name === from) {
-      record.name = to;
-      return true;
-    }
-    if (record.children && renameWrittenDocument(record.children, from, to)) return true;
-  }
-  return false;
-}
+const SHIPPED = 'Welcome to apack';
+const REBUILT = 'Welcome after a rebuild';
+// A 1×1 PNG
+const PICTURE = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64');
 
 /**
  * The test edits the worker's installed build, which later spec files on this worker's app share, so the restore
  * can't live in the test body: a Playwright timeout rejects the test without unwinding it, and a `finally` left
- * unrun would leave the renamed document in that build. A hook runs either way.
+ * unrun would leave the renamed page in that build. A hook runs either way.
  *
  * **Restoring the files is half of it: the app has to be reloaded onto them.** The window loads a pack's frontend
  * from `pack://<id>/builds/<revision>/`, and the protocol serves a file only while the installed build still has
  * that revision. Put back without a reload, the window keeps the edited build's revision, and every chunk it has not
  * loaded yet is refused: the next spec on this worker to open the code surface found its canvas missing.
  */
-const originalFiles = new Map<string, Buffer>();
+const originalFiles = new Map<string, Buffer | undefined>();
 let reloadedFrom: { revision: string } | undefined;
 test.afterEach(async ({ app, appPage }) => {
-  for (const [file, bytes] of originalFiles) fs.writeFileSync(file, bytes);
+  for (const [file, bytes] of originalFiles) {
+    if (bytes) fs.writeFileSync(file, bytes);
+    else fs.rmSync(file, { force: true });
+  }
   originalFiles.clear();
   if (!reloadedFrom) return;
   const { revision } = reloadedFrom;
@@ -66,34 +53,37 @@ test.afterEach(async ({ app, appPage }) => {
     .toBe(true);
 });
 
-test('a rebuilt built-in pack reloads with the content the rebuild changed', async ({ app, appPage, electronApp }) => {
-  await app.waitForSurface('default-setup/library');
-  await app.navigate('default-setup/library');
-  await expect.poll(() => libraryDocuments(appPage)).toContain(WRITTEN_DOCUMENT);
+test('a rebuilt built-in pack reloads with the pages the rebuild changed', async ({ app, appPage, electronApp }) => {
+  await app.waitForSurface(PAGES);
+  await app.navigate(PAGES);
+  await expect(rowOf(appPage, SHIPPED)).toBeVisible();
 
   // The data dir the fixture made for this worker alone, which main hands the API
   const userDataDir = await electronApp.evaluate(() => process.env.APACK_USER_DATA_DIR);
   expect(userDataDir, 'the app knows its data dir').toBeTruthy();
   const installed = path.join(resolveAppEnvironment({ env: 'test', userDataDir }).packsDir, PACK_ID);
-  const contentFile = path.join(installed, 'runtime/content/commands.content.json');
+  const page = path.join(installed, PACK_LAYOUT.documentsDir, 'welcome.md');
+  const picture = path.join(installed, PACK_LAYOUT.documentsDir, 'media/dot.png');
+  const [integrity, manifest] = [PACK_LAYOUT.integrity, PACK_LAYOUT.manifest].map((file) => path.join(installed, file));
 
   const build = readPackBuild(installed);
-  for (const file of [contentFile, path.join(installed, PACK_LAYOUT.integrity), path.join(installed, PACK_LAYOUT.manifest)]) {
-    originalFiles.set(file, fs.readFileSync(file));
+  for (const file of [page, picture, integrity, manifest]) {
+    originalFiles.set(file, fs.existsSync(file) ? fs.readFileSync(file) : undefined);
   }
-  const content = JSON.parse(originalFiles.get(contentFile)!.toString()) as { records: LibraryRecord[] };
-  expect(renameWrittenDocument(content.records, WRITTEN_DOCUMENT, REBUILT_DOCUMENT), `${contentFile} holds "${WRITTEN_DOCUMENT}"`).toBe(
-    true,
-  );
-  fs.writeFileSync(contentFile, JSON.stringify(content, null, 2));
+  const written = originalFiles.get(page)!.toString();
+  expect(written).toContain(`title: ${SHIPPED}\n`);
+  fs.writeFileSync(page, `${written.replace(`title: ${SHIPPED}\n`, `title: ${REBUILT}\n`)}\n\n![A dot](media/dot.png)\n`);
+  fs.mkdirSync(path.dirname(picture), { recursive: true });
+  fs.writeFileSync(picture, PICTURE);
   // Model completed output: a real build seals its changed content before reload can admit it.
   // Preserve the authored declaration and its key order; the parsed snapshot is normalized.
-  const manifest = JSON.parse(originalFiles.get(path.join(installed, PACK_LAYOUT.manifest))!.toString());
-  sealPackBuild(installed, manifest, build.integrity.sdkVersion);
+  sealPackBuild(installed, JSON.parse(originalFiles.get(manifest)!.toString()), build.integrity.sdkVersion);
 
   reloadedFrom = { revision: build.revision };
   await app.reloadPack(PACK_ID);
 
-  // The reload re-applies the content, and the library's views carry the change to the tree
-  await expect.poll(() => libraryDocuments(appPage)).toContain(REBUILT_DOCUMENT);
+  await rowOf(appPage, REBUILT).click();
+  await expect(rowOf(appPage, SHIPPED)).toHaveCount(0);
+  const shown = appPage.getByTestId('page-canvas').getByRole('img', { name: 'A dot' });
+  await expect.poll(() => shown.evaluate((picture: HTMLImageElement) => picture.naturalWidth)).toBe(1);
 });

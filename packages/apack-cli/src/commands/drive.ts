@@ -82,7 +82,7 @@ const CONFIG = (): string => renderTemplate('drive/playwright.config.ts');
 function driveReadme(scope: DriveScope): string {
   const command = driveCommands(scope);
   // The app on its own has no pack for a bare name to be short for
-  const surface = scope === 'app' ? 'default-setup/notes' : 'notes';
+  const surface = scope === 'app' ? 'default-setup/pages' : 'notes';
   return `# drive/
 
 Scripts that drive the app. **Not tests.** Nothing here is collected by \`apack pack test\` or gates anything.
@@ -92,17 +92,17 @@ just built, click through it, read the state back, screenshot it, and see whethe
 can use it the same way — the app's windows are shown so you can watch.
 
 \`\`\`ts
-// drive/notes.ts
+// drive/look.ts
 import { drive } from '@apackdev/testing';
 
-drive('open notes and look at it', async ({ app, appPage }) => {
+drive('open it and look at it', async ({ app, appPage }) => {
   await app.navigate('${surface}');
-  await app.screenshot('notes');
+  await app.screenshot('look');
   // appPage is a Playwright Page: click, type, evaluate — whatever you need
 });
 \`\`\`
 
-Run everything with \`${command.drive}\`, or one script with \`${command.drive} drive/notes.ts\`.
+Run everything with \`${command.drive}\`, or one script with \`${command.drive} drive/look.ts\`.
 
 For one question, no script is needed — \`${command.drive} --eval 'return document.title'\` asks the app
 \`${command.open}\` is holding and prints one JSON object (\`value\`, \`state\`, \`startedBy\`,

@@ -1,6 +1,6 @@
 # `@apackdev/pack-build`
 
-Node-only pack compiler kernel: entry/facade TypeScript codegen (`generatePackFiles`), content compilers (`compilePack`, markdown/documents/flows/items), help compilation (`compileHelp`), settings type generation (`generateSettingsTypes`), and source validation (`validateManifest`, `validatePackSources`).
+Node-only pack compiler kernel: entry/facade TypeScript codegen (`generatePackFiles`), content compilers (`compilePack`, markdown/flows/items), help compilation (`compileHelp`), settings type generation (`generateSettingsTypes`), and source validation (`validateManifest`, `validatePackSources`).
 
 ## Code generation
 

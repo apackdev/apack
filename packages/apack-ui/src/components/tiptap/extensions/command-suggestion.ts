@@ -35,6 +35,17 @@ export const commandSuggestionKey = new PluginKey<CommandSuggestionState>('comma
 export const closeCommands = ({ tr }: EditorState): Transaction =>
   tr.setMeta(commandSuggestionKey, { ...NONE, closedAt: COMMAND_TRIGGER_POS });
 
+/** The command a message begins with, and what is written after its name, in Markdown, which would write a name with escapes */
+export function commandIn({ state, storage }: Editor): { command: SlashCommand; text: string } | undefined {
+  const typed = commandSuggestionKey.getState(state);
+  if (!typed?.active || !typed.selectedCommand) return undefined;
+  const { selectedCommand: command } = typed;
+  const after = state.doc.cut(COMMAND_TRIGGER_POS + `/${command.name}`.length);
+  // An empty line is written as a space, and those at the end are the editor's own
+  const text = storage.markdown.serializer.serialize(after).replace(/(?:(?:^|\n+)&nbsp;)+$/, '');
+  return { command, text: text.trim() };
+}
+
 /** The text of a node, with a letter for each thing in it that is no text, so a place in the one is a place in the other */
 const textOf = (node: Node) => node.textBetween(0, node.content.size, undefined, '\uFFFC');
 

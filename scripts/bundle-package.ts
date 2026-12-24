@@ -8,12 +8,10 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { builtinModules, createRequire } from 'node:module';
-import { execFileSync } from 'node:child_process';
 import { packageName } from '@apackdev/host/build/specifiers';
-import { recordBundleReads, runPackageBuild } from '@apackdev/host/build/packages-built';
 import { replaceDir } from '@apackdev/host/replace-dir';
 import { SHARED_INSTANCE_PACKAGES } from '@apackdev/host/build/shared-deps';
-import { BareImports, reachableDeclarations, rewriteDeclarationExtensions } from './lib/published-imports.ts';
+import { BareImports, emitDeclarations, reachableDeclarations, rewriteDeclarationExtensions } from './lib/published-imports.ts';
 import { repositoryOf } from './lib/external-packages.mjs';
 import { build, type BuildOptions, type Metafile, type Plugin } from 'esbuild';
 
@@ -244,20 +242,6 @@ async function main(): Promise<void> {
     metafiles.push((await build({ ...sharedOptions, ...options })).metafile);
   }
 
-  // What the bundle read: an observation and never a key, see `bundleReadsFile`.
-  //
-  // **Repo-relative, which the metafile's paths are not**: esbuild reports them relative to its working
-  // directory, so an inlined workspace package arrives as `../apack-sdk/src/x.ts`. A dependency under a real
-  // `node_modules` is left out: those are covered by `package-lock.json`, which every unit declares. So is a read
-  // outside the checkout, which is EARS' `dist` where `npm run deps:local` links a checkout of elmdb.
-  const repoRelative = (input: string): string => path.relative(repoRoot, path.resolve(pkgDir, input));
-  recordBundleReads(
-    pkg.name,
-    [...new Set(metafiles.flatMap(({ inputs }) => Object.keys(inputs)))]
-      .map(repoRelative)
-      .filter((file) => !file.startsWith('..') && !file.includes('node_modules/')),
-  );
-
   const imported = new Set<string>();
   for (const output of metafiles.flatMap(({ outputs }) => Object.values(outputs))) {
     for (const imp of output.imports) {
@@ -305,14 +289,12 @@ async function main(): Promise<void> {
 
   const declared = config.bundles.filter(({ declarations }) => declarations);
   if (declared.length > 0) {
-    const tsc = createRequire(import.meta.url).resolve('typescript/bin/tsc');
     const entryFiles = declared.flatMap(({ entries, sharedExternalEntries = {} }) =>
       Object.values({ ...entryPoints(entries), ...entryPoints(sharedExternalEntries) }),
     );
-    execFileSync(
-      process.execPath,
+    emitDeclarations(
+      declared.map(({ into = '' }) => path.join(pkgDir, 'src', into)),
       [
-        tsc,
         ...entryFiles,
         '--declaration',
         '--emitDeclarationOnly',
@@ -338,7 +320,6 @@ async function main(): Promise<void> {
         '--types',
         'node',
       ],
-      { stdio: 'inherit' },
     );
   }
 
@@ -377,5 +358,4 @@ async function main(): Promise<void> {
   console.log(`Built ${pkg.name}@${pkg.version} into ${path.relative(process.cwd(), outDir)}`);
 }
 
-// The build's own success stamp: written only if main() returns, and cleared before it touches dist/package
-await runPackageBuild(pkg.name, main);
+await main();

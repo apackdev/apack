@@ -4,7 +4,6 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { compilePack, describeImportedPack, type PackConfig } from '@apackdev/pack-build';
-import { createDocumentsApplier } from '@apackdev/sdk/content';
 import {
   applyRecord,
   importCompiledContent,
@@ -17,7 +16,7 @@ import {
 import type { IdOf } from '@apackdev/sdk/define';
 import { findRelations, untypedQuery as query } from '@apackdev/sdk/ears';
 import { entityIds } from '@apackdev/sdk/testing';
-import { resetTestData, testMediaPath } from '@apackdev/testing/harness';
+import { resetTestData } from '@apackdev/testing/harness';
 import pack from '../../pack.ts';
 
 export const PACK_DIR = path.resolve(import.meta.dirname, '../..');
@@ -37,44 +36,12 @@ export const applyAfter = (previous?: ApplyRecord): ApplyRecord => {
   return applyRecord(items);
 };
 
-/**
- * The content keys the parity gate covers.
- *
- * Two sides declare different ones and that is not a defect: the `v1`/`v2` fixtures exercise the SDK's
- * `documents` key, which any pack may declare, while default-setup's own documents are its commands. A key
- * neither side has is skipped rather than compiled from nothing.
- */
-export const PARITY_KEYS = ['actions', 'prompts', 'documents', 'notes', 'commands'] as const;
-
-/**
- * default-setup ships no documents, so it registers no `documents` applier for the fixtures' documents to be
- * applied with. The harness runs the SDK's own beside the pack's, which is the one a pack that declares the
- * key is given.
- */
-const documentsApplier = createDocumentsApplier();
-
-function importParityContent(options: Parameters<typeof importCompiledContent>[0]): Record<string, ApplyResult> {
-  const result = importCompiledContent(options);
-  const include = options.include?.documents;
-  result.documents =
-    include instanceof Set && include.size === 0
-      ? { created: 0, updated: 0, skipped: 0 }
-      : documentsApplier.apply({ compiledDir: options.compiledDir, include, mode: options.mode, applied: options.applied, log: () => {} });
-  return result;
-}
-const SNAPSHOT_TYPES = ['Action', 'Prompt', 'Document', 'Collection', 'Note'];
+/** The content keys the parity gate covers */
+export const PARITY_KEYS = ['actions', 'prompts'] as const;
+const SNAPSHOT_TYPES = ['Action', 'Prompt'];
 
 /** How the pack's own content is compiled */
 const own = describeImportedPack(PACK_DIR, pack).content;
-
-/** The pack's format for its notes */
-export const NOTES_FORMAT = formatOf('notes');
-
-function formatOf(key: string) {
-  const source = own.sources[key];
-  if (source?.kind !== 'format') throw new Error(`The pack has no format of its own for ${key}`);
-  return source.format;
-}
 
 /** The sources a scenario content: a fixture version of every parity key, or the pack's own sources */
 export type SourceSet = 'v1' | 'v2' | 'default-setup';
@@ -90,16 +57,15 @@ export async function compileContent(from: SourceSet): Promise<string> {
     }
     const folder = path.join(FIXTURES, from, key);
     if (!fs.existsSync(folder)) continue;
-    const at = path.relative(PACK_DIR, folder);
-    // A key the pack doesn't declare is one of the SDK's, which takes a path alone
-    sources[key] = declared && 'path' in declared ? { ...declared, path: at } : { kind: 'specialty', path: at };
+    if (!declared || !('path' in declared)) throw new Error(`The pack has no folder of ${key} for a fixture's to stand in for`);
+    sources[key] = { ...declared, path: path.relative(PACK_DIR, folder) };
   }
   const outputDir = fs.mkdtempSync(path.join(os.tmpdir(), 'content-parity-'));
   await compilePack({ packDir: PACK_DIR, outputDir, packConfig: { name: own.name, sources } });
   return outputDir;
 }
 
-/** Empties the in-memory database and the media store */
+/** Empties the in-memory database */
 export function resetDatabase(): void {
   resetTestData();
 }
@@ -113,34 +79,18 @@ export function apply(
   compiledDir: string,
   options: { mode?: ImportMode; include?: Record<string, ContentSelection> } = {},
 ): Record<string, ApplyResult> {
-  const result = importParityContent({ compiledDir, mode: options.mode, include: options.include });
+  const result = importCompiledContent({ compiledDir, mode: options.mode, include: options.include });
   return Object.fromEntries(PARITY_KEYS.map((key) => [key, result[key]]));
-}
-
-/**
- * An **apply**, carrying the record forward from the run before, which is how the app's boot runs it. A spec
- * about what the user's edit survives needs this rather than `content`: the merge reads what the last apply
- * wrote, and an apply whose record has never seen an item adopts it.
- */
-export function applyContent(
-  compiledDir: string,
-  previous: ApplyRecord | undefined,
-  options: { mode?: ImportMode; include?: Record<string, ContentSelection> } = {},
-): { counts: Record<string, ApplyResult>; record: ApplyRecord } {
-  const record = applyAfter(previous);
-  const result = importParityContent({ compiledDir, mode: options.mode, include: options.include, applied: record });
-  return { counts: Object.fromEntries(PARITY_KEYS.map((key) => [key, result[key]])), record };
 }
 
 export interface Snapshot {
   rows: Record<string, Record<string, unknown>>;
   /** `source --kind--> target`, in creation order */
   relations: string[];
-  media: string[];
 }
 
 const typeOf = (id: string) => id.slice(0, id.indexOf('-'));
-// Which item an entity came from, which carries ids a normalized snapshot must not hold; edited-rows.spec.ts covers it
+// Which item an entity came from, which carries ids a normalized snapshot must not hold; edited-flows.spec.ts covers it
 const DROPPED_FIELDS = new Set(['id', 'createdAt', 'updatedAt', 'contentKey']);
 
 export function snapshot(): Snapshot {
@@ -157,21 +107,11 @@ export function snapshot(): Snapshot {
     if (row) rows.set(id, row);
   }
 
-  // Stable aliases: type plus identity (a note's is its parent chain)
-  // Nesting relations only: a note's REFERENCES link to another note doesn't make it that note's parent
-  const parentOf = new Map(
-    relations.filter((r) => r.kind !== 'references' && rows.has(r.target) && rows.has(r.source)).map((r) => [r.target, r.source]),
-  );
-  const identity = (id: string): string => {
-    const row = rows.get(id)!;
-    const own = String(row.name ?? row.title ?? row.label);
-    const parent = parentOf.get(id);
-    return parent && typeOf(id) === 'Note' ? `${identity(parent)}/${own}` : own;
-  };
+  // Stable aliases: a type and the name of what is of it
   const alias = new Map<string, string>();
-  for (const id of rows.keys()) {
-    let name = `${typeOf(id)}:${identity(id)}`;
-    for (let n = 2; [...alias.values()].includes(name); n++) name = `${typeOf(id)}:${identity(id)}#${n}`;
+  for (const [id, { label }] of rows) {
+    let name = `${typeOf(id)}:${label}`;
+    for (let n = 2; [...alias.values()].includes(name); n++) name = `${typeOf(id)}:${label}#${n}`;
     alias.set(id, name);
   }
   const replaceIds = (text: string) => text.replace(/\b[A-Z][A-Za-z]+-[A-Za-z0-9]{6,}\b/g, (id) => alias.get(id) ?? id);
@@ -186,26 +126,14 @@ export function snapshot(): Snapshot {
     normalized[alias.get(id)!] = JSON.parse(replaceIds(JSON.stringify(fields)));
   }
 
-  const media: string[] = [];
-  const mediaRoot = testMediaPath();
-  if (fs.existsSync(mediaRoot)) {
-    for (const dir of fs.readdirSync(mediaRoot)) {
-      for (const file of fs.readdirSync(path.join(mediaRoot, dir))) {
-        // A deleted row's media folder stays behind; its id is gone, so name it by type
-        media.push(`${alias.get(dir) ?? `${typeOf(dir)}:(deleted)`}/${file}=${fs.readFileSync(path.join(mediaRoot, dir, file), 'utf-8')}`);
-      }
-    }
-  }
-
   return {
     rows: Object.fromEntries(Object.entries(normalized).sort(([a], [b]) => a.localeCompare(b))),
-    // Sorted, as rows and media are: a golden is read by diffing it, so nothing in it may depend on
+    // Sorted, as rows are: a golden is read by diffing it, so nothing in it may depend on
     // the order a run happened to produce. Insert a content key in the middle of `PARITY_KEYS` and an
     // unsorted field moves every line, which is a diff nobody can confirm is the change they meant.
     relations: relations
       .filter((r) => rows.has(r.source) || rows.has(r.target))
       .map((r) => `${alias.get(r.source) ?? r.source} --${r.kind}--> ${alias.get(r.target) ?? r.target}`)
       .sort(),
-    media: media.sort(),
   };
 }

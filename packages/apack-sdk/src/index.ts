@@ -16,16 +16,6 @@ export {
   type ActionParameter,
   type PromptEntity,
   type TemplateInput,
-  type DocumentEntity,
-  type CollectionEntity,
-  type DocumentShortCode,
-  type ContentSection,
-  type ContentType,
-  type FieldContent,
-  type ListContent,
-  type MarkdownContent,
-  type TextContent,
-  type CodeContent,
 } from './types/index.ts';
 
 // Designations

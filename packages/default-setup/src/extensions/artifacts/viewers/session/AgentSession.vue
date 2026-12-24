@@ -2,7 +2,7 @@
   <div class="flex min-w-0 flex-col gap-8">
     <p v-if="session?.error" class="whitespace-pre-wrap break-words text-sm text-danger">Its last turn failed: {{ session.error }}</p>
     <SessionGoal :thread-id="threadId" :agent="agent.id" :goal="session?.goal" />
-    <SessionSettings :thread-id="threadId" :agent="agent" :settings="session?.settings" :fixed="session?.fixed" />
+    <SessionSettings :thread-id="threadId" :agent="agent" :settings="session?.settings" :plan="session?.plan" :fixed="session?.fixed" />
     <section v-if="session?.window" :aria-labelledby="id">
       <h4 :id="id" class="text-sm font-semibold text-fg">How full the conversation is</h4>
       <ContextWindow class="mt-2 min-w-full" :window="session.window" :model="session.model" />

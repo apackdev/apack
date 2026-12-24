@@ -219,7 +219,7 @@ const offering = (at: readonly string[], name: string) => at.filter((position) =
 
 describe('an editor offers', () => {
   it("the entities a pack may name: its own and the SDK's", () => {
-    expect(without(NAMES, ['Memo', 'Note', 'Flow', 'Document'])).toEqual([]);
+    expect(without(NAMES, ['Memo', 'Note', 'Flow', 'Prompt'])).toEqual([]);
     expect(offering(NAMES, 'Relation'), 'a relation is no entity').toEqual([]);
   });
 

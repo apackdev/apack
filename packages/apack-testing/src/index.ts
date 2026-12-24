@@ -1,17 +1,19 @@
 import { waitForApplicationWindow } from './application-window.ts';
+// oxlint-disable-next-line apack/reserved -- this is the fixture
 import { test as base, _electron, type ElectronApplication, type Page } from '@playwright/test';
 export { expect } from '@playwright/test';
 import * as path from 'path';
 import * as fs from 'fs';
 import * as os from 'os';
-import { execFile, execFileSync, type SpawnSyncReturns } from 'child_process';
+import { execFileSync, type SpawnSyncReturns } from 'child_process';
 import { createRequire } from 'module';
 import { _appDirOf, resolveAppEnvironment } from '@apackdev/sdk/env';
 import type { AskName, UntypedAskOutcome } from '@apackdev/sdk/events';
 import type { SettingsPageTarget } from '@apackdev/sdk/fe';
 import { resolveName } from '@apackdev/sdk/ids';
-import { answerWhileWorking, processWork } from '@apackdev/sdk/progress';
+import { answerWhileWorking, execFileWhileWorking, processWork } from '@apackdev/sdk/progress';
 import { settingsTargetPath } from '@apackdev/sdk/types';
+import { packagesBuiltOrRefuse } from '@apackdev/host/build/packages-built';
 import type { ShellRuntime } from '@apackdev/host/fe';
 import { installPackFromLocal, PACK_LOAD_MESSAGES, packManifestFile } from '@apackdev/host/packs';
 import { readApiRuntimeFile } from '@apackdev/host/transport/tool-socket';
@@ -19,7 +21,6 @@ import type { PackManifest } from '@apackdev/pack-format';
 import { resolveTestHost, type AppLaunch, type TestHostOptions } from './test-host.ts';
 import { appVersion } from './app-version.ts';
 import { appLaunchEnv, pinsViewport } from './launch-env.ts';
-import { assertCheckoutPackagesFresh } from './checkout-freshness.ts';
 import { assertPrebuiltPackCurrent } from './prebuilt-pack.ts';
 import {
   WILL_QUIT_MARKER,
@@ -453,9 +454,8 @@ function electronLaunch(host: AppLaunch): { executablePath: string; args: string
  * relaunches on the same data dir, or one in another environment. Started and closed as the fixture starts and closes
  * its own, its output captured and its quit watched, so a spec that owns an app writes none of that lifecycle itself.
  *
- * **The one way a spec here starts Electron**: `check:specifiers` refuses `_electron.launch` anywhere else. Each spec
- * that once started its own copied the launch and closed it with Playwright's `close()`, which waits on Chromium
- * writing its profile, and each failed under load one at a time after the fixture's close had been fixed.
+ * **The one way a spec here starts Electron**: the lint rule `apack/reserved` refuses Playwright's `_electron` anywhere else,
+ * whose `close()` waits on Chromium writing its profile, which a busy machine makes long.
  */
 export async function launchApp({ userDataDir, environment = 'test', args = [], logFile }: LaunchAppOptions): Promise<LaunchedApp> {
   const launch = electronLaunch(resolveTestHost({}));
@@ -592,13 +592,14 @@ export async function closeApp(app: ElectronApplication, { userDataDir, keepProf
  * log. A hang there is rare and idle, so the stack at the moment it is found is the one piece of evidence, and the kill
  * that follows destroys it. Undefined off macOS, where there is no `sample`, and when the sample fails.
  */
-function sampleStuckApp(pid: number, log: string | undefined): Promise<string | undefined> {
-  if (process.platform !== 'darwin') return Promise.resolve(undefined);
+async function sampleStuckApp(pid: number, log: string | undefined): Promise<string | undefined> {
+  if (process.platform !== 'darwin') return undefined;
   const output = `${log ?? path.join(os.tmpdir(), `apack-e2e-${pid}`)}.close.sample.txt`;
-  return new Promise((resolve) => {
-    // `sample` runs the 2s it is asked for; the clock bounds only a `sample` that hangs itself
-    execFile('/usr/bin/sample', [String(pid), '2', '-file', output], { timeout: 10_000 }, (error) => resolve(error ? undefined : output));
-  });
+  const sampled = execFileWhileWorking('/usr/bin/sample', [String(pid), '2', '-file', output]);
+  return sampled.then(
+    () => output,
+    () => undefined,
+  );
 }
 
 /**
@@ -681,6 +682,7 @@ type ShellCondition = { kind: 'surface'; ref: string } | { kind: 'state'; path: 
  * global and nothing else. Give the renderer a readiness event and that half goes too.
  */
 async function awaitShell(page: Page, condition: ShellCondition, timeout: number): Promise<void> {
+  // oxlint-disable-next-line apack/clock -- Playwright gives a wait nothing else
   await page.waitForFunction(() => (window as AppWindow).applicationState !== undefined, null, { timeout });
   await page.evaluate(
     ([what, ms]) =>
@@ -751,6 +753,7 @@ export function waitForAppReady(page: Page, { state = APP_READY_STATE, timeout =
       return value === want || value.startsWith(`${want}.`);
     },
     { path: state, dismiss: state === 'running.connected' },
+    // oxlint-disable-next-line apack/clock -- Playwright gives a wait nothing else
     { timeout },
   );
 }
@@ -816,19 +819,14 @@ export function createAppDriver(page: Page, screenshotDir: string, appPid?: numb
       await page.evaluate((id) => {
         (window as AppWindow).applicationState!.send({ type: 'SELECT_SURFACE', surface: id });
       }, id0);
-      await page.waitForFunction(
-        (id) => {
-          const snap = (window as AppWindow).applicationState?.read();
-          if (snap?.data?.activeSurfaceId !== id) return false;
-          // The state switching is not the canvas being on screen: Vue renders on the next flush, and a
-          // test that clicks or screenshots straight after a navigate needs that flush to have happened.
-          // data-active-surface (WebApp.vue) is written in the flush that swaps the canvas.
-          return document.querySelector(`[data-active-surface="${id}"]`) !== null;
-          // The suite's assertion backstop (`definePackE2EConfig`'s `expect`): a busy machine swaps a canvas late, not never
-        },
-        id0,
-        { timeout: 30_000 },
-      );
+      await page.waitForFunction((id) => {
+        const snap = (window as AppWindow).applicationState?.read();
+        if (snap?.data?.activeSurfaceId !== id) return false;
+        // The state switching is not the canvas being on screen: Vue renders on the next flush, and a
+        // test that clicks or screenshots straight after a navigate needs that flush to have happened.
+        // data-active-surface (WebApp.vue) is written in the flush that swaps the canvas.
+        return document.querySelector(`[data-active-surface="${id}"]`) !== null;
+      }, id0);
     },
 
     openSettings: async (settingsPage) => {
@@ -838,7 +836,7 @@ export function createAppDriver(page: Page, screenshotDir: string, appPid?: numb
         (opened) => (window as AppWindow).applicationState!.sendToSurface('host/settings', { type: 'PAGE.OPEN', page: opened }),
         name,
       );
-      await page.locator(`[data-settings-page="${name}"]`).waitFor({ timeout: 30_000 });
+      await page.locator(`[data-settings-page="${name}"]`).waitFor();
     },
 
     waitForSurface: async (surfaceId, timeout = 30_000) => awaitShell(page, { kind: 'surface', ref: resolveFeature(surfaceId) }, timeout),
@@ -848,6 +846,7 @@ export function createAppDriver(page: Page, screenshotDir: string, appPid?: numb
     send: async (system, event) => {
       await page.evaluate(
         async ({ to, event, missing }) => {
+          // oxlint-disable-next-line apack/reserved -- what a spec asks instead is this
           const door = (window as AppWindow).__e2eSystems;
           if (!door) throw new Error(missing);
           await door.send(to, event);
@@ -860,6 +859,7 @@ export function createAppDriver(page: Page, screenshotDir: string, appPid?: numb
       const to = resolveFeature(feature);
       const answer = page.evaluate(
         ({ to, name, args, missing }) => {
+          // oxlint-disable-next-line apack/reserved -- what a spec asks instead is this
           const door = (window as AppWindow).__e2eSystems;
           if (!door) throw new Error(missing);
           return door.ask(to, name, args);
@@ -885,11 +885,11 @@ export function createTest(options: CreateTestOptions = {}) {
     electronApp: [
       // Playwright's signature for a fixture that depends on no other fixture. It always passes an object, and
       // dropping the parameter would change the fixture's arity.
-      // eslint-disable-next-line no-empty-pattern
+      // oxlint-disable-next-line no-empty-pattern
       async ({}, use, workerInfo) => {
         const appLaunch = resolveTestHost(options);
-        // From a checkout this fixture is built on demand, and a stale build tests the previous app
-        assertCheckoutPackagesFresh();
+        // From a checkout this fixture is built on demand, and an older one drives the app as it was
+        await packagesBuiltOrRefuse();
         // Every worker gets a fresh data dir: no data, installed packs or onboarding state leak
         // between runs or from other packs, and nothing touches the developer's apack-test dir
         // E2E_DATA_DIR overrides that with one the caller owns and keeps, which is how `npm run dev:drive --`
@@ -989,9 +989,10 @@ export function createTest(options: CreateTestOptions = {}) {
                 const pid = app.process().pid;
                 if (process.env.DEBUG_E2E === 'sample' && process.platform === 'darwin' && pid && app.process().exitCode === null) {
                   const output = `${appLogPath(workerInfo)}.shutdown.sample.txt`;
-                  execFile('/usr/bin/sample', [String(pid), '2', '-file', output], { timeout: 10_000 }, (error) => {
-                    console.log('[e2e shutdown] sample', error ? error.message : output);
-                  });
+                  execFileWhileWorking('/usr/bin/sample', [String(pid), '2', '-file', output]).then(
+                    () => console.log('[e2e shutdown] sample', output),
+                    (error: Error) => console.log('[e2e shutdown] sample', error.message),
+                  );
                 }
               }, 5000)
             : undefined;
@@ -1102,14 +1103,10 @@ export function createTest(options: CreateTestOptions = {}) {
               `Pack surface "${surfaceId}" did not load within 30s`,
               Promise.race([
                 packFeFailed,
-                page.waitForFunction(
-                  (id) => {
-                    const snap = (window as AppWindow).applicationState?.read();
-                    return snap?.data?.surfaceIds?.includes(id);
-                  },
-                  surfaceId,
-                  { timeout: 30_000 },
-                ),
+                page.waitForFunction((id) => {
+                  const snap = (window as AppWindow).applicationState?.read();
+                  return snap?.data?.surfaceIds?.includes(id);
+                }, surfaceId),
               ]),
             );
           }

@@ -36,7 +36,7 @@ function settingsOf(features: Readonly<Record<string, { settings?: unknown }>> =
 function nativeBindingProblem(declaration: DeclarationData<NativePackDeclaration>, registration: PackRegistration): string | undefined {
   const problem =
     eventBindingProblem(declaration.eventContracts, registration.features ?? {}, true)
-    ?? backendContentBindingProblem(declaration, registration)
+    ?? backendContentBindingProblem(declaration.content, registration)
     ?? backendViewerBindingProblem(declaration, registration)
     ?? apiBindingProblem(declaration.features, declaration, registration);
   if (problem) return problem;

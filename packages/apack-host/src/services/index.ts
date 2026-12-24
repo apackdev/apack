@@ -2,6 +2,7 @@ import { compileSettingsCatalog } from '../features/settings/validation.ts';
 // The host's implementations of the services packs reach through `services` (contracts in @apackdev/sdk/services),
 // and the one place the app's HostRuntime is assembled.
 import { secretRedaction } from '../secrets/redaction.ts';
+// oxlint-disable-next-line apack/reserved -- this is `createHostRuntime`
 import { _installProjections, type HostRuntime, type RootEvents } from '@apackdev/sdk/runtime';
 import { _guardBareWrites } from '@apackdev/sdk/runtime/internals';
 import type { EarsClock, EarsDatabase, EarsEngine } from '@elmdb/ears';
@@ -152,7 +153,7 @@ export function createHostRuntime({
         throw error;
       }
     } else {
-      // clock-boundary-ok: fallback timer when createHostRuntime is called without an injected clock
+      // oxlint-disable-next-line apack/injected-clock -- this runtime was given none
       const handle = setTimeout(run, ELSEWHERE_REFRESH_MS);
       handle.unref?.();
       cancelRefresh = () => clearTimeout(handle);

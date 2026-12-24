@@ -269,7 +269,7 @@ export function importThreads(importDir: string): ImportResult {
   }
 
   // No remapThreadRefs needed — entity IDs are persisted, so internal thread references
-  // and cross-entity context references (note, document, folder, etc.) are all valid.
+  // and the references to pages and threads are all valid.
 
   return result;
 }

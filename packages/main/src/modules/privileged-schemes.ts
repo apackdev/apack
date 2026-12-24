@@ -2,9 +2,8 @@ import { protocol, type CustomScheme } from 'electron';
 
 /**
  * Every custom scheme's privileges, in the one list Electron is given. `registerSchemesAsPrivileged` keeps only its last
- * call, so a second caller silently takes every other scheme's privileges away: `check:specifiers`
- * (`findSchemeRegistrations`) refuses one anywhere else, and `tests/e2e/smoke/protocol-schemes.spec.ts` holds what these
- * grant in a real window.
+ * call, so a second caller silently takes every other scheme's privileges away: the lint rule `apack/reserved` refuses one
+ * anywhere else, and `tests/e2e/smoke/protocol-schemes.spec.ts` holds what these grant in a real window.
  *
  * A scheme gets only what something here needs. `local-file` isn't listed because a video element needs nothing.
  */
@@ -46,5 +45,6 @@ const PRIVILEGED_SCHEMES: CustomScheme[] = [
 
 /** Only before the app is ready, which Electron requires */
 export function registerPrivilegedSchemes(): void {
+  // oxlint-disable-next-line apack/reserved -- this is the one call
   protocol.registerSchemesAsPrivileged(PRIVILEGED_SCHEMES);
 }

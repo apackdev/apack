@@ -324,7 +324,7 @@ describe('describePack', () => {
   it('refuses a part that speaks of another one which is not there, or can not be used as it says', () => {
     const References = { Note: { category: 'papers', icon: 'File', svgElements: [] } } as const;
     const Kept = entity({ title: text() }, { changeOrder: true });
-    const index = { from: ['Note', 'Kept', 'Document'], apply: () => {} };
+    const index = { from: ['Note', 'Kept', 'Prompt'], apply: () => {} };
     const loose = defineFeature({
       description: 'x',
       entities: { Note, Kept },
@@ -336,7 +336,7 @@ describe('describePack', () => {
       "contentWriters.Nota is for an entity the pack doesn't store",
       'features.loose.references.types.Note is in the category "papers", which isn\'t there',
       "features.loose.projections.index is made from Note, whose changes aren't kept in order: give it `changeOrder: true`",
-      "features.loose.projections.index is made from Document, whose changes aren't kept in order: give it `changeOrder: true`",
+      "features.loose.projections.index is made from Prompt, whose changes aren't kept in order: give it `changeOrder: true`",
     ]);
   });
 

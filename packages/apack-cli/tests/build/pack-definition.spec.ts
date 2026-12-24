@@ -10,7 +10,7 @@ import { PACK_WORK_DIR } from '@apackdev/host/build/pack-workdir';
 import { readPackDefinition } from '../../src/build/pack-definition.ts';
 import { write } from '../_support/pack-builds.ts';
 
-packagesBuiltOrRefuse('npm run packages:ensure');
+await packagesBuiltOrRefuse();
 
 let root: string;
 beforeEach(() => {

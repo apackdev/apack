@@ -1,59 +1,21 @@
 // Escape pauses the agent only when nothing nearer had a use for it: a text it was pressed in, or whatever is open
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { nextTick, reactive } from 'vue';
-import { system } from '@apackdev/state';
-import { fakeSettings, startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
-import ChatInput from '#features/threads/fe/chat/input.vue';
-import threadsState from '#features/threads/fe/state.ts';
-import { provide } from '#generated/fe.ts';
-import { button, mount, press, unmountAll } from '../../../_support/page.ts';
+import { closeChatInput, openChatInput } from '../../../_support/chat-input.ts';
+import { button, press } from '../../../_support/page.ts';
 
-const SHELL = {
-  at: 'running.connected',
-  data: { surfaceIds: [], activeSurfaceId: '', surfaceVisibility: {}, commands: [], panelSizes: {} },
-};
-
-let sys: ReturnType<typeof system>;
 let paused: number;
 
 beforeEach(async () => {
-  // What a browser has and jsdom does not
-  const observer = class {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  };
-  vi.stubGlobal('ResizeObserver', observer);
-  vi.stubGlobal('IntersectionObserver', observer);
-  Element.prototype.scrollIntoView = () => {};
-  Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
-  startFeTestRuntime({
-    settings: fakeSettings(),
-    stateSystem: { read: () => SHELL, subscribe: () => () => {}, send() {} } as never,
-  });
-  sys = system({ side: 'window' });
-  sys.start('default-setup/threads', threadsState);
   paused = 0;
-  const props = reactive({
-    currentThread: null,
-    currentMode: 'Chat',
-    modes: [{ id: 'chat', name: 'Chat' }],
+  await openChatInput({
     isBusy: true,
-    saveQuickPrompts: vi.fn(),
     onPause: () => {
       paused += 1;
     },
   });
-  await mount(ChatInput, props, (app) => provide(app, sys));
-  await nextTick();
 });
 
-afterEach(() => {
-  unmountAll();
-  sys.stop();
-  stopFeTestRuntime();
-  vi.unstubAllGlobals();
-});
+afterEach(closeChatInput);
 
 it('pauses once from any control, however long the key is held', async () => {
   button('Pause').focus();

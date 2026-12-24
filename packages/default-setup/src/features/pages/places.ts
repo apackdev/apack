@@ -1,7 +1,7 @@
 // Where pages stand among the others, as it is written: one `has_page` edge into each, weighted from 1 on under a parent.
 // A page in the trash keeps its place, so that it comes back to it.
 import type { CommandScope, NewOf } from '@apackdev/sdk/define';
-import { create, query, write } from './doors.ts';
+import { create, query, write } from '#generated/ears.ts';
 import { TOP, type Document, type PageId } from './entities.ts';
 import type { FolderPage } from './folder.ts';
 import { moveProblem, outermost, placed, placedAsFiled, treeOf, type PagePlace, type PageTree } from './tree.ts';

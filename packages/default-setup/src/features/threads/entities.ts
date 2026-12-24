@@ -209,6 +209,8 @@ export type Artifact = RowOf<typeof Artifact>;
 export const relations = {
   has: relation(),
   relates_to: relation(),
+  /** A thread's own threads. They are a tree */
+  parent_of: relation({ acyclic: true }),
   forked_from: relation(),
   compacts: relation(),
   blocks: relation(),

@@ -31,9 +31,11 @@ const DECLARES_ITS_OWN_TEST_BLOCK: Record<string, string> = {
 };
 
 /** Every pack in the repo that has a vitest config */
-const packConfigs = (): string[] =>
-  repoFiles('*vitest.config.ts').filter((config) =>
-    [PACK_FILE, PACK_LAYOUT.manifest].some((file) => fs.existsSync(path.join(REPO_ROOT, path.dirname(config), file))),
+const packConfigs = () =>
+  repoFiles(
+    (config) =>
+      path.basename(config) === 'vitest.config.ts'
+      && [PACK_FILE, PACK_LAYOUT.manifest].some((file) => fs.existsSync(path.join(REPO_ROOT, path.dirname(config), file))),
   );
 
 /** Whether the code calls the helper, and whether it declares a `test` block of its own */

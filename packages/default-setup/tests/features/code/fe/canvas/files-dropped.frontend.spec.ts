@@ -21,7 +21,7 @@ const { default: Canvas } = await import('#features/code/fe/canvas/canvas.vue');
 
 const SHELL = {
   at: 'running.connected',
-  data: { surfaceIds: [], activeSurfaceId: '', surfaceVisibility: {}, commands: [], panelSizes: {} },
+  data: { surfaceIds: [], activeSurfaceId: '', surfaceVisibility: {}, panelSizes: {} },
 };
 const started = () => startMachine(codeState, { id: 'default-setup/code' });
 let h: ReturnType<typeof started>;

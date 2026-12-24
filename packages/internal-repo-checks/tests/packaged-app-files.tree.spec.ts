@@ -34,8 +34,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 //
 // Line comments, not a doc block: half the subject matter is glob patterns, and a `*` before a `/` ends one.
 
-/** Skips the two cases that read build output, and refuses rather than reading a stale one */
-const PACKAGES_BUILT = packagesBuiltOrRefuse('npm run packages:build (or npm test -w @app/internal-repo-checks, which builds them)');
+await packagesBuiltOrRefuse();
 
 /** The `files` array electron-builder is given, which is also the data the mutation cases edit a copy of */
 let patterns: string[];
@@ -301,10 +300,10 @@ describe("the packaged app's file list", () => {
   });
 
   it('ships no package source', () => {
-    expect(repoFiles('packages').filter((file) => /^packages\/[^/]+\/src\//.test(file) && ships(file))).toEqual([]);
+    expect(repoFiles((file) => /^packages\/[^/]+\/src\//.test(file)).filter(ships)).toEqual([]);
   });
 
-  describe.skipIf(!PACKAGES_BUILT)('over the built trees', () => {
+  describe('over the built trees', () => {
     it("ships every file of a package's compiled output", () => {
       expect(population("@apackdev/sdk's dist", filesUnder('packages/apack-sdk/dist')).filter((file) => !ships(file))).toEqual([]);
     });

@@ -58,14 +58,17 @@ const id = query(${type}).reverse().first();
 return id && getRow(id);
 
 // What writes:
-//   create('Collection', { name: 'Example' }).id()
-//   write(id).set('name', 'Another')  .setMany({ … })  .delete('description')
-//   write(id).link('parent_of', other)  .unlink('parent_of', other)
+//   create(${type}, { … }).id()
+//   write(id).set('field', value)  .setMany({ … })  .delete('field')
+//   write(id).link('contains', other)  .unlink('contains', other)
 //   write(id).destroy()
 `;
 }
 
-/** Examples over what is there. The transactions keep to folders of the library called Example, and the last deletes them */
+/**
+ * Examples over what is there. Those that write keep to pages called “Console example”, which nobody's own is, where a pack has
+ * pages. The last deletes them
+ */
 export function examplesOf(kind: CodeRequest['kind'], catalog: DataCatalog): CodeExample[] {
   const type = busiest(catalog);
   if (kind === 'query')
@@ -111,63 +114,66 @@ return query.ids(node).in('contains', 'Flow').pick(['label']);
         code: `return query('Flow').where('flowType', 'workflow').orderBy('label').limit(20).explain();\n`,
       },
     ];
-  return [
-    {
-      title: 'Add rows and link them',
-      text: 'A folder of the library with another in it',
-      code: `const outer = create('Collection', { name: 'Example' }).id();
-const inner = create('Collection', { name: 'Example', description: 'In the other one' }).id();
-write(outer).link('parent_of', inner);
-return { outer: getRow(outer), inner: getRow(inner), links: findRelations({ source: outer }) };
-`,
-    },
-    {
-      title: 'Change rows',
-      text: 'What they were, and what they are now',
-      code: `const ids = query('Collection').where('name', 'Example').ids();
-const before = query.ids(ids).pick(['description']);
-for (const id of ids) write(id).set('description', 'Changed').delete('displayOrder');
-return { before, after: query.ids(ids).pick(['description', 'updatedAt']) };
-`,
-    },
-    {
-      title: 'Undo everything',
-      text: 'What a transaction wrote is gone when it throws',
-      code: `create('Collection', { name: 'Example' });
-const held = query('Collection').where('name', 'Example').count();
-throw new Error('Within the transaction there were ' + held);
-`,
-    },
-    {
-      title: 'A link that may not be',
-      text: 'Folders are a tree, so one in the other and back is refused',
-      code: `const outer = create('Collection', { name: 'Example' }).id();
-const inner = create('Collection', { name: 'Example' }).id();
-write(outer).link('parent_of', inner);
-try {
-  write(inner).link('parent_of', outer);
-} catch (error) {
-  return error.message;
+  return [ROLE_EXAMPLE, ...(catalog.types.some(({ name }) => name === 'Document') ? PAGE_EXAMPLES : [])];
 }
-`,
-    },
-    {
-      title: 'Give a role to one row alone',
-      text: 'The root flow is the one with the role root_flow. Name another here to move it',
-      code: `const holders = query.all().withRole('root_flow').ids();
+
+const ROLE_EXAMPLE: CodeExample = {
+  title: 'Give a role to one row alone',
+  text: 'The root flow is the one with the role root_flow. Name another here to move it',
+  code: `const holders = query.all().withRole('root_flow').ids();
 const next = holders[0];
 if (!next) return 'No flow is the root flow yet';
 write(next).grantExclusive('root_flow', holders);
 return { before: holders, now: query.all().withRole('root_flow').ids() };
 `,
-    },
-    {
-      title: 'Delete rows',
-      text: 'Every folder of the library called Example, with its links',
-      code: `const ids = query('Collection').where('name', 'Example').ids();
+};
+
+const PAGE_EXAMPLES: readonly CodeExample[] = [
+  {
+    title: 'Add rows and link them',
+    text: 'A page with another under it',
+    code: `const outer = create('Document', { title: 'Console example' }).id();
+const inner = create('Document', { title: 'Console example', content: 'Under the other one' }).id();
+write(outer).link('has_page', inner);
+return { outer: getRow(outer), inner: getRow(inner), links: findRelations({ source: outer }) };
+`,
+  },
+  {
+    title: 'Change rows',
+    text: 'What they were, and what they are now',
+    code: `const ids = query('Document').where('title', 'Console example').ids();
+const before = query.ids(ids).pick(['content']);
+for (const id of ids) write(id).set('content', 'Changed').delete('icon');
+return { before, after: query.ids(ids).pick(['content', 'updatedAt']) };
+`,
+  },
+  {
+    title: 'Undo everything',
+    text: 'What a transaction wrote is gone when it throws',
+    code: `create('Document', { title: 'Console example' });
+const held = query('Document').where('title', 'Console example').count();
+throw new Error('Within the transaction there were ' + held);
+`,
+  },
+  {
+    title: 'A link that may not be',
+    text: 'Pages are a tree, so one under the other and back is refused',
+    code: `const outer = create('Document', { title: 'Console example' }).id();
+const inner = create('Document', { title: 'Console example' }).id();
+write(outer).link('has_page', inner);
+try {
+  write(inner).link('has_page', outer);
+} catch (error) {
+  return error.message;
+}
+`,
+  },
+  {
+    title: 'Delete rows',
+    text: 'Every page the other examples made, with its links',
+    code: `const ids = query('Document').where('title', 'Console example').ids();
 for (const id of ids) write(id).destroy();
 return { deleted: ids.length };
 `,
-    },
-  ];
-}
+  },
+];

@@ -4,14 +4,3 @@ export { RepositoryError, RepositoryErrorCode } from './repository-error.ts';
 export { flowRepository, type FlowNode, type FlowNodeInput, type FlowEdge } from './flow-repository.ts';
 export { actionRepository, type ActionInput } from './action-repository.ts';
 export { promptRepository, type PromptInput } from './prompt-repository.ts';
-export {
-  documentRepository,
-  collectionRepository,
-  collectionPath,
-  nextDisplayOrder,
-  displayOrderOf,
-  parentCollectionOf,
-  collectionOfDocument,
-  type DocumentInput,
-  type CollectionInput,
-} from './document-repository.ts';

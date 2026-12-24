@@ -11,7 +11,6 @@ import { downloadVerified, listAppReleases, type Download, type Release } from '
 import { holdExclusiveLock } from '@apackdev/host/exclusive-lock';
 
 // `timeout` is CPU: the app quitting on a busy machine is slow, not stuck
-const execFileAsync = execFileWhileWorking;
 
 /** The release this channel wants, and the two assets it needs, or why there is none */
 export interface AppRelease {
@@ -73,7 +72,7 @@ export async function quitApp(
 ): Promise<void> {
   /** One of the bundle's processes, or nothing once none is left */
   const running = async (): Promise<number | undefined> => {
-    const { stdout } = await execFileAsync('ps', ['-axo', 'pid=,command='], { timeout: 5_000 });
+    const { stdout } = await execFileWhileWorking('ps', ['-axo', 'pid=,command='], { timeout: 5_000 });
     for (const line of stdout.split('\n')) {
       const match = line.trim().match(/^(\d+)\s+(.+)$/);
       if (match && Number(match[1]) !== process.pid && match[2]!.startsWith(`${appPath}/Contents/`)) return Number(match[1]);
@@ -84,7 +83,7 @@ export async function quitApp(
   if (first === undefined) return;
   log(`Quitting ${product}...`);
   try {
-    await execFileAsync('osascript', ['-e', `tell application ${JSON.stringify(appPath)} to quit`], { timeout: 10_000 });
+    await execFileWhileWorking('osascript', ['-e', `tell application ${JSON.stringify(appPath)} to quit`], { timeout: 10_000 });
   } catch {
     // An app may already be quitting; the process check below decides whether replacement can proceed.
   }
@@ -157,7 +156,7 @@ export async function manageInstalledApp(options: AppCommandOptions, deps: AppCo
   const run =
     deps.run
     ?? (async (command, args) => {
-      await execFileAsync(command, args);
+      await execFileWhileWorking(command, args);
     });
   const quit = deps.quit ?? quitApp;
   using _lock = holdExclusiveLock({

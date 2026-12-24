@@ -78,7 +78,8 @@ type ThreadsEvents =
 export type ThreadsShape = {
   data: ThreadsRootData;
   calls: {
-    chatStart: { readonly single: void };
+    /** With the thread that was up when the window was last open */
+    chatStart: { readonly single: { readonly wasUp: string | undefined } };
   };
   starts: {
     catalog: typeof threadsCatalogState;
@@ -165,7 +166,7 @@ const threadsState = state<ThreadsShape, ThreadsEvents>()({
   calls: ({ single }) => ({
     chatStart: single('threads', 'GET_CHAT_START', {
       args: () => ({}),
-      done: (outcome, { tell, child, raise }) => {
+      done: (outcome, { tell, child, raise, input: { wasUp } }) => {
         if (!outcome.ok) return;
         const start: ChatStart = outcome.value;
         const extracted = extractChatSettings(start.settings?.chat || { modes: [], hotkeys: {} });
@@ -173,7 +174,7 @@ const threadsState = state<ThreadsShape, ThreadsEvents>()({
         tell(child('catalog'), { type: 'SETTINGS_UPDATED', settings: start.settings });
         tell(child('activeChat'), { type: 'SETTINGS_UPDATED', settings: start.settings, initial: true });
 
-        const threadToLoad = keptTabs().active ?? start.currentThreadId;
+        const threadToLoad = wasUp ?? start.currentThreadId;
         if (threadToLoad) raise({ type: 'OPEN_THREAD_CHAT', threadId: threadToLoad, restore: true });
 
         return { data: { hotkeys: extracted.hotkeys } };
@@ -182,7 +183,8 @@ const threadsState = state<ThreadsShape, ThreadsEvents>()({
   }),
   on: {
     SURFACE_STARTED: ({ ownsAppLayout }, { call, tell, child }) => {
-      call('chatStart');
+      // Read now: the tabs of the pinned threads, which come before the answer, are kept as they come
+      call('chatStart', { wasUp: keptTabs().active });
       if (ownsAppLayout) tell(child('tabBar'), { type: 'KEEP_TABS' });
       return { data: { hasChat: ownsAppLayout } };
     },

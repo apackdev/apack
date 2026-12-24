@@ -1,3 +1,4 @@
+// oxlint-disable-next-line apack/reserved -- this is that module
 import type { BrokerViews, Command, CursorShape, Detector, LinkPreview, TerminalView, Theme } from '@apackdev/terminal-view';
 
 /** A command the shell marked, as the view holds it: a host draws its command blocks from these without importing the view */
@@ -33,6 +34,7 @@ let loading: Promise<Drawing> | undefined;
  * has no second try, as a browser keeps a module that failed.
  */
 export function loadDrawing(): Promise<Drawing> {
+  // oxlint-disable-next-line apack/reserved -- this is that module
   loading ??= import('@apackdev/terminal-view').then((loaded) => (drawing = loaded));
   return loading;
 }
@@ -278,7 +280,7 @@ const unreachableNotice =
 
 const undrawnNotice = 'What draws a terminal could not be loaded. Reload the window to try again.';
 
-// eslint-disable-next-line no-control-regex
+// oxlint-disable-next-line no-control-regex
 const CONTROL_CHARACTERS = /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g;
 
 /**

@@ -2,7 +2,6 @@
 // `application` feature's surface, running on the window's `@apackdev/state` `System` under `host/application`.
 import { getCurrentScope, onScopeDispose, shallowReadonly, shallowRef, type Ref } from 'vue';
 import type { Surface } from './surface.ts';
-import type { PackCommand } from '../commands/index.ts';
 import { boundFeHost } from '../runtime/fe-host.ts';
 import type { Shortcut } from '../utils/shortcut.ts';
 import { HOST_APPLICATION_REF } from './navigation.ts';
@@ -31,13 +30,6 @@ export interface HostShellState {
   activeSurfaceId: string;
   /** Which surfaces' tabs show, by ref; a surface absent from it shows */
   surfaceVisibility: Readonly<Record<string, boolean>>;
-  /**
-   * The chat's slash commands, as the app last published them. The shell holds them because every editor in the
-   * window needs them and no surface owns them: the feature playing the `commands` designation serves them on the
-   * backend, and this is where the window keeps its copy. Empty until the first connection, and when no pack
-   * plays the role.
-   */
-  commands: readonly PackCommand[];
   /** What the palette lists of every surface, each by its feature's ref and its own `id`, with the keys it has now */
   windowCommands: readonly { readonly key: string; readonly shortcut?: Shortcut }[];
   panelSizes: ShellPanelSizes;
@@ -72,8 +64,6 @@ export interface Shell extends ShellPrompts {
   surfaces: Readonly<Ref<readonly Surface[]>>;
   activeSurface: Readonly<Ref<Surface>>;
   surfaceVisibility: Readonly<Ref<Readonly<Record<string, boolean>>>>;
-  /** The chat's slash commands, as the app last published them */
-  commands: Readonly<Ref<readonly PackCommand[]>>;
   panelSizes: Readonly<Ref<ShellPanelSizes>>;
   isOnboarding: Readonly<Ref<boolean>>;
   /** Shows the canvas again when the chat is maximized */
@@ -132,7 +122,6 @@ export function useShell(): Shell {
       surfaces,
       activeSurface: activeSurface as Surface,
       surfaceVisibility: snap.data.surfaceVisibility,
-      commands: snap.data.commands,
       panelSizes: snap.data.panelSizes,
       isOnboarding: snap.at === 'onboarding' || snap.at.startsWith('onboarding.'),
     };
@@ -146,7 +135,6 @@ export function useShell(): Shell {
     surfaces: shallowRef(initial.surfaces),
     activeSurface: shallowRef(initial.activeSurface),
     surfaceVisibility: shallowRef(initial.surfaceVisibility),
-    commands: shallowRef(initial.commands),
     panelSizes: shallowRef(initial.panelSizes),
     isOnboarding: shallowRef(initial.isOnboarding),
   };
@@ -159,7 +147,6 @@ export function useShell(): Shell {
     if (!sameSurfaces(refs.surfaces.value, next.surfaces)) refs.surfaces.value = next.surfaces;
     if (refs.activeSurface.value !== next.activeSurface) refs.activeSurface.value = next.activeSurface;
     if (refs.surfaceVisibility.value !== next.surfaceVisibility) refs.surfaceVisibility.value = next.surfaceVisibility;
-    if (refs.commands.value !== next.commands) refs.commands.value = next.commands;
     if (refs.panelSizes.value !== next.panelSizes) refs.panelSizes.value = next.panelSizes;
     if (refs.isOnboarding.value !== next.isOnboarding) refs.isOnboarding.value = next.isOnboarding;
   });
@@ -171,7 +158,6 @@ export function useShell(): Shell {
     surfaces: shallowReadonly(refs.surfaces),
     activeSurface: shallowReadonly(refs.activeSurface),
     surfaceVisibility: shallowReadonly(refs.surfaceVisibility),
-    commands: shallowReadonly(refs.commands),
     panelSizes: shallowReadonly(refs.panelSizes),
     isOnboarding: shallowReadonly(refs.isOnboarding),
     restoreChat: () => send({ type: 'RESTORE_CHAT' }),

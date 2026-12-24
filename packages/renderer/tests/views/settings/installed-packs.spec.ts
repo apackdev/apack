@@ -40,7 +40,11 @@ let isSure: boolean;
 let settingsWindow: SettingsWindow;
 beforeEach(async () => {
   isSure = true;
-  settingsWindow = await openSettingsWindow({ settings: settingsOf(), prompts: fakePrompts({ confirm: () => isSure }) });
+  settingsWindow = await openSettingsWindow({
+    settings: settingsOf(),
+    prompts: fakePrompts({ confirm: () => isSure }),
+    packs: [{ id: 'writing', features: { pages: { designation: 'pages' } } }],
+  });
   await settingsWindow.draw();
   await openPage();
 });
@@ -201,6 +205,32 @@ describe('what a pack changed that the user had changed too', () => {
     expect(document.activeElement).toBe(inside(removed.label, 'Keep mine'));
     expect(alerts()).toEqual([]);
   });
+});
+
+it('has how many of its pages are deleted, and brings them back', async () => {
+  await show([pack()]);
+  await click('button', 'Memos');
+  const showDeleted = async (deleted: Record<string, number>) => {
+    settingsWindow.backend.show('writing/pages deletedOfPacks', { ok: true, value: deleted, commit: 0 });
+    await arrived();
+  };
+  await showDeleted({ 'timer-pack': 3 });
+  expect(said()).not.toContain('deleted');
+  await showDeleted({ 'memo-pack': 1 });
+  expect(said()).toContain('One page it brings is deleted. Bring it back');
+  await showDeleted({ 'memo-pack': 2 });
+  expect(said()).toContain('2 pages it brings are deleted.');
+
+  await click('button', 'Bring them back');
+  expect(asked()).toEqual([['restoreShipped', { pack: 'memo-pack' }]]);
+  await answer(refused('they can’t be read'));
+  expect(alerts()).toEqual(['Couldn’t bring back the pages of Memos: they can’t be read']);
+
+  await click('button', 'Bring them back');
+  await answer();
+  await showDeleted({});
+  expect(said()).not.toContain('deleted');
+  expect(alerts()).toEqual([]);
 });
 
 describe('turning a pack off and on', () => {

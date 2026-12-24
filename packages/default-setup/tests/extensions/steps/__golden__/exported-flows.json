@@ -49,15 +49,15 @@
             },
             {
               "type": "create",
-              "entity": "Note",
-              "label": "Create Note",
+              "entity": "Document",
+              "label": "Create Document",
               "params": {
                 "content": "c"
               }
             },
             {
               "type": "update",
-              "target": "$.note",
+              "target": "$.page",
               "label": "Update",
               "params": {
                 "content": "c"

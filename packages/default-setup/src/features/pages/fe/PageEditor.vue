@@ -186,8 +186,9 @@ const linking = pages.view.backlinks({ id });
 provide(EXTRA_BLOCK_ITEMS_KEY, [{ label: 'Page in this one', icon: FileText, command: () => void pages.add({}, inThis) }]);
 
 const commandHint = computed(() => {
-  const name = commandName(title.text);
-  return `Typed as /${name || 'its-title'} in a chat. $ARGUMENTS in the text stands for what is typed after it.`;
+  const name = `/${commandName(title.text) || 'its-title'}`;
+  if (!body.text.trim()) return `Typed as ${name} in a chat. Without a text, a flow carries it out.`;
+  return `Typed as ${name} in a chat, which sends the text. $ARGUMENTS in it stands for what is typed after the name.`;
 });
 
 const titleField = useTemplateRef<InstanceType<typeof TextArea>>('titleField');

@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { TOP, type PageId } from '#features/pages/entities.ts';
 import {
+  filledIn,
   inTreeOrder,
   moveProblem,
   placed,
@@ -117,6 +118,13 @@ it('lists completed tasks after the others, or not at all where they are hidden'
   };
   expect(shown(false)).toEqual(['next', 'note', 'later', 'done']);
   expect(shown(true)).toEqual(['next', 'note', 'later']);
+});
+
+it('puts what was typed after a slash command where its page wants it, or else under it', () => {
+  expect(filledIn('Say $ARGUMENTS, and $ARGUMENTS again', 'hello $& $1')).toBe('Say hello $& $1, and hello $& $1 again');
+  expect(filledIn('Review the change', 'the last one')).toBe('Review the change\n\nthe last one');
+  expect(filledIn('Review the change', '')).toBe('Review the change');
+  expect(filledIn('Say $ARGUMENTS', ''), 'with nothing typed').toBe('Say');
 });
 
 describe('moving pages', () => {

@@ -78,6 +78,7 @@ window.__disableOnboardingUI = () => {
   console.log('Onboarding UI hiding disabled');
 };
 
+// oxlint-disable-next-line apack/reserved -- where the door is
 window.__e2eSystems = e2eSystems;
 
 // Listen for deep link protocol actions (apack://install?pack=...)

@@ -363,7 +363,7 @@ export function createPacksCommands(registry: PackRegistry, bus: PackBusTarget, 
             return imported;
           }),
         );
-        // The running systems read what the import changed (the chat's slash commands, the library's documents)
+        // The running systems read what the import changed
         bus.send({ type: 'PACK_CHANGED', packId });
         if (options.restartBrain) restartBrain();
         return { result, errors: importErrors(result) };

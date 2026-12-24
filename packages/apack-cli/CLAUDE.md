@@ -82,7 +82,8 @@ build delivers nothing. A packaged app's page may load from the app alone, so th
 
 **A file event is only a hint; the files' content decides.** On macOS every folder watch in a process shares one stream,
 which can lose events or deliver them hours late, so each known input file also has a watch of its own, which kqueue
-serves (`createFileWatches`). A pass reads the inputs and compares them with the ones last built, so a late or repeated
+serves (`createFileWatches`). On Linux it has one on its folder, since Node before 24.22 stops hearing of a file there once
+a save replaced it. A pass reads the inputs and compares them with the ones last built, so a late or repeated
 event builds nothing, and an edit made while a build ran is found by the pass after it. `input-subscriptions.ts` is the
 one place that watches: opening or closing a folder watch can drop another's events, and it asks for one more pass when
 it did. `npm run soak:watch` runs the loop for as long as you like and counts the edits it lost.
@@ -126,9 +127,9 @@ through `scripts/app-dev.mjs`, so a pack's session and the app's own have one im
 ## What a pack is held to
 
 `pack-rules.ts` holds the source rules as a table, over one parse of each file (`pack-sources.ts`): a build applies them,
-`pack validate` reports them, `pack test` applies them to `tests/`, and `npm run check:specifiers` applies them to this
-repository's packs. A pack may leave one of the switchable ones out through `checks.allow` in its manifest.
-`pack-features.ts` has the rule on features reaching into each other. What a state machine may do is checked with types,
+`pack validate` reports them, over the source and the tests, and `pack test` applies them to `tests/`. The pack the app ships
+is held to them by `check:default-setup`, a step of `npm run chain`. A pack may leave one of the switchable ones out through
+`checks.allow` in its manifest. `pack-features.ts` has the two rules on how features reach each other. What a state machine may do is checked with types,
 by `@apackdev/pack-build`.
 
 A pack names its own modules through `#` imports in its `package.json`, each naming a file that is there, so esbuild,

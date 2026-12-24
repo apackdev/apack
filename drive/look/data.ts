@@ -104,7 +104,7 @@ function makeProject(project: string) {
   const git = (...args: string[]) =>
     execFileSync('git', args, {
       cwd: project,
-      env: { PATH: process.env.PATH, GIT_CONFIG_GLOBAL: os.devNull, GIT_CONFIG_NOSYSTEM: '1' },
+      env: { PATH: process.env.PATH, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' },
       stdio: 'pipe',
     });
   const write = (file: string, text: string) => {
@@ -410,7 +410,6 @@ export async function fill(app: AppDriver, page: Page): Promise<LookData> {
   const agents = installFakeAgents(path.join(root, 'agents'));
   const server = await serve();
   const address = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
-  const notes = notesWith(`${address}pier.svg`);
   const missing: string[] = [];
 
   /** One part of the data, which the app may have no place for */
@@ -449,10 +448,8 @@ export async function fill(app: AppDriver, page: Page): Promise<LookData> {
     fs.writeFileSync(path.join(directory, 'exported-threads.json'), JSON.stringify({ version: 2, threads: threads() }));
     return app.ask('default-setup/threads', 'import', { directory });
   });
-  for (const [title, content] of Object.entries(notes))
-    await add(`the note "${title}"`, () => app.ask('default-setup/notes', 'CREATE_NOTE', { title, content }));
-  for (const [title, content] of Object.entries(notes))
-    await add(`the page "${title}"`, () => app.ask('default-setup/pages', 'add', { title, content }));
+  for (const [title, content] of Object.entries(pagesWith(`${address}pier.svg`)))
+    await add(`the page "${title}"`, () => app.ask('default-setup/pages', 'add', { page: { title, content } }));
 
   await app.navigate('default-setup/threads');
   for (const [script, answer] of Object.entries(CONVERSATIONS))
@@ -480,7 +477,7 @@ export async function fill(app: AppDriver, page: Page): Promise<LookData> {
   };
 }
 
-const notesWith = (picture: string): Record<string, string> => ({
+const pagesWith = (picture: string): Record<string, string> => ({
   'What the harbour office said': `Call with the harbour office, **Thursday**.
 
 - Their heights are above the *chart datum*, ours above mean sea level
