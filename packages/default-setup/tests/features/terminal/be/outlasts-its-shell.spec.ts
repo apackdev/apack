@@ -6,13 +6,14 @@
 // recording opened by a window is closed when that window is not there to look at it.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { resetTestData, startApp, takeSystemErrors } from '@apackdev/tools/testing/harness';
 import { recordingBroker } from './_support/recording-broker.ts';
 import { settingsOf } from '#generated/settings.ts';
 import { terminalCommands, terminalQueries } from '#features/terminal/be/repository/index.ts';
 import { recordingFor } from '#features/terminal/be/sessions.ts';
 import { services } from '@apackdev/sdk/services';
+import { settles } from '@apackdev/sdk/testing';
 import type { IdOf } from '@apackdev/sdk/define';
 import { newId } from '#generated/ears.ts';
 import { defaultShell } from '#features/terminal/be/known-shells.ts';
@@ -31,11 +32,7 @@ async function started(beforeStart?: (broker: ReturnType<typeof recordingBroker>
   return { app, broker };
 }
 
-async function created(app: App, title = 'one'): Promise<TerminalInfo> {
-  const opened = await answered<TerminalInfo>(app.ask('terminal', 'CREATE', { title }, { client: WINDOW }));
-  await app.settle();
-  return opened;
-}
+const created = (app: App, title = 'one') => answered<TerminalInfo>(app.ask('terminal', 'CREATE', { title }, { client: WINDOW }));
 
 afterEach(() => {
   resetTestData();
@@ -112,7 +109,7 @@ describe("a terminal's recording", () => {
     await answered(app.ask('terminal', 'CLOSE', { terminalId: terminal.id }, { client: WINDOW }));
     await app.nextEmit('code', 'terminal.CLOSED');
 
-    await vi.waitFor(() => expect(fs.existsSync(recording)).toBe(false));
+    await settles(() => expect(fs.existsSync(recording)).toBe(false));
     expect(fs.existsSync(ofTheOther), 'the recording of a terminal that is open went with it').toBe(true);
     await app.stop();
   });
@@ -127,7 +124,7 @@ describe("a terminal's recording", () => {
       aRecordingIn(recordingFor('Terminal-closed'));
       fs.writeFileSync(`${recordingFor(id)}.recording`, 'as an older apack kept them');
     });
-    await vi.waitFor(() => expect(fs.readdirSync(recordingsFolder())).toEqual([id]));
+    await settles(() => expect(fs.readdirSync(recordingsFolder())).toEqual([id]));
     expect(fs.readdirSync(recordingFor(id)), 'what it holds').not.toEqual([]);
     await app.stop();
   });
@@ -205,10 +202,11 @@ describe('a terminal asked to keep running', () => {
 
     await answered(app.ask('terminal', 'RESTART', { terminalId: terminal.id }, { client: WINDOW }));
     const restarted = (await app.nextEmit('code', 'terminal.RESTARTED')).data as TerminalInfo;
-    await app.settle();
 
     expect(restarted.kept).toBe(true);
-    expect(broker.kept, 'the terminal is shown as kept over a shell that ends with the app').toContain(broker.opened[1]!.id);
+    await settles(() =>
+      expect(broker.kept, 'the terminal is shown as kept over a shell that ends with the app').toContain(broker.opened[1]!.id),
+    );
     await app.stop();
   });
 
@@ -276,8 +274,8 @@ describe('a terminal asked to keep running', () => {
       aRowNaming(claimed.id);
     });
 
-    await vi.waitFor(() => expect(broker.terminated, 'a shell nothing can reach was left running').not.toEqual([]));
-    await app.settle();
+    // The one that a terminal shows is the first of the two that are looked at
+    await settles(() => expect(broker.terminated, 'a shell nothing can reach was left running').toContain(orphanId));
     expect(broker.terminated, 'one that a terminal shows was ended').toEqual([orphanId]);
     await app.stop();
   });
@@ -307,8 +305,7 @@ describe('looking back through a terminal', () => {
     ).toEqual({ ok: true, value: { session: 'rewind-1', at: 9_000 } });
 
     await app.send('terminal', { type: 'REWIND_CLOSE', session: 'rewind-1' }, { client: WINDOW });
-    await app.settle();
-    expect(broker.rewound[0]!.closed).toBe(true);
+    await settles(() => expect(broker.rewound[0]!.closed).toBe(true));
     // And the terminal it was a recording of was never touched
     expect(broker.terminated).toEqual([]);
     await app.stop();
@@ -331,9 +328,7 @@ describe('looking back through a terminal', () => {
     const [one, two] = [await created(app, 'one'), await created(app, 'two')];
     await answered(app.ask('terminal', 'REWIND', { terminalId: one.id }, { client: WINDOW }));
     await answered(app.ask('terminal', 'REWIND', { terminalId: two.id }, { client: WINDOW }));
-    await app.settle();
-
-    expect(broker.rewound.map(({ closed }) => closed)).toEqual([true, false]);
+    await settles(() => expect(broker.rewound.map(({ closed }) => closed)).toEqual([true, false]));
     await app.stop();
   });
 
@@ -342,11 +337,9 @@ describe('looking back through a terminal', () => {
     const terminal = await created(app);
     await answered(app.ask('terminal', 'REWIND', { terminalId: terminal.id }, { client: WINDOW }));
     await app.endConnection('c-another');
-    await app.settle();
     expect(broker.rewound[0]!.closed, 'closed for a window that never opened it').toBe(false);
     await app.endConnection(WINDOW);
-    await app.settle();
-    expect(broker.rewound[0]!.closed).toBe(true);
+    await settles(() => expect(broker.rewound[0]!.closed).toBe(true));
     await app.stop();
   });
 });

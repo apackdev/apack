@@ -10,10 +10,8 @@ import type { TerminalInfo } from '#features/terminal/be/types.ts';
 
 const WINDOW = 'c-main';
 
-/** Opens one terminal and settles, returning its id */
 async function openATerminal(app: Awaited<ReturnType<typeof startApp>>) {
   const opened = await answered<TerminalInfo>(app.ask('terminal', 'CREATE', { title: 'one' }, { client: WINDOW }));
-  await app.settle();
   return opened.id;
 }
 
@@ -41,9 +39,7 @@ describe('what the broker owning the process removes', () => {
 
     // What a program does immediately reaches the surface, with no registration step in between
     broker.happens('broker-1', { kind: 'clipboard', data: 'copied at once' });
-    await app.settle();
-    const copied = app.emitted('code').filter((event) => event.type === 'terminal.CLIPBOARD');
-    expect(copied.map((event) => (event as unknown as { data: { text: string } }).data.text)).toEqual(['copied at once']);
+    expect(await app.nextEmit('code', 'terminal.CLIPBOARD')).toMatchObject({ data: { text: 'copied at once' } });
     await app.stop();
   });
 
@@ -114,7 +110,6 @@ describe('what the broker owning the process removes', () => {
     for (const terminal of listed) {
       await answered(app.ask('terminal', 'CLOSE', { terminalId: terminal.id }, { client: WINDOW }));
     }
-    await app.settle();
 
     // The next boot restores every row there is, so one that is left opens a terminal that nobody has open. And nothing
     // else removes one, so they would pile up, a row for every terminal that was ever opened

@@ -1,14 +1,16 @@
 // A shell that is started takes a while to be there, and what it is started for may be over by then: its terminal was
 // closed, or the backend stops. Nobody would ever show it or end it, so whoever started it does.
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it } from 'vitest';
 import { resetTestData, startApp, takeSystemErrors } from '@apackdev/tools/testing/harness';
 import type { IdOf } from '@apackdev/sdk/define';
 import { services } from '@apackdev/sdk/services';
+import { settles } from '@apackdev/sdk/testing';
 import { newId } from '#generated/ears.ts';
 import { settingsOf } from '#generated/settings.ts';
 import { defaultShell } from '#features/terminal/be/known-shells.ts';
 import { terminalCommands, terminalQueries } from '#features/terminal/be/repository/index.ts';
 import { recordingBroker } from './_support/recording-broker.ts';
+import { reported } from './_support/reported.ts';
 
 afterEach(resetTestData);
 
@@ -36,7 +38,7 @@ it('ends the shell of a terminal that was closed while it was started, and close
   expect(await restarted, 'what waited for its shell').toMatchObject({ ok: false, failure: { kind: 'not-found' } });
 
   answer();
-  await vi.waitFor(() => expect(broker.terminated).toEqual(broker.opened.map((opened) => opened.id)));
+  await settles(() => expect(broker.terminated).toEqual(['broker-1']));
   expect(broker.opened).toHaveLength(1);
   await app.stop();
 });
@@ -48,15 +50,12 @@ it('says of a shell that it could not end, whose terminal is closed already, tha
   expect(takeSystemErrors()).toEqual([]);
 
   answer();
-  await app.settle();
+  expect(await reported()).toMatchObject({
+    message: "A shell that was started for tmp couldn't be ended and may still be running.",
+    operation: 'end',
+    entityId: id,
+  });
   expect(broker.live).toEqual(['broker-1']);
-  expect(takeSystemErrors()).toEqual([
-    expect.objectContaining({
-      message: "A shell that was started for tmp couldn't be ended and may still be running.",
-      operation: 'end',
-      entityId: id,
-    }),
-  ]);
   await app.stop();
 });
 
@@ -74,13 +73,15 @@ it.each(['the shell is found before it is ended', 'the shell is ended before it 
     terminalCommands.create({ id, title: 'from before', shell: defaultShell(), cwd: '/tmp', session });
     const app = await startApp({ systems: ['terminal'] });
     await app.connect();
-    await vi.waitFor(() => expect(looks).toBe(1));
+    await settles(() => expect(looks).toBe(1));
     const closed = app.ask('terminal', 'CLOSE', { terminalId: id });
-    await vi.waitFor(() => expect(looks).toBe(2));
+    await settles(() => expect(looks).toBe(2));
 
     const inOrder = order === 'the shell is found before it is ended' ? [found, ended] : [ended, found];
-    for (const look of inOrder) {
+    for (const [before, look] of inOrder.entries()) {
       look.resolve();
+      await settles(() => expect(broker.adopted).toHaveLength(before + 1));
+      // What the one that looked does with the answer waits for no file and no broker
       await app.settle();
     }
     expect(await closed).toMatchObject({ ok: true });
@@ -97,7 +98,7 @@ it('ends a shell that is there only once the backend has stopped, whose terminal
   await app.stop();
 
   answer();
-  await vi.waitFor(() => expect(broker.terminated).toEqual(broker.opened.map((opened) => opened.id)));
+  await settles(() => expect(broker.terminated).toEqual(['broker-1']));
   expect(broker.opened).toHaveLength(1);
   expect(terminalQueries.byId(id)).toBeDefined();
 });
@@ -109,7 +110,7 @@ it('leaves one running that it was taking up as the backend stopped, for the nex
   await app.stop();
 
   answer();
-  await vi.waitFor(() => expect(broker.adopted).toEqual(['broker-1']));
+  await settles(() => expect(broker.adopted).toEqual(['broker-1']));
   await new Promise((resolve) => setImmediate(resolve));
   expect(broker.terminated).toEqual([]);
 });

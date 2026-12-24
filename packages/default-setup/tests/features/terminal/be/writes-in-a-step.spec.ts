@@ -1,5 +1,6 @@
 // What the terminals write of themselves, which has to survive the window that asked for it going away.
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { settles } from '@apackdev/sdk/testing';
 import { resetTestData } from '@apackdev/tools/testing/harness';
 import { terminalSystem } from '#features/terminal/be/system.ts';
 import { terminalCommands, terminalQueries } from '#features/terminal/be/repository/index.ts';
@@ -69,7 +70,7 @@ describe('the rows of terminals', () => {
       await createEntered;
       cancel();
       releaseCreate();
-      await vi.waitFor(() => expect(told('terminal.CREATED')).toHaveLength(1));
+      await settles(() => expect(told('terminal.CREATED')).toHaveLength(1));
       const [row] = terminalQueries.all();
       const terminalId = row!.id;
       expect(row!.session).toBe(broker.opened[0]!.id);
@@ -85,11 +86,11 @@ describe('the rows of terminals', () => {
       // 3. Where its shell went
       const latestSession = broker.opened.at(-1)!;
       broker.happens(latestSession.id, { kind: 'cwdChanged', cwd: '/tmp' });
-      await vi.waitFor(() => expect(dbWritesInTx.some((w) => w.op === 'updateCwd')).toBe(true));
+      await settles(() => expect(dbWritesInTx.some((w) => w.op === 'updateCwd')).toBe(true));
 
       // 4. Its shell ending by itself
       broker.endShell(latestSession.id, 0);
-      await vi.waitFor(() => expect(dbWritesInTx.some((w) => w.op === 'markClosed')).toBe(true));
+      await settles(() => expect(dbWritesInTx.some((w) => w.op === 'markClosed')).toBe(true));
       expect(terminalQueries.byId(terminalId as never)).toBeUndefined();
 
       expect(dbWritesInTx.length).toBeGreaterThanOrEqual(4);
@@ -108,7 +109,7 @@ describe('the rows of terminals', () => {
       // 6. One is closed to the end by a window that has gone
       const last = (await term.ask('CREATE', {})) as { ok: true; value: { id: string } };
       term.askCancellable('CLOSE', { terminalId: last.value.id }).cancel();
-      await vi.waitFor(() => expect(told('terminal.CLOSED')).toEqual([{ terminalId: last.value.id }]));
+      await settles(() => expect(told('terminal.CLOSED')).toEqual([{ terminalId: last.value.id }]));
       expect(terminalQueries.all()).toEqual([]);
       expect(broker.terminated).toContain(broker.opened.at(-1)!.id);
     } finally {

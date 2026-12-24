@@ -55,7 +55,6 @@ describe('a terminal on a target', () => {
     const opened = await answered<TerminalInfo>(
       app.ask('terminal', 'CREATE', { target: DEVBOX.id, cwd: '/Users/me/project' }, { client: WINDOW }),
     );
-    await app.settle();
 
     expect(broker.opened.map(({ target }) => target)).toEqual([DEVBOX_ARGV]);
     const asked = broker.opened[0]!.options;
@@ -105,7 +104,6 @@ describe('a terminal on a target', () => {
   it('takes up the shell it had on the target when it is started again, where the target still has it', async () => {
     const { app, broker } = await started();
     const opened = await answered<TerminalInfo>(app.ask('terminal', 'CREATE', { target: DEVBOX.id }, { client: WINDOW }));
-    await app.settle();
     await app.stop();
 
     // The app starts again with the target's shell still running there
@@ -138,7 +136,6 @@ describe('a terminal on a target', () => {
   it('has the shell it left on the target ended when it is closed without having been reached', async () => {
     const { app, broker } = await started();
     const opened = await answered<TerminalInfo>(app.ask('terminal', 'CREATE', { target: DEVBOX.id }, { client: WINDOW }));
-    await app.settle();
     await app.stop();
 
     // The app starts again; the shell is still on the target and this run has not reached it
@@ -186,7 +183,6 @@ describe('a terminal on a target', () => {
   it('still terminates its surviving remote session on close after a failed restart attempt', async () => {
     const { app, broker } = await started();
     const opened = await answered<TerminalInfo>(app.ask('terminal', 'CREATE', { target: DEVBOX.id }, { client: WINDOW }));
-    await app.settle();
     await app.stop();
 
     const restartedApp = await startApp({ systems: ['terminal'] });
@@ -251,7 +247,6 @@ describe('a terminal on a target', () => {
   it('is neither recorded nor looked back through, both being files on this machine', async () => {
     const { app, broker } = await started();
     const opened = await answered<TerminalInfo>(app.ask('terminal', 'CREATE', { target: DEVBOX.id }, { client: WINDOW }));
-    await app.settle();
 
     expect(opened.recorded).toBeUndefined();
     expect(await app.ask('terminal', 'REWIND', { terminalId: opened.id }, { client: WINDOW })).toMatchObject({
