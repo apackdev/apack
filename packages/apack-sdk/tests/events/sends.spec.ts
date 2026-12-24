@@ -140,6 +140,12 @@ describe('from a window', () => {
     ]);
     expect(() => _sendToLocalSurface('memos', { type: 'MEMO_ADDED' })).toThrow('"memos" doesn\'t name a surface');
   });
+
+  it('sends to the shell itself, which looks for surfaces and is none', () => {
+    const { shell } = openWindow();
+    createSends({ by: 'memo-pack' }).sendToSurface('host/application', { type: 'SHOW_SIDE_PANEL' });
+    expect(shell.mock.calls).toEqual([[{ ref: 'host/application' }, { type: 'SHOW_SIDE_PANEL' }]]);
+  });
 });
 
 it('says who sent a message in a report of it, and nothing for one that does not say', () => {
