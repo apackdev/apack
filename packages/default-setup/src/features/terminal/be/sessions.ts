@@ -190,13 +190,22 @@ export interface ShellPlace {
   readonly resumes: string | undefined;
 }
 
-/** The shell a terminal had before, where that still runs, and else a new one, under what its recording holds if `restore` */
-export async function startShell(terminal: ShellPlace, restore: boolean, listeners: TerminalListeners): Promise<TerminalSession> {
+/**
+ * The shell a terminal had before, where that still runs, and else a new one, under what its recording holds if `restore`.
+ * None is started once `signal` says that it is wanted no more; one that was asked for by then is still answered
+ */
+export async function startShell(
+  terminal: ShellPlace,
+  restore: boolean,
+  listeners: TerminalListeners,
+  signal: AbortSignal,
+): Promise<TerminalSession> {
   const { id, shell, cwd, resumes } = terminal;
   const target = targetNamed(terminal.target?.id);
   const sessions = sessionsOn(target);
   const running = resumes === undefined ? null : await sessions.adopt(resumes, listeners);
   if (running) return running;
+  signal.throwIfAborted();
 
   const env = { COLORFGBG: groundToTell() };
   if (target) return sessions.open({ ...START_SIZE, env }, listeners);

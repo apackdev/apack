@@ -12,8 +12,8 @@ import { REPOSITORIES, releaseOf, releaseUrl, repositoryOf } from '../../../scri
 /**
  * **A workspace manifest names every package by a version a registry could hold, and the root decides where the
  * code comes from.** The packages of our other repositories (`elmdb`, `@elmdb/ears`, `@apackdev/git`,
- * `@apackdev/terminal`, `@apackdev/terminal-view`) are depended on as `0.1.0`, and the root's `overrides` maps each to
- * the tarball its repository's release holds (`npm run deps:pin`), or to a local checkout while one is worked on
+ * `@apackdev/terminal`, `@apackdev/terminal-view`) are depended on by a number (`0.1.0`), and the root's `overrides` maps
+ * each to the tarball its repository's release holds (`npm run deps:pin`), or to a local checkout while one is worked on
  * (`npm run deps:local`). A `file:` spec in a workspace manifest is a path only this checkout has: published, it names
  * nothing, and kept, it puts a second answer to "where does this come from" beside the root's.
  */
