@@ -4,7 +4,7 @@
 import { settingsOf } from '#generated/settings.ts';
 import { listThreads } from '../thread-list.ts';
 import type { ChatStart } from '../types.ts';
-import { createArtifact, threadArtifacts, updateArtifact } from './artifacts.ts';
+import { createArtifact, updateArtifact } from './artifacts.ts';
 import * as blocks from './blocks.ts';
 import { copyMessagesUpTo, softDeleteMessagesAfter } from './fork-and-revert.ts';
 import { appendMessageText, foldMessageText, foldStrandedMessageText } from './message-text.ts';
@@ -16,7 +16,6 @@ export { threadCommands, threadQueries } from './threads.ts';
 
 export const chatQueries = {
   searchMessages,
-  threadArtifacts,
   messagePage: messages.messagePage,
   messageById: messages.messageById,
   messagesOfTurn: messages.messagesOfTurn,

@@ -1,26 +1,12 @@
 // What is made in a thread and kept beside it.
-import type { ArtifactItem } from '@apackdev/sdk/artifacts';
 import type { IdOf } from '@apackdev/sdk/define';
-import { create, query, write } from '#generated/ears.ts';
+import { create, write } from '#generated/ears.ts';
 import type { ArtifactType } from '../types.ts';
 
-/** A thread's artifacts, the newest first */
-export function threadArtifacts(threadId: IdOf): ArtifactItem[] {
-  return query('Artifact')
-    .linkedWith(threadId)
-    .pick(['title', 'content', 'artifactType', 'createdAt', 'color'])
-    .map(({ id, title = '', content, artifactType, createdAt, color }) => ({
-      id,
-      type: artifactType || 'text',
-      title,
-      content,
-      ...(color && { color }),
-      metadata: { createdAt },
-    }))
-    .sort((a, b) => b.metadata.createdAt - a.metadata.createdAt);
-}
-
+/** An artifact to be made. One that is imported brings its `id` and when it was made */
 export interface NewArtifact {
+  id?: string;
+  createdAt?: number;
   artifactType: ArtifactType;
   title: string;
   content: unknown;
@@ -28,8 +14,9 @@ export interface NewArtifact {
   color?: string;
 }
 
-export function createArtifact({ threadId, color, ...artifact }: NewArtifact): { artifactId: IdOf } {
-  const artifactId: IdOf = create('Artifact', { ...artifact, ...(color && { color }) }).id();
+export function createArtifact({ id, createdAt, threadId, color, ...artifact }: NewArtifact): { artifactId: IdOf } {
+  const brought = { ...(id && { id: id as IdOf<'Artifact'> }), ...(createdAt && { createdAt }) };
+  const artifactId: IdOf = create('Artifact', { ...brought, ...artifact, ...(color && { color }) }).id();
   if (threadId) {
     write(threadId).link('has', artifactId);
     write(artifactId).link('relates_to', threadId);
