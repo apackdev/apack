@@ -292,7 +292,8 @@ describe('the commands that were run in a terminal', () => {
   });
 
   it('have their output copied or hidden and are run again, and what is hidden stays so while another tab is in front', async () => {
-    const h = await showTerminal({}, { listsCommands: true });
+    // Its shell is one that a carriage return alone sends nothing to, as Windows' own is
+    const h = await showTerminal({ submit: '\r\n' }, { listsCommands: true });
     await marks(command(1, 'ls', { kind: 'exited', code: 0 }), command(2, 'make', { kind: 'exited', code: 2 }));
     await pressButton('Commands (2)');
 
@@ -300,7 +301,8 @@ describe('the commands that were run in a terminal', () => {
     await pressIn(rows()[0]!, 'Run again');
     await pressIn(rows()[1]!, 'Hide output');
     expect(lastView().copiedCommands).toEqual([2]);
-    expect(lastView().typed).toEqual(['make\r']);
+    expect(h.tellsOf('INPUT').map(({ event }) => [event.terminalId, event.data])).toEqual([[h.info.id, 'make\r\n']]);
+    expect(lastView().followed, 'what it prints is out of sight').toBe(1);
     expect(lastView().folds).toEqual([{ first: 1, last: 8 }]);
 
     h.hide();
@@ -562,12 +564,7 @@ describe('the menu of a terminal', () => {
   it.each([
     ['not where the person says no', { confirm: false }, 'Close terminal…', { closed: [], asked: ASKED }],
     ['once the person agreed', { confirm: true }, 'Close terminal…', { closed: ['term-1'], asked: ASKED }],
-    [
-      'at once where the settings say so',
-      { settings: { confirmClose: false } },
-      'Close terminal',
-      { closed: ['term-1'], asked: [] },
-    ],
+    ['at once where the settings say so', { settings: { confirmClose: false } }, 'Close terminal', { closed: ['term-1'], asked: [] }],
   ])('closes it, %s', async (_when, given, label, expected) => {
     const h = await showTerminal({}, given);
     await h.menu();

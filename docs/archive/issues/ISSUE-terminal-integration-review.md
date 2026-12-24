@@ -408,7 +408,7 @@ Recorded so they are not re-investigated.
 
 Two deferred plans follow this work, in order: the
 [ghostty-web migration](../plans/xterm-to-ghostty-web.md) replaces the emulator, and the
-[terminal runtime refactor](../../deferred/terminal-runtime-refactor-target.md) moves process and
+[terminal runtime refactor](../plans/terminal-runtime-refactor-target.md) moves process and
 terminal-state authority into a host-owned service over a Rust broker. Neither is authorized, both are
 undated, and this list is meant to land first. Reading them changes four things here, and it is cheaper to
 know now than to discover at each stage:
@@ -549,7 +549,7 @@ on its merits rather than rediscover the question.
    xterms over one pty with replay. Revisit if that case is wanted.
 3. **F14: fix the mechanism, keep the capability.** An earlier revision of this document chose to
    delete `injectShellIntegration` and take titles from xterm's `onTitleChange`. That was wrong, and the
-   deferred [terminal runtime refactor](../../deferred/terminal-runtime-refactor-target.md) is why: its
+   deferred [terminal runtime refactor](../plans/terminal-runtime-refactor-target.md) is why: its
    agent-observation pipeline runs on *"parsed OSC command markers for cwd, prompt, command start/end and
    exit status"* and names VS Code's shell integration as the design to follow. Deleting that capability now
    means rebuilding it two plans later.

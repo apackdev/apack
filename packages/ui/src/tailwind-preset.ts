@@ -48,14 +48,9 @@ const toneText = {
   info: color('info-text'),
 };
 
-/** What a screen that names Tailwind's own palette asks of it and Tailwind has not: a blue, and two grays between its own */
-const palette = {
-  primary: { 400: '#4B96F3', 500: '#2D7EE8', 600: '#1E6FD9', 700: '#1A5BB4' },
-  neutral: { 750: '#333333', 850: '#1C1C1E' },
-};
-
+/** What takes the place of Tailwind's own: `bg-neutral-800`, `text-2xl` and `z-50` make no CSS */
 const names = {
-  colors: { ...colors, ...palette },
+  colors,
   fontSize: {
     '2xs': ['10px', '14px'],
     xs: ['11px', '16px'],
@@ -66,9 +61,8 @@ const names = {
   } satisfies Record<string, [string, string]>,
   // A menu or a tooltip opened from a dialog is drawn over it
   zIndex: { panel: '10', dialog: '50', popover: '60', toast: '70' },
-  transitionDuration: { fast: '100ms', normal: '180ms' },
-  // The bar at the top of every pane, which stand beside each other and so are one line
-  height: { header: '42px' },
+  // `transition-colors` by itself takes the first
+  transitionDuration: { DEFAULT: '150ms', fast: '100ms', normal: '180ms' },
   boxShadow: { popover: '0 1px 2px rgb(var(--shadow) / 0.2), 0 12px 32px -4px rgb(var(--shadow) / 0.35)' },
 };
 
@@ -117,12 +111,12 @@ function containerQueries({ addUtilities, matchVariant }: PluginTools): void {
 }
 
 export const uiTailwindPreset = {
-  // For the screens that still write `dark:`, which is then the window's theme and not the machine's
+  // A pack that writes `dark:` means the theme the person chose for the app, which may be another than the machine's
   darkMode: ['selector', '[data-theme="dark"]'] as ['selector', string],
   theme: {
-    // Added to Tailwind's own theme while screens still name its palette. Once none does, `...names` in its place makes a
-    // class outside these names produce no CSS, and `palette` goes.
-    extend: names,
+    ...names,
+    // The bar at the top of every pane, which stand beside each other and so are one line
+    extend: { height: { header: '42px' } },
     // `text-base` is the size: the ground of the same name is no colour of text
     textColor: ({ theme }: ThemeColors) => {
       const { base: _ground, ...rest } = theme('colors');

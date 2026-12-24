@@ -70,7 +70,7 @@ Out:
 - **Answering a blocked program from outside its terminal.** The app never types for the person
   (Decision D7).
 - **Reading an agent's state off its screen.** A program that sends no reports has no status here. The
-  screen-rule design stays in [the deferred target](../../deferred/terminal-runtime-refactor-target.md).
+  screen-rule design stays in [the deferred target](../../deferred/agent-observation.md).
 - **The app's own commands sending reports** (`npm run chain`, `apack pack build`). Wanted, and not in
   this goal: a command run as `npm run chain` has `npm` in front, so its records would fail the check
   in Decision D5 until that rule learns npm scripts. Open it as its own change after this goal closes.

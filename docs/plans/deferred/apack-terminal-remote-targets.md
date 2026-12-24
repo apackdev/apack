@@ -1,10 +1,12 @@
 # apack-terminal: marks, recording and path links on remote targets (deferred)
 
-Status: deferred by decision, 2026-11-12. Nothing here is started or scheduled. Not in v1
-(`docs/archive/plans/apack-terminal-v1.md`).
+Status: deferred by decision, 2026-11-12. Nothing here is started or scheduled. It was left out of [the plan for the
+terminal's first version](../../archive/plans/apack-terminal-v1.md), "that plan" below, which is carried out. The app
+runs version 2 of [the broker](../../references/broker.md#a-terminal-somewhere-else) since 2026-12-24, and it left
+targets as they were.
 
-Why deferred: the owner does not need it for v1. Whether anyone uses remote targets in practice is not yet known
-(see "When to revisit").
+Why deferred: the owner did not need it for that version. Whether anyone uses remote targets in practice is not yet
+known (see "When to revisit").
 
 ## What a target is
 
@@ -22,10 +24,10 @@ Checked on 2026-12-24 in `startShell` (`packages/default-setup/src/features/term
 | Startup hook: command marks, directory reporting, prompt boundaries | yes | no. A target is opened with a size and `COLORFGBG` alone (`if (target) return sessions.open({ ...START_SIZE, env }, …)`) |
 | Vouching key for marks | yes | no, because there is no hook |
 | Recording and playback (rewind) | yes | no. A recording is written on the machine that runs the shell, and the app never names a folder on a target |
-| Clickable file paths | yes | no. A printed path is resolved against the terminal's directory and opened in the code surface's explorer, which reads this machine's files; on a target the path names a file the explorer cannot see |
+| Clickable file paths | yes | no. A printed path is resolved against the terminal's directory and opened in a tab of Code, which reads this machine's files; on a target the path names a file of the other machine |
 
-Shell marks are the one the user would notice first: on a target, a command's status cannot be read by a flow or
-an agent.
+Shell marks are the one a person would notice first. Unless the shell over there prints marks of its own, a terminal on
+a target has no list of commands, with nothing to copy, hide or run again from it, and it doesn't follow a `cd`.
 
 ## Why it is more than a feature
 
@@ -44,9 +46,9 @@ The work spans two repositories and one protocol.
   the machine the broker runs on). Path resolution may need the far side to report its working directory in a form
   the app can interpret; the broker already reports it, but the app treats it as local.
 
-Each step is a protocol change that both repositories must agree on. The v1 rule is that the protocol may change
-in the same commit as the app; a target feature is larger than that, because the far side is a different
-installation that may have an older broker.
+Each step is a protocol change that both repositories must agree on. That plan's rule is that the protocol may change in
+the same commit as the app; a target feature is larger than that, because the far side is a different installation that
+may have an older broker.
 
 ## Open questions to answer before starting
 
@@ -67,7 +69,7 @@ installation that may have an older broker.
 
 Until one of those, do not start.
 
-## Relation to v1
+## Relation to the plan for the first version
 
-v1 leaves targets as they are: a target terminal runs and draws, and has no marks, recording or path links. The v1
-plan does not depend on this document.
+That plan leaves targets as they are: a target terminal runs and draws, and has no marks, recording or path links. It
+does not depend on this document.
