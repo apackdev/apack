@@ -18,7 +18,7 @@ const MINI = path.join(SDK, 'tests/generated/mini');
 const SOURCE = `
 import { create, getAttr, newId, query, update, write } from './__generated__/ears.ts';
 import { ask, broadcast, tell } from './__generated__/events.ts';
-import type { IdOf } from '../../../../src/define/index.ts';
+import { defineFeature, definePack, entity, number, text, type IdOf } from '../../../../src/define/index.ts';
 declare const note: IdOf<'Note'>;
 
 query('|query|');
@@ -84,6 +84,14 @@ tell('notes', { type: '|event|' });
 broadcast('notes', { type: '|surfaceEvent|' });
 void ask('notes', '|ask|');
 void ask('notes', 'rename', { |askArgument| });
+
+const Card = entity({ title: text() });
+const settings = { size: number({ default: 1 }), tone: text({ default: '' }) };
+defineFeature({ description: 'x', |featurePart| });
+defineFeature({ description: 'x', settings, settingsLayout: [{ title: 'Looks', fields: ['|settingsLayout|'] }] });
+defineFeature({ description: 'x', entities: { Card }, surface: { label: 'X', icon: 'File', page: './page.vue', opens: ['|opens|'] } });
+defineFeature({ description: 'x', surface: { label: 'X', page: './page.vue', icon: '|icon|' } });
+definePack({ id: 'x', name: 'X', features: {}, settings: { card: { title: 'Card', fields: settings, layout: [{ fields: ['|groupLayout|'] }] } } });
 
 query('Note').has('titel');
 write(note).set('pinnd', true);
@@ -257,6 +265,14 @@ describe('an editor offers', () => {
     expect(offered.get('surfaceEvent')!.sort()).toEqual(['NOTE.RENAMED', 'SHOW', 'TAB.OPEN']);
     expect(offered.get('ask')!.sort()).toEqual(['count', 'export', 'rename']);
     expect(offered.get('askArgument')!.sort()).toEqual(['id', 'title']);
+  });
+
+  it('the parts of a feature, and the names that one part takes from another', () => {
+    expect(offered.get('featurePart')).toEqual(expect.arrayContaining(['entities', 'settings', 'views', 'commands', 'surface']));
+    expect(offered.get('settingsLayout')!.sort()).toEqual(['size', 'tone']);
+    expect(offered.get('groupLayout')!.sort()).toEqual(['size', 'tone']);
+    expect(offered.get('opens')).toEqual(['Card']);
+    expect(offered.get('icon')).toEqual(expect.arrayContaining(['File', 'Sparkles']));
   });
 });
 

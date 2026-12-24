@@ -9,11 +9,11 @@ import type { ScriptDefinition } from './script.ts';
 import { definitionFile, type FilePath } from './source.ts';
 
 /** Settings of the pack as a whole, on a page of their own: `{ title: 'Assistant', fields: { name: text({ default: '' }) } }` */
-export interface SettingsGroup {
+export interface SettingsGroup<S extends SettingFields = SettingFields> {
   readonly title: string;
-  readonly fields: SettingFields;
+  readonly fields: S;
   /** The page in parts. Without one, every field in the order it is declared */
-  readonly layout?: readonly SettingsPart[];
+  readonly layout?: readonly SettingsPart<Extract<keyof S, string>>[];
   /** Draws the whole page instead */
   readonly form?: FilePath;
 }
@@ -162,7 +162,13 @@ export interface Pack<F = Readonly<Record<string, AnyFeature>>> {
  * Everything the pack is made of is reached from here, so a build reads this one file. Reading it runs it: a module of a
  * pack defines things and does nothing else when it is imported.
  */
-export const definePack = <const F extends Readonly<Record<string, AnyFeature>>>(definition: PackDefinition<F>): Pack<F> => ({
+export const definePack = <
+  const F extends Readonly<Record<string, AnyFeature>>,
+  // The settings of each group, which are what its `layout` may name
+  G extends Readonly<Record<string, SettingFields>>,
+>(
+  definition: PackDefinition<F> & { settings?: { readonly [Group in keyof G]: SettingsGroup<G[Group]> } },
+): Pack<F> => ({
   definition,
   file: definitionFile(),
 });
