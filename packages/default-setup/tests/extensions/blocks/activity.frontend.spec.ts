@@ -89,7 +89,7 @@ it('leads to the changes a turn made', async () => {
 
 it.each([
   ['Thinking', { state: 'streaming' }],
-  ['Thought for 500ms', { state: 'done', durationMs: 500 }],
+  ['Thought for 0.5 s', { state: 'done', durationMs: 500 }],
   ['Thought', { state: 'done' }],
 ])('is called "%s" where what an agent thought is %j', async (title, props) => {
   const root = await mount(ThinkingBlock, { content: 'Low water first', ...props });
