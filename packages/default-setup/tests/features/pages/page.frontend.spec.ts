@@ -4,6 +4,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { settles } from '@apackdev/sdk/testing';
 import { byRole, mount, press, settle, unmountAll } from '@apackdev/sdk/testing/fe';
+import { formatDateTime } from '@apackdev/ui/format';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { effectScope, nextTick } from 'vue';
 import { query } from '#generated/ears.ts';
@@ -22,6 +23,7 @@ import {
   click,
   drag,
   dropFiles,
+  factsOf,
   names,
   openMenu,
   openWindow,
@@ -425,6 +427,37 @@ describe('a folder on disk', () => {
     click(rowOf('plans', FILES));
     await expect.poll(() => names(FILES)).toEqual(['plans', '  now.md', 'other.md']);
     expect(names()).toEqual(['notes']);
+  });
+
+  it('tells the kind, the size and the time of each file, in the order that is asked for from then on', async () => {
+    const { directory, send } = await openFolder({ 'art/a.md': '', 'b.csv': '1,2', 'c.md': 'one two' }, ['art', 'b.csv', 'c.md']);
+    const changed = new Date(2024, 2, 12, 14, 5);
+    for (const [name, days] of Object.entries({ 'art': 0, 'b.csv': 2, 'c.md': 1 })) {
+      const then = new Date(changed);
+      then.setDate(then.getDate() + days);
+      fs.utimesSync(path.join(directory, name), then, then);
+    }
+    click(byRole('button', 'Read again'));
+    const factsNow = () => ['art', 'b.csv', 'c.md'].map((name) => factsOf(rowOf(name, FILES)));
+    await expect.poll(factsNow).toEqual([
+      ['Folder', '', formatDateTime(changed)],
+      ['CSV', '3 B', expect.any(String)],
+      ['Markdown', '7 B', expect.any(String)],
+    ]);
+
+    click(byRole('button', 'Size'));
+    await expect.poll(() => names(FILES)).toEqual(['art', 'c.md', 'b.csv']);
+    click(byRole('button', 'Changed'));
+    await expect.poll(() => names(FILES)).toEqual(['art', 'b.csv', 'c.md']);
+    click(byRole('button', 'Changed'));
+    await expect.poll(() => names(FILES)).toEqual(['art', 'c.md', 'b.csv']);
+    const button = byRole('button', 'Changed');
+    expect([button.getAttribute('aria-pressed'), button.title]).toEqual(['true', 'Ascending']);
+
+    send({ type: 'PAGE.GO', name: 'trash', params: {} });
+    await expect.poll(shown).toContain('Nothing in the trash');
+    click(rowOf('notes'));
+    await expect.poll(() => (document.querySelector(`[aria-label="${FILES}"]`) ? names(FILES) : [])).toEqual(['art', 'c.md', 'b.csv']);
   });
 
   it('gives a file to the system’s trash, once the person said so', async () => {

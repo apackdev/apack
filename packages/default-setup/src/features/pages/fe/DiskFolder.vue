@@ -27,12 +27,34 @@
       <Button @click="folders.refresh(page.id)">Try again</Button>
       <Button @click="pages.trash([page.id])">Remove from the pages</Button>
     </EmptyState>
-    <div v-else class="mx-auto min-h-0 w-full max-w-3xl flex-1 overflow-y-auto px-4 pb-10">
+    <div v-else class="@container mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col overflow-y-auto px-4 pb-10">
+      <div
+        v-if="nodes?.length"
+        role="group"
+        aria-label="Order of the files"
+        class="sticky top-0 z-panel mb-1 flex shrink-0 border-b border-line bg-surface pb-1"
+      >
+        <Button
+          v-for="{ by, label, look } in COLUMNS"
+          :key="by"
+          variant="ghost"
+          size="sm"
+          class="!justify-start aria-pressed:text-fg"
+          :class="look"
+          :aria-pressed="order.by === by"
+          :title="order.by !== by ? undefined : order.isDescending ? 'Descending' : 'Ascending'"
+          @click="order = pressed(order, by)"
+        >
+          {{ label }}
+          <component :is="order.isDescending ? ArrowDown : ArrowUp" v-if="order.by === by" :size="12" aria-hidden="true" />
+        </Button>
+      </div>
       <Tree
         v-if="nodes"
         v-model:expanded="pages.expanded.value"
         v-model:selection="selection"
         v-model:renaming="renaming"
+        class="!min-h-0 shrink-0 grow"
         :label="`Files of ${titleOf(page)}`"
         :nodes="nodes"
         multiple
@@ -48,6 +70,17 @@
         @move="move"
       >
         <template #icon="{ node, isOpen }"><RowIcon :item="node.data" :is-open="isOpen" /></template>
+        <template #after="{ node: { data } }">
+          <span
+            v-if="'entry' in data"
+            data-testid="file-facts"
+            class="-mr-1.5 hidden shrink-0 whitespace-nowrap text-xs text-fg-subtle @xl:flex"
+          >
+            <span class="w-20 truncate px-2">{{ kindInWords(data.entry) }}</span>
+            <span class="w-20 px-2 text-right">{{ data.entry.size === undefined ? '' : formatSize(data.entry.size) }}</span>
+            <span class="w-40 px-2 text-right">{{ formatDateTime(data.entry.changedAt) }}</span>
+          </span>
+        </template>
         <template #empty><EmptyState title="There is nothing in this folder" :icon="FolderOpen" /></template>
       </Tree>
     </div>
@@ -55,19 +88,21 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue';
-import { Ellipsis, FilePlus2, FolderOpen, FolderPlus, FolderX, RefreshCw } from 'lucide-vue-next';
+import { computed, ref, watch } from 'vue';
+import { ArrowDown, ArrowUp, Ellipsis, FilePlus2, FolderOpen, FolderPlus, FolderX, RefreshCw } from 'lucide-vue-next';
 import Button from '@apackdev/ui/design/Button';
 import CopyButton from '@apackdev/ui/design/CopyButton';
 import EmptyState from '@apackdev/ui/design/EmptyState';
 import IconButton from '@apackdev/ui/design/IconButton';
 import Menu from '@apackdev/ui/design/Menu';
 import Tree from '@apackdev/ui/design/Tree';
+import { formatDateTime, formatSize } from '@apackdev/ui/format';
 import type { PageFile } from '../files.ts';
 import { titleOf } from '../tree.ts';
 import type { OpenPage } from '../views.ts';
+import { inOrder, kindInWords, pressed, type FileOrder } from './file-order.ts';
 import { pageMenu } from './menus.ts';
-import { nodesOf, type Node } from './nodes.ts';
+import { nodesOf, type Listing, type Node } from './nodes.ts';
 import PageIcon from './PageIcon.vue';
 import { usePages } from './pages.ts';
 import RowIcon from './RowIcon.vue';
@@ -76,11 +111,26 @@ import { useRows } from './rows.ts';
 const props = defineProps<{ page: OpenPage }>();
 
 const pages = usePages();
-const { files, folders, tree } = pages;
+const { files, folders, stored, tree } = pages;
 const top: PageFile = { id: props.page.id, file: '' };
 
+/** What is told of each file where there is room for it, as wide in the rows as over them */
+const COLUMNS: { by: FileOrder['by']; label: string; look: string }[] = [
+  { by: 'name', label: 'Name', look: '@xl:flex-1' },
+  { by: 'kind', label: 'Kind', look: '@xl:w-20' },
+  { by: 'size', label: 'Size', look: '@xl:w-20 @xl:flex-row-reverse' },
+  { by: 'changed', label: 'Changed', look: '@xl:w-40 @xl:flex-row-reverse' },
+];
+const order = ref(JSON.parse(stored.get('files-by') ?? '{"by":"name","isDescending":false}') as FileOrder);
+watch(order, (now) => stored.set('files-by', JSON.stringify(now)));
+
+function listed(folder: PageFile): Listing | undefined {
+  const listing = folders.listed(folder);
+  return listing && 'entries' in listing ? { entries: inOrder(listing.entries, order.value) } : listing;
+}
+
 const entry = computed(() => tree.value.page(props.page.id));
-const row = computed(() => entry.value && nodesOf([entry.value], () => [], folders.listed)[0]);
+const row = computed(() => entry.value && nodesOf([entry.value], () => [], listed)[0]);
 const nodes = computed(() => row.value?.children);
 const problem = computed(() => row.value?.problem);
 

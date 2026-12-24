@@ -43,11 +43,15 @@ export const canvas = (): HTMLElement => document.querySelector('[data-testid="p
 export const shown = (): string => canvas().textContent!.replace(/\s+/g, ' ').trim();
 
 export const rows = (tree = 'Pages'): HTMLElement[] => [...byRole('tree', tree).querySelectorAll<HTMLElement>('[role="treeitem"]')];
+/** What a row in a folder on disk tells of its file beside the name */
+export const factsOf = (row: HTMLElement): string[] =>
+  [...row.querySelectorAll('[data-testid="file-facts"] > span')].map((fact) => fact.textContent!);
+const nameOf = (row: HTMLElement) => row.textContent!.slice(0, row.textContent!.length - factsOf(row).join('').length).trim();
 /** The names in a tree, each as deep as it stands: `Plans`, `  Now` */
 export const names = (tree?: string): string[] =>
-  rows(tree).map((row) => `${'  '.repeat(Number(row.getAttribute('aria-level')) - 1)}${row.textContent!.trim()}`);
+  rows(tree).map((row) => `${'  '.repeat(Number(row.getAttribute('aria-level')) - 1)}${nameOf(row)}`);
 export function rowOf(name: string, tree?: string): HTMLElement {
-  const row = rows(tree).find((element) => element.textContent!.trim() === name);
+  const row = rows(tree).find((element) => nameOf(element) === name);
   if (!row) throw new Error(`There is no row “${name}” among ${names(tree).join(', ')}`);
   return row;
 }

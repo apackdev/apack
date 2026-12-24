@@ -70,7 +70,28 @@ describe('what is in a folder', () => {
       ['Plan.TXT', 'text'],
     ]);
     expect(await listFiles(folder, 'zoo/deep')).toEqual([
-      { file: 'zoo/deep/a.md', name: 'a.md', kind: 'markdown', path: path.join(folder, 'zoo', 'deep', 'a.md') },
+      {
+        file: 'zoo/deep/a.md',
+        name: 'a.md',
+        kind: 'markdown',
+        path: path.join(folder, 'zoo', 'deep', 'a.md'),
+        size: 0,
+        changedAt: expect.any(Number),
+      },
+    ]);
+  });
+
+  it('says how large each file is, and when each was changed', async () => {
+    const folder = folderOf({ 'a.md': 'twelve bytes', 'sub/': '' });
+    for (const [name, seconds] of [
+      ['a.md', 1000],
+      ['sub', 2000],
+    ] as const) {
+      fs.utimesSync(path.join(folder, name), seconds, seconds);
+    }
+    expect((await listFiles(folder)).map(({ name, size, changedAt }) => [name, size, changedAt])).toEqual([
+      ['sub', undefined, 2_000_000],
+      ['a.md', 12, 1_000_000],
     ]);
   });
 
@@ -78,11 +99,13 @@ describe('what is in a folder', () => {
     const folder = folderOf({ 'real/a.md': '' });
     fs.symlinkSync(path.join(folder, 'real'), path.join(folder, 'linked'));
     fs.symlinkSync(path.join(folder, 'missing.md'), path.join(folder, 'lost.md'));
-    expect((await listFiles(folder)).map(({ name, kind }) => [name, kind])).toEqual([
+    const listed = await listFiles(folder);
+    expect(listed.map(({ name, kind }) => [name, kind])).toEqual([
       ['linked', 'folder'],
       ['real', 'folder'],
       ['lost.md', 'markdown'],
     ]);
+    expect(listed.at(-1), 'nothing is known of it').not.toHaveProperty('changedAt');
   });
 
   it('is refused when the folder is gone', async () => {
