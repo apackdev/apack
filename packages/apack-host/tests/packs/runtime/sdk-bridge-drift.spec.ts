@@ -70,6 +70,7 @@ const UNBRIDGED_BY_POLICY = new Map<string, string>([
   ],
   ['@apackdev/host/build/packages-built', 'checkout build tooling: whether the packages of a checkout are built, which its runner knows'],
   ['@apackdev/host/build/served-file-watches', 'for the dev servers alone: a watch on each file one has served'],
+  ['@apackdev/host/build/folder-watches', "for the CLI's watcher and the dev servers alone: what Linux reports of known files"],
   [
     '@apackdev/host/build/pack-workdir',
     'build-time only: where a build keeps what it does not publish, declared '

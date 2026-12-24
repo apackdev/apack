@@ -5,7 +5,8 @@ with the reasons it is weak. The next owner should propose a better path, not co
 
 **On 2026-12-23** a save reaches the pack's watcher and both dev servers though file events stall: each has a watch on
 every file it builds from or has served. A new file waits for its event everywhere ([open items](#open-items)). Linux has no
-such stall, but the dev servers lost files there too, in another way ([what was seen](#on-linux)), which is repaired as well.
+such stall, but the dev servers and the pack's watcher lost files there in ways of their own
+([what was seen](#on-linux)), which are repaired as well.
 
 ## The problem
 
@@ -102,6 +103,13 @@ and written anew, written over. The window was told of all ten but the last. On 
   watch reports the new file. On macOS nothing does while file events stall, so the window is told that the file is gone, asks
   for it again, and that has it looked at. Before, the plugin lost such a file there.
 
+**The pack's watcher lost a file that a save replaced, with a Node before 24.22.** Linux has no watch over a tree, so Node makes
+one: until 24.22 out of a watch on every file and folder. It opens none on the file that replaces another, and says nothing
+about a known file when the folder's own watch reports it (`lib/internal/fs/recursive_watch.js`, v24.16.0). So the replacing
+save is reported and none after it, until something else asks for a pass. Seen with that code run on macOS: of six saves of one
+file, the second of which replaced it, the first two were reported. From 24.22 on Node goes by its folder watches there. The
+repository asks for Node 24.12 or later, so on Linux the watcher holds the folder of each file it knows as well.
+
 ## Merged work
 
 | PR | What | State |
@@ -135,7 +143,9 @@ dev servers got a watch on each file they serve the same day.
     inputs are the truth. It lists them anew each time, so whatever asks for a pass also finds a new file.
   - `watchedDirectories` holds the folders, and `createFileWatches` each file, on macOS alone.
   - `coalescingRunner` debounces and coalesces requests for a pass.
-- **`packages/apack-cli/src/build/input-subscriptions.ts`:** `createInputSubscriptions` (directory watches, held open) and `createFileWatches`, which handles kqueue arming, inode keys and replace-on-close.
+- **`packages/apack-cli/src/build/input-subscriptions.ts`:** `createInputSubscriptions` (directory watches, held open) and
+  `createFileWatches`, the watches for known files. On macOS it handles kqueue arming, inode keys and replace-on-close; on Linux
+  it is a watch on each file's folder.
 - **`packages/apack-host/src/build/served-file-watches.ts`:** `servedFileWatchesPlugin`, a Vite plugin that both dev servers
   have: the renderer's (`packages/renderer/vite.config.ts`) and `apack pack dev`'s (`packDevServerConfig` in
   `packages/apack-cli/src/build/fe-bundler.ts`).
@@ -201,8 +211,8 @@ dev servers got a watch on each file they serve the same day.
 - **Soak:** `packages/apack-cli/scripts/soak-watch.ts`, `soak-bystander.mjs`, `soak-rounds.ts`, with `tests/build/soak-rounds.spec.ts`.
 - **Tests**, in `packages/apack-cli/tests/build/`:
   - `watcher.spec.ts`: the watcher's rules, one event at a time. `watch.integration.spec.ts`: the real process and real watches.
-  - `input-subscriptions.spec.ts`: the watches, with `fs.watch` faked. `input-subscriptions-live.integration.spec.ts`: on
-    macOS, with real saves.
+  - `input-subscriptions.spec.ts`: the watches, with `fs.watch` faked. `input-subscriptions-live.integration.spec.ts`: with
+    real saves, on macOS, and the watches for known files on Linux too.
   - `fe-bundler-dev-server.integration.spec.ts`: what a pack's dev server watches, and that its window has each save, however
     the file was saved. On macOS no folder reports anything there. `packages/renderer/tests/dev-pack-hmr.integration.spec.ts`
     asks the same of the window's own server, and `packages/apack-host/tests/build/served-file-watches.spec.ts` of the plugin
