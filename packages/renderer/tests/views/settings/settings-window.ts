@@ -46,6 +46,8 @@ export interface SettingsWindow {
   backend: ReturnType<typeof main.connect>;
   /** Shows the window these settings from now on, and that the packs that declare them are installed */
   showSettings(snapshot: SettingsSnapshot): Promise<void>;
+  /** Ends the connection the settings come over */
+  disconnect(): void;
   /** What the shell was asked beside opening a surface */
   askedOfShell: SurfaceEvent[];
   prompts: ReturnType<typeof fakePrompts>;
@@ -116,7 +118,6 @@ export async function openSettingsWindow({
     await arrived();
   };
   if (settings) await showSettings(settings);
-  /** Ends the connection the settings come over */
   const disconnect = () => {
     windowSettings.disconnect();
     windowCatalog.disconnect();

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi, type Mock } from 'vitest';
 import { nextTick, reactive } from 'vue';
 import { mount, unmountAll } from '@apackdev/sdk/testing/fe';
 import LoadState, { type Loading } from '../../src/design/LoadState.vue';
@@ -8,9 +8,9 @@ afterEach(unmountAll);
 
 /** What is loaded by hand: a view as a component reads it */
 function loading(error?: string, data?: unknown) {
-  type One = { data?: unknown; error?: string; refresh: ReturnType<typeof vi.fn> };
-  const one = reactive({ data, error, refresh: vi.fn(() => (one.error = undefined)) }) as One;
-  return one satisfies Loading;
+  type One = Loading & { data?: unknown; error?: string; refresh: Mock<() => void> };
+  const one: One = reactive({ data, error, refresh: vi.fn(() => void (one.error = undefined)) });
+  return one;
 }
 
 const said = (root: ParentNode, role: 'status' | 'alert') => root.querySelector(`[role="${role}"]`)?.textContent.trim();
