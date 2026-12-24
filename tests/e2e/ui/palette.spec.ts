@@ -12,6 +12,9 @@ const NAME = 'Search everything';
 
 const fieldOf = (page: Page) => page.getByRole('combobox', { name: NAME });
 
+/** What this window knows was chosen in the palette */
+const usesOf = (page: Page) => () => page.evaluate(() => Object.keys((window as any).applicationState.read().data.uses));
+
 test('goes to a surface by its name, and lists what was chosen before first', async ({ app, appPage }) => {
   const field = fieldOf(appPage);
   const first = appPage.getByRole('option').first();
@@ -33,6 +36,8 @@ test('goes to a surface by its name, and lists what was chosen before first', as
   await appPage.keyboard.press('Enter');
   await expect.poll(openSurface).toBe('host/developer');
 
+  // The backend counts what was chosen. What it counts while the palette is open is listed first, but isn't selected
+  await expect.poll(usesOf(appPage)).toEqual(expect.arrayContaining(['host/settings', 'host/developer']));
   await appPage.keyboard.press('ControlOrMeta+k');
   await expect(first).toHaveAccessibleName('Go to Settings');
   await appPage.keyboard.press('Enter');
