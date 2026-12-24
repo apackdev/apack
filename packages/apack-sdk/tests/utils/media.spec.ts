@@ -77,7 +77,7 @@ it('takes nothing in from outside of an export, and writes nothing outside of th
   put(path.join(out, 'secrets.json'), 'theirs');
   const text = '![](media://../secrets.json) ![](media://Note-1/../../secrets.json)';
   expect(restoreMediaRefs(text, 'Note-2', out)).toBe(text);
-  expect(() => restoreMediaRefs('![](media://Note-1/cat.png)', '..', out)).toThrow('".." is no id');
+  expect(() => restoreMediaRefs('![](media://Note-1/cat.png)', '..', out)).toThrow(`".." isn't a valid ID`);
   expect(filesIn(media)).toEqual([]);
   expect(filesIn(path.join(media, '..'))).toEqual(['secrets.json']);
   expect(fs.readFileSync(path.join(media, '..', 'secrets.json'), 'utf8')).toBe('secret');

@@ -99,7 +99,7 @@ const nameOf = (directory: string): string => path.basename(directory) || direct
 /** The folder a page shows. One in the trash still does, so that what was typed in a file of it is stored */
 function folderOf(id: PageId, { refuse }: DiskScope): string {
   const folder = query.withTrashed.ids(id).pickOne(['path'])?.path;
-  if (folder === undefined) throw refuse('not-found', 'This folder is not among the pages any more');
+  if (folder === undefined) throw refuse('not-found', 'This folder is no longer in Pages');
   return folder;
 }
 

@@ -3,12 +3,12 @@ import { bool } from '@apackdev/sdk/define';
 export const settings = {
   openLinksInApp: bool({
     label: 'Open links in the built-in browser',
-    help: 'Otherwise they open in your system’s browser.',
+    help: 'When off, links open in your default browser.',
     default: true,
   }),
   showBookmarksBar: bool({
-    label: 'Show the bookmarks bar',
-    help: 'Under the address, once there is a bookmark.',
+    label: 'Show bookmarks bar',
+    help: 'Appears below the address bar once you have a bookmark.',
     default: true,
   }),
 };

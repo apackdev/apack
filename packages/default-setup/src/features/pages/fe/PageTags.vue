@@ -7,7 +7,7 @@
       hide-label
       allow-new
       class="w-80"
-      placeholder="A tag it has, or a new one"
+      placeholder="Search or add tags"
       :model-value="tags"
       :options="options"
       @update:model-value="emit('change', $event)"
@@ -15,7 +15,7 @@
     <template v-else>
       <Badge v-for="name in tags" :key="name" :color="colorOf(name)">{{ name }}</Badge>
       <Button v-if="!disabled" variant="ghost" size="sm" :icon="Tag" :class="tags.length === 0 && '-ml-2'" @click="edit">
-        {{ tags.length > 0 ? 'Tags' : 'Add a tag' }}
+        {{ tags.length > 0 ? 'Edit tags' : 'Add tags' }}
       </Button>
     </template>
   </div>

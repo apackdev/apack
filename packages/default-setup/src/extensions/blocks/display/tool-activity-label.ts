@@ -1,5 +1,5 @@
 // What the header of a reply's tools says they do, did or wait to do, read from what is listed below it: nothing stores it.
-import { formatCount } from '@apackdev/ui/format';
+import { formatCount, formatDuration } from '@apackdev/ui/format';
 import type { ToolActivityEntry } from '#features/threads/be/types.ts';
 import type { ToolKind } from '#features/threads/entities.ts';
 
@@ -16,7 +16,7 @@ const WORDS: Readonly<Record<ToolKind, Words>> = {
   read: { doing: 'Reading', did: 'Read', toDo: 'read', of: ['file'] },
   write: { doing: 'Writing', did: 'Wrote', toDo: 'write', of: ['file'] },
   edit: { doing: 'Editing', did: 'Edited', toDo: 'edit', of: ['file'] },
-  search: { doing: 'Making', did: 'Made', toDo: 'make', of: ['search', 'searches'] },
+  search: { doing: 'Running', did: 'Ran', toDo: 'run', of: ['search', 'searches'] },
   fetch: { doing: 'Fetching', did: 'Fetched', toDo: 'fetch', of: ['page'] },
   run: { doing: 'Running', did: 'Ran', toDo: 'run', of: ['command'] },
   delegate: { doing: 'Delegating', did: 'Delegated', toDo: 'delegate', of: ['task'] },
@@ -75,5 +75,6 @@ function ofTheOnlyCommand(entries: readonly ToolActivityEntry[]): string | undef
   const [only, another] = entries.filter(({ status }) => status === 'running');
   if (only?.kind !== 'run' || another) return undefined;
   const seconds = Math.round((only.durationMs ?? 0) / 1000);
-  return seconds < LONG ? 'Running a command' : `Running a command (${seconds}s)`;
+  if (seconds < LONG) return 'Running a command';
+  return `Running a command (${seconds < 60 ? `${seconds} s` : formatDuration(seconds * 1000)})`;
 }

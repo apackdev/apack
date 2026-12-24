@@ -6,21 +6,19 @@
         v-model="text"
         label="Search pages"
         class="min-w-0 flex-1"
-        :loading="isSearching && !isAnswered"
+        :loading="isSearching && !isAnswered && search.error === undefined"
         :aria-controls="isSearching ? listId : undefined"
         :aria-activedescendant="active ? idOf(active) : undefined"
         @keydown="onKey"
       >
         <template v-if="tag !== undefined" #after>
-          <Badge class="mr-1" :color="colorOf(tag)" :remove-label="`Search all, not only ${tag}`" @remove="tag = undefined">{{
-            tag
-          }}</Badge>
+          <Badge class="mr-1" :color="colorOf(tag)" :remove-label="`Remove the ${tag} filter`" @remove="tag = undefined">{{ tag }}</Badge>
         </template>
       </SearchBox>
       <slot name="beside" />
     </div>
     <div v-if="isSearching" class="min-h-0 flex-1 overflow-y-auto pt-1">
-      <ul v-if="found.length > 0" :id="listId" role="listbox" aria-label="Pages found">
+      <ul v-if="found.length > 0" :id="listId" role="listbox" aria-label="Search results">
         <!-- The keys are the search box's, which says which of these is chosen -->
         <!-- eslint-disable-next-line vuejs-accessibility/click-events-have-key-events -->
         <li
@@ -42,6 +40,7 @@
           <Highlight v-if="page.text" :text="page.text" :ranges="page.textMarks" class="ml-5 mt-0.5 line-clamp-2 text-xs text-fg-muted" />
         </li>
       </ul>
+      <Banner v-else-if="search.error !== undefined" tone="danger" inset>Couldn’t search: {{ search.error }}</Banner>
       <p v-else-if="isAnswered" class="px-2 py-6 text-center text-sm text-fg-muted">
         {{ text.trim() ? `Nothing matches “${text.trim()}”` : `No page is tagged “${tag}”` }}
       </p>
@@ -53,6 +52,7 @@
 <script setup lang="ts">
 import { computed, ref, useId, useTemplateRef, watch } from 'vue';
 import Badge from '@apackdev/ui/design/Badge';
+import Banner from '@apackdev/ui/design/Banner';
 import Highlight from '@apackdev/ui/design/Highlight';
 import SearchBox from '@apackdev/ui/design/SearchBox';
 import { useDebounce } from '@apackdev/ui/composables/useDebounce';

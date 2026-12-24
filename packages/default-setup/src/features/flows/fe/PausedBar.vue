@@ -1,15 +1,12 @@
 <template>
-  <div
-    v-if="settings.isPaused"
-    role="status"
-    class="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-line bg-warning/10 px-3 py-1.5 text-sm text-warning"
-  >
-    <span>All flows are paused. What starts one waits, and so does every run before its next step.</span>
-    <Button size="sm" :icon="Play" @click="set({ path: ['isPaused'], value: false })">Resume</Button>
-  </div>
+  <Banner v-if="settings.isPaused" tone="warning" role="status">
+    All flows are paused. What starts one waits, and so does every run before its next step.
+    <template #actions><Button size="sm" :icon="Play" @click="set({ path: ['isPaused'], value: false })">Resume</Button></template>
+  </Banner>
 </template>
 
 <script setup lang="ts">
+import Banner from '@apackdev/ui/design/Banner';
 import Button from '@apackdev/ui/design/Button';
 import { Play } from 'lucide-vue-next';
 import { useFeature, useSettings } from '#generated/fe.ts';

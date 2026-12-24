@@ -7,7 +7,7 @@
       </Button>
     </EmptyState>
   </div>
-  <NotRead v-else :name="name" :failure="change?.data.failure" @retry="send({ type: 'READ' })" />
+  <LoadState v-else :of="{ error: change?.data.failure, refresh: () => send({ type: 'READ' }) }" :what="name" />
 </template>
 
 <script setup lang="ts">
@@ -15,9 +15,9 @@ import { computed, useTemplateRef } from 'vue';
 import { CloudDownload } from 'lucide-vue-next';
 import Button from '@apackdev/ui/design/Button';
 import EmptyState from '@apackdev/ui/design/EmptyState';
+import LoadState from '@apackdev/ui/design/LoadState';
 import { useState } from '#generated/fe.ts';
 import DiffSides from './DiffSides.vue';
-import NotRead from './NotRead.vue';
 
 /** What a pull request changes in a file */
 const props = defineProps<{ /** Its tab's */ id: string; name: string }>();

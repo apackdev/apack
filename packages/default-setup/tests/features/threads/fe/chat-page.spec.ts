@@ -94,6 +94,32 @@ it('asks for nothing, and shows nothing loading, when the thread has no older me
   }
 });
 
+it('says why the messages could not be read, and asks for the same ones again', () => {
+  const ctx = openThread();
+  try {
+    const page = () => {
+      const chat = ctx.readChat();
+      return within(chat, 'open.page') ? { failure: chat.data.failure, ...chat.data.messagePagination } : undefined;
+    };
+    ctx.latest('chat').push({ ok: false, failure: { kind: 'failed', message: 'The data is being replaced' } });
+    expect(page()).toEqual({ failure: 'The data is being replaced', hasMore: false, isLoading: false });
+
+    ctx.sendChat({ type: 'READ_AGAIN' });
+    expect(page()).toEqual({ failure: undefined, hasMore: false, isLoading: true });
+    expect(ctx.asked('chat')).toEqual([
+      { threadId: 'Thread-t1', limit: 50 },
+      { threadId: 'Thread-t1', limit: 50 },
+    ]);
+
+    // One that can be read again by itself does so
+    ctx.latest('chat').push({ ok: false, failure: { kind: 'failed', message: 'The data is being replaced' } });
+    ctx.pushPage('Thread-t1', ['m-1'], false);
+    expect(page()).toEqual({ failure: undefined, hasMore: false, isLoading: false });
+  } finally {
+    ctx.cleanup();
+  }
+});
+
 it("grows a message's own thread's page until the page lists it", async () => {
   const ctx = startThreads();
   try {

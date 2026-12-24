@@ -13,10 +13,10 @@
     <TextArea
       v-if="allowCustom"
       :model-value="words"
-      label="In your own words"
+      label="Your own answer"
       hide-label
       :rows="1"
-      placeholder="Something else…"
+      placeholder="Or type your own answer"
       :disabled="disabled"
       @update:model-value="write"
       @keydown.enter.exact="onEnter"

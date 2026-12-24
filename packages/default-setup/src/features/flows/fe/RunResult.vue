@@ -5,9 +5,7 @@
       {{ (run.status === 'active' && run.kind === 'step' && run.progress) || STATUS_WORDS[run.status] }}
       <span class="text-xs tabular-nums text-fg-subtle">{{ formatDuration(took) }}</span>
     </p>
-    <p v-if="run.error" role="alert" class="whitespace-pre-wrap break-words rounded-md bg-danger/10 px-2.5 py-2 text-sm text-danger">
-      {{ run.error }}
-    </p>
+    <Banner v-if="run.error" tone="danger" inset class="whitespace-pre-wrap">{{ run.error }}</Banner>
     <section v-for="part in parts" :key="part.label" class="min-w-0">
       <h4 class="mb-1 text-xs font-medium text-fg-muted">{{ part.label }}</h4>
       <ResultValue :value="keptOf(part.value)" />
@@ -21,6 +19,7 @@ import { computed } from 'vue';
 import type { RunTree } from '@apackdev/sdk/services';
 import { isTruncated } from '@apackdev/sdk/utils/pure';
 import { useNow } from '@apackdev/ui/composables/useNow';
+import Banner from '@apackdev/ui/design/Banner';
 import { formatDuration } from '@apackdev/ui/format';
 import ResultValue from '#features/scripts/shared/ResultValue.vue';
 import { keptOf, splitAnswer, STATUS_WORDS } from '../model/run-tree.ts';

@@ -242,10 +242,10 @@ describe('a file', () => {
   it('that can’t be read says why, and is read when it is tried again', async () => {
     h.click('/work/locked.ts');
     await draw();
-    expect(page()).toContain('Opening locked.ts');
+    expect(page()).toContain('Loading locked.ts');
     await h.latestAsk('readFile').refuse('Permission denied', { kind: 'file', code: 'PERMISSION_DENIED' });
     await settle();
-    expect(said()).toContain('locked.ts could not be opened');
+    expect(said()).toContain('Couldn’t load locked.ts');
     expect(said()).toContain('Permission denied');
 
     button('Try again').click();

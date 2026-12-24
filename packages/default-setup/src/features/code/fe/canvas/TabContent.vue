@@ -24,7 +24,11 @@
     />
     <RichText v-else-if="view === 'rich-text'" :id="front.id" :key="front.id" />
     <FilePreview v-else-if="picture" :path="picture.path" :kind="picture.kind" :content="picture.content" />
-    <NotRead v-else-if="view === 'none' && file" :name="nameOf(front)" :failure="file.data.failure" @retry="sendFile({ type: 'READ' })" />
+    <LoadState
+      v-else-if="view === 'none' && file"
+      :of="{ error: file.data.failure, refresh: () => sendFile({ type: 'READ' }) }"
+      :what="nameOf(front)"
+    />
 
     <!-- The text of every open file, which stays while the tab in front holds something else. Not hidden by `v-show`, which
          takes effect after the editor has been laid out for the text it is to show: with no size -->
@@ -41,12 +45,12 @@
 import { computed, useTemplateRef, watch } from 'vue';
 import { FileCode } from 'lucide-vue-next';
 import EmptyState from '@apackdev/ui/design/EmptyState';
+import LoadState from '@apackdev/ui/design/LoadState';
 import { useState } from '#generated/fe.ts';
 import { nameOf } from '../tabs/tabs.ts';
 import ChangeView from './ChangeView.vue';
 import DeletedFileView from './DeletedFileView.vue';
 import FilePreview from './FilePreview.vue';
-import NotRead from './NotRead.vue';
 import OtherEncodingNote from './OtherEncodingNote.vue';
 import PullRequestChangeView from './PullRequestChangeView.vue';
 import RichText from './RichText.vue';

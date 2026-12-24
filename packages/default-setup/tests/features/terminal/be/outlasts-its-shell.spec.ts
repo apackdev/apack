@@ -169,7 +169,7 @@ describe('a terminal asked to keep running', () => {
 
     expect(await app.ask('terminal', 'KEEP', { terminalId: terminal.id, kept: true }, { client: WINDOW })).toMatchObject({
       ok: false,
-      failure: { message: expect.stringContaining('only while terminals are restored') },
+      failure: { message: expect.stringContaining('turn on “Restore terminals on startup”') },
     });
     expect(takeSystemErrors(), "the refusal is the asker's to show, and is told to nobody else").toEqual([]);
     expect(broker.kept).toEqual([]);
@@ -197,7 +197,7 @@ describe('a terminal asked to keep running', () => {
     const { app } = await started();
     expect(await app.ask('terminal', 'KEEP', { terminalId: 'Terminal:none', kept: true }, { client: WINDOW })).toMatchObject({
       ok: false,
-      failure: { message: expect.stringContaining('Terminal:none') },
+      failure: { message: "This terminal isn't running" },
     });
     expect(takeSystemErrors(), "the refusal is the asker's to show, and is told to nobody else").toEqual([]);
     await app.stop();

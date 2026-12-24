@@ -3,10 +3,15 @@
     <TransferPanel
       kind="export"
       label="Export threads"
-      help="Writes every thread that isn't archived to a folder, with all that was said in it."
+      help="Saves your threads, with their messages and artifacts, in a new folder inside the one you choose. Archived threads are left out."
       :run="exportTo"
     />
-    <TransferPanel kind="import" label="Import threads" help="Takes in the threads of a folder they were exported to." :run="importFrom" />
+    <TransferPanel
+      kind="import"
+      label="Import threads"
+      help="Choose a folder of exported threads. Threads that are already in apack are skipped."
+      :run="importFrom"
+    />
   </div>
 </template>
 

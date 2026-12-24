@@ -63,6 +63,6 @@ it('makes room for the canvas, where the name of its thread shows what was made 
   const { shell, sizes } = await openShut();
   shell.stateSystem.send({ ref: 'host/application' }, { type: 'MAXIMIZE_CHAT' });
   expect(sizes().chatMaximized).toBe(true);
-  (await settles(() => button('Tides: show its artifacts'))).click();
+  (await settles(() => button('Tides, open artifacts'))).click();
   expect(sizes().chatMaximized).toBe(false);
 });

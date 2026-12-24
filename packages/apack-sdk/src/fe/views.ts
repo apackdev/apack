@@ -37,8 +37,9 @@ export interface ViewState<Result> {
 export interface UseViewOptions {
   /**
    * Keep showing the last result while the result for new arguments loads, rather than starting again from
-   * `undefined`: for a list that pages further or filters, where blanking between pages is wrong. A view that asks
-   * for something else entirely (another prompt) leaves it off, so it never shows one row under another's name.
+   * `undefined`: for a list that pages further or filters, where blanking between pages is wrong. It goes when that
+   * result can't be had, so whatever stands beside an `error` is of what was asked for. A view that asks for something
+   * else entirely (another prompt) leaves it off, so it never shows one row under another's name.
    */
   keepPrevious?: boolean;
 }
@@ -69,6 +70,8 @@ export function untypedUseView<Result = unknown>(
   });
   const takesArgs = args.length > 0;
   let stop: (() => void) | undefined;
+  /** Whether `data` is of what is asked for now, and not of what was asked before */
+  let isOwn = false;
 
   // The request the arguments ask for now, or nothing; its key is what decides whether anything new was asked
   const current = (): ViewRequest | undefined => {
@@ -98,9 +101,11 @@ export function untypedUseView<Result = unknown>(
         state.status = 'ready';
         state.data = update.value as Result;
         state.error = undefined;
+        isOwn = true;
       } else {
         state.status = 'error';
         state.error = update.error;
+        if (!isOwn) state.data = undefined;
       }
     });
     stop = () => {
@@ -114,7 +119,10 @@ export function untypedUseView<Result = unknown>(
       const request = current();
       return request ? viewKey(request) : undefined;
     },
-    () => subscribe(args[1]?.keepPrevious === true),
+    () => {
+      isOwn = false;
+      subscribe(args[1]?.keepPrevious === true);
+    },
     { immediate: true },
   );
 

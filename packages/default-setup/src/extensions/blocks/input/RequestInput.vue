@@ -1,7 +1,7 @@
 <template>
   <div ref="block" role="group" :aria-label="name" class="space-y-3" :class="!closed && !isGone && 'w-[480px] max-w-full'">
     <PermissionDetails v-if="request.kind === 'permission'" :request="request" />
-    <Button v-else-if="request.kind === 'plan'" variant="link" tone="accent" @click="showPlan(request.artifactId)">Open the plan</Button>
+    <Button v-else-if="request.kind === 'plan'" variant="link" tone="accent" @click="showPlan(request.artifactId)">Open plan</Button>
 
     <RequestAnswered v-if="closed || isGone" :request="request" :answer="answer" :closed="closed" />
     <component
@@ -17,7 +17,7 @@
     <p v-if="problem" role="alert" class="text-sm text-danger">{{ problem }}</p>
     <div v-if="unsaid" class="flex items-start gap-2 text-sm text-fg-muted">
       <p class="min-w-0 whitespace-pre-wrap break-words">You wrote: {{ unsaid }}</p>
-      <CopyButton :text="unsaid" label="Copy what you wrote" />
+      <CopyButton :text="unsaid" label="Copy text" />
     </div>
   </div>
 </template>
@@ -97,7 +97,7 @@ async function send(answer: RequestAnswer, instead?: Instead) {
   const told = await ask('agents', 'send', { threadId, ...instead });
   if (told.ok) return;
   unsaid.value = instead.text;
-  notify({ kind: 'error', title: "It wasn't told what to do instead", text: told.failure.message });
+  notify({ kind: 'error', title: "Couldn't send your instructions", text: told.failure.message });
 }
 
 /** Ends the turn, which has nothing to go on with */

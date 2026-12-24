@@ -3,16 +3,16 @@
     <header class="flex h-9 shrink-0 items-center justify-end gap-0.5 px-2">
       <SavedMark :texts="[head, body]" class="mr-1.5" />
       <Menu v-if="entry" :items="() => fileMenu(pages, { id, entry: entry! })" align="end">
-        <IconButton :icon="Ellipsis" label="What to do with the file" />
+        <IconButton :icon="Ellipsis" label="File actions" />
       </Menu>
     </header>
-    <ConflictNotice :text="head" message="The front matter was changed on the disk." />
-    <ConflictNotice :text="body" message="The file was changed on the disk." />
+    <ConflictNotice :text="head" message="The front matter changed on disk while you were editing it." />
+    <ConflictNotice :text="body" message="The file changed on disk while you were editing it." />
 
-    <EmptyState v-if="isGone" title="This file can't be shown here" :text="problem" :icon="FileX">
-      <Button v-if="entry" @click="openAsCode(entry.path)">Open as code</Button>
+    <EmptyState v-if="isGone" title="Couldn't open this file" :text="problem" :icon="FileX">
+      <Button v-if="entry" @click="openAsCode(entry.path)">Open in Code</Button>
       <Button @click="load">Try again</Button>
-      <Button @click="pages.open(id)">Open its folder</Button>
+      <Button @click="pages.open(id)">Open folder</Button>
     </EmptyState>
     <div v-else-if="read" class="relative min-h-0 flex-1">
       <FindInText v-if="editor?.editor" :editor="editor.editor" />
@@ -21,7 +21,7 @@
           <TextField
             ref="nameField"
             v-model="typedName"
-            label="Name of the file"
+            label="File name"
             hide-label
             bare
             class="file-name ml-[3.25rem] font-bold"
@@ -41,15 +41,16 @@
             show-gutter
             disable-images
             class="grow"
-            label="Text of the file"
+            label="File text"
             :model-value="body.text"
             @update:model-value="body.text = $event"
             @focus-title="nameField?.focus()"
           />
-          <PlainText v-else ref="plain" v-model="body.text" class="ml-[3.25rem] min-h-0 flex-1" label="Text of the file" />
+          <PlainText v-else ref="plain" v-model="body.text" class="ml-[3.25rem] min-h-0 flex-1" label="File text" />
         </div>
       </div>
     </div>
+    <LoadState v-else what="the file" />
   </article>
 </template>
 
@@ -60,6 +61,7 @@ import TiptapEditor from '@apackdev/ui/components/tiptap/TiptapEditor';
 import Button from '@apackdev/ui/design/Button';
 import EmptyState from '@apackdev/ui/design/EmptyState';
 import IconButton from '@apackdev/ui/design/IconButton';
+import LoadState from '@apackdev/ui/design/LoadState';
 import Menu from '@apackdev/ui/design/Menu';
 import TextArea from '@apackdev/ui/design/TextArea';
 import TextField from '@apackdev/ui/design/TextField';

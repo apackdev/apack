@@ -18,22 +18,22 @@ export const TURN_BACK: Record<TurnBack, Way> = {
   revert: {
     label: 'Revert',
     icon: Undo2,
-    title: 'Revert conversation',
-    text: "This message and all that came after it are removed. This can't be undone.",
+    title: 'Revert this conversation?',
+    text: "This message and everything after it will be removed. This can't be undone.",
     action: 'Revert',
   },
   restore: {
     label: 'Revert and restore files',
     icon: FileCode2,
-    title: 'Revert conversation and files',
-    text: "This message and all that came after it are removed, and the files changed since are put back as they were. This can't be undone.",
+    title: 'Revert this conversation and its files?',
+    text: "This message and everything after it will be removed, and the files the agent has changed since will be restored. This can't be undone.",
     action: 'Revert',
   },
   summarize: {
     label: 'Summarize from here',
     icon: Sparkles,
-    title: 'Summarize conversation',
-    text: 'What was said from this message on is summed up, and hidden under the summary. What came before stays as it is.',
+    title: 'Summarize from here?',
+    text: 'The agent replaces this message and everything after it with a summary, which you can expand to see them. Earlier messages stay as they are.',
     action: 'Summarize',
   },
 };

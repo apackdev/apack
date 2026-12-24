@@ -49,7 +49,7 @@ describe('a new page', () => {
     const disk = create('Document', { title: 'Disk', path: '/tmp/disk' }).id();
     const { Gone } = await make(pages, 'Gone');
     await answered(pages.run.trash({ ids: [Gone] }));
-    expect((await refused(pages.run.add({ target: disk }))).message).toBe('“Disk” is a folder on disk, which holds files only');
+    expect((await refused(pages.run.add({ target: disk }))).message).toBe('“Disk” is a folder on disk and can only contain files');
     expect((await refused(pages.run.add({ target: Gone, position: 'after' }))).kind).toBe('invalid');
     expect(query('Document').count()).toBe(1);
   });

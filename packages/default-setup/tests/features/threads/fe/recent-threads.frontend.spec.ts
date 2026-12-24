@@ -45,7 +45,7 @@ async function openBar(props: Record<string, unknown> = {}) {
 }
 
 const recent = () => Array.from(document.querySelectorAll('button')).find((one) => one.textContent?.trim().startsWith('Recent'))!;
-const title = (name: string) => settles(() => button(`${name}: show its artifacts`));
+const title = (name: string) => settles(() => button(`${name}, open artifacts`));
 const lists = (expected: string[]) => settles(() => expect(names()).toEqual(expected));
 
 describe('the threads used last', () => {
@@ -98,8 +98,8 @@ describe('the threads used last', () => {
     recent().click();
     expect(await menuOf(await row('One'))).toEqual([
       'Open chat',
-      'Details',
-      'Artifacts',
+      'Open details',
+      'Open artifacts',
       'Rename',
       'Status',
       'Copy short code',
@@ -128,22 +128,22 @@ describe('the name of the open thread', () => {
     await press('Enter');
     await title('Release');
     expect(stored(id).topic).toBe('Release');
-    expect(focused()).toBe('Release: show its artifacts');
+    expect(focused()).toBe('Release, open artifacts');
   });
 
   it('has the menu of its thread, with what stands beside the chat and over it', async () => {
     thread('One');
     const { asked } = await openBar({ hasTabs: true });
     const all = await menuOf(await title('One'));
-    expect(all.slice(0, 5)).toEqual(['Details', 'Artifacts', 'Rename', 'Status', 'Copy short code']);
+    expect(all.slice(0, 5)).toEqual(['Open details', 'Open artifacts', 'Rename', 'Status', 'Copy short code']);
     const isOn = (label: string) =>
       Array.from(document.querySelectorAll('[role="menuitemcheckbox"]'))
         .find((item) => item.textContent?.includes(label))
         ?.getAttribute('aria-checked');
-    expect([isOn('Artifacts beside the chat'), isOn('Tabs over the chat')]).toEqual(['false', 'true']);
-    await choose('Artifacts beside the chat');
+    expect([isOn('Show artifacts beside the chat'), isOn('Show tabs above the chat')]).toEqual(['false', 'true']);
+    await choose('Show artifacts beside the chat');
     await menuOf(await title('One'));
-    await choose('Tabs over the chat');
+    await choose('Show tabs above the chat');
     expect(asked).toEqual([['toggle-inline-dashboard'], ['toggle-inline-tabs']]);
   });
 
@@ -151,7 +151,7 @@ describe('the name of the open thread', () => {
     thread('One');
     const { asked } = await openBar({ hasSidebar: true });
     await title('One');
-    const sidebar = button('Threads beside the chat');
+    const sidebar = button('Thread sidebar');
     expect(sidebar.getAttribute('aria-pressed')).toBe('true');
     sidebar.click();
     sidebar.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
@@ -166,18 +166,18 @@ describe('a new thread', () => {
     const id = thread('One');
     const { asked } = await openBar();
     add().click();
-    expect(await menuOf(add())).toEqual(['In project', 'As child of']);
-    await choose('As child of', `${stored(id).shortCode} One`);
+    expect(await menuOf(add())).toEqual(['New thread in project', 'New child thread of']);
+    await choose('New child thread of', `${stored(id).shortCode} One`);
     await menuOf(add());
-    await choose('In project', 'No project (ask me)');
+    await choose('New thread in project', 'Choose a folder later');
     expect(asked).toEqual([['new-thread'], ['new-thread-as-child', id], ['new-thread-no-project']]);
   });
 
   it('says where projects are set up while there are none', async () => {
     await openBar();
-    button('In a project, or under another thread').click();
-    await settles(() => expect(offered()).toEqual(['In project', 'As child of']));
-    await choose('In project');
+    button('New thread options').click();
+    await settles(() => expect(offered()).toEqual(['New thread in project', 'New child thread of']));
+    await choose('New thread in project');
     expect(offered()).toContain('Set up projects');
     await closeMenu();
   });

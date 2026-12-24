@@ -45,7 +45,7 @@
           @show="showInFolder"
           @remove="browser?.removeDownload($event)"
         />
-        <Menu :items="menu" align="end"><IconButton :icon="Ellipsis" label="More" /></Menu>
+        <Menu :items="menu" align="end"><IconButton :icon="Ellipsis" label="More actions" /></Menu>
       </div>
     </div>
 
@@ -56,17 +56,28 @@
       @open="send({ type: 'OPEN', url: $event })"
       @remove="removeBookmark"
     />
-    <FindBar v-if="isFinding" ref="findBar" :found="page.found" @find="find" @close="stopFinding" />
+    <FindBar
+      v-if="isFinding"
+      ref="findBar"
+      label="Find in page"
+      class="shrink-0 border-b border-line px-2 py-1"
+      :model-value="words"
+      :of="page.found?.of"
+      :at="page.found?.at"
+      @update:model-value="find"
+      @step="(to) => find(words, to)"
+      @close="stopFinding"
+    />
 
     <!-- The page is drawn over this by the main process, while there is one -->
     <div ref="area" class="flex min-h-0 flex-1 flex-col justify-center bg-surface">
-      <EmptyState v-if="page.problem" :icon="CircleAlert" title="This page can’t be shown" :text="page.problem">
+      <EmptyState v-if="page.problem" :icon="CircleAlert" title="This page can’t be shown" :text="whyNotShown">
         <Button :icon="RotateCw" @click="control('reload')">Try again</Button>
       </EmptyState>
-      <EmptyState v-else-if="data.tabs?.length === 0" :icon="Globe" title="No tab is open">
+      <EmptyState v-else-if="data.tabs?.length === 0" :icon="Globe" title="No open tabs">
         <Button :icon="Plus" @click="send({ type: 'OPEN' })">New tab</Button>
       </EmptyState>
-      <EmptyState v-else-if="data.active && !address" :icon="Globe" title="New tab" text="Type an address, or what to look for." />
+      <EmptyState v-else-if="data.active && !address" :icon="Globe" title="New tab" text="Search or enter an address." />
     </div>
   </div>
 </template>
@@ -95,6 +106,7 @@ import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { useDebounce } from '@apackdev/ui/composables/useDebounce';
 import Button from '@apackdev/ui/design/Button';
 import EmptyState from '@apackdev/ui/design/EmptyState';
+import FindBar from '@apackdev/ui/design/FindBar';
 import IconButton from '@apackdev/ui/design/IconButton';
 import Menu, { type MenuItem } from '@apackdev/ui/design/Menu';
 import { ask } from '#generated/events.ts';
@@ -106,7 +118,6 @@ import BookmarksBar from './components/BookmarksBar.vue';
 import BookmarksButton from './components/BookmarksButton.vue';
 import BrowserTabs from './components/BrowserTabs.vue';
 import DownloadsButton from './components/DownloadsButton.vue';
-import FindBar from './components/FindBar.vue';
 import { tabName } from './tabs.ts';
 import { zoomBeside } from './zoom.ts';
 
@@ -122,6 +133,19 @@ const page = computed((): Partial<BrowserPage> => (tab.value && data.value.pages
 const address = computed(() => {
   const { going } = data.value;
   return (going && going.tab === tab.value?.id ? going.url : page.value.url) || (tab.value?.url ?? '');
+});
+
+/** What Chromium’s names for the commonest reasons mean, for whoever doesn’t know them */
+const REASONS: Readonly<Record<string, string>> = {
+  ERR_INTERNET_DISCONNECTED: 'You’re not connected to the internet',
+  ERR_NAME_NOT_RESOLVED: 'No site was found at this address',
+  ERR_CONNECTION_REFUSED: 'The server refused the connection',
+  ERR_CONNECTION_TIMED_OUT: 'The server took too long to respond',
+};
+const whyNotShown = computed(() => {
+  const problem = page.value.problem ?? undefined;
+  const reason = problem && REASONS[problem];
+  return reason ? `${reason} (${problem}).` : problem;
 });
 
 const go = (url: string, isTyped = false) => send({ type: 'GO', url, isTyped });
@@ -169,14 +193,18 @@ function toggleBookmark() {
 // --- Words in the page -----------------------------------------------------------------------------------------------
 
 const isFinding = ref(false);
+const words = ref('');
 const findBar = useTemplateRef('findBar');
+watch(findBar, (bar) => bar?.focus());
 function startFinding() {
   if (!address.value) return;
   browser?.focus(null);
   isFinding.value = true;
   findBar.value?.focus();
 }
+/** From the start of the page, or a step on from the place that is marked. '' for nothing any more */
 function find(text: string, step?: 'next' | 'previous') {
+  words.value = text;
   if (tab.value) browser?.find(tab.value.id, text, step);
 }
 function stopFinding() {
@@ -189,6 +217,7 @@ watch(
   (_now, before) => {
     if (isFinding.value && before) browser?.find(before, '');
     isFinding.value = false;
+    words.value = '';
   },
 );
 
@@ -211,9 +240,9 @@ function menu(): MenuItem[] {
     { separator: true },
     { label: 'Zoom in', icon: ZoomIn, shortcut: 'cmd+=', disabled: !hasPage, run: zoomKeys['='] },
     { label: 'Zoom out', icon: ZoomOut, shortcut: 'cmd+-', disabled: !hasPage, run: zoomKeys['-'] },
-    { label: `Actual size (${Math.round(zoom.value * 100)}% now)`, shortcut: 'cmd+0', disabled: zoom.value === 1, run: zoomKeys['0'] },
+    { label: `Actual size (now ${Math.round(zoom.value * 100)}%)`, shortcut: 'cmd+0', disabled: zoom.value === 1, run: zoomKeys['0'] },
     { separator: true },
-    { label: 'Open in your browser', icon: ExternalLink, disabled: !isLasting(address.value), run: openOutside },
+    { label: 'Open in default browser', icon: ExternalLink, disabled: !isLasting(address.value), run: openOutside },
     { label: 'Developer tools', icon: CodeXml, disabled: !hasPage, run: () => control('devtools') },
     { separator: true },
     { label: 'Clear browsing data…', icon: Eraser, danger: true, run: () => void clearData() },
@@ -222,8 +251,8 @@ function menu(): MenuItem[] {
 
 async function clearData() {
   const isSure = await confirm({
-    title: 'Clear the browsing data?',
-    text: 'It signs you out of every site and forgets the pages you visited. Your tabs and bookmarks stay.',
+    title: 'Clear browsing data?',
+    text: 'This signs you out of every site and clears your browsing history. Your tabs and bookmarks are kept.',
     action: 'Clear',
     danger: true,
   });
@@ -234,7 +263,7 @@ async function clearData() {
     if (!forgotten.ok) throw new Error(forgotten.failure.message);
     notify({ kind: 'success', title: 'Browsing data cleared' });
   } catch (error) {
-    notify({ kind: 'error', title: 'The browsing data could not be cleared', text: errorMessage(error) });
+    notify({ kind: 'error', title: 'Couldn’t clear browsing data', text: errorMessage(error) });
   }
 }
 

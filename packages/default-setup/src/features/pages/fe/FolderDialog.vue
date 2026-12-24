@@ -23,7 +23,7 @@
       <template v-if="selectDirectory" #after>
         <IconButton
           :icon="FolderOpen"
-          label="Choose the folder…"
+          label="Choose folder…"
           size="sm"
           class="mr-0.5"
           :disabled="isRunning || result !== undefined"
@@ -89,7 +89,7 @@ onBeforeUnmount(() => {
 });
 function sayAfterwards({ title }: FolderQuestion, ended: TransferResult | undefined) {
   if (!ended) return;
-  if ('failed' in ended) notify({ kind: 'error', title: `${title}: failed`, text: ended.failed });
+  if ('failed' in ended) notify({ kind: 'error', title: `Couldn't ${title[0].toLowerCase()}${title.slice(1)}`, text: ended.failed });
   else notify({ kind: ended.problems?.length ? 'warning' : 'success', title: ended.done, text: ended.path });
 }
 

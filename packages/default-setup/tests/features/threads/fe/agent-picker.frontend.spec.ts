@@ -78,14 +78,14 @@ it('chooses the agent and the phase, each called what the settings call it', asy
   await openMenu('Think');
   await choose('Do');
   expect(chosen).toEqual([{ agent: 'codex' }, { plan: false }]);
-  expect(byRole('group', 'Who answers').textContent).toContain('My coder');
+  expect(byRole('group', 'Agent and mode').textContent).toContain('My coder');
   expect(byRole('button', 'Do')).toBeDefined();
 });
 
 it('says by a right click what new chats start with, and leaves this one as it is', async () => {
   const { chosen, settings } = await open();
   await rightClick('Claude Code');
-  expect(checked()).toEqual(['The one used last']);
+  expect(checked()).toEqual(['Last used']);
   await choose('Codex');
   await rightClick('Think');
   expect(checked()).toEqual(['Think']);
@@ -95,7 +95,7 @@ it('says by a right click what new chats start with, and leaves this one as it i
     [['plansFirst'], false],
   ]);
   await rightClick('Claude Code');
-  await choose('The one used last');
+  await choose('Last used');
   expect(settings.resets.map(({ path }) => path)).toEqual([['defaultAgent']]);
   expect(chosen).toEqual([]);
 });
@@ -106,7 +106,7 @@ it('offers no agent that is turned off, and takes none for the one of new chats'
   expect(rows().map(label)).toEqual(['Claude Code']);
   await choose('Claude Code');
   await rightClick('Claude Code');
-  expect(checked()).toEqual(['The one used last']);
+  expect(checked()).toEqual(['Last used']);
   chosen.length = 0;
   picker.value!.takeNext();
   expect(chosen, 'there is no other one').toEqual([]);

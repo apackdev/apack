@@ -36,6 +36,8 @@ export type ActiveChatEvent =
   | { type: 'START_CHAT'; folder?: string; pickFolder?: boolean }
   | { type: 'CHOOSE'; choice: Pick<Where, 'agent' | 'plan'> }
   | { type: 'LOAD_MORE_MESSAGES' }
+  /** Asks for the messages anew, which could not be read */
+  | { type: 'READ_AGAIN' }
   | { type: 'OPEN_MESSAGE'; threadId: string; messageId: string }
   | { type: 'FOCUSED_MESSAGE_SHOWN' }
   | { type: 'TOGGLE_QUICK_PROMPTS'; cursor: { x: number; y: number } }
@@ -56,7 +58,15 @@ type ActiveChatShape = {
     empty: { data: { newChat: NewChat } };
     open: {
       data: MessageStore & { threadId: string };
-      states: { page: { data: { chatLimit: number } } };
+      states: {
+        page: {
+          data: {
+            chatLimit: number;
+            /** Why the messages could not be read */
+            failure?: string;
+          };
+        };
+      };
     };
   };
 };
@@ -85,7 +95,8 @@ function changeAndLookFor<Change extends object>(
     const messagePagination = { hasMore, isLoading: true };
     return { at: 'open.page' as const, data: { ...change, chatLimit: chatLimit + MESSAGE_PAGE_SIZE, messagePagination } };
   }
-  return { data: { ...change, messagePagination: { hasMore, isLoading: false }, ...(isMissing && { focusMessage: null }) } };
+  const messagePagination = { hasMore, isLoading: false };
+  return { data: { ...change, messagePagination, failure: undefined, ...(isMissing && { focusMessage: null }) } };
 }
 
 export const threadsActiveChatState = state<ActiveChatShape, ActiveChatEvent>()({
@@ -120,13 +131,16 @@ export const threadsActiveChatState = state<ActiveChatShape, ActiveChatEvent>()(
       },
       states: {
         page: {
-          data: { chatLimit: MESSAGE_PAGE_SIZE },
+          data: { chatLimit: MESSAGE_PAGE_SIZE, failure: undefined },
           follows: (follow) => ({
             chat: follow('threads', 'chat', {
               from: ['threadId', 'chatLimit'],
               args: ({ threadId, chatLimit }) => ({ threadId, limit: chatLimit }),
               updated: (update, { data, report }) => {
-                if (!update.ok) return;
+                if (!update.ok) {
+                  const messagePagination = { ...data.messagePagination, isLoading: false };
+                  return { data: { failure: update.failure.message, messagePagination } };
+                }
                 const { threadId } = data;
                 if (update.value === null) {
                   report({ type: 'THREAD_DROP_TAB', threadId });
@@ -144,6 +158,10 @@ export const threadsActiveChatState = state<ActiveChatShape, ActiveChatEvent>()(
               if (!hasMore || isLoading) return;
               return { data: { chatLimit: data.chatLimit + MESSAGE_PAGE_SIZE, messagePagination: { hasMore, isLoading: true } } };
             },
+            READ_AGAIN: (_event, { data: { chatLimit, messagePagination } }) => ({
+              at: 'open.page',
+              data: { chatLimit, messagePagination: { ...messagePagination, isLoading: true } },
+            }),
             OPEN_MESSAGE: ({ threadId, messageId }, { data, report }) => {
               report({ type: 'CHAT_OPEN_THREAD', threadId });
               const focusMessage = { threadId, messageId };

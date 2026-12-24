@@ -1,5 +1,5 @@
 <template>
-  <Button variant="ghost" :loading="sending === 'nothing'" :disabled="typeof sending === 'object'">Stop without an answer</Button>
+  <Button variant="ghost" :loading="sending === 'nothing'" :disabled="typeof sending === 'object'">Stop without answering</Button>
 </template>
 
 <script setup lang="ts">

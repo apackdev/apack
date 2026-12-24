@@ -70,7 +70,7 @@ describe('pages with pictures', () => {
       [branch('Document-a', '![](media://Document-a/gone.png) ![](media://../secrets.json)')],
       folderOf(),
     );
-    expect(problems).toEqual(['a.md: a picture it shows is gone']);
+    expect(problems).toEqual(['a.md: an image is missing']);
     expect(pathsIn(directory)).toEqual(['a.md']);
   });
 
@@ -110,8 +110,8 @@ describe('a folder from elsewhere', () => {
     ]);
     expect(pictures).toBe(4);
     expect(problems.toSorted()).toEqual([
-      expect.stringMatching(/^bytes\.md: .*doesn't hold text/),
-      "trip.md: the picture “missing.png” can't be read",
+      expect.stringMatching(/^bytes\.md: .*isn't a text file/),
+      "trip.md: couldn't read the image “missing.png”",
     ]);
   });
 

@@ -3,7 +3,7 @@
 import type { RowRules } from '@elmdb/ears';
 import { defaultsOf, objectSchema } from '../define/fields.ts';
 import type { Entity } from '../define/entity.ts';
-import type { AnyFeature, Artifact, Block, MachineSurface, References, SettingsPart } from '../define/feature.ts';
+import type { AnyFeature, Artifact, Block, References, SettingsPart } from '../define/feature.ts';
 import type { ContentSource, Pack, SettingsGroup } from '../define/pack.ts';
 import { SCRIPT_NAMES, scriptText } from '../define/script-text.ts';
 import { outputSchema, paramsSchema, type ParamSchema, type ScriptDefinition } from '../define/script.ts';
@@ -243,7 +243,7 @@ function describeSurface(surface: NonNullable<AnyFeature['definition']['surface'
   const shared = { label, icon, default: opensFirst, defaultVisible, isPinned, palette, options, opens };
   if (surface.page) return { ...shared, page: take(surface.page, [...at, 'page']) };
 
-  const { state, canvas, panel, chat, chrome, fallbackPanel } = surface;
+  const { state, canvas, panel, chat, chrome } = surface;
   // Every surface's machine starts with the window, and the chat is drawn then
   take(state, [...at, 'state'], 'atStart');
   return {
@@ -255,13 +255,7 @@ function describeSurface(surface: NonNullable<AnyFeature['definition']['surface'
     panel: panel && take(panel, [...at, 'panel']),
     chat: chat && take(chat, [...at, 'chat'], 'atStart'),
     chrome: chrome && take(chrome, [...at, 'chrome'], 'atStart'),
-    fallbackPanel: fallbackPanel && describeFallback(fallbackPanel, at, take),
   };
-}
-
-function describeFallback({ isShown, ...panel }: NonNullable<MachineSurface['fallbackPanel']>, at: string[], take: Take) {
-  take(isShown, [...at, 'fallbackPanel', 'isShown'], 'atStart');
-  return panel;
 }
 
 function describeReferences({ types, categories }: References, at: string[], take: Take): ReferencesManifest {

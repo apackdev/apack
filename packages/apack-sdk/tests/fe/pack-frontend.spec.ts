@@ -19,7 +19,6 @@ const board = defineFeature({
     canvas: { list: './list.vue', card: './card.vue' },
     panel: './panel.vue',
     chrome: './chrome.ts',
-    fallbackPanel: { label: 'Inspect', toggle: { type: 'TOGGLE' }, isShown: './is-shown.ts' },
   },
   references: {
     types: { card: { category: 'cards', icon: 'Square', svgElements: [] } },
@@ -78,7 +77,6 @@ describe('frontendRegistrationOf', () => {
         canvas: { list: drawn('./list.vue'), card: drawn('./card.vue') },
         panel: drawn('./panel.vue'),
         chrome: drawn('./chrome.ts'),
-        fallbackPanel: { label: 'Inspect', toggle: { type: 'TOGGLE' }, isShown: drawn('./is-shown.ts') },
       },
       references: {
         types: { card: { category: 'cards', icon: drawn('Square'), svgElements: [] } },

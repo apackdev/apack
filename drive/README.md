@@ -57,7 +57,7 @@ drive('how long the renderer takes', async ({ app, appPage }) => {
 ## Every screen at once
 
 `look.ts` is the one script that is kept here. It fills a fresh app with data that looks like somebody's and takes a picture
-of every surface, page of Settings, menu and dialog, in both themes and at two widths:
+of every surface, page of Settings, menu and dialog, in both themes and at two widths, and of the kit in both themes:
 
 ```bash
 npm run dev:drive -- drive/look.ts

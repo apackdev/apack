@@ -18,6 +18,7 @@
         class="flex-1 p-1.5"
         :label="status.label"
         :items="threads"
+        :view="view"
         :selection="selection"
         :query="filter.text"
         :has-more="hasMore"
@@ -52,7 +53,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ 'chat': [threadId: string]; 'update:selection': [ids: string[]]; 'update:dragged': [threads: ThreadRow[]] }>();
 
-const { threads, total, hasMore, more } = useThreads(() => ({ filter: props.filter, order: 'created', pinnedFirst: true }), 20);
+const { view, threads, total, hasMore, more } = useThreads(() => ({ filter: props.filter, order: 'created', pinnedFirst: true }), 20);
 
 const isOver = ref(false);
 

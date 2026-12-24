@@ -6,8 +6,8 @@ export const settings = {
     options: { left: 'Left', right: 'Right' },
     control: 'segmented',
     default: 'left',
-    label: 'Task list',
-    help: 'The side of an open task that its list is on.',
+    label: 'Task list position',
+    help: 'Where the list appears when a task is open.',
   }),
   /**
    * The colours of tags. A page may have a tag that isn't here, which has none. `TagList.vue` draws them, since the pages

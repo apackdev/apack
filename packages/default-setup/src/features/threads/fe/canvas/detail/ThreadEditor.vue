@@ -8,16 +8,15 @@
         label="Name"
         hide-label
         bare
-        placeholder="What is it about?"
+        placeholder="Thread name"
         class="min-w-0 flex-1 text-base font-medium"
         @blur="emit('named')"
       />
       <Select v-model="status" label="Status" hide-label size="sm" class="w-36 shrink-0" :options="statuses" />
       <slot name="actions" />
     </header>
-    <p v-if="failure" role="alert" class="shrink-0 border-b border-line bg-danger/10 px-3 py-1.5 text-sm text-danger">
-      It wasn’t saved. {{ failure }}
-    </p>
+    <Banner v-if="failure" tone="danger">Couldn’t save the thread: {{ failure }}</Banner>
+    <slot name="notices" />
     <div class="min-h-0 flex-1 overflow-y-auto">
       <div class="mx-auto flex max-w-4xl flex-col gap-6 p-4">
         <Section title="Instructions">
@@ -41,6 +40,7 @@
 import { computed, onMounted, useTemplateRef } from 'vue';
 import { ArrowLeft } from 'lucide-vue-next';
 import TiptapEditor from '@apackdev/ui/components/tiptap/TiptapEditor';
+import Banner from '@apackdev/ui/design/Banner';
 import IconButton from '@apackdev/ui/design/IconButton';
 import Section from '@apackdev/ui/design/Section';
 import Select from '@apackdev/ui/design/Select';
@@ -65,7 +65,7 @@ const status = defineModel<string>('status', { required: true });
 const instructions = defineModel<string>('instructions', { required: true });
 const tags = defineModel<string[]>('tags', { required: true });
 const emit = defineEmits<{ 'back': []; /** The name was left */ 'named': [] }>();
-defineSlots<{ default(): unknown; /** At the end of the header */ actions(): unknown }>();
+defineSlots<{ default(): unknown; /** At the end of the header */ actions(): unknown; /** Under the header */ notices?(): unknown }>();
 
 const { value: settings } = useSettings('threads');
 

@@ -9,12 +9,12 @@ import { createRequire, registerHooks, SourceMap } from 'node:module';
 import * as path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { getCallSites } from 'node:util';
-import { describePackSource, listPack, typedDoors, type DescribedPack } from '@apackdev/pack-build';
+import { describePackSource, listPack, typedDoors, type DescribedPack, type SourcePlace } from '@apackdev/pack-build';
 import { PACK_FILE } from '@apackdev/pack-format';
 import { PACK_WORK_DIR } from '@apackdev/host/build/pack-workdir';
 import { SOURCE_CONDITION } from '@apackdev/host/build/source-resolution';
 import { PACK_LAYOUT, settingsDefinitionProblems } from '@apackdev/host/packs';
-import type { Pack } from '@apackdev/sdk/define';
+import type { Pack, ScriptDefinition } from '@apackdev/sdk/define';
 import { _withDefinitionFiles, PackDefinitionError } from '@apackdev/sdk/framework';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { bundlePackRuntime, type BundleOptions } from './be-bundler.ts';
@@ -43,7 +43,8 @@ export async function bundleDefinedPack(root: string, outputDir: string, { relea
     return definition;
   }
   const read = await bundlePackRuntime(root, outputDir);
-  const described = describePackSource(root, runBundle(root, path.join(outputDir, PACK_LAYOUT.runtimeEntry)));
+  const { pack, writtenAt } = runBundle(root, path.join(outputDir, PACK_LAYOUT.runtimeEntry));
+  const described = describePackSource(root, pack, writtenAt);
   const problems = settingsDefinitionProblems(described.manifest);
   if (problems.length > 0) throw new PackDefinitionError(described.manifest.id, problems);
   return { ...described, read };
@@ -59,18 +60,20 @@ export async function readPackDefinition(root: string): Promise<PackDefinition> 
   return await bundleDefinedPack(root, bundled);
 }
 
-interface Place {
-  readonly file: string;
-  readonly line: number;
+interface LoadedPack {
+  readonly pack: Pack;
+  /** Where the pack's own source has a function of the bundle */
+  writtenAt(run: ScriptDefinition['run']): SourcePlace | undefined;
 }
 
 /** Runs the pack's bundle and answers the pack `pack.ts` exports, each of its definitions knowing the file it is in */
-function runBundle(root: string, file: string): Pack {
+function runBundle(root: string, file: string): LoadedPack {
   const bundle = fs.realpathSync(file);
   const map = new SourceMap(JSON.parse(fs.readFileSync(`${bundle}.map`, 'utf8')) as ConstructorParameters<typeof SourceMap>[0]);
-  const sourceOf = (line: number, column: number): Place | undefined => {
+  const sourceOf = (line: number, column: number): SourcePlace | undefined => {
     const at = map.findEntry(line - 1, column - 1);
-    return 'originalSource' in at ? { file: path.resolve(path.dirname(bundle), at.originalSource), line: at.originalLine + 1 } : undefined;
+    if (!('originalSource' in at)) return undefined;
+    return { file: path.resolve(path.dirname(bundle), at.originalSource), line: at.originalLine + 1, column: at.originalColumn + 1 };
   };
   const definedIn = () => {
     const site = getCallSites(20, { sourceMap: false }).find(({ scriptName }) => scriptName === bundle);
@@ -96,7 +99,17 @@ function runBundle(root: string, file: string): Pack {
 
   const { default: pack } = exported;
   if (!pack?.definition) throw new Error(`${PACK_FILE} has to export its pack: export default definePack({ … })`);
-  return pack;
+
+  const code = fs.readFileSync(bundle, 'utf8');
+  return {
+    pack,
+    writtenAt(run) {
+      const start = code.indexOf(run.toString());
+      if (start === -1) return undefined;
+      const before = code.slice(0, start).split('\n');
+      return sourceOf(before.length, before.at(-1)!.length + 1);
+    },
+  };
 }
 
 /**
@@ -120,12 +133,12 @@ function thrownAt(
   { stack = '' }: Error,
   bundle: string,
   root: string,
-  sourceOf: (line: number, column: number) => Place | undefined,
-): Place | undefined {
+  sourceOf: (line: number, column: number) => SourcePlace | undefined,
+): SourcePlace | undefined {
   for (const [, file, line, column] of stack.matchAll(/\(?((?:\/|[A-Za-z]:[\\/])[^()\n]*?):(\d+):(\d+)\)?$/gm)) {
     if (file === bundle) return sourceOf(Number(line), Number(column));
     if (file!.startsWith(`${root}${path.sep}`) && !file!.includes(`${path.sep}node_modules${path.sep}`)) {
-      return { file: file!, line: Number(line) };
+      return { file: file!, line: Number(line), column: Number(column) };
     }
   }
   return undefined;

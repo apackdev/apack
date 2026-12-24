@@ -50,7 +50,7 @@ const {
   modelValue = '',
   approveLabel = 'Approve',
   denyLabel = 'Deny',
-  reasonPlaceholder = 'Enter your reason...',
+  reasonPlaceholder = 'Enter a reason',
   reasonRows = 3,
   options,
   response,

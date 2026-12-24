@@ -1,6 +1,6 @@
 <template>
   <p v-if="!answer" class="text-sm text-fg-muted">
-    {{ closed ? 'The turn ended without an answer' : 'Nothing waits for an answer any more' }}
+    {{ closed ? 'The turn ended without an answer' : 'No longer waiting for an answer' }}
   </p>
   <dl v-else class="space-y-2 text-sm">
     <div v-for="({ asked, said, isNo }, index) in lines" :key="index">
@@ -31,8 +31,8 @@ interface Line {
 
 const DECISIONS = {
   approve: 'Approved',
-  'approve-afresh': 'Approved with a fresh start',
-  revise: 'Asked for a change',
+  'approve-afresh': 'Approved in a new thread',
+  revise: 'Changes requested',
   deny: 'Denied',
 };
 
@@ -55,7 +55,7 @@ const lines = computed((): Line[] => {
   if (request.kind === 'input' && answer?.kind === 'input') {
     return request.fields.map((field) => ({ asked: field.label, said: typed(field, answer.values[field.id]) }));
   }
-  if (answer?.kind === 'folder') return [{ said: answer.worktree ? `${answer.path}, in a worktree of its own` : answer.path }];
+  if (answer?.kind === 'folder') return [{ said: answer.worktree ? `${answer.path}, in its own worktree` : answer.path }];
   return [];
 });
 
@@ -66,7 +66,7 @@ function inWords({ options }: BlockQuestion, { selected, words }: QuestionAnswer
 
 function typed({ secret, options }: InputField, value: string | undefined): string | undefined {
   // Whether there was one isn't kept either
-  if (secret) return 'A secret, which is not kept';
+  if (secret) return 'Secret (not saved)';
   return options?.find(({ id }) => id === value)?.label ?? value;
 }
 </script>

@@ -10,6 +10,7 @@
       <IconButton :icon="X" label="Close" size="sm" @click="emit('close')" />
     </header>
 
+    <LoadState :of="view" what="the row" />
     <div v-if="row" class="min-h-0 flex-1 overflow-y-auto">
       <div v-if="row.isInTrash || row.roles.length > 0" class="flex flex-wrap gap-1 px-3 pt-3">
         <Badge v-if="row.isInTrash" tone="warning">In the trash</Badge>
@@ -57,28 +58,28 @@
         </div>
       </div>
     </div>
-    <EmptyState v-else-if="error" title="Couldn't load the row" :text="error" />
     <EmptyState v-else-if="row === null" title="Row not found" text="It was deleted, or its pack is turned off or removed." />
   </section>
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue';
 import { ArrowLeft, ArrowRight, Braces, Copy, Trash2, X } from 'lucide-vue-next';
 import { cellOf, type DataRow } from '@apackdev/host/fe';
+import type { ViewState } from '@apackdev/sdk/fe';
 import DataRenderer from '@apackdev/ui/components/DataRenderer';
 import Badge from '@apackdev/ui/design/Badge';
 import EmptyState from '@apackdev/ui/design/EmptyState';
 import IconButton from '@apackdev/ui/design/IconButton';
+import LoadState from '@apackdev/ui/design/LoadState';
 import RowButton from '@apackdev/ui/design/RowButton';
 import { formatCount } from '@apackdev/ui/format';
 import CellText from './CellText.vue';
 
-defineProps<{
+const { view } = defineProps<{
   id: string;
-  /** Nothing while it is read, and `null` when there is none */
-  row: DataRow | null | undefined;
-  /** Why it can't be read */
-  error?: string;
+  /** Its view, which has `null` where there is no such row */
+  view: ViewState<DataRow | null>;
   isType: (name: string) => boolean;
 }>();
 
@@ -90,6 +91,8 @@ const emit = defineEmits<{
   'delete': [];
   'close': [];
 }>();
+
+const row = computed(() => view.data);
 
 /** Whether a table's cell can say all of it. A text on one line can, unless a cell would cut it */
 const isPlain = (value: unknown) =>

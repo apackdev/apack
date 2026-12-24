@@ -6,12 +6,12 @@ export const settings = {
       skipRevertConfirm: optional(
         bool({
           label: 'Revert without asking',
-          help: 'Take a thread back to a message at once, with no question first.',
+          help: 'Skip the confirmation when you revert a thread to an earlier message.',
         }),
       ),
       quickPrompts: list(object({ id: text({ readOnly: true }), text: text({ label: 'Prompt' }) }), {
         label: 'Quick prompts',
-        help: 'Short prompts to put into what you write.',
+        help: 'Short prompts you can insert into a message.',
         default: [
           { id: 'qp_1', text: 'Write a commit message' },
           { id: 'qp_2', text: 'Plan thoroughly before implementing' },
@@ -28,8 +28,8 @@ export const settings = {
         ],
       }),
       quickPromptNumberKeyInserts: bool({
-        label: 'Insert by number',
-        help: 'A number key puts the prompt into the chat. While this is off, it copies the prompt.',
+        label: 'Insert with number keys',
+        help: 'With the quick prompts open, press a number to insert that prompt. When off, the prompt is copied instead.',
         default: true,
       }),
     },
@@ -37,7 +37,7 @@ export const settings = {
   ),
   statuses: list(object({ color: text({ label: 'Color', control: 'color' }), label: text({ label: 'Status' }) }), {
     label: 'Statuses',
-    help: 'What a thread can be marked as, in this order.',
+    help: 'The statuses a thread can have, in the order they appear.',
     default: [
       { label: 'Backlog', color: '#6B7280' },
       { label: 'Open', color: '#3B82F6' },
@@ -49,7 +49,7 @@ export const settings = {
   }),
   tags: list(object({ color: optional(text({ label: 'Color', control: 'color' })), name: text({ label: 'Tag' }) }), {
     label: 'Tags',
-    help: 'What threads can be sorted by. One that is typed on a thread needs no line here.',
+    help: 'Tags to choose from, with their colors. You can also type a new tag on a thread.',
     default: [
       { name: 'High Priority', color: '#F59E0B' },
       { name: 'Low Priority', color: '#6B7280' },
@@ -64,12 +64,12 @@ export const settings = {
     object({
       id: text({ readOnly: true }),
       color: text({ label: 'Color', control: 'color' }),
-      label: text({ label: 'State' }),
-      busy: bool({ label: 'Moves' }),
+      label: text({ label: 'Name' }),
+      busy: bool({ label: 'Animated' }),
     }),
     {
-      label: 'Chat states',
-      help: 'The dot of a thread, from top to bottom: nothing under way, its agent at work, waiting for you, failed, and done since you looked. One that moves draws the eye.',
+      label: 'Activity',
+      help: 'The dot beside a thread. From top to bottom: idle, working, waiting for you, failed, and finished since you last looked.',
       default: [
         { id: 'idle', label: 'Idle', color: '#6B7280', busy: false },
         { id: 'working', label: 'Working', color: '#FACC15', busy: true },
@@ -82,36 +82,36 @@ export const settings = {
     },
   ),
   clickToChat: bool({
-    label: 'Open the chat',
-    help: 'A click on a thread opens its chat. While this is off, it opens its details.',
+    label: 'Open threads in the chat',
+    help: 'Clicking a thread opens its chat. When off, it opens the thread’s details.',
     default: true,
   }),
   showOnlyRootThreads: bool({
-    label: 'Only root threads',
-    help: 'Leave out the threads that are under another. They are still found from that one.',
+    label: 'Hide child threads',
+    help: 'Leave child threads out of the list. You can still open them from their parent thread.',
     default: true,
   }),
   skipArchiveConfirm: bool({
     label: 'Archive without asking',
-    help: 'Archive a thread at once, with no question first.',
+    help: 'Skip the confirmation when you archive a thread.',
     default: false,
   }),
   recentThreadsLimit: number({
-    label: 'Recent threads',
-    help: 'How many are listed above what you write in an empty chat.',
+    label: 'Number of recent threads',
+    help: 'How many threads the “Recent threads” list below the chat shows.',
     default: 7,
     min: 0,
     max: 50,
     step: 1,
   }),
   recentThreadsSortOrder: choice({
-    options: { created: 'Last created', visited: 'Last visited', message: 'Last written in' },
-    label: 'Order of recent threads',
+    options: { created: 'Date created', visited: 'Last opened', message: 'Last message' },
+    label: 'Sort recent threads by',
     default: 'visited',
   }),
   recordingLimitMinutes: number({
-    label: 'Longest recording',
-    help: 'Recording what you say ends by itself after this long.',
+    label: 'Voice input limit',
+    help: 'Voice input stops automatically after this long.',
     default: 3,
     min: 1,
     max: 60,

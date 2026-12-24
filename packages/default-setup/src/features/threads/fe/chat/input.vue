@@ -43,7 +43,7 @@
           v-model="text"
           mode="input"
           variant="chat"
-          placeholder="Message Agent"
+          placeholder="Message the agent"
           :commands="commands"
           editor-class="w-full px-1.5 pr-2 py-2 rounded-lg min-h-12 focus:outline-none"
           :in-history-mode="history.isShown.value"
@@ -84,7 +84,7 @@
           <IconButton
             v-if="isSpeechSupported"
             :icon="isListening ? MicOff : Mic"
-            :label="isListening ? 'Stop listening' : 'Voice input'"
+            :label="isListening ? 'Stop voice input' : 'Voice input'"
             :tone="isListening ? 'danger' : 'neutral'"
             :shortcut="shortcuts.dictate"
             class="!hidden @lg:!inline-flex"
@@ -94,7 +94,7 @@
         </div>
 
         <div class="flex shrink-0 items-center gap-2">
-          <Tooltip v-if="canStop" text="Stop the agent (Escape, or Escape twice from the message)">
+          <Tooltip v-if="canStop" text="Stop the agent (Esc, or Esc twice while typing)">
             <Button :icon="Square" aria-label="Stop" @click="emit('stop')"><span class="hidden @lg:inline">Stop</span></Button>
           </Tooltip>
           <Button type="submit" variant="solid" tone="accent" aria-label="Send" :disabled="!text.trim() && !isAnyAttached">
@@ -368,7 +368,7 @@ const tools = computed((): MenuItem[] => [
   ...(isSpeechSupported.value
     ? [
         {
-          label: isListening.value ? 'Stop listening' : 'Voice input',
+          label: isListening.value ? 'Stop voice input' : 'Voice input',
           icon: isListening.value ? MicOff : Mic,
           shortcut: shortcuts.dictate,
           run: toggleSpeech,

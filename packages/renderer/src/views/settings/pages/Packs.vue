@@ -6,9 +6,8 @@
       <Button :icon="Plus" @click="asked = {}">Install…</Button>
     </template>
 
-    <p v-if="problem" role="alert" class="break-words text-xs text-danger">{{ problem.title }}: {{ problem.text }}</p>
-    <p v-if="list.error" role="alert" class="break-words text-sm text-danger">Couldn’t load packs: {{ list.error }}</p>
-    <p v-else-if="!list.data" role="status" class="text-sm text-fg-muted">Loading packs…</p>
+    <Banner v-if="problem" tone="danger" inset>{{ problem.title }}: {{ problem.text }}</Banner>
+    <LoadState inset :of="list" what="the packs" />
 
     <Section v-if="packs.length || coming.length" frame="lined">
       <p v-for="[pack, doing] in coming" :key="pack" role="status" class="flex items-center gap-2 px-4 py-3 text-sm text-fg-muted">
@@ -54,8 +53,10 @@ import { computed, ref, shallowRef } from 'vue';
 import { Blocks, Ellipsis, Plus } from 'lucide-vue-next';
 import { HOST, type AppPackSourceSummary, type PackListView } from '@apackdev/host/fe';
 import { untypedUseView } from '@apackdev/sdk/fe';
+import Banner from '@apackdev/ui/design/Banner';
 import Button from '@apackdev/ui/design/Button';
 import EmptyState from '@apackdev/ui/design/EmptyState';
+import LoadState from '@apackdev/ui/design/LoadState';
 import IconButton from '@apackdev/ui/design/IconButton';
 import Menu from '@apackdev/ui/design/Menu';
 import Section from '@apackdev/ui/design/Section';

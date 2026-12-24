@@ -3,7 +3,7 @@
     <PageSearch ref="search" v-model="text" v-model:tag="tag" class="min-h-0 flex-1 p-2">
       <template #beside>
         <IconButton :icon="FilePlus2" label="New page" @click="pages.add({})" />
-        <Menu :items="menu" align="end"><IconButton :icon="Ellipsis" label="More" /></Menu>
+        <Menu :items="menu" align="end"><IconButton :icon="Ellipsis" label="More actions" /></Menu>
       </template>
 
       <div class="-mx-1 mt-2 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-1">
@@ -15,11 +15,14 @@
         </PanelSection>
         <PanelSection name="tree" label="Pages" class="flex shrink-0 grow flex-col">
           <!-- All that is left under the heading is the tree's: its menu opens there too, and files can be dropped there -->
-          <div class="grow"><PageTree :menu="menu" /></div>
+          <div class="grow">
+            <LoadState inset :of="pages.read" what="the pages" />
+            <PageTree v-if="pages.read.data" :menu="menu" />
+          </div>
         </PanelSection>
         <PanelSection v-if="tags.length > 0" name="tags" label="Tags" :opens="false">
           <template #beside>
-            <IconButton :icon="Settings2" label="Change the tags" size="sm" @click="isEditingTags = true" />
+            <IconButton :icon="Settings2" label="Manage tags" size="sm" @click="isEditingTags = true" />
           </template>
           <ul>
             <li v-for="{ name, count } in tags" :key="name">
@@ -43,11 +46,7 @@
       </RowButton>
     </div>
 
-    <Dialog
-      v-model:open="isEditingTags"
-      title="Tags"
-      description="A tag that is renamed or removed here changes on every page that has it."
-    >
+    <Dialog v-model:open="isEditingTags" title="Tags" description="Renaming or removing a tag changes every page that has it.">
       <TagList />
     </Dialog>
   </nav>
@@ -58,6 +57,7 @@ import { computed, ref, useTemplateRef } from 'vue';
 import { Ellipsis, FilePlus2, Settings2, Trash2 } from 'lucide-vue-next';
 import Dialog from '@apackdev/ui/design/Dialog';
 import IconButton from '@apackdev/ui/design/IconButton';
+import LoadState from '@apackdev/ui/design/LoadState';
 import Menu from '@apackdev/ui/design/Menu';
 import RowButton from '@apackdev/ui/design/RowButton';
 import { allMenu } from './menus.ts';

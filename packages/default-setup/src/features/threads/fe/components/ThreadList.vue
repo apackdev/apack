@@ -1,7 +1,9 @@
 <template>
   <!-- A press beside the threads lets go of what is selected, as Escape does -->
   <div ref="scroller" class="@container min-h-0 overflow-y-auto" role="presentation" @scroll="askForMore" @click="letGo">
+    <LoadState v-if="view" inset :of="view" what="the threads" />
     <Tree
+      v-if="!view || view.data !== undefined"
       ref="tree"
       v-model:renaming="renaming"
       :class="hasMore && '!min-h-0'"
@@ -73,6 +75,7 @@ import { X } from 'lucide-vue-next';
 import Button from '@apackdev/ui/design/Button';
 import Highlight from '@apackdev/ui/design/Highlight';
 import IconButton from '@apackdev/ui/design/IconButton';
+import LoadState, { type Loading } from '@apackdev/ui/design/LoadState';
 import type { MenuItem } from '@apackdev/ui/design/Menu';
 import Tree, { type TreeNode, type TreePlace } from '@apackdev/ui/design/Tree';
 import { useSettings, useState } from '#generated/fe.ts';
@@ -89,6 +92,8 @@ const props = withDefaults(
     /** What it lists, for a screen reader: `Recent threads` */
     label: string;
     items: readonly ThreadItem[];
+    /** What they are read with. Until that has an answer the list says how it stands, and when it can't have another */
+    view?: Loading;
     /** What a press on a thread opens. A button in its row opens the other, and its menu both */
     opens?: 'chat' | 'details';
     /** The ids of what is selected. Left out, the list keeps them itself: the thread that is open in the chat, or what was pressed since */
@@ -115,7 +120,7 @@ const props = withDefaults(
      */
     out?: { label: string; run(thread: ThreadRow, branch: string | undefined): void };
   }>(),
-  { opens: 'chat', selection: undefined, expanded: undefined, query: undefined, menu: undefined, out: undefined },
+  { view: undefined, opens: 'chat', selection: undefined, expanded: undefined, query: undefined, menu: undefined, out: undefined },
 );
 
 const emit = defineEmits<{
@@ -226,7 +231,6 @@ watch(() => [props.items, props.expanded, props.hasMore], askForMore, { flush: '
 onMounted(askForMore);
 
 defineExpose({
-  focus: () => tree.value?.focus(),
   /** What has the focus while the keys are on a thread */
   element: () => scroller.value?.querySelector<HTMLElement>('[role="tree"]'),
   /** Puts the keys on a thread and scrolls to it */

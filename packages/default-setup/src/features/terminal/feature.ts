@@ -5,7 +5,7 @@ import { Terminal } from './entities.ts';
 import { flowEvents } from './flow-events.ts';
 
 export const terminal = defineFeature({
-  description: 'The terminals of the Code surface: their shells, what they say and what is kept of them.',
+  description: 'Runs the terminals in Code and restores them when apack starts again.',
   entities: { Terminal },
   system: terminalSystem,
   flowEvents,

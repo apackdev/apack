@@ -1,6 +1,6 @@
 <template>
   <GivenAnswer v-if="disabled && response" :response="response" :name-of="nameOf" :lead="displayText" />
-  <p v-else-if="folders.length === 0" class="text-sm text-fg-muted">There is no project yet</p>
+  <p v-else-if="folders.length === 0" class="text-sm text-fg-muted">No projects yet</p>
   <FolderList v-else :folders="folders" :disabled="disabled" @choose="$emit('submit', $event)" />
 </template>
 

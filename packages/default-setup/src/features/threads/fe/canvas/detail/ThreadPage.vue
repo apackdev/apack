@@ -12,9 +12,10 @@
     @back="send({ type: 'VIEW_LIST' })"
   >
     <template #actions>
-      <Button variant="ghost" size="sm" :icon="MessageSquare" @click="openChat(threadId)">Chat</Button>
-      <Menu :items="entries" align="end"><IconButton :icon="Ellipsis" label="More" size="sm" /></Menu>
+      <Button variant="ghost" size="sm" :icon="MessageSquare" @click="openChat(threadId)">Open chat</Button>
+      <Menu :items="entries" align="end"><IconButton :icon="Ellipsis" label="More actions" size="sm" /></Menu>
     </template>
+    <template #notices><LoadState :of="thread" what="the thread" /></template>
     <LinkedThreads :links="thread.data.linkedThreads ?? []" :of="threadId" :refusal="refusal" @change="link" />
     <ThreadMessages :ids="thread.data.messageIds" />
     <dl class="flex flex-wrap items-center gap-x-5 gap-y-1 border-t border-line pt-3 text-xs text-fg-subtle">
@@ -23,13 +24,14 @@
         <dd class="text-fg-muted">{{ value }}</dd>
       </div>
       <div class="flex items-center gap-1.5">
-        <dt>Id</dt>
+        <dt>ID</dt>
         <dd class="flex items-center gap-1 font-mono text-fg-muted"
-          >{{ threadId }}<CopyButton :text="threadId" label="Copy its id" size="sm"
+          >{{ threadId }}<CopyButton :text="threadId" label="Copy ID" size="sm"
         /></dd>
       </div>
     </dl>
   </ThreadEditor>
+  <LoadState v-else-if="thread.data === undefined" :of="thread" what="the thread" />
 </template>
 
 <script setup lang="ts">
@@ -41,6 +43,7 @@ import { useDebounce } from '@apackdev/ui/composables/useDebounce';
 import Button from '@apackdev/ui/design/Button';
 import CopyButton from '@apackdev/ui/design/CopyButton';
 import IconButton from '@apackdev/ui/design/IconButton';
+import LoadState from '@apackdev/ui/design/LoadState';
 import Menu, { type MenuItem } from '@apackdev/ui/design/Menu';
 import { formatDateTime } from '@apackdev/ui/format';
 import type { ThreadLink } from '#features/threads/be/types.ts';
@@ -96,7 +99,7 @@ const about = computed(() => {
   const { shortCode, timestamp, lastMessageTimestamp } = thread.data ?? {};
   return [
     ['Short code', shortCode ?? ''],
-    ['Made', formatDateTime(timestamp)],
+    ['Created', formatDateTime(timestamp)],
     ['Last message', formatDateTime(lastMessageTimestamp ?? timestamp)],
   ] as const;
 });

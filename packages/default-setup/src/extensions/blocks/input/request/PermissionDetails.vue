@@ -9,7 +9,7 @@
     <p v-if="request.reason" class="text-sm text-fg-muted">{{ request.reason }}</p>
     <ToolInputBlock v-if="writesText" :tool-name="request.tool" :input="request.input" />
     <div v-if="fields > 0" class="overflow-hidden rounded-lg border border-line bg-surface">
-      <Disclosure :label="`All that ${request.tool} is given (${formatCount(fields, 'field')})`">
+      <Disclosure :label="`Everything passed to ${request.tool} (${formatCount(fields, 'field')})`">
         <pre class="max-h-60 overflow-auto whitespace-pre-wrap break-words border-t border-line bg-sunken p-3 font-mono text-xs text-fg">{{
           JSON.stringify(request.input, null, 2)
         }}</pre>

@@ -6,6 +6,7 @@
       class="flex-1 p-2"
       :label="filter.archived ? 'Archived threads' : 'Threads'"
       :items="threads"
+      :view="view"
       :opens="settings?.clickToChat === false ? 'details' : 'chat'"
       :selection="selection"
       multiple
@@ -17,28 +18,24 @@
       @more="more"
     >
       <template #empty>
-        <EmptyState
-          v-if="others.data?.total"
-          title="No matching threads"
-          text="Every thread is left out by what was searched for or chosen."
-          :icon="SearchX"
-        >
-          <Button @click="clear">{{ isChosen(filter) ? 'Clear filters' : 'Show threads under others too' }}</Button>
+        <EmptyState v-if="others.data?.total" title="No matching threads" text="Your search or filters hide all threads." :icon="SearchX">
+          <Button @click="clear">{{ isChosen(filter) ? 'Clear filters' : 'Show child threads' }}</Button>
         </EmptyState>
         <EmptyState
           v-else-if="others.data && filter.archived"
           title="No archived threads"
-          text="Threads you archive are kept here."
+          text="Threads you archive appear here."
           :icon="Archive"
         />
         <EmptyState
           v-else-if="others.data"
           title="No threads yet"
-          text="Create your first thread to start a conversation."
+          text="Create a thread to start working with an agent."
           :icon="MessageCircle"
         >
           <Button variant="solid" tone="accent" :icon="Plus" @click="send({ type: 'SHOW_CREATE_FORM' })">New thread</Button>
         </EmptyState>
+        <LoadState v-else :of="others" what="the threads" />
       </template>
     </ThreadList>
   </div>
@@ -49,6 +46,7 @@ import { computed, useTemplateRef, watch } from 'vue';
 import { Archive, MessageCircle, Plus, SearchX } from 'lucide-vue-next';
 import Button from '@apackdev/ui/design/Button';
 import EmptyState from '@apackdev/ui/design/EmptyState';
+import LoadState from '@apackdev/ui/design/LoadState';
 import { useFeature, useSettings, useState } from '#generated/fe.ts';
 import ThreadList from '../components/ThreadList.vue';
 import { useListFilter } from '../composables/useListFilter.ts';
@@ -61,7 +59,7 @@ const { value: settings } = useSettings('threads');
 const { filter, selection, select, clear } = useListFilter();
 
 const asked = computed(() => threadFilter(filter.value));
-const { threads, total, hasMore, more } = useThreads(() => ({ filter: asked.value, order: 'created', pinnedFirst: true }), 20);
+const { view, threads, total, hasMore, more } = useThreads(() => ({ filter: asked.value, order: 'created', pinnedFirst: true }), 20);
 
 /** With none to show: whether there are any that are left out */
 const others = useFeature('threads').view.threads(() =>

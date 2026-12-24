@@ -151,7 +151,7 @@ describe('moving pages', () => {
   });
 
   it('refuses a place beside a page that is gone', () => {
-    expect(problem(['a'], 'after', 'gone')).toContain('gone');
+    expect(problem(['a'], 'after', 'gone')).toContain('no longer exists');
   });
 
   it('puts pages beside one of their new siblings, or at the end', () => {

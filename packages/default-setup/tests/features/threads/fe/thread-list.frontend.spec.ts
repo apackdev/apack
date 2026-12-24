@@ -16,7 +16,7 @@ import {
 } from '../../../_support/threads-window.ts';
 import { settles, takeSystemErrors } from '@apackdev/sdk/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { defineComponent, h } from 'vue';
+import { defineComponent, h, shallowReactive } from 'vue';
 import ThreadList from '#features/threads/fe/components/ThreadList.vue';
 import { useThreads } from '#features/threads/fe/composables/useThreads.ts';
 import type { ThreadListArgs } from '#features/threads/be/thread-list.ts';
@@ -34,6 +34,15 @@ const listOf = (args: ThreadListArgs = { order: 'created' }, step = 50) =>
       return () => h(ThreadList, { label: 'Threads', items: list.threads.value, hasMore: list.hasMore.value, onMore: list.more, ...attrs });
     },
   });
+
+it('says that there are none once they are read, and not before', async () => {
+  const view: { data?: unknown } = shallowReactive({ data: undefined });
+  await openThreads(defineComponent(() => () => h(ThreadList, { label: 'Threads', items: [], view }, { empty: () => 'No threads yet' })));
+  expect(document.body.textContent).toContain('Loading the threads');
+  expect(document.body.textContent).not.toContain('No threads yet');
+  view.data = [];
+  await settles(() => expect(document.body.textContent).toContain('No threads yet'));
+});
 
 const linksOf = (id: Parameters<typeof stored>[0]) => threadQueries.linkedThreads(id).map(({ relation, topic }) => `${relation} ${topic}`);
 
@@ -59,7 +68,7 @@ describe('a row', () => {
     (await row('Release')).click();
     expect(onChat).toHaveBeenCalledWith(id);
 
-    (await row('Release')).querySelector<HTMLElement>('[aria-label="Details"]')!.click();
+    (await row('Release')).querySelector<HTMLElement>('[aria-label="Open details"]')!.click();
     await settles(() => expect(view()).toBe('view'));
   });
 });
@@ -107,12 +116,12 @@ describe('the menu of a thread', () => {
     thread('Kept', { pinned: true });
     thread('Old', { archived: true });
     await openThreads(listOf());
-    const always = ['Open chat', 'Details', 'Artifacts', 'Rename', 'Status', 'Copy short code'];
+    const always = ['Open chat', 'Open details', 'Open artifacts', 'Rename', 'Status', 'Copy short code'];
     expect(await menuOf(await row('Plain'))).toEqual([...always, 'Pin', 'Archive', 'Delete']);
     await closeMenu();
     expect(await menuOf(await row('Kept')), 'a pinned one is neither put away nor deleted').toEqual([...always, 'Unpin']);
     await closeMenu();
-    expect(await menuOf(await row('Old'))).toEqual([...always, 'Bring back', 'Delete']);
+    expect(await menuOf(await row('Old'))).toEqual([...always, 'Unarchive', 'Delete']);
   });
 
   it('is about all that are selected, when it is opened on one of them', async () => {
@@ -218,7 +227,7 @@ describe('threads that stand under each other', () => {
     (await row('Two')).click();
     (await row('Three')).dispatchEvent(new MouseEvent('click', { bubbles: true, metaKey: true }));
     await menuOf(await row('Two'));
-    await choose('Put under', 'Parent');
+    await choose('Move under', 'Parent');
     await settles(() => expect(linksOf(parent).toSorted()).toEqual(['parent_of One', 'parent_of Three', 'parent_of Two']));
   });
 });

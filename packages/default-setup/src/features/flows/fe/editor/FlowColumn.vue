@@ -1,6 +1,6 @@
 <template>
   <!-- A press beside the cards chooses none of them, as Escape on one does -->
-  <div role="presentation" class="min-h-0 min-w-0 select-none overflow-auto bg-surface" @pointerdown.self="choose(undefined)">
+  <div role="presentation" class="min-h-0 min-w-0 select-none overflow-auto" @pointerdown.self="choose(undefined)">
     <div role="presentation" class="flex min-h-full w-max min-w-full flex-col items-center p-6" @pointerdown.self="choose(undefined)">
       <section
         v-for="trigger in document.triggers"

@@ -13,7 +13,7 @@ import { button } from '../../../_support/page.ts';
 afterEach(leaveNothing);
 
 /** What the panel says of a session that the thread's first message begins */
-const TO_COME = 'It starts with your first message';
+const TO_COME = 'The session starts with your first message';
 
 const make = (threadId: ReturnType<typeof thread>, title: string) =>
   chatCommands.createArtifact({ threadId, artifactType: 'text', title, content: `What ${title} says` }).artifactId;
@@ -93,7 +93,7 @@ it('has the name of the thread whose tab is up in its breadcrumb, for as long as
   send({ type: 'CLOSE_ACTIVE_TAB' });
   await says('Release');
   send({ type: 'CLOSE_ACTIVE_TAB' });
-  await says('Dashboard');
+  await says('Artifacts');
 });
 
 describe('the session with its agent', () => {

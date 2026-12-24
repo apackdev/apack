@@ -104,10 +104,10 @@ export interface PagePlace {
 export function moveProblem(tree: PageTree, ids: readonly string[], { target, position }: PagePlace): string | undefined {
   if (!target) return undefined;
   const beside = tree.page(target);
-  if (!beside) return 'The page it was put beside is gone';
+  if (!beside) return 'The destination page no longer exists';
   if ([beside, ...tree.above(target)].some(({ id }) => ids.includes(id))) return "A page can't be moved into itself";
   const parent = position === 'inside' ? beside : beside.parent && tree.page(beside.parent);
-  if (parent && parent.path !== undefined) return `“${titleOf(parent)}” is a folder on disk, which holds files only`;
+  if (parent && parent.path !== undefined) return `“${titleOf(parent)}” is a folder on disk and can only contain files`;
   return undefined;
 }
 

@@ -6,7 +6,7 @@
     <ContextMenu v-if="isUser && (isTail || !message.status)" :items="more" label="Revert" :disabled="!!message.status">
       <IconButton
         :icon="Undo2"
-        :label="message.status ? 'Revert to input' : 'Revert (right-click for options)'"
+        :label="message.status ? 'Edit message' : 'Revert (right-click for options)'"
         @click="emit('turn-back', 'revert')"
       />
     </ContextMenu>
@@ -14,7 +14,7 @@
     <template v-else>
       <IconButton v-if="canFork" :icon="GitFork" label="Fork conversation" :loading="isForking" @click="forkHere" />
       <IconButton v-if="canFold" :icon="ChevronsUpDown" label="Collapse" @click="emit('fold')" />
-      <CopyButton :text="message.text" label="Copy message text" size="md" />
+      <CopyButton :text="message.text" label="Copy message" size="md" />
       <IconButton v-if="isTail && message.status === 'cancelled'" :icon="RotateCcw" label="Resend message" @click="emit('resend')" />
     </template>
   </div>

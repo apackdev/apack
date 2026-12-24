@@ -4,19 +4,21 @@
     <template v-if="goal">
       <p class="mt-2 flex flex-wrap items-center gap-2 text-xs text-fg-muted">
         <Badge :tone="STATES[goal.state].tone">{{ STATES[goal.state].name }}</Badge>
-        {{ isOver ? `after ${formatCount(goal.turns, 'turn')}` : `${goal.turns} of at most ${formatCount(MAX_GOAL_TURNS, 'turn')}` }}
+        {{ isOver ? `after ${formatCount(goal.turns, 'turn')}` : `${goal.turns} of up to ${formatCount(MAX_GOAL_TURNS, 'turn')}` }}
       </p>
       <p class="mt-2 max-w-prose whitespace-pre-wrap break-words text-sm text-fg">{{ goal.text }}</p>
     </template>
-    <p v-else class="mt-0.5 text-xs text-fg-subtle">It works towards one turn after turn, without you, until it says that it is there.</p>
+    <p v-else class="mt-0.5 text-xs text-fg-subtle"
+      >The agent works on a goal turn after turn, without waiting for you, until it says it's done.</p
+    >
 
     <WordsForm
       v-if="isWriting"
       ref="form"
       v-model="words"
       class="mt-3"
-      label="What it is to work towards"
-      :action="goal?.state === 'active' ? 'Change' : 'Start'"
+      label="Goal"
+      :action="goal?.state === 'active' ? 'Save' : 'Start'"
       :sending="asked !== undefined"
       @say="give"
       @back="write(false)"
@@ -26,7 +28,7 @@
         {{ flow.label }}
       </Button>
       <Button ref="opener" size="sm" :disabled="asked !== undefined" @click="write(true)">
-        {{ !goal ? 'Give it a goal…' : isOver ? 'Another goal…' : 'Change…' }}
+        {{ !goal ? 'Set a goal…' : isOver ? 'New goal…' : 'Edit…' }}
       </Button>
       <Button v-if="goal" size="sm" variant="ghost" :loading="asked === 'clear'" :disabled="asked !== undefined" @click="clear">
         Clear
@@ -58,7 +60,7 @@ const { threadId, agent, goal } = defineProps<{
 }>();
 
 const STATES = {
-  active: { name: 'Working towards it', tone: 'accent' },
+  active: { name: 'In progress', tone: 'accent' },
   paused: { name: 'Paused', tone: 'neutral' },
   reached: { name: 'Reached', tone: 'success' },
   ended: { name: 'Not reached', tone: 'warning' },
@@ -69,7 +71,7 @@ const isOver = computed(() => goal?.state === 'reached' || goal?.state === 'ende
 /** What has it stop, or go on */
 const flow = computed(() => {
   if (goal?.state === 'active') return { words: 'pause', label: 'Pause' };
-  return { words: 'resume', label: isOver.value ? 'Go on' : 'Resume' };
+  return { words: 'resume', label: isOver.value ? 'Continue' : 'Resume' };
 });
 
 const words = useSurfaceDraft(featureRef('threads'), `goal:${threadId}:${agent}`, '');

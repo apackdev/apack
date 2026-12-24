@@ -117,8 +117,8 @@ function createPages() {
     stored,
     all,
     tree,
-    /** Whether the pages were read at all */
-    isRead: computed(() => read.data !== undefined),
+    /** What the pages are read with. It has nothing until they are there, and says why they could not be read */
+    read,
     /** Those that were open last, the latest first */
     recent: view.recent({ limit: 20 }),
     inTrash,
@@ -172,7 +172,11 @@ function createPages() {
     async addFiles(files: readonly File[], at: Partial<PagePlace> = {}) {
       const readable = files.filter(({ name }) => /\.(?:md|markdown|txt|text)$/i.test(name));
       if (readable.length < files.length) {
-        notify({ kind: 'warning', title: 'Only Markdown and text files become pages', text: `${files.length - readable.length} left out` });
+        notify({
+          kind: 'warning',
+          title: 'Only Markdown and text files can become pages',
+          text: `Skipped ${formatCount(files.length - readable.length, 'file')}.`,
+        });
       }
       if (readable.length === 0) return;
       const read = await Promise.all(readable.map(async (file) => ({ name: file.name, text: await file.text() })));
@@ -189,14 +193,14 @@ function createPages() {
     move: (ids: PageId[], at: PagePlace) => told(run.move({ ids, ...at })),
 
     async trash(ids: PageId[]) {
-      const title = `${named(ids)} ${ids.length === 1 ? 'is' : 'are'} in the trash`;
+      const title = `Moved ${named(ids)} to the trash`;
       const isFolder = ids.some((id) => tree.value.page(id)?.path !== undefined);
       const trashed = await told(run.trash({ ids }));
       if (!trashed.ok) return;
       const takeAway = notify({
         kind: 'info',
         title,
-        ...(isFolder && { text: 'The folder and its files stay on the disk.' }),
+        ...(isFolder && { text: 'The folder and its files stay on your disk.' }),
         action: { label: 'Undo', run: () => void told(run.restore({ ids })) },
       });
       for (const id of ids) trashNotices.set(id, takeAway);
@@ -208,11 +212,8 @@ function createPages() {
     async destroy(page: { id: PageId; title: string }) {
       const under = inTrash.data?.find(({ id }) => id === page.id)?.under ?? 0;
       const isSure = await confirm({
-        title: `Delete “${titleOf(page)}” for good?`,
-        text:
-          under > 0
-            ? `${formatCount(under, 'page')} under it ${under === 1 ? 'goes' : 'go'} with it. This can't be undone.`
-            : "This can't be undone.",
+        title: `Permanently delete “${titleOf(page)}”?`,
+        text: under > 0 ? `This also deletes ${formatCount(under, 'subpage')} and can't be undone.` : "This can't be undone.",
         action: 'Delete',
         danger: true,
       });
@@ -223,7 +224,7 @@ function createPages() {
     async resetShipped(page: { id: PageId; title: string }) {
       const isSure = await confirm({
         title: `Reset “${titleOf(page)}”?`,
-        text: 'What you changed in it is lost, for good.',
+        text: "Your changes are replaced with the version from its pack. This can't be undone.",
         action: 'Reset',
         danger: true,
       });
@@ -233,7 +234,7 @@ function createPages() {
     async emptyTrash() {
       const count = (inTrash.data ?? []).reduce((all, { under }) => all + 1 + under, 0);
       const isSure = await confirm({
-        title: `Delete ${formatCount(count, 'page')} for good?`,
+        title: `Permanently delete ${formatCount(count, 'page')}?`,
         text: "This can't be undone.",
         action: 'Empty trash',
         danger: true,
@@ -243,7 +244,7 @@ function createPages() {
 
     exportPages(ids?: PageId[]) {
       question.value = {
-        title: ids ? `Export ${named(ids)}` : 'Export every page',
+        title: ids ? `Export ${named(ids)}` : 'Export all pages',
         text: EXPORT_HELP,
         action: 'Export',
         run: (into) => exportInto(run, into, ids),
@@ -261,9 +262,9 @@ function createPages() {
 
     linkFolder(at: Partial<PagePlace> = {}) {
       question.value = {
-        title: 'Show a folder on disk',
-        text: 'It stands among your pages, and what is in it stays where it is.',
-        action: 'Show',
+        title: 'Add a folder from disk',
+        text: 'The folder appears among your pages. Its files stay where they are on your disk.',
+        action: 'Add',
         run: async (directory) => {
           const linked = await run.linkFolder({ directory, ...at });
           if (!linked.ok) return { failed: linked.failure.message };
@@ -274,8 +275,8 @@ function createPages() {
 
     relinkFolder(id: PageId) {
       question.value = {
-        title: 'Choose the folder again',
-        text: 'For when it was moved or renamed on the disk.',
+        title: 'Locate the folder',
+        text: 'Choose the folder again if it was moved or renamed.',
         action: 'Choose',
         run: async (directory) => {
           const relinked = await run.relinkFolder({ id, directory });

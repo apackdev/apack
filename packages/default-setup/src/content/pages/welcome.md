@@ -38,7 +38,7 @@ The window has these parts:
 1. **Send your first message** — click `+ New thread` at the bottom of the chat, type a request, and hit Send
 2. **Choose a folder** — the agent works in the folder you last opened in Code, and the chat asks for one if there is none. The arrow beside `+ New thread` starts a thread in another project
 3. **Handle permissions** — when an agent wants to edit files, you'll see an approve/deny prompt inline
-4. **Review artifacts** — diffs and plans are under **Dashboard** in Threads, beside the session's settings and usage
+4. **Review artifacts** — diffs and plans are under **Artifacts** in Threads, beside the session's settings and usage
 5. **Import past sessions** — use `/import` to bring in the sessions you had with the agent in a terminal
 
 ---

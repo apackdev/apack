@@ -1,6 +1,9 @@
 // A script runs from its text, away from the file it is written in, so what a build says of it is what running it would.
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
 import { definePack, text, type ScriptDefinition } from '@apackdev/sdk/define';
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 import { scriptText } from '@apackdev/sdk/framework';
 import { asWritten, scriptProblems } from '../../src/pack/scripts.ts';
 
@@ -58,36 +61,63 @@ it('leaves one whose text cannot be taken to who says so', () => {
   expect(problemsOf((scope) => shout(String(scope.params.name)))).toEqual([]);
 });
 
-describe('a script that a bundler gave other names', () => {
-  /** What the text of a script is taken for, when this is what the bundle has */
-  const textOf = (run: string) => {
-    const bundled = Object.assign(() => undefined, { toString: () => run });
-    return scriptText(asWritten({ id: 'mine', kind: 'action', label: 'Mine', params: {}, run: bundled }).run);
+describe('a script as its author wrote it', () => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'scripts-'));
+  afterAll(() => fs.rmSync(folder, { recursive: true }));
+
+  /** What is taken of a script whose function begins at the mark in `source` */
+  const textOf = (source: string) => {
+    const file = path.join(folder, 'script.ts');
+    fs.writeFileSync(file, source.replace('▸', ''));
+    const before = source.slice(0, source.indexOf('▸')).split('\n');
+    const loaded = Object.assign(() => undefined, { toString: () => '() => loaded' });
+    const place = { file, line: before.length, column: before.at(-1)!.length + 1 };
+    return scriptText(asWritten({ id: 'mine', kind: 'action', label: 'Mine', params: {}, run: loaded }, place).run);
   };
 
   it.each([
-    ['a method', 'async run({ params, services: services2 }) {\n    return services2.pages.find(params.page);\n  }'],
-    ['an arrow', '({ params, services: services2 }) => services2.pages.find(params.page)'],
-    ['an arrow that waits', 'async ({ params, services: services2 }) => {\n    return services2.pages.find(params.page);\n  }'],
-    ['a function', 'function({ params, services: services2 }) {\n    return services2.pages.find(params.page);\n  }'],
-  ])('has its own again: %s', (_form, run) => {
-    expect(textOf(run)).toBe('return services.pages.find(params.page);');
+    ['a method', 'defineAction({ ▸run({ params }) { return params.page; } })'],
+    ['a method that waits', 'defineAction({ ▸async run({ params }: Given): Promise<string> { return params.page; } })'],
+    ['an arrow', 'defineAction({ run: ▸({ params }) => params.page })'],
+    ['an arrow that waits', 'defineAction({ run: ▸async ({ params }: Given) => { return params.page; } })'],
+    ['a function', 'defineAction({ run: ▸function ({ params }) { return params.page; } })'],
+    ['one that is written beside it', 'const run = ▸({ params }: Given): string => params.page;\ndefineAction({ run })'],
+  ])('is taken from %s', (_form, source) => {
+    expect(textOf(source)).toBe('return params.page;');
   });
 
-  it('has them where they stand for a value, and what is only called the same as it was', () => {
-    const run = `run({ params, log: log2, services: services3 }) {
-    log2("services3 of log2", { services: services3, log2: Math.log2(params.n), log2 });
-    const { log2: power } = Math;
-    const inner = (services4) => services4 + power(2);
-    return { log2 };
-  }`;
-    expect(textOf(run)).toBe(`log("services3 of log2", { services, log2: Math.log2(params.n), log2: log });
-const { log2: power } = Math;
-const inner = (services4) => services4 + power(2);
-return { log2: log };`);
+  it('has its comments, its empty lines and its names, and none of its types', () => {
+    const source = `const tidy = defineAction({
+  id: 'tidy',
+  /** Says how many there are of each */
+  ▸async run({ params, services }: ScriptScope<{ ids: string[] }>): Promise<Map<string, number>> {
+    type Row = { name: string };
+    interface Seen extends Map<string, number> {}
+    // As 'Pages' has them, the newest first
+    const seen: Seen = new Map<string, number>();
+
+    for (const id of params.ids as readonly string[]) {
+      const row = services.data.find<Row>(id)! satisfies Row;
+      const name = <T,>(given?: T): T | string => given ?? row!.name;
+      let count!: number;
+      seen.set(name(<string>id), count < 2 ? 1 : 2);
+    }
+    return seen;
+  },
+});`;
+    expect(textOf(source)).toBe(`// As 'Pages' has them, the newest first
+const seen = new Map();
+
+for (const id of params.ids) {
+  const row = services.data.find(id);
+  const name = (given) => given ?? row.name;
+  let count;
+  seen.set(name(id), count < 2 ? 1 : 2);
+}
+return seen;`);
   });
 
-  it('is refused all the same when its author has another name for one', () => {
-    expect(textOf('run({ params: given }) {\n    return given;\n  }')).toBeUndefined();
+  it('is as it was loaded where more of it than its types is TypeScript’s', () => {
+    expect(textOf('defineAction({ ▸run() { return new (class { readonly at = 1; })(); } })')).toBe('return loaded;');
   });
 });

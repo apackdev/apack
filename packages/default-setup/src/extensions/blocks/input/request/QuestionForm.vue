@@ -18,7 +18,7 @@
         tone="accent"
         :loading="typeof sending === 'object'"
         :disabled="sending === 'nothing' || answered.length === 0"
-        >Answer</Button
+        >Submit</Button
       >
       <DeclineButton :sending="sending" @click="$emit('decline')" />
       <span v-if="!isAlone" class="text-xs text-fg-subtle">{{ answered.length }} of {{ request.questions.length }} answered</span>

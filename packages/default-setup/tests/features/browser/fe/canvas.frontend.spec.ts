@@ -116,7 +116,7 @@ async function closed() {
 const menuItem = (name: string) =>
   Array.from(document.querySelectorAll<HTMLElement>('[role^=menuitem]')).find((item) => item.textContent?.trim().startsWith(name))!;
 async function choose(name: string) {
-  button('More').click();
+  button('More actions').click();
   await nextTick();
   menuItem(name).click();
   await closed();
@@ -176,7 +176,7 @@ describe('the page', () => {
 
   it('is out of the way while something is open over it', async () => {
     await show();
-    button('More').click();
+    button('More actions').click();
     await nextTick();
     expect(pages.last('setPlace')).toEqual([null]);
     await press('Escape');
@@ -213,7 +213,7 @@ describe('the page', () => {
   it('says why it can’t be drawn, and is tried again', async () => {
     await show();
     await say('a', { url: 'https://a.example/', problem: 'ERR_INTERNET_DISCONNECTED' });
-    expect(document.body.textContent).toContain('ERR_INTERNET_DISCONNECTED');
+    expect(document.body.textContent).toContain('You’re not connected to the internet (ERR_INTERNET_DISCONNECTED).');
     button('Try again').click();
     expect(pages.last('control')).toEqual(['a', 'reload']);
   });
@@ -375,7 +375,7 @@ describe('a bookmark', () => {
     expect(document.querySelectorAll('[role=menu]')).toHaveLength(0);
 
     await askFor(button('b marked'));
-    menuItem('Open in a new tab').click();
+    menuItem('Open in new tab').click();
     await closed();
     expect(asked).toEqual([{ type: 'open', window: 'main', url: 'https://b.example/' }]);
     await askFor(button('b marked'));
@@ -399,7 +399,7 @@ describe('a bookmark', () => {
 });
 
 describe('words in the page', () => {
-  const bar = () => document.querySelector('[aria-label="Find in page"]')?.closest('[role=presentation]');
+  const bar = () => document.querySelector('[role=search]');
   async function find(text: string) {
     await askScreen('find');
     await nextTick();
@@ -422,7 +422,7 @@ describe('words in the page', () => {
     expect(pages.last('find')).toEqual(['a', 'word', 'previous']);
 
     await press('Escape');
-    expect(bar()).toBeUndefined();
+    expect(bar()).toBeNull();
     expect([pages.last('find'), pages.last('focus')]).toEqual([['a', '', undefined], ['a']]);
   });
 
@@ -431,15 +431,19 @@ describe('words in the page', () => {
     await find('word');
     document.querySelectorAll<HTMLElement>('[role=tab]')[1].click();
     await nextTick();
-    expect(bar()).toBeUndefined();
+    expect(bar()).toBeNull();
     expect(pages.last('find')).toEqual(['a', '']);
+
+    await askScreen('find');
+    await nextTick();
+    expect(input('Find in page').value).toBe('');
   });
 });
 
 describe('the menu', () => {
   it('opens the page in the system’s browser, and its developer tools', async () => {
     await show();
-    await choose('Open in your browser');
+    await choose('Open in default browser');
     expect(external).toEqual(['https://a.example/']);
     await choose('Developer tools');
     expect(pages.last('control')).toEqual(['a', 'devtools']);
@@ -488,9 +492,9 @@ describe('downloads', () => {
     ]);
     // One under way is no file to show yet
     expect(document.querySelectorAll('[role=dialog] [aria-label^=Show]')).toHaveLength(1);
-    button('Show a.zip in its folder').click();
+    button('Show a.zip in folder').click();
     expect(external).toEqual(['/downloads/a.zip']);
-    button('Stop film.mov').click();
+    button('Cancel film.mov').click();
     expect(pages.last('removeDownload')).toEqual([2]);
     button('Remove a.zip from the list').click();
     expect(pages.last('removeDownload')).toEqual([1]);
@@ -508,7 +512,7 @@ describe('downloads', () => {
     expect(said()).toBe('a.zip512 B so far');
     pages.download([{ id: 1, path: 'C:\\Downloads\\a.zip', state: 'interrupted', received: 512, total: 0 }]);
     await nextTick();
-    expect([said(), isMarked()]).toEqual(['a.zipIt broke off', false]);
+    expect([said(), isMarked()]).toEqual(['a.zipInterrupted', false]);
   });
 });
 
@@ -606,7 +610,7 @@ describe('the tabs', () => {
     await show();
     setRows([]);
     await nextTick();
-    expect(document.body.textContent).toContain('No tab is open');
+    expect(document.body.textContent).toContain('No open tabs');
     expect(pages.last('setPlace')).toEqual([null]);
     expect(asks('open')).toEqual([]);
   });

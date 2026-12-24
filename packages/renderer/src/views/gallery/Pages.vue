@@ -18,6 +18,26 @@
       <Button variant="solid" tone="accent">Install…</Button>
     </EmptyState>
   </Example>
+  <Example of="LoadState" stacked>
+    <LoadState what="the packs" />
+    <LoadState :of="{ error: 'The list of them is broken.', refresh }" what="the packs" />
+    <LoadState inset :of="{ data: [], error: 'The list of them is broken.', refresh }" what="the packs" />
+  </Example>
+  <Example of="Banner" stacked>
+    <Banner tone="info">
+      The app ships a newer version than the one you began with.
+      <template #actions><Button size="sm">Compare</Button></template>
+    </Banner>
+    <Banner tone="warning" inset>Its trigger has nothing that starts it.</Banner>
+    <Banner tone="danger" inset>It wasn’t saved. The disk is full.</Banner>
+  </Example>
+  <Example of="PanelResizer" stacked>
+    <div v-for="subtle in [false, true]" :key="`${subtle}`" class="flex h-24 w-full border border-line text-fg-muted">
+      <p class="shrink-0 truncate p-2" :style="{ width: `${width}px` }">A list</p>
+      <PanelResizer orientation="horizontal" label="Resize the list" :subtle="subtle" @resize="width += $event" />
+      <p class="min-w-0 flex-1 truncate p-2" :class="subtle && 'border-l border-line'">What is chosen in it</p>
+    </div>
+  </Example>
   <Example of="TransferPanel" stacked>
     <TransferPanel
       kind="import"
@@ -46,11 +66,17 @@ import SchemaForm, { type FormLayout, type JsonSchema } from '@apackdev/ui/compo
 import TransferEnd, { type TransferResult } from '@apackdev/ui/components/TransferEnd';
 import TransferPanel from '@apackdev/ui/components/TransferPanel';
 import ActionRow from '@apackdev/ui/design/ActionRow';
+import Banner from '@apackdev/ui/design/Banner';
 import Button from '@apackdev/ui/design/Button';
 import EmptyState from '@apackdev/ui/design/EmptyState';
 import IconButton from '@apackdev/ui/design/IconButton';
+import LoadState from '@apackdev/ui/design/LoadState';
+import PanelResizer from '@apackdev/ui/design/PanelResizer';
 import Section from '@apackdev/ui/design/Section';
 import Example from './Example.vue';
+
+const refresh = () => {};
+const width = ref(200);
 
 const FORMATS = [
   { value: 'markdown', label: 'Markdown' },

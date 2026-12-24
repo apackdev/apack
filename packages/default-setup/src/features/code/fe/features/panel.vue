@@ -15,6 +15,7 @@
     <PanelResizer
       v-if="code.data.panelTerminal.isExpanded"
       orientation="vertical"
+      label="Resize the terminals"
       subtle
       @resize="onTerminalResize"
       @click="send({ type: 'TOGGLE_PANEL_TERMINAL' })"
@@ -34,7 +35,7 @@ import SearchPanel from '#features/code/fe/features/search/SearchPanel.vue';
 import CommitPanel from '#features/code/fe/features/commit/CommitPanel.vue';
 import PullRequestPanel from '#features/code/fe/features/pull-request/PullRequestPanel.vue';
 import PanelTerminalSection from '#features/code/fe/features/terminal/PanelTerminalSection.vue';
-import PanelResizer from '@apackdev/ui/layout/panel-resizer';
+import PanelResizer from '@apackdev/ui/design/PanelResizer';
 
 const { state: code, send } = useState('code');
 

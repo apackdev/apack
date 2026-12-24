@@ -1,15 +1,15 @@
 <template>
   <section :aria-labelledby="id">
     <h4 :id="id" class="text-sm font-semibold text-fg">Settings</h4>
-    <p class="mt-0.5 text-xs text-fg-subtle">What you change holds from its next turn on.</p>
+    <p class="mt-0.5 text-xs text-fg-subtle">Changes apply from the next turn.</p>
     <p v-if="plan" class="mt-0.5 text-xs text-fg-subtle"
-      >It plans first: it changes nothing until you approve its plan, whatever it may do by these.</p
+      >Plan mode is on: the agent changes nothing until you approve its plan, whatever is allowed below.</p
     >
     <dl v-if="held.length > 0" class="mt-4 space-y-4">
       <div v-for="{ name, setting } in held" :key="name">
         <dt class="text-sm font-medium text-fg">{{ setting.title }}</dt>
         <dd class="mt-0.5 text-sm text-fg">{{ nameOfValue(setting, values[name]) }}</dd>
-        <dd class="mt-0.5 text-xs text-fg-subtle">It can't be changed while it works towards its goal.</dd>
+        <dd class="mt-0.5 text-xs text-fg-subtle">This can't be changed while the agent works on its goal.</dd>
       </div>
     </dl>
     <SchemaForm class="mt-4" :schema="free" :model-value="values" :save="save" :reset="reset" />

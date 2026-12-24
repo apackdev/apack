@@ -37,16 +37,12 @@
       <Menu :items="menuItems" align="end"><IconButton :icon="Ellipsis" label="More" size="sm" /></Menu>
     </header>
 
-    <p v-if="form.failure" role="alert" class="shrink-0 border-b border-line bg-danger/10 px-3 py-1.5 text-sm text-danger">
-      It wasn't saved. {{ form.failure.message }}
-    </p>
-    <div
-      v-if="isBehind && !isComparing"
-      class="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-line bg-info/10 px-3 py-1.5 text-sm text-info"
-    >
-      <span>The app ships a newer version than the one you began with.</span>
-      <Button size="sm" variant="ghost" tone="accent" @click="isComparing = true">Compare</Button>
-    </div>
+    <LoadState :of="script" what="the script" />
+    <Banner v-if="form.failure" tone="danger">It wasn't saved. {{ form.failure.message }}</Banner>
+    <Banner v-if="isBehind && !isComparing" tone="info">
+      The app ships a newer version than the one you began with.
+      <template #actions><Button size="sm" @click="isComparing = true">Compare</Button></template>
+    </Banner>
 
     <div class="@container min-h-0 flex-1 overflow-y-auto">
       <div class="flex min-h-full flex-col @4xl:h-full @4xl:flex-row">
@@ -65,7 +61,7 @@
           </p>
         </div>
         <aside
-          class="shrink-0 border-t border-line @4xl:w-80 @4xl:overflow-y-auto @4xl:border-l @4xl:border-t-0 @5xl:w-96"
+          class="shrink-0 grow border-t border-line bg-base @4xl:w-80 @4xl:grow-0 @4xl:overflow-y-auto @4xl:border-l @4xl:border-t-0 @5xl:w-96"
           :aria-label="side === 'run' ? 'Run it' : 'About it'"
         >
           <div class="px-3 pt-3">
@@ -87,16 +83,19 @@
       </div>
     </div>
   </section>
+  <LoadState v-else :of="script" what="the script" />
 </template>
 
 <script setup lang="ts">
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
 import { Copy, Download, Ellipsis, GitCompare, Hash, Play, Square, SquareFunction } from 'lucide-vue-next';
 import { notify, useDraft, usePageCommands, usePlace } from '@apackdev/sdk/fe';
+import Banner from '@apackdev/ui/design/Banner';
 import Button from '@apackdev/ui/design/Button';
 import CodeEditor from '@apackdev/ui/design/CodeEditor';
 import EmptyState from '@apackdev/ui/design/EmptyState';
 import IconButton from '@apackdev/ui/design/IconButton';
+import LoadState from '@apackdev/ui/design/LoadState';
 import Menu, { type MenuItem } from '@apackdev/ui/design/Menu';
 import Segmented from '@apackdev/ui/design/Segmented';
 import TextField from '@apackdev/ui/design/TextField';

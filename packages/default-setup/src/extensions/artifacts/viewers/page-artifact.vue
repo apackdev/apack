@@ -3,7 +3,7 @@
     :icon="NotebookText"
     :title="page ? titleOf(page) : artifact.title || 'Page'"
     :text="page?.content ?? ''"
-    :empty-text="page === undefined ? '' : page ? 'This page is empty.' : 'This page is not there any more.'"
+    :empty-text="page === undefined ? '' : page ? 'This page is empty.' : 'This page was deleted or is in the trash.'"
   />
 </template>
 

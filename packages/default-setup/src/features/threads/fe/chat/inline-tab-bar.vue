@@ -1,6 +1,6 @@
 <template>
   <ThreadTabs v-if="visible" class="shrink-0">
-    <template #end><IconButton :icon="X" label="Hide the tabs" size="sm" @click="emit('close')" /></template>
+    <template #end><IconButton :icon="X" label="Hide tabs" size="sm" @click="emit('close')" /></template>
   </ThreadTabs>
 </template>
 

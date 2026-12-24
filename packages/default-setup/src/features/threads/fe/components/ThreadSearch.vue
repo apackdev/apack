@@ -4,11 +4,11 @@
       <SearchBox v-model="text" label="Search threads and messages" size="sm" :loading="isLooking" />
     </div>
     <slot v-if="!text.trim()" />
-    <p v-else-if="failure" role="alert" class="px-3 py-1 text-xs text-danger">Couldn’t search: {{ failure }}</p>
+    <Banner v-else-if="failure" tone="danger" inset class="mx-2">Couldn’t search: {{ failure }}</Banner>
     <EmptyState
       v-else-if="hits?.length === 0"
       :title="`Nothing matches “${text.trim()}”`"
-      text="No name, short code or message has these words."
+      text="Search by a thread’s name or short code, or by words in its messages."
       :icon="SearchX"
     />
     <div v-else class="min-h-0 flex-1 overflow-y-auto px-1.5 pb-1.5">
@@ -36,6 +36,7 @@ import { ref, watch } from 'vue';
 import { MessageSquare, MessagesSquare, SearchX } from 'lucide-vue-next';
 import { useSurfaceDraft } from '@apackdev/sdk/fe';
 import { useDebounce } from '@apackdev/ui/composables/useDebounce';
+import Banner from '@apackdev/ui/design/Banner';
 import EmptyState from '@apackdev/ui/design/EmptyState';
 import Highlight from '@apackdev/ui/design/Highlight';
 import RowButton from '@apackdev/ui/design/RowButton';

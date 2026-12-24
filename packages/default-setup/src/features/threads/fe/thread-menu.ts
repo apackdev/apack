@@ -64,14 +64,14 @@ export function threadMenu(threads: readonly ThreadRow[], settings: Settings | u
   return sections(
     [
       one && openChat && { label: 'Open chat', icon: MessageSquare, run: () => openChat(one.id) },
-      one && !isOwnPage && { label: 'Details', icon: FileText, run: () => openDetails(one.id) },
-      one && { label: 'Artifacts', icon: Shapes, run: () => openArtifacts(one.id) },
+      one && !isOwnPage && { label: 'Open details', icon: FileText, run: () => openDetails(one.id) },
+      one && { label: 'Open artifacts', icon: Shapes, run: () => openArtifacts(one.id) },
     ],
     [
       one && rename && { label: 'Rename', icon: Pencil, shortcut: 'f2', run: () => rename(one.id) },
       statuses.length > 0 && !isOwnPage && { label: 'Status', icon: CircleDot, items: statuses },
       parents.length > 0 && {
-        label: 'Put under',
+        label: 'Move under',
         icon: CornerDownRight,
         items: parents.map((parent) => ({ label: nameOf(parent), run: () => void setParent(threads, parent) })),
       },
@@ -85,7 +85,7 @@ export function threadMenu(threads: readonly ThreadRow[], settings: Settings | u
           ? { label: 'Unpin', icon: PinOff, run: () => void setPinned(threads, false) }
           : { label: 'Pin', icon: Pin, run: () => void setPinned(threads, true) }),
       areArchived
-        ? { label: 'Bring back', icon: ArchiveRestore, run: () => void bringBack(threads) }
+        ? { label: 'Unarchive', icon: ArchiveRestore, run: () => void bringBack(threads) }
         : !isAnyPinned && { label: 'Archive', icon: Archive, run: () => void archive(threads, isAsked) },
       !isAnyPinned && { label: 'Delete', icon: Trash2, danger: true, run: () => void remove(threads) },
     ],
