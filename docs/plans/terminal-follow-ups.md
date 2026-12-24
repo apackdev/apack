@@ -79,19 +79,22 @@ The app depends on the broker's packages from the release of one broker commit, 
 **Vouched marks**, which several tasks touch: a shell in an app terminal prints invisible markers
 ("a command started", "it ended with status 0"). The broker keeps a record per command from them.
 Anything that prints can print a marker, so the app gives each shell a secret key, the shell's hook
-prints two keyed, numbered markers, and the broker takes a keyed session's records only from those.
+prints three keyed, numbered markers, and the broker takes a keyed session's records only from those.
 The full description is `docs/references/vouched-shell-marks.md` in the app. Read it once.
 
 ```
+ESC ] 633 ; V ; A ; <number> ; <key> BEL                       a prompt is about to be drawn
 ESC ] 633 ; V ; S ; <number> ; <key> ; <command line> BEL      a command started
 ESC ] 633 ; V ; F ; <number> ; <key> ; <status> ; <directory> BEL   it ended
 ```
 
 State on 2026-12-23, to check rather than trust:
 
-- The broker's `master` is `cfc498f`. It includes `spankyed/apack-terminal#10` (a watcher that
-  ends brokers the proxy tests start), which task C3 depends on and checks for, and `#11` and `#12`.
-- The app installs that commit.
+- The broker's `master` is `cfc498f`, the version before the rewrite. It includes
+  `spankyed/apack-terminal#10` (a watcher that ends brokers the proxy tests start), which task C3
+  depends on and checks for, and `#11` and `#12`.
+- The app installs `6112b17` of `v2-cutover`, which isn't merged into `master`. So a branch from
+  `origin/master`, as Stage A makes one, has none of the code that the app runs.
 
 ## Rules. Every one is a hard rule.
 
@@ -394,16 +397,20 @@ runs `git pull` there. Say so. Do not do it.
 generated input, the app against a stand-in broker). The only proof that the real app, the real hook
 and the real broker agree was a one-off script. This is that proof as a kept case.
 
-**What can be observed from a window.** The terminal's right-click menu has *Copy Last Command
-Output* (`[data-terminal-menu="copy-output"]`). It carries `data-disabled` until the window has been
-told of a command that has ended. In a protected session, markers a program prints end nothing, so
-the item stays disabled while that program runs. In an unprotected one, a printed `133;D;0` would end
-the command and enable it. That difference is the test.
+**What can be observed from a window.** The terminal's right-click menu has *Copy last command
+output* (`getByRole('menuitem', { name: 'Copy last command output' })`), which is to be had once a
+command has ended. In a protected session, markers a program prints end nothing, so the item stays
+disabled while that program runs. In an unprotected one, a printed `133;D;0` would end the command and
+enable it. That difference is the test.
+
+**On 2026-12-24 the item doesn't tell the two apart.** `TerminalHost.vue` disables it only while the
+window knows of no command (`shown.commands`), and the window is told of one as it starts. Step 4 can
+pass only once the item asks for a command that has ended.
 
 **Do.** In `tests/e2e/app-integration/terminal-view.spec.ts`, after the case
 `'the commands a shell runs are marked, and text on its screen is found'`, add a case. Read that
-case and the helpers at the top of the file (`openTerminal`, `type`, `screen`) first, and copy their
-style and their waits exactly.
+case and the helpers in `tests/e2e/terminal.ts` (`openTerminal`, `type`, `screen`) first, and copy
+their style and their waits exactly.
 
 The case, in order:
 
@@ -417,12 +424,11 @@ The case, in order:
    (In the TypeScript string each backslash is doubled, as the neighbouring cases do.)
 3. Wait until the screen shows `sec2ond`. That word is printed a second after the forged markers, so
    by then the window has been told whatever the broker made of them.
-4. Right-click the terminal, wait for the menu item to be visible, and assert it **has**
-   `data-disabled`. Message: a finish a program printed ended the command. Close the menu
-   (press Escape).
+4. Right-click the terminal, wait for the menu item to be visible, and assert it `toBeDisabled()`.
+   Message: a finish a program printed ended the command. Close the menu (press Escape).
 5. Focus the terminal's `textarea` and press `Control+C`, which ends the `sleep`.
-6. As the neighbouring case does with `toPass`, right-click and assert the item does **not** have
-   `data-disabled`. That is the shell's own keyed finish arriving.
+6. As the neighbouring case does with `toPass`, right-click and assert the item `toBeEnabled()`. That
+   is the shell's own keyed finish arriving.
 
 Name it as a sentence, for example
 `'a finish a program prints ends nothing, and the shell\'s own does'`, with a doc comment that
@@ -498,8 +504,9 @@ small script that *is* a bash as far as the spec can tell, and runs the real one
    `echo one`, `false`, `(exit 3)`, `echo two | cat; echo three`, and prints what `typed` returns.
 3. Run the spec. In what it printed, each of the four lines should have one start marker
    (`633;V;S;<n>;<key>;<line>`) carrying the whole line, and one finish (`633;V;F;<n>;<key>;<status>;…`)
-   with statuses `0`, `1`, `3`, `0`, and the numbers should count up by one. Under bash 3.2 the line
-   `(exit 3)` may have no start: that is the known limit of that version, not a failure.
+   with statuses `0`, `1`, `3`, `0`. A prompt (`633;V;A;<n>;<key>`) and a start each take the next
+   number, and a finish has its start's. Under bash 3.2 the line `(exit 3)` may have no start: that is
+   the known limit of that version, not a failure.
 4. Remove the case and the `BASHES` line. `git status` must show the spec file unchanged.
 
 **A failure here is a finding, not something to fix.** Do not edit the hook
