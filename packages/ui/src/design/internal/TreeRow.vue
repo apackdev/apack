@@ -37,9 +37,12 @@
       <ChevronRight :size="14" class="transition-transform duration-fast" :class="row.isOpen && 'rotate-90'" />
     </span>
     <span v-else-if="hasBranches" class="w-4 shrink-0" />
-    <slot name="icon" :node="row.node" :is-open="row.isOpen">
-      <component :is="row.node.icon" v-if="row.node.icon" :size="14" class="shrink-0 text-fg-subtle" aria-hidden="true" />
-    </slot>
+    <!-- Of a faint row only the picture is see-through. Its name has the quietest color that can be read -->
+    <span :class="row.node.isFaint ? 'inline-flex shrink-0 items-center gap-1.5 opacity-60 empty:hidden' : 'contents'">
+      <slot name="icon" :node="row.node" :is-open="row.isOpen">
+        <component :is="row.node.icon" v-if="row.node.icon" :size="14" class="shrink-0 text-fg-subtle" aria-hidden="true" />
+      </slot>
+    </span>
     <RenameField
       v-if="isRenaming"
       :name="row.node.name"

@@ -6,6 +6,7 @@ import tailwindcss from 'tailwindcss';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { mount, unmountAll } from '@apackdev/sdk/testing/fe';
 import Highlight from '../src/design/Highlight.vue';
+import Tree from '../src/design/Tree.vue';
 import { uiTailwindPreset } from '../src/tailwind-preset.ts';
 import { AA, contrast, over, type Rgb } from './_support/contrast.ts';
 
@@ -87,6 +88,24 @@ describe.each(Object.entries(themes))('the %s theme', (_name, tokens) => {
     const [, tone, share] = /\bbg-([\w-]+)\/(\d+)/.exec(classes)!;
     for (const ground of ['surface', 'raised', 'base', 'overlay', 'sunken', 'hover', 'selected']) {
       expect(contrast(written, over(tokens[tone], Number(share) / 100, tokens[ground])), ground).toBeGreaterThanOrEqual(AA);
+    }
+  });
+
+  it('reads the name of a row that is drawn faint', async () => {
+    await mount(Tree, { label: 'Tasks', nodes: [{ id: 'read', name: 'Read the tables', isFaint: true, data: undefined }] });
+    const row = document.querySelector('[role="treeitem"]')!;
+    let name: Element | undefined;
+    for (const element of row.querySelectorAll('*')) if (element.textContent === 'Read the tables') name = element;
+    /** How much of its color is left by all that it is in */
+    let share = 1;
+    let written: string | undefined;
+    for (let at: Element | null = name!; at; at = at.parentElement) {
+      const classes = at.className.split(' ');
+      share *= Number(classes.find((one) => one.startsWith('opacity-'))?.slice('opacity-'.length) ?? 100) / 100;
+      written ??= classes.map((one) => one.replace(/^text-/, '')).find((one) => one in tokens);
+    }
+    for (const ground of ['surface', 'raised', 'base', 'overlay', 'sunken']) {
+      expect(contrast(over(tokens[written!], share, tokens[ground]), tokens[ground]), ground).toBeGreaterThanOrEqual(AA);
     }
   });
 
