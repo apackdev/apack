@@ -1,4 +1,4 @@
-// What is asked of the Code surface's own part: files, what is in them, and the actions and prompts it edits in tabs.
+// What is asked of the Code surface's own part: files and what is in them.
 import {
   copyFiles,
   createFolder,
@@ -12,7 +12,6 @@ import {
   waitForChange,
   writeFile,
 } from './commands/files.ts';
-import { readScript, saveScript } from './commands/scripts.ts';
 
 export const codeCommands = {
   listFolder: listFolder,
@@ -26,7 +25,4 @@ export const codeCommands = {
   moveFiles: moveFiles,
   copyFiles: copyFiles,
   searchFiles: searchFiles,
-
-  readScript: readScript,
-  saveScript: saveScript,
 };

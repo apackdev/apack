@@ -83,15 +83,18 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     expect(other.shown().at(-1)).toBe('assistant: I was told: say one | recall');
   });
 
-  it('is told what was said where the agent can not copy its session', async () => {
+  it.each([
+    ['can not copy its session', 'It lost its notes', ' It lost its notes'],
+    ['has no session to copy any more', undefined, ''],
+  ])('is told what was said where the agent %s', async (_, why, said) => {
     const one = chat();
     await converse(one, 'say one');
-    failing(provider, 'fork', 'It lost its notes');
+    failing(provider, 'fork', why);
     const other = one.fork();
     await other.quiet();
     await converse(other, 'say two');
     expect(other.shown().slice(2)).toEqual([
-      `system: ⚠️ ${provider.name} could not copy its session, so it starts a new one here and is told what was said. It lost its notes`,
+      `system: ⚠️ ${provider.name} could not copy its session, so it starts a new one here and is told what was said.${said}`,
       'user: say two',
       'assistant: two',
     ]);
@@ -193,7 +196,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     });
     expect(told).toEqual([
       expect.objectContaining({
-        eventType: 'thread.fork',
+        name: 'thread.fork',
         payload: { sourceThreadId: one.thread, sourceMessageId: messageId, newThreadId },
       }),
     ]);

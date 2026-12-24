@@ -1,6 +1,7 @@
 <template>
+  <!-- As tall as the row it stands in, without a height of its own, as `PagesPanel` is -->
   <section
-    class="flex h-full w-64 shrink-0 flex-col border-line bg-base"
+    class="flex w-64 shrink-0 flex-col border-line bg-base"
     :class="pages.settings.tasksAt === 'right' ? 'border-l' : 'border-r'"
     :aria-label="`Tasks of ${titleOf(list)}`"
   >

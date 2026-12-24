@@ -7,11 +7,13 @@ import { isDeepStrictEqual } from 'node:util';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { transact, write } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
-import { threadCommands, threadQueries } from '#features/threads/be/repository/index.ts';
 import { cliService } from '#features/code/be/services/cli.ts';
+import { realPathOf } from '#features/code/be/utils/real-path.ts';
+import { pullRequestAsMarkdown, pullRequestNamed } from '#features/pullRequests/be/as-markdown.ts';
+import { chatCommands, threadCommands, threadQueries } from '#features/threads/be/repository/index.ts';
 import type { BlockConfig } from '#features/threads/be/types.ts';
 import { runAgent } from './agent-process.ts';
-import { changeSettings, workFrom } from './agents.ts';
+import { changeSettings, topicFrom, workFrom } from './agents.ts';
 import { fork } from './fork.ts';
 import { sayGoal } from './goal-command.ts';
 import { importSessions } from './import.ts';
@@ -214,7 +216,7 @@ const everyAgents: Readonly<Record<string, SlashCommand>> = {
     usage: '[how many | session]',
     async run(text, { session }) {
       const agent = providerOf(sessionById(session)!.provider);
-      if (!text || /^\d+$/.test(text)) return listed(await agent.sessions.list({ limit: Number(text) || 50 }));
+      if (!text || /^\d+$/.test(text)) return listed(agent, await agent.sessions.list({ limit: Number(text) || 50 }));
       const found = await agent.sessions.read(text);
       if (!found) return `${agent.name} has no session \`${text}\`.`;
       const began = found.turns
@@ -233,7 +235,7 @@ const everyAgents: Readonly<Record<string, SlashCommand>> = {
       const session = sessionById(id)!;
       const agent = providerOf(session.provider);
       const cwd = folderOf(session);
-      if (!named) return listed(await agent.sessions.list({ cwd, limit: 50 }));
+      if (!named) return listed(agent, await agent.sessions.list({ cwd, limit: 50 }));
       const found = await findNamed(agent, named.replace(/^(["'])(.*)\1$/, '$2'), cwd);
       if (!found) return `${agent.name} has no session \`${named}\`.`;
 
@@ -266,9 +268,11 @@ const everyAgents: Readonly<Record<string, SlashCommand>> = {
       const session = sessionById(id)!;
       const agent = providerOf(session.provider);
       const cwd = folderOf(session);
-      const { threads, known, failed } = await importSessions(agent, {
-        ...(!words.includes('all') && cwd !== undefined && { folders: [cwd] }),
-        ...(!words.includes('no-limit') && { limit: 50 }),
+      const sessions = await agent.sessions.list({
+        ...(!words.includes('all') && { cwd }),
+        limit: words.includes('no-limit') ? Infinity : 50,
+      });
+      const { threads, known, failed } = await importSessions(agent, sessions, {
         signal,
         onFound: (count) => count > 0 && meanwhile(`Importing ${counted(count)}…`),
       });
@@ -278,6 +282,34 @@ const everyAgents: Readonly<Record<string, SlashCommand>> = {
         ...(known > 0 ? [`${known} have a thread already.`] : []),
         ...(failed > 0 ? [`${failed} could not be read.`] : []),
       ].join(' ');
+    },
+  },
+
+  'instructions': {
+    description: 'Start a thread with instructions, for later',
+    usage: '<instructions>',
+    run(instructions) {
+      if (!instructions) throw new NotItsUsage();
+      const topic = topicFrom(instructions);
+      const { shortCode } = transact(() => threadCommands.create({ topic, instructions, status: 'Open' }));
+      return `Thread created: ${shortCode} — ${topic}`;
+    },
+  },
+
+  'pr2md': {
+    description: 'Keep a pull request with the thread as Markdown, with all that was said of it',
+    usage: '[number | address on github.com]',
+    async run(text, { thread, session: id, meanwhile }) {
+      const named = pullRequestNamed(text);
+      if (text && !named) throw new NotItsUsage();
+      const folder = folderOf(sessionById(id)!);
+      if (!folder) return 'It works in no folder yet.';
+      meanwhile('Reading the pull request…');
+      const read = await pullRequestAsMarkdown(await realPathOf(folder), named);
+      if (read.text === undefined) return `The branch \`${read.branch}\` has no pull request.`;
+      const title = `PR #${read.number}: ${read.title}`;
+      transact(() => chatCommands.createArtifact({ artifactType: 'markdown', title, content: read.text, threadId: thread }));
+      return `**${title}** is in the thread's dashboard.`;
     },
   },
 
@@ -351,7 +383,7 @@ const topicOf = (thread: IdOf): string => threadQueries.byId(thread)?.topic ?? '
 
 const counted = (sessions: number): string => `${sessions} session${sessions === 1 ? '' : 's'}`;
 
-const listed = (sessions: SessionSummary[]): CommandAnswer =>
+const listed = ({ id: agent }: AgentProvider, sessions: SessionSummary[]): CommandAnswer =>
   sessions.length === 0
     ? 'It has no sessions.'
-    : { text: counted(sessions.length), blocks: [{ type: 'session-list', props: { sessions } }] };
+    : { text: counted(sessions.length), blocks: [{ type: 'session-list', props: { agent, sessions } }] };

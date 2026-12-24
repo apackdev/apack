@@ -38,7 +38,7 @@ import Menu, { type MenuItem } from '@apackdev/ui/design/Menu';
 import SearchBox from '@apackdev/ui/design/SearchBox';
 import Segmented from '@apackdev/ui/design/Segmented';
 import { Download, Ellipsis, Pause, Play, Plus, Upload } from 'lucide-vue-next';
-import { useFeature, useSettings } from '#features/scripts/window.ts';
+import { useFeature, useSettings } from '#generated/fe.ts';
 import FlowList from './FlowList.vue';
 import PausedBar from './PausedBar.vue';
 import { useFlowActions } from './use-flow-actions.ts';

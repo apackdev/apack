@@ -4,7 +4,6 @@ import { eventCatalogEntries } from './catalog-events.ts';
 import { _parseEventContracts } from '@apackdev/sdk/framework';
 import { captureData } from './captured-data.ts';
 import { assertCatalogClaims, catalogClaimConflicts, surfaceCatalogEntries } from './catalog-surfaces.ts';
-import { stepCatalogEntries } from './catalog-steps.ts';
 import { artifactCatalogEntries } from './catalog-artifacts.ts';
 import { blockCatalogEntries } from './catalog-blocks.ts';
 import { referenceCatalogEntries } from './catalog-references.ts';
@@ -192,7 +191,6 @@ export function createContributionCatalog(appSettings: SettingsDefinition) {
     surfaces: () => surfaceCatalogEntries(current),
     references: () => referenceCatalogEntries(current),
     frontend: () => frontendCatalogEntries(current),
-    steps: () => stepCatalogEntries(current),
     artifacts: () => artifactCatalogEntries(current),
     blocks: () => blockCatalogEntries(current),
     dsl: () => dslCatalogEntries(current, dslDefinitions(current)),

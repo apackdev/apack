@@ -7,6 +7,7 @@ import { testCalls } from '@apackdev/sdk/testing';
 import { measureStorage, withQueryResults } from '../../../storage-work.ts';
 import { chatCommands, threadCommands, chatQueries, threadQueries } from '#features/threads/be/repository/index.ts';
 import { listArtifacts } from '#features/threads/be/artifacts.ts';
+import { chatPage } from '#features/threads/be/chat-page.ts';
 import { searchThreads } from '#features/threads/be/find.ts';
 import { chatService } from '#features/threads/be/services/chat.ts';
 import { listThreads } from '#features/threads/be/thread-list.ts';
@@ -105,7 +106,7 @@ function measuredPage(id: IdOf, messages: ReturnType<typeof seedMessage>[]) {
         }
       },
     },
-    () => counted(() => chatQueries.chatPage(id, PAGE_SIZE)),
+    () => counted(() => chatPage(id, PAGE_SIZE)),
   );
   const visibleIds = page.answer?.messageIds.length ?? 0;
   const queued = messages.filter((m) => m.status === 'queued').length;
@@ -188,35 +189,22 @@ describe('what reading one message costs as its blocks grow', () => {
     const large = seed(40);
     await startApp({ systems: ['threads'] });
 
-    // Measure both callers on populated blocks. An aggregate that fetches each block again
-    // returns the same messages and looks cheap on the plain transcript fixture.
     const read = ({ id, expected }: ReturnType<typeof seed>) => {
-      const transcript = counted(() => threadQueries.messages(id));
-      const aggregate = counted(() => chatQueries.threadData(id)?.messages);
-      for (const [kind, result] of [
-        ['blocks', transcript],
-        ['data-blocks', aggregate],
-      ] as const) {
-        const name = `direct.${kind}-${expected.length}`;
-        expect(result.answer, name).toMatchObject(expected);
-        for (const [index, message] of expected.entries()) {
-          const props = result.answer?.[index]?.blocks?.[0]?.props;
-          expect(props, name).not.toHaveProperty('entryDetails');
-          expect(props?.entries, name).toEqual(message.blocks[0]!.props.entries);
-        }
-        // A reader can fetch and discard details. Even one full output per message is too much.
-        expect(result.work.readResponseBytes, name).toBeLessThan(expected.length * TOOL_OUTPUT_BYTES);
+      const { answer, reads, work } = counted(() => threadQueries.messages(id));
+      expect(answer).toMatchObject(expected);
+      for (const [index, message] of expected.entries()) {
+        const props = answer[index]?.blocks?.[0]?.props;
+        expect(props).not.toHaveProperty('entryDetails');
+        expect(props?.entries).toEqual(message.blocks[0]!.props.entries);
       }
-      return { transcript: transcript.reads, aggregate: aggregate.reads };
+      // A reader can fetch and discard details. Even one full output per message is too much.
+      expect(work.readResponseBytes).toBeLessThan(expected.length * TOOL_OUTPUT_BYTES);
+      return reads;
     };
 
     const ten = read(small);
-    const forty = read(large);
-    // Seven reads for the transcript, plus the thread header and artifacts for the aggregate.
-    expect(ten.transcript).toBeLessThanOrEqual(7);
-    expect(ten.aggregate).toBeLessThanOrEqual(9);
-    expect(forty.transcript).toBeLessThanOrEqual(ten.transcript);
-    expect(forty.aggregate).toBeLessThanOrEqual(ten.aggregate);
+    expect(ten).toBeLessThanOrEqual(7);
+    expect(read(large)).toBeLessThanOrEqual(ten);
   });
 
   it('reads only summaries before and after folding 60 tool outputs into a block', async () => {
@@ -288,19 +276,15 @@ describe('what a view costs as the data grows', () => {
 
       // Both transcript callers share a reader, so compare each with the seeded messages, including markers.
       const transcript = counted(() => threadQueries.messages(big));
-      const data = counted(() => chatQueries.threadData(big));
       const message = counted(() => chatQueries.messageById(messages[0]!.id));
       const made = counted(() => listArtifacts(big));
       const start = counted(() => chatQueries.chatStart());
       expect(transcript.answer.map(messageFields)).toEqual(messages);
-      expect(data.answer).toMatchObject({ id: big, topic: 'Thread 0', artifacts: [] });
-      expect(data.answer?.messages?.map(messageFields)).toEqual(messages);
       expect(message.answer && messageFields(message.answer)).toEqual(messages[0]);
       expect(made.answer).toEqual([]);
       expect(start.answer).toMatchObject({ currentThreadId: listed[0]!.id });
       expect(start.reads).toBeLessThanOrEqual(2);
       expect(transcript.reads).toBeLessThanOrEqual(3);
-      expect(data.reads).toBeLessThanOrEqual(5);
       expect(message.reads).toBeLessThanOrEqual(3);
       expect(made.reads).toBeLessThanOrEqual(2);
     });
@@ -320,13 +304,13 @@ describe('what a view costs as the data grows', () => {
       expect(page.answer, `${size} queued`).toMatchObject({ id, ...expectedPage(messages) });
       expect(page.reads).toBeLessThanOrEqual(3);
     }
-    expect(chatQueries.chatPage(id, historySize), 'queued IDs alone do not set hasMore').toMatchObject(expectedPage(messages, historySize));
+    expect(chatPage(id, historySize), 'queued IDs alone do not set hasMore').toMatchObject(expectedPage(messages, historySize));
   });
 
   it('pages a thread shorter than its limit whole, an empty one empty, and keeps the queued last after a bulk add', async () => {
     await startApp({ systems: ['threads'] });
     const empty = threadCommands.create({ topic: 'Empty', instructions: '' }).id as IdOf;
-    expect(chatQueries.chatPage(empty, 50)).toMatchObject({ messageIds: [], hasMore: false });
+    expect(chatPage(empty, 50)).toMatchObject({ messageIds: [], hasMore: false });
 
     const short = threadCommands.create({ topic: 'Short', instructions: '' }).id as IdOf;
     const first = say(short, 'one');
@@ -342,11 +326,11 @@ describe('what a view costs as the data grows', () => {
         .map((m) => [m.text, m.id]),
     );
     const importedIds = imported.map((m) => byText.get(m.text));
-    expect(chatQueries.chatPage(short, PAGE_SIZE)).toMatchObject({
+    expect(chatPage(short, PAGE_SIZE)).toMatchObject({
       messageIds: [first, ...importedIds, waiting],
       hasMore: false,
     });
-    expect(chatQueries.chatPage(short, 2), 'the last two others, then the queued one, after the bulk add').toMatchObject({
+    expect(chatPage(short, 2), 'the last two others, then the queued one, after the bulk add').toMatchObject({
       messageIds: [...importedIds.slice(-2), waiting],
       hasMore: true,
     });

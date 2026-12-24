@@ -334,6 +334,8 @@ describe('what needs the person', () => {
   let bus: BackendBus;
 
   const attention = ({ data }: { data: { ringing: string | null } }) => {
+    // Somebody rings, and nobody has seen who
+    if (data.ringing === '?') return undefined;
     const names = engine
       .query('Note')
       .ids()
@@ -405,6 +407,24 @@ describe('what needs the person', () => {
     bus.send({ type: 'TEARDOWN_PACK', packId: 'door', systemIds: ['door/bell'] });
     await settled();
     expect(bell.last()).toEqual([]);
+  });
+
+  it('is told of nothing while the feature can’t say, and what it said before stays', async () => {
+    bus.start();
+    const ring = async (who: string) => {
+      bus.getSystem('door/bell')!.send({ type: 'RING', who });
+      await settled();
+    };
+    await ring('?');
+    const first = follow('door/bell');
+    await settled();
+    expect(first.heard).toEqual([]);
+
+    await ring('Ada');
+    await ring('?');
+    const later = follow('door/bell');
+    await settled();
+    for (const { heard } of [first, later]) expect(heard).toMatchObject([{ ok: true, value: [{ who: 'Ada' }] }]);
   });
 
   it('is asked of a feature without a system as well, and no other view is given one', async () => {

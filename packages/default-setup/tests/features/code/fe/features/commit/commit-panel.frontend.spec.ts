@@ -44,10 +44,10 @@ const settle = async () => {
   await nextTick();
 };
 
-/** The panel, over a commit machine that has read `status` from the repository, with the code settings `codeSettings` */
+/** The panel, over a commit machine that has read `status` from the repository, with source control's settings `gitSettings` */
 async function panel(
   status: { files?: File[]; commitsAhead?: number; hasUpstream?: boolean; operation?: unknown } = {},
-  codeSettings: Record<string, unknown> = {},
+  gitSettings: Record<string, unknown> = {},
 ) {
   askPort = createAskPort();
   sys = system({ side: 'window' });
@@ -60,7 +60,7 @@ async function panel(
     },
     AnyEvent
   >()({
-    data: { baseDirectory: '/work/repo', settings: { showStashes: true, showCommits: true, ...codeSettings } },
+    data: { baseDirectory: '/work/repo', settings: { showStashes: true, showCommits: true } },
     starts: () => ({ commit: commitState }),
     on: {
       OPEN_DIFF: () => {},
@@ -75,7 +75,7 @@ async function panel(
     data: { surfaceIds: [], activeSurfaceId: '', surfaceVisibility: {}, panelSizes: {} },
   };
   stopRuntime = startFeTestRuntime({
-    settings: fakeSettings({ features: { [CODE_SURFACE]: { showStashes: true, showCommits: true } } }),
+    settings: fakeSettings({ features: { 'default-setup/sourceControl': gitSettings } }),
     stateSystem: {
       read: ({ ref }: { ref: string }) => (ref === 'host/application' ? shellSnap : sys?.read({ ref })),
       subscribe: () => () => {},

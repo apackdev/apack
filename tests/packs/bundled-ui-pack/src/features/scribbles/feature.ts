@@ -8,7 +8,7 @@ import { settings } from './settings.ts';
 export const Scribble = entity({ title: text(), body: text({ default: '' }) });
 
 export const scribbles = defineFeature({
-  description: 'Short notes, written in an editor the pack ships itself',
+  description: 'Short notes, written in an editor the pack ships itself.',
   entities: { Scribble },
   settings,
   surface: { label: 'Scribbles', icon: 'NotebookPen', page: './page.vue', opens: ['Scribble'] },

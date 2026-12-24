@@ -3,8 +3,7 @@
 import type { Component } from 'vue';
 import type { AnyState } from '@apackdev/state';
 import { resolveName } from '../ids/refs.ts';
-import type { FeatureManifest, PackManifest, ReferencesManifest, StepManifest, SurfaceManifest } from '../framework/pack-manifest.ts';
-import type { StepDefinition, StepLayoutDescriptor } from '../steps/types.ts';
+import type { FeatureManifest, PackManifest, ReferencesManifest, SurfaceManifest } from '../framework/pack-manifest.ts';
 import type { SurfaceChrome } from './chrome.ts';
 import type { PackFEFeature, PackFERegistration } from './pack-fe-registration.ts';
 import { pageSurface } from './page-surface.ts';
@@ -42,12 +41,6 @@ interface FeatureModules {
   readonly references?: {
     readonly categories?: Readonly<Record<string, { readonly useItems?: ReferenceBindings['categories'][string]['useItems'] }>>;
   };
-  readonly steps?: Readonly<
-    Record<
-      string,
-      { readonly components?: { readonly node?: Component; readonly form?: Component }; readonly layout?: StepLayoutDescriptor }
-    >
-  >;
   readonly artifacts?: Readonly<Record<string, Component>>;
   readonly blocks?: Readonly<Record<string, Component>>;
 }
@@ -87,10 +80,8 @@ export function frontendRegistrationOf(manifest: PackManifest, frontend: PackFro
       manifest.settings,
       (group, { layout }) => layout && partsOf(layout, frontend.settings?.[group], (part) => has(part, 'settings', group, 'parts')),
     ),
-    steps: features.flatMap(({ declared, modules, has }) =>
-      Object.entries(declared.steps ?? {}).map(([type, step]) =>
-        stepRegistration(type, step, modules.steps?.[type], (module, ...at) => has(module, 'steps', type, ...at), icon),
-      ),
+    steps: Object.fromEntries(
+      features.flatMap(({ declared }) => Object.entries(declared.steps ?? {}).map(([type, step]) => [type, icon(step.icon)])),
     ),
     artifacts: features.flatMap(({ declared, modules, has }) =>
       Object.entries(declared.artifacts ?? {}).map(([type, artifact]) => ({
@@ -182,32 +173,6 @@ function referencesRegistration(
         { label, icon: icon(name), useItems: has(modules?.categories?.[id]?.useItems, 'references', 'categories', id, 'useItems') },
       ]),
     ),
-  };
-}
-
-function stepRegistration(
-  type: string,
-  { node, trigger, fe }: StepManifest,
-  modules: NonNullable<FeatureModules['steps']>[string] | undefined,
-  has: Has,
-  icon: Icon,
-): StepDefinition {
-  const { nodeConfig, components, layout, ...drawn } = fe;
-  return {
-    type,
-    kind: trigger ? 'trigger' : 'step',
-    node,
-    fe: {
-      ...drawn,
-      nodeConfig: { ...nodeConfig, icon: icon(nodeConfig.icon) },
-      ...(components && {
-        components: {
-          ...(components.node && { node: has(modules?.components?.node, 'components', 'node') }),
-          ...(components.form && { form: has(modules?.components?.form, 'components', 'form') }),
-        },
-      }),
-      ...(layout && { layout: has(modules?.layout, 'layout') }),
-    },
   };
 }
 

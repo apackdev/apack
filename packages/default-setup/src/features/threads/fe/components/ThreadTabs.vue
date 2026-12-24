@@ -16,7 +16,7 @@
     @change-group="(id, change) => sendTabs({ type: 'CHANGE_TAB_GROUP', id, change })"
     @ungroup="(id) => sendTabs({ type: 'UNGROUP_TABS', id })"
   >
-    <template #icon="{ tab }"><StateDot v-if="bar" :state="stateOf(bar.threads[tab.id])" /></template>
+    <template #icon="{ tab }"><StateDot v-if="bar" :state="stateOf(bar.threads[tab.id].state)" /></template>
     <template v-if="$slots.end" #end><slot name="end" /></template>
   </TabStrip>
 </template>

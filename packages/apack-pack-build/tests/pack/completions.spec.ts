@@ -220,8 +220,8 @@ const without = (at: readonly string[], names: readonly string[]) =>
 const offering = (at: readonly string[], name: string) => at.filter((position) => offered.get(position)!.includes(name));
 
 describe('an editor offers', () => {
-  it("the entities a pack may name: its own and the SDK's", () => {
-    expect(without(NAMES, ['Memo', 'Note', 'Flow', 'Prompt'])).toEqual([]);
+  it('the entities a pack may name', () => {
+    expect(without(NAMES, ['Memo', 'Note'])).toEqual([]);
     expect(offering(NAMES, 'Relation'), 'a relation is no entity').toEqual([]);
   });
 
@@ -235,9 +235,9 @@ describe('an editor offers', () => {
     expect(offered.get('delete')).not.toContain('title');
   });
 
-  it("the relations, roles and ranks of the pack and the SDK's", () => {
-    expect(without(KINDS, ['mentions', 'follows', 'contains'])).toEqual([]);
-    expect(without(ROLES, ['daily', 'root_flow'])).toEqual([]);
+  it("the pack's relations, ranks and roles", () => {
+    expect(without(KINDS, ['mentions', 'follows'])).toEqual([]);
+    expect(without(ROLES, ['daily'])).toEqual([]);
     expect(offered.get('rankIndex')).toEqual(['linked']);
   });
 

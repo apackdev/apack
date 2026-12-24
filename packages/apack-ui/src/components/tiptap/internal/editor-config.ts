@@ -5,7 +5,7 @@ export interface EditorConfig {
   fullExtensions: boolean; // Tables, TaskList, Details, Blockquote, ResizableImage
   richFormatting: boolean; // Headings, strike, horizontalRule, trailingNode (false = disabled)
   markdownHtml: boolean; // Markdown HTML support
-  markdownBreaks: boolean; // Single \n → <br> (for chat viewer where Claude uses single newlines)
+  markdownBreaks: boolean; // Single \n → <br> (for the chat, whose agents end a line with one)
   listShiftEnter: boolean; // Shift+Enter → new bullet
   editorInteractions: boolean; // click/paste/drop handlers for links, images
   viewerImageClick: boolean; // image lightbox click in viewer
@@ -71,9 +71,9 @@ const CONFIGS: Partial<Record<ConfigKey, EditorConfig>> = {
   'viewer:chat': {
     editable: false,
     fullExtensions: false,
-    richFormatting: true, // headings / strike / hr — Claude responses use them
+    richFormatting: true, // headings / strike / hr, which agents write with
     markdownHtml: false,
-    markdownBreaks: true, // Claude Code text uses single \n for paragraph breaks
+    markdownBreaks: true, // agents end a line with a single \n
     listShiftEnter: false,
     editorInteractions: false,
     viewerImageClick: true,

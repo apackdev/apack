@@ -1,62 +1,18 @@
-import { isRefusal } from '@apackdev/state';
+import { emitFlowEvent } from '#generated/events.ts';
 import { settingsOf } from '#generated/settings.ts';
-import { cliService } from '#features/code/be/services/cli.ts';
-import { codexService } from '#features/code/be/services/codex/index.ts';
 import { state } from '#generated/state.ts';
-import { currentClient, type ContractAsks, type IncomingOnlyEventsOf, type NormalizeAsks } from '@apackdev/sdk/events';
+import type { ContractAsks, IncomingOnlyEventsOf, NormalizeAsks } from '@apackdev/sdk/events';
 import type { HostLifecycleEvents } from '@apackdev/sdk/framework';
 
-import { write } from '#generated/ears.ts';
+import { query, write } from '#generated/ears.ts';
 import type { IdOf, SystemOf } from '@apackdev/sdk/define';
 import { threadQueries, threadCommands, chatQueries, chatCommands } from './repository/index.ts';
 import type { Contract } from './contract.ts';
-import type { ThreadContext } from './types.ts';
-import type { Message } from '../entities.ts';
 import { toMap, toIdentifierSet, mapScalar, mapArray } from '@apackdev/sdk/utils';
-import { generateAsideText, chatService } from './services/chat.ts';
+import { generateAsideText } from './services/chat.ts';
 import { createLogger } from '@apackdev/sdk/logger';
 
-import { errorMessage } from '@apackdev/sdk/utils/pure';
-
 const logger = createLogger('threads');
-
-/** Synchronously stop any live Claude or Codex turn running for `threadId` before mutating/deleting its rows. */
-function stopActiveThreadTurns(threadId: string): void {
-  try {
-    cliService?.claudeCode?.endTurn?.(threadId);
-  } catch {
-    /* already gone */
-  }
-  try {
-    codexService?.endTurn?.(threadId);
-  } catch {
-    /* already gone */
-  }
-}
-
-/**
- * How many turns of the app server's thread these messages are of. A user's message is not one turn each: one stopped as
- * it was starting or cancelled while it waited has none, and carrying out a plan is a turn nobody wrote a message for
- */
-const codexTurnsIn = (messages: { context?: Record<string, unknown> }[]) =>
-  messages.filter(({ context }) => context?.agent === 'Codex' && context.startedTurn).length;
-
-/**
- * What deleting a thread's last messages took with it, by agent: each agent's flow leaves a revert alone when none of
- * its own messages went, and Codex, which has no id for a message, is told how many of its turns to roll back
- */
-function deletedTurns(before: ReadonlyArray<Partial<Message>>, deletedIds: readonly string[]) {
-  const ids = new Set(deletedIds);
-  const deleted = before.filter(({ id }) => id !== undefined && ids.has(id));
-  return {
-    deletedUserMessageCount: deleted.filter(({ sender }) => sender === 'user').length,
-    agents: {
-      claudeCode: deleted.some(({ context }) => Boolean(context?.cliUuid) || context?.agent === 'Claude Code'),
-      codex: deleted.some(({ context }) => context?.agent === 'Codex'),
-    },
-    codexDeletedTurnCount: codexTurnsIn(deleted),
-  };
-}
 
 export const threadsSystem: SystemOf<Contract> = state<
   {},
@@ -105,295 +61,32 @@ export const threadsSystem: SystemOf<Contract> = state<
         }
       }
     },
-    THREAD_DELETED: () => {
-      // Internal notification (e.g., refresh chat if active thread deleted)
-    },
-    CLIENT_CONNECTED: () => {},
+    /** A window shows it. It may be of a thread that was just deleted */
     VIEW_THREAD: ({ threadId }) => {
-      threadCommands.markAsVisited(threadId as IdOf);
+      const id = threadId as IdOf;
+      if (query.ids(id).ofType('Thread').exists()) threadCommands.markAsVisited(id);
     },
-    INTERACTIVE_MSG_RESPONSE: ({ messageId, threadId, response }, { tell }) => {
+    INTERACTIVE_MSG_RESPONSE: ({ messageId, threadId, response }) => {
       try {
-        if (!chatQueries.messageById(messageId as IdOf)) return;
+        const id = messageId as IdOf;
+        const message = chatQueries.messageById(id);
+        if (!message) return;
+        chatCommands.updateMessageBlockResponse({ messageId: id, response });
+        if (message.autoHide) write(id).set('asideText', generateAsideText(message, response));
 
-        chatCommands.updateMessageBlockResponse({
-          messageId: messageId as IdOf,
-          response,
-        });
-
-        // Compute aside text for autoHide messages
-        const message = chatQueries.messageById(messageId as IdOf);
-        if (message?.autoHide) {
-          const asideText = generateAsideText(message, response);
-          write(messageId as IdOf).set('asideText', asideText);
-        }
-
-        tell('brain', {
-          type: 'TRIGGER_BRAIN_EVENT',
-          eventType: 'interactive.message.response',
-          payload: { messageId, threadId, response },
-        });
+        emitFlowEvent('interactive.message.response', { messageId: id, threadId: threadId as IdOf, response });
       } catch (err) {
         logger.error('forwardInteractiveMessageResponse failed', { error: err });
-      }
-    },
-    REVERT_THREAD: ({ messageId, threadId, restoreFiles, userCliUuid }, { tell }) => {
-      try {
-        const beforeMessages = chatQueries.threadData(threadId as IdOf)?.messages ?? [];
-
-        // Stop active processes before soft-deleting so nothing races
-        // against the deletion (e.g. a stream consumer writing to messages).
-        stopActiveThreadTurns(threadId);
-
-        const deletion = chatCommands.softDeleteMessagesAfter({
-          threadId: threadId as IdOf,
-          messageId: messageId as IdOf,
-        });
-        const deleted = deletedTurns(beforeMessages, deletion.deletedIds);
-
-        // Unified `thread.revert` brain event — the `kind` discriminator
-        // tells the claude-code flow which variant to run.
-        tell('brain', {
-          type: 'TRIGGER_BRAIN_EVENT',
-          eventType: 'thread.revert',
-          payload: {
-            threadId,
-            messageId,
-            kind: restoreFiles ? 'rewind' : 'revert',
-            deletedMessageIds: deletion.deletedIds,
-            ...deleted,
-            ...(restoreFiles && userCliUuid ? { userCliUuid } : {}),
-          },
-        });
-      } catch (err) {
-        logger.error('revertThread failed', { error: err });
-      }
-    },
-    SUMMARIZE_THREAD: ({ messageId, threadId }, { tell }) => {
-      try {
-        const beforeMessages = chatQueries.threadData(threadId as IdOf)?.messages ?? [];
-
-        // Stop active processes before soft-deleting (same as revert).
-        stopActiveThreadTurns(threadId);
-
-        // The message and everything after it disappear from the visible
-        // transcript, then a synthetic `/compact` turn runs against the
-        // truncated session.
-        const deletion = chatCommands.softDeleteMessagesAfter({
-          threadId: threadId as IdOf,
-          messageId: messageId as IdOf,
-        });
-        const deleted = deletedTurns(beforeMessages, deletion.deletedIds);
-
-        tell('brain', {
-          type: 'TRIGGER_BRAIN_EVENT',
-          eventType: 'thread.revert',
-          payload: { threadId, messageId, kind: 'summarize', deletedMessageIds: deletion.deletedIds, ...deleted },
-        });
-      } catch (err) {
-        logger.error('summarizeThread failed', { error: err });
       }
     },
     TOGGLE_COMPACTED: ({ markerId, compacted }) => {
       chatCommands.toggleMarkerCompacted(markerId as IdOf, compacted);
     },
     DELETE_MESSAGE: ({ messageId }) => {
-      if (!chatQueries.messageById(messageId as IdOf)) return;
-      write(messageId as IdOf).destroy();
-    },
-    PAUSE_TURN: ({ threadId }, { tell }) => {
-      tell('brain', {
-        type: 'TRIGGER_BRAIN_EVENT',
-        eventType: 'user.thread.pause',
-        payload: { threadId },
-      });
-    },
-    FORWARD_BRAIN_EVENT: ({ eventType, payload }, { tell }) => {
-      tell('brain', { type: 'TRIGGER_BRAIN_EVENT', eventType, payload });
+      chatCommands.deleteMessage(messageId as IdOf);
     },
   },
   answers: {
     GET_CHAT_START: () => chatQueries.chatStart(),
-    OPEN_THREAD_CHAT: ({ threadId, restore }, { refuse }) => {
-      try {
-        chatService.visitThread(threadId as IdOf, { restore });
-      } catch (err) {
-        logger.warn('Thread not found for chat open, skipping', { threadId });
-        throw refuse('not-found', errorMessage(err), { threadId });
-      }
-    },
-    USER_MSG: (args, { broadcast, tell }) => {
-      try {
-        const client = currentClient();
-        const { text, mode, phase, threadId: providedThreadId, references, cwdOverride, forceDirectoryPicker } = args;
-
-        let threadId: IdOf;
-        let started = false;
-
-        if (!providedThreadId) {
-          const result = chatCommands.createThreadFromMessage(text);
-          threadId = result.threadId;
-          started = true;
-
-          logger.info('Created new thread for user message', {
-            threadId,
-            shortCode: result.threadData.shortCode,
-          });
-
-          threadCommands.markAsVisited(threadId);
-        } else {
-          threadId = providedThreadId as IdOf;
-        }
-
-        const messageResult = chatCommands.addMessage({
-          threadId,
-          text,
-          sender: 'user',
-          references,
-          ...(mode ? { context: { agent: mode } } : {}),
-        });
-
-        // A window that asked opens the thread from its answer. One no window asked for (a flow's) is shown to every window
-        if (started && !client) broadcast('threads', { type: 'SHOW_THREAD', threadId });
-
-        tell('brain', {
-          type: 'TRIGGER_BRAIN_EVENT',
-          eventType: 'user.message',
-          payload: {
-            text,
-            mode,
-            phase,
-            threadId,
-            messageId: messageResult.id,
-            ...(references && { references }),
-            ...(cwdOverride && { cwdOverride }),
-            ...(forceDirectoryPicker && { forceDirectoryPicker }),
-          },
-        });
-        return { threadId, started };
-      } catch (err) {
-        logger.error('forwardUserMessage failed', { error: err });
-        throw err;
-      }
-    },
-    USER_COMMAND: (args, { broadcast, tell }) => {
-      try {
-        const client = currentClient();
-        const { command, text, mode, phase, threadId: providedThreadId, references, cwdOverride } = args;
-
-        let threadId: IdOf;
-        let started = false;
-
-        if (!providedThreadId) {
-          const topicText = text ? `/${command} ${text}` : `/${command}`;
-          const result = chatCommands.createThreadFromMessage(topicText);
-          threadId = result.threadId;
-          started = true;
-
-          logger.info('Created new thread for user command', {
-            threadId,
-            command,
-            shortCode: result.threadData.shortCode,
-          });
-
-          threadCommands.markAsVisited(threadId);
-        } else {
-          threadId = providedThreadId as IdOf;
-        }
-
-        const messageResult = chatCommands.addMessage({
-          threadId,
-          text: text ? `/${command} ${text}` : `/${command}`,
-          sender: 'user',
-          references,
-          isCommand: true,
-          command,
-          ...(mode ? { context: { agent: mode } } : {}),
-        });
-
-        if (started && !client) broadcast('threads', { type: 'SHOW_THREAD', threadId });
-
-        tell('brain', {
-          type: 'TRIGGER_BRAIN_EVENT',
-          eventType: 'user.command',
-          payload: {
-            command,
-            text,
-            mode,
-            phase,
-            threadId,
-            messageId: messageResult.id,
-            ...(references && { references }),
-            ...(cwdOverride && { cwdOverride }),
-          },
-        });
-        return { threadId, started };
-      } catch (err) {
-        logger.error('forwardUserCommand failed', { error: err });
-        throw err;
-      }
-    },
-    FORK_THREAD: (args, { broadcast, tell, refuse }) => {
-      const client = currentClient();
-      const { messageId, threadId, threadTopic } = args;
-      if (!threadId) throw refuse('invalid', 'There is no thread to fork from');
-
-      const forkContext: ThreadContext = {};
-
-      try {
-        const sourceMessages = chatQueries.threadData(threadId as IdOf)?.messages ?? [];
-        const sourceIndex = sourceMessages.findIndex((m) => m.id === messageId);
-        const codexTurnsAfterFork = sourceIndex >= 0 ? codexTurnsIn(sourceMessages.slice(sourceIndex + 1)) : 0;
-        const originalTopic = threadTopic || 'Untitled';
-
-        const forkCount = threadCommands.forkCount(threadId as IdOf);
-        const forkTopic = `Fork ${forkCount + 1} - ${originalTopic}`;
-
-        const created = chatService.createThread({ topic: forkTopic, instructions: '' });
-        if (!created) throw refuse('not-created', 'Failed to create thread');
-
-        threadCommands.linkFork(threadId as IdOf, created.id);
-
-        chatCommands.copyMessagesUpTo({
-          sourceThreadId: threadId as IdOf,
-          targetThreadId: created.id,
-          upToMessageId: messageId,
-        });
-
-        // Set forkPending on the NEW thread so chat actions queue messages
-        // until the async handle-fork actions finish persisting session state.
-        const sourceThread = threadQueries.byId(threadId as IdOf);
-        const sourceContext = sourceThread?.context ?? {};
-        for (const [key, value] of Object.entries(sourceContext)) {
-          if (value && typeof value === 'object') {
-            forkContext[key] = { forkPending: true };
-          }
-        }
-        if (Object.keys(forkContext).length > 0) {
-          threadCommands.update(created.id, { context: forkContext });
-        }
-
-        chatService.visitThread(created.id);
-
-        // A window that asked opens the fork from its answer. One no window asked for is shown to every window
-        if (!client) broadcast('threads', { type: 'SHOW_THREAD', threadId: created.id });
-
-        tell('brain', {
-          type: 'TRIGGER_BRAIN_EVENT',
-          eventType: 'thread.fork',
-          payload: {
-            sourceThreadId: threadId,
-            sourceMessageId: messageId,
-            newThreadId: created.id,
-            codexTurnsAfterFork,
-          },
-        });
-        return { threadId: created.id };
-      } catch (err) {
-        if (isRefusal(err)) throw err;
-        logger.error('forkThread failed', { error: err });
-        throw err;
-      }
-    },
   },
 });

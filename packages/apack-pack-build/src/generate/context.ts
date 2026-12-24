@@ -2,33 +2,19 @@
  * What one generation reads: the pack's manifest, its dependencies, and what is worked out from them once. Every
  * emitter takes it, and makes one generated module of it.
  */
-import { resolve, relative } from 'path';
+import { resolve } from 'path';
 import {
   PROVENANCE_KINDS,
-  StepEntrySchema,
   _packServiceSelection,
   packFeatures,
   type PackDependencySnapshot,
   type PackManifest,
   type PackTypeManifest,
-  type StepEntry,
 } from '@apackdev/pack-format';
 import { _packServiceDeclarations, type PackEventContracts } from '@apackdev/sdk/framework';
 import { _moduleTargetSource, _packModuleTargets } from '../module-targets.ts';
 import type { ModuleExports } from '../module-exports.ts';
-import { resolveTypeModule } from '../type-module.ts';
 import { PACK_TYPES_FACADE, _depTypesFile } from './output.ts';
-import { sourceFileOf } from './targets.ts';
-
-/** One step as codegen reads it: its manifest entry, its type (the map's key) and the directory its modules sit in */
-export interface StepDeclaration {
-  type: string;
-  kind?: 'step' | 'trigger';
-  dsl?: StepEntry['dsl'];
-  entry: StepEntry;
-  types?: string;
-  helpers?: string;
-}
 
 export interface GenerateEntriesOptions {
   packRoot: string;
@@ -124,7 +110,6 @@ export interface GenerationContext extends Pick<GenerateEntriesOptions, 'depType
   readonly depsWithViews: readonly string[];
   readonly selectedServices: ReturnType<typeof _packServiceSelection>;
   readonly moduleTargets: ReadonlyArray<ReturnType<typeof _packModuleTargets>[number] & { source: string }>;
-  readonly stepDefinitions: readonly StepDeclaration[];
   /**
    * Read on first use and kept: each is a TypeScript program or is read from one, and a pack without contracts, shapes
    * or export targets needs none (`moduleReader`, `shapeTypes`, `eventContracts`)
@@ -134,23 +119,8 @@ export interface GenerationContext extends Pick<GenerateEntriesOptions, 'depType
   eventContracts?: PackEventContracts;
 }
 
-/** Step type and helper modules are explicit declarations, independent of executable facet locations. */
-function stepDeclarations(manifest: PackManifest, root: string): StepDeclaration[] {
-  return Object.entries(manifest.extensions?.steps ?? {}).map(([type, entry]) => {
-    const types = entry.types === undefined ? undefined : resolveTypeModule(root, entry.types, `Step "${type}": types`);
-    let helpers: string | undefined;
-    if (entry.dsl?.helpers !== undefined) {
-      const file = sourceFileOf(root, entry.dsl.helpers, `Step "${type}": dsl.helpers`);
-      if (!file) throw new Error(`Step "${type}": no helpers module found at ${entry.dsl.helpers}`);
-      helpers = relative(root, file).split('\\').join('/');
-    }
-    return { type, kind: entry.kind, dsl: entry.dsl, entry, types, helpers };
-  });
-}
-
 export function createGenerationContext(manifest: PackManifest, opts: GenerateEntriesOptions): GenerationContext {
   const root = opts.packRoot;
-  for (const entry of Object.values(manifest.extensions?.steps ?? {})) StepEntrySchema.parse(entry);
   const depSnapshots = opts.depSnapshots ?? new Map<string, PackDependencySnapshot>();
   const depIds = [...depSnapshots.keys()];
   const depFacades = new Map(
@@ -183,6 +153,5 @@ export function createGenerationContext(manifest: PackManifest, opts: GenerateEn
       const dependency = depSnapshots.get(id)?.manifest;
       return dependency && { ...dependency, services: dependency.extensions?.services };
     }),
-    stepDefinitions: stepDeclarations(manifest, root),
   };
 }

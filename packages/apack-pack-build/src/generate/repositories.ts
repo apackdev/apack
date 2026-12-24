@@ -70,7 +70,7 @@ export function generatePackTypes(context: GenerationContext): string {
   const hasSurfaces = publishesSurfaceState(manifest, manifest.id);
   const hasViews = publishesViews(manifest);
   return `${HEADER}
-export type { PackShapes as PackEntityShapes, PackStepNodes } from './ears.ts';
+export type { PackShapes as PackEntityShapes } from './ears.ts';
 export type { PackSurfaceEvents, PackSystemAsks, PackSystemEvents } from './events.ts';
 ${hasSurfaces ? "export type { PackSurfaceState } from './fe.ts';\n" : ''}${hasViews ? "export type { PackViews } from './state.ts';\n" : ''}export type { Services } from './services.ts';
 export type { Repositories } from './repository.ts';

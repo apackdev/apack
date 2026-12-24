@@ -76,7 +76,7 @@ function backendFirst(frontend: FePackRegistryView, backend: PackExtensionsView)
     onChanged: (listener) => frontend.onChanged(listener),
     surfaces: () => frontend.surfaces(),
     textEditor: () => frontend.textEditor(),
-    stepBindings: () => frontend.stepBindings(),
+    stepIcon: (type) => frontend.stepIcon(type),
     artifactBindings: () => frontend.artifactBindings(),
     blockBindings: () => frontend.blockBindings(),
     referenceTypes: () => frontend.referenceTypes(),

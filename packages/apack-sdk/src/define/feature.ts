@@ -5,17 +5,15 @@ import type { RankDeclaration } from '@elmdb/ears';
 import type { BlockBEFacet } from '../blocks/types.ts';
 import type { ContractAsks, IncomingOnlyEventsOf, NormalizeAsks } from '../events/index.ts';
 import type { CommandAsk, CommandScope } from '../framework/commands.ts';
-import type { StepDSLMeta } from '../framework/declaration-types.ts';
 import type { HostLifecycleEvents } from '../framework/define-system.ts';
 import type { ProjectionDefinitions } from '../framework/projections.ts';
 import type { ReferenceSvgElement } from '../framework/reference-declaration.ts';
-import type { StepBuildFacet, StepNodeConfig, StepNodeFacet, StepRuntimeFacet, TriggerFacet } from '../steps/types.ts';
-import type { SdkEntityShapes } from '../types/sdk-entities.ts';
 import type { Entity, Relation } from './entity.ts';
 import type { Field, Held, Simplify } from './fields.ts';
 import type { IconName } from './icon.ts';
 import type { AttentionItem, PaletteEntry, SearchArgs, SearchHit } from './offers.ts';
 import { definitionFile, type FilePath } from './source.ts';
+import type { StepDefinition } from './step.ts';
 
 // Written as methods: a function of any one object is taken then, and one whose argument has no type is told so where
 // its name is first read
@@ -101,27 +99,6 @@ export interface References {
   readonly categories: Readonly<Record<string, { readonly label: string; readonly icon: IconName; readonly useItems: FilePath }>>;
 }
 
-/** One kind of step in a flow, or one kind of thing that starts one (`trigger`) */
-export interface StepParts {
-  /** What a new node of it is called and starts with */
-  node: StepNodeFacet;
-  /** Between a flow's source and its nodes */
-  build?: StepBuildFacet;
-  runtime?: StepRuntimeFacet;
-  /** It starts a flow rather than being one of its steps */
-  trigger?: TriggerFacet;
-  dsl?: StepDSLMeta;
-  /** How the flow editor draws it */
-  fe: {
-    readonly nodeConfig: Omit<StepNodeConfig, 'icon'> & { readonly icon: IconName };
-    readonly colorKey?: string;
-    readonly components?: { readonly node?: FilePath; readonly form?: FilePath };
-    /** A `StepLayoutDescriptor`, for a node that isn't one input and one output */
-    readonly layout?: FilePath;
-    readonly handlePrefix?: string;
-  };
-}
-
 /** One kind of artifact, and the component that shows one */
 export interface ArtifactParts {
   icon: IconName;
@@ -138,12 +115,8 @@ export interface BlockParts extends BlockBEFacet {
 interface Defined {
   readonly file?: string;
 }
-export type Step = StepParts & Defined;
 export type Artifact = ArtifactParts & Defined;
 export type Block = BlockParts & Defined;
-
-/** A step in a file of its own, so its paths are from there: `steps: { stamp }` lists it in the feature that owns it */
-export const defineStep = (step: StepParts): Step => ({ ...step, file: definitionFile() });
 
 /** Artifacts in a file of their own: `artifacts` of the feature that owns them takes what this returns */
 export const defineArtifacts = <const K extends string>(artifacts: Readonly<Record<K, ArtifactParts>>): Readonly<Record<K, Artifact>> =>
@@ -214,12 +187,13 @@ export interface FeatureDefinition<
   search?(args: SearchArgs, scope: CommandScope): readonly SearchHit[] | Promise<readonly SearchHit[]>;
   /**
    * What needs the person here, live as a view is: read again after a write that changes its answer and, for a feature with
-   * a `system`, after a change to that. An item goes when this no longer lists it, and never because it was opened.
+   * a `system`, after a change to that. An item goes when this no longer lists it, and never because it was opened. A
+   * feature that can't say yet, as while its system starts, answers `undefined`: what it listed before stays until it can.
    */
-  attention?(system: SystemValue<M>): readonly AttentionItem[];
+  attention?(system: SystemValue<M>): readonly AttentionItem[] | undefined;
   /** Its place in the app's menu, and what draws it */
   surface?: AnySurface<Opens, Entry>;
-  /** The part it plays for the app, which finds it by this rather than by name: `{ role: 'brain' }` */
+  /** The part it plays for the app, which finds it by this rather than by name: `{ role: 'agents' }` */
   designation?: string;
   /** What the user's own scripts call as `services.<name>`. Code in the pack imports what it needs instead */
   services?: X;
@@ -238,7 +212,7 @@ export interface FeatureDefinition<
   flowEvents?: FlowEvents;
   references?: References;
   /** The kinds of step it adds to flows, and the kinds of artifact and message block it shows */
-  steps?: Readonly<Record<string, Step>>;
+  steps?: Readonly<Record<string, StepDefinition>>;
   artifacts?: Readonly<Record<string, Artifact>>;
   blocks?: Readonly<Record<string, Block>>;
 }
@@ -293,8 +267,8 @@ export function defineFeature<
   X extends Readonly<Record<string, unknown>> = {},
   Entry extends string = never,
 >(
-  // A settings page shows the feature's own settings, and a surface opens its own entities or the SDK's
-  definition: FeatureDefinition<E, S, V, C, M, X, Entry, keyof NoInfer<S> & string, (keyof NoInfer<E> | keyof SdkEntityShapes) & string>,
+  // A settings page shows the feature's own settings, and a surface opens its own entities
+  definition: FeatureDefinition<E, S, V, C, M, X, Entry, keyof NoInfer<S> & string, keyof NoInfer<E> & string>,
 ): Feature<E, S, V, C, M, X, Entry> {
   return { definition, file: definitionFile() };
 }

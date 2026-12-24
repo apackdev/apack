@@ -5,26 +5,18 @@ import { codeCommands } from './be/commands.ts';
 import { findOpenable } from './be/find.ts';
 import { noteOpened } from './be/recent-files.ts';
 import { cliService } from './be/services/cli.ts';
-import { codexService } from './be/services/codex/index.ts';
 import { codeSystem } from './be/system.ts';
 import { RecentFile } from './entities.ts';
 import { settings } from './settings.ts';
 
 export const code = defineFeature({
-  description: 'Work with project files, terminals and coding agents.',
+  description: 'Work with project files and terminals.',
   entities: { RecentFile },
   settings,
   settingsLayout: [
     { title: 'Editor', fields: ['defaultBaseDirectory', 'enablePreview', 'mdEditorDefault'] },
     { title: 'GitHub', component: './fe/features/github/GitHubAccount.vue' },
-    {
-      title: 'Git',
-      fields: ['autoFetchRemote', 'autoFetchIntervalSeconds', 'logGitCommands', 'trustedRepositories'],
-    },
-    {
-      title: 'Commit panel',
-      fields: ['showCommits', 'showStashes', 'showWorktrees', 'trailersRemovedOnCommit'],
-    },
+    { title: 'Commit panel', fields: ['showCommits', 'showStashes', 'showWorktrees'] },
     {
       title: 'Terminals',
       fields: ['restoreTerminals', 'confirmTerminalClose', 'closeTerminalOnTabClose', 'maxTerminals', 'enableShellIntegration'],
@@ -71,6 +63,5 @@ export const code = defineFeature({
       { id: 'next-panel', title: 'Next panel', shortcut: 'cmd+shift+]', repeats: true, event: { type: 'NAVIGATE_NEXT_PANEL' } },
     ],
   },
-  designation: 'code',
-  services: { cli: cliService, codex: codexService },
+  services: { cli: cliService },
 });

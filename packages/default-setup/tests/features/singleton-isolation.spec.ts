@@ -1,34 +1,12 @@
-// PR 10 isolation & restart invariants across the 3 retired module singletons:
-// 1. Terminal (`terminalSystem` — terminals, signalCount, openings, rewinds, sessions)
-// 2. Threads (`threadsSystem` — explicit synchronous handle teardown without `thread-teardown.ts`)
-// 3. Brain Scheduler (`flowState` `arms` — per-instance schedule isolation, >24.8-day chunking, no double-fire)
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { system, within, type AsksOf, type EventsOf, type State } from '@apackdev/state';
-import { stepRegistry } from '@apackdev/sdk/steps';
-import { importFlows, manualClock, resetTestData, startApp } from '@apackdev/testing/harness';
-import { threadCommands, chatCommands } from '#features/threads/be/repository/index.ts';
+// What the terminals hold is their system's own: two of them share nothing, and one that is started again starts afresh.
+import { afterEach, describe, expect, it } from 'vitest';
+import { system } from '@apackdev/state';
+import { resetTestData, startApp } from '@apackdev/testing/harness';
 import { settingsOf } from '#generated/settings.ts';
-import { schedule, transform } from '#extensions/steps/flow-helpers.ts';
 import { terminalSystem } from '#features/terminal/be/system.ts';
-import { threadsSystem } from '#features/threads/be/system.ts';
-import { brainSystem as brain, type BrainShape } from '#features/brain/be/system.ts';
-import { MAX_ARM_DELAY_MS } from '#features/brain/be/services/scheduler.ts';
-import {
-  claimTurn as claimClaudeTurn,
-  endAllTurns as endAllClaudeTurns,
-  storeHandle as storeClaudeHandle,
-} from '#features/code/be/services/claude-code/handle-store.ts';
-import {
-  claimTurn as claimCodexTurn,
-  forgetAllTurns as forgetAllCodexTurns,
-  storeHandle as storeCodexHandle,
-} from '#features/code/be/services/codex/handle-store.ts';
 import type { TerminalInfo } from '#features/terminal/be/types.ts';
 import { recordingBroker } from './terminal/be/_support/recording-broker.ts';
 import { answered } from '../_support/answered.ts';
-
-// A machine that starts others leaves what it holds out of its type
-const brainSystem = brain as unknown as State<BrainShape, EventsOf<typeof brain>, AsksOf<typeof brain>>;
 
 function assertPlainJson(value: unknown, path = 'root'): void {
   if (value === null || value === undefined || typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
@@ -55,16 +33,10 @@ function assertPlainJson(value: unknown, path = 'root'): void {
   }
 }
 
-function createStandaloneSystem(options: { clock?: ReturnType<typeof manualClock> } = {}) {
-  const downEvents: Array<{ to: string; event: Record<string, unknown> }> = [];
-  const sys = system({
-    side: 'backend',
-    ...(options.clock ? { clock: options.clock } : {}),
-  });
+function createStandaloneSystem() {
+  const sys = system({ side: 'backend' });
   sys.attach({
-    tell: (to, event) => {
-      downEvents.push({ to, event: event as Record<string, unknown> });
-    },
+    tell: () => {},
     ask: (_to, _name, _args, _progress, done) => {
       done({ ok: false, failure: { kind: 'unavailable', message: 'unused' } });
       return () => {};
@@ -74,17 +46,12 @@ function createStandaloneSystem(options: { clock?: ReturnType<typeof manualClock
       return { stop: () => {} };
     },
   });
-  return { sys, downEvents };
+  return { sys };
 }
 
-afterEach(() => {
-  vi.restoreAllMocks();
-  endAllClaudeTurns();
-  forgetAllCodexTurns();
-  resetTestData();
-});
+afterEach(resetTestData);
 
-describe('PR 10 singleton isolation: terminal', () => {
+describe('the terminals', () => {
   it('isolates state, signalCount, and rewinds across restart without killing live broker sessions', async () => {
     const broker = recordingBroker({ pidBase: 6100 });
 
@@ -181,259 +148,6 @@ describe('PR 10 singleton isolation: terminal', () => {
     } finally {
       a.sys.stop();
       b.sys.stop();
-    }
-  });
-});
-
-describe('PR 10 singleton isolation: threads explicit handle teardown', () => {
-  it('synchronously kills active Claude and aborts active Codex handles before DB mutations on REVERT/SUMMARIZE without duplicate invocations across restarts', async () => {
-    const order: string[] = [];
-    const origSoftDelete = chatCommands.softDeleteMessagesAfter.bind(chatCommands);
-
-    vi.spyOn(chatCommands, 'softDeleteMessagesAfter').mockImplementation((args) => {
-      order.push(`db:softDelete:${args.threadId}`);
-      return origSoftDelete(args);
-    });
-
-    // Cycle threadsSystem start/stop twice to prove no duplicate teardown callbacks accumulate
-    const warm1 = createStandaloneSystem();
-    warm1.sys.start('default-setup/threads', threadsSystem);
-    warm1.sys.stop();
-
-    const warm2 = createStandaloneSystem();
-    warm2.sys.start('default-setup/threads', threadsSystem);
-    warm2.sys.stop();
-
-    const live = createStandaloneSystem();
-    const handle = live.sys.start('default-setup/threads', threadsSystem);
-    try {
-      // 1. REVERT_THREAD
-      const { id: tRevert } = threadCommands.create({ topic: 'revert-me', instructions: '', tags: [], linkedThreads: [] });
-      const { id: msgRevert } = chatCommands.addMessage({
-        threadId: tRevert,
-        sender: 'user',
-        text: 'hello',
-      });
-      const killRevert = vi.fn(() => {
-        order.push(`claude:kill:${tRevert}`);
-      });
-      const abortRevert = vi.fn(async () => {
-        order.push(`codex:abort:${tRevert}`);
-      });
-      storeClaudeHandle(claimClaudeTurn(tRevert)!, { kill: killRevert } as never);
-      storeCodexHandle(claimCodexTurn(tRevert)!, { codexThreadId: 'cx-2', turnId: 'turn-2', abort: abortRevert } as never);
-
-      live.sys.send(handle, { type: 'REVERT_THREAD', threadId: tRevert, messageId: msgRevert });
-      expect(killRevert).toHaveBeenCalledTimes(1);
-      expect(abortRevert).toHaveBeenCalledTimes(1);
-      expect(order).toEqual([`claude:kill:${tRevert}`, `codex:abort:${tRevert}`, `db:softDelete:${tRevert}`]);
-
-      // 2. SUMMARIZE_THREAD
-      order.length = 0;
-      const { id: tSummarize } = threadCommands.create({ topic: 'summarize-me', instructions: '', tags: [], linkedThreads: [] });
-      const { id: msgSummarize } = chatCommands.addMessage({
-        threadId: tSummarize,
-        sender: 'user',
-        text: 'world',
-      });
-      const killSummarize = vi.fn(() => {
-        order.push(`claude:kill:${tSummarize}`);
-      });
-      const abortSummarize = vi.fn(async () => {
-        order.push(`codex:abort:${tSummarize}`);
-      });
-      storeClaudeHandle(claimClaudeTurn(tSummarize)!, { kill: killSummarize } as never);
-      storeCodexHandle(claimCodexTurn(tSummarize)!, { codexThreadId: 'cx-3', turnId: 'turn-3', abort: abortSummarize } as never);
-
-      live.sys.send(handle, { type: 'SUMMARIZE_THREAD', threadId: tSummarize, messageId: msgSummarize });
-      expect(killSummarize).toHaveBeenCalledTimes(1);
-      expect(abortSummarize).toHaveBeenCalledTimes(1);
-      expect(order).toEqual([`claude:kill:${tSummarize}`, `codex:abort:${tSummarize}`, `db:softDelete:${tSummarize}`]);
-    } finally {
-      live.sys.stop();
-    }
-  });
-});
-
-describe('PR 10 singleton isolation: brain schedule arms', () => {
-  const noopStep = transform('return true', { label: 'tick' });
-
-  it('isolates two concurrent brainSystem instances, prevents same-ms double-fire, and keeps flowState snapshot plain JSON', async () => {
-    importFlows({
-      'Every Second': { root: true, tracks: [schedule('* * * * * *', [[noopStep]])] },
-    });
-
-    const t0 = new Date(2026, 0, 5, 9, 0, 0, 0).getTime();
-    const clockA = manualClock(t0);
-    const clockB = manualClock(t0);
-    const a = createStandaloneSystem({ clock: clockA });
-    const b = createStandaloneSystem({ clock: clockB });
-
-    const handleA = a.sys.start('default-setup/brain', brainSystem);
-    const handleB = b.sys.start('default-setup/brain', brainSystem);
-    try {
-      const brainSnapA = a.sys.read(handleA)!;
-      const brainSnapB = b.sys.read(handleB)!;
-      if (!within(brainSnapA, 'running') || !within(brainSnapB, 'running')) throw new Error('expected running');
-      const flowIdA = Object.keys(brainSnapA.data.flows)[0]!;
-      const flowIdB = Object.keys(brainSnapB.data.flows)[0]!;
-      const flowHandleA = a.sys.child(handleA, 'flow', flowIdA);
-      const flowHandleB = b.sys.child(handleB, 'flow', flowIdB);
-
-      // Schedule trigger runtime loads lazily; wait until both flow states have armed their schedule
-      await vi.waitFor(() => {
-        const snapA = a.sys.read(flowHandleA);
-        const snapB = b.sys.read(flowHandleB);
-        expect(snapA?.at === 'active' ? Object.keys(snapA.data.schedules) : []).toHaveLength(1);
-        expect(snapB?.at === 'active' ? Object.keys(snapB.data.schedules) : []).toHaveLength(1);
-      });
-
-      // Inspect armed flowState snapshot for plain-JSON purity
-      const flowSnapA = a.sys.read(flowHandleA)!;
-      if (flowSnapA.at !== 'active') throw new Error('expected active');
-      assertPlainJson(flowSnapA.data, 'flowA.data');
-      expect(() => JSON.stringify(flowSnapA.data)).not.toThrow();
-
-      const ticksOf = (list: typeof a.downEvents) =>
-        list.filter(
-          (item) => item.event.type === 'RUN_NODE_SPAWNED' && (item.event.runNode as { label?: string } | undefined)?.label === 'tick',
-        );
-
-      // Advance 1s on both: each fires exactly ONCE (no same-ms double-fire)
-      clockA.advance(1_000);
-      clockB.advance(1_000);
-      expect(ticksOf(a.downEvents)).toHaveLength(1);
-      expect(ticksOf(b.downEvents)).toHaveLength(1);
-
-      // Advance another 1s: each fires exactly ONCE more
-      clockA.advance(1_000);
-      clockB.advance(1_000);
-      expect(ticksOf(a.downEvents)).toHaveLength(2);
-      expect(ticksOf(b.downEvents)).toHaveLength(2);
-
-      // Stop instance A: A's schedules disarm completely, while B keeps ticking independently
-      a.sys.stop();
-      clockA.advance(5_000);
-      expect(ticksOf(a.downEvents)).toHaveLength(2);
-
-      clockB.advance(2_000);
-      expect(ticksOf(b.downEvents)).toHaveLength(4);
-    } finally {
-      a.sys.stop();
-      b.sys.stop();
-    }
-  });
-
-  it('chunks waits exceeding MAX_ARM_DELAY_MS (>24.8 days) without firing early', async () => {
-    // Yearly cron on March 1 at 00:00:00; start at January 1 00:00:00 (59 days ahead > 24.8-day 32-bit cap)
-    importFlows({
-      Yearly: { root: true, tracks: [schedule('0 0 1 3 *', [[noopStep]])] },
-    });
-
-    const start = new Date(2026, 0, 1, 0, 0, 0, 0).getTime();
-    const target = new Date(2026, 2, 1, 0, 0, 0, 0).getTime();
-    const totalWait = target - start;
-    expect(totalWait).toBeGreaterThan(MAX_ARM_DELAY_MS * 2);
-
-    const clock = manualClock(start);
-    const runner = createStandaloneSystem({ clock });
-    const handle = runner.sys.start('default-setup/brain', brainSystem);
-    try {
-      const brainSnap = runner.sys.read(handle)!;
-      if (!within(brainSnap, 'running')) throw new Error('expected running');
-      const flowId = Object.keys(brainSnap.data.flows)[0]!;
-      const flowHandle = runner.sys.child(handle, 'flow', flowId);
-      await vi.waitFor(() => {
-        const snap = runner.sys.read(flowHandle);
-        expect(snap?.at === 'active' ? Object.keys(snap.data.schedules) : []).toHaveLength(1);
-      });
-
-      const ticks = () =>
-        runner.downEvents.filter(
-          (item) => item.event.type === 'RUN_NODE_SPAWNED' && (item.event.runNode as { label?: string } | undefined)?.label === 'tick',
-        );
-
-      // First chunk (MAX_ARM_DELAY_MS): must re-arm, NOT fire early
-      clock.advance(MAX_ARM_DELAY_MS);
-      expect(ticks()).toEqual([]);
-
-      // Second chunk (another MAX_ARM_DELAY_MS): still before March 1, must NOT fire early
-      clock.advance(MAX_ARM_DELAY_MS);
-      expect(ticks()).toEqual([]);
-
-      // Remaining milliseconds to exact March 1 00:00:00: fires exactly once
-      const remaining = target - clock.now();
-      expect(remaining).toBeGreaterThan(0);
-      clock.advance(remaining - 1);
-      expect(ticks()).toEqual([]);
-
-      clock.advance(1);
-      expect(ticks()).toHaveLength(1);
-    } finally {
-      runner.sys.stop();
-    }
-  });
-
-  it('invokes async TriggerFacet.register disposers on normal exit and immediately when resolving after exit', async () => {
-    importFlows({
-      AsyncTrigger: { root: true, tracks: [schedule('0 * * * *', [[noopStep]])] },
-    });
-
-    const realScheduleTrigger = stepRegistry.getTrigger('schedule')!;
-    expect(realScheduleTrigger).toBeDefined();
-
-    // Case 1: async register resolves while active -> disposer runs on flow exit
-    const normalDisposer = vi.fn();
-    let resolveNormal!: (fn: () => void) => void;
-    const spy1 = vi.spyOn(stepRegistry, 'getTrigger').mockImplementation((type) => {
-      if (type !== 'schedule') return realScheduleTrigger;
-      return {
-        ...realScheduleTrigger,
-        register: () =>
-          new Promise<() => void>((resolve) => {
-            resolveNormal = resolve;
-          }),
-      };
-    });
-    const r1 = createStandaloneSystem();
-    try {
-      r1.sys.start('default-setup/brain', brainSystem);
-      resolveNormal(normalDisposer);
-      await Promise.resolve();
-      await Promise.resolve();
-      expect(normalDisposer).not.toHaveBeenCalled();
-      r1.sys.stop();
-      expect(normalDisposer).toHaveBeenCalledTimes(1);
-    } finally {
-      spy1.mockRestore();
-      r1.sys.stop();
-    }
-
-    // Case 2: flow exits BEFORE async register resolves -> disposer runs immediately on resolution
-    const lateDisposer = vi.fn();
-    let resolveLate!: (fn: () => void) => void;
-    const spy2 = vi.spyOn(stepRegistry, 'getTrigger').mockImplementation((type) => {
-      if (type !== 'schedule') return realScheduleTrigger;
-      return {
-        ...realScheduleTrigger,
-        register: () =>
-          new Promise<() => void>((resolve) => {
-            resolveLate = resolve;
-          }),
-      };
-    });
-    const r2 = createStandaloneSystem();
-    try {
-      r2.sys.start('default-setup/brain', brainSystem);
-      r2.sys.stop();
-      expect(lateDisposer).not.toHaveBeenCalled();
-      resolveLate(lateDisposer);
-      await vi.waitFor(() => {
-        expect(lateDisposer).toHaveBeenCalledTimes(1);
-      });
-    } finally {
-      spy2.mockRestore();
-      r2.sys.stop();
     }
   });
 });

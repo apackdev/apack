@@ -48,7 +48,6 @@ beforeEach(() => {
       blocks: () => [],
       events: () => [],
       dsl: () => [],
-      steps: () => [],
       status: () => (ready ? 'ready' : 'disconnected'),
       references: () => entries,
       subscribe(listener) {

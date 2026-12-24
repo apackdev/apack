@@ -134,10 +134,7 @@ export function importCompiledContent(options: {
     );
   }
 
-  // A flow is refused when an action or prompt it names isn't stored, so flows come after what they name, wherever the
-  // manifest lists them
-  const appliers = [...boundHost().packs.appliers(packId)].sort((a, b) => Number(a.key === 'flows') - Number(b.key === 'flows'));
-  for (const applier of appliers) {
+  for (const applier of boundHost().packs.appliers(packId)) {
     const inc = options.include?.[applier.key];
     if (inc instanceof Set && inc.size === 0) {
       log(`  ${applier.key} section skipped by include filter`);

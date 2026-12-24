@@ -1,9 +1,10 @@
 // What can be done with scripts. A shipped one is code: the first change makes a row that takes its place, and holds the code
 // it was made from.
 import type { ChangesOf, CommandScope } from '@apackdev/sdk/define';
-import { truncateResult } from '@apackdev/sdk/steps';
+import { truncateResult } from '@apackdev/sdk/utils/pure';
 import { errorMessage, isEqual } from '@apackdev/sdk/utils/pure';
-import { create, query, settingsOf, update, write } from './doors.ts';
+import { create, query, update, write } from '#generated/ears.ts';
+import { settingsOf } from '#generated/settings.ts';
 import type { Script } from './entities.ts';
 import { takeIn, writeExport, type ImportArgs, type ImportRefusals } from './files.ts';
 import { findScript, findScripts, servicesFor } from './find.ts';

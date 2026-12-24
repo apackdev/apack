@@ -19,7 +19,7 @@ beforeEach(() => {
 
 afterEach(() => app.stop());
 
-const connect = (shell: { surfaceVisibility?: Record<string, boolean>; lastActiveSurface?: string }) => {
+const connect = (shell: { hasOnboarded?: boolean; surfaceVisibility?: Record<string, boolean>; lastActiveSurface?: string }) => {
   fake.connect();
   fake.receive({ to: 'host/application', event: { type: 'CLIENT_CONNECTED', hasOnboarded: true, surfaceVisibility: {}, ...shell } });
 };
@@ -89,6 +89,16 @@ it("opens a popout on an external pack's surface once that pack's frontend adds 
   // The main window opens on the surface last open there, never on one a popout showed
   expect(told()).not.toContainEqual(expect.objectContaining({ type: 'SET_LAST_ACTIVE_SURFACE' }));
   popout.stop();
+});
+
+// The letter that welcomes someone is drawn in the main window, and is closed there
+it('opens a popout on its surface for a new person too', () => {
+  app.stop();
+  app = createShell(shell.options, { initialSurfaceId: threads.id, ownsLastActiveSurface: false }).start();
+  connect({ hasOnboarded: false });
+
+  expect(app.read()!.at).toBe('running.connected');
+  expect(context().activeSurfaceId).toBe(threads.id);
 });
 
 it("shows the tabs the host's state says to", () => {

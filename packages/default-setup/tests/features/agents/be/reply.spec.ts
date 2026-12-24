@@ -7,14 +7,14 @@ import { completeLeftReply, createReply, formatDuration, type Reply } from '#fea
 import { addSession, addTurn, turnById } from '#features/agents/be/repository.ts';
 import { createSummary } from '#features/agents/be/summary.ts';
 import type { Turn } from '#features/agents/entities.ts';
-import { chatService as chat } from '#features/threads/be/services/chat.ts';
-import type { Message } from '#features/threads/entities.ts';
+import * as chat from '#features/threads/be/services/chat.ts';
 import { transact } from '#generated/ears.ts';
-import { chatQueries, threadCommands, chatCommands } from '#features/threads/be/repository/index.ts';
+import { chatCommands, chatQueries, threadCommands, threadQueries } from '#features/threads/be/repository/index.ts';
 
 /** What a window is sent of a message's text, or of its thinking: more of it, from where it was */
 interface Fed {
-  type: string;
+  /** Of its thinking, which is a block of it */
+  blockId?: string;
   at: number;
   text: string;
   done?: true;
@@ -37,9 +37,9 @@ let fed: Fed[];
 let written: Array<{ how: string; bytes: number }>;
 let stopListening: () => void;
 
-const messages = () => chatQueries.threadData(turn.thread)!.messages as Message[];
+const messages = () => threadQueries.messages(turn.thread);
 const blockOf = (type: string, message = messages().at(-1)!) => message.blocks!.find((block) => block.type === type)!;
-const textFed = (type: string) => fed.filter((each) => each.type === type).reduce((text, each) => text.slice(0, each.at) + each.text, '');
+const textFed = () => fed.filter(({ blockId }) => !blockId).reduce((text, each) => text.slice(0, each.at) + each.text, '');
 const of = (how: string) => written.filter((each) => each.how === how);
 
 beforeEach(() => {
@@ -53,7 +53,7 @@ beforeEach(() => {
   fed = [];
   written = [];
   stopListening = testRootEvents.onSurfaceSend(({ event }) => {
-    if (!event.type.endsWith('_TEXT_APPENDED')) return;
+    if (event.type !== 'MESSAGE_TEXT_APPENDED') return;
     fed.push({ ...(event as unknown as Omit<Fed, 'row'>), row: messages().at(-1)!.text });
   });
   for (const how of WRITES) {
@@ -82,7 +82,7 @@ describe('what it says', () => {
     words(40, 30);
     reply.end({ outcome: 'done' });
     const said = Array.from({ length: 40 }, (_, i) => `word${i} `).join('');
-    expect(textFed('MESSAGE_TEXT_APPENDED')).toBe(said);
+    expect(textFed()).toBe(said);
     const places = fed.map(({ at }) => at);
     expect(places).toEqual(places.toSorted((a, b) => a - b));
     expect(messages().at(-1)).toMatchObject({ text: said, sender: 'assistant', turn: turn.id });
@@ -153,7 +153,7 @@ describe('what it thinks', () => {
     expect(messages()).toHaveLength(1);
     expect(blockOf('thinking').props).toMatchObject({ content: 'First.\n\nThen more.', label: 'Thought for 5.0s', state: 'done' });
     // The first of it came with the block, and the windows were sent the rest
-    const sent = fed.filter(({ type, text }) => type === 'MESSAGE_BLOCK_TEXT_APPENDED' && text);
+    const sent = fed.filter(({ blockId, text }) => blockId && text);
     expect(sent.map(({ at, text }) => [at, text])).toEqual([[6, '\n\nThen more.']]);
   });
 });

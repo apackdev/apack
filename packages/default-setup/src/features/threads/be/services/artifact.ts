@@ -38,44 +38,14 @@ export function contentOf(artifactId: IdOf): unknown {
   return getAttr(artifactId, 'content');
 }
 
-/**
- * Patch an artifact's title and/or content in place: for artifacts that change across turns (the Claude Code session
- * card, which tracks live status, cost and turn count)
- */
+/** Patches an artifact's title and/or content in place, for one that changes after it was made */
 export function update(artifactId: IdOf, options: UpdateArtifactOptions): void {
   transact(() => chatCommands.updateArtifact(artifactId, { title: options.title, content: options.content }));
-}
-
-/**
- * Find-or-create an artifact by (thread, artifactType). Guarantees at most
- * one artifact of the given type per thread. Useful for singletons like the
- * Claude Code session card that should only ever exist once per thread.
- */
-export function findOrCreateByType(
-  threadId: IdOf,
-  artifactType: ArtifactType,
-  initial: { title: string; content: unknown; color?: string },
-): { artifactId: IdOf; created: boolean } {
-  return transact(() => {
-    const existing = chatCommands.findArtifactByType(threadId, artifactType);
-    if (existing?.id) {
-      return { artifactId: existing.id, created: false };
-    }
-    const { artifactId } = create({
-      artifactType,
-      title: initial.title,
-      content: initial.content,
-      ...(initial.color ? { color: initial.color } : {}),
-      threadId,
-    });
-    return { artifactId, created: true };
-  });
 }
 
 /** `services.artifact`: a thread's artifact writes, and the content one holds */
 export const artifactService = {
   create,
   update,
-  findOrCreateByType,
   contentOf,
 };

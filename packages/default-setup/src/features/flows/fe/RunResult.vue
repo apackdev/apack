@@ -19,7 +19,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { RunTree } from '@apackdev/sdk/services';
-import { isTruncated } from '@apackdev/sdk/steps';
+import { isTruncated } from '@apackdev/sdk/utils/pure';
 import { useNow } from '@apackdev/ui/composables/useNow';
 import { formatDuration } from '@apackdev/ui/format';
 import ResultValue from '#features/scripts/shared/ResultValue.vue';

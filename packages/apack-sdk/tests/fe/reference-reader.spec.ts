@@ -56,7 +56,6 @@ function fixture() {
       blocks: () => [],
       events: () => [],
       dsl: () => [],
-      steps: () => [],
       references: () => state.entries,
       subscribe(listener) {
         declarations.add(listener);

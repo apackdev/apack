@@ -54,9 +54,9 @@ import { useFieldDraft } from './use-field-draft.ts';
 
 type Kind = SchemaField['kind'];
 /** Those with more in them than fits beside their name */
-const WIDE: readonly Kind[] = ['long-text', 'json', 'names', 'names-to-remove', 'rows', 'record'];
+const WIDE: readonly Kind[] = ['long-text', 'json', 'names', 'rows', 'record'];
 /** Those that have no place of their own for what is wrong with them */
-const UNSAID: readonly Kind[] = ['color', 'names-to-remove', 'rows', 'record'];
+const UNSAID: readonly Kind[] = ['color', 'rows', 'record'];
 /** Those a press on whose name goes to them. On a color or a shortcut it would open it, or begin to record */
 const LABELLED: readonly Kind[] = ['switch', 'text', 'long-text', 'json', 'number', 'directory', 'names'];
 

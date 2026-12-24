@@ -1,25 +1,20 @@
 // What a pack contributes, captured once as it registers, and the lookup tables built from every registered pack's.
 import { randomUUID } from 'node:crypto';
-import type { MigrationLine, StepEntry } from '@apackdev/pack-format';
+import type { MigrationLine } from '@apackdev/pack-format';
 import type { ArtifactDefinition } from '@apackdev/sdk/artifacts';
 import type { BlockDefinition } from '@apackdev/sdk/blocks';
 import { SURFACE_EVENT_TYPES } from '@apackdev/sdk/events';
 import {
   SYSTEM_EVENT_TYPES,
-  type DeclarationData,
   type PackEventContracts,
   type PackFeature,
   type PackFeatureSystem,
   type PackRegistration,
 } from '@apackdev/sdk/framework';
 import { resolveName, type FeatureRef } from '@apackdev/sdk/ids';
-import type { PackServiceAccess } from '@apackdev/sdk/services';
-import type { StepBackendBinding } from '@apackdev/sdk/steps';
 import { createApplierStore, createContentWriterStore } from './backend-extensions.ts';
-import { createDesignationStore, createOwnedStepStore } from './extensions.ts';
-import type { PackOrigin } from './registry.ts';
+import { createDesignationStore } from './extensions.ts';
 import type { PackServiceOwner } from './service-requirements.ts';
-import { captureStepDeclaration } from './step-bindings.ts';
 
 /** A registration's features, each with the ref it runs at, `<packId>/<featureId>` */
 function featuresOf({ id, features = {} }: PackRegistration): Array<{ featureId: string; ref: FeatureRef; feature: PackFeature }> {
@@ -45,38 +40,18 @@ function designationsOf(reg: PackRegistration): Record<string, FeatureRef> {
 export function admitContributions(
   registration: PackRegistration,
   {
-    steps: declarations,
     eventContracts,
     migrationOwner,
     serviceOwner,
-    servicesForAction,
   }: {
     serviceOwner?: PackServiceOwner;
-    servicesForAction: PackServiceAccess['servicesForAction'];
-    steps?: DeclarationData<Record<string, StepEntry>>;
     eventContracts?: Readonly<PackEventContracts>;
     migrationOwner?: { version?: string; dependencies?: Readonly<Record<string, string>> };
   },
-  origin?: PackOrigin,
 ) {
   const registrationId = randomUUID();
   const migrations = (line: MigrationLine) =>
     registration.migrations?.[line]?.map(({ target, description, up }) => Object.freeze({ target, description, up }));
-  const steps = (registration.steps ?? []).map((binding) => {
-    if (!declarations || !Object.hasOwn(declarations, binding.type))
-      throw new Error(`Pack "${registration.id}" needs accepted declarations for step "${binding.type}"`);
-    return [
-      binding.type,
-      Object.freeze({
-        packId: registration.id,
-        registrationId,
-        servicesForAction,
-        declaration: captureStepDeclaration(declarations[binding.type]),
-        binding,
-        ...(origin && { declarationRevision: origin.declarationRevision, buildRevision: origin.buildRevision }),
-      }),
-    ] as const;
-  });
   return {
     id: registration.id,
     registrationId,
@@ -87,7 +62,6 @@ export function admitContributions(
       dependencies: migrationOwner.dependencies,
       migrations: { app: migrations('app'), pack: migrations('pack') },
     },
-    steps,
     systems: new Map(
       featuresOf(registration).flatMap(({ featureId, ref, feature }) =>
         feature.system
@@ -125,7 +99,6 @@ export type AdmittedPackContributions = ReturnType<typeof admitContributions>;
 export function buildContributionTables(packs: Iterable<AdmittedPackContributions>) {
   const tables = {
     designations: createDesignationStore(),
-    steps: createOwnedStepStore<StepBackendBinding>(),
     artifacts: new Map<string, ArtifactDefinition>(),
     blocks: new Map<string, BlockDefinition>(),
     contentWriters: createContentWriterStore(),
@@ -134,7 +107,6 @@ export function buildContributionTables(packs: Iterable<AdmittedPackContribution
   };
   for (const pack of packs) {
     tables.designations.register(pack.designations);
-    for (const [type, value] of pack.steps) tables.steps.set(type, value, pack.id);
     for (const [type, value] of pack.artifacts) tables.artifacts.set(type, value);
     for (const [type, value] of pack.blocks) tables.blocks.set(type, value);
     for (const [name, value] of pack.contentWriters) tables.contentWriters.register(name, value, pack.id);

@@ -3,12 +3,12 @@
 import type { RowRules } from '@elmdb/ears';
 import { defaultsOf, objectSchema } from '../define/fields.ts';
 import type { Entity } from '../define/entity.ts';
-import type { AnyFeature, Artifact, Block, MachineSurface, References, SettingsPart, Step } from '../define/feature.ts';
+import type { AnyFeature, Artifact, Block, MachineSurface, References, SettingsPart } from '../define/feature.ts';
 import type { ContentSource, Pack, SettingsGroup } from '../define/pack.ts';
 import { SCRIPT_NAMES, scriptText } from '../define/script-text.ts';
 import { outputSchema, paramsSchema, type ParamSchema, type ScriptDefinition } from '../define/script.ts';
+import type { StepDefinition } from '../define/step.ts';
 import type { FilePath } from '../define/source.ts';
-import { SDK_ROW_RULES } from '../types/sdk-entities.ts';
 import { inWords } from '../utils/shared.ts';
 import { manifestProblems } from './manifest-problems.ts';
 import { systemAnswers } from './system-takes.ts';
@@ -86,10 +86,7 @@ const asksOfTwo = ({ definition }: Pack): string[] =>
 function orderlessProjections({ definition }: Pack): string[] {
   const features = Object.entries(definition.features);
   const own = features.flatMap(([, { definition: feature }]) => Object.entries(feature.entities ?? {}));
-  const rules = new Map<string, RowRules>([
-    ...Object.entries(SDK_ROW_RULES),
-    ...own.map(([type, entity]) => [type, entity.rules] as const),
-  ]);
+  const rules = new Map<string, RowRules>(own.map(([type, entity]) => [type, entity.rules] as const));
   return features.flatMap(([id, { definition: feature }]) =>
     Object.entries(feature.projections ?? {}).flatMap(([name, { from }]) =>
       from
@@ -115,7 +112,7 @@ export function iconsOf({ features }: PackManifest): string[] {
     ...(surface ? [surface] : []),
     ...Object.values(references?.types ?? {}),
     ...Object.values(references?.categories ?? {}),
-    ...Object.values(steps ?? {}).map(({ fe }) => fe.nodeConfig),
+    ...Object.values(steps ?? {}),
     ...Object.values(artifacts ?? {}),
   ]);
   return [...new Set(icons.map(({ icon }) => icon))].sort();
@@ -198,7 +195,7 @@ function describeFeature(
     projections: namesOf(definition.projections),
     flowEvents: each(definition.flowEvents, ({ schema }) => schema as ParamSchema),
     references: definition.references && describeReferences(definition.references, [...at, 'references'], take),
-    steps: each(definition.steps, (step, type) => describeStep(step, [...at, 'steps', type], takeFrom(step.file ?? file))),
+    steps: each(definition.steps, describeStep),
     artifacts: each(definition.artifacts, ({ icon, fe, file: from }: Artifact, type) => ({
       icon,
       fe: fe && takeFrom(from ?? file)(fe, [...at, 'artifacts', type]),
@@ -263,20 +260,13 @@ function describeReferences({ types, categories }: References, at: string[], tak
   };
 }
 
-function describeStep({ file: _file, fe, ...step }: Step, at: string[], take: Take): StepManifest {
-  const { components, layout, ...drawn } = fe;
-  return {
-    ...asData(step),
-    fe: {
-      ...drawn,
-      components: components && {
-        node: components.node && take(components.node, [...at, 'components', 'node']),
-        form: components.form && take(components.form, [...at, 'components', 'form']),
-      },
-      layout: layout && take(layout, [...at, 'layout'], 'atStart'),
-    },
-  };
-}
+const describeStep = ({ label, icon, description, params, output }: StepDefinition): StepManifest => ({
+  label,
+  icon,
+  description,
+  params: paramsSchema(params),
+  output: output && outputSchema(output),
+});
 
 const describeScript = ({ id, kind, label, description, category = 'General', params, output, run }: ScriptDefinition): ScriptManifest => ({
   id,

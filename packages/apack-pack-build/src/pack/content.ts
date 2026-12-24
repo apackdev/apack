@@ -1,12 +1,11 @@
 // What a pack ships as content, from its definition: which folder is compiled how, for `compilePack`.
 import type { ContentFormat, Pack } from '@apackdev/sdk/define';
-import type { BuiltPackManifest as PackManifest, ContentFormatConfig } from '@apackdev/sdk/framework';
-import { registrationOf } from '@apackdev/sdk/framework';
+import type { ContentFormatConfig } from '@apackdev/sdk/framework';
 import type { ResolvedContentSource } from '../content/resolve.ts';
 import type { PackConfig } from '../types.ts';
 import { packPath } from './paths.ts';
 
-export function contentConfig(root: string, pack: Pack, manifest: PackManifest): PackConfig {
+export function contentConfig(root: string, pack: Pack): PackConfig {
   const { id, content = {} } = pack.definition;
   return {
     name: id,
@@ -17,11 +16,6 @@ export function contentConfig(root: string, pack: Pack, manifest: PackManifest):
         return [key, format ? { kind: 'format', ...read, formatRef: key, ...compiledBy(format) } : { kind: 'specialty', ...read }];
       }),
     ),
-    // A flow is checked against the steps it may use
-    loadDefinitions: async () => {
-      const { steps = [], artifacts = [], blocks = [] } = registrationOf(pack, manifest);
-      return { steps: [...steps], artifacts: [...artifacts], blocks: [...blocks] };
-    },
   };
 }
 

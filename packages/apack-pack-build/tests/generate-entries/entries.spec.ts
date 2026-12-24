@@ -207,12 +207,12 @@ describe('generated frontend entry', () => {
 describe('generated backend entry', () => {
   it("records which features have a surface, and takes the surface's name and icon from its module", async () => {
     const files = await generate({
-      features: [{ id: 'memos', surface: { label: 'Fixture', state: writeSurfaceState('src/memos/surface') } }, system('brain')],
+      features: [{ id: 'memos', surface: { label: 'Fixture', state: writeSurfaceState('src/memos/surface') } }, system('runner')],
     });
     const entry = files['src/__generated__/pack-entry.ts'];
     expect(entry).toContain("    'memos': {\n      surface: { receives: [] },\n      services: [],\n    }");
     expect(entry).toContain(
-      '    \'brain\': {\n      system: packSystem(__system_brain, { incoming: ["BRAIN_RUN"] }),\n      services: [],\n    }',
+      '    \'runner\': {\n      system: packSystem(__system_runner, { incoming: ["RUNNER_RUN"] }),\n      services: [],\n    }',
     );
   });
 
@@ -250,12 +250,16 @@ describe('generated registrations', () => {
   it("carry the pack's appliers, whose module only exports them", async () => {
     const files = await generate({
       features: [{ id: 'memos', surface: { label: 'Fixture', state: writeSurfaceState('src/features/memos/fe/surface.ts') } }],
-      content: { sources: { actions: 'src/content/actions' } },
+      data: { entities: { Memo: {} } },
+      content: {
+        formats: { memos: { format: 'markdown-tree', entity: 'Memo' } },
+        sources: { memos: { path: 'src/content/memos', format: 'memos' } },
+      },
       dsl: { memo: { entry: 'src/defs/memo.ts', globals: { memos: 'typeof _dsl.memos' } } },
     });
     expect(files['src/__generated__/pack-entry.ts']).toContain('\n  appliers,\n');
     expect(files['src/__generated__/appliers.ts']).toContain('export const appliers: ContentApplier[] = [');
-    expect(files['src/__generated__/appliers.ts']).toContain('createFormatApplier({"key":"actions",');
+    expect(files['src/__generated__/appliers.ts']).toContain('createFormatApplier({"key":"memos",');
     for (const [file, content] of Object.entries(files)) {
       expect(content, file).not.toMatch(/^import '[^']+';$/m);
     }
@@ -268,244 +272,6 @@ describe('generated registrations', () => {
     expect(files['src/__generated__/appliers.ts']).toContain('export const appliers: ContentApplier[] = [];');
     expect(files['src/__generated__/pack-entry-fe.ts']).not.toContain('dslTypes');
     expect(files).not.toHaveProperty(['src/__generated__/dsl-types-fe.ts']);
-  });
-});
-
-describe('generated step registrations', () => {
-  const stepPack = () => {
-    write(
-      'src/steps/llm/build.ts',
-      "export const compile = () => ({});\nexport const validate = () => [];\nexport const getLabel = () => '';\n\nexport const llmStepNode = { label: 'LLM' };\n",
-    );
-    write('src/steps/llm/runtime.ts', 'export function handler() {}\n');
-    write(
-      'src/steps/cron/build.ts',
-      "export const compile = () => ({});\nexport const decompile = () => ({});\n\nexport const cronTriggerNode = { label: 'Cron' };\n",
-    );
-    write('src/steps/cron/runtime.ts', 'export function register() {}\n');
-    return {
-      steps: {
-        llm: {
-          node: { label: 'LLM' },
-          build: {
-            compile: 'src/steps/llm/build.ts#compile',
-            validate: 'src/steps/llm/build.ts#validate',
-            getLabel: 'src/steps/llm/build.ts#getLabel',
-          },
-          fe: { colorKey: 'indigo', nodeConfig: { icon: 'Sparkles', category: 'ai' as const, connectionRules: { inputs: 1, outputs: 1 } } },
-          runtime: { handler: 'src/steps/llm/runtime.ts#handler', isAsync: true },
-        },
-        cron: {
-          kind: 'trigger',
-          node: { label: 'Cron' },
-          trigger: {
-            trackField: 'schedule',
-            compile: 'src/steps/cron/build.ts#compile',
-            decompile: 'src/steps/cron/build.ts#decompile',
-            register: 'src/steps/cron/runtime.ts#register',
-          },
-          fe: {
-            colorKey: 'cyan',
-            nodeConfig: { icon: 'Clock', category: 'trigger' as const, connectionRules: { inputs: 0, outputs: -1 } },
-          },
-        },
-      },
-    };
-  };
-
-  it('carries declared reference fields into build definitions without runtime imports', async () => {
-    const declaration = stepPack();
-    const files = await generate({
-      ...declaration,
-      steps: { ...declaration.steps, llm: { ...declaration.steps.llm, dsl: { references: { prompt: 'prompts' } } } },
-    });
-    expect(files['src/__generated__/steps-build.ts']).toContain('references');
-    expect(files['src/__generated__/steps-build.ts']).toContain('prompts');
-    expect(files['src/__generated__/pack-entry.ts']).not.toContain('dsl:');
-    expect(files['src/__generated__/pack-entry-fe.ts']).not.toContain('dsl:');
-  });
-
-  // Three places, three subsets: the backend runs a step, a dependent pack validates flows with it, and the
-  // editor draws it. None of them is a barrel somebody keeps in step with the other two.
-  it('send each facet where it is used: build and runtime to the backend, build alone to the module dependents load, fe to the frontend', async () => {
-    const files = await generate(stepPack());
-
-    const be = files['src/__generated__/pack-entry.ts'];
-    expect(be).toContain("import { compile as __step_llm_build_compile } from '../steps/llm/build.ts';");
-    expect(be).toContain(
-      '{ type: \'llm\', node: JSON.parse("{\\"label\\":\\"LLM\\"}"), build: { compile: __step_llm_build_compile, validate: __step_llm_build_validate, getLabel: __step_llm_build_getLabel }, runtime: { handler: async (runNode, node, ctx, actor) => (await import(\'../steps/llm/runtime.ts\')).handler(runNode, node, ctx, actor), isAsync: true } },',
-    );
-    expect(be).toContain(
-      '{ type: \'cron\', kind: \'trigger\', node: JSON.parse("{\\"label\\":\\"Cron\\"}"), trigger: { trackField: "schedule", compile: __step_cron_trigger_compile, decompile: __step_cron_trigger_decompile, register: async (node, ctx) => (await import(\'../steps/cron/runtime.ts\')).register(node, ctx) } },',
-    );
-    expect(be).not.toContain('llmStepFE');
-
-    const build = files['src/__generated__/steps-build.ts'];
-    expect(build).toContain(
-      "  { type: 'llm', build: { compile: __step_llm_build_compile, validate: __step_llm_build_validate, getLabel: __step_llm_build_getLabel } },\n  { type: 'cron', kind: 'trigger', trigger: { trackField: \"schedule\", compile: __step_cron_trigger_compile, decompile: __step_cron_trigger_decompile } },",
-    );
-    expect(build).not.toContain('runtime');
-    expect(build).not.toContain('StepFE');
-    // A dependent's build compiles and validates flows; it never creates a node, so it needs no node facet
-    expect(build).not.toContain('Node');
-
-    const fe = files['src/__generated__/pack-entry-fe.ts'];
-    expect(fe).toContain('icon: __step_llm_fe_icon');
-    expect(fe).toContain('"category":"ai"');
-    expect(fe).toContain('icon: __step_cron_fe_icon');
-    expect(fe).toContain('"category":"trigger"');
-    expect(fe).not.toContain('runtime');
-    expect(fe).not.toContain('StepBuild');
-  });
-
-  // The facet both halves read. While it was part of `fe`, the backend registration carried none of it, so
-  // every node the app created was missing its label and its field defaults and nothing reported it.
-  it('send the node facet to both registrations', async () => {
-    const files = await generate(stepPack());
-
-    for (const entry of ['src/__generated__/pack-entry.ts', 'src/__generated__/pack-entry-fe.ts']) {
-      expect(files[entry], entry).not.toContain('llmStepNode');
-      expect(files[entry], entry).toContain('node: JSON.parse("{\\"label\\":\\"LLM\\"}")');
-      expect(files[entry], entry).toContain('node: JSON.parse("{\\"label\\":\\"Cron\\"}")');
-    }
-  });
-
-  // The module is what a dependent pack's `apack pack build` loads, so the backend and it are generated from the
-  // same entries rather than from two barrels that can name different facets
-  it('name the same build facet in the backend entry and the module dependents load', async () => {
-    const files = await generate(stepPack());
-    for (const file of ['src/__generated__/pack-entry.ts', 'src/__generated__/steps-build.ts']) {
-      expect(files[file], file).toContain("import { compile as __step_llm_build_compile } from '../steps/llm/build.ts';");
-      expect(files[file], file).toContain("import { compile as __step_cron_trigger_compile } from '../steps/cron/build.ts';");
-    }
-  });
-
-  it('write no build module for a pack with no steps', async () => {
-    const files = await generate({
-      features: [{ id: 'memos', surface: { label: 'Fixture', state: writeSurfaceState('src/features/memos/fe/surface.ts') } }],
-    });
-    expect(files).not.toHaveProperty(['src/__generated__/steps-build.ts']);
-    expect(files['src/__generated__/pack-entry.ts']).not.toContain('steps:');
-  });
-
-  it('carry a runtime of flags alone for a step whose behaviour is one', async () => {
-    write(
-      'src/steps/sub/build.ts',
-      "export const compile = () => ({});\nexport const validate = () => [];\nexport const getLabel = () => '';\n\nexport const subStepNode = { label: 'Subflow' };\n",
-    );
-    const files = await generate({
-      steps: {
-        subflow: {
-          node: { label: 'Subflow' },
-          build: {
-            compile: 'src/steps/sub/build.ts#compile',
-            validate: 'src/steps/sub/build.ts#validate',
-            getLabel: 'src/steps/sub/build.ts#getLabel',
-          },
-          runtime: { spawnsSubflow: true },
-        },
-      },
-    });
-    expect(files['src/__generated__/pack-entry.ts']).toContain(
-      '{ type: \'subflow\', node: JSON.parse("{\\"label\\":\\"Subflow\\"}"), build: { compile: __step_subflow_build_compile, validate: __step_subflow_build_validate, getLabel: __step_subflow_build_getLabel }, runtime: { spawnsSubflow: true } },',
-    );
-  });
-
-  /**
-   * The trap this flag exists for: `kill` both ends the flow and completes itself, and those two sends have
-   * to be ordered with the transition that called the handler. Behind a lazy import they land a tick later,
-   * the flow stops first and the step's own COMPLETE reaches an actor that is gone — so the step reads as
-   * still running. `default-setup/tests/extensions/steps/kill/step.spec.ts` is what fails when it regresses.
-   */
-  it('import a sync handler with the entry rather than on first run', async () => {
-    write(
-      'src/steps/kill/build.ts',
-      "export const compile = () => ({});\nexport const validate = () => [];\nexport const getLabel = () => '';\n\nexport const killStepNode = { label: 'Kill' };\n",
-    );
-    write('src/steps/kill/runtime.ts', 'export function handler() {}\n');
-    const files = await generate({
-      steps: {
-        kill: {
-          node: { label: 'Kill' },
-          build: {
-            compile: 'src/steps/kill/build.ts#compile',
-            validate: 'src/steps/kill/build.ts#validate',
-            getLabel: 'src/steps/kill/build.ts#getLabel',
-          },
-          runtime: { handler: 'src/steps/kill/runtime.ts#handler', sync: true },
-        },
-      },
-    });
-    const be = files['src/__generated__/pack-entry.ts'];
-
-    expect(be).toContain("import { handler as __step_kill_handler } from '../steps/kill/runtime.ts';");
-    expect(be).toContain(
-      '{ type: \'kill\', node: JSON.parse("{\\"label\\":\\"Kill\\"}"), build: { compile: __step_kill_build_compile, validate: __step_kill_build_validate, getLabel: __step_kill_build_getLabel }, runtime: { handler: __step_kill_handler } },',
-    );
-    expect(be).not.toContain('await import');
-  });
-
-  it('fail naming the step and the export for a facet the module does not export', async () => {
-    write('src/steps/llm/build.ts', "export const other = {};\nexport const llmStepNode = { label: 'LLM' };\n");
-    await expect(
-      generate({
-        steps: {
-          llm: {
-            node: { label: 'LLM' },
-            build: {
-              compile: 'src/steps/llm/build.ts#compile',
-              validate: 'src/steps/llm/build.ts#validate',
-              getLabel: 'src/steps/llm/build.ts#getLabel',
-            },
-          },
-        },
-      }),
-    ).rejects.toThrow('Step "llm": build.compile: src/steps/llm/build.ts doesn\'t export "compile"');
-  });
-
-  it('keeps types and helpers explicit when presentation and build modules live elsewhere', async () => {
-    write(
-      'src/compiler/build.ts',
-      "export const compile = () => ({ entity: {}, relations: [] });\nexport const validate = () => [];\nexport const getLabel = () => '';\n",
-    );
-    write('src/views/Form.vue', '<template><div /></template>');
-    write('src/model/declared.ts', "export interface SplitNode extends NodeBase { type: 'split' }");
-    write('src/dsl/helpers.ts', 'export const choose = () => ({});');
-    const files = await generate({
-      steps: {
-        split: {
-          node: { label: 'Split' },
-          build: {
-            compile: 'src/compiler/build.ts#compile',
-            validate: 'src/compiler/build.ts#validate',
-            getLabel: 'src/compiler/build.ts#getLabel',
-          },
-          types: 'src/model/declared.ts',
-          dsl: { helpers: 'src/dsl/helpers.ts' },
-          fe: {
-            nodeConfig: { icon: 'Split', category: 'logic', connectionRules: { inputs: 1, outputs: -1 } },
-            components: { form: { entry: 'src/views/Form.vue', load: 'lazy' } },
-          },
-        },
-      },
-    });
-    expect(files['src/__generated__/step-types.ts']).toContain("export type * from '../model/declared.ts'");
-    expect(files['src/__generated__/types.ts']).toContain('SplitNode');
-    expect(files['src/__generated__/flow-helpers.ts']).toContain("export * from '../dsl/helpers.ts'");
-    expect(files['src/__generated__/pack-entry-fe.ts']).toContain('defineAsyncComponent');
-    expect(files['src/__generated__/pack-entry-fe.ts']).toContain('../views/Form.vue');
-  });
-
-  it('refuses missing node data before looking for conventional modules', async () => {
-    await expect(generate({ steps: { ghost: {} } as never })).rejects.toThrow('node');
-  });
-
-  it('emits a metadata-only node without reading unrelated conventional types at the pack root', async () => {
-    write('types.ts', 'export interface UnexpectedNode extends NodeBase { unexpected: true }');
-    const files = await generate({ steps: { memo: { node: { label: 'Memo', defaults: { pinned: false } } } } });
-    expect(files['src/__generated__/pack-entry.ts']).toContain('pinned');
-    expect(files['src/__generated__/types.ts']).not.toContain('UnexpectedNode');
-    expect(files).not.toHaveProperty(['src/__generated__/step-types.ts']);
   });
 });
 
@@ -691,82 +457,3 @@ it('generates routed and lazy panes, named state, custom icons and fallback pred
     }),
   ).rejects.toThrow('features.notes.surface.fallbackPanel.isShown');
 });
-
-it('checks step component exports and callable layouts without executing their modules', async () => {
-  write(
-    'src/presentation.ts',
-    'throw new Error("Must not execute"); export const Form = {}; export interface TypeOnly {} export function getHeight() { return 70; }',
-  );
-  const step = {
-    node: { label: 'Memo' },
-    fe: {
-      nodeConfig: { icon: 'Box', category: 'data' as const, connectionRules: { inputs: 1, outputs: 1 } },
-      components: { form: { entry: 'src/presentation.ts#Form', load: 'lazy' as const } },
-      layout: { hasInput: false, getHeight: 'src/presentation.ts#getHeight' },
-    },
-  };
-  const files = await generate({ steps: { memo: step } });
-  expect(files['src/__generated__/pack-entry-fe.ts']).toContain('module.Form');
-  expect(files['src/__generated__/pack-entry-fe.ts']).toContain('hasInput: false');
-  for (const field of ['Missing', 'TypeOnly']) {
-    await expect(
-      generate({ steps: { memo: { ...step, fe: { ...step.fe, components: { form: `src/presentation.ts#${field}` } } } } }),
-    ).rejects.toThrow(`doesn't export ${field} as a value`);
-  }
-  await expect(
-    generate({ steps: { memo: { ...step, fe: { ...step.fe, layout: { getHeight: 'src/presentation.ts#Form' } } } } }),
-  ).rejects.toThrow('expected an exported function');
-  write('src/Form.vue', '<template><div /></template>');
-  await expect(generate({ steps: { memo: { ...step, fe: { ...step.fe, components: { form: 'src/Form.vue#Named' } } } } })).rejects.toThrow(
-    'Vue components use their default export',
-  );
-});
-
-it('includes a shared declared type module once and refuses missing explicit type/helper sources', async () => {
-  write(
-    'src/model.ts',
-    "export interface FirstNode extends NodeBase { nodeType: 'first' }\nexport interface SecondNode extends NodeBase { nodeType: 'second' }",
-  );
-  const files = await generate({
-    steps: {
-      first: { node: { label: 'First' }, types: 'src/model.ts' },
-      second: { node: { label: 'Second' }, types: 'src/model.ts' },
-    },
-  });
-  expect(files['src/__generated__/step-types.ts'].match(/export type \*/g)).toHaveLength(1);
-  expect(files['src/__generated__/types.ts'].match(/import type \{ FirstNode \}/g)).toHaveLength(1);
-  expect(files['src/__generated__/types.ts']).toContain('FirstNode | SecondNode');
-  await expect(generate({ steps: { first: { node: { label: 'First' }, types: 'src/missing.ts' } } })).rejects.toThrow(
-    'no TypeScript module found',
-  );
-  await expect(generate({ steps: { first: { node: { label: 'First' }, dsl: { helpers: 'src/missing.ts' } } } })).rejects.toThrow(
-    'no helpers module found',
-  );
-  await expect(generate({ steps: { first: { node: { label: 'First' }, dsl: { primaryField: 'title' } } } })).rejects.toThrow(
-    'requires a declared types module',
-  );
-});
-
-it.each(['compile', 'validate', 'getLabel'] as const)(
-  'refuses non-callable build %s exports without executing the module',
-  async (name) => {
-    write(
-      'src/compiler.ts',
-      `throw new Error('Must not activate');
-export const compile = () => ({ entity: {}, relations: [] });
-export const validate = () => [];
-export const getLabel = () => 'Memo';
-export const notCallable = {};
-`,
-    );
-    const build = {
-      compile: 'src/compiler.ts#compile',
-      validate: 'src/compiler.ts#validate',
-      getLabel: 'src/compiler.ts#getLabel',
-      [name]: 'src/compiler.ts#notCallable',
-    };
-    await expect(generate({ steps: { memo: { node: { label: 'Memo' }, build } } })).rejects.toThrow(
-      `Step "memo": build.${name}: expected an exported function`,
-    );
-  },
-);

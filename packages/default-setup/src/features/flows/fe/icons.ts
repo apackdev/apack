@@ -1,4 +1,5 @@
 import type { FlowStep, FlowTrigger } from '@apackdev/sdk/define';
+import { stepIcon } from '@apackdev/sdk/fe';
 import { Clock, Code, MousePointerClick, Puzzle, Sparkles, Split, SquareFunction, Workflow, Zap } from 'lucide-vue-next';
 import type { Component } from 'vue';
 import { BY_HAND } from '../model/catalog.ts';
@@ -21,6 +22,6 @@ export function iconOfStep(step: Pick<FlowStep, 'type'> & { code?: string }): Co
     case 'run-flow':
       return Workflow;
     default:
-      return Puzzle;
+      return stepIcon(step.type) ?? Puzzle;
   }
 }

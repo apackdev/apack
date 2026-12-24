@@ -25,8 +25,16 @@ const CLAUDE: AgentInfo = {
   settings: claudeSettings,
   commands: [],
   install: 'npm install -g claude',
+  signIn: 'claude login',
 };
-const CODEX: AgentInfo = { id: 'codex', name: 'Codex', settings: codexSettings, commands: [], install: 'npm install -g codex' };
+const CODEX: AgentInfo = {
+  id: 'codex',
+  name: 'Codex',
+  settings: codexSettings,
+  commands: [],
+  install: 'npm install -g codex',
+  signIn: 'codex login',
+};
 /** One this pack knows nothing of, but that it is there */
 const THIRD: AgentInfo = {
   id: 'third',
@@ -46,6 +54,7 @@ const THIRD: AgentInfo = {
   },
   commands: [],
   install: 'brew install third',
+  signIn: 'third login',
 };
 /** What an agent is set to for as long as it works towards a goal */
 const TOWARDS_GOAL: Record<string, Record<string, unknown>> = {

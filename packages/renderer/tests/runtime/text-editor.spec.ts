@@ -36,7 +36,6 @@ it('renders stored references with only the native host registered and refuses a
       blocks: () => [],
       dsl: () => [],
       events: () => [],
-      steps: () => [],
       subscribe: () => () => {},
     },
   });
@@ -85,7 +84,6 @@ async function openEditor(content = 'Draft') {
       blocks: () => [],
       dsl: () => [],
       events: () => [],
-      steps: () => [],
       subscribe: () => () => {},
     },
   });
@@ -372,7 +370,6 @@ it('leaves Escape to the command popup instead of pausing the turn', async () =>
       blocks: () => [],
       dsl: () => [],
       events: () => [],
-      steps: () => [],
       subscribe: () => () => {},
     },
   });

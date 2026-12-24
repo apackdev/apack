@@ -7,15 +7,15 @@ import { claudeCode } from '#features/agents/be/providers/claude-code/index.ts';
 import { codexAgent } from '#features/agents/be/providers/codex/index.ts';
 import { addSession, findSession, latestTurnOf, turnsOf } from '#features/agents/be/repository.ts';
 import { findOpenRequest, type AskedOfUser } from '#features/agents/be/requests.ts';
-import { endAllTurns, isHeld, settleTurns } from '#features/agents/be/turn.ts';
+import { isHeld } from '#features/agents/be/turn.ts';
 import type { RequestAnswer } from '#features/agents/be/types.ts';
 import type { Turn } from '#features/agents/entities.ts';
+import { onInit, onShutdown } from '#features/hooks.ts';
 import type { ToolActivityEntry } from '#features/threads/be/types.ts';
-import type { Message } from '#features/threads/entities.ts';
 import { transact, write } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
-import { threadCommands, chatQueries } from '#features/threads/be/repository/index.ts';
-import type { AgentsAtWork } from './agents-at-work.ts';
+import { threadCommands, threadQueries } from '#features/threads/be/repository/index.ts';
+import { allGone, type AgentsAtWork } from './agents-at-work.ts';
 
 export interface Agent {
   provider: AgentProvider;
@@ -94,7 +94,7 @@ export function permit(asked: AskedOfUser, allows = true) {
 
 /** What a thread shows, each message in a line: whose it is, how its tools went, and its text */
 export function shownIn(thread: IdOf): string[] {
-  return ((chatQueries.threadData(thread)?.messages ?? []) as Message[]).map((message) => {
+  return threadQueries.messages(thread).map((message) => {
     const { sender, text, status, asideText, blocks = [] } = message;
     if (blocks.some(({ type }) => type === 'request')) return `asked: ${asideText ?? text}`;
     const tools = blocks.flatMap(({ type, props }) =>
@@ -105,10 +105,11 @@ export function shownIn(thread: IdOf): string[] {
   });
 }
 
-/** Closes the app and opens it again, as far as its agents can tell */
-export function restartApp(): void {
-  endAllTurns();
-  settleTurns();
+/** Closes the app and opens it again, as far as its agents can tell: no process of theirs is left by then */
+export async function restartApp({ fakes }: AgentsAtWork): Promise<void> {
+  onShutdown();
+  await allGone(fakes);
+  onInit();
 }
 
 /** Has something an agent does take until it is let go on */
@@ -140,17 +141,19 @@ export function namesLate(provider: AgentProvider): { release: () => void } {
   return { release: resolve };
 }
 
-/** Has something an agent does fail */
-export function failing(provider: AgentProvider, what: 'fork' | 'rollBack', why: string): void {
-  const spy = vi.spyOn(provider, what).mockRejectedValue(new Error(why));
+/** Has an agent leave nothing of a session that is cut: it fails with `why`, or has nothing of what is kept */
+export function failing(provider: AgentProvider, what: 'fork' | 'rollBack', why?: string): void {
+  const spy = vi.spyOn(provider, what);
+  if (why) spy.mockRejectedValue(new Error(why));
+  else spy.mockResolvedValue(undefined);
   onTestFinished(() => void spy.mockRestore());
 }
 
 /** What the flows are told while `during` runs */
-export async function toldToFlows(during: () => Promise<unknown>): Promise<Array<{ eventType: string; payload: Record<string, unknown> }>> {
-  const told: Array<{ eventType: string; payload: Record<string, unknown> }> = [];
+export async function toldToFlows(during: () => Promise<unknown>): Promise<Array<{ name: string; payload: Record<string, unknown> }>> {
+  const told: Array<{ name: string; payload: Record<string, unknown> }> = [];
   const stopListening = testRootEvents.onSystemSend(({ event }) => {
-    if (event.type === 'TRIGGER_BRAIN_EVENT') told.push(event as unknown as (typeof told)[number]);
+    if (event.type === 'FLOW_EVENT') told.push(event as unknown as (typeof told)[number]);
   });
   await during();
   stopListening();

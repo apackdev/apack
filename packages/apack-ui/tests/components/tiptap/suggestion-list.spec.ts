@@ -28,7 +28,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-async function list(given: { items?: typeof FRUIT; heading?: string } = {}) {
+async function list(given: { items?: typeof FRUIT; heading?: string; start?: string } = {}) {
   const heard = { choose: vi.fn(), back: vi.fn(), close: vi.fn() };
   const props = reactive({
     editor,
@@ -76,6 +76,13 @@ it('takes the arrow to the right for it at the end of a line only, where it has 
   editor.commands.setTextSelection(6);
   await press('ArrowRight');
   expect(choose.mock.calls).toEqual([[FRUIT[0]]]);
+});
+
+it('begins at the one it is told to, which is brought into view', async () => {
+  const shown = vi.spyOn(Element.prototype, 'scrollIntoView');
+  await list({ start: 'cherry' });
+  expect([marked(), read()]).toEqual(['Cherry', 'Cherry']);
+  expect(shown.mock.contexts.map((row) => (row as Element).textContent?.trim())).toEqual(['Cherry']);
 });
 
 it('begins again at the first of what it lists now', async () => {

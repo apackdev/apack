@@ -5,6 +5,7 @@
 import { threadQueries, chatQueries } from './repository/index.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { listArtifacts, readArtifact } from './artifacts.ts';
+import { chatPage, shownMessage } from './chat-page.ts';
 import { listThreads, tagsInUse, type ThreadList, type ThreadListArgs } from './thread-list.ts';
 
 export const threadViews = {
@@ -15,7 +16,7 @@ export const threadViews = {
   /** A thread as its detail page shows it, `null` once it is gone */
   detail: ({ id }: { id: string }) => threadQueries.detail(id as IdOf),
   /** A thread as the chat shows it, with the ids of its last `limit` messages and its queued ones; `null` once gone */
-  chat: ({ threadId, limit }: { threadId: string; limit: number }) => chatQueries.chatPage(threadId as IdOf, limit),
+  chat: ({ threadId, limit }: { threadId: string; limit: number }) => chatPage(threadId as IdOf, limit),
   /**
    * The full details of one block's tool entries, by entry id — what a hover reveals.
    *
@@ -24,8 +25,8 @@ export const threadViews = {
    * a thread of finished ones reads every tool's output to draw its rows.
    */
   entryDetails: ({ blockId }: { blockId: string }) => chatQueries.entryDetails(blockId as IdOf),
-  /** One message, whole; `null` once it is gone */
-  message: ({ id }: { id: string }) => chatQueries.messageById(id as IdOf),
+  /** One message, whole, with what its turn took where it is the last of one; `null` once it is gone */
+  message: ({ id }: { id: string }) => shownMessage(id as IdOf),
   /** What was made in a thread, the latest first, as a list names it */
   artifacts: ({ threadId }: { threadId: string }) => listArtifacts(threadId as IdOf),
   /** One of those whole; `null` once it is gone */

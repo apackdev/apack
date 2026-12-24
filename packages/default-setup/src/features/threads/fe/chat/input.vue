@@ -1,772 +1,376 @@
 <template>
-  <div class="flex flex-col w-full">
-    <form @submit.prevent="handleSubmit" class="@container pb-4 max-w-[80%] mx-auto w-full flex-shrink-0 overflow-visible">
-      <div
-        ref="inputCardRef"
-        role="presentation"
-        class="relative flex flex-col border rounded-lg bg-neutral-800 overflow-visible"
-        :class="[
-          $style.input,
-          {
-            'opacity-50': disabled,
-            [$style.inputCommandActive]: commandHighlight,
-            [$style.inputDropActive]: isDraggingFile,
-            [$style.inputRecording]: isListening,
-          },
-        ]"
-        data-onboarding-id="agent-chat-input"
-        @keydown.shift.tab="onShiftTab"
-        @keydown.ctrl.tab.prevent="cycleMode"
-        @paste.capture="handlePaste"
-        @dragenter="onDragEnter"
-        @dragleave="onDragLeave"
-        @dragover.prevent
-        @drop.prevent="onDrop"
-      >
-        <StatusIndicator :anchor="inputCardRef" />
+  <form aria-label="New message" class="@container mx-auto w-full max-w-[80%] shrink-0 pb-4" @submit.prevent="submit">
+    <!-- What is pasted or dropped anywhere on it is attached, and the keys that choose who answers work on all of it -->
+    <div
+      ref="card"
+      role="presentation"
+      class="relative flex flex-col rounded-lg border bg-raised transition-colors"
+      :class="isDragging ? 'border-info' : isListening ? 'border-danger' : isCommand ? 'border-accent' : 'border-line-strong'"
+      @keydown.shift.tab="changePhase"
+      @keydown.ctrl.tab.prevent="picker?.takeNext()"
+      @paste.capture="attachments.paste"
+      @dragenter="onDragEnter"
+      @dragleave="onDragLeave"
+      @dragover.prevent
+      @drop.prevent="onDrop"
+    >
+      <StatusIndicator :anchor="card" />
+      <FolderLine v-if="folder" :folder="folder" :anchor="card" @show="emit('show-folder')" />
 
-        <!-- Attachment strip: files then images, horizontal scroll -->
-        <div v-if="pendingFiles.length || pendingImages.length" class="flex items-end gap-2 mx-4 pt-3 overflow-x-auto scrollbar-thin">
-          <ImageThumbnail
-            v-for="(img, index) in pendingImages"
-            :key="'i-' + index"
-            :src="img.dataUrl"
-            :name="img.name"
-            class="group"
-            @click="$emit('open-lightbox', img.dataUrl)"
-          >
-            <button
-              type="button"
-              :aria-label="`Remove ${img.name}`"
-              @click="removeImage(index)"
-              class="absolute -top-1.5 -right-1.5 w-4 h-4 bg-neutral-900/80 rounded-full flex items-center justify-center text-neutral-400 hover:text-white hover:bg-neutral-700 transition-colors opacity-0 group-hover:opacity-100"
-            >
-              <X :size="10" />
-            </button>
-          </ImageThumbnail>
-          <FileBlock
-            v-for="(file, index) in pendingFiles"
-            :key="'f-' + index"
-            :file="file"
-            removable
-            @remove="removeFile(index)"
-            class="flex-shrink-0"
-          />
-        </div>
-
-        <!-- Editor container -->
-        <div class="relative w-full min-h-12" :class="{ 'pointer-events-none': isDraggingFile }">
-          <TiptapEditor
-            ref="tiptapRef"
-            mode="input"
-            variant="chat"
-            :placeholder="disabled ? 'API keys required to use chat' : 'Message Agent'"
-            :disabled="disabled"
-            :commands="commands"
-            editor-class="w-full px-1.5 pr-2 py-2 rounded-lg min-h-12 focus:outline-none"
-            @submit="handleSubmit"
-            @update:model-value="onContentUpdate"
-            :in-history-mode="historyIndex !== -1"
-            :pause-available="isBusy"
-            @history-prev="onHistoryPrev"
-            @history-next="onHistoryNext"
-            @clear-input="onClearInput"
-            @pause="emit('pause')"
-            @open-revert-menu="openRevertMenu"
-          />
-          <RevertHistoryPopup
-            :open="revertMenuOpen"
-            :anchor-el="inputCardRef"
-            :messages="currentThread?.messages ?? []"
-            @revert="
-              (id) => {
-                revertMenuOpen = false;
-                emit('revert', id);
-              }
-            "
-            @revert-with-files="
-              (id) => {
-                revertMenuOpen = false;
-                emit('revert-with-files', id);
-              }
-            "
-            @summarize-from-here="
-              (id) => {
-                revertMenuOpen = false;
-                emit('summarize-from-here', id);
-              }
-            "
-            @close="revertMenuOpen = false"
-          />
-        </div>
-
-        <!-- Buttons row -->
-        <div class="relative flex items-center justify-between px-3 pb-2 text-neutral-500">
-          <!-- Left side buttons -->
-          <div class="flex items-center min-w-0">
-            <!-- Collapsed: ... dropdown menu (narrow) -->
-            <DropdownMenuRoot>
-              <DropdownMenuTrigger as-child>
-                <button
-                  type="button"
-                  class="p-2 transition-colors text-neutral-500 @lg:hidden"
-                  :class="disabled ? 'cursor-not-allowed opacity-50' : 'hover:text-neutral-200'"
-                  aria-label="More actions"
-                  :disabled="disabled"
-                >
-                  <EllipsisVertical :size="20" />
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuPortal>
-                <DropdownMenuContent
-                  align="start"
-                  :side-offset="8"
-                  class="min-w-[160px] bg-neutral-900 border border-neutral-700 rounded-lg shadow-xl py-1 z-50"
-                >
-                  <DropdownMenuItem
-                    v-for="btn in leftButtons"
-                    :key="btn.action"
-                    @select="handleButtonClick(btn.action)"
-                    class="flex items-center gap-2 px-3 py-2 text-sm cursor-pointer text-neutral-200 hover:bg-neutral-800 focus:bg-neutral-800 focus:outline-none"
-                    :class="btn.class"
-                  >
-                    <component :is="btn.icon" :size="16" />
-                    <span>{{ btn.label }}</span>
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenuPortal>
-            </DropdownMenuRoot>
-
-            <!-- Expanded: full action buttons (wide) -->
-            <template v-for="btn in leftButtons" :key="btn.action">
-              <button
-                v-if="btn.action !== 'quick-message' && btn.action !== 'voice-input'"
-                type="button"
-                class="hidden @lg:block p-2 transition-colors text-neutral-500"
-                :class="[disabled ? 'cursor-not-allowed opacity-50' : !btn.class && 'hover:text-neutral-200', btn.class]"
-                :aria-label="btn.label"
-                :disabled="disabled"
-                :title="btn.label"
-                @click="handleButtonClick(btn.action)"
-              >
-                <component :is="btn.icon" :size="20" />
-              </button>
-            </template>
-
-            <!-- Quick Prompts Popover (wide) -->
-            <QuickPromptsPopup
-              v-model:open="popoverOpen"
-              :prompts="quickPrompts || []"
-              :save="saveQuickPrompts"
-              :insert-on-number-key="quickPromptNumberKeyInserts ?? true"
-              :disabled="disabled"
-              :virtual-reference="virtualRef"
-              :chat-text="() => tiptapRef?.editor?.view.dom ?? null"
-            />
-
-            <!-- Mic button (wide) -->
-            <button
-              v-if="speechSupported"
-              type="button"
-              class="hidden @lg:block p-2 transition-colors text-neutral-500"
-              :class="[
-                disabled ? 'cursor-not-allowed opacity-50' : !isListening && 'hover:text-neutral-200',
-                isListening && 'text-red-400 animate-pulse',
-              ]"
-              :aria-label="isListening ? 'Stop listening' : 'Voice input'"
-              :disabled="disabled"
-              @click="handleButtonClick('voice-input')"
-            >
-              <component :is="isListening ? MicOff : Mic" :size="20" />
-            </button>
-
-            <!-- Mode/Phase Selector -->
-            <div class="min-w-0 overflow-hidden">
-              <ModePhaseSelector
-                :modes="modes"
-                :current-mode="currentMode"
-                :current-phase="currentPhase"
-                :default-mode="defaultMode"
-                :forced-mode="currentThread?.forcedMode"
-                :disabled="disabled"
-                @mode-change="handleModeChange"
-                @phase-change="handlePhaseChange"
-                @set-default-mode="emit('set-default-mode', $event)"
-                @set-default-phase="emit('set-default-phase', $event)"
-              />
-            </div>
-          </div>
-
-          <!-- Right side buttons -->
-          <div class="flex items-center gap-2 flex-shrink-0">
-            <!-- Pause button (only while busy) -->
-            <Button v-if="isBusy" title="Pause agent work (Escape, or Escape twice from the message)" @click.stop="emit('pause')">
-              <span class="hidden @lg:inline">Pause</span>
-              <PauseIcon :size="22" />
-            </Button>
-            <Button
-              type="submit"
-              variant="solid"
-              tone="accent"
-              aria-label="Send"
-              :disabled="(!hasTextContent && !hasAttachments) || disabled"
-            >
-              <span class="hidden @lg:inline">Send</span>
-              <CornerDownLeft class="-rotate-45" :size="16" />
-            </Button>
-          </div>
-        </div>
-
-        <StatusLine :anchor="inputCardRef" :status-line="statusLine" @click="emit('statusline-click')" />
+      <div v-if="isAnyAttached" class="scrollbar-thin mx-4 flex items-end gap-2 overflow-x-auto pt-3">
+        <ImageThumbnail
+          v-for="(image, index) in images"
+          :key="index"
+          :src="image.dataUrl"
+          :name="image.name"
+          removable
+          @click="emit('open-picture', image.dataUrl)"
+          @remove="attachments.remove(image)"
+        />
+        <FileBlock
+          v-for="(file, index) in files"
+          :key="`${index}:${file.path}`"
+          :file="file"
+          removable
+          class="shrink-0"
+          @remove="attachments.remove(file)"
+        />
       </div>
-    </form>
-  </div>
+
+      <div class="relative min-h-12 w-full" :class="isDragging && 'pointer-events-none'">
+        <TiptapEditor
+          ref="field"
+          v-model="text"
+          mode="input"
+          variant="chat"
+          placeholder="Message Agent"
+          :commands="commands"
+          editor-class="w-full px-1.5 pr-2 py-2 rounded-lg min-h-12 focus:outline-none"
+          :in-history-mode="history.isShown.value"
+          :pause-available="isWorking"
+          @update:model-value="onWritten"
+          @submit="submit"
+          @history-prev="history.showPrevious()"
+          @history-next="history.showNext()"
+          @clear-input="history.clear(text)"
+          @pause="emit('stop')"
+          @open-revert-menu="goBack"
+        />
+        <TurnBackList
+          v-if="isGoingBack && field?.editor"
+          :editor="field.editor"
+          :messages="messages"
+          @turn-back="turnBack"
+          @close="isGoingBack = false"
+        />
+      </div>
+
+      <div class="flex items-center justify-between gap-2 px-3 pb-2">
+        <div class="flex min-w-0 items-center gap-1">
+          <Menu :items="tools">
+            <IconButton :icon="EllipsisVertical" label="More actions" class="@lg:!hidden" />
+          </Menu>
+          <IconButton :icon="Hash" label="Add reference" class="!hidden @lg:!inline-flex" @click="addReference" />
+          <IconButton :icon="Paperclip" label="Attach file" class="!hidden @lg:!inline-flex" @click="attachments.pickFiles()" />
+          <QuickPrompts
+            v-model:open="isPromptsOpen"
+            :prompts="[...(settings?.chat.quickPrompts ?? [])]"
+            :save="(prompts) => threadsSettings.set({ path: ['chat', 'quickPrompts'], value: prompts })"
+            :insert-on-number-key="settings?.chat.quickPromptNumberKeyInserts ?? true"
+            :anchor="promptsAnchor"
+            :chat-text="() => field?.editor?.view.dom ?? null"
+          />
+          <IconButton
+            v-if="isSpeechSupported"
+            :icon="isListening ? MicOff : Mic"
+            :label="isListening ? 'Stop listening' : 'Voice input'"
+            :tone="isListening ? 'danger' : 'neutral'"
+            class="!hidden @lg:!inline-flex"
+            @click="toggleSpeech"
+          />
+          <AgentPicker ref="picker" :agent="agent" :plan="plan" @choose="emit('choose', $event)" />
+        </div>
+
+        <div class="flex shrink-0 items-center gap-2">
+          <Tooltip v-if="canStop" text="Stop the agent (Escape, or Escape twice from the message)">
+            <Button :icon="Square" aria-label="Stop" @click="emit('stop')"><span class="hidden @lg:inline">Stop</span></Button>
+          </Tooltip>
+          <Button type="submit" variant="solid" tone="accent" aria-label="Send" :disabled="!text.trim() && !isAnyAttached">
+            <span class="hidden @lg:inline">Send</span>
+            <CornerDownLeft class="-rotate-45" :size="16" aria-hidden="true" />
+          </Button>
+        </div>
+      </div>
+    </div>
+  </form>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue';
-import { Mic, MicOff, PaperclipIcon, Sparkle, Hash, CornerDownLeft, EllipsisVertical, X } from 'lucide-vue-next';
-import FileBlock from './FileBlock.vue';
-import ImageThumbnail from './ImageThumbnail.vue';
-import StatusLine from './StatusLine.vue';
-import { FLOW_COMMANDS } from './commands.ts';
+import { computed, nextTick, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue';
+import type { Editor } from '@tiptap/core';
+import { CornerDownLeft, EllipsisVertical, Hash, Mic, MicOff, Paperclip, Sparkle, Square } from 'lucide-vue-next';
+import { matchesHotkey, useSurfaceDraft } from '@apackdev/sdk/fe';
+import { useExternalFileDrag } from '@apackdev/ui/composables/useExternalFileDrag';
+import { DOUBLE_ESC_MS } from '@apackdev/ui/components/tiptap/composables/createEditorKeyboard';
+import { commandIn } from '@apackdev/ui/components/tiptap/extensions/command-suggestion';
+import TiptapEditor from '@apackdev/ui/components/tiptap/TiptapEditor';
+import Button from '@apackdev/ui/design/Button';
+import IconButton from '@apackdev/ui/design/IconButton';
+import Menu, { type MenuItem } from '@apackdev/ui/design/Menu';
+import Tooltip from '@apackdev/ui/design/Tooltip';
+import { imagePaste } from '#extensions/tiptap/image-paste.ts';
+import type { Where } from '#features/agents/be/agents.ts';
+import { useFeature, useSettings } from '#generated/fe.ts';
+import { ref as featureRef } from '#generated/ref.ts';
+import type { ContextReference, MessageReferences, ShownMessage } from '../../be/types.ts';
+import { hotkeysOf } from '../state/shared.ts';
+import AgentPicker from './AgentPicker.vue';
+import { upload, useAttachments, type Attachments } from './composables/useAttachments.ts';
+import { useFreeEscape } from './composables/useFreeEscape.ts';
+import type { Written } from './composables/useSaying.ts';
+import { useSentHistory } from './composables/useSentHistory.ts';
 import { useSlashCommands } from './composables/useSlashCommands.ts';
 import { useSpeechRecognition } from './composables/useSpeechRecognition.ts';
-import { DOUBLE_ESC_MS } from '@apackdev/ui/components/tiptap/composables/createEditorKeyboard';
-import { useFreeEscape } from './composables/useFreeEscape.ts';
-import { useAttachments } from './composables/useAttachments.ts';
-import { imagePaste } from '#extensions/tiptap/image-paste.ts';
-import { useExternalFileDrag } from '@apackdev/ui/composables/useExternalFileDrag';
-import { DropdownMenuRoot, DropdownMenuTrigger, DropdownMenuPortal, DropdownMenuContent, DropdownMenuItem } from 'reka-ui';
-// import Square from './square-svg.vue'
-import PauseIcon from './pause-svg.vue';
-import ModePhaseSelector from './ModePhaseSelector.vue';
-import type { Component } from 'vue';
-import Button from '@apackdev/ui/design/Button';
-import TiptapEditor from '@apackdev/ui/components/tiptap/TiptapEditor';
+import FileBlock from './FileBlock.vue';
+import FolderLine from './FolderLine.vue';
+import ImageThumbnail from './ImageThumbnail.vue';
+import QuickPrompts from './QuickPrompts.vue';
 import StatusIndicator from './status-indicator.vue';
-import type { AgentThreadData, AgentMode, ContextReference, MessageReferences, QuickPrompt } from '../../be/types.ts';
-import { commandIn, commandSuggestionKey } from '@apackdev/ui/components/tiptap/extensions/command-suggestion';
-import { matchesHotkey, surfaceStorage, type HotkeyEvent, type HotkeysMap } from '@apackdev/sdk/fe';
-import type { SettingsWriteResult } from '@apackdev/sdk/types';
-import { ref as featureRef } from '#generated/ref.ts';
-import QuickPromptsPopup from './QuickPromptsPopup.vue';
-import RevertHistoryPopup from './RevertHistoryPopup.vue';
+import type { TurnBack } from './turn-back.ts';
+import TurnBackList from './TurnBackList.vue';
 
+/** Where a message is written, and who it goes to is chosen */
 const props = defineProps<{
-  currentThread: AgentThreadData | null;
-  currentMode: string;
-  currentPhase?: string;
-  modes: readonly AgentMode[];
-  defaultMode?: string;
-  hotkeys?: HotkeysMap;
-  quickPrompts?: QuickPrompt[];
-  saveQuickPrompts: (prompts: QuickPrompt[]) => Promise<SettingsWriteResult>;
-  quickPromptNumberKeyInserts?: boolean;
-  quickPromptCursor?: { x: number; y: number } | null;
-  disabled?: boolean;
-  /** Text to prefill the input with (e.g., on revert). Consumed once on change. */
-  prefillText?: string;
-  /** Attachments to prefill the input with (e.g., on revert). Consumed once on change. */
-  prefillReferences?: MessageReferences;
-  /** Whether the current thread is in the user-marked "busy" chat state. Controls Pause button visibility. */
-  isBusy?: boolean;
-  /** Max duration (in minutes) for a single voice-input session. */
-  recordingLimitMinutes?: number;
-  /** Optional status text shown at the bottom-right corner of the input card. */
-  statusLine?: string;
-  /** Full CWD path for the statusline click handler. */
-  statusLineCwd?: string;
+  /** The thread it is said in; absent for one that has not started */
+  threadId?: string;
+  /** What was said there */
+  messages: readonly ShownMessage[];
+  /** The agent that answers, by its id */
+  agent?: string;
+  /** Whether that one is to plan first */
+  plan: boolean;
+  /** Its agent is at work, which Escape stops */
+  isWorking: boolean;
+  /** There is something of the agent's to stop: its work, or what it waits for the user to say */
+  canStop: boolean;
+  /** Where that one works */
+  folder?: string;
+  /** Where the pointer was as the quick prompts were asked for by their keys */
+  quickPromptsAt: { readonly x: number; readonly y: number } | null;
+  /** Says what was written, and answers whether it was said */
+  say: (written: Written) => Promise<boolean>;
 }>();
 
-// Define emits including new button actions
 const emit = defineEmits<{
-  (e: 'send-message', message: string, references?: MessageReferences): void;
-  (e: 'send-command', command: string, text: string, references?: MessageReferences): void;
-  (e: 'quick-message'): void;
-  (e: 'attach-file'): void;
-  (e: 'voice-input'): void;
-  (e: 'pause'): void;
-  (e: 'mode-change', mode: string): void;
-  (e: 'phase-change', phase: string): void;
-  (e: 'set-default-mode', mode: string): void;
-  (e: 'set-default-phase', phase: string): void;
-  (e: 'open-lightbox', imageSrc: string): void;
-  (e: 'close-quick-prompts'): void;
-  (e: 'revert', messageId: string): void;
-  (e: 'revert-with-files', messageId: string): void;
-  (e: 'summarize-from-here', messageId: string): void;
-  (e: 'statusline-click'): void;
+  stop: [];
+  choose: [choice: Pick<Where, 'agent' | 'plan'>];
+  'turn-back': [message: ShownMessage, how: TurnBack];
+  'open-picture': [src: string];
+  'show-folder': [];
+  'close-quick-prompts': [];
 }>();
 
-interface ActionButton {
-  icon: Component;
-  label: string;
-  action: string;
-  class?: string;
+const threadsSettings = useSettings('threads');
+const settings = computed(() => threadsSettings.value.value);
+
+const card = useTemplateRef('card');
+const field = useTemplateRef('field');
+const picker = useTemplateRef('picker');
+
+// ─── What is written ────────────────────────────────────────────────
+/** Kept when the chat is drawn anew, as it is when the server was restarted */
+const text = useSurfaceDraft(featureRef('threads'), 'message', '');
+const { images, files, isAny: isAnyAttached, ...attachments } = useAttachments();
+
+const write = (written: string) => field.value?.editor?.commands.setContent(written);
+const history = useSentHistory(write);
+
+const agents = useFeature('agents').view.agents();
+/** What a message may begin with: the commands of the agent it goes to, and those the user wrote as pages */
+const { commands, messageOf } = useSlashCommands(() => agents.data?.find(({ id }) => id === props.agent)?.commands ?? []);
+
+/** Whether it begins with a command */
+const isCommand = ref(false);
+
+function onWritten(written: string) {
+  history.changed();
+  const { editor } = field.value ?? {};
+  isCommand.value = !!editor && !!commandIn(editor);
+  // The list of earlier messages stands beside an empty text
+  if (written.trim()) isGoingBack.value = false;
 }
 
-const { commands, messageOf } = useSlashCommands(() => FLOW_COMMANDS);
-
-const tiptapRef = ref<InstanceType<typeof TiptapEditor> | null>(null);
-const inputCardRef = ref<HTMLElement | null>(null);
-
-const messageContent = ref('');
-const hasTextContent = ref(false);
-const popoverOpen = ref(false);
-const navigatingHistory = ref(false);
-const revertMenuOpen = ref(false);
-
-function openRevertMenu() {
-  // TiptapEditor only emits this when the editor is empty, so we don't
-  // need to re-check here. Don't open if there are no user messages to
-  // revert to — the popup itself hides in that case, but this avoids the
-  // teleport churn.
-  const hasUserMsgs = (props.currentThread?.messages ?? []).some((m) => m.sender === 'user' && m.status !== 'cancelled');
-  if (!hasUserMsgs) return;
-  revertMenuOpen.value = true;
+/** The threads and pages it names, which go with it */
+function named(): ContextReference[] {
+  const found: ContextReference[] = [];
+  field.value?.editor?.state.doc.descendants(({ type, attrs }) => {
+    if (type.name === 'reference') {
+      found.push({ refType: attrs.refType, refId: attrs.refId, shortCode: attrs.shortCode, label: attrs.label });
+    }
+  });
+  return found;
 }
 
-const virtualRef = computed(() => {
-  if (!props.quickPromptCursor) return null;
-  const { x, y } = props.quickPromptCursor;
+/** Puts something where it is written, before what is there */
+function putBack(written: string) {
+  write([written, text.value].filter((part) => part.trim()).join('\n\n'));
+}
+
+/** What is said by what is written: a command, with what follows its name, the text of the page it stands for, or the words */
+function saidBy(editor: Editor, written: string): Pick<Written, 'text' | 'command'> & { context: ContextReference[] } {
+  const context = named();
+  const begins = commandIn(editor);
+  if (!begins) return { text: written, context };
+  const { command, text: typed } = begins;
+  const page = messageOf(command.name, typed);
+  return page ? { text: page.text, context: [...context, ...page.context] } : { text: typed, command: command.name, context };
+}
+
+async function submit() {
+  const { editor } = field.value ?? {};
+  const written = text.value.trim();
+  if (!editor || (!written && !isAnyAttached.value)) return;
+
+  const { context, ...said } = saidBy(editor, written);
+  const attached = attachments.take();
+  history.remember(written);
+  editor.commands.clearContent(true);
+
+  const isSaid = await props.say({ ...said, references: referencesOf(attached, context) });
+  if (isSaid) return;
+  putBack(written);
+  attachments.putBack(attached);
+}
+
+/** What goes with a message, once its images are uploaded */
+async function referencesOf(attached: Attachments, context: ContextReference[]): Promise<MessageReferences | undefined> {
+  const references = {
+    ...(await upload(attached, props.threadId ?? 'chat-attachments')),
+    ...(context.length > 0 && { context }),
+  };
+  return Object.keys(references).length > 0 ? references : undefined;
+}
+
+const focus = () => field.value?.editor?.commands.focus('end');
+watch(
+  () => props.threadId,
+  () => void nextTick(focus),
+);
+
+watch(
+  () => field.value?.editor,
+  (editor) => editor?.registerPlugin(imagePaste((url) => void attachments.addImageAt(url))),
+);
+const { isDragging, onDragEnter, onDragLeave, onDrop } = useExternalFileDrag({ onDrop: attachments.drop });
+
+/** Opens the list of what can be named, which the sign does as it is typed */
+function addReference() {
+  field.value?.editor
+    ?.chain()
+    .focus()
+    .command(({ tr }) => {
+      tr.insertText('#');
+      return true;
+    })
+    .run();
+}
+
+// ─── Who answers ────────────────────────────────────────────────────
+/** In the text, Shift+Tab takes the other phase. On the buttons around it, it goes back to the one before */
+function changePhase(event: KeyboardEvent) {
+  if (!(event.target as HTMLElement).closest('.ProseMirror')) return;
+  event.preventDefault();
+  emit('choose', { plan: !props.plan });
+}
+
+// ─── Quick prompts ──────────────────────────────────────────────────
+const isPromptsOpen = ref(false);
+/** By their keys they open where the pointer is, and else at their button */
+const promptsAnchor = computed(() => {
+  if (!props.quickPromptsAt) return undefined;
+  const { x, y } = props.quickPromptsAt;
   return { getBoundingClientRect: () => new DOMRect(x, y, 0, 0) };
 });
-
-watch(
-  () => props.quickPromptCursor,
-  (cursor) => {
-    popoverOpen.value = !!cursor;
-  },
-);
-
-watch(popoverOpen, (isOpen) => {
-  if (!isOpen && props.quickPromptCursor) emit('close-quick-prompts');
+watch(promptsAnchor, (anchor) => {
+  isPromptsOpen.value = !!anchor;
+});
+watch(isPromptsOpen, (isOpen) => {
+  if (!isOpen && props.quickPromptsAt) emit('close-quick-prompts');
 });
 
-// Prefill the input when the parent sets prefillText (e.g., on revert).
-watch(
-  () => props.prefillText,
-  (text) => {
-    if (text && tiptapRef.value?.editor) {
-      tiptapRef.value.editor.commands.setContent(text);
-      tiptapRef.value.editor.commands.focus('end');
-    }
-  },
-);
-
-// Prefill attachments when the parent sets prefillReferences (e.g., on revert).
-watch(
-  () => props.prefillReferences,
-  (refs) => {
-    if (refs) restoreFromReferences(refs);
-  },
-);
-
-/** This surface's window storage: the prefix is its ref, so this name is scoped to it. */
-const storage = surfaceStorage(featureRef('threads'));
-const MAX_HISTORY = 100;
-
-function loadHistory(): string[] {
-  try {
-    const stored = storage.get('chat-sent-history');
-    if (!stored) return [];
-    const parsed = JSON.parse(stored);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
-function saveHistory(history: string[]) {
-  try {
-    storage.set('chat-sent-history', JSON.stringify(history.slice(-MAX_HISTORY)));
-  } catch {
-    /* ignore */
-  }
-}
-
-const sentHistory = ref<string[]>(loadHistory());
-const historyIndex = ref(-1);
-const lastClearedContent = ref<string | null>(null);
-
-const commandHighlight = computed(() => {
-  const editor = tiptapRef.value?.editor;
-  if (!editor) return false;
-  const state = commandSuggestionKey.getState(editor.state);
-  return state?.active === true;
-});
-
+// ─── Speaking ───────────────────────────────────────────────────────
 const {
-  pendingImages,
-  pendingFiles,
-  hasAttachments,
-  handlePaste,
-  handleFileDrop,
-  addImageFromUrl,
-  removeImage,
-  openFilePicker,
-  removeFile,
-  collectAttachments,
-  clearAll,
-  restoreFromReferences,
-} = useAttachments();
-
-const {
-  isDragging: isDraggingFile,
-  onDragEnter,
-  onDragLeave,
-  onDrop,
-} = useExternalFileDrag({
-  onDrop: handleFileDrop,
-});
-
-watch(
-  tiptapRef,
-  (ref) => {
-    if (ref?.editor) ref.editor.registerPlugin(imagePaste(addImageFromUrl));
-  },
-  { immediate: true },
-);
-
-const onContentUpdate = (md: string) => {
-  messageContent.value = md;
-  hasTextContent.value = !!tiptapRef.value?.editor?.state.doc.textContent.trim();
-  if (!navigatingHistory.value) {
-    historyIndex.value = -1;
-  }
-  // The revert-history popup is only meaningful against an empty input.
-  // The moment the user types, dismiss it so the keystroke feels uninterrupted.
-  if (revertMenuOpen.value && md.trim()) {
-    revertMenuOpen.value = false;
-  }
-};
-
-function onClearInput() {
-  const editor = tiptapRef.value?.editor;
-  if (!editor) return;
-  const md = messageContent.value;
-  if (!md.trim()) return;
-  lastClearedContent.value = md;
-  editor.commands.clearContent(true);
-}
-
-function onHistoryPrev() {
-  if (!sentHistory.value.length) return;
-  const editor = tiptapRef.value?.editor;
-  if (!editor) return;
-
-  if (historyIndex.value === -1) {
-    historyIndex.value = sentHistory.value.length - 1;
-  } else if (historyIndex.value > 0) {
-    historyIndex.value--;
-  }
-
-  navigatingHistory.value = true;
-  editor.commands.setContent(sentHistory.value[historyIndex.value]);
-  navigatingHistory.value = false;
-}
-
-function onHistoryNext() {
-  const editor = tiptapRef.value?.editor;
-  if (!editor) return;
-
-  if (historyIndex.value === -1) {
-    if (lastClearedContent.value) {
-      navigatingHistory.value = true;
-      editor.commands.setContent(lastClearedContent.value);
-      lastClearedContent.value = null;
-      navigatingHistory.value = false;
-    }
-    return;
-  }
-
-  if (historyIndex.value < sentHistory.value.length - 1) {
-    historyIndex.value++;
-    navigatingHistory.value = true;
-    editor.commands.setContent(sentHistory.value[historyIndex.value]);
-    navigatingHistory.value = false;
-  } else {
-    historyIndex.value = -1;
-    navigatingHistory.value = true;
-    editor.commands.clearContent(true);
-    navigatingHistory.value = false;
-  }
-}
-
-const {
-  isSupported: speechSupported,
+  isSupported: isSpeechSupported,
   isListening,
   toggle: toggleSpeech,
   start: startSpeech,
   stop: stopSpeech,
 } = useSpeechRecognition({
-  onResult(transcript) {
-    const editor = tiptapRef.value?.editor;
-    if (!editor) return;
-    const trimmed = transcript.trim();
-    if (!trimmed) return;
-    editor.commands.insertContent(trimmed + '. ');
+  onResult(heard) {
+    if (heard.trim()) field.value?.editor?.commands.insertContent(`${heard.trim()}. `);
   },
-  maxDurationMs: () => {
-    const mins = props.recordingLimitMinutes;
-    return typeof mins === 'number' && mins > 0 ? mins * 60_000 : undefined;
-  },
+  maxDurationMs: () => settings.value && settings.value.recordingLimitMinutes * 60_000,
 });
 
-// Push-to-talk: start on keydown, stop on keyup (uses configured hotkey)
-function toHotkeyEvent(e: KeyboardEvent): HotkeyEvent {
-  return {
-    type: 'HOTKEY_PRESSED',
-    key: e.key,
-    metaKey: e.metaKey,
-    ctrlKey: e.ctrlKey,
-    altKey: e.altKey,
-    shiftKey: e.shiftKey,
-    preventDefault: () => e.preventDefault(),
-  };
+/** It listens for as long as the key is held */
+function onKeydown(event: KeyboardEvent) {
+  const { textToSpeech } = hotkeysOf(settings.value);
+  if (!textToSpeech || !matchesHotkey(event, textToSpeech)) return;
+  event.preventDefault();
+  startSpeech();
 }
-const handleVoiceKeydown = (e: KeyboardEvent) => {
-  const hotkey = props.hotkeys?.textToSpeech;
-  if (!hotkey) return;
-  if (matchesHotkey(toHotkeyEvent(e), hotkey)) {
-    e.preventDefault();
-    startSpeech();
-  }
-};
-const handleVoiceKeyup = () => {
+function onKeyup() {
   if (isListening.value) stopSpeech();
-};
-// Escape pressed outside any text, with nothing open to close. In the chat's own text the editor answers for it
-//   1. pause available (streaming) → single ESC pauses
-//   2. empty input, double-ESC → open revert menu
-let lastGlobalEscTime = 0;
-useFreeEscape(() => {
-  // Single ESC pauses when streaming
-  if (props.isBusy) {
-    lastGlobalEscTime = 0;
-    emit('pause');
-    return;
-  }
-
-  // Double-ESC on empty input opens revert menu
-  if (hasTextContent.value) return;
-  const now = Date.now();
-  if (now - lastGlobalEscTime < DOUBLE_ESC_MS) {
-    lastGlobalEscTime = 0;
-    openRevertMenu();
-  } else {
-    lastGlobalEscTime = now;
-  }
-});
-
+}
 onMounted(() => {
-  window.addEventListener('keydown', handleVoiceKeydown);
-  window.addEventListener('keyup', handleVoiceKeyup);
+  window.addEventListener('keydown', onKeydown);
+  window.addEventListener('keyup', onKeyup);
 });
 onUnmounted(() => {
-  window.removeEventListener('keydown', handleVoiceKeydown);
-  window.removeEventListener('keyup', handleVoiceKeyup);
+  window.removeEventListener('keydown', onKeydown);
+  window.removeEventListener('keyup', onKeyup);
 });
 
-const leftButtons = computed<ActionButton[]>(() => {
-  const buttons: ActionButton[] = [
-    {
-      icon: Hash,
-      label: 'Add reference',
-      action: 'add-reference',
-    },
-    {
-      icon: PaperclipIcon,
-      label: 'Attach file',
-      action: 'attach-file',
-    },
-    {
-      icon: Sparkle,
-      label: 'Quick message',
-      action: 'quick-message',
-    },
-  ];
-  // Note: In expanded view, 'quick-message' is rendered via QuickPromptsPopup instead
-  if (speechSupported.value) {
-    buttons.push({
-      icon: isListening.value ? MicOff : Mic,
-      label: isListening.value ? 'Stop listening' : 'Voice input',
-      action: 'voice-input',
-      class: isListening.value ? 'text-red-400 animate-pulse' : undefined,
-    });
-  }
-  return buttons;
+// ─── Escape, and going back ─────────────────────────────────────────
+const isGoingBack = ref(false);
+function goBack() {
+  // The list takes the keys of the text
+  focus();
+  isGoingBack.value = true;
+}
+function turnBack(message: ShownMessage, how: TurnBack) {
+  isGoingBack.value = false;
+  emit('turn-back', message, how);
+}
+
+/** When it was pressed last while there was nothing to stop */
+let escapedAt = 0;
+// In the text, the editor answers for it
+useFreeEscape(() => {
+  if (props.isWorking) return emit('stop');
+  if (text.value.trim()) return;
+  const isSecond = Date.now() - escapedAt < DOUBLE_ESC_MS;
+  escapedAt = isSecond ? 0 : Date.now();
+  if (isSecond) goBack();
 });
 
-// Computed properties for cleaner template
-const visibleModes = computed(() => props.modes.filter((m) => !m.hidden));
+// ─── What a narrow one has in a menu ────────────────────────────────
+const tools = computed((): MenuItem[] => [
+  { label: 'Add reference', icon: Hash, run: addReference },
+  { label: 'Attach file', icon: Paperclip, run: () => void attachments.pickFiles() },
+  { label: 'Quick message', icon: Sparkle, run: () => (isPromptsOpen.value = true) },
+  ...(isSpeechSupported.value
+    ? [{ label: isListening.value ? 'Stop listening' : 'Voice input', icon: isListening.value ? MicOff : Mic, run: toggleSpeech }]
+    : []),
+]);
 
-// Reset to first visible mode when switching from forced-mode thread, and focus editor
-watch(
-  () => props.currentThread?.id,
-  () => {
-    if (props.currentMode && !props.currentThread?.forcedMode && !visibleModes.value.some((m) => m.name === props.currentMode)) {
-      emit('mode-change', visibleModes.value[0].name);
-    }
-    nextTick(() => tiptapRef.value?.editor?.commands.focus('end'));
+defineExpose({
+  focus,
+  /** Puts what a message said where it is written, with what was attached to it */
+  fill({ text: said, references }: Pick<ShownMessage, 'text' | 'references'>) {
+    putBack(said);
+    if (references) void attachments.restore(references);
+    focus();
   },
-);
-
-const handleButtonClick = (action: string) => {
-  if (props.disabled) return;
-  if (action === 'attach-file') {
-    openFilePicker();
-    return;
-  }
-  if (action === 'voice-input') {
-    toggleSpeech();
-    emit('voice-input');
-    return;
-  }
-  if (action === 'quick-message') {
-    popoverOpen.value = true;
-    return;
-  }
-  if (action === 'add-reference') {
-    const editor = tiptapRef.value?.editor;
-    if (editor) {
-      editor
-        .chain()
-        .focus()
-        .command(({ tr, dispatch }) => {
-          if (dispatch) {
-            tr.insertText('#');
-          }
-          return true;
-        })
-        .run();
-    }
-    return;
-  }
-  // @ts-expect-error - dynamic event emission
-  emit(action);
-};
-
-const cycleMode = () => {
-  if (props.disabled) return;
-  const modes = visibleModes.value;
-  if (!modes.length) return;
-  const currentIndex = modes.findIndex((m) => m.name === props.currentMode);
-  const nextMode = modes[(currentIndex + 1) % modes.length];
-  emit('mode-change', nextMode.name);
-};
-
-const cyclePhase = () => {
-  if (props.disabled) return;
-  const phases = visibleModes.value.find((m) => m.name === props.currentMode)?.phases ?? [];
-  if (!phases.length) return;
-  const currentIndex = phases.findIndex((p) => p.id === props.currentPhase);
-  const nextPhase = phases[(currentIndex + 1) % phases.length];
-  emit('phase-change', nextPhase.id);
-};
-
-/** In the text, Shift+Tab takes the next phase. On the buttons around it, it goes back to the one before. */
-const onShiftTab = (e: KeyboardEvent) => {
-  if (!(e.target as HTMLElement).closest('.ProseMirror')) return;
-  e.preventDefault();
-  cyclePhase();
-};
-
-const handleModeChange = (newMode: string) => {
-  if (props.disabled) return;
-  emit('mode-change', newMode);
-};
-
-const handlePhaseChange = (newPhase: string) => {
-  if (props.disabled) return;
-  emit('phase-change', newPhase);
-};
-
-function collectContextReferences(editor: NonNullable<typeof tiptapRef.value>['editor']): ContextReference[] {
-  if (!editor) return [];
-  const refs: ContextReference[] = [];
-  editor.state.doc.descendants((node) => {
-    if (node.type.name === 'reference') {
-      refs.push({
-        refType: node.attrs.refType,
-        refId: node.attrs.refId,
-        shortCode: node.attrs.shortCode,
-        label: node.attrs.label,
-      });
-    }
-  });
-  return refs;
-}
-
-const handleSubmit = async () => {
-  if (props.disabled) return;
-  const editor = tiptapRef.value?.editor;
-  if (!editor) return;
-  const md = editor.storage.markdown
-    .getMarkdown()
-    .replace(/(\n&nbsp;)+$/, '') // strip trailing empty-line placeholders from EmptyLinePreserver
-    .trim();
-  const textContent = editor.state.doc.textContent.trim();
-  if (textContent || hasAttachments.value) {
-    const entityId = props.currentThread?.id || 'chat-attachments';
-    const attachmentRefs = await collectAttachments(entityId);
-    const contextRefs = collectContextReferences(editor);
-    const referencesWith = (context: ContextReference[]): MessageReferences => ({
-      ...attachmentRefs,
-      ...(context.length > 0 ? { context } : {}),
-    });
-
-    const typed = commandIn(editor);
-    if (typed) {
-      const { command, text } = typed;
-      const message = messageOf(command.name, text);
-      if (message) emit('send-message', message.text, referencesWith([...contextRefs, ...message.context]));
-      else emit('send-command', command.name, text, referencesWith(contextRefs));
-
-      // Deactivate the command suggestion
-      const { tr } = editor.state;
-      tr.setMeta(commandSuggestionKey, { deactivate: true });
-      editor.view.dispatch(tr);
-    } else {
-      emit('send-message', md, referencesWith(contextRefs));
-    }
-
-    sentHistory.value.push(md);
-    saveHistory(sentHistory.value);
-    historyIndex.value = -1;
-    lastClearedContent.value = null;
-    editor.commands.clearContent(true);
-    messageContent.value = '';
-    hasTextContent.value = false;
-    clearAll();
-  }
-};
+});
 </script>
-
-<style lang="scss" module>
-.input {
-  border-color: rgb(60 60 60);
-  transition:
-    border-color 0.2s ease,
-    box-shadow 0.2s ease;
-}
-.inputCommandActive {
-  border-color: rgba(180, 180, 255, 0.45);
-  box-shadow:
-    0 0 0 1px rgba(180, 180, 255, 0.1),
-    0 0 12px -2px rgba(180, 180, 255, 0.15);
-}
-.inputDropActive {
-  border-color: rgba(100, 180, 255, 0.6);
-  box-shadow:
-    0 0 0 1px rgba(100, 180, 255, 0.15),
-    0 0 12px -2px rgba(100, 180, 255, 0.2);
-}
-.inputRecording {
-  border-color: rgba(239, 68, 68, 0.6);
-  box-shadow:
-    0 0 0 1px rgba(239, 68, 68, 0.15),
-    0 0 12px -2px rgba(239, 68, 68, 0.2);
-}
-</style>

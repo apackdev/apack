@@ -2,18 +2,17 @@
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { describe, expect, it, onTestFinished } from 'vitest';
 import { startApp, takeSystemErrors } from '@apackdev/testing/harness';
+import { testRootEvents } from '@apackdev/sdk/testing';
 import { sessionsOf, turnsOf } from '#features/agents/be/repository.ts';
 import { isHeld } from '#features/agents/be/turn.ts';
-import * as claudeTurns from '#features/code/be/services/claude-code/handle-store.ts';
-import * as codexTurns from '#features/code/be/services/codex/handle-store.ts';
 import { listThreads } from '#features/threads/be/thread-list.ts';
 import { query } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { threadCommands, threadQueries, chatCommands } from '#features/threads/be/repository/index.ts';
 import { agentsAtWork } from '../../agents/be/_support/agents-at-work.ts';
-import { AGENTS, chatWith, toldToFlows } from '../../agents/be/_support/chats.ts';
+import { AGENTS, chatWith } from '../../agents/be/_support/chats.ts';
 
 /** The connection of the window that asks */
 const window = { client: 'c-main' };
@@ -95,14 +94,12 @@ describe('what a thread says of itself', () => {
   it('is told to the flows where it is the status', async () => {
     const app = await openApp();
     const id = thread('One');
-    const told = await toldToFlows(async () => {
-      await app.asked('update', { id, topic: 'Renamed' });
-      await app.asked('update', { id, status: 'Done' });
-      await app.settle();
-    });
-    expect(told).toEqual([
-      expect.objectContaining({ eventType: 'thread.status.changed', payload: { threadId: id, status: 'Done', userInduced: true } }),
-    ]);
+    const told: unknown[] = [];
+    onTestFinished(testRootEvents.onSystemSend(({ event }) => event.type === 'FLOW_EVENT' && told.push(event)));
+    await app.asked('update', { id, topic: 'Renamed' });
+    await app.asked('update', { id, status: 'Done' });
+    await app.settle();
+    expect(told).toMatchObject([{ name: 'thread.status.changed', payload: { threadId: id, status: 'Done' } }]);
   });
 });
 
@@ -149,17 +146,6 @@ describe('deleting a thread', () => {
     expect([turnsOf(one.thread), sessionsOf(one.thread)]).toEqual([[], []]);
     expect(isHeld(one.thread)).toBe(false);
     expect(await app.asked('delete', { ids: [one.thread] }), 'one another window deleted is as it should be').toEqual(done);
-  });
-
-  it('ends what the flows run of an agent in it', async () => {
-    const app = await openApp();
-    const id = thread('One');
-    const [kill, abort] = [vi.fn(), vi.fn(async () => {})];
-    claudeTurns.storeHandle(claudeTurns.claimTurn(id)!, { kill } as never);
-    codexTurns.storeHandle(codexTurns.claimTurn(id)!, { codexThreadId: 'c', turnId: 't', abort } as never);
-    expect(await app.asked('delete', { ids: [id] })).toEqual(done);
-    expect(kill).toHaveBeenCalledOnce();
-    expect(abort).toHaveBeenCalledOnce();
   });
 
   it('leaves all of them where one is pinned, and says which', async () => {

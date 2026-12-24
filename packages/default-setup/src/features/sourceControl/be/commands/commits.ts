@@ -14,7 +14,7 @@ import { lastUndoable, undoableAfter } from '../undoable.ts';
  * its case, as git reads a key
  */
 async function asCommitted(repository: AppGitRepository, message: string): Promise<string> {
-  const { trailersRemovedOnCommit } = settingsOf('code').get();
+  const { trailersRemovedOnCommit } = settingsOf('sourceControl').get();
   const removed = new Set(trailersRemovedOnCommit.map((key) => key.toLowerCase()));
   return removed.size === 0 ? message : repository.withoutTrailers(message, ({ key }) => removed.has(key.toLowerCase()));
 }

@@ -32,7 +32,8 @@ export interface AgentProvider {
 
   /**
    * Has it take up what it is told. Resolves once it has, and rejects when it could not be started at all; how the
-   * turn goes from there, `sink` hears. A `ref` it no longer has is started afresh, and told `turn.history` as well.
+   * turn goes from there, `sink` hears. A `ref` it no longer has is started afresh, told `turn.history` as well, and said
+   * to be (`sink.startsOver`).
    */
   start(turn: TurnInput, sink: TurnSink): Promise<RunningTurn>;
   /** Has it shorten the session to a summary, which is the turn's text where it says it. `words` say what to keep */
@@ -93,8 +94,10 @@ export interface AgentProgram {
   readonly command: string;
   /** The places its installers put it, which may hold one `*` for a version. PATH is looked in after them */
   readonly places: Readonly<Record<'win32' | 'unix', readonly string[]>>;
-  /** How to install it, for whoever has not */
+  /** What installs it, typed in a terminal */
   readonly install: string;
+  /** What signs a person in to it there */
+  readonly signIn: string;
 }
 
 /** A session as the agent finds it, or the makings of one */
@@ -153,6 +156,11 @@ export type AskedRequest = PermissionRequest | Omit<PlanRequest, 'artifactId'> |
 export interface TurnSink {
   /** The session the turn is in, once it is known, and again whenever the agent moves it */
   session(session: { ref: string; cwd?: string; model?: string }): void;
+  /**
+   * It starts a new session in place of the one it was to go on with, and is told what was said. `why` is what kept it
+   * from that one, absent where it no longer has it
+   */
+  startsOver(why?: string): void;
   /** What the agent calls the turn, the last said counting: what `fork`, `rollBack` and `rewindFiles` are given */
   turn(ref: string): void;
   /** More of the reply. Each `part` is a paragraph of its own */
