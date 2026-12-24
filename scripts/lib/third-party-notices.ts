@@ -34,7 +34,7 @@
  * **Third-party code adapted into the app's own files** is credited at the end (`ADAPTED`): each file, where it is from,
  * and its license's texts, committed under `build/licenses/`. Every shipped source file that says it was adapted,
  * ported or copied from somewhere is named there or in `ADAPTED_FIRST_PARTY` (`uncreditedAdaptations`, which
- * `third-party-notices.spec.ts` runs over the tree).
+ * `adapted-code.tree.spec.ts` runs over the tree).
  *
  * Native code carries notices of its own, which this points to rather than repeats: Electron's and Chromium's
  * (`scripts/lib/electron-notices.ts`), elmdb's binding's and the terminal broker's, each shipped beside its binary.
