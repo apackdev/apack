@@ -49,9 +49,10 @@ let isEsbuildStarted = false;
 /**
  * Starts what esbuild leaves running, of each copy of it a build uses. It has a process for the calls that wait, started in
  * the folder of the first one, and one for the rest, started in the folder it was loaded in. Both stay for as long as this
- * process does, and Windows removes no folder that a process is in, so neither may be the pack's.
+ * process does, and Windows removes no folder that a process is in, so neither may be the pack's: for a spec that says it is
+ * in a pack's folder (`process.cwd`) and has the pack built or served in its own process, before it says so. `callCli` does.
  */
-function startEsbuild(): void {
+export function startEsbuild(): void {
   if (isEsbuildStarted) return;
   isEsbuildStarted = true;
   const { resolve } = createRequire(import.meta.url);
