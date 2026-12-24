@@ -105,7 +105,6 @@ const pack = definePack({
   content: {
     pages: {
       path: './content/pages',
-      onUserEdit: 'offer',
       format: { format: 'markdown-tree', entity: 'Note', identity: ['title'], tree: { relKind: 'contains' } },
     },
   },
@@ -227,7 +226,7 @@ describe('describePack', () => {
       ],
       flows: [{ id: 'greet', label: 'Greet' }],
       documents: true,
-      content: { pages: { onUserEdit: 'offer', entities: ['Note'], identity: ['title'], relKind: 'contains' } },
+      content: { pages: { entities: ['Note'], identity: ['title'], relKind: 'contains' } },
       migrations: { pack: { '1.2.0': 'Titles the untitled' } },
     });
   });

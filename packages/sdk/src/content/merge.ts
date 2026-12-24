@@ -1,138 +1,45 @@
-// The one place that decides what becomes of one item of a pack's content. What writes the items
-// (`format-applier.ts`) reads and hashes their rows, and does what this table answers.
-//
-// It is a three-way merge: what we applied last (`applied`), what the pack declares now (`incoming`), and
-// what is in the database (`live`). The first tells what the user did from what the pack did.
+// What becomes of one item of a pack's content, decided in one place: by what the last apply wrote of it, what the pack ships now,
+// and what is in the database. What the user made of an item is theirs, unless they ask for the pack's.
 import type { AppliedItem, ImportMode } from '../utils/apply.ts';
-import type { ContentEditPolicy } from './edit-policy.ts';
 
-/**
- * What an apply decided about one item. Three of them write (`create`, `fast-forward`, `remove`), and the
- * others leave the database alone, which is the whole of what "never overwrite the user" means here.
- */
+/** What is done with an item. The first two write */
 export type Resolution =
-  /** Nothing is there and nothing of ours ever was: write it */
+  /** There is none, and the last apply wrote none: it is made */
   | 'create'
-  /** Ours, and the content moved: write the new version wholesale */
-  | 'fast-forward'
-  /** Ours, and the entity already holds the content's hash */
+  /** The row is the pack's, or the user asked for the pack's: it gets this version */
+  | 'update'
+  /** The row has this version already */
   | 'unchanged'
-  /** An entity is there that we did not write: the user's, by identity */
+  /** The user has changed the row since the last apply wrote it: it is theirs */
+  | 'edited'
+  /** There is a row with the item's identity that no pack wrote: it is the user's too */
   | 'user-owned'
-  /** Ours once, and the user has changed a part of it. `parts` names which */
-  | 'conflict'
-  /** We wrote it and there is no live entity: the user removed it */
-  | 'absent-by-deletion'
-  /** `keep-existing`: an entity is there, and the mode says to leave whatever is there alone */
-  | 'kept'
-  /** The content no longer declares it and it is still ours: delete it */
-  | 'remove'
-  /** The content no longer declares it and the user has edited it: keep it, and say so. `parts` names which */
-  | 'removed-but-edited';
-
-/** The entity an item names now, as every writer can describe one */
-export interface LiveEntity {
-  /** What the last apply wrote it from, as the entity holds it. Absent means we never wrote this entity */
-  contentHash?: unknown;
-  /** The user trashed it. It still carries our key, which is the only reason we can tell */
-  trashed?: boolean;
-}
+  /** The user deleted the row that was written from it, for good or into the trash */
+  | 'deleted'
+  /** There is one, and the import is to keep what there is */
+  | 'kept';
 
 export interface MergeInput {
-  /** What the last apply wrote for this item; absent means it never wrote one */
+  /** What the last apply wrote of the item. An import is given nothing */
   applied?: AppliedItem;
-  /** The hash of the content declaring it now; absent when the item's format records none */
+  /** The hash of the item as the content has it, where its format makes one */
   incoming?: string;
-  /** The entity this item names now; absent means none */
-  live?: LiveEntity;
+  /** The item's row. Its hash is of the item it was last written from: one that no pack wrote has none */
+  live?: { contentHash?: string; trashed?: boolean };
+  /** What an import does with what is there. An apply has none */
   mode?: ImportMode;
-  /** The entry's `onUserEdit`; `theirs` (the default) reaches no decision the user has to take */
-  onUserEdit?: ContentEditPolicy;
-  /** Overwrite whatever is there (`ApplyContext.force`): the user asked for the pack's version */
-  force?: boolean;
-  /**
-   * The parts of `applied` whose stored value is no longer what we wrote. A callback rather than a list,
-   * because reading them means walking the entity the way the writer that wrote it walks one, and because
-   * most items are settled by a branch above that never asks.
-   */
-  drifted: () => string[];
+  /** Whether the row no longer holds what `applied` says. It reads the row, so it is asked only where it decides */
+  isEdited: () => boolean;
 }
 
-export interface Merge {
-  resolution: Resolution;
-  /** For `conflict` and `removed-but-edited`: the parts whose stored value is no longer what we wrote */
-  parts?: string[];
-  /**
-   * The user has a decision to take about this item, so the run records one (`ApplyRecord.offers`).
-   *
-   * It is a second answer rather than a resolution of its own, because the *database* outcome is the same
-   * either way — nothing is written — and an offer only decides whether anyone is told. A `theirs` entry
-   * and an offer the user has already dismissed both reach `conflict` and set this to nothing.
-   */
-  offer?: boolean;
-}
-
-/**
- * What to do with an item the content declares.
- *
- * The order is the rule. First the ways an entity is not there or not ours — gone, trashed, or carrying no
- * hash of ours at all — and only then the two that need the parts read.
- *
- * **An entity we wrote with no recorded parts is written anew**, although the user may have changed it:
- * nothing says whether they did. An apply records whatever it writes, so this is an import, which reads no
- * record. What it writes is recorded in turn, so edits are honoured from the next apply on.
- */
-export function resolve(input: MergeInput): Merge {
-  const { applied, incoming, live, mode } = input;
-
-  if (!live) {
-    // `wipe-and-replace` removed the entities itself a moment ago, so every key would read as deleted
-    if (applied && mode !== 'wipe-and-replace' && !input.force) return { resolution: 'absent-by-deletion' };
-    return { resolution: 'create' };
-  }
-
-  // What the user asked for is the pack's version, over all that would leave theirs as it is
-  if (input.force) return { resolution: 'fast-forward' };
-  if (live.trashed) return { resolution: 'absent-by-deletion' };
-  if (mode === 'keep-existing') return { resolution: 'kept' };
-  if (!live.contentHash) return { resolution: 'user-owned' };
-  if (incoming !== undefined && live.contentHash === incoming) return { resolution: 'unchanged' };
-  if (!applied) return { resolution: 'fast-forward' };
-
-  const parts = input.drifted();
-  if (parts.length === 0) return { resolution: 'fast-forward' };
-  return { resolution: 'conflict', parts, ...(offersUpdate(input, applied) && { offer: true }) };
-}
-
-/**
- * Whether this conflict is a decision to put to the user.
- *
- * Two reasons it is not. The entry is **`theirs`**, so the edit made the item the user's and there is
- * nothing to decide. Or they have already decided, against this very version: `dismissed` holds the hash they were
- * offered, so a later release that leaves this item alone offers nothing again and one that changes it
- * offers afresh.
- */
-function offersUpdate(input: MergeInput, applied: AppliedItem): boolean {
-  if (input.onUserEdit !== 'offer') return false;
-  return input.incoming === undefined || applied.dismissed !== input.incoming;
-}
-
-/**
- * What to do with an item the content **no longer** declares, whose key the applied content still holds.
- *
- * The same rule as everything above: ours to remove while it is still ours, theirs to decide once they have
- * touched it. An entity already gone needs nothing done and its entry is dropped, which is what stops the
- * removal being recomputed on every later apply.
- */
-export function resolveRemoval(input: {
-  /** Whether the user still has its entity: not where they threw it away */
-  live: boolean;
-  /** The entry's `onUserEdit`; under `theirs` an item the user edited is kept without telling anyone */
-  onUserEdit?: ContentEditPolicy;
-  drifted: () => string[];
-}): Merge {
-  if (!input.live) return { resolution: 'remove' };
-  const parts = input.drifted();
-  if (parts.length === 0) return { resolution: 'remove' };
-  return { resolution: 'removed-but-edited', parts, ...(input.onUserEdit === 'offer' && { offer: true }) };
+export function resolve({ applied, incoming, live, mode, isEdited }: MergeInput): Resolution {
+  if (!live) return applied ? 'deleted' : 'create';
+  // Whatever became of the row, since that is what the user asked for
+  if (mode === 'replace-on-collision') return 'update';
+  if (live.trashed) return 'deleted';
+  if (mode === 'keep-existing') return 'kept';
+  if (!live.contentHash) return 'user-owned';
+  if (live.contentHash === incoming) return 'unchanged';
+  // A pack's row of which nothing is recorded can't be told from an edited one. It is written once, and recorded from then on
+  return applied && isEdited() ? 'edited' : 'update';
 }

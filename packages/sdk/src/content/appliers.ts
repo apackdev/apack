@@ -4,13 +4,4 @@ import type { ContentApplier } from '../utils/apply.ts';
 import { createFormatApplier } from './format-applier.ts';
 
 export const contentAppliers = (content: Readonly<Record<string, ContentManifest>> = {}): ContentApplier[] =>
-  Object.entries(content).map(([key, { onUserEdit, entities, identity, relKind, media }]) =>
-    createFormatApplier({
-      key,
-      entities: [...entities],
-      identity: [...identity],
-      ...(relKind && { relKind }),
-      ...(media && { media }),
-      ...(onUserEdit && { onUserEdit }),
-    }),
-  );
+  Object.entries(content).map(([key, entry]) => createFormatApplier({ key, ...entry }));

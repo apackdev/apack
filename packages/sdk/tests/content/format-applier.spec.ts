@@ -1,19 +1,13 @@
-// What the applier does at the edges of the merge: an entity we wrote with no recorded parts, items two packs' content
-// both identifies, content the pack has dropped, and an item the database refuses.
+// How a pack's items become rows and what becomes of them from version to version: what the pack still writes, what is the
+// user's by now, what an import does, and an item that the database refuses.
 import { boundEars as ears, untypedWrite } from '@apackdev/sdk/ears';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { dropAttribute, resetTestData, startTestRuntime, testPacks } from '../../src/testing/index.ts';
-import {
-  childContentKey,
-  createFormatApplier,
-  describeContentKey,
-  driftedFieldParts,
-  contentKeyPrefix,
-} from '../../src/content/format-applier.ts';
-import { _getMediaPath, applyRecord, importCompiledContent, type ApplyRecord, type ImportMode } from '../../src/utils/index.ts';
+import { createFormatApplier } from '../../src/content/format-applier.ts';
+import { _getMediaPath, applyRecord, importCompiledContent, type ApplyContext, type ImportMode } from '../../src/utils/index.ts';
 import type { ContentItem } from '../../src/content/item-types.ts';
 import type { EARS } from '../../src/types/entities.ts';
 import { defineEars, type UntypedSchema } from '@elmdb/ears';
@@ -25,6 +19,7 @@ const typed = defineEars<UntypedSchema & { shapes: { Memo: Memo; Folder: Folder 
 const memos = (name: string) => typed.query('Memo').where('name', name).pickAll();
 const memo = (name: string) => memos(name)[0];
 const edit = (name: string, fields: Partial<Memo>) => ears().write(memo(name).id).setMany(fields);
+const isStored = (id: EARS.EntityId) => ears().query.withTrashed.ids(id).exists();
 
 const dirs: string[] = [];
 let dataDir: string;
@@ -45,530 +40,363 @@ afterAll(() => {
   for (const dir of [...dirs, dataDir]) fs.rmSync(dir, { recursive: true, force: true });
 });
 
-/** A pack's compiled memos entry: each record's contentHash is its version, as a changed source's would change */
-function compiled(packId: string, records: Array<{ name: string; body?: string; version?: string; [field: string]: unknown }>): string {
+/** The content folder of a pack, with these items in its one entry, or without its file */
+function contentFolder(packId: string, records?: ContentItem[]): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'applier-'));
   dirs.push(dir);
   fs.writeFileSync(path.join(dir, 'content.json'), JSON.stringify({ version: 1, packId, entries: [] }));
-  const contentItems: ContentItem[] = records.map(({ version = 'v1', ...fields }) => ({
-    entity: 'Memo',
-    ...fields,
-    contentHash: `${fields.name}-${version}`,
-  }));
-  fs.writeFileSync(path.join(dir, 'memos.content.json'), JSON.stringify({ records: contentItems }));
+  if (records) fs.writeFileSync(path.join(dir, 'memos.content.json'), JSON.stringify({ records }));
   return dir;
 }
+
+type MemoItem = { name: string; body?: string; version?: string; [field: string]: unknown };
+/** One version of a pack's memos. A memo's hash follows its `version`, as a real one's follows its source */
+const compiled = (packId: string, records: MemoItem[]): string =>
+  contentFolder(
+    packId,
+    records.map(({ version = 'v1', ...fields }) => ({ entity: 'Memo', ...fields, contentHash: `${fields.name}-${version}` })),
+  );
 
 const applier = createFormatApplier({ key: 'memos', entities: ['Memo', 'Folder'], identity: ['name'] });
 
 /**
- * The same entry declaring `onUserEdit: 'offer'`: the user's edit is a decision to put to them rather than
- * their own writing. It is a second applier because the default is `theirs` and the default is what most
- * of these cases are about — what an offer adds is the record, never a different write.
+ * The app over one version of a pack after another: each apply is given what is recorded of those before it, as
+ * `appliedContent` of `@apackdev/host/app-state` keeps it
  */
-const offering = createFormatApplier({ key: 'memos', entities: ['Memo', 'Folder'], identity: ['name'], onUserEdit: 'offer' });
+function followed(writes = applier) {
+  let run = applyRecord();
+  return {
+    apply(dir: string, options: Partial<ApplyContext> = {}) {
+      const known = new Map([...run.before, ...run.written]);
+      for (const key of run.removed) known.delete(key);
+      run = applyRecord(known);
+      return writes.apply({ compiledDir: dir, applied: run, log: () => {}, ...options });
+    },
+    /** What the last apply knew and did */
+    get run() {
+      return run;
+    },
+  };
+}
 
-/**
- * One run. With a record it is an **apply** — the three-way merge the app's boot runs; with none it is an
- * **import**, which is the user asking for the pack's data back and reads nothing of what we wrote before.
- */
-const apply = (dir: string, record?: ApplyRecord, mode: ImportMode = 'replace-on-collision') =>
-  applier.apply({ compiledDir: dir, mode, ...(record && { applied: record }), log: () => {} });
+const importing = (dir: string, mode: ImportMode) => applier.apply({ compiledDir: dir, mode, log: () => {} });
 
-/** The same run for the offering entry */
-const applyOffering = (dir: string, record?: ApplyRecord, mode: ImportMode = 'replace-on-collision') =>
-  offering.apply({ compiledDir: dir, mode, ...(record && { applied: record }), log: () => {} });
+/** The content of a pack with two entries whose items are memos: these, and a quick one */
+function ofTwoEntries(records: MemoItem[]): string {
+  const entry = (key: string) => createFormatApplier({ key, entities: ['Memo'], identity: ['name'] });
+  testPacks.appliers.set('pack-a', [entry('memos'), entry('quick-memos')]);
+  const dir = compiled('pack-a', records);
+  const quick = { entity: 'Memo', name: 'Quick', body: 'Hi', contentHash: 'quick' };
+  fs.writeFileSync(path.join(dir, 'quick-memos.content.json'), JSON.stringify({ records: [quick] }));
+  return dir;
+}
 
-/**
- * The record the next apply reads, from what the last one left: its entries with what the run wrote over
- * them and what it removed taken out.
- *
- * **This mirrors `appliedContent.record`** (`@apackdev/host/app-state`), which is the real merge and is covered
- * where it lives (`packages/host/tests/packs/runtime/loader.spec.ts`). Here it is a fixture, so that a case can
- * say "and then the next apply" without an app.
- */
-const after = (previous: ApplyRecord): ApplyRecord => {
-  const items = new Map(previous.before);
-  for (const [key, item] of previous.written) items.set(key, item);
-  for (const key of previous.removed) items.delete(key);
-  return applyRecord(items);
-};
+const created = { created: 1, updated: 0, skipped: 0 };
+const updated = { created: 0, updated: 1, skipped: 0 };
+const skipped = { created: 0, updated: 0, skipped: 1 };
 
-describe('the applied content a run records', () => {
-  /** One part per field the writer wrote, and nothing for a field it didn't set */
-  it('records a part per field it wrote', () => {
-    const record = applyRecord();
-    apply(compiled('pack-a', [{ name: 'Intro', body: 'Hello' }]), record);
-
-    const [[key, item]] = [...record.written];
-    expect([...record.defined], 'the key the content declared is the key the entry is under').toEqual([key]);
-    expect(Object.keys(item.parts).sort(), 'every field but the hash of the source it came from').toEqual(['body', 'name']);
-    expect(item).toMatchObject({ entityType: 'Memo', contentHash: 'Intro-v1' });
-    expect(
-      Object.values(item.parts).every((hash) => /^[0-9a-f]{16}$/.test(hash)),
-      'each part is a digest',
-    ).toBe(true);
+describe('an item from version to version', () => {
+  it('is made, left alone while it is the same, and brought to what the pack ships then', () => {
+    const app = followed();
+    expect(app.apply(compiled('pack-a', [{ name: 'Intro', body: 'Hello' }]))).toEqual(created);
+    expect(app.apply(compiled('pack-a', [{ name: 'Intro', body: 'Hello' }]))).toEqual(skipped);
+    expect(app.apply(compiled('pack-a', [{ name: 'Intro', body: 'Hello again', version: 'v2' }]))).toEqual(updated);
+    expect(memos('Intro')).toHaveLength(1);
+    expect(memo('Intro').body).toBe('Hello again');
   });
 
-  /**
-   * **The part of the field the user changed moves, and no other.** This is what the entity's single digest
-   * cannot say, and the reason for recording parts at all.
-   */
-  it('moves only the part of the field that changed', () => {
-    const record = applyRecord();
-    apply(compiled('pack-a', [{ name: 'Intro', body: 'Hello', mood: 'calm' }]), record);
-    const item = [...record.written.values()][0];
+  it('stays as the user changed it, until that is what the pack ships', () => {
+    const app = followed();
+    app.apply(compiled('pack-a', [{ name: 'Intro', body: 'Hello', mood: 'calm' }]));
+    edit('Intro', { mood: 'glad' });
 
-    edit('Intro', { mood: 'mine' });
+    expect(app.apply(compiled('pack-a', [{ name: 'Intro', body: 'Hello v2', mood: 'calm', version: 'v2' }]))).toEqual(skipped);
+    expect(memo('Intro')).toMatchObject({ body: 'Hello', mood: 'glad' });
 
-    expect(driftedFieldParts(item, memo('Intro').id)).toEqual(['mood']);
-  });
-
-  /** An item the apply left alone is not this run's to describe: its entry stays whatever the last run recorded */
-  it('records nothing for an item it skipped', () => {
-    const first = applyRecord();
-    apply(compiled('pack-a', [{ name: 'Intro', body: 'Hello' }]), first);
-
-    const second = after(first);
-    apply(compiled('pack-a', [{ name: 'Intro', body: 'Hello' }]), second);
-
-    expect([...second.written.keys()], 'an unchanged item was written again').toEqual([]);
-    expect([...second.defined], 'and the key is still one the content declares').toEqual([...first.defined]);
-  });
-
-  it('records nothing for an item it skipped as user-owned', () => {
-    const first = applyRecord();
-    apply(compiled('pack-a', [{ name: 'Intro', body: 'Hello' }]), first);
-    dropAttribute(memo('Intro').id, 'contentHash');
-
-    const second = after(first);
-    apply(compiled('pack-a', [{ name: 'Intro', body: 'Hello again', version: 'v2' }]), second);
-
-    expect([...second.written.keys()]).toEqual([]);
-  });
-
-  /**
-   * **The conflict is the thing this subsystem exists to make visible**, so the run names it and the parts
-   * that differ: `applyPacks` logs it, and Settings puts it to the user.
-   */
-  it('names an item with the user’s edit and a newer version, and the parts that differ', () => {
-    const first = applyRecord();
-    applyOffering(compiled('pack-a', [{ name: 'Intro', body: 'Hello', mood: 'calm' }]), first);
-    edit('Intro', { mood: 'mine' });
-
-    const second = after(first);
-    const counts = applyOffering(compiled('pack-a', [{ name: 'Intro', body: 'Hello again', mood: 'calm', version: 'v2' }]), second);
-
-    expect(counts).toEqual({ created: 0, updated: 0, skipped: 1 });
-    expect(Object.fromEntries(second.offers)).toEqual({
-      [[...first.defined][0]!]: { kind: 'update', parts: ['mood'], contentHash: 'Intro-v2' },
-    });
-    expect(memo('Intro').body, 'and nothing of the new version was written').toBe('Hello');
-  });
-
-  /**
-   * **Under `theirs` the edit is the user's own writing, and nothing asks them about it.** The write is
-   * identical either way — their version stays — so the only thing `onUserEdit` decides is whether a
-   * decision is recorded for anyone to draw.
-   */
-  it('records no decision for a `theirs` entry the user edited', () => {
-    const first = applyRecord();
-    apply(compiled('pack-a', [{ name: 'Intro', body: 'Hello', mood: 'calm' }]), first);
-    edit('Intro', { mood: 'mine' });
-
-    const second = after(first);
-    const counts = apply(compiled('pack-a', [{ name: 'Intro', body: 'Hello again', mood: 'calm', version: 'v2' }]), second);
-
-    expect(counts).toEqual({ created: 0, updated: 0, skipped: 1 });
-    expect([...second.offers], 'theirs forever, and silent about it').toEqual([]);
-    expect(memo('Intro').body).toBe('Hello');
-  });
-
-  /**
-   * **An offer the user declined does not come back for that version.** `dismissed` holds the hash they were
-   * shown, so a release that leaves this item alone is silent — and the next case is the other half, that a
-   * release which does change it asks again.
-   */
-  it('does not offer a version the user has already declined, and offers the next one', () => {
-    const first = applyRecord();
-    applyOffering(compiled('pack-a', [{ name: 'Intro', body: 'Hello', mood: 'calm' }]), first);
-    edit('Intro', { mood: 'mine' });
-    const key = [...first.defined][0]!;
-
-    const declined = after(first);
-    declined.before.get(key)!.dismissed = 'Intro-v2';
-    applyOffering(compiled('pack-a', [{ name: 'Intro', body: 'Hello again', mood: 'calm', version: 'v2' }]), declined);
-    expect([...declined.offers], 'the version they declined').toEqual([]);
-
-    const changedAgain = after(declined);
-    applyOffering(compiled('pack-a', [{ name: 'Intro', body: 'Hello once more', mood: 'calm', version: 'v3' }]), changedAgain);
-    expect([...changedAgain.offers.keys()], 'and the one after it').toEqual([key]);
-  });
-
-  /**
-   * **A forced write puts back an entity the user threw away**, because the request is for the pack's item
-   * and an item still in the trash is not one. Only `force` reaches a trashed entity at all: every other
-   * path reads one as the user's deletion.
-   */
-  it('restores an entity the user trashed when the user asks for it back', () => {
-    const first = applyRecord();
-    applyOffering(compiled('pack-a', [{ name: 'Intro', body: 'Hello' }]), first);
-    const id = memo('Intro').id;
-    untypedWrite(id).trash();
-
-    const counts = offering.apply({
-      compiledDir: compiled('pack-a', [{ name: 'Intro', body: 'Hello again', version: 'v2' }]),
-      mode: 'replace-on-collision',
-      force: true,
-      applied: applyRecord(),
-      log: () => {},
-    });
-
-    expect(counts).toEqual({ created: 0, updated: 1, skipped: 0 });
-    expect(ears().getRow(id)?.['trashedAt' as never], 'out of the trash').toBeFalsy();
-    expect(ears().getRow(id)?.['body' as never]).toBe('Hello again');
-  });
-
-  /**
-   * **`force` is the one write over a row that the user changed**: they take a version they were offered, ask for
-   * the shipped item back, or import the pack's items in place of theirs. No mode does that by itself.
-   */
-  it('writes the pack’s version over the user’s edit when the user asked for it', () => {
-    const first = applyRecord();
-    applyOffering(compiled('pack-a', [{ name: 'Intro', body: 'Hello', mood: 'calm' }]), first);
-    edit('Intro', { mood: 'mine' });
-
-    const forced = applyRecord();
-    const counts = offering.apply({
-      compiledDir: compiled('pack-a', [{ name: 'Intro', body: 'Hello again', mood: 'calm', version: 'v2' }]),
-      mode: 'replace-on-collision',
-      force: true,
-      applied: forced,
-      log: () => {},
-    });
-
-    expect(counts).toEqual({ created: 0, updated: 1, skipped: 0 });
-    expect(memo('Intro')).toMatchObject({ body: 'Hello again', mood: 'calm' });
-    expect([...forced.offers], 'and nothing is left to decide').toEqual([]);
-  });
-
-  /**
-   * **One edited field doesn't freeze the item's other parts for good**, which is the whole of what the
-   * record buys: the user's edit is kept, and the apply after the pack ships a version they have not touched
-   * takes it.
-   */
-  it('takes a later version once the part the user changed is what the content now says', () => {
-    const first = applyRecord();
-    apply(compiled('pack-a', [{ name: 'Intro', body: 'Hello', mood: 'calm' }]), first);
-    edit('Intro', { mood: 'mine' });
-
-    const second = after(first);
-    apply(compiled('pack-a', [{ name: 'Intro', body: 'Hello v2', mood: 'calm', version: 'v2' }]), second);
-    // The user's value is now what the content ships, so nothing of ours is overwritten by taking it
     edit('Intro', { mood: 'calm' });
-
-    const third = after(second);
-    expect(apply(compiled('pack-a', [{ name: 'Intro', body: 'Hello v3', mood: 'calm', version: 'v3' }]), third)).toEqual({
-      created: 0,
-      updated: 1,
-      skipped: 0,
-    });
-    expect(memo('Intro').body).toBe('Hello v3');
-  });
-});
-
-describe('a content key as something to show someone', () => {
-  /**
-   * **The subject is a key `childContentKey` built**, not a string written here: the two are one declaration,
-   * and a change to the format that this reader did not follow shows up as a key rendered raw.
-   */
-  it('names the entry, the entity type and the identity of every level', () => {
-    const root = `${contentKeyPrefix('some-pack')}memos`;
-    const folder = childContentKey(root, { entity: 'Folder', name: 'To do: home' }, ['name', 'parent']);
-
-    expect(describeContentKey(folder)).toBe('memos / Folder "To do: home"');
-    expect(describeContentKey(childContentKey(folder, { entity: 'Memo', name: 'Shopping list' }, ['name', 'parent']))).toBe(
-      'memos / Folder "To do: home" / Memo "Shopping list"',
-    );
+    expect(app.apply(compiled('pack-a', [{ name: 'Intro', body: 'Hello v3', mood: 'calm', version: 'v3' }]))).toEqual(updated);
+    expect(memo('Intro')).toMatchObject({ body: 'Hello v3', mood: 'calm' });
   });
 
-  /** Its callers are diagnostics, so a segment it cannot take apart is shown rather than thrown over */
-  it('shows a segment it cannot take apart, and never throws', () => {
-    expect(describeContentKey('pack:notes/not-encoded')).toBe('notes / not-encoded');
-    expect(describeContentKey('')).toBe('');
-  });
-});
+  it('is found under the name that the user gave it, and no other is made', () => {
+    const app = followed();
+    app.apply(compiled('pack-a', [{ name: 'Intro', body: 'Hello' }]));
+    edit('Intro', { name: 'My intro' });
 
-describe('an entity the user deleted outright', () => {
-  /**
-   * **The entity is gone, so the record of what we wrote is all there is to go on.** A trashed entity still
-   * carries its key and the writer finds it (`find` reads deleted entities); a destroyed one leaves nothing,
-   * and without the record the writer cannot tell it from an item it has never written.
-   */
-  it('is not created again when the last apply wrote it', () => {
-    const first = applyRecord();
-    apply(compiled('pack-a', [{ name: 'Intro', body: 'Hello' }]), first);
-    ears().write(memo('Intro').id).destroy();
-    expect(memos('Intro'), 'a destroyed entity leaves nothing behind, which is the premise').toEqual([]);
-
-    const counts = apply(compiled('pack-a', [{ name: 'Intro', body: 'Hello again', version: 'v2' }]), after(first));
-
-    expect(counts).toEqual({ created: 0, updated: 0, skipped: 1 });
+    expect(app.apply(compiled('pack-a', [{ name: 'Intro', body: 'Hello again', version: 'v2' }]))).toEqual(skipped);
     expect(memos('Intro')).toEqual([]);
   });
 
-  /** And the key stays declared whatever the outcome was, or the removal pass would read it as dropped */
-  it('stays in the keys this run declares', () => {
-    const first = applyRecord();
-    apply(compiled('pack-a', [{ name: 'Intro', body: 'Hello' }]), first);
-    ears().write(memo('Intro').id).destroy();
+  it('keeps a field that the pack never set, which is no change of the item', () => {
+    const app = followed();
+    app.apply(compiled('pack-a', [{ name: 'Intro', body: 'Hello' }]));
+    edit('Intro', { pinned: true });
 
-    const second = after(first);
-    apply(compiled('pack-a', [{ name: 'Intro', body: 'Hello again', version: 'v2' }]), second);
-
-    expect([...second.defined]).toEqual([...first.defined]);
-    expect([...second.removed], 'and it is not removed: the content still declares it').toEqual([]);
+    expect(app.apply(compiled('pack-a', [{ name: 'Intro', body: 'Hello again', version: 'v2' }]))).toEqual(updated);
+    expect(memo('Intro')).toMatchObject({ body: 'Hello again', pinned: true });
   });
 
-  /**
-   * **An import carrying no record creates it**, and so does the empty one that asking for a pack's data back starts
-   * with (`importContent`). It is what makes the first case about the record rather than about the writer having stopped
-   * creating entities.
-   */
-  it('is created again by an import that carries no record', () => {
-    apply(compiled('pack-a', [{ name: 'Intro', body: 'Hello' }]));
-    ears().write(memo('Intro').id).destroy();
+  it('loses a field that the pack no longer sets', () => {
+    const app = followed();
+    app.apply(compiled('pack-a', [{ name: 'Intro', body: 'Hello', pinned: true }]));
 
-    expect(apply(compiled('pack-a', [{ name: 'Intro', body: 'Hello again', version: 'v2' }]))).toEqual({
-      created: 1,
-      updated: 0,
-      skipped: 0,
-    });
-    expect(memo('Intro').body).toBe('Hello again');
+    expect(app.apply(compiled('pack-a', [{ name: 'Intro', body: 'Hello', version: 'v2' }]))).toEqual(updated);
+    expect(memo('Intro').pinned).toBeUndefined();
+
+    // From then on it is one that the pack never set
+    edit('Intro', { pinned: true });
+    expect(app.apply(compiled('pack-a', [{ name: 'Intro', body: 'Hello', version: 'v3' }]))).toEqual(updated);
+    expect(memo('Intro').pinned).toBe(true);
   });
 
-  /**
-   * **`wipe-and-replace` is exempt**, and by name rather than by luck: it removes the entities itself and
-   * then creates every item, so every key would be one "the user deleted" if the rule applied to it.
-   */
-  it('is created again by wipe-and-replace, which removed the entities itself', () => {
-    const first = applyRecord();
-    apply(compiled('pack-a', [{ name: 'Intro', body: 'Hello' }]), first);
+  it('has the id that the pack gives it and the time it was made at, in every version', () => {
+    const written = { id: 'Memo-intro', createdAt: 1, updatedAt: 1, name: 'Intro' };
+    const app = followed();
+    expect(app.apply(compiled('pack-a', [{ ...written, body: 'Hello' }]))).toEqual(created);
+    expect(memo('Intro')).toMatchObject({ ...written, body: 'Hello' });
 
-    const counts = apply(compiled('pack-a', [{ name: 'Intro', body: 'Hello again', version: 'v2' }]), after(first), 'wipe-and-replace');
+    // When the row was last changed is for the engine to say, and no change of the item
+    edit('Intro', { pinned: true });
+    expect(app.apply(compiled('pack-a', [{ ...written, body: 'Hello again', version: 'v2' }]))).toEqual(updated);
+    expect(memo('Intro')).toMatchObject({ id: 'Memo-intro', createdAt: 1, body: 'Hello again' });
+  });
 
-    expect(counts).toMatchObject({ created: 1 });
-    expect(memo('Intro').body).toBe('Hello again');
+  it('is written once more where nothing is recorded of it, and is the user’s to change from then on', () => {
+    followed().apply(compiled('pack-a', [{ name: 'Intro', body: 'Hello' }]));
+    edit('Intro', { pinned: true });
+
+    const app = followed();
+    expect(app.apply(compiled('pack-a', [{ name: 'Intro', body: 'Hello again', version: 'v2' }]))).toEqual(updated);
+    expect(memo('Intro')).toMatchObject({ body: 'Hello again', pinned: true });
+
+    edit('Intro', { body: 'mine' });
+    expect(app.apply(compiled('pack-a', [{ name: 'Intro', body: 'Hello a third time', version: 'v3' }]))).toEqual(skipped);
+    expect(memo('Intro').body).toBe('mine');
   });
 });
 
-// It is the user's for good, unless they ask for the pack's version
-describe('a row with no stored contentHash', () => {
-  it('is left alone, and stays so however its record changes', () => {
-    apply(compiled('pack-a', [{ name: 'Intro', body: 'Hello' }]));
-    dropAttribute(memo('Intro').id, 'contentHash');
-
-    expect(apply(compiled('pack-a', [{ name: 'Intro', body: 'Hello again', version: 'v2' }]))).toEqual({
-      created: 0,
-      updated: 0,
-      skipped: 1,
-    });
-    expect(memo('Intro').body).toBe('Hello');
+describe('what is recorded of an item', () => {
+  it('is what was written of it, with a hash for each field', () => {
+    const app = followed();
+    app.apply(compiled('pack-a', [{ name: 'Intro', body: 'Hello' }]));
+    const hash = expect.stringMatching(/^[0-9a-f]{16}$/);
+    expect([...app.run.written.values()]).toEqual([{ entityType: 'Memo', contentHash: 'Intro-v1', parts: { name: hash, body: hash } }]);
   });
 
-  it('is not given one by later content, which would take it back from the user', () => {
-    apply(compiled('pack-a', [{ name: 'Intro', body: 'Hello' }]));
+  it('stays while the item is left alone, whoever’s it is', () => {
+    const app = followed();
+    app.apply(compiled('pack-a', [{ name: 'Intro', body: 'Hello' }]));
+    app.apply(compiled('pack-a', [{ name: 'Intro', body: 'Hello' }]));
+    expect([...app.run.written.keys()]).toEqual([]);
+
+    edit('Intro', { body: 'mine' });
+    app.apply(compiled('pack-a', [{ name: 'Intro', body: 'Hello again', version: 'v2' }]));
+    expect([...app.run.written.keys()]).toEqual([]);
+    expect(app.run.before.size).toBe(1);
+  });
+});
+
+describe('an item that the user deleted', () => {
+  it('is not made again, whether it is gone for good or in the trash', () => {
+    const app = followed();
+    app.apply(
+      compiled('pack-a', [
+        { name: 'Intro', body: 'Hello' },
+        { name: 'Extra', body: 'Bye' },
+      ]),
+    );
+    const extra = memo('Extra').id;
+    untypedWrite(memo('Intro').id).destroy();
+    untypedWrite(extra).trash();
+
+    const next = compiled('pack-a', [
+      { name: 'Intro', body: 'Hello again', version: 'v2' },
+      { name: 'Extra', body: 'Bye again', version: 'v2' },
+    ]);
+    expect(app.apply(next)).toEqual({ ...skipped, skipped: 2 });
+    expect([...memos('Intro'), ...memos('Extra')]).toEqual([]);
+    // The pack still has it, so what is recorded of it stays as well
+    expect([...app.run.removed]).toEqual([]);
+    expect(isStored(extra)).toBe(true);
+  });
+
+  it('comes back where the user imports it', () => {
+    const app = followed();
+    app.apply(compiled('pack-a', [{ name: 'Intro', body: 'Hello' }]));
+    untypedWrite(memo('Intro').id).destroy();
+
+    expect(importing(compiled('pack-a', [{ name: 'Intro', body: 'Hello' }]), 'keep-existing')).toEqual(created);
+    expect(memo('Intro').body).toBe('Hello');
+  });
+});
+
+describe('a row that no pack wrote', () => {
+  it('is the user’s, and an item of its name is neither written to it nor made beside it', () => {
+    ears().create('Memo' as EARS.Entity, { name: 'Intro', body: 'theirs' });
+
+    const app = followed();
+    expect(app.apply(compiled('pack-a', [{ name: 'Intro', body: 'Hello' }]))).toEqual(skipped);
+    expect([...app.run.written.keys()]).toEqual([]);
+    expect(memos('Intro').map((row) => row.body)).toEqual(['theirs']);
+  });
+
+  it('is found although another pack has a row of that name before it', () => {
+    followed().apply(compiled('pack-b', [{ id: 'Memo-a', name: 'Intro', body: 'Hello from b' }]));
+    ears().create('Memo' as EARS.Entity, { id: 'Memo-b', name: 'Intro', body: 'theirs' });
+    expect(memos('Intro').map(({ id }) => id)).toEqual(['Memo-a', 'Memo-b']);
+
+    expect(followed().apply(compiled('pack-a', [{ name: 'Intro', body: 'Hello' }]))).toEqual(skipped);
+    expect(memos('Intro')).toHaveLength(2);
+  });
+
+  it('is that of an item only where every field agrees that says which row it is', () => {
+    ears().create('Memo' as EARS.Entity, { name: 'Intro', mood: 'glad', body: 'theirs' });
+    const byMoodToo = createFormatApplier({ key: 'memos', entities: ['Memo'], identity: ['name', 'mood'] });
+
+    const items = ['calm', 'glad'].map((mood) => ({ name: 'Intro', mood, body: 'Hello' }));
+    expect(followed(byMoodToo).apply(compiled('pack-a', items))).toEqual({ created: 1, updated: 0, skipped: 1 });
+    expect(memos('Intro').map(({ mood, body }) => `${mood}: ${body}`)).toEqual(expect.arrayContaining(['calm: Hello', 'glad: theirs']));
+    expect(memos('Intro')).toHaveLength(2);
+  });
+
+  it('is so in any folder, where the pack doesn’t tell its items apart by theirs', () => {
+    const folder = ears()
+      .create('Folder' as EARS.Entity, { name: 'mine' })
+      .id();
+    const own = ears()
+      .create('Memo' as EARS.Entity, { name: 'Intro', body: 'theirs' })
+      .id();
+    untypedWrite(folder).link('contains', own);
+
+    expect(followed().apply(compiled('pack-a', [{ name: 'Intro', body: 'Hello' }]))).toEqual(skipped);
+    expect(memos('Intro').map((row) => row.body)).toEqual(['theirs']);
+  });
+
+  it('is also one whose hash was taken away, for good', () => {
+    const app = followed();
+    app.apply(compiled('pack-a', [{ name: 'Intro', body: 'Hello' }]));
     dropAttribute(memo('Intro').id, 'contentHash');
 
-    apply(compiled('pack-a', [{ name: 'Intro', body: 'Hello again', version: 'v2' }]));
+    expect(app.apply(compiled('pack-a', [{ name: 'Intro', body: 'Hello again', version: 'v2' }]))).toEqual(skipped);
+    expect(memo('Intro').body).toBe('Hello');
     expect(memo('Intro').contentHash).toBeUndefined();
   });
 });
 
-describe('an entity we wrote with no recorded parts', () => {
-  /**
-   * **It is written anew**, although the user may have changed it: nothing says whether they did. An import finds
-   * it so, since it reads no record. What it writes is recorded, so the next apply can tell their edits.
-   */
-  it('is written once, and its edits are honoured from then on', () => {
-    apply(compiled('pack-a', [{ name: 'Intro', body: 'Hello' }]));
-    const imported = applyRecord();
+describe('an import', () => {
+  /** The memos of a first version, one of them changed by the user, one in the trash and one of their own */
+  function lived() {
+    followed().apply(
+      compiled('pack-a', [
+        { name: 'Intro', body: 'Hello', mood: 'calm' },
+        { name: 'Extra', body: 'Bye' },
+      ]),
+    );
+    edit('Intro', { mood: 'mine' });
+    untypedWrite(memo('Extra').id).trash();
+    ears().create('Memo' as EARS.Entity, { name: 'Own', body: 'theirs' });
+  }
+  const whole = (version: string) =>
+    compiled('pack-a', [
+      { name: 'Intro', body: 'Hello', mood: 'calm', version },
+      { name: 'Extra', body: 'Bye', version },
+      { name: 'Own', body: 'Hello', version },
+      { name: 'New', body: 'Hello', version },
+    ]);
 
-    expect(apply(compiled('pack-a', [{ name: 'Intro', body: 'Hello again', version: 'v2' }]), imported)).toEqual({
-      created: 0,
-      updated: 1,
-      skipped: 0,
-    });
-    expect(memo('Intro').body).toBe('Hello again');
-
-    // The write recorded its parts, so the next apply can see an edit and leaves it alone
-    edit('Intro', { body: 'mine' });
-    const next = after(imported);
-    expect(apply(compiled('pack-a', [{ name: 'Intro', body: 'Hello a third time', version: 'v3' }]), next)).toEqual({
-      created: 0,
-      updated: 0,
-      skipped: 1,
-    });
-    expect(memo('Intro').body).toBe('mine');
+  it('that keeps what is there makes only what is missing', () => {
+    lived();
+    expect(importing(whole('v2'), 'keep-existing')).toEqual({ created: 1, updated: 0, skipped: 3 });
+    expect(memo('Intro').mood).toBe('mine');
+    expect(memos('Extra')).toEqual([]);
+    expect(memo('Own').body).toBe('theirs');
+    expect(memo('New').body).toBe('Hello');
   });
 
-  it('keeps the fields no apply set: there is no previous field list, so nothing is cleared', () => {
-    apply(compiled('pack-a', [{ name: 'Intro', body: 'Hello' }]));
-    edit('Intro', { pinned: true });
-
-    apply(compiled('pack-a', [{ name: 'Intro', body: 'Hello again', version: 'v2' }]), applyRecord());
-
-    expect(memo('Intro')).toMatchObject({ body: 'Hello again', pinned: true });
+  it.each(['v1', 'v2'])('that replaces what is there writes over what the user changed, threw away or made (%s)', (version) => {
+    lived();
+    expect(importing(whole(version), 'replace-on-collision')).toEqual({ created: 1, updated: 3, skipped: 0 });
+    expect(memo('Intro').mood).toBe('calm');
+    expect(memos('Extra')).toHaveLength(1);
+    expect(memos('Own').map((row) => row.body)).toEqual(['Hello']);
   });
 
-  it('is not written when it carries no hash of ours, since it is the user’s then', () => {
-    ears().create('Memo' as EARS.Entity, { name: 'Intro', body: 'theirs' });
-
-    expect(apply(compiled('pack-a', [{ name: 'Intro', body: 'Hello' }]), applyRecord())).toEqual({ created: 0, updated: 0, skipped: 1 });
-    expect(memo('Intro').body).toBe('theirs');
+  it('deletes nothing that the pack no longer has', () => {
+    lived();
+    importing(compiled('pack-a', [{ name: 'New', body: 'Hello' }]), 'replace-on-collision');
+    expect(memo('Intro').body).toBe('Hello');
   });
 });
 
-describe('content the pack has dropped', () => {
-  /** Ours while it is still ours: the item left the content, so the entity goes with it */
-  it('is removed, and its entry with it', () => {
-    const first = applyRecord();
-    apply(
-      compiled('pack-a', [
-        { name: 'Intro', body: 'Hello' },
-        { name: 'Extra', body: 'Bye' },
-      ]),
-      first,
-    );
-    const extraKey = [...first.written.keys()].find((key) => key.includes('Extra'))!;
+describe('an item that the pack no longer ships', () => {
+  const both = () =>
+    compiled('pack-a', [
+      { name: 'Intro', body: 'Hello' },
+      { name: 'Extra', body: 'Bye' },
+    ]);
+  const introOnly = () => compiled('pack-a', [{ name: 'Intro', body: 'Hello' }]);
 
-    const second = after(first);
-    apply(compiled('pack-a', [{ name: 'Intro', body: 'Hello' }]), second);
-
+  it('is deleted, and so is what is recorded of it', () => {
+    const app = followed();
+    app.apply(both());
+    app.apply(introOnly());
     expect(memos('Extra')).toEqual([]);
-    expect([...second.removed]).toEqual([extraKey]);
-    expect(after(second).before.has(extraKey), 'the entry is dropped, so nothing recomputes the removal').toBe(false);
+    expect([...app.run.removed]).toEqual([expect.stringContaining('Extra')]);
+
+    app.apply(introOnly());
+    expect(app.run.before.size).toBe(1);
   });
 
-  /** Theirs once they have touched it: kept, and named so that they can decide */
-  it('is kept and flagged when the user has edited it', () => {
-    const first = applyRecord();
-    apply(
-      compiled('pack-a', [
-        { name: 'Intro', body: 'Hello' },
-        { name: 'Extra', body: 'Bye' },
-      ]),
-      first,
-    );
-    const extraKey = [...first.written.keys()].find((key) => key.includes('Extra'))!;
+  it('is kept where the user has changed it', () => {
+    const app = followed();
+    app.apply(both());
     edit('Extra', { body: 'mine' });
 
-    const second = after(first);
-    applyOffering(compiled('pack-a', [{ name: 'Intro', body: 'Hello' }]), second);
-
+    app.apply(introOnly());
     expect(memo('Extra').body).toBe('mine');
-    expect(Object.fromEntries(second.offers)).toEqual({ [extraKey]: { kind: 'removed', parts: ['body'] } });
-    expect([...second.removed]).toEqual([]);
+    expect([...app.run.removed]).toEqual([]);
   });
 
-  /** An entity the user has already trashed stays trashed: destroying it would take their undo with it */
-  it('leaves an entity the user had already trashed in the trash', () => {
-    const first = applyRecord();
-    apply(
-      compiled('pack-a', [
-        { name: 'Intro', body: 'Hello' },
-        { name: 'Extra', body: 'Bye' },
-      ]),
-      first,
-    );
-    const extraKey = [...first.written.keys()].find((key) => key.includes('Extra'))!;
-    const extraId = memo('Extra').id;
-    untypedWrite(extraId).trash();
+  it('stays in the trash where the user threw it there', () => {
+    const app = followed();
+    app.apply(both());
+    const { id } = memo('Extra');
+    untypedWrite(id).trash();
 
-    const second = after(first);
-    apply(compiled('pack-a', [{ name: 'Intro', body: 'Hello' }]), second);
-
-    expect(ears().query.withTrashed.ids(extraId).exists(), 'the trashed entity was destroyed').toBeTruthy();
-    expect([...second.removed], 'and the entry goes, so nothing recomputes the removal').toEqual([extraKey]);
+    app.apply(introOnly());
+    expect(isStored(id)).toBe(true);
+    expect([...app.run.removed]).toEqual([expect.stringContaining('Extra')]);
   });
 
-  /**
-   * **What a run was asked to write is a different question from what the pack declares.** An item left out
-   * of a selection is one this run is not writing, not one the pack has dropped — so the keys come off the
-   * compiled file rather than off the filtered set, and a per-key import cannot delete the rest of a pack's
-   * content.
-   */
-  it('is not removed because a selection left it out', () => {
-    const first = applyRecord();
-    apply(
-      compiled('pack-a', [
-        { name: 'Intro', body: 'Hello' },
-        { name: 'Extra', body: 'Bye' },
-      ]),
-      first,
-    );
+  it('is none that was only not chosen, and none of an entry whose file is missing', () => {
+    const app = followed();
+    app.apply(both());
 
-    const second = after(first);
-    applier.apply({
-      compiledDir: compiled('pack-a', [
-        { name: 'Intro', body: 'Hello' },
-        { name: 'Extra', body: 'Bye' },
-      ]),
-      include: new Set(['Intro']),
-      applied: second,
-      log: () => {},
-    });
-
-    expect(memo('Extra').body, 'the unselected item was removed').toBe('Bye');
-    expect([...second.removed]).toEqual([]);
-  });
-
-  /** And an import carries no record, so asking for a pack's data back never removes anything */
-  it('is not removed by an import, which reads no record', () => {
-    apply(
-      compiled('pack-a', [
-        { name: 'Intro', body: 'Hello' },
-        { name: 'Extra', body: 'Bye' },
-      ]),
-    );
-
-    apply(compiled('pack-a', [{ name: 'Intro', body: 'Hello' }]));
-
+    app.apply(both(), { include: new Set(['Intro']) });
+    app.apply(contentFolder('pack-a'));
+    expect(memo('Intro').body).toBe('Hello');
     expect(memo('Extra').body).toBe('Bye');
   });
 
-  /** A file that did not load said nothing, so there is no list to diff against */
-  it('is not removed when the entry has no compiled file to read', () => {
+  it('is none that another entry of the pack ships', () => {
+    const compiledDir = ofTwoEntries([{ name: 'Intro', body: 'Hello' }]);
     const first = applyRecord();
-    apply(compiled('pack-a', [{ name: 'Intro', body: 'Hello' }]), first);
-
-    const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'applier-none-'));
-    dirs.push(empty);
-    fs.writeFileSync(path.join(empty, 'content.json'), JSON.stringify({ version: 1, packId: 'pack-a', entries: [] }));
-    const second = after(first);
-    apply(empty, second);
-
-    expect(memo('Intro').body).toBe('Hello');
+    importCompiledContent({ compiledDir, applied: first });
+    const second = applyRecord(first.written);
+    importCompiledContent({ compiledDir, applied: second });
     expect([...second.removed]).toEqual([]);
+    expect(['Intro', 'Quick'].map((name) => memos(name).length)).toEqual([1, 1]);
   });
 });
 
-describe("two packs' records with the same entry key and identity", () => {
-  it('write an entity each, and each pack updates only its own', () => {
-    expect(apply(compiled('pack-a', [{ name: 'Welcome', body: 'From A' }]))).toMatchObject({ created: 1 });
-    expect(apply(compiled('pack-b', [{ name: 'Welcome', body: 'From B' }]))).toMatchObject({ created: 1 });
-    expect(
-      memos('Welcome')
-        .map((row) => row.body)
-        .sort(),
-    ).toEqual(['From A', 'From B']);
+describe('two packs that ship an item of one name', () => {
+  it('have a row each, and each changes its own', () => {
+    const [a, b] = [followed(), followed()];
+    expect(a.apply(compiled('pack-a', [{ name: 'Welcome', body: 'From A' }]))).toEqual(created);
+    expect(b.apply(compiled('pack-b', [{ name: 'Welcome', body: 'From B' }]))).toEqual(created);
 
-    expect(apply(compiled('pack-b', [{ name: 'Welcome', body: 'From B, revised', version: 'v2' }]))).toEqual({
-      created: 0,
-      updated: 1,
-      skipped: 0,
-    });
-    expect(apply(compiled('pack-a', [{ name: 'Welcome', body: 'From A' }]))).toEqual({ created: 0, updated: 0, skipped: 1 });
+    expect(b.apply(compiled('pack-b', [{ name: 'Welcome', body: 'From B, revised', version: 'v2' }]))).toEqual(updated);
+    expect(a.apply(compiled('pack-a', [{ name: 'Welcome', body: 'From A' }]))).toEqual(skipped);
     expect(
       memos('Welcome')
         .map((row) => row.body)
@@ -576,10 +404,10 @@ describe("two packs' records with the same entry key and identity", () => {
     ).toEqual(['From A', 'From B, revised']);
   });
 
-  it('refuses compiled content that names no pack', () => {
+  it('need to be named: a content folder that doesn’t say whose it is is refused', () => {
     const dir = compiled('pack-a', [{ name: 'Welcome', body: 'From A' }]);
     fs.writeFileSync(path.join(dir, 'content.json'), JSON.stringify({ version: 1, entries: [] }));
-    expect(() => apply(dir)).toThrow('packId');
+    expect(() => followed().apply(dir)).toThrow('packId');
   });
 });
 
@@ -593,296 +421,241 @@ describe('a folder of items', () => {
       .map((row) => row.name as string)
       .sort();
 
-  /** A pack's entry: one folder holding a memo per name, with the pack's own label on the folder */
-  function tree(packId: string, memoNames: string[], entryKey = 'memos'): string {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'applier-tree-'));
-    dirs.push(dir);
-    fs.writeFileSync(path.join(dir, 'content.json'), JSON.stringify({ version: 1, packId, entries: [] }));
-    const records: ContentItem[] = [
+  /** A pack's one folder, with a memo for each name */
+  const tree = (packId: string, memoNames: string[], folder: Partial<ContentItem> = {}): string =>
+    contentFolder(packId, [
       {
         entity: 'Folder',
         name: 'internal',
         label: packId,
         contentHash: `internal-${packId}`,
         children: memoNames.map((name) => ({ entity: 'Memo', name, body: `from ${packId}`, contentHash: `${name}-v1` })),
+        ...folder,
       },
-    ];
-    fs.writeFileSync(path.join(dir, `${entryKey}.content.json`), JSON.stringify({ records }));
-    return dir;
-  }
+    ]);
+  /** The same two memos, with another label on their folder */
+  const labeled = (label: unknown) => tree('pack-a', ['welcome.md', 'guide.md'], { label, contentHash: 'internal-pack-a-v2' });
 
-  /**
-   * **A key the walk did not reach is still a key the content declares.** The walk stops at an item it is
-   * leaving alone — the mode says to keep what is there, or the user deleted it — and a subtree read as
-   * content the pack had dropped would be removed: exactly the subtree the walk was being careful of.
-   *
-   * `declare` walking the compiled file is what makes that impossible rather than guarded, so this and the
-   * two below fire on an edit to *it*: have it skip `record.children`, or take the filtered `records`
-   * instead of `file.records`, and all three fail.
-   */
-  it('is not removed because the walk stopped at the item above it', () => {
-    const first = applyRecord();
-    apply(tree('pack-a', ['welcome.md', 'guide.md']), first);
+  it('is brought to the next version in place, with what is in it', () => {
+    const app = followed();
+    app.apply(tree('pack-a', ['welcome.md', 'guide.md']));
 
-    const second = after(first);
-    applier.apply({ compiledDir: tree('pack-a', ['welcome.md', 'guide.md']), mode: 'keep-existing', applied: second, log: () => {} });
-
-    expect([...second.removed], 'a child under an item the mode skipped').toEqual([]);
-    expect(second.defined, 'every key the content declares, whatever the walk did about it').toEqual(first.defined);
-  });
-
-  /**
-   * **Removal follows the parent chain, so keeping an edited child keeps the entities above it.** Both the
-   * folder and its memos leave the content, and the memo the user rewrote is theirs now — deleting the
-   * folder it is in would take it with it.
-   */
-  it('is not removed while it holds an item the user edited', () => {
-    const first = applyRecord();
-    apply(tree('pack-a', ['welcome.md', 'guide.md']), first);
-    const folderId = folders()[0].id;
-    edit('guide.md', { body: 'mine' });
-
-    const emptied = fs.mkdtempSync(path.join(os.tmpdir(), 'applier-chain-'));
-    dirs.push(emptied);
-    fs.writeFileSync(path.join(emptied, 'content.json'), JSON.stringify({ version: 1, packId: 'pack-a', entries: [] }));
-    fs.writeFileSync(path.join(emptied, 'memos.content.json'), JSON.stringify({ records: [] }));
-    const second = after(first);
-    // The offering entry, so the one item that is kept is also named as a decision the user has to take
-    applyOffering(emptied, second);
-
-    expect(memo('guide.md').body, 'the item the user rewrote').toBe('mine');
-    expect(ears().query.withTrashed.ids(folderId).exists(), 'the folder it is in went with the content').toBeTruthy();
-    expect(contents(folders()[0]), "the sibling nobody touched is gone, and the edited one isn't").toEqual(['guide.md']);
-    expect(
-      [...second.offers.keys()].map((key) => key.includes('guide')),
-      'the edited item is offered',
-    ).toEqual([true]);
-  });
-
-  /** And the same for a subtree under an item the user threw away, which the walk also stops at */
-  it('is not removed because the user trashed the item above it', () => {
-    const first = applyRecord();
-    apply(tree('pack-a', ['welcome.md', 'guide.md']), first);
-    untypedWrite(folders()[0].id).trash();
-
-    const second = after(first);
-    apply(tree('pack-a', ['welcome.md', 'guide.md']), second);
-
-    expect([...second.removed], 'a child under an item the user trashed').toEqual([]);
-    expect(second.defined).toEqual(first.defined);
-  });
-
-  /** The same tree, with another label on its folder in a second version */
-  function labeled(label: unknown): string {
-    const dir = tree('pack-a', ['welcome.md', 'guide.md']);
-    const file = path.join(dir, 'memos.content.json');
-    const data = JSON.parse(fs.readFileSync(file, 'utf-8')) as { records: ContentItem[] };
-    Object.assign(data.records[0]!, { label, contentHash: 'internal-pack-a-v2' });
-    fs.writeFileSync(file, JSON.stringify(data));
-    return dir;
-  }
-
-  /**
-   * And the same where the database refused the item above it, the branch with the worst failure mode of the
-   * three: one wrong value would otherwise take that item's whole subtree with it.
-   */
-  it('is not removed because the item above it was refused', () => {
-    const first = applyRecord();
-    apply(tree('pack-a', ['welcome.md', 'guide.md']), first);
-
-    const second = after(first);
-    expect(apply(labeled(5), second)).toMatchObject({ errors: [expect.stringContaining('Folder "internal":')] });
-
-    expect([...second.removed], "the folder's whole subtree went with the error").toEqual([]);
-    expect(second.defined).toEqual(first.defined);
-  });
-
-  /** One beside its folder would be taken for the item from then on, and never be put where it belongs */
-  it('gets no new item that it can’t hold', () => {
-    const unlinked = createFormatApplier({ key: 'memos', entities: ['Memo', 'Folder'], identity: ['name'], relKind: 'unheard_of' });
-
-    expect(unlinked.apply({ compiledDir: tree('pack-a', ['welcome.md']), log: () => {} })).toMatchObject({ created: 1, skipped: 1 });
+    expect(app.apply(labeled('renamed'))).toMatchObject({ updated: 1 });
     expect(folders()).toHaveLength(1);
-    expect(memos('welcome.md')).toEqual([]);
+    expect(folders()[0].label).toBe('renamed');
+    expect(contents(folders()[0])).toEqual(['guide.md', 'welcome.md']);
   });
 
-  it("is each pack's own, so no pack writes into another's rows", () => {
-    apply(tree('pack-a', ['welcome.md']));
-    apply(tree('pack-b', ['theirs.md']));
+  it('is each pack’s own, so that none writes into another’s', () => {
+    followed().apply(tree('pack-a', ['welcome.md']));
+    followed().apply(tree('pack-b', ['theirs.md']));
 
     expect(folders().map((folder) => folder.label)).toEqual(['pack-a', 'pack-b']);
     expect(folders().map(contents)).toEqual([['welcome.md'], ['theirs.md']]);
   });
 
-  it('is updated in place, with what is in it', () => {
-    apply(tree('pack-a', ['welcome.md', 'guide.md']));
+  // The pack still ships what is in it, whatever stopped the apply above
+  it.each([
+    ['the import was to keep it', () => undefined, () => tree('pack-a', ['welcome.md', 'guide.md']), { mode: 'keep-existing' }],
+    ['the user threw it away', () => untypedWrite(folders()[0].id).trash(), () => tree('pack-a', ['welcome.md', 'guide.md']), {}],
+    ['the database refused its new version', () => undefined, () => labeled(5), {}],
+  ] satisfies Array<[string, () => unknown, () => string, Partial<ApplyContext>]>)(
+    'loses nothing of what is in it where %s',
+    (_why, before, next, options) => {
+      const app = followed();
+      app.apply(tree('pack-a', ['welcome.md', 'guide.md']));
+      before();
+      app.apply(next(), options);
 
-    expect(apply(labeled('renamed'))).toMatchObject({ updated: 1 });
+      expect([...app.run.removed]).toEqual([]);
+      expect(memo('welcome.md').body).toBe('from pack-a');
+      expect(memo('guide.md').body).toBe('from pack-a');
+    },
+  );
+
+  // In the trash or gone there is no folder to put it in, and it would stand beside the others
+  it.each([
+    ['the user deleted it', () => untypedWrite(folders()[0].id).destroy(), {}],
+    ['the user threw it away', () => untypedWrite(folders()[0].id).trash(), {}],
+    ['an import keeps what is there', () => undefined, { mode: 'keep-existing' }],
+  ] satisfies Array<[string, () => unknown, Partial<ApplyContext>]>)('gets nothing new where %s', (_why, before, options) => {
+    const app = followed();
+    app.apply(tree('pack-a', ['welcome.md']));
+    before();
+    app.apply(tree('pack-a', ['welcome.md', 'guide.md']), options);
+    expect(memos('guide.md')).toEqual([]);
+  });
+
+  it('gets what is new in it, although its own hash is the same', () => {
+    const app = followed();
+    app.apply(tree('pack-a', ['welcome.md']));
+    app.apply(tree('pack-a', ['welcome.md', 'guide.md']));
+    expect(contents(folders()[0])).toEqual(['guide.md', 'welcome.md']);
+  });
+
+  it('that the user renamed keeps its name, and gets what is new', () => {
+    const app = followed();
+    app.apply(tree('pack-a', ['welcome.md']));
+    ears().write(folders()[0].id).setMany({ name: 'My notes' });
+
+    app.apply(tree('pack-a', ['welcome.md', 'guide.md'], { contentHash: 'internal-pack-a-v2' }));
+    expect(folders()).toEqual([]);
+    expect(contents(typed.query('Folder').where('name', 'My notes').pickAll()[0])).toEqual(['guide.md', 'welcome.md']);
+  });
+
+  describe('that an item is known by, beside its name', () => {
+    const writes = createFormatApplier({ key: 'memos', entities: ['Memo', 'Folder'], identity: ['name', 'parent'] });
+    const theirs = () =>
+      ears()
+        .create('Memo' as EARS.Entity, { name: 'welcome.md', body: 'theirs' })
+        .id();
+
+    it('has a memo of the pack’s although the user has one of its name elsewhere', () => {
+      theirs();
+      followed(writes).apply(tree('pack-a', ['welcome.md']));
+      expect(contents(folders()[0])).toEqual(['welcome.md']);
+      expect(
+        memos('welcome.md')
+          .map((row) => row.body)
+          .sort(),
+      ).toEqual(['from pack-a', 'theirs']);
+    });
+
+    it('has no other beside the user’s own there', () => {
+      const folder = ears()
+        .create('Folder' as EARS.Entity, { name: 'internal' })
+        .id();
+      untypedWrite(folder).link('contains', theirs());
+
+      followed(writes).apply(tree('pack-a', ['welcome.md', 'guide.md']));
+      expect(folders().map(contents)).toEqual([['guide.md', 'welcome.md']]);
+      expect(memo('welcome.md').body).toBe('theirs');
+    });
+  });
+
+  it('stays, although the pack dropped it, while it has something that the user changed', () => {
+    const app = followed();
+    app.apply(tree('pack-a', ['welcome.md', 'guide.md']));
+    edit('guide.md', { body: 'mine' });
+
+    app.apply(contentFolder('pack-a', []));
+    expect(memo('guide.md').body).toBe('mine');
+    expect(contents(folders()[0])).toEqual(['guide.md']);
+  });
+
+  /** One beside its folder would be taken for the item from then on, and never be put where it belongs */
+  it('gets no new item that it can’t hold', () => {
+    const unlinked = followed(
+      createFormatApplier({ key: 'memos', entities: ['Memo', 'Folder'], identity: ['name'], relKind: 'unheard_of' }),
+    );
+
+    expect(unlinked.apply(tree('pack-a', ['welcome.md']))).toMatchObject({ created: 1, skipped: 1 });
     expect(folders()).toHaveLength(1);
-    expect(folders()[0].label).toBe('renamed');
-    expect(contents(folders()[0]!)).toEqual(['guide.md', 'welcome.md']);
+    expect(memos('welcome.md')).toEqual([]);
   });
 });
 
-describe('wipe-and-replace', () => {
-  const wipeImport = (dir: string) => applier.apply({ compiledDir: dir, mode: 'wipe-and-replace', log: () => {} });
+describe('an import that deletes everything first', () => {
   const folderNames = () =>
     ears()
       .query('Folder' as EARS.Entity)
       .pick(['name'])
-      .map((row) => row.name as string)
-      .sort();
-
-  it("removes rows of every entity type the entry names, even types its records don't hold", () => {
+      .map((row) => row.name as string);
+  const seed = () => {
     ears().create('Folder' as EARS.Entity, { name: 'old folder' });
     ears().create('Memo' as EARS.Entity, { name: 'old memo', body: 'mine' });
+  };
 
-    // Only top-level memos: no Folder record, yet the entry names folders too
-    expect(wipeImport(compiled('pack-a', [{ name: 'Intro', body: 'Hello' }]))).toEqual({ created: 1, updated: 0, skipped: 0 });
-
+  it('deletes every row of the entry’s types, whoever made it, the types that it has no item of too', () => {
+    seed();
+    expect(importing(compiled('pack-a', [{ name: 'Intro', body: 'Hello' }]), 'wipe-and-replace')).toEqual(created);
     expect(folderNames()).toEqual([]);
     expect(memos('old memo')).toEqual([]);
-    expect(memo('Intro')).toBeDefined();
+    expect(memo('Intro').body).toBe('Hello');
   });
 
-  it('wipes when the entry has no records', () => {
-    ears().create('Memo' as EARS.Entity, { name: 'old memo', body: 'mine' });
-
-    expect(wipeImport(compiled('pack-a', []))).toEqual({ created: 0, updated: 0, skipped: 0 });
-
+  it('does so for an entry without items', () => {
+    seed();
+    expect(importing(compiled('pack-a', []), 'wipe-and-replace')).toEqual({ created: 0, updated: 0, skipped: 0 });
     expect(memos('old memo')).toEqual([]);
   });
 
-  it('removes them once, so that an entry keeps what the one before it wrote of the same type', () => {
-    ears().create('Memo' as EARS.Entity, { name: 'old memo', body: 'mine' });
-    const entry = (key: string) => createFormatApplier({ key, entities: ['Memo'], identity: ['name'] });
-    testPacks.appliers.set('pack-a', [entry('memos'), entry('quick-memos')]);
-    const dir = compiled('pack-a', [{ name: 'Intro', body: 'Hello' }]);
-    fs.writeFileSync(
-      path.join(dir, 'quick-memos.content.json'),
-      JSON.stringify({ records: [{ entity: 'Memo', name: 'Quick', body: 'Hi', contentHash: 'quick' }] }),
-    );
-
-    const added = { created: 1, updated: 0, skipped: 0 };
-    expect(importCompiledContent({ compiledDir: dir, mode: 'wipe-and-replace' })).toEqual({ 'memos': added, 'quick-memos': added });
+  it('does so once, so that an entry keeps what the one before it wrote of the same type', () => {
+    seed();
+    const dir = ofTwoEntries([{ name: 'Intro', body: 'Hello' }]);
+    expect(importCompiledContent({ compiledDir: dir, mode: 'wipe-and-replace' })).toEqual({ 'memos': created, 'quick-memos': created });
     expect(['old memo', 'Intro', 'Quick'].map((name) => memos(name).length)).toEqual([0, 1, 1]);
   });
 
-  it("leaves entity types the entry doesn't name", () => {
+  it('leaves the rows of other types', () => {
+    seed();
     const memosOnly = createFormatApplier({ key: 'memos', entities: ['Memo'], identity: ['name'] });
-    ears().create('Folder' as EARS.Entity, { name: 'kept folder' });
-
-    memosOnly.apply({ compiledDir: compiled('pack-a', [{ name: 'Intro', body: 'Hello' }]), mode: 'wipe-and-replace', log: () => {} });
-
-    expect(folderNames()).toEqual(['kept folder']);
+    memosOnly.apply({ compiledDir: compiled('pack-a', []), mode: 'wipe-and-replace', log: () => {} });
+    expect(folderNames()).toEqual(['old folder']);
   });
 });
 
-describe('an item the database refuses', () => {
-  const mediaApplier = createFormatApplier({ key: 'memos', entities: ['Memo'], identity: ['name'], media: true });
-  const applyMedia = (dir: string, record: ApplyRecord) => mediaApplier.apply({ compiledDir: dir, applied: record, log: () => {} });
-  /** A version of the memo that links a picture. Only a mood that is text can be stored */
-  const pictured = (version: string, mood: unknown) => {
-    const dir = compiled('demo', [{ name: 'Intro', body: `${version} ![pic](media/pic.png)`, mood, version }]);
-    fs.mkdirSync(path.join(dir, 'media', 'memos'), { recursive: true });
-    fs.writeFileSync(path.join(dir, 'media', 'memos', 'pic.png'), 'PNG');
-    return dir;
-  };
-  const refused = { created: 0, updated: 0, skipped: 1, errors: [expect.stringContaining('Memo "Intro":')] };
+describe('an item that the database refuses', () => {
+  const refused = { ...skipped, errors: [expect.stringContaining('Memo "Intro":')] };
 
-  it('leaves nothing of a new one, which the next apply makes', () => {
-    const first = applyRecord();
-    expect(applyMedia(pictured('v1', 5), first)).toEqual(refused);
+  it('leaves nothing of a new one, not its media either, and the next apply makes it', () => {
+    /** A version of the memo that links a picture. Only a mood that is text can be stored */
+    const pictured = (version: string, mood: unknown) => {
+      const dir = compiled('demo', [{ name: 'Intro', body: `${version} ![pic](media/pic.png)`, mood, version }]);
+      fs.mkdirSync(path.join(dir, 'media', 'memos'), { recursive: true });
+      fs.writeFileSync(path.join(dir, 'media', 'memos', 'pic.png'), 'PNG');
+      return dir;
+    };
+    const app = followed(createFormatApplier({ key: 'memos', entities: ['Memo'], identity: ['name'], media: true }));
+
+    expect(app.apply(pictured('v1', 5))).toEqual(refused);
     expect(memos('Intro')).toEqual([]);
     expect(fs.existsSync(_getMediaPath()) ? fs.readdirSync(_getMediaPath()) : []).toEqual([]);
 
-    const second = after(first);
-    expect(applyMedia(pictured('v2', 'calm'), second)).toEqual({ created: 1, updated: 0, skipped: 0 });
+    expect(app.apply(pictured('v2', 'calm'))).toEqual(created);
     const { id, body } = memo('Intro');
     expect(body).toBe(`v2 ![pic](media://${id}/pic.png)`);
     expect(fs.readdirSync(_getMediaPath())).toEqual([id]);
-    expect(applyMedia(pictured('v2', 'calm'), after(second))).toEqual({ created: 0, updated: 0, skipped: 1 });
+    expect(app.apply(pictured('v2', 'calm'))).toEqual(skipped);
   });
 
   it('leaves one that is there as it was, and what is recorded of it, so that the next apply updates it', () => {
-    const first = applyRecord();
-    apply(compiled('demo', [{ name: 'Intro', body: 'Hello' }]), first);
-    // The user's own, in a field the next version sets too
+    const app = followed();
+    app.apply(compiled('demo', [{ name: 'Intro', body: 'Hello' }]));
+    // The user's own, in a field that the next version sets too
     edit('Intro', { mood: 'mine' });
 
-    const second = after(first);
-    expect(apply(compiled('demo', [{ name: 'Intro', body: 'Hello v2', mood: 5, version: 'v2' }]), second)).toEqual(refused);
+    expect(app.apply(compiled('demo', [{ name: 'Intro', body: 'Hello v2', mood: 5, version: 'v2' }]))).toEqual(refused);
     expect(memo('Intro')).toMatchObject({ body: 'Hello', mood: 'mine', contentHash: 'Intro-v1' });
-    expect([...second.written]).toEqual([]);
+    expect([...app.run.written]).toEqual([]);
 
-    expect(apply(compiled('demo', [{ name: 'Intro', body: 'Hello v3', mood: 'calm', version: 'v3' }]), after(second))).toEqual({
-      created: 0,
-      updated: 1,
-      skipped: 0,
-    });
+    expect(app.apply(compiled('demo', [{ name: 'Intro', body: 'Hello v3', mood: 'calm', version: 'v3' }]))).toEqual(updated);
     expect(memo('Intro')).toMatchObject({ body: 'Hello v3', mood: 'calm', contentHash: 'Intro-v3' });
   });
 
   it('leaves one that the user threw away in the trash, although it was to come back', () => {
-    apply(compiled('demo', [{ name: 'Intro', body: 'Hello' }]), applyRecord());
+    followed().apply(compiled('demo', [{ name: 'Intro', body: 'Hello' }]));
     const { id } = memo('Intro');
     untypedWrite(id).trash();
 
     const refusable = compiled('demo', [{ name: 'Intro', body: 'Hello v2', mood: 5, version: 'v2' }]);
-    expect(applier.apply({ compiledDir: refusable, force: true, applied: applyRecord(), log: () => {} })).toEqual(refused);
+    expect(importing(refusable, 'replace-on-collision')).toEqual(refused);
     expect(memos('Intro')).toEqual([]);
-    expect(ears().query.withTrashed.ids(id).exists()).toBe(true);
+    expect(isStored(id)).toBe(true);
   });
 
-  it('writes nothing of a version without a field the row needs', () => {
-    const first = applyRecord();
-    apply(compiled('demo', [{ name: 'Intro', body: 'Hello', mood: 'calm' }]), first);
+  it('writes nothing of a version without a field that the row needs', () => {
+    const app = followed();
+    app.apply(compiled('demo', [{ name: 'Intro', body: 'Hello', mood: 'calm' }]));
 
-    expect(apply(compiled('demo', [{ name: 'Intro', mood: 'glad', version: 'v2' }]), after(first))).toEqual(refused);
+    expect(app.apply(compiled('demo', [{ name: 'Intro', mood: 'glad', version: 'v2' }]))).toEqual(refused);
     expect(memo('Intro')).toMatchObject({ body: 'Hello', mood: 'calm', contentHash: 'Intro-v1' });
   });
 });
 
-describe('an item that says the id of its row and when it was made', () => {
-  const written = { id: 'Memo-intro', createdAt: 1, updatedAt: 1, name: 'Intro' };
-
-  it('is made so, and brought to its next version, which a row can be given neither of', () => {
-    const first = applyRecord();
-    expect(apply(compiled('demo', [{ ...written, body: 'Hello' }]), first)).toEqual({ created: 1, updated: 0, skipped: 0 });
-    expect(memo('Intro')).toMatchObject({ ...written, body: 'Hello' });
-
-    const next = compiled('demo', [{ ...written, body: 'Hello v2', version: 'v2' }]);
-    expect(apply(next, after(first))).toEqual({ created: 0, updated: 1, skipped: 0 });
-    expect(memo('Intro')).toMatchObject({ id: 'Memo-intro', createdAt: 1, body: 'Hello v2' });
-  });
-
-  it('isn’t the user’s for a time that the engine changes', () => {
-    const record = applyRecord();
-    apply(compiled('demo', [{ ...written, body: 'Hello' }]), record);
-    edit('Intro', { pinned: true });
-    expect(driftedFieldParts([...record.written.values()][0]!, memo('Intro').id)).toEqual([]);
-  });
-});
-
-describe('a field a changed record no longer sets', () => {
-  it('is dropped from the entity, and a field the apply never set is kept', () => {
-    const first = applyRecord();
-    apply(compiled('demo', [{ name: 'Intro', body: 'Hello', pinned: true }]), first);
-    const second = after(first);
-    expect(apply(compiled('demo', [{ name: 'Intro', body: 'Hello', version: 'v2' }]), second)).toEqual({
-      created: 0,
-      updated: 1,
-      skipped: 0,
-    });
-    expect(memo('Intro').pinned).toBeUndefined();
-    expect(Object.keys(second.written.get([...first.written.keys()][0])!.parts).sort()).toEqual(['body', 'name']);
-  });
-});
-
-describe('media links that point outside the media folders', () => {
-  it('are left as written, copying nothing in or out', () => {
-    const mediaApplier = createFormatApplier({ key: 'memos', entities: ['Memo', 'Folder'], identity: ['name'], media: true });
-    // `media/../memos/pic.png` reads a file inside the compiled media but would write beside the row's folder
+describe('a link to a file outside the pack’s media', () => {
+  it('is left as it is, and nothing is copied in or out', () => {
+    // `media/../memos/pic.png` reads a file inside the pack's media but would write beside the row's folder
     const dir = compiled('demo', [
       {
         name: 'Escape',
@@ -892,15 +665,12 @@ describe('media links that point outside the media folders', () => {
     const mediaDir = path.join(dir, 'media', 'memos');
     fs.mkdirSync(mediaDir, { recursive: true });
     fs.writeFileSync(path.join(mediaDir, 'pic.png'), 'PNG');
-    // Beside the compiled media, where `..` reaches, and a symlink out of it
+    // Beside the pack's media, where `..` reaches, and a symlink out of it
     fs.writeFileSync(path.join(dir, 'secret.txt'), 'SECRET');
     fs.symlinkSync(path.join(dir, 'secret.txt'), path.join(mediaDir, 'linked.png'));
 
-    expect(mediaApplier.apply({ compiledDir: dir, mode: 'replace-on-collision', log: () => {} })).toEqual({
-      created: 1,
-      updated: 0,
-      skipped: 0,
-    });
+    const withMedia = createFormatApplier({ key: 'memos', entities: ['Memo', 'Folder'], identity: ['name'], media: true });
+    expect(followed(withMedia).apply(dir)).toEqual(created);
 
     const { id, body } = memo('Escape');
     expect(body).toBe(

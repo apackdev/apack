@@ -34,7 +34,6 @@ export type {
   ImportMode,
   ApplyContext,
   AppliedItem,
-  ContentOffer,
   ApplyRecord,
   ContentApplier,
 } from './apply.ts';

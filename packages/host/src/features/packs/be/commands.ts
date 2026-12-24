@@ -2,22 +2,15 @@
 // content. Whoever asks is told how it went; everyone who follows the packs sees what it changed.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { contentEntity, contentKeySelection, describeContentKey, previewPackContent } from '@apackdev/sdk/content';
-import { transact, untypedWrite } from '@apackdev/sdk/ears';
-import {
-  getAppVersion,
-  resolveAppEnvironment,
-  applyRecord,
-  importCompiledContent,
-  registeredContentKeys,
-  type ContentSelection,
-} from '@apackdev/sdk/utils';
+import { previewPackContent } from '@apackdev/sdk/content';
+import { transact } from '@apackdev/sdk/ears';
+import { getAppVersion, resolveAppEnvironment, applyRecord, importCompiledContent, type ContentSelection } from '@apackdev/sdk/utils';
 import type { CommandScope, PackManifest } from '@apackdev/sdk/framework';
 import { HOST_PACK_ID, PACK_ID_PATTERN } from '@apackdev/sdk/define';
 import { createLogger } from '@apackdev/sdk/events';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { appliedContent } from '../../../app-state/index.ts';
-import { discoverPackDirectories, installedPacks } from '../../../packs/discovery.ts';
+import { discoverPackDirectories } from '../../../packs/discovery.ts';
 import { readPackRecord, savePackEnabled, updatedPackRow, userInstallRow } from '../../../packs/installed.ts';
 import {
   installPack,
@@ -28,7 +21,6 @@ import {
   updateShippedPack,
   type InstallResult,
 } from '../../../packs/installer.ts';
-import { PACK_LAYOUT } from '../../../packs/layout.ts';
 import { PackBusyError } from '../../../packs/operation-claims.ts';
 import type { PackRegistry } from '../../../packs/registry.ts';
 import { installDevPack } from '../../../packs/runtime/dev-install.ts';
@@ -61,45 +53,6 @@ function orRefuse<T>(refuse: CommandScope['refuse'], work: () => T): T {
   } catch (error) {
     throw refuse('refused', errorMessage(error));
   }
-}
-
-/**
- * Writes the pack's version of one item over whatever the user made of it, which only something they clicked asks for:
- * taking a newer version they were offered, or having the shipped item back.
- *
- * It is an import of exactly one item — `force`, a selection of that item alone, and a write-only record — which is
- * what makes it structurally incapable of being an apply (`importCompiledContent` refuses `force` beside anything the
- * last apply wrote).
- */
-function restoreItem(packId: string, key: string): void {
-  const selection = contentKeySelection(key);
-  if (!selection) throw new Error(`Can't restore "${key}": it doesn't name an item of a pack's content`);
-  const pack = installedPacks().find((installed) => installed.record.id === packId);
-  if (!pack?.dir) throw new Error(`Pack "${packId}" isn't installed`);
-  // Every other entry is named and given nothing: one the map omits is imported whole, and `force` would write each of
-  // its items over whatever the user had made of them
-  const include = Object.fromEntries(
-    registeredContentKeys(packId).map((entry) => [entry, entry === selection.entryKey ? new Set([selection.label]) : new Set<string>()]),
-  );
-  if (!(selection.entryKey in include)) {
-    throw new Error(`Can't restore ${describeContentKey(key)}: "${packId}" has no content entry "${selection.entryKey}"`);
-  }
-  const applied = applyRecord();
-  const errors = importErrors(
-    importCompiledContent({
-      compiledDir: path.join(pack.dir, PACK_LAYOUT.contentDir),
-      include,
-      mode: 'replace-on-collision',
-      force: true,
-      applied,
-      verbose: true,
-    }),
-  );
-  if (errors.length > 0) throw new Error(`Couldn't restore ${describeContentKey(key)}:\n  ${errors.join('\n  ')}`);
-  appliedContent.record(packId, { wrote: applied.written });
-  // Only an item that was written has been decided: clearing the offer of one that wasn't would stop the user ever
-  // being asked again about a version they never received
-  if (applied.written.has(key)) appliedContent.resolveOffer(packId, key, { choice: 'taken' });
 }
 
 /** The commands over the packs in `registry`, running on `bus`. `refresh` shows whoever follows the packs what one changed */
@@ -357,19 +310,9 @@ export function createPacksCommands(registry: PackRegistry, bus: PackBusTarget, 
       async run({ directory, include, mode = 'replace-on-collision' }, { refuse }) {
         // Read first: a directory that can't name its pack fails before anything is imported
         const { packId } = orRefuse(refuse, () => previewPackContent(directory));
-        /**
-         * **Write-only, which is what makes this an import and not an apply.** The record starts empty, so no verdict
-         * here can be reached from what a previous apply wrote: an item the user destroyed is made again, and none is
-         * removed for having left the content. Putting a pack's data back is the request, and the modes are the whole
-         * of the policy.
-         *
-         * **Replacing is forced**, since whoever asks for it wants the items as they are in the folder: each is written
-         * over the user's changes, over a row of their own with its name, and out of the trash.
-         *
-         * **What it wrote is recorded**: an import that rewrote fifty entities and recorded nothing would leave the
-         * applied content describing the version before it, which the next boot's apply would read as fifty edits by the
-         * user. The revision stays where it is, so asking for the data again does not change what counts as changed.
-         */
+        // It starts empty, so nothing is taken for the user's change or deletion: the mode alone says what becomes of what
+        // is there. What it writes is recorded, or the next apply would take all of that for changes of the user's. The
+        // revision stays as it is: this is no other version of the pack
         const applied = applyRecord();
         const result = orRefuse(refuse, () =>
           transact(() => {
@@ -377,7 +320,6 @@ export function createPacksCommands(registry: PackRegistry, bus: PackBusTarget, 
               compiledDir: directory,
               include: include && toContentSelection(include),
               mode,
-              force: mode === 'replace-on-collision',
               applied,
               verbose: true,
             });
@@ -388,35 +330,6 @@ export function createPacksCommands(registry: PackRegistry, bus: PackBusTarget, 
         // The running systems read what the import changed
         bus.send({ type: 'PACK_CHANGED', packId });
         return { result, errors: importErrors(result) };
-      },
-    },
-
-    restoreContentItem: {
-      refuses: ['refused'],
-      async run({ packId, key }, { refuse }) {
-        orRefuse(refuse, () => transact(() => restoreItem(packId, key)));
-        bus.send({ type: 'PACK_CHANGED', packId });
-      },
-    },
-
-    dismissContentOffer: {
-      run({ packId, key }) {
-        const contentHash = appliedContent.get(packId).items[key]?.offer?.contentHash;
-        appliedContent.resolveOffer(packId, key, { choice: 'dismissed', ...(contentHash !== undefined && { contentHash }) });
-      },
-    },
-
-    // The entity goes and so does its entry, which is what makes the decision final: there is nothing left for a later
-    // apply to describe
-    deleteContentItem: {
-      async run({ packId, key }) {
-        transact(() => {
-          const { entityType } = appliedContent.get(packId).items[key] ?? {};
-          const entity = contentEntity(entityType, key);
-          if (entity) untypedWrite(entity.id).destroy();
-          appliedContent.resolveOffer(packId, key, { choice: 'deleted' });
-        });
-        bus.send({ type: 'PACK_CHANGED', packId });
       },
     },
 
