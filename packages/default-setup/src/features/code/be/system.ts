@@ -2,19 +2,14 @@
 // settings name for it. What is asked about its files is a command (`commands.ts`), which names each by its whole path.
 import type { ContractAsks, IncomingOnlyEventsOf, NormalizeAsks } from '@apackdev/sdk/events';
 import type { HostLifecycleEvents } from '@apackdev/sdk/framework';
-import { createLogger } from '@apackdev/sdk/logger';
-import { answered } from '@apackdev/state';
 import type { AppSettings } from '@apackdev/sdk/types';
 import { services } from '@apackdev/sdk/services';
-import { testGit } from '#features/sourceControl/be/git-program.ts';
 import { settingsOf } from '#generated/settings.ts';
 import { state } from '#generated/state.ts';
 import type { Contract } from './contract.ts';
 import { checkOpenFiles } from './open-files.ts';
 import type { CodeSettings } from './types.ts';
 import type { SystemOf } from '@apackdev/sdk/define';
-
-const logger = createLogger('code');
 
 const settingsOfCode = () => settingsOf('code');
 
@@ -74,9 +69,8 @@ export const codeSystem: SystemOf<Contract, CodeShape> = state<CodeShape, CodeEv
         },
 
         FEATURE_SETTINGS_UPDATED: (event, { data, raise, tell }) => {
-          // The terminals' settings and source control's are this feature's
+          // The terminals' settings are this feature's
           tell('terminal', { type: 'SETTINGS_CHANGED' });
-          tell('sourceControl', { type: 'SETTINGS_CHANGED' });
 
           const { defaultBaseDirectory = null } = event.settings as CodeSettings;
           // A new default moves the explorer there at once; the same one arriving again leaves the user where they are
@@ -106,19 +100,6 @@ export const codeSystem: SystemOf<Contract, CodeShape> = state<CodeShape, CodeEv
           openedDirectory,
           settings: settingsOfCode().get(),
         }),
-        TEST_CLI_PROVIDER: async ({ provider }, { refuse }) => {
-          if (provider !== 'git') throw refuse('not-usable', `Unknown CLI provider: ${provider}`);
-          const tested = await testGit();
-          if (!tested.success) {
-            logger.error(`CLI test failed for "${provider}"`, { error: tested.error });
-            throw refuse('not-usable', tested.error);
-          }
-          const { resolvedPath } = tested;
-          return answered(
-            { resolvedPath },
-            { data: () => void settingsOfCode().set({ path: ['cliPaths', provider], value: resolvedPath }) },
-          );
-        },
       },
     },
   },

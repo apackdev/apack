@@ -48,9 +48,14 @@ import {
   undoLast,
 } from './commands/commits.ts';
 import { addWorktree, findRepositories, readWorktrees, removeWorktree, switchWorktree, updateSubmodule } from './commands/folders.ts';
+import { checkGit } from './commands/program.ts';
 import { readStatus, readUntracked, speedUpStatus, trustOwnership, trustRepository } from './commands/status.ts';
+import { forgetTrust } from './trust.ts';
 
 export const sourceControlCommands = {
+  checkGit: checkGit,
+  forgetTrust: forgetTrust,
+
   readStatus: readStatus,
   readUntracked: readUntracked,
   speedUpStatus: speedUpStatus,

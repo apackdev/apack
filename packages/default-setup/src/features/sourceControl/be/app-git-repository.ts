@@ -8,7 +8,6 @@ import { realpath } from 'node:fs/promises';
 import { createLogger, setDebugEnabled } from '@apackdev/sdk/logger';
 import { execFileWhileWorking, processWork, watchWork } from '@apackdev/sdk/progress';
 import { GitError, GitRepository, GitWatcherService, type GitErrorCode, type GitProgress, type RepositoryTies } from '@apackdev/git';
-import { settingsOf } from '#generated/settings.ts';
 import { packDataDir } from '@apackdev/sdk/utils';
 import { packId } from '#generated/ref.ts';
 import { agentChildEnvironment } from '#features/code/be/services/shell-environment.ts';
@@ -16,37 +15,19 @@ import { githubService } from '#features/pullRequests/be/github.ts';
 import { GITHUB_TOKEN_USERNAME, storedSignIn } from '#features/pullRequests/be/sign-in.ts';
 import { gitPath } from './git-program.ts';
 import { signInHelpFor, type SignInHelp } from './sign-in-help.ts';
+import { isTrusted } from './trust.ts';
 
 const logger = createLogger('git');
 const watcherLogger = createLogger('git-watcher');
 
 /**
- * Every git command run, with how long it took and whether it worked. Off until the code surface's setting
+ * Every git command run, with how long it took and whether it worked. Off until the setting `logGitCommands`
  * turns it on (`setDebugEnabled`): a status runs for most file events, and that is a line each.
  */
 export const GIT_COMMAND_LOG = 'git-commands';
 const commandLog = createLogger(GIT_COMMAND_LOG, { debug: true });
 // A gated source starts on outside production, and this one is a line for every git run: off until asked for
 setDebugEnabled(GIT_COMMAND_LOG, false);
-
-/**
- * The repositories the user has said may have git run what their own configuration and hooks name, each by where
- * its git state really lives: the code settings' `trustedRepositories`. A linked worktree shares its repository's.
- */
-export function trustedRepositories(): string[] {
-  try {
-    return settingsOf('code').get()?.trustedRepositories ?? [];
-  } catch {
-    // No settings to read, as in a tool that opens a repository outside the app: none is trusted
-    return [];
-  }
-}
-
-/** Remembers that the user trusts a repository, by where its git state really lives */
-export function rememberTrust(repository: string): void {
-  const trusted = trustedRepositories();
-  if (!trusted.includes(repository)) settingsOf('code').set({ path: ['trustedRepositories'], value: [...trusted, repository] });
-}
 
 /** The variable a git run is handed the app's GitHub token in, which only that run sees: never a terminal's */
 const GITHUB_TOKEN_VARIABLE = 'APACK_GITHUB_TOKEN';
@@ -88,7 +69,7 @@ export const APP_TIES: RepositoryTies = {
   environment: () => appGitHubSignIn(agentChildEnvironment(process.env)),
   run: (file, args, options) => execFileWhileWorking(file, args, options),
   watchProcess: (pid, onStalled, idleMs) => watchWork({ work: processWork(pid), idleMs, onRefused: onStalled }),
-  isTrusted: (repository) => trustedRepositories().includes(repository),
+  isTrusted,
   // Copies of a working tree, kept with the pack's own data: one store a repository, by its common git directory
   checkpointDirectory: (commonDir) =>
     path.join(packDataDir(packId, 'checkpoints'), createHash('sha256').update(commonDir).digest('hex').slice(0, 24)),

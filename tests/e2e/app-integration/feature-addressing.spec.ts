@@ -29,23 +29,23 @@ test("a surface setting changed in Settings reaches the feature's surface, once"
   expect((await events()).filter((type) => type === 'FEATURE_SETTINGS_UPDATED')).toHaveLength(1);
 });
 
-// Settings → Providers shows where Git is as the code surface's settings have it, read from the settings by the surface's name
 test('a surface setting changed in Settings is what its canvas reads', async ({ app, appPage }) => {
-  const override = `/e2e/addressing/${Date.now()}/git`;
   await app.waitForSurface('default-setup/code');
-  await app.openSettings('providers');
-  const git = appPage.getByLabel('Git', { exact: true });
-  await git.fill(override);
+  await app.openSettings({ kind: 'feature', featureRef: 'default-setup/code' });
+  const terminals = appPage.getByLabel('Maximum terminals', { exact: true });
+  const before = await terminals.inputValue();
+  await terminals.fill('7');
+  await terminals.press('Enter');
   // The accepted value, as the receiving feature has it
   const stored = () =>
-    appPage.evaluate(() => (window as any).applicationState.readSurface('default-setup/code').data.settings.cliPaths?.git);
-  await expect.poll(stored).toBe(override);
+    appPage.evaluate(() => (window as any).applicationState.readSurface('default-setup/code').data.settings.maxTerminals);
+  await expect.poll(stored).toBe(7);
   await app.navigate('default-setup/code');
   await app.navigate('host/settings');
-  await expect(git).toHaveValue(override);
-  // Nothing is there, and other cases have repositories to work with
-  await git.fill('');
-  await expect.poll(stored).toBe('');
+  await expect(terminals).toHaveValue('7');
+  await terminals.fill(before);
+  await terminals.press('Enter');
+  await expect.poll(stored).toBe(Number(before));
 });
 
 // Opening a surface by the name a pack's code gives it is a case of the fixture pack's own specs (memos' `shell.spec.ts`).

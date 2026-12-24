@@ -245,8 +245,9 @@ exact.
   and hooks can name programs, and a plain status runs one: opening a folder was enough. The engine reads what
   a repository would run without running it (its [`trust.ts`](https://github.com/spankyed/apack-git/blob/master/src/trust.ts)) and, while that names anything, refuses every
   command there with `untrusted` and the list. The panel shows the list in place of the status and offers to
-  trust the repository (`trustRepository`), which is remembered in the code settings'
-  `trustedRepositories` by where the repository's git state really lives, so its linked worktrees share it.
+  trust the repository (`trustRepository`), which is remembered as a row (`TrustedRepository`) by where the
+  repository's git state really lives, so its linked worktrees share it. The page of source control's settings
+  lists them, and one that is removed there is asked about again.
   What is trusted is the repository git names for the folder, and only where a window says it showed the user that
   one. A repository that names nothing is read as before, trusted or not. This is about the git the engine runs: a terminal and an
   agent run in the folder too, and are not gated by it.
@@ -264,7 +265,7 @@ exact.
   `branch.<name>.apack-base`, which this app writes when it makes a branch; VS Code's `vscode-merge-base`; git's
   own record of the branch's first move, which names a branch only when it was made from one by name; then the
   nearest branch by commits. One that names a branch that is gone is passed over.
-- **Every git command can be logged with how long it took** (the code surface's `logGitCommands` setting, the
+- **Every git command can be logged with how long it took** (source control's setting `logGitCommands`, the
   `git-commands` log source): off by default, since a status runs for most file events.
 - **A watch that fails is said to the user.** the status a window is answered with carries `watching`, and the panel says live
   updates are off; the next check opens the watch again.

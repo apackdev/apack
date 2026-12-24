@@ -156,11 +156,6 @@
       "types": "./dist/design/CodeEditor.d.ts",
       "default": "./dist/design/CodeEditor.js"
     },
-    "./design/CollapsibleSection": {
-      "@apackdev/source": "./src/design/CollapsibleSection.ts",
-      "types": "./dist/design/CollapsibleSection.d.ts",
-      "default": "./dist/design/CollapsibleSection.js"
-    },
     "./design/ColorPicker": {
       "@apackdev/source": "./src/design/ColorPicker.ts",
       "types": "./dist/design/ColorPicker.d.ts",
@@ -235,6 +230,11 @@
       "@apackdev/source": "./src/design/Menu.ts",
       "types": "./dist/design/Menu.d.ts",
       "default": "./dist/design/Menu.js"
+    },
+    "./design/NamesToRemove": {
+      "@apackdev/source": "./src/design/NamesToRemove.ts",
+      "types": "./dist/design/NamesToRemove.d.ts",
+      "default": "./dist/design/NamesToRemove.js"
     },
     "./design/NumberField": {
       "@apackdev/source": "./src/design/NumberField.ts",

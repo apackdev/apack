@@ -9,26 +9,36 @@
 </template>
 
 <script setup lang="ts">
-import { nextTick, useTemplateRef } from 'vue';
+import { useTemplateRef, watch } from 'vue';
 import { X } from 'lucide-vue-next';
-import IconButton from '../../design/IconButton.vue';
+import IconButton from './IconButton.vue';
 
 /** Names that something else puts there, for a person to take away again: each on a line of its own, since it can be a path */
 const props = defineProps<{ label: string; names: readonly string[] }>();
-const emit = defineEmits<{ change: [names: string[]] }>();
+const emit = defineEmits<{ remove: [name: string] }>();
 
 const list = useTemplateRef<HTMLElement>('list');
 const none = useTemplateRef<HTMLElement>('none');
 
-async function remove(name: string) {
-  const index = props.names.indexOf(name);
-  emit(
-    'change',
-    props.names.filter((other) => other !== name),
-  );
-  // The button that was pressed goes with its name: the next takes its place, or the one before it
-  await nextTick();
-  const buttons = list.value?.querySelectorAll('button');
-  (buttons?.[Math.min(index, buttons.length - 1)] ?? none.value)?.focus();
+/** The name whose button was pressed last, and where it was */
+let pressed: { name: string; index: number } | undefined;
+
+function remove(name: string) {
+  pressed = { name, index: props.names.indexOf(name) };
+  emit('remove', name);
 }
+
+// The button goes with its name, and the keyboard with it: the next takes its place, or the one before it
+watch(
+  () => props.names,
+  (names) => {
+    if (!pressed || names.includes(pressed.name)) return;
+    const { index } = pressed;
+    pressed = undefined;
+    if (document.activeElement !== document.body) return;
+    const buttons = list.value?.querySelectorAll('button');
+    (buttons?.[Math.min(index, buttons.length - 1)] ?? none.value)?.focus();
+  },
+  { flush: 'post' },
+);
 </script>
