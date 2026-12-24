@@ -314,6 +314,11 @@ it('a test run’s windows stay off the screen unless it asks for them, and so d
   expect(menu.shouldShowMenu()).toBe(true);
 });
 
+it('an app that a test starts as a person would keeps its windows off the screen too, where it is told to', async () => {
+  vi.stubEnv('PLAYWRIGHT_VISIBLE', '');
+  expect((await started()).shown).toBe(0);
+});
+
 it('the splash screen goes a moment after the main window is there', async () => {
   vi.useFakeTimers();
   api.resolve();

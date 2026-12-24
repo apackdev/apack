@@ -70,7 +70,6 @@ export class ApiServer {
     onAsk('api:get-status', () => this.getStatus());
     onAsk('api:open-log-file', () => shell.showItemInFolder(logPaths().logPath));
 
-    // The app refuses every navigation a page starts, its own reload included (`page-guards.ts`)
     onAsk('app:reload', (window) => window.reload());
     onAsk('app:relaunch', () => {
       relaunchWithoutLink(app);

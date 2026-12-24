@@ -132,10 +132,7 @@ export interface _HostBridge {
     relaunch: () => Promise<void>;
     /** Opens the app's own log file in the system viewer. Host-only; the error page is its one caller */
     openLogFile: () => Promise<void>;
-    /**
-     * Reloads this window through the main process, which is the only way it can be done: the app
-     * blocks renderer-initiated navigation, so `location.reload()` returns having done nothing.
-     */
+    /** Reloads this window */
     reload: () => Promise<void>;
     onEvent: (callback: (event: _ApiStatusEvent) => void) => () => void;
   };

@@ -18,8 +18,9 @@ const ALLOWED: ReadonlySet<Permission> = new Set<Permission>([
 
 /**
  * Holds each page of the app's own, a pop-out's as much as the main window's, to what it is for: it goes nowhere else,
- * opens no window, and is refused what the app has no use for. `origin` is the page's own when a server serves it, which
- * the page may load again; a page that is a file has none.
+ * opens no window, and is refused what the app has no use for. It may load itself again, as Vite's client has it do for an
+ * edit it can't put into the page that is there. `origin` is the page's own when a server serves it, and any address there
+ * is that page; a page that is a file has none.
  *
  * The in-app browser's tabs are other people's pages, which go where they like under rules of their own (`browser/`).
  *
@@ -32,6 +33,7 @@ export function guardAppPages(app: App, origin?: string): void {
     if (contents.session === browserSession()) return;
 
     contents.on('will-navigate', (event) => {
+      if (event.url === contents.getURL()) return;
       if (origin !== undefined && URL.parse(event.url)?.origin === origin) return;
       event.preventDefault();
       console.warn(`[page] Kept a page of the app from going to ${URL.parse(event.url)?.origin ?? 'what is not an address'}`);
