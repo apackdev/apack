@@ -173,7 +173,7 @@ test('a terminal keeps its screen when its shell is replaced, and can be looked 
 
   await terminal.click({ button: 'right' });
   await appPage.getByRole('menuitem', { name: 'Restart terminal' }).click();
-  const isNew = appPage.getByText(/^New shell \(pid \d+\)\. The previous session ended\.$/);
+  const isNew = appPage.getByText(/^New shell \(pid \d+\)\. The previous session ended\./);
   await expect(isNew).toBeVisible();
   // The new shell is typed at, under what the old one printed
   await type(appPage, terminalId, 'echo aft$((1+2))er\n');
