@@ -1,3 +1,6 @@
+> **What it gave a shape to is gone, 2026-12-23.** A pack is written in TypeScript, and its manifest is what a build
+> writes: [the decision](../../references/adr/packs-written-in-typescript.md).
+
 > **Superseded in part and absorbed, 2026-10-12; scope repaired 2026-10-14.** The complete reconciliation (`plans/manifest-consolidation.md`) restores remaining requirements and maps all 17 decisions and phase checks. Archival did not authorize reducing those outcomes. The [remaining-work ledger](../plans/manifest-maturity.md#remaining-work-ledger-from-the-archived-designs) records adopted/deferred/rejected decisions; [settings](../plans/settings-architecture.md) and [discovery](../plans/discovery-without-activation.md) own implementation. Some original phases landed; archiving does not mark the remainder complete. The text and example below are historical.
 
 > **Written in session** `23ab84ee-4c28-4dde-8ea9-641d6aa004cd` (Claude Code, 2026-09-19). Resume it with `claude -r 23ab84ee-4c28-4dde-8ea9-641d6aa004cd`.

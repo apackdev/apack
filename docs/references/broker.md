@@ -117,12 +117,13 @@ whose release the overrides name — holds both.
     a file printed there can say an agent is asking for permission — so each carries `confirmed`:
     `matched` when the foreground process was the program it names, `mismatched` when it was another, and
     `unknown` where there was nothing to compare, which is every record on Windows. A mismatched record is
-    drawn faint on its tab, raises no notification and tells no flow.
-  - **Nothing is done for the program.** The Code feature shows the most urgent record on the terminal's
-    tab, raises one system notification for a terminal until the person looks at it (the
-    `terminalStatusNotification` setting), checks the repository when a record leaves `working`, and fires
-    the flow event `terminal.status` with `{ terminalId, id, app, state, kind, previous }` for each state a
-    record enters. It never types an answer.
+    drawn faint on its tab, is not listed as something that needs the person, and tells no flow.
+  - **Nothing is done for the program.** The most urgent record is on the terminal's tab. What waits for the
+    person, and what finished or failed without their having looked, is in the app's one list of what needs
+    them ([`attention.ts`](../../packages/default-setup/src/features/terminal/be/attention.ts)). The
+    repository is checked when a record leaves `working`, and the flow event `terminal.status` with
+    `{ terminalId, id, app, state, kind, previous }` is fired for each state a record enters. Nobody types an
+    answer for the person.
   - **What the person has seen is the app's to know.** The terminal's row keeps the session and the count
     its latest record had when they last looked (`ProgramStatusRecord.changed`), and a record past that is
     unseen. Looking is the terminal on screen in a focused window.
@@ -221,10 +222,9 @@ sent only when the last was drawn, so there is no stream to bound and nothing fo
 
 **A pack never holds a pty**, and the three things that would need one are requests: `pause`/`resume`
 on a session, `signal` to its process, its group or one pid inside its tree, and an `exit` that says whether
-a code or a signal ended it. The reason to know this is the mistake it prevents — a feature that needs any
+a code or a signal ended it. The reason to know this is the mistake it prevents: a feature that needs any
 of the three reaches for `node-pty`, which puts a pty back in the API process and takes the Electron-ABI
-rebuild with it. `findNodePtyImports` refuses that in pack sources, and these are what make the refusal
-something a caller can comply with.
+rebuild with it.
 
 - **`pause` is a second class of flow control**, not the credit that bounds the channel. Credit bounds how
   much output is in flight for every session at once, because one connection carries them all — so reading
