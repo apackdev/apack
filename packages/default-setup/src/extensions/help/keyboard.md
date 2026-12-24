@@ -6,7 +6,7 @@ order: 4
 These keys act on the item that has the focus, which Tab and Shift+Tab move. Everything else that has keys of its own is under Settings → Shortcuts, where you can give each command other keys or none.
 
 **Finding and doing anything**
-- **Cmd or Ctrl+K** opens the search across everything: commands, surfaces, and what you have in them. With **>** as the first character it lists commands alone, each with its keys.
+- **Cmd or Ctrl+K** opens the search across everything: commands, views, and what you have in them. With **>** as the first character it lists commands alone, each with its keys.
 - **Cmd or Ctrl+P** opens it on the files of the folder that is open, in Code. Before you type, those you opened last come first.
 - **Cmd or Ctrl+Shift+U** goes to what needs you next, such as an agent that asks something.
 
