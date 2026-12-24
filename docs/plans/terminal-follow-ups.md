@@ -405,10 +405,6 @@ command has ended. In a protected session, markers a program prints end nothing,
 disabled while that program runs. In an unprotected one, a printed `133;D;0` would end the command and
 enable it. That difference is the test.
 
-**On 2026-12-24 the item doesn't tell the two apart.** `TerminalHost.vue` disables it only while the
-window knows of no command (`shown.commands`), and the window is told of one as it starts. Step 4 can
-pass only once the item asks for a command that has ended.
-
 **Do.** In `tests/e2e/app-integration/terminal-view.spec.ts`, after the case
 `'the commands a shell runs are marked, and text on its screen is found'`, add a case. Read that
 case and the helpers in `tests/e2e/terminal.ts` (`openTerminal`, `type`, `screen`) first, and copy

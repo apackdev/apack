@@ -15,7 +15,9 @@ on [a review of its code](../references/evidence/herdr-terminal-architecture-rev
 
 A program can say what it is doing with a sequence of its own, and Claude Code and Codex do ([what the broker keeps of
 it](../references/broker.md#how-a-window-draws-a-terminal)). That answers a part of what follows for an agent that
-reports, and nothing for one that doesn't:
+reports, and nothing for one that doesn't. Nor is it known what Claude Code reports of a permission or of a finished
+turn: when [both were tried](../archive/references/evidence/terminal-program-status.md), in November 2026, it was signed
+out.
 
 | In this design | Today |
 |---|---|
@@ -23,7 +25,7 @@ reports, and nothing for one that doesn't:
 | Activity, readiness, and why it needs the person | What it reports: idle, working, done, failed, or blocked, with a permission, a question or a sign-in as the reason. Nothing is read from a screen, so an agent that reports nothing shows nothing |
 | Where a statement comes from | Only `confirmed`: whether the program that a report names was the one in front |
 | What the person hasn't seen | A report of done or failed that is newer than their last look. The next report takes its place, so no history of completions is kept |
-| One place for what needs the person | [The app's list](../archive/goals/goal-needs-you.md), which opens the terminal |
+| Transitions, and one place for what needs the person | A flow can start when a report changes (`terminal.status`), and [the app's list](../archive/goals/goal-needs-you.md) opens the terminal |
 | `read`, `observe`, `explain`, `wait` | The broker can send the rows of a screen and what is above it (`FetchRows`), the text of a range (`TextOf`), the commands with their output, and wait for a text, a status, an idle shell or the end (`Wait`). The host offers a pack none of it, since nothing asked for it. `explain` is nowhere |
 | Text submitted only to an agent that is ready for it | Nothing: what is written to a session is typed |
 

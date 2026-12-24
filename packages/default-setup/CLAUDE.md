@@ -50,6 +50,9 @@ prompts the pack ships and the services a script is given, `src/flows/` three fl
   ends it.
 - A window draws terminals through `features/code/fe/utils/terminal-pool.ts` alone, which keeps each as it was drawn
   while it is out of sight. Lint refuses `@apackdev/terminal-view` in every other module of the pack.
+- **What closes a terminal sends `terminal.CLOSE` to the terminals' state**
+  (`features/code/fe/features/terminal/state.ts`), never the command `close`: that state asks the person first where the
+  settings say so. A menu or a button takes its line from `useClosing`, whose name then ends with "…".
 
 ## What changes by itself
 
