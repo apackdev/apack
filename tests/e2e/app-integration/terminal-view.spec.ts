@@ -234,12 +234,13 @@ test('a terminal on a target is drawn and typed at like any other', async ({ app
   const drawn = appPage.locator('[data-apack-terminal]');
   const ids = (): Promise<string[]> => drawn.evaluateAll((all) => all.map((el) => (el as HTMLElement).dataset.apackTerminal!));
   const before = await ids();
-  await appPage.locator('button[title="Terminal actions"]').click();
-  await appPage.locator('[data-terminal-target]').click();
+  // The line's own menu is the button after this one: others have a button of its name too
+  await appPage.getByRole('button', { name: 'New terminal', exact: true }).locator('xpath=following-sibling::button').click();
+  await appPage.getByRole('menuitem', { name: 'New terminal on elsewhere' }).click();
   let terminalId: string | undefined;
   await expect.poll(async () => (terminalId = (await ids()).find((id) => !before.includes(id)))).toBeTruthy();
   await expect(appPage.locator(`[data-apack-terminal="${terminalId!}"][data-terminal-drawn]`)).toBeVisible();
-  await expect(appPage.locator('[data-terminal-on]').last()).toHaveText('elsewhere');
+  await expect(appPage.getByRole('tree', { name: 'Terminals' }).getByRole('treeitem').last()).toContainText('elsewhere');
 
   await type(appPage, terminalId!, 'echo fa$((1+1))r\n');
   await expect.poll(() => screen(appPage, terminalId!)).toContain('fa2r');

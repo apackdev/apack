@@ -1,148 +1,87 @@
 <template>
-  <!-- A click anywhere on it folds the section, as pressing its title does -->
-  <ContextMenu :items="sections" label="Sections">
-    <div
-      role="presentation"
-      class="flex items-center justify-between p-3 px-5 cursor-pointer hover:bg-neutral-800/60 transition-colors"
-      @click="sendCode({ type: 'TOGGLE_PANEL_TERMINAL' })"
-    >
-      <button
-        type="button"
-        class="flex items-center gap-1 text-xs font-medium text-neutral-400"
-        :aria-expanded="isExpanded"
-        @click.stop="sendCode({ type: 'TOGGLE_PANEL_TERMINAL' })"
-      >
-        <ChevronRight v-if="!isExpanded" class="w-3 h-3" />
-        <ChevronDown v-else class="w-3 h-3" />
-        TERMINAL
-      </button>
-      <div role="presentation" class="flex items-center gap-1" @click.stop>
-        <RunScriptPopover :scripts="terminalScripts" @run="runScript" @run-new="runScriptInNewTerminal" :save="saveScripts" />
-        <button
-          @click="stopTerminal"
-          class="p-1 hover:bg-neutral-700 rounded transition-colors"
-          title="Stop (Ctrl+C)"
-          :disabled="!panelTerminalId"
-        >
-          <Square class="w-3 h-3 text-neutral-400 fill-neutral-400" :class="{ 'opacity-30': !panelTerminalId }" />
-        </button>
-        <button @click="createTerminal" class="p-1 hover:bg-neutral-700 rounded transition-colors" title="New Terminal">
-          <Plus class="w-3.5 h-3.5 text-neutral-400" />
-        </button>
-        <DropdownMenuRoot>
-          <DropdownMenuTrigger as-child>
-            <button class="p-1 hover:bg-neutral-700 rounded transition-colors" title="Terminal actions">
-              <Ellipsis class="w-3.5 h-3.5 text-neutral-400" />
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuPortal>
-            <DropdownMenuContent
-              class="min-w-[160px] bg-neutral-900 border border-neutral-700 rounded-md shadow-lg py-1 z-50"
-              :side-offset="5"
-            >
-              <DropdownMenuItem
-                v-for="target in terminalTargets"
-                :key="target.id"
-                :data-terminal-target="target.id"
-                @select="createTerminalOn(target.id)"
-                class="flex items-center gap-2 px-3 py-2 text-sm transition-colors cursor-pointer text-neutral-200 hover:bg-neutral-800 focus:bg-neutral-800 focus:outline-none"
-              >
-                <Server :size="16" />
-                New Terminal on {{ target.label }}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                @select="killAllTerminals"
-                class="flex items-center gap-2 px-3 py-2 text-sm transition-colors cursor-pointer text-red-400 hover:bg-neutral-800 focus:bg-neutral-800 focus:outline-none"
-              >
-                <Trash2 :size="16" />
-                Kill All Terminals
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenuPortal>
-        </DropdownMenuRoot>
-      </div>
-    </div>
+  <ContextMenu :items="sections" label="Sections" :disabled="code.data.selectedPanel !== 'commit'">
+    <Disclosure class="px-1.5 py-1" label="Terminal" heading :open="isOpen" @update:open="fold">
+      <template #beside>
+        <RunScriptPopover
+          :scripts="settings?.terminalScripts ?? []"
+          :save="(value) => set({ path: ['terminalScripts'], value })"
+          @run="run"
+          @run-new="runInNew"
+        />
+        <IconButton
+          :icon="Square"
+          label="Stop"
+          shortcut="ctrl+c"
+          size="sm"
+          :disabled="!shown || shown.exited !== undefined"
+          @click="shown && type(shown, '\x03')"
+        />
+        <IconButton :icon="Plus" label="New terminal" size="sm" @click="send({ type: 'terminal.CREATE' })" />
+        <Menu :items="actions" align="end"><IconButton :icon="Ellipsis" label="More actions" size="sm" /></Menu>
+      </template>
+    </Disclosure>
   </ContextMenu>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import { ChevronDown, ChevronRight, Ellipsis, Plus, Server, Square, Trash2 } from 'lucide-vue-next';
-import { DropdownMenuContent, DropdownMenuItem, DropdownMenuPortal, DropdownMenuRoot, DropdownMenuTrigger } from 'reka-ui';
+import { Ellipsis, Plus, Server, Square, X } from 'lucide-vue-next';
+import type { Read } from '@apackdev/state';
 import ContextMenu from '@apackdev/ui/design/ContextMenu';
+import Disclosure from '@apackdev/ui/design/Disclosure';
+import IconButton from '@apackdev/ui/design/IconButton';
+import Menu, { type MenuItem } from '@apackdev/ui/design/Menu';
+import { nameOfTerminal } from '#features/terminal/terminal-name.ts';
 import { useSettings, useState } from '#generated/fe.ts';
 import type { TerminalScript } from '../../../be/types.ts';
 import { useSectionsMenu } from '../../composables/useSectionsMenu.ts';
+import { confirmClose } from './closing.ts';
 import RunScriptPopover from './RunScriptPopover.vue';
 import type { TerminalInfo } from './state.ts';
 
-/** The line over the terminals beside the panels, which folds them, runs scripts in them and makes new ones */
+/** The line over the terminals, under every panel of Code: it folds them, runs scripts in them and makes new ones */
 const { state: code, send: sendCode, child } = useState('code');
-const { state: terminalState, send } = useState(() => child('terminal'));
-const isExpanded = computed(() => code.value.data.panelTerminal.isExpanded);
-const panelTerminalId = computed(() => code.value.data.panelTerminal.id);
-const terminals = computed(() => terminalState.value?.data.terminals ?? []);
+const { state: terminal, send } = useState(() => child('terminal'));
+const { value: settings, set } = useSettings('code');
+const isOpen = computed(() => code.value.data.panelTerminal.isExpanded);
+const terminals = computed(() => terminal.value?.data.terminals ?? []);
+const shown = computed(() => terminals.value.find(({ id }) => id === code.value.data.panelTerminal.id));
 
-const settings = useSettings('code');
-const terminalScripts = computed(() => (settings.value.value?.terminalScripts ?? []) as TerminalScript[]);
-const terminalTargets = computed(() => settings.value.value?.terminalTargets ?? []);
-
+/** The parts of source control, which end here: while it is the panel above, this line says too which of them are shown */
 const sections = useSectionsMenu();
 
-// Actions
-const stopTerminal = () => {
-  if (!panelTerminalId.value) return;
-  send({ type: 'terminal.INPUT', terminalId: panelTerminalId.value, data: '\x03' });
-};
+const fold = () => sendCode({ type: 'TOGGLE_PANEL_TERMINAL' });
 
-const createTerminal = () => {
-  send({ type: 'terminal.CREATE' });
-  if (!isExpanded.value) {
-    sendCode({ type: 'TOGGLE_PANEL_TERMINAL' });
-  }
-};
+const type = ({ id }: Read<TerminalInfo>, data: string) => send({ type: 'terminal.INPUT', terminalId: id, data });
 
-/** A terminal somewhere other than this machine: on one of the targets the settings name */
-const createTerminalOn = (target: string) => {
-  send({ type: 'terminal.CREATE', on: target });
-  if (!isExpanded.value) {
-    sendCode({ type: 'TOGGLE_PANEL_TERMINAL' });
-  }
-};
+/** In the terminal that is shown, if there is one. The keys stay where they are: who starts a server goes on writing */
+function run(script: TerminalScript) {
+  if (!shown.value) return runInNew(script);
+  type(shown.value, script.command + shown.value.submit);
+  if (!isOpen.value) fold();
+}
+const runInNew = ({ label, command }: TerminalScript) => send({ type: 'terminal.CREATE', title: label, command });
 
-const runScript = (script: TerminalScript) => {
-  const hasPanel = panelTerminalId.value && terminals.value.some((t: TerminalInfo) => t.id === panelTerminalId.value);
-  if (hasPanel) {
-    // Reuse existing panel terminal
-    // Ended the way this shell ends a line (X6), which the descriptor carries because a window cannot know
-    const submit = terminals.value.find((t: TerminalInfo) => t.id === panelTerminalId.value)?.submit ?? '\n';
-    send({ type: 'terminal.INPUT', terminalId: panelTerminalId.value!, data: script.command + submit });
-  } else {
-    // No panel terminal — create a new one
-    send({ type: 'terminal.CREATE', title: script.label, command: script.command });
-  }
-  if (!isExpanded.value) {
-    sendCode({ type: 'TOGGLE_PANEL_TERMINAL' });
-  }
-};
+const asks = computed(() => settings.value?.confirmTerminalClose !== false);
+const actions = computed((): MenuItem[] => [
+  ...(settings.value?.terminalTargets ?? []).map(({ id, label }) => ({
+    label: `New terminal on ${label}`,
+    icon: Server,
+    run: () => send({ type: 'terminal.CREATE', on: id }),
+  })),
+  {
+    label: `Close all terminals${asks.value ? '…' : ''}`,
+    icon: X,
+    danger: true,
+    disabled: terminals.value.length === 0,
+    run: () => void closeAll(),
+  },
+]);
 
-const runScriptInNewTerminal = (script: TerminalScript) => {
-  send({ type: 'terminal.CREATE', title: script.label, command: script.command });
-  if (!isExpanded.value) {
-    sendCode({ type: 'TOGGLE_PANEL_TERMINAL' });
-  }
-};
-
-const saveScripts = (scripts: TerminalScript[]) => settings.set({ path: ['terminalScripts'], value: scripts });
-
-const killAllTerminals = () => {
-  if (terminals.value.length === 0) return;
-  if ((settings.value.value?.confirmTerminalClose ?? true) && !confirm(`Kill all ${terminals.value.length} terminals?`)) return;
-  // The copy is the point: `terminals` is a selector over the actor's state and `send` is synchronous, so
-  // closing one shortens the array being iterated.
-  // oxlint-disable-next-line unicorn/no-useless-spread
-  for (const terminal of [...terminals.value]) {
-    send({ type: 'terminal.CLOSE', terminalId: terminal.id });
-  }
-};
+/** Those there are as it is chosen: one that comes while the person is asked was no part of the question */
+async function closeAll() {
+  const all = terminals.value;
+  if (asks.value && !(await confirmClose(...all.map(nameOfTerminal)))) return;
+  for (const { id } of all) send({ type: 'terminal.CLOSE', terminalId: id });
+}
 </script>

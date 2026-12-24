@@ -5,6 +5,7 @@ import type { Read } from '@apackdev/state';
 import { randomId } from '@apackdev/sdk/utils/pure';
 import type { OpenTab, Tabs } from '@apackdev/ui/tabs';
 import type { TerminalInfo } from '#features/terminal/be/types.ts';
+import { nameOfTerminal } from '#features/terminal/terminal-name.ts';
 import type { PullRequestFile } from './diff.ts';
 import type { TextMarks } from './edited-text.ts';
 
@@ -62,10 +63,10 @@ export const pullRequestTab = (of: PullRequestFile): TabOf<'pull-request'> => ({
   of,
 });
 
-export const terminalTab = ({ id, customTitle, title }: Read<TerminalInfo>): TabOf<'terminal'> => ({
+export const terminalTab = (terminal: Read<TerminalInfo>): TabOf<'terminal'> => ({
   kind: 'terminal',
-  id,
-  name: customTitle || title,
+  id: terminal.id,
+  name: nameOfTerminal(terminal),
 });
 
 /** Every tab there is and every one that can be opened again */
