@@ -92,7 +92,7 @@ export const COMMANDS = {
         takes: { flags: ['--contents', '--json'] },
         description: 'Check the pack in the current directory, and say what it declares and whether its build is current',
         options: [
-          ['--contents', "Also list what a current build holds: each feature's events, and every compiled item with what it uses"],
+          ['--contents', 'Also list the parts of each feature, and each script, flow and piece of content with what it is for'],
           ['--json', 'All of it as one line of JSON'],
         ],
         load: async () => (await import('./commands/validate.ts')).validate,

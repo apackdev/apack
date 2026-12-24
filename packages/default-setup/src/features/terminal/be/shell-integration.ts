@@ -1,7 +1,7 @@
 // Shell integration, arranged when the shell starts rather than typed into it afterwards.
 //
 // **What it is for.** A terminal that knows where its shell is, what command is running and how that command
-// ended can do things a dumb one cannot: follow `cd`, title a tab, tell an agent a build failed. Those facts
+// ended can do things a dumb one cannot: follow `cd`, list its commands, copy what the last one printed. Those facts
 // come from OSC markers the shell emits, and a shell only emits them if something arranges for it to.
 //
 // **It is done the way every terminal emulator does this**: start the shell pointing at a file. The file is

@@ -423,8 +423,8 @@ function expose(
   // Its owner is still awaiting it, and has nowhere to put news before that. What comes meanwhile the stream keeps
   setImmediate(() => {
     if (!source) return end(null, null);
-    // Of one that was restored these may be the shell's before it, which nothing tells from its own: what its own has said by
-    // now would never be heard, and nor would its having taken back the name from before
+    // Of one that was restored these may be the shell's before it, which nothing tells from its own. They are told all the
+    // same, a name that is empty too: what its own shell has said by now would never be heard else
     if (summary) {
       if (summary.title !== '' || known.restored) tell({ kind: 'title', title: summary.title });
       if (summary.cwd !== null) tell({ kind: 'cwdChanged', cwd: summary.cwd });
