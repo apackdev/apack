@@ -27,6 +27,7 @@ import type {
 import type { Message, Artifact } from '../../entities.ts';
 import { ThreadRelations } from '../types.ts';
 import { listThreads } from '../thread-list.ts';
+import { inWords } from '#features/pages/links.ts';
 import type { ArtifactItem } from '@apackdev/sdk/artifacts';
 
 /**
@@ -1379,7 +1380,7 @@ export const chatCommands = {
     threadId: IdOf;
     threadData: ReturnType<typeof threadCommands.create>;
   } => {
-    const topic = text.substring(0, THREAD_TOPIC_MAX_LENGTH).trim() || 'New Thread';
+    const topic = inWords(text).substring(0, THREAD_TOPIC_MAX_LENGTH).trim() || 'New Thread';
     const threadData = threadCommands.create({
       topic,
       instructions: '',
