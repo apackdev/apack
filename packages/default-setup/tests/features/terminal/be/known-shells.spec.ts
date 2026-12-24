@@ -7,7 +7,13 @@
 // It matters because a restored terminal spawns the `shell` its row holds, and a row is data — a console on the
 // data writes one, `apack db exec` writes one, and restoring a backup replaces them all. "Restore a backup someone
 // sent you" is enough to turn a stored string into an executable at the next boot.
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { settles } from '@apackdev/sdk/testing';
 import { defaultShell, listedShells, shellIsKnown, shellToStart, submitFor } from '#features/terminal/be/known-shells.ts';
 
 const POSIX: NodeJS.Platform = 'darwin';
@@ -109,40 +115,56 @@ describe('the shell a terminal starts', () => {
   });
 });
 
-// What ends a typed line, which belongs to the shell and not to the window typing into it.
-describe('what submits a line', () => {
-  it('is a line feed on POSIX and a carriage return and line feed on Windows', () => {
-    // Measured through a real ConPTY on 2026-11-07, not assumed: `\n` is echoed and never runs, `\r` alone
-    // does not get that far, `\r\n` both echoes and runs
-    expect(submitFor(undefined, 'darwin')).toBe('\n');
-    expect(submitFor(undefined, 'linux')).toBe('\n');
-    expect(submitFor('cmd.exe', 'win32')).toBe('\r\n');
+// What ends a line that is typed for the person, which belongs to the shell and not to the window typing into it.
+describe('what ends a typed line', () => {
+  it('is what the Enter key sends, on every system but Windows', () => {
+    for (const shell of ['/bin/zsh', '/bin/sh', '/usr/local/bin/pwsh', '/bin/cmd']) {
+      expect(submitFor(shell, 'darwin'), shell).toBe('\r');
+      expect(submitFor(shell, 'linux'), shell).toBe('\r');
+    }
   });
-});
 
-/**
- * **What submits a line is the shell's, not the platform's** — measured on Windows, 2026-11-08.
- *
- * `\r\n` was measured against `cmd.exe` and is right there. PowerShell takes the line on the carriage
- * return and then reads the newline as more input, which opens its continuation prompt: the command never
- * runs, and the screen shows `>>` with no sign of what was typed. From the user's side that is a terminal
- * ignoring their keystroke.
- */
-describe('what ends a typed line, per shell', () => {
-  it('takes a bare carriage return for PowerShell', () => {
+  it('is that for PowerShell on Windows too, and a newline more for every other shell there', () => {
     expect(submitFor('powershell.exe', 'win32')).toBe('\r');
     expect(submitFor('pwsh.exe', 'win32')).toBe('\r');
     expect(submitFor('C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe', 'win32')).toBe('\r');
-  });
-
-  it('keeps CRLF for every other Windows shell', () => {
     expect(submitFor('cmd.exe', 'win32')).toBe('\r\n');
     expect(submitFor('bash.exe', 'win32')).toBe('\r\n');
-    expect(submitFor(undefined, 'win32'), 'and for a shell nobody named').toBe('\r\n');
   });
 
-  it('is a newline everywhere else, whatever the shell', () => {
-    expect(submitFor('powershell.exe', 'darwin'), 'the path matters, not the name').toBe('\n');
-    expect(submitFor('/bin/zsh', 'linux')).toBe('\n');
+  it('is that on a target, whose shell nobody here knows, also from Windows', () => {
+    expect(submitFor('', 'win32')).toBe('\r');
+    expect(submitFor('', 'darwin')).toBe('\r');
+  });
+
+  /**
+   * Typed at a real shell, on a terminal of its own that `script` gives it, whose person has Ctrl+J type another command.
+   * On a Mac alone: elsewhere `script` takes other arguments.
+   */
+  it.skipIf(process.platform !== 'darwin').each([
+    { shell: '/bin/zsh', startup: '.zshrc', ctrlJ: `bindkey -s '^J' '^Uecho other^M'`, args: ['-i'] },
+    { shell: '/bin/bash', startup: '.bashrc', ctrlJ: `bind '"\\C-j": "\\C-uecho other\\C-m"'`, args: ['--noprofile', '-i'] },
+  ])('has $shell run the line, whatever Ctrl+J does there', async ({ shell, startup, ctrlJ, args }) => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-typed-line-'));
+    fs.writeFileSync(path.join(home, startup), `${ctrlJ}\nPS1='ready> '\n`);
+    // Through `cat`, since `script` takes a file or a pipe, and what Node gives a child to read from is a socket
+    const typed = spawn('/bin/sh', ['-c', 'cat | script -q /dev/null "$0" "$@"', shell, ...args], {
+      cwd: home,
+      env: { HOME: home, PATH: process.env.PATH, TERM: 'dumb' },
+    });
+    const ended = once(typed, 'exit');
+    let screen = '';
+    typed.stdout.on('data', (printed) => (screen += printed));
+    try {
+      // Not before its prompt is there: until then the terminal makes a `\n` of either
+      await settles(() => expect(screen).toContain('ready> '));
+      typed.stdin.write(`echo $((6 * 7))${submitFor(shell)}`);
+      await settles(() => expect(screen).toMatch(/^(?:42|other)\r\n[^]*ready> /m));
+      expect(screen).toMatch(/^42\r\n/m);
+    } finally {
+      typed.stdin.end('exit\r');
+      await ended;
+      fs.rmSync(home, { recursive: true, force: true });
+    }
   });
 });

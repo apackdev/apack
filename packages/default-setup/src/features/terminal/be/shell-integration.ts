@@ -298,13 +298,6 @@ const MARKS = {
  */
 const TAKE_KEY = '__apack_key=${' + MARKS_KEY_VARIABLE + '-}; unset ' + MARKS_KEY_VARIABLE;
 
-/**
- * How bash and zsh take back the name the terminal has from before them. A shell begins under the screen that the one before
- * it left, and the terminal is still called what a program of that one called it: an editor's file, an agent that is gone.
- * Before the user's own configuration too, which may name it, and mostly doesn't. fish names it by itself, at each prompt.
- */
-const TAKE_NAME_BACK = "printf '\\033]2;\\007'";
-
 /** A file this feature writes, and what goes in it */
 export interface IntegrationFile {
   /** Relative to the integration directory */
@@ -388,7 +381,7 @@ export function integrationFor(
           at: 'apack.bash',
           contents:
             `# Written by apack. Sources your own configuration first, then reports where it is and what it runs.\n`
-            + `${TAKE_KEY}\n${TAKE_NAME_BACK}\n[ -f "\${APACK_BASHRC:-$HOME/.bashrc}" ] && . "\${APACK_BASHRC:-$HOME/.bashrc}"\n${MARKS.bash}\n`,
+            + `${TAKE_KEY}\n[ -f "\${APACK_BASHRC:-$HOME/.bashrc}" ] && . "\${APACK_BASHRC:-$HOME/.bashrc}"\n${MARKS.bash}\n`,
         },
       ],
       keyed: true,
@@ -426,8 +419,7 @@ export function integrationFor(
           at: '.zshrc',
           contents:
             `# Written by apack. Sources your own configuration first, then reports where it is and what it runs.\n`
-            // Not in `.zshenv`: every zsh reads that one, also one whose output a script takes
-            + `${TAKE_NAME_BACK}\nZDOTDIR="\${APACK_USER_ZDOTDIR:-${theirs}}"\nunset APACK_USER_ZDOTDIR\n`
+            + `ZDOTDIR="\${APACK_USER_ZDOTDIR:-${theirs}}"\nunset APACK_USER_ZDOTDIR\n`
             + `[ -f "\${ZDOTDIR}/.zshrc" ] && . "\${ZDOTDIR}/.zshrc"\n${MARKS.zsh}\n`,
         },
       ],

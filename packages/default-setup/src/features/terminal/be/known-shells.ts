@@ -152,20 +152,24 @@ export function directoryToStart(cwd: string | undefined): { cwd: string; refuse
 }
 
 /**
- * What ends a typed line for a shell on `platform`.
+ * What ends a line that is typed for the person, for a shell on `platform`. A terminal on a target names no `shell`.
  *
- * **Measured on Windows, 2026-11-07**, through a real ConPTY: `\n` is echoed and never runs, `\r` alone
- * does not get that far, and `\r\n` both echoes and runs. A POSIX pty's line discipline takes `\n`.
+ * **What the Enter key sends, `\r`.** A line editor takes it as that key, and for what reads its line from the terminal
+ * itself, the terminal makes a `\n` of it. A `\n` is a key of its own to a line editor, Ctrl+J: most run the line then
+ * too, but not for a person who gave that key another meaning.
+ *
+ * **Except in a Windows console for any shell but PowerShell**, measured through a real ConPTY on 2026-11-07 and the day
+ * after: `cmd` runs a line at `\r\n` alone, while PowerShell takes the line at the `\r` and waits for more at the `\n`, so
+ * it shows `>>` and nothing runs.
+ *
+ * Of what runs on a target nothing is known here, so it is sent `\r` whatever this machine is. `cmd` alone is known not to
+ * run a line at it.
  *
  * It belongs to the session rather than to the window, which is why it is computed here and carried on the
  * descriptor: a window has no idea which shell is on the other end.
  */
-export function submitFor(shell?: string, platform: NodeJS.Platform = process.platform): string {
-  if (platform !== 'win32') return '\n';
-  // **PowerShell takes a bare carriage return, and `\r\n` is wrong for it** — measured on Windows,
-  // 2026-11-08. The trailing newline opens its continuation prompt: the line is taken, the parser then
-  // waits for more, and the command never runs. The screen shows `>>` and nothing else, which reads like
-  // the terminal having ignored the keystroke.
-  const name = path.win32.basename(shell ?? '').toLowerCase();
+export function submitFor(shell: string | undefined, platform: NodeJS.Platform = process.platform): string {
+  if (platform !== 'win32' || !shell) return '\r';
+  const name = path.win32.basename(shell).toLowerCase();
   return name.startsWith('powershell') || name.startsWith('pwsh') ? '\r' : '\r\n';
 }
