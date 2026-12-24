@@ -40,7 +40,9 @@ describe('a data dir the schema can’t be read of', () => {
       { id: 'a', entities: ['Shared'] },
       { id: 'b', entities: ['Shared'] },
     ]);
-    expect(() => schemaOf(colliding)).toThrow(/^Pack "b" in .*packs.b: Entity type "Shared" claimed by both "a\/stored" and "b\/stored"$/);
+    expect(() => schemaOf(colliding)).toThrow(
+      /^Pack "b" in .*packs.b: Entity type "Shared" is claimed by both "a\/stored" and "b\/stored"$/,
+    );
 
     const numbered = dataDirWithPacks();
     for (const [id, name] of [
@@ -50,7 +52,7 @@ describe('a data dir the schema can’t be read of', () => {
       const memo = entity({ title: text() }, { shortCode: 'MEM' });
       installed(numbered, testPack({ id, features: { stored: { entities: { [name]: memo } } } }).manifest);
     }
-    expect(() => schemaOf(numbered)).toThrow('Short code prefix "MEM" claimed by both "a/stored" and "b/stored"');
+    expect(() => schemaOf(numbered)).toThrow('Short code prefix "MEM" is claimed by both "a/stored" and "b/stored"');
   });
 });
 
@@ -63,7 +65,6 @@ it('holds the rows of a pack’s entities to what the app holds them to', () => 
   expect(schema.entities.Memo).toBe('Memo');
   expect(schema.getRowRules?.('Memo')).toMatchObject({ required: ['stars', 'title'], shortCode: 'MEM', indexes: ['stars'] });
   expect(schema.getRowRules?.('Unknown')).toBeUndefined();
-  expect(['MEM-4', 'XYZ-4'].map(schema.entityTypeOfShortCode)).toEqual(['Memo', undefined]);
 });
 
 // `--schema-from` names a place, so one flag covers every pack behind it: a manifest, a pack's folder, or a folder of packs

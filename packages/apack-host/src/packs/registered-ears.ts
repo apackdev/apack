@@ -1,6 +1,6 @@
 // The names and rules that the app's database is held to: the host's and every registered pack's.
 import type { RankDeclaration } from '@elmdb/ears';
-import { _shortCodeTypes, type PackEARS } from '@apackdev/sdk/framework';
+import type { PackEARS } from '@apackdev/sdk/framework';
 import { HOST_ENTITY_TYPES } from '../app-state/index.ts';
 
 const OF_THE_APP: PackEARS = { entities: Object.fromEntries(HOST_ENTITY_TYPES.map((type) => [type, type])), relKinds: {}, roles: {} };
@@ -20,7 +20,6 @@ export function createRegisteredEars(registered: () => Iterable<{ readonly ears?
   const rowDefaults = all((ears) => ears.defaults);
   const relationRules = all((ears) => ears.relationRules);
   const ranks = all((ears) => ears.ranks);
-  const shortCodeTypes = derived(() => _shortCodeTypes([...rowRules()]));
   const typesIn = (names: () => ReadonlyMap<string, string>) => derived((): ReadonlySet<string> => new Set(names().values()));
 
   return {
@@ -36,6 +35,5 @@ export function createRegisteredEars(registered: () => Iterable<{ readonly ears?
     getRowDefaults: (type: string) => rowDefaults().get(type),
     getRelationRules: (kind: string) => relationRules().get(kind),
     getRankIndexes: derived((): Readonly<Record<string, RankDeclaration>> => Object.fromEntries(ranks())),
-    entityTypeOfShortCode: (code: string) => shortCodeTypes()(code),
   };
 }

@@ -4,7 +4,7 @@ import * as path from 'node:path';
 import { inspect } from 'node:util';
 import type { DbIo } from './target';
 
-export const OUTPUT_FORMATS = ['pretty', 'json', 'csv'] as const;
+const OUTPUT_FORMATS = ['pretty', 'json', 'csv'] as const;
 export type OutputFormat = (typeof OUTPUT_FORMATS)[number];
 
 export function outputFormat(value: unknown): OutputFormat {

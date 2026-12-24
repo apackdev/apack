@@ -10,7 +10,7 @@
           Use
         </Button>
         <Menu align="end" :items="() => actionsFor(key)">
-          <IconButton size="sm" :icon="Ellipsis" :label="`What to do with ${key.label}`" />
+          <IconButton size="sm" :icon="Ellipsis" :label="`Actions for ${key.label}`" />
         </Menu>
       </div>
     </li>
@@ -41,7 +41,7 @@ const emit = defineEmits<{
 
 const actionsFor = (key: SecretMetadata): MenuItem[] => [
   { label: 'Rename…', run: () => emit('rename', key) },
-  { label: 'Replace the key…', run: () => emit('replace', key) },
+  { label: 'Replace key…', run: () => emit('replace', key) },
   { separator: true },
   { label: 'Delete…', danger: true, run: () => emit('delete', key) },
 ];

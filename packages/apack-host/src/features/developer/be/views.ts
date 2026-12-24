@@ -20,7 +20,7 @@ export const developerViews: ViewDefinitions & Record<keyof DeveloperViews, unkn
   log: feedView<LogRequest>(({ log, ...request }, shown) => {
     const directory = process.env.APACK_LOG_DIR;
     if (directory) return followLog(path.join(directory, LOG_FILES[log]), request, shown);
-    queueMicrotask(() => shown.fail('apack was started without a folder for its logs (APACK_LOG_DIR), so it keeps none.'));
+    queueMicrotask(() => shown.fail("apack was started without a folder for its logs (APACK_LOG_DIR), so it doesn't keep any."));
     return () => {};
   }),
 };

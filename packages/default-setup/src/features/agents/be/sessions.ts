@@ -48,7 +48,8 @@ export function takeOver(id: AgentSession['id'], thread: IdOf, { ref, cwd, updat
   changeSession(id, { ref, cwd, worktreeOf: undefined, cut: undefined, window: undefined, model: undefined });
   let last: IdOf | undefined;
   for (const { ref: name, user, reply, at = updatedAt ?? Date.now() } of turns) {
-    const turn = addTurn({ thread, session: id, state: 'done', requests: [], ref: name, startedAt: at, endedAt: at });
+    // Its start is left out, for how long it took isn't known
+    const turn = addTurn({ thread, session: id, state: 'done', requests: [], ref: name, endedAt: at });
     const add = (sender: 'user' | 'assistant', text: string) =>
       chatCommands.addMessage({ threadId: thread, text, sender, turn, timestamp: at, skipRelink: true }).id;
     changeTurn(turn, { message: user ? add('user', user) : undefined, reply: reply ? add('assistant', reply) : undefined });

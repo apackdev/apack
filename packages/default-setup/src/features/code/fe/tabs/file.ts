@@ -1,7 +1,7 @@
 // A file open in a tab of this window: what it is, and its text against what is on disk, which is read again whenever
 // something else writes it, for as long as the tab is open.
 import { given } from '@apackdev/state';
-import { state } from '#generated/state.ts';
+import { state } from '#generated/fe.ts';
 import type { FileContent } from '../../be/types.ts';
 import { afterRead, afterSave, isUnsaved, marked, textRead, type EditedText, type TextEvent, type TextReport } from './edited-text.ts';
 

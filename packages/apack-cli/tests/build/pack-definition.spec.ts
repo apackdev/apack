@@ -43,7 +43,7 @@ it('describes the pack its pack.ts defines, from the files it says it read, and 
     features: { memos: { description: 'Fixture memos' } },
   });
   expect(Object.keys(generated)).toEqual(expect.arrayContaining(['src/__generated__/ears.ts', 'src/__generated__/frontend.ts']));
-  expect(read.map((file) => path.relative(root, file))).toEqual(expect.arrayContaining(['pack.ts', 'src/features/memos/feature.ts']));
+  expect(read).toEqual(expect.arrayContaining(['pack.ts', 'src/features/memos/feature.ts'].map((file) => path.join(root, file))));
   expect(fs.readdirSync(path.join(root, PACK_WORK_DIR))).toEqual([]);
 });
 
@@ -96,9 +96,9 @@ export const memos = defineFeature({
   expect(await compile({} as ContentCompileContext)).toEqual([{ name: 'createInspector' }]);
 
   // The suite's runner has the process read this repository's source, and a pack is still built against what is published
-  const required = Object.keys(createRequire(import.meta.url).cache).filter((file) => file.includes('/apack-sdk/'));
+  const required = Object.keys(createRequire(import.meta.url).cache);
   expect(required).toContain(path.join(REPO_ROOT, 'packages/apack-sdk/dist/define/index.js'));
-  expect(required.filter((file) => file.includes('/apack-sdk/src/'))).toEqual([]);
+  expect(required.filter((file) => file.startsWith(path.join(REPO_ROOT, 'packages/apack-sdk/src')))).toEqual([]);
 });
 
 it('takes the text of a script with the names it has, though a module of the pack has the same at its top', async () => {

@@ -5,10 +5,10 @@
   "type": "module",
   "description": "",
   "scripts": {
-    "build": "cross-env NODE_OPTIONS=--max-old-space-size=8192 tsup",
+    "build": "tsup",
     "typecheck": "tsc -p . --noEmit && tsc -p tsconfig.test.json",
-    "build:dev": "cross-env NODE_OPTIONS=--max-old-space-size=8192 tsup --env.NODE_ENV development",
-    "build:dev:watch": "cross-env-shell NODE_OPTIONS=--max-old-space-size=8192 tsup --env.NODE_ENV development --watch src --watch ../apack-host/src --watch ../apack-pack-format/src --watch ../apack-sdk/src",
+    "build:dev": "tsup --env.NODE_ENV development",
+    "build:dev:watch": "tsup --env.NODE_ENV development --watch src --watch ../apack-host/src --watch ../apack-pack-format/src --watch ../apack-sdk/src",
     "dev:types": "tsc -p . --noEmit --watch --preserveWatchOutput",
     "dev:serve": "node ../../scripts/with-source.mjs tsx --watch src/server.ts",
     "start": "node ../../scripts/with-source.mjs node dist/server.js",
@@ -18,19 +18,12 @@
   "keywords": [],
   "author": "angel santiago",
   "main": "dist/server.js",
-  "types": "dist/types.d.ts",
   "files": [
     "dist/**/*",
     "!dist/**/*.map"
   ],
   "exports": {
-    ".": {
-      "types": {
-        "@apackdev/source": "./src/types.ts",
-        "default": "./dist/types.d.ts"
-      },
-      "default": "./dist/server.js"
-    },
+    ".": "./dist/server.js",
     "./dist/*": "./dist/*"
   },
   "license": "ISC",
@@ -53,7 +46,6 @@
     "@apackdev/pack-format": "*",
     "@apackdev/sdk": "*",
     "@types/node": "^24.12.0",
-    "cross-env": "^10.1.0",
     "esbuild": "^0.25.0",
     "tsup": "^9.0.0",
     "tsx": "^4.23.15",

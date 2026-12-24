@@ -286,6 +286,24 @@ describe('what a window reads', () => {
     await settles(() => expect(read()).toMatchObject([{ settings: held, plan: false, fixed: Object.keys(held) }, { plan: true }]));
   });
 
+  it('is whether the next turn plans as new threads do, for a thread where nothing was said yet of it', async () => {
+    const app = await openApp();
+    const one = chatWith(work, claude.provider);
+    const view = app.watchView<SessionInfo[]>('agents', 'sessions', { threadId: one.thread });
+    const plans = () => {
+      const update = view.updates.at(-1);
+      return update?.ok ? update.value.map(({ plan }) => plan) : [];
+    };
+    await settles(() => expect(plans()).toEqual([true]));
+    settings().set({ path: ['plansFirst'], value: false });
+    await settles(() => expect(plans()).toEqual([false]));
+    settings().set({ path: ['plansFirst'], value: true });
+    await settles(() => expect(plans()).toEqual([true]));
+
+    await app.asked('send', { threadId: one.thread, text: 'say hello' });
+    expect(await one.quiet()).toMatchObject({ plan: true });
+  });
+
   it('is what every agent took over the last days, once where a thread goes on from another', async () => {
     const app = await openApp();
     const view = app.watchView<UsageReport>('agents', 'usage', { today: Date.now() });
@@ -313,7 +331,9 @@ describe('what a window reads', () => {
     const other = fork({ threadId: one.thread, messageId }, scope).threadId;
     await quietIn(other);
     expect(turnsOf(other)).toHaveLength(2);
-    await settles(() => expect(read()).toMatchObject(taken));
+    // Asked for anew: what is followed says the same for as long as it has not read the copies
+    const anew = await app.watchView<UsageReport>('agents', 'usage', { today: Date.now() }).next();
+    expect(anew).toMatchObject({ ok: true, value: taken });
     transact(() => {
       removeThreadRows(one.thread);
       threadCommands.delete(one.thread);
@@ -346,10 +366,12 @@ describe('what a window reads', () => {
     );
     const [first, second] = waiting();
     const to = ({ messageId, threadId }: WaitingRequest) => ({ surface: 'threads', open: { type: 'OPEN_MESSAGE', threadId, messageId } });
-    expect(attention(), 'and the list of what needs them has it').toMatchObject([
-      { id: first!.blockId, reason: 'permission', title: 'A chat', detail: first!.title, since: first!.since, ...to(first!) },
-      { id: second!.blockId, reason: 'question', title: 'A chat', detail: 'Which colour?', ...to(second!) },
-    ]);
+    await settles(() =>
+      expect(attention(), 'and the list of what needs them has it').toMatchObject([
+        { id: first!.blockId, reason: 'permission', title: 'A chat', detail: first!.title, since: first!.since, ...to(first!) },
+        { id: second!.blockId, reason: 'question', title: 'A chat', detail: 'Which colour?', ...to(second!) },
+      ]),
+    );
     one.stop();
     other.stop();
     await settles(() => expect([...waiting(), ...attention()]).toEqual([]));

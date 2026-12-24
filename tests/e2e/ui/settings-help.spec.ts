@@ -30,7 +30,7 @@ test('unavailable help targets explain the problem and return to the index', asy
       target: { packId: 'missing-pack', articleId: 'missing' },
     }),
   );
-  await expect(appPage.getByText('This article is gone')).toBeVisible();
+  await expect(appPage.getByText('This article is no longer available')).toBeVisible();
   await appPage.getByRole('button', { name: 'Browse all help' }).click();
   await expect(appPage.getByRole('button', { name: ARTICLE })).toBeVisible();
 });

@@ -1,6 +1,6 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import { forNet, state, type Asks, type Net } from '@apackdev/state';
-import type { ContractAsks, HostSystemAsksOf, IncomingOnlyEventsOf, NormalizeAsk, NormalizeAsks } from '../../src/events/index.ts';
+import type { ContractAsks, IncomingOnlyEventsOf, NormalizeAsk, NormalizeAsks } from '../../src/events/index.ts';
 import type { HostLifecycleEvents, NetView, NetViews, StateMatchesContract } from '../../src/framework/index.ts';
 
 describe('@apackdev/state contract normalizers and StateMatchesContract', () => {
@@ -23,7 +23,6 @@ describe('@apackdev/state contract normalizers and StateMatchesContract', () => 
     expectTypeOf<Normalized['FULL']['progress']>().toEqualTypeOf<{ count: number }>();
     expectTypeOf<NormalizeAsks<never>>().toEqualTypeOf<{}>();
     expectTypeOf<NormalizeAsk<{ args: { n: number }; refuses: 'bad' }>['refuses']>().toEqualTypeOf<'bad'>();
-    expectTypeOf<HostSystemAsksOf<'host/bus'>>().toEqualTypeOf<{}>();
   });
 
   it('gives a view that takes nothing `args: {}` for Net["views"]', () => {

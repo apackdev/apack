@@ -15,7 +15,7 @@ both sides):
 | `transport/` | the connections of windows and local tools: who may connect, what each is served, and the root events between them and the app | `transport/` (the client) |
 | `adapters/` | this process's implementations of what host code is given — today the console | `adapters/` |
 
-`server.ts` and `types.ts` sit at the root. There is no `core/`, `shared/`, `lib/` or `utils/`: a folder
+`server.ts` sits at the root. There is no `core/`, `shared/`, `lib/` or `utils/`: a folder
 named for a layer rather than a job takes whatever nobody placed, and the guard rejects one. Anything that isn't
 transport, boot or composition belongs in `@apackdev/host`, which the same guard is there to keep true.
 
@@ -24,7 +24,6 @@ transport, boot or composition belongs in `@apackdev/host`, which the same guard
 | Path | Purpose |
 |------|---------|
 | `server.ts` | Entry. Installs the fatal error handling (`boot/errors.ts`) and the shutdown bridge (`boot/lifecycle.ts`, so a quit or a dev reload that arrives while the app starts ends it before anything is served), loads `.env` (`loadEnvFile()`, `boot/env.ts`), starts the app (`startApp()`) and serves it (`startHostTransport()`). A failure is written to stderr as a `{"__fatal": true, message, stack, source}` JSON line and the process exits 1 |
-| `types.ts` | The `types` entry (`dist/types.d.ts`): `EARS`, `BaseEntity`, pack content preview types |
 | `adapters/logging.ts` | Log output (below) |
 | `runtime/index.ts` | The composition: `startApp()`, which starts the app and returns it as one object (below) |
 | `transport/tool-server.ts` | `startHostTransport()`: who can connect. It gives each window's port and each tool's socket to the link bus under a connection id of its own, and writes `<appDir>/api-runtime.json` (`0600`) |
@@ -86,7 +85,7 @@ This package keeps `elmdb` and `@elmdb/ears` as dependencies so the packaged app
 - Env (`getEnvironment`): `NODE_ENV` (`development` / `production`), `APACK_STARTUP_ID`, `APACK_LOG_DIR` (main's log dir), `SHIPPED_PACKS_DIR` (`packages/`, or `<resources>/app/packages` packaged: the packs the app installs at first boot), `APACK_ENV`, `APACK_USER_DATA_DIR`.
 - `process-manager.ts` line-buffers stderr so `{"__fatal":` JSON lines split across chunks are reassembled before reporting the crash.
 
-Builds: `npm run dev` (root) runs `build:server:dev` → this package's `build:dev` (tsup, ESM `server.js` only, no tsc/dts/minify), beside the shipped pack's own first build; the app starts once both are there. `npm run build` runs `tsc --noEmit`, then tsup with ESM + CJS, `types.ts` declarations and minification. tsup bundles workspace packages from source (`@apackdev/source` + `module` conditions), stubs `.vue` imports. **It carries no pack's backend**: every pack's runtime is loaded from its own `dist/runtime/index.cjs` at boot.
+Builds: `npm run dev` (root) runs `build:server:dev` → this package's `build:dev` (tsup, not minified), beside the shipped pack's own first build; the app starts once both are there. `npm run build` is the same, minified. tsup bundles workspace packages from source (`@apackdev/source` + `module` conditions), stubs `.vue` imports. **It carries no pack's backend**: every pack's runtime is loaded from its own `dist/runtime/index.cjs` at boot.
 
 ## Logging and redaction (`src/adapters/logging.ts`)
 
@@ -94,13 +93,6 @@ Loggers and error reports are SDK code (`@apackdev/sdk/logger`): a bound `create
 
 - `captureConsole()`, the first thing a start does and the last a stop undoes, turns `console.log/debug/info/warn/error` into log events (`log` maps to `info`): args are formatted with `util.formatWithOptions` (no colors) and redacted. It prints every log event on `rootEvents` once, with the console's own methods (`[source] message meta`; `info` through `console.log`), so nothing is printed twice (`log-capture.spec.ts`). It returns what undoes it.
 - The Developer page doesn't listen: it reads `app-events.log`, which `emitLog` writes, so it has the lines of the boot and of earlier runs too (`packages/apack-host/src/features/developer/be/log-files.ts`).
-
-## Type contract
-
-`@app/server` exposes `src/types.ts` to TypeScript under the workspace `@apackdev/source` condition.
-Other consumers use compiled `dist/types.d.ts`. Runtime resolution uses the compiled server entry.
-Server code, tests and scripts use file-relative imports, so source contracts need no consumer-specific
-alias mapping or server build before other workspaces can typecheck them.
 
 ## Tests
 

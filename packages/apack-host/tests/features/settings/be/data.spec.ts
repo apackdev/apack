@@ -114,7 +114,7 @@ describe('the folder a person wrote', () => {
   });
 
   it.each(['', '   ', 'Backups', './Backups', '~someone/Backups'])('%j is none', async (written) => {
-    const refused = { ok: false, failure: { kind: 'folder', message: 'Give the whole path of the folder.' } };
+    const refused = { ok: false, failure: { kind: 'folder', message: 'Enter the folder’s full path.' } };
     expect(await host.ask('settings', 'exportBackup', { folder: written })).toEqual(refused);
     expect(await host.ask('settings', 'importBackup', { folder: written })).toEqual(refused);
     expect(await backupIn(written)).toBeNull();
@@ -209,7 +209,7 @@ describe('what is being done with the data', () => {
   };
   const BUSY = {
     ok: false,
-    failure: { kind: 'busy', message: 'Something else is being done with the app’s data. Wait for it to finish.' },
+    failure: { kind: 'busy', message: 'Another backup, restore or reset is in progress. Wait for it to finish.' },
   };
 
   it('is shown to every window, also one that opens meanwhile, and after that how it ended', async () => {

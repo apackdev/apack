@@ -1,7 +1,7 @@
 <template>
   <FoldedSection
-    v-if="list.length > 0"
     v-model:query="query"
+    :shown="list.length > 0"
     label="Stashes"
     search-label="Search stashes"
     :count="list.length"
@@ -27,7 +27,7 @@
         <RowActions v-if="data.stash" :actions="actionsOf(data.stash)" />
         <LineCount v-else :count="data.file" />
       </template>
-      <template #empty><p class="px-1.5 py-1 text-xs text-fg-muted">No stash matches.</p></template>
+      <template #empty><p class="px-1.5 py-1 text-xs text-fg-muted">No stashes match “{{ query.trim() }}”</p></template>
     </Tree>
   </FoldedSection>
 </template>

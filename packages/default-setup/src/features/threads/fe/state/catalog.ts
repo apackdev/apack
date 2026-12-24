@@ -3,7 +3,7 @@
 // (`../thread-actions.ts`).
 import type { Read } from '@apackdev/state';
 import type { ThreadFilter } from '#features/threads/be/thread-list.ts';
-import { state } from '#generated/state.ts';
+import { state } from '#generated/fe.ts';
 import type { ThreadsSettings } from '../../be/types.ts';
 
 /** What the list and the board show, by what a person chose in their header */

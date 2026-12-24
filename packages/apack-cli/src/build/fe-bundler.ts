@@ -130,7 +130,7 @@ function moduleFile(id: string): string | undefined {
   return fs.existsSync(file) ? fs.realpathSync.native(file) : undefined;
 }
 
-export function packExternalsPlugin(packDir: string, build: FrontendSettings): VitePlugin {
+function packExternalsPlugin(packDir: string, build: FrontendSettings): VitePlugin {
   const bundleUi = build.bundleUi === true;
   const resolveFrom = sharedResolveDirs(packDir);
   const feDeps = getSharedFeDeps(...resolveFrom);

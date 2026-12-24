@@ -109,7 +109,7 @@ it('leads back from a guide that was opened from elsewhere, and offers no way ba
 it('says that a guide is gone, and leads back to those there are', async () => {
   openHelp({ packId: 'first', articleId: 'moved' });
   await settle();
-  expect(reader().textContent).toContain('This article is gone');
+  expect(reader().textContent).toContain('This article is no longer available');
   await click('button', 'Browse all help');
   expect(offered()).toHaveLength(5);
 });

@@ -11,9 +11,9 @@
   >
     <TextField
       v-model="source"
-      label="Where it is"
+      label="Source"
       placeholder="owner/repo"
-      hint="A GitHub repository as owner/repo or owner/repo@tag, the address of a .tgz or .zip file, or a folder."
+      hint="A GitHub repository (owner/repo or owner/repo@tag), the URL of a .tgz or .zip file, or a folder."
       :error="problem?.text"
       autocomplete="off"
       spellcheck="false"
@@ -44,8 +44,8 @@ const emit = defineEmits<{ close: [] }>();
 
 const description = computed(() =>
   props.replaces
-    ? `Yours has to have the same id, “${props.replaces.id}”. It takes the place of the installed files, and you update it from then on. What the pack stored stays, its settings too.`
-    : 'A pack runs with the same access to your files and accounts as you have, so install only from publishers you trust.',
+    ? `Your version must have the same ID, “${props.replaces.id}”. It replaces the installed files, and from then on you update the pack yourself. The pack’s data and settings are kept.`
+    : 'Packs have the same access to your files and accounts as you do. Only install packs from publishers you trust.',
 );
 
 const source = ref('');
@@ -72,9 +72,9 @@ async function submit() {
     ? await attempt(
         `Couldn’t replace ${replaces.name}`,
         () => changePack(replaces.id, 'Replacing', 'replace', { packId: replaces.id, ...from }),
-        `${replaces.name} is replaced`,
+        `${replaces.name} was replaced`,
       )
-    : await attempt(`Couldn’t install ${packSlug}`, () => changePack(packSlug, 'Installing', 'install', from), `${packSlug} is installed`);
+    : await attempt(`Couldn’t install ${packSlug}`, () => changePack(packSlug, 'Installing', 'install', from), `${packSlug} was installed`);
   isWorking.value = false;
   if (isDone) emit('close');
 }

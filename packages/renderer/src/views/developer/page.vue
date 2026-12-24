@@ -1,5 +1,5 @@
 <template>
-  <div class="flex h-full min-h-0 flex-col bg-base text-fg">
+  <div class="flex h-full min-h-0 flex-col bg-surface text-fg">
     <header class="flex h-header shrink-0 items-center gap-3 border-b border-line px-3">
       <Segmented
         label="Page"
@@ -11,7 +11,7 @@
       />
       <Segmented
         v-if="mode !== 'logs'"
-        label="What is shown of the data"
+        label="Data view"
         hide-label
         size="sm"
         :model-value="mode"

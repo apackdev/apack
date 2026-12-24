@@ -78,7 +78,7 @@ const BLOCKS: readonly BlockItem[] = [
   },
   ...BLOCK_KINDS,
   { label: 'Horizontal line', icon: Minus, command: (editor) => editor.chain().focus().setHorizontalRule().run() },
-  { label: 'Details', icon: ChevronDown, command: (editor) => editor.chain().focus().setDetails().run() },
+  { label: 'Collapsible section', icon: ChevronDown, command: (editor) => editor.chain().focus().setDetails().run() },
 ];
 
 const more = inject(EXTRA_BLOCK_ITEMS_KEY, []);

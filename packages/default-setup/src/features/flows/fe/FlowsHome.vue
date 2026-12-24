@@ -32,6 +32,7 @@
 
 <script setup lang="ts">
 import { ref } from 'vue';
+import { usePageCommands } from '@apackdev/sdk/fe';
 import Button from '@apackdev/ui/design/Button';
 import IconButton from '@apackdev/ui/design/IconButton';
 import Menu, { type MenuItem } from '@apackdev/ui/design/Menu';
@@ -67,12 +68,17 @@ async function make() {
   if (id !== undefined) emit('added', id);
 }
 
+const pauseOrResume = () => void set({ path: ['isPaused'], value: !settings.isPaused });
+const exportAll = () => void exportThese((all.data ?? []).map(({ id }) => id));
+
 const moreItems = (): MenuItem[] => [
   settings.isPaused
-    ? { label: 'Resume all flows', icon: Play, run: () => void set({ path: ['isPaused'], value: false }) }
-    : { label: 'Pause all flows', icon: Pause, run: () => void set({ path: ['isPaused'], value: true }) },
+    ? { label: 'Resume all flows', icon: Play, run: pauseOrResume }
+    : { label: 'Pause all flows', icon: Pause, run: pauseOrResume },
   { separator: true },
   { label: 'Import…', icon: Upload, run: () => void importFiles() },
-  { label: 'Export all…', icon: Download, run: () => void exportThese((all.data ?? []).map(({ id }) => id)) },
+  { label: 'Export all…', icon: Download, run: exportAll },
 ];
+// It is there while a flow is open too, so another can be made then
+usePageCommands({ 'new-flow': () => void make(), 'pause': pauseOrResume, 'import': () => void importFiles(), 'export': exportAll });
 </script>

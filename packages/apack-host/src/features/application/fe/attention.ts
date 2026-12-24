@@ -14,10 +14,11 @@ export interface WindowAttention extends AttentionItem {
   readonly from: string;
 }
 
-/** Whether it waits for the person. The others have ended, and only want to be seen */
-export const isWaiting = ({ reason }: AttentionItem): boolean => reason !== 'done' && reason !== 'error';
+/** Whether it waits for the person. The others only want to be seen */
+export const isWaiting = ({ reason }: AttentionItem): boolean => !['done', 'error', 'notice'].includes(reason);
 
-const SAYS: Record<AttentionReason, string> = {
+/** A notice has only its own words */
+const SAYS: Record<Exclude<AttentionReason, 'notice'>, string> = {
   permission: 'Needs permission',
   question: 'Has a question',
   auth: 'Needs you to sign in',
@@ -27,21 +28,22 @@ const SAYS: Record<AttentionReason, string> = {
 };
 
 /** What an item is about, in one line of plain text: why it is there, and its own words */
-export const describeAttention = ({ reason, detail }: AttentionItem): string => [SAYS[reason], detail].filter(Boolean).join(': ');
+export const describeAttention = ({ reason, detail }: AttentionItem): string =>
+  [reason !== 'notice' && SAYS[reason], detail].filter(Boolean).join(': ');
 
 const urgency = (item: AttentionItem): number => (isWaiting(item) ? 0 : item.reason === 'error' ? 1 : 2);
 
 /**
- * The list once `from` has these. A person goes through it in its order: what waits, then what failed, then what is done, the
+ * The list once `from` has these. A person goes through it in its order: what waits, then what failed, then the rest, the
  * longest first
  */
-export const withAttention = (list: readonly WindowAttention[], from: string, items: readonly AttentionItem[]): WindowAttention[] =>
+const withAttention = (list: readonly WindowAttention[], from: string, items: readonly AttentionItem[]): WindowAttention[] =>
   [...list.filter((item) => item.from !== from), ...items.map((item) => ({ ...item, from, key: `${from}/${item.id}` }))].sort(
     (a, b) => urgency(a) - urgency(b) || a.since - b.since || a.key.localeCompare(b.key),
   );
 
 /** The one to go to next: the first, or the one after `last`, where the person was, while that still needs them */
-export const nextAttention = (list: readonly WindowAttention[], last: string | null): WindowAttention | undefined =>
+const nextAttention = (list: readonly WindowAttention[], last: string | null): WindowAttention | undefined =>
   list[(list.findIndex(({ key }) => key === last) + 1) % list.length];
 
 /** The features that list something */

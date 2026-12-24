@@ -1,11 +1,7 @@
 <template>
   <section class="px-1.5 py-2" :aria-label="title">
     <div class="mb-0.5 flex h-6 items-center gap-1 pl-1.5 pr-1">
-      <h3
-        class="min-w-0 flex-1 truncate text-2xs font-semibold uppercase tracking-wide"
-        :class="isInConflict ? 'text-warning' : 'text-fg-subtle'"
-        >{{ title }}</h3
-      >
+      <h3 class="min-w-0 flex-1 truncate text-xs font-medium" :class="isInConflict ? 'text-warning' : 'text-fg-subtle'">{{ title }}</h3>
       <slot />
     </div>
     <Tree

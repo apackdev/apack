@@ -3,6 +3,7 @@
 import { query } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { chatCommands } from '#features/threads/be/repository/index.ts';
+import { shortened } from '#features/threads/one-line.ts';
 import { changeTurn, turnById } from './repository.ts';
 import type { AgentRequest, OpenRequest, PermissionChoice, RequestAnswer, RequestBlockProps } from './types.ts';
 import type { Turn } from '../entities.ts';
@@ -120,8 +121,6 @@ function aboutOf(request: AgentRequest): string {
       return 'Folder';
   }
 }
-
-const shortened = (text: string, length: number) => (text.length > length ? `${text.slice(0, length - 1)}…` : text);
 
 /** An answer as it may be kept: a value typed into a secret field goes to the agent, and nowhere else */
 function withoutSecrets(request: AgentRequest, answer: RequestAnswer): RequestAnswer {

@@ -12,8 +12,8 @@
     <RestoreBackup :doing="doing" :end="work.data?.restore" :made-at="work.data?.backup?.at" @restore="restore" />
     <Section title="Reset" danger>
       <ActionRow
-        label="Everything in the app"
-        help="Deletes what you made, your pictures and files, your settings, the history of flow runs and your API keys. The packs you installed stay."
+        label="All data"
+        help="Deletes your content, images and files, settings, flow run history and API keys. Installed packs are kept."
       >
         <Button
           variant="solid"
@@ -22,7 +22,7 @@
           :disabled="doing !== undefined && doing !== 'reset'"
           @click="reset()"
         >
-          Reset app…
+          Reset apack…
         </Button>
       </ActionRow>
       <TransferEnd :result="resultOf(work.data?.reset)" :failed="WORDS.reset.failed" :at="work.data?.reset?.at" />
@@ -86,8 +86,7 @@ function tell(job: Job, outcome: Outcome<unknown, { kind: string; message: strin
   }
   const { kind, message } = outcome.failure;
   if (kind === 'failed' && isSeen) return;
-  const why =
-    kind === 'disconnected' ? 'The app’s backend stopped before it was done. Look at what is there before you try again.' : message;
+  const why = kind === 'disconnected' ? 'apack’s backend stopped before it finished. Check your data before you try again.' : message;
   notify({ kind: 'error', title: WORDS[job].failed, text: why });
 }
 
@@ -117,7 +116,7 @@ const backUpFirst = (askAgain: (madeIn: string) => void) => ({
     if (madeIn && !isGone) askAgain(madeIn);
   },
 });
-const backedUpIn = (madeIn: string | undefined) => (madeIn ? `What there is now is backed up in ${madeIn}.\n\n` : '');
+const backedUpIn = (madeIn: string | undefined) => (madeIn ? `Your current data is backed up in ${madeIn}.\n\n` : '');
 
 async function restore(from: string, backup: BackupSummary, madeIn?: string) {
   const sure = await confirm({
@@ -132,8 +131,8 @@ async function restore(from: string, backup: BackupSummary, madeIn?: string) {
   let outcome = await begin(false);
   if (!outcome.ok && outcome.failure.kind === 'unknown-databases') {
     const withoutThem = await confirm({
-      title: 'Restore it without some of what it holds?',
-      text: `The backup was made by a newer version of the app and also holds ${outcome.failure.databases.join(', ')}, which this one has no place for. Nothing has been changed yet.`,
+      title: 'Restore without some of the data?',
+      text: `This backup was made by a newer version of apack. It also contains ${outcome.failure.databases.join(', ')}, which this version can’t restore. Nothing has been changed yet.`,
       action: 'Restore the rest',
       danger: true,
     });
@@ -145,8 +144,8 @@ async function restore(from: string, backup: BackupSummary, madeIn?: string) {
 
 async function reset(madeIn?: string) {
   const sure = await confirm({
-    title: 'Erase everything in the app?',
-    text: `${backedUpIn(madeIn)}What you made is deleted, with your pictures and files, your settings, the history of flow runs and your API keys, which no backup holds. The app then starts over. This cannot be undone.`,
+    title: 'Erase everything in apack?',
+    text: `${backedUpIn(madeIn)}This deletes your content, images and files, settings, flow run history and API keys. Backups never include API keys. Installed packs are kept. apack then restarts. This can’t be undone.`,
     action: 'Erase everything',
     danger: true,
     instead: madeIn ? undefined : backUpFirst((folder) => void reset(folder)),
@@ -157,7 +156,7 @@ async function reset(madeIn?: string) {
   try {
     await restartApp();
   } catch (error) {
-    notify({ kind: 'warning', title: 'Everything is erased', text: errorMessage(error) });
+    notify({ kind: 'warning', title: 'Everything was erased', text: errorMessage(error) });
   }
 }
 </script>

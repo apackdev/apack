@@ -4,7 +4,5 @@ dist/
 src/__generated__/
 *.tgz
 
-# Test output
-
 # `apack drive` scaffolds this on first use, which verifying the command against this fixture does
 drive/

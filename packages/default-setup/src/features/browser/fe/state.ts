@@ -2,9 +2,8 @@
 // window follows; the pages are the main process's, which is told the tabs and sends their news. This runs while another
 // surface is drawn, as the pages do.
 import { surfaceStorage, type BrowserDownload, type BrowserPage, type SurfaceLifecycleEvent } from '@apackdev/sdk/fe';
-import { openSurface } from '#generated/fe.ts';
+import { openSurface, state, type PackNet } from '#generated/fe.ts';
 import { ref } from '#generated/ref.ts';
-import { state, type PackNet } from '#generated/state.ts';
 import { pageKey } from '../address.ts';
 import type { BrowserSettings, BrowserTabId, BrowserWindow } from '../be/types.ts';
 import type { ScreenTask } from '../tasks.ts';

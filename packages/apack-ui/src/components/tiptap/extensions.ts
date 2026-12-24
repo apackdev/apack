@@ -86,9 +86,7 @@ interface CreateExtensionsOptions {
 }
 
 function createFullExtensions(mode: TiptapMode): AnyExtension[] {
-  // Note: BlockquotePipe is NOT in this list anymore — it's pushed
-  // unconditionally in createExtensions below so the chat viewer can render
-  // `> …` blockquotes (which agents write, and notes on what a tool did).
+  // `BlockquotePipe` isn't one of these: `createExtensions` gives it to every kind of editor
   return [
     Table.configure({ resizable: mode !== 'viewer' }),
     TableRow,
@@ -164,7 +162,7 @@ export function createExtensions({ mode, variant = 'full', placeholder, commands
         placeholder: ({ node, pos }) => {
           if (node.type.name === 'heading') return `Heading ${node.attrs.level}`;
           if (node.type.name === 'codeBlock') return '';
-          if (node.type.name === 'detailsSummary') return 'Toggle summary';
+          if (node.type.name === 'detailsSummary') return 'Section title';
           // Whether it is the only line is left to the style sheet: while this is asked, the editor still has the text as it was
           return pos === 0 ? placeholder : '';
         },

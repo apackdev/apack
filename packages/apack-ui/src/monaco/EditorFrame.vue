@@ -14,8 +14,8 @@
       role="alert"
       class="absolute inset-0 flex flex-col items-center justify-center gap-2 overflow-y-auto p-2 text-center text-sm text-fg"
     >
-      <p>The editor could not be loaded: {{ failure }}</p>
-      <Button size="sm" @click="reloadWindow">Reload the window</Button>
+      <p>Couldn't load the editor: {{ failure }}</p>
+      <Button size="sm" @click="reloadWindow">Reload window</Button>
     </div>
     <div v-else-if="loading" class="absolute inset-0 flex items-center justify-center text-fg-subtle">
       <Spinner label="Loading the editor" />

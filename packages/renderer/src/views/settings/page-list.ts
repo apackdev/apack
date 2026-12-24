@@ -13,6 +13,7 @@ import {
   User,
 } from 'lucide-vue-next';
 import { useShell, type AppSettingsPage } from '@apackdev/sdk/fe';
+import type { SettingsDefinition } from '@apackdev/sdk/framework';
 import { resolveName, type FeatureRef } from '@apackdev/sdk/ids';
 import { settingsTargetPath, type SettingsTarget } from '@apackdev/sdk/types';
 import { useWindowPacks } from '@/runtime/catalog';
@@ -68,56 +69,56 @@ const APP = { kind: 'app' } as const;
 const APP_PAGES: Record<Exclude<AppSettingsPage, 'packs'>, Omit<SettingsPageEntry, 'id'>> = {
   application: {
     title: 'Application',
-    description: 'How the app looks, what it tells you, what the toolbar shows, and what is kept on this device.',
+    description: 'Appearance, notifications, the toolbar and the app cache.',
     icon: SlidersHorizontal,
     page: Application,
     settings: { target: APP, fields: ['appearance', 'attention'] },
-    words: 'surfaces show hide developer logs database import pack content clear app cache',
+    words: 'views show hide developer logs database import pack content clear app cache',
   },
   shortcuts: {
     title: 'Shortcuts',
-    description: 'Every command and the keys that run it. Those of a surface work while it is open.',
+    description: 'Every command and its shortcut. A view’s own shortcuts work only while it’s open.',
     icon: Keyboard,
     page: Shortcuts,
     words: 'keyboard hotkeys keybindings',
   },
   providers: {
     title: 'Providers',
-    description: 'The API keys that the app works with.',
+    description: 'API keys for model providers and other services.',
     icon: KeyRound,
     page: Providers,
     words: 'secrets anthropic openai google groq mistral cohere custom keys',
   },
   projects: {
     title: 'Projects',
-    description: 'The directories you work in. A project can hold several.',
+    description: 'The folders you work in. A project can have more than one folder.',
     icon: Briefcase,
     page: Projects,
     words: 'folders colors',
   },
   personal: {
     title: 'Personal',
-    description: 'Your name and how to reach you, for workflows that use them. Stored only on this device.',
+    description: 'Your name and contact details, for flows and actions that use them. Stored only on this device.',
     icon: User,
     page: Personal,
     settings: { target: APP, fields: ['personal'] },
   },
   data: {
     title: 'Your data',
-    description: 'Everything the app keeps, to back up, to restore or to erase.',
+    description: 'Back up, restore or erase your data in apack.',
     icon: Database,
     page: YourData,
     words: 'backup export import reset delete everything start over database folder',
   },
   json: {
     title: 'JSON',
-    description: 'Every setting at once, as it is stored. What doesn’t fit is marked as you type.',
+    description: 'All settings as JSON. Problems are marked as you type.',
     icon: FileJson,
     page: SettingsJson,
   },
   help: {
     title: 'Help',
-    description: 'The guides that the app and your packs bring.',
+    description: 'Guides for apack and your packs.',
     icon: CircleHelp,
     page: Help,
     words: 'articles questions discord community',
@@ -131,12 +132,19 @@ const appPages = Object.entries(APP_PAGES).map(([id, entry]) => ({ id, ...entry 
 const installedPacks: SettingsPageEntry = {
   id: 'packs' satisfies AppSettingsPage,
   title: 'Installed packs',
-  description: 'What the app is made of, and what you add to it.',
+  description: 'The packs that provide apack’s features, including those you add.',
   icon: Blocks,
   page: Packs,
   words: 'install update replace remove restore turn off github features',
   standsAlone: true,
 };
+
+/** Whether a feature keeps all of these by itself, so that a page of them would have nothing to set */
+function isKept({ schema, layout = [], form }: SettingsDefinition): boolean {
+  const settings = Object.values((schema.properties ?? {}) as Record<string, { readOnly?: boolean }>);
+  const isDrawnByPack = form !== undefined || layout.some((part) => 'component' in part);
+  return settings.length > 0 && !isDrawnByPack && settings.every(({ readOnly }) => readOnly);
+}
 
 /** All pages there are now: the app's own, and one for each feature and each group that a pack declares settings of */
 export function useSettingsPages() {
@@ -162,12 +170,14 @@ export function useSettingsPages() {
         Object.entries(manifest.features).map(([id, { description }]) => [resolveName(id, manifest.id), description] as const),
       ),
     );
-    const featurePages = Object.entries(features).map(([ref, { title }]) => {
-      const featureRef = ref as FeatureRef;
-      const surface = surfaces.value.find(({ id }) => id === ref);
-      const page = ownerPage({ kind: 'feature', featureRef }, title, surface?.icon ?? Puzzle);
-      return { ...page, description: descriptions.get(featureRef), surface: surface?.id };
-    });
+    const featurePages = Object.entries(features)
+      .filter(([, definition]) => !isKept(definition))
+      .map(([ref, { title }]) => {
+        const featureRef = ref as FeatureRef;
+        const surface = surfaces.value.find(({ id }) => id === ref);
+        const page = ownerPage({ kind: 'feature', featureRef }, title, surface?.icon ?? Puzzle);
+        return { ...page, description: descriptions.get(featureRef), surface: surface?.id };
+      });
     const packPages = Object.entries(packs).flatMap(([packId, groups]) =>
       Object.entries(groups).map(([groupId, { title }]) => ownerPage({ kind: 'pack', packId, groupId }, title, Package)),
     );

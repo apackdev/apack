@@ -76,4 +76,3 @@ export {
 } from './views.ts';
 
 export { formatReferenceHref, parseReferenceHref, type ReferenceTarget } from './reference-link.ts';
-export { _shortCodeTypes } from '../types/short-codes.ts';

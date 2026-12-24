@@ -1,6 +1,6 @@
 // The explorer's part of the Code surface: the tree of its folder, and what is done to the files and folders in it. What
 // a file holds is with the tab it is open in (`fe/tabs/file.ts`).
-import { state, type PackNet } from '#generated/state.ts';
+import { state, type PackNet } from '#generated/fe.ts';
 import type { FileInfo } from '#features/code/be/types.ts';
 import { isAtOrUnder } from '#features/code/fe/utils/file-paths.ts';
 

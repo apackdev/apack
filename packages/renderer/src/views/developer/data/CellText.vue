@@ -1,5 +1,5 @@
 <template>
-  <span v-if="cell.kind === 'null' || cell.text === ''" class="italic text-fg-subtle">{{ cell.text || 'empty text' }}</span>
+  <span v-if="cell.kind === 'null' || cell.text === ''" class="italic text-fg-subtle">{{ cell.text || 'empty' }}</span>
   <!-- Not in the Tab order: the row is, and the same link is in its details -->
   <Button
     v-else-if="cell.kind === 'row'"

@@ -89,7 +89,7 @@ function stateDoor({ features }: PackListing): string {
       ({ id }) => `  ${id}: import('../features/${id}/${file}').Contract;`,
     );
   return `import { forNet } from '@apackdev/state';
-import type { NetOf } from '@apackdev/sdk/generated';
+import type { BackendNetOf, NetOf } from '@apackdev/sdk/generated';
 import { resolveName } from '@apackdev/sdk/ids';
 import { packId, type PackFeatures } from './ref.ts';
 
@@ -97,11 +97,13 @@ interface SystemContracts {
 ${contracts('systemContract', 'be/contract.ts')}}
 interface SurfaceContracts {
 ${contracts('surfaceContract', 'fe/contract.ts')}}
-/** Everything a machine of this pack may name: its features, and the host's as \`host/<feature>\` */
+/** Everything the pack's code may name: its features, and the host's as \`host/<feature>\` */
 export interface PackNet extends NetOf<PackFeatures, SystemContracts, SurfaceContracts> {}
+/** What a machine in the backend may: no command, which it calls with \`ask\` of \`events.ts\`, and no view, whose data is there */
+export interface BackendNet extends BackendNetOf<PackFeatures, SystemContracts, SurfaceContracts> {}
 
-/** \`state<Shape, Events, Asks>()({ … })\` */
-export const state: ReturnType<typeof forNet<PackNet>> = forNet<PackNet>((name) => resolveName(name, packId));
+/** A machine in the backend: \`state<Shape, Events, Asks>()({ … })\`. A window's is written with the \`state\` of \`fe.ts\` */
+export const state: ReturnType<typeof forNet<BackendNet>> = forNet<BackendNet>((name) => resolveName(name, packId));
 `;
 }
 

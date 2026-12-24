@@ -100,7 +100,7 @@ async function view(place: Partial<RowsPlace> = {}) {
 
 /** Types, and waits as long as `pause` after it, in ms */
 async function search(text: string, pause: number) {
-  const box = byRole('searchbox', 'Find rows of Thread') as HTMLInputElement;
+  const box = byRole('searchbox', 'Search Thread rows') as HTMLInputElement;
   box.value = text;
   box.dispatchEvent(new Event('input', { bubbles: true }));
   await vi.advanceTimersByTimeAsync(pause);
@@ -127,7 +127,7 @@ describe('which rows are shown', () => {
 
   it('follows where the page is: the words of a place it is back at are in the field', async () => {
     const { props, went } = await view({ filter: 'hello' });
-    const box = byRole('searchbox', 'Find rows of Thread') as HTMLInputElement;
+    const box = byRole('searchbox', 'Search Thread rows') as HTMLInputElement;
     expect(box.value).toBe('hello');
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     props.place = { type: 'Thread' };
@@ -160,25 +160,25 @@ describe('which rows are shown', () => {
 
   it('are not all that have the words when there were too many to look through, which it says', async () => {
     const { text } = await view({ filter: 'hello' });
-    expect(text()).not.toContain('Looked through');
+    expect(text()).not.toContain('were searched');
     searched = 20_000;
     feature.changed();
     await settle();
-    expect(text()).toContain('Looked through the first 20,000.');
+    expect(text()).toContain('Only the first 20,000 rows were searched.');
   });
 
   it('says why there are none', async () => {
     total = 0;
     const { props, text } = await view();
-    expect(text()).toContain('There are none yet');
+    expect(text()).toContain('No rows yet');
     props.place = { type: 'Thread', filter: 'hello' };
     await settle();
     expect(text()).toContain('Nothing matches “hello”');
     props.place = { type: 'Thread', isInTrash: true };
     await settle();
-    expect(text()).toContain('Nothing in the trash');
+    expect(text()).toContain('No rows in the trash');
     unmountAll();
-    expect((await view({ type: 'Gone' })).text()).toContain('There is no type Gone');
+    expect((await view({ type: 'Gone' })).text()).toContain('No type named Gone');
     unmountAll();
     problem = 'the disk gave out';
     expect((await view()).text()).toContain('the disk gave out');
@@ -217,14 +217,14 @@ describe('a row beside the table', () => {
     const { root } = await view({ id: 'Thread-3' });
     const [about, links] = [root.querySelector('section dl')!, root.querySelector('section ul')!];
     expect(about.previousElementSibling!.textContent).toBe('In the trashroot_flow');
-    expect(about.textContent).toContain('The start of 90,000 characters.');
+    expect(about.textContent).toContain('Only the beginning of 90,000 characters is shown.');
     expect(links.textContent!.replace(/\s+/g, ' ')).toContain('Thread-2In the trash7');
   });
 
   it('is copied whole, and says so when it is gone by then', async () => {
     await view({ id: 'Thread-3' });
     byRole('button', 'Copy as JSON').click();
-    byRole('button', 'Copy the ID').click();
+    byRole('button', 'Copy ID').click();
     await settle();
     expect(copied.toSorted()).toEqual(['Thread-3', '{"id":"Thread-3"}']);
     total = 0;
@@ -234,7 +234,7 @@ describe('a row beside the table', () => {
     expect(prompts.notices.at(-1)).toMatchObject({ kind: 'error', text: 'Thread-3 was deleted.' });
 
     navigator.clipboard.writeText = () => Promise.reject(new Error('The window has no focus'));
-    byRole('button', 'Copy the ID').click();
+    byRole('button', 'Copy ID').click();
     await settle();
     expect(prompts.notices.at(-1)).toMatchObject({ kind: 'error', text: 'The window has no focus' });
   });
@@ -242,7 +242,7 @@ describe('a row beside the table', () => {
   it('is deleted once a person says so, and is no longer there to be looked at', async () => {
     const { root, went } = await view({ id: 'Thread-3' });
     answer = false;
-    byRole('button', 'Delete this row').click();
+    byRole('button', 'Delete row…').click();
     await settle();
     expect(prompts.confirmations).toMatchObject([
       { title: 'Delete Thread-3?', danger: true, text: expect.stringContaining("can't be undone") },
@@ -250,7 +250,7 @@ describe('a row beside the table', () => {
     expect(feature.asked).toEqual([]);
 
     answer = true;
-    byRole('button', 'Delete this row').click();
+    byRole('button', 'Delete row…').click();
     await settle();
     expect(feature.asked).toEqual([['deleteRow', { id: 'Thread-3' }]]);
     // Going back does not lead to a row that is gone

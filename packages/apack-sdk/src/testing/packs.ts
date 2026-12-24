@@ -117,6 +117,5 @@ export function testPacksView(registered?: PackRegistryView): PackRegistryView {
         roles: { ...base.roles, ...Object.fromEntries(testPacks.earsRoles) },
       };
     },
-    entityTypeOfShortCode: (code) => registered?.entityTypeOfShortCode(code),
   };
 }

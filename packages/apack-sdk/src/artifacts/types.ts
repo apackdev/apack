@@ -1,4 +1,4 @@
-export interface ArtifactFEFacet {
+interface ArtifactFEFacet {
   icon: unknown;
   component?: unknown;
 }

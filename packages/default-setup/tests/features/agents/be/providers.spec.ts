@@ -103,6 +103,13 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       expect(toldTo(work.fakes)).toMatch(/effort[":,]+high/);
     });
 
+    it("goes on past what can't be read, as another version of the agent may write it, and has the agent go on past what it asks so", async () => {
+      const heard = await turn('say before then mumble then say after');
+      expect(await heard.ended).toEqual({ outcome: 'done' });
+      expect(heard.text).toBe('before\n\nafter');
+      await expect(heard.asks()).rejects.toThrow('asked nothing');
+    });
+
     it('fails with what the agent says went wrong', async () => {
       const heard = await turn('say hello then fail the model is overloaded');
       expect(await heard.ended).toEqual({ outcome: 'failed', error: 'the model is overloaded' });

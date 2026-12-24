@@ -213,7 +213,6 @@ export const SDK_FE_MODULES: Record<string, SdkFeModule> = {
   '@apackdev/sdk/blocks': { globalKey: 'sdkBlocks' },
   '@apackdev/sdk/designations': { globalKey: 'sdkDesignations' },
   '@apackdev/sdk/events': { globalKey: 'sdkEvents' },
-  '@apackdev/sdk/helpers': { globalKey: 'sdkHelpers' },
 };
 
 export function getSdkFeModules(): Record<string, SdkFeModule> {

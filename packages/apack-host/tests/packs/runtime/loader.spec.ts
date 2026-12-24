@@ -9,7 +9,7 @@ import { _appDirOf } from '@apackdev/sdk/env';
 import { onLog } from '@apackdev/sdk/logger';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { packBuildRevision } from '../../../src/packs/assets.ts';
-import { readInstalledPacks, recordInstalled, setPackEnabled } from '../../../src/packs/installed.ts';
+import { readInstalledPacks, savePackEnabled, writeInstalledPacks } from '../../../src/packs/installed.ts';
 import {
   getLoadedPackEntries,
   getPacksWithClientLoadedFrontends,
@@ -80,7 +80,7 @@ describe('which packs are loaded', () => {
     });
     install('a-pack');
     install('off-pack');
-    setPackEnabled('off-pack', false);
+    savePackEnabled('off-pack', false);
 
     const [first, notes, ...others] = loadExternalPacks(registry);
     expect([first.manifest.id, others]).toEqual(['a-pack', []]);
@@ -141,7 +141,7 @@ describe('which packs are loaded', () => {
   it('leaves out a pack in a folder of another name', () => {
     writeBuild(path.join(packsDir, 'local-pack'), testPack({ id: 'other-pack' }).manifest);
     expect(loadedIds()).toEqual([]);
-    expect(registry.loadProblem('local-pack')).toContain('Installed directory "local-pack" contains pack "other-pack"');
+    expect(registry.loadProblem('local-pack')).toContain('The folder "local-pack" contains another pack, "other-pack"');
   });
 
   it.each([
@@ -153,7 +153,7 @@ describe('which packs are loaded', () => {
       writeRunnableBuild(packsDir, { definition: `{ id: 'ranged', name: 'Ranged', hostVersion: '${hostVersion}', features: {} }` });
     else installUnrun({ id: 'ranged', hostVersion });
     expect(loadedIds()).toEqual(isLoaded ? ['ranged'] : []);
-    expect(registry.loadProblem('ranged')).toBe(isLoaded ? undefined : `requires host ${hostVersion}, running 1.0.0`);
+    expect(registry.loadProblem('ranged')).toBe(isLoaded ? undefined : `it requires apack ${hostVersion}, and this is version 1.0.0`);
   });
 
   it.each([
@@ -178,12 +178,16 @@ describe('which packs are loaded', () => {
 
 describe('what is remembered of the packs', () => {
   const others = () => readInstalledPacks().map(({ id }) => id);
+  /** One that was turned off, and one that is no longer there */
+  const remember = () =>
+    writeInstalledPacks([
+      { id: 'kept-pack', enabled: false, installedFrom: 'owner/kept-pack' },
+      { id: 'removed-pack', enabled: true, installedFrom: 'owner/removed-pack' },
+    ]);
 
   it.each(['.kept-pack.placing.json', '.kept-pack.previous-42-deadbeef'])('stays for one whose folder %s may still bring back', (name) => {
     fs.mkdirSync(packsDir, { recursive: true });
-    recordInstalled('kept-pack', 'owner/kept-pack');
-    setPackEnabled('kept-pack', false);
-    recordInstalled('removed-pack', 'owner/removed-pack');
+    remember();
     if (name.endsWith('.json')) fs.writeFileSync(path.join(packsDir, name), '{');
     else fs.mkdirSync(path.join(packsDir, name));
     expect(loadedIds()).toEqual([]);
@@ -192,9 +196,7 @@ describe('what is remembered of the packs', () => {
 
   it('stays while its build can’t be read, so a pack that was off is off once it can', () => {
     const dir = installUnrun({ id: 'kept-pack' });
-    recordInstalled('kept-pack', 'owner/kept-pack');
-    setPackEnabled('kept-pack', false);
-    recordInstalled('removed-pack', 'owner/removed-pack');
+    remember();
     fs.writeFileSync(path.join(dir, PACK_LAYOUT.manifest), '{');
     expect(loadedIds()).toEqual([]);
     expect(others()).toEqual(['kept-pack']);
@@ -297,7 +299,7 @@ describe('the packs an app starts with', () => {
     }
     expect(loadAppPacks(registry).loaded.map(({ manifest }) => manifest.id)).toEqual(['a-pack']);
     expect(registry.designation('notes')).toBe('a-pack/notes');
-    expect(registry.loadProblem('z-pack')).toBe('Designation "notes" claimed by both "a-pack/notes" and "z-pack/notes"');
+    expect(registry.loadProblem('z-pack')).toBe('Designation "notes" is claimed by both "a-pack/notes" and "z-pack/notes"');
   });
 });
 

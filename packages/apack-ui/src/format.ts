@@ -16,13 +16,19 @@ const toDate = (at: Moment | null | undefined): Date | undefined => {
   return Number.isNaN(date.getTime()) ? undefined : date;
 };
 
-/** Making one of these costs far more than using it, and a list writes a time on every row */
+/**
+ * Making one of these costs far more than using it, and a list writes a time on every row, so what is drawn at once shares
+ * them. What is drawn after that asks again which time zone the machine is in.
+ */
 const formats = new Map<string, Intl.DateTimeFormat>();
 
 function write(date: Date, options: Intl.DateTimeFormatOptions): string {
   const key = JSON.stringify(options);
   let format = formats.get(key);
-  if (!format) formats.set(key, (format = new Intl.DateTimeFormat(undefined, options)));
+  if (!format) {
+    if (formats.size === 0) queueMicrotask(() => formats.clear());
+    formats.set(key, (format = new Intl.DateTimeFormat(undefined, options)));
+  }
   return format.format(date);
 }
 
@@ -82,15 +88,15 @@ export function formatSize(bytes: number): string {
   return `${size.toFixed(digits)} ${SIZE_UNITS[unit]}`;
 }
 
-/** How long something took: `850ms`, `1.2s`, `45s`, `1m 5s`, `2h 3m` */
+/** How long something took: `<0.1 s`, `0.7 s`, `45 s`, `1 min 5 s`, `2 h 3 min` */
 export function formatDuration(milliseconds: number): string {
-  if (milliseconds < 1000) return `${Math.round(milliseconds)}ms`;
-  if (milliseconds < 9950) return `${(milliseconds / 1000).toFixed(1)}s`;
+  if (milliseconds < 50) return '<0.1 s';
+  if (milliseconds < 9950) return `${(milliseconds / 1000).toFixed(1)} s`;
   const seconds = Math.round(milliseconds / 1000);
-  if (seconds < 60) return `${seconds}s`;
+  if (seconds < 60) return `${seconds} s`;
   const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes}m ${seconds % 60}s`;
-  return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+  if (minutes < 60) return `${minutes} min ${seconds % 60} s`;
+  return `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
 }
 
 /** `1,234`, or with what is counted `1 file` and `1,234 files`; `plural` is for a word that takes more than an `s` */

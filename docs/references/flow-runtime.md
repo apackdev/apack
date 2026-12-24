@@ -77,17 +77,19 @@ The log names the event that one of these kept from a trigger.
 ## What the person is told
 
 A run that started by itself and failed, and what a script says with `services.flows.notify(title, text)`, are in the
-app's list of what needs them (`offers.ts`, `model/notices.ts`) until they have looked at the run it came from. A
-trigger that fails again is there once, with what went wrong last. A flow that is turned off or deleted takes its
-failures out of the list. The list isn't kept: after a restart the history has the run, and nothing asks for attention.
+app's list of what needs them (`offers.ts`, `model/notices.ts`) until they have looked at the run it came from. The
+first is an `error` there. The second asks nothing of them and has a reason of its own, `notice`. A trigger that fails
+again is there once, with what went wrong last. A flow that is turned off or deleted takes its failures out of the list.
+The list isn't kept: after a restart the history has the run, and nothing asks for attention.
 
 ## The history
 
-A run writes itself into the run history (`services.runHistory`, a database of its own) as it goes: the run, each step
-under it with what it was given, what it said on the way, its result and why it failed. A `run-flow` step has the other
-flow's run under it. What is too long is cut, and says so. Runs are kept for 30 days
-(`packages/apack-host/src/services/run-history.ts`). The screens read it by views, so an open run is shown as it goes
-on.
+A run writes itself into the run history (`services.runHistory`, a database of its own) as it goes: the run with what
+started it, each step under it with what it was given, what it said on the way, its result and why it failed. One that a
+person began has the event it was run as if it had come, with `isByHand` beside the event's name, and the screens say
+"Run by hand" of it. A `run-flow` step has the other flow's run under it, which they call "Run by another flow". What is
+too long is cut, and says so. Runs are kept for 30 days (`packages/apack-host/src/services/run-history.ts`). The screens
+read it by views, so an open run is shown as it goes on.
 
 ## Shipped flows
 

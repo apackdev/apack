@@ -4,7 +4,7 @@
       <span class="truncate text-xs font-medium text-fg-muted">{{ label }}</span>
       <CopyButton :text="content" />
     </header>
-    <div class="max-h-80 overflow-y-auto px-3 py-2.5">
+    <div class="px-3 py-2.5">
       <TiptapEditor mode="viewer" variant="chat" :model-value="content" />
     </div>
   </div>

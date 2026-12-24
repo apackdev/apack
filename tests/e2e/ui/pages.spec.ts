@@ -1,12 +1,12 @@
 // What a person does with pages in the real app, over two launches on the same data: what was typed is there after the app was
-// closed, a page moves under another by the keys, goes to the trash and comes back to where it was. A hundred more of them
-// leave the chat its half of the window.
+// closed, a page moves under another by the keys, goes to the trash and comes back to where it was. However many there are,
+// what is typed beside them is as quick, and a chat that is shut keeps its bar.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { createAppDriver, launchApp, waitForAppReady, type LaunchedApp } from '@apackdev/testing';
-import { canvasOf, PAGES, panelOf, roomUnderTree, rowOf, textOf, titleOf, treeOf } from '../pages-window.ts';
+import { PAGES, panelOf, roomUnderTree, rowOf, textOf, titleOf, treeOf } from '../pages-window.ts';
 
 /** Makes a page and types into it, as a person does: its name first, which is selected, and then its text */
 async function write(page: Page, name: string, words: string) {
@@ -19,7 +19,33 @@ async function write(page: Page, name: string, words: string) {
   await expect(page.getByText('Saved', { exact: true })).toBeVisible();
 }
 
-test('a page outlives the app, moves under another, comes back from the trash, and many leave the chat its height', async () => {
+/**
+ * How often a scrollbar came or went in the window while something was done, out of the browser's own trace. A list that is
+ * laid out as tall as all its rows has none for as long. Nothing else tells of it: each box is as it was afterwards
+ */
+async function scrollbarsChanged(page: Page, act: () => Promise<unknown>): Promise<number> {
+  const browser = await page.context().newCDPSession(page);
+  let changed = 0;
+  let isComplete = false;
+  browser.on('Tracing.dataCollected', ({ value }) => {
+    changed += JSON.stringify(value).split('"Scrollbar changed"').length - 1;
+  });
+  browser.on('Tracing.tracingComplete', () => {
+    isComplete = true;
+  });
+  await browser.send('Tracing.start', {
+    traceConfig: { includedCategories: ['disabled-by-default-devtools.timeline.invalidationTracking'], excludedCategories: ['*'] },
+  });
+  await act();
+  // Lays out what isn't yet
+  await page.evaluate(() => document.body.offsetHeight);
+  await browser.send('Tracing.end');
+  await expect.poll(() => isComplete, 'the browser has handed over its trace').toBe(true);
+  await browser.detach();
+  return changed;
+}
+
+test('a page outlives the app, moves under another, comes back from the trash, and many leave the rest of the window alone', async () => {
   // Each close is bounded by the app's work rather than this clock (`launchApp`'s, which is `closeApp`). None keeps Chromium's
   // profile: the second launch reads what the backend stored
   test.setTimeout(0);
@@ -28,6 +54,8 @@ test('a page outlives the app, moves under another, comes back from the trash, a
   const open = async () => {
     app = await launchApp({ userDataDir, logFile: test.info().outputPath(`app-${Date.now()}.log`) });
     await waitForAppReady(app.page);
+    // The size that the suite's fixture gives a window. On a small screen a few pages would fill the list already
+    await app.page.setViewportSize({ width: 1400, height: 900 });
     const driver = createAppDriver(app.page, test.info().outputDir, app.app.process().pid);
     await driver.navigate(PAGES);
     return { page: app.page, driver };
@@ -62,13 +90,21 @@ test('a page outlives the app, moves under another, comes back from the trash, a
     await rowOf(page, 'Bread').click();
     await expect(textOf(page)).toHaveText('Flour, water and time');
 
-    // How many rows there are decides nothing about the window's height. Where it does, all of them are laid out again for each
-    // letter typed beside them
-    await expect(canvasOf(page)).toBeVisible();
-    const canvas = await canvasOf(page).boundingBox();
-    await driver.ask(PAGES, 'addPages', { files: Array.from({ length: 100 }, (_, at) => ({ name: `Page ${at}.md`, text: '' })) });
-    await expect(rowOf(page, 'Page 99')).toBeAttached();
-    expect(await canvasOf(page).boundingBox(), 'a long list takes no height from the chat').toEqual(canvas);
+    const asTheyCame = await scrollbarsChanged(page, async () => {
+      await driver.ask(PAGES, 'addPages', { files: Array.from({ length: 100 }, (_, at) => ({ name: `Page ${at}.md`, text: '' })) });
+      await expect(rowOf(page, 'Page 99')).toBeAttached();
+    });
+    expect(asTheyCame, 'the list is longer than its place').toBeGreaterThan(0);
+    const asOneTypes = await scrollbarsChanged(page, async () => {
+      await textOf(page).press('!');
+      await expect(textOf(page)).toContainText('!');
+    });
+    expect(asOneTypes, 'a letter typed beside it never has it laid out as tall as all its rows').toBe(0);
+
+    await page.getByRole('separator', { name: 'Resize main area' }).click();
+    const chat = page.getByRole('region', { name: 'Chat', exact: true });
+    await expect.poll(async () => (await chat.boundingBox())!.height, 'the chat is shut').toBeLessThan(60);
+    await expect(chat, 'its bar stays in the window, however long the list').toBeInViewport({ ratio: 1 });
   } finally {
     await close();
     fs.rmSync(userDataDir, { recursive: true, force: true });

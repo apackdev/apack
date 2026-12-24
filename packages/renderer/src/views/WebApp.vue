@@ -36,10 +36,11 @@
                 : '100%',
           }"
         >
-          <!-- Only its header is drawn while the chat has the rest of the window, and an empty one while onboarding -->
+          <!-- Only its header is drawn while the chat has the rest of the window, and an empty one while onboarding.
+               `min-h-0`: sized by its content, a long list in it would push the bar of a shut chat out of the window -->
           <CanvasArea
             :header-only="isCanvasShut"
-            :class="isShut ? 'flex-1' : 'flex-none'"
+            :class="isShut ? 'min-h-0 flex-1' : 'flex-none'"
             :style="{ height: isShut || isCanvasShut ? undefined : `${shell.data.panelSizes.canvasHeight}%` }"
             @crumb-click="(target: string, info?: unknown) => send({ type: 'TRAIL_CLICK', target, info })"
             @menu-action="handleMenuAction"

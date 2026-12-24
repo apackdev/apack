@@ -7,7 +7,7 @@
       label="Link address"
       hide-label
       size="sm"
-      placeholder="Paste or type an address"
+      placeholder="Paste or type a link"
       class="w-60"
       :error="problem"
     />
@@ -52,7 +52,7 @@ function apply() {
   if (!href) return remove();
   // It is refused where it would run something, as `javascript:` does
   if (props.editor.chain().focus().setLink({ href }).run()) hide();
-  else problem.value = "A link can't have this address";
+  else problem.value = "This address can't be used in a link";
 }
 
 function remove() {

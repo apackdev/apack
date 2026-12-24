@@ -4,6 +4,7 @@ import { expect, it } from 'vitest';
 import { settle } from '@apackdev/sdk/testing/fe';
 import type { StashEntry, WorktreeEntry } from '@apackdev/git';
 import { button, focused, input, press, pressMenuKey } from '../../../../../_support/page.ts';
+import { changeOf } from './_support/commit.ts';
 import {
   buttonOf,
   byTestId,
@@ -12,6 +13,7 @@ import {
   menuOf,
   openPanel,
   pressButton,
+  REPOSITORY,
   row,
   rows,
   said,
@@ -146,7 +148,7 @@ it('finds commits by their words, author, hash or branch, in a box that Escape e
   expect(await find('head -> main')).toEqual(['commit bbbbbbb2']);
   expect(button('Commits').parentElement!.textContent).toContain('1/3');
   expect(await find('nobody')).toEqual([]);
-  expect(said()).toContain('No commit matches.');
+  expect(said()).toContain('No commits match “nobody”');
 
   await press('Escape');
   await settle();
@@ -188,6 +190,28 @@ it('drops a stash, and clears them all, only once that is confirmed', async () =
   expect(h.prompts.confirmations.map(({ title }) => title)).toEqual(['Drop stash', 'Clear all stashes']);
   expect(h.asked()).not.toEqual(expect.arrayContaining(['dropStash']));
   expect(h.asked()).not.toEqual(expect.arrayContaining(['clearStashes']));
+});
+
+it('has the stashes as they were left, open and as high, once there is one again', async () => {
+  const h = await openPanel();
+  await h.answer('readStashes', [stash(0, 'On main: wip')]);
+  await pressButton('Stashes');
+  const edge = () => document.querySelector<HTMLElement>('[role="separator"][aria-label="Resize stashes"]')!;
+  const height = () => row('Stashes', 'wip').closest<HTMLElement>('.overflow-y-auto')!.style.maxHeight;
+  const before = height();
+  edge().focus();
+  await press('ArrowDown');
+  const made = height();
+  expect(made).not.toBe(before);
+
+  const readAgain = async (list: StashEntry[]) => {
+    h.send({ type: 'repository.CHANGED', directory: REPOSITORY, changed: changeOf({ stashes: true }) });
+    await h.answer('readStashes', list);
+  };
+  await readAgain([]);
+  expect([document.querySelector('section[aria-label="Stashes"]'), edge()]).toEqual([null, null]);
+  await readAgain([stash(0, 'On main: wip')]);
+  expect(height()).toBe(made);
 });
 
 it('draws the lanes between the commits of the whole history alone', async () => {

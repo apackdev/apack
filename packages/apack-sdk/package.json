@@ -53,11 +53,6 @@
       "types": "./dist/framework/index.d.ts",
       "default": "./dist/framework/index.js"
     },
-    "./helpers": {
-      "@apackdev/source": "./src/helpers/index.ts",
-      "types": "./dist/helpers/index.d.ts",
-      "default": "./dist/helpers/index.js"
-    },
     "./types": {
       "@apackdev/source": "./src/types/index.ts",
       "types": "./dist/types/index.d.ts",

@@ -74,7 +74,7 @@ function checkRunHistory(dir: string): void {
     database.close();
   }
 }
-export const isKnownDatabase = (name: string): name is DatabaseName => Object.hasOwn(DATABASES, name);
+const isKnownDatabase = (name: string): name is DatabaseName => Object.hasOwn(DATABASES, name);
 
 /** The app's stores, by the backup folder each is copied to: the database always, the run history where there is one */
 export type BackupStores = { lmdb: BackupStore } & Partial<Record<Exclude<DatabaseName, 'lmdb'>, BackupStore>>;
@@ -246,7 +246,10 @@ export async function importDatabase(
           await restored?.();
         } catch (restoreError) {
           preserveRollback = true;
-          throw new AggregateError([error, restoreError], `Import and rollback failed; previous data is retained at ${rollback}`);
+          throw new AggregateError(
+            [error, restoreError],
+            `Couldn't restore the backup or put your previous data back. Your previous data is saved in ${rollback}`,
+          );
         }
         throw error;
       }

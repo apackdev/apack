@@ -7,14 +7,14 @@
     <ul class="py-1">
       <li v-for="(entry, index) in entries" :key="entry.id || index" class="flex items-start gap-2 px-3 py-1 text-xs">
         <span class="flex h-4 shrink-0 items-center">
-          <Spinner v-if="entry.status === 'running'" size="sm" label="Running" class="text-fg-muted" />
+          <Spinner v-if="entry.status === 'running' && state === 'streaming'" size="sm" label="Running" class="text-fg-muted" />
           <component
-            :is="ENDS[entry.status].icon"
+            :is="SIGNS[entry.status].icon"
             v-else
             :size="12"
-            :class="ENDS[entry.status].tone"
+            :class="SIGNS[entry.status].tone"
             role="img"
-            :aria-label="ENDS[entry.status].name"
+            :aria-label="SIGNS[entry.status].name"
           />
         </span>
         <span class="w-20 shrink-0 truncate font-mono" :class="entry.status === 'denied' ? 'text-fg-subtle line-through' : 'text-fg'">{{
@@ -56,14 +56,14 @@
 import { sendToSurface } from '#generated/events.ts';
 import { useFeature } from '#generated/fe.ts';
 import { computed, ref, watch } from 'vue';
-import { Ban, Check, CircleAlert, FileDiff, Wrench } from 'lucide-vue-next';
+import { Ban, Check, CircleAlert, Clock, FileDiff, Wrench } from 'lucide-vue-next';
 import JsonHoverPopup from '@apackdev/ui/components/JsonHoverPopup';
 import Button from '@apackdev/ui/design/Button';
 import Spinner from '@apackdev/ui/design/Spinner';
 import { formatDuration } from '@apackdev/ui/format';
 import ActivityCard from './ActivityCard.vue';
 import type { ToolActivityEntry } from '#features/threads/be/types.ts';
-import { labelOf } from './tool-activity-label.ts';
+import { labelOf, type ToolsState } from './tool-activity-label.ts';
 
 const props = defineProps<{
   entries: ToolActivityEntry[];
@@ -71,16 +71,18 @@ const props = defineProps<{
   blockId?: string;
   /** What is said of the tools, in place of what their entries come to */
   label?: string;
-  state: 'streaming' | 'done' | 'error';
+  state: ToolsState;
   defaultOpen?: boolean;
   /** The changes the turn made to files, shown beside the chat */
   artifactRef?: { artifactId: string; label: string };
   phase?: string;
 }>();
 
-const ENDS = {
+const SIGNS = {
+  /** Of one that waits for the user. The spinner is there for one at work */
+  running: { icon: Clock, tone: 'text-fg-muted', name: 'Waiting' },
   ok: { icon: Check, tone: 'text-success', name: 'Done' },
-  denied: { icon: Ban, tone: 'text-fg-subtle', name: 'Not allowed' },
+  denied: { icon: Ban, tone: 'text-fg-subtle', name: 'Stopped' },
   error: { icon: CircleAlert, tone: 'text-danger', name: 'Failed' },
 };
 
@@ -89,10 +91,11 @@ const directionOf = (summary: string) => (summary.includes(' ') ? undefined : 'r
 
 const title = computed(() => props.label || labelOf(props.entries, props.state, props.phase));
 
-/** The tool at work, or the last one there was */
-const latest = computed(
-  () => (props.state === 'streaming' && props.entries.findLast(({ status }) => status === 'running')) || props.entries.at(-1),
-);
+/** The tool at work, the one that waits before others, or the last one there was */
+const latest = computed(() => {
+  const left = props.entries.filter(({ status }) => status === 'running');
+  return (props.state === 'waiting' ? left[0] : left.at(-1)) ?? props.entries.at(-1);
+});
 
 const open = ref(props.defaultOpen);
 /** Whether the person opened or closed it, which nothing undoes */

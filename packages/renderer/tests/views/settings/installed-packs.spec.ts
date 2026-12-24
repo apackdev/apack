@@ -62,7 +62,7 @@ const inside = (group: string, name: string) =>
   )!;
 /** Takes one of what the menu of a pack offers */
 const choose = async (name: string, action: string) => {
-  await click('button', `What to do with ${name}`);
+  await click('button', `Actions for ${name}`);
   await click('menuitem', action);
 };
 const write = async (name: string, value: string) => {
@@ -111,7 +111,7 @@ describe('what is said of a pack', () => {
     };
     await show([pack({ enabled: false, manifest })]);
     await click('button', 'Memos');
-    await click('button', 'What it brings');
+    await click('button', 'Contents');
     expect(isOn()).toBe(false);
     for (const fact of [
       '1.0.0',
@@ -130,13 +130,13 @@ describe('what is said of a pack', () => {
 
   it('has why it doesn’t run, without opening it', async () => {
     await show([pack({ loadProblem: 'its snapshot is format 2' })]);
-    expect(said()).toContain('It doesn’t run: its snapshot is format 2');
+    expect(said()).toContain('This pack isn’t running: its snapshot is format 2');
   });
 
   it('names one whose build can’t be read by what there is', async () => {
     await show([pack({ name: 'memo-pack', manifest: undefined, loadProblem: 'its build can’t be read' })]);
     await click('button', 'memo-pack');
-    expect(said('memo-pack')).toContain('They can’t be read');
+    expect(said('memo-pack')).toContain('Couldn’t be read');
     expect(said('memo-pack')).not.toContain('undefined');
   });
 
@@ -147,7 +147,7 @@ describe('what is said of a pack', () => {
     ]);
     await click('button', 'Memos');
     await click('button', 'B');
-    expect(said()).toContain('With the app');
+    expect(said()).toContain('With apack');
     expect(said()).toContain('two folders hold it');
     expect(said('B')).toContain('From acme/b');
   });
@@ -156,10 +156,10 @@ describe('what is said of a pack', () => {
 it('says that there are none, that they are on their way, or why they can’t be shown', async () => {
   expect(document.body.textContent).toContain('Loading packs…');
   await show([]);
-  expect(document.body.textContent).toContain('No packs are installed');
+  expect(document.body.textContent).toContain('No packs installed');
   settingsWindow.backend.show('host/packs list', { ok: false, error: 'the list is broken', commit: 0 });
   await arrived();
-  expect(alerts()).toEqual(['The packs can’t be shown: the list is broken']);
+  expect(alerts()).toEqual(['Couldn’t load packs: the list is broken']);
 });
 
 // A decision is about what the user made themselves: one whose newer version is waiting can be taken, and one the pack
@@ -172,27 +172,27 @@ describe('what a pack changed that the user had changed too', () => {
 
   it('is counted on its row, and says nothing where there is nothing to decide', async () => {
     await show([pack({ contentOffers: [update, removed] }), timer]);
-    expect(said()).toContain('It changed 2 items that you had changed.');
+    expect(said()).toContain('The pack changed 2 items that you also changed.');
     expect(said('Timer')).not.toContain('changed');
-    await click('button', 'Decide what to keep');
+    await click('button', 'Choose what to keep');
     expect(byRole('group', update.label)).toBeDefined();
   });
 
   it('can be taken, kept or deleted, as far as each can', async () => {
     await show([pack({ contentOffers: [update, removed], contentKept: [kept] })]);
     await click('button', 'Memos');
-    expect(text(byRole('group', update.label))).toContain('You changed actionFn. Memos 1.0.0 has another version');
-    expect(buttons(update.label)).toEqual(['Take the pack’s version', 'Keep mine']);
-    expect(text(byRole('group', removed.label))).toContain('Memos no longer brings it');
-    expect(buttons(removed.label)).toEqual(['Keep mine', 'Delete it']);
+    expect(text(byRole('group', update.label))).toContain('You changed actionFn. Memos 1.0.0 comes with a different version');
+    expect(buttons(update.label)).toEqual(['Use the pack’s version', 'Keep mine']);
+    expect(text(byRole('group', removed.label))).toContain('Memos no longer includes this item');
+    expect(buttons(removed.label)).toEqual(['Keep mine', 'Delete']);
 
-    await click('button', 'Take the pack’s version', update.label);
+    await click('button', 'Use the pack’s version', update.label);
     await answer();
     await click('button', 'Keep mine', update.label);
     await answer();
-    await click('button', 'Delete it', removed.label);
+    await click('button', 'Delete', removed.label);
     await answer();
-    await click('button', `Take the pack’s version of ${kept.label}`);
+    await click('button', `Use the pack’s version of ${kept.label}`);
     const of = (key: string) => ({ packId: 'memo-pack', key });
     expect(asked()).toEqual([
       ['restoreContentItem', of('a')],
@@ -230,16 +230,16 @@ it('has how many of its pages are deleted, and brings them back', async () => {
   await showDeleted({ 'timer-pack': 3 });
   expect(said()).not.toContain('deleted');
   await showDeleted({ 'memo-pack': 1 });
-  expect(said()).toContain('One page it brings is deleted. Bring it back');
+  expect(said()).toContain('One page from this pack was deleted. Restore it');
   await showDeleted({ 'memo-pack': 2 });
-  expect(said()).toContain('2 pages it brings are deleted.');
+  expect(said()).toContain('2 pages from this pack were deleted.');
 
-  await click('button', 'Bring them back');
+  await click('button', 'Restore them');
   expect(asked()).toEqual([['restoreShipped', { pack: 'memo-pack' }]]);
   await answer(refused('they can’t be read'));
-  expect(alerts()).toEqual(['Couldn’t bring back the pages of Memos: they can’t be read']);
+  expect(alerts()).toEqual(['Couldn’t restore the pages of Memos: they can’t be read']);
 
-  await click('button', 'Bring them back');
+  await click('button', 'Restore them');
   await answer();
   await showDeleted({});
   expect(said()).not.toContain('deleted');
@@ -286,14 +286,17 @@ describe('moving a pack to another version', () => {
   it('asks before the app’s version is restored, and takes the one that was shown then', async () => {
     await show([pack()], { appPackSources: [shipped('memo-pack', 'Memos')] });
     isSure = false;
-    await choose('Memos', 'Restore the app’s version…');
-    expect(settingsWindow.prompts.confirmations.at(-1)).toMatchObject({ title: 'Restore the app’s version of Memos?', action: 'Restore' });
+    await choose('Memos', 'Restore the built-in version…');
+    expect(settingsWindow.prompts.confirmations.at(-1)).toMatchObject({
+      title: 'Restore the built-in version of Memos?',
+      action: 'Restore',
+    });
     expect(asked()).toEqual([]);
 
     // Another takes its place while the question is open
     let agree!: (isSure: boolean) => void;
     settingsWindow.prompts.confirm = () => new Promise((resolve) => (agree = resolve));
-    await choose('Memos', 'Restore the app’s version…');
+    await choose('Memos', 'Restore the built-in version…');
     await show([pack()], { appPackSources: [{ ...shipped('memo-pack', 'Memos'), sourceRevision: 'another' }] });
     agree(true);
     await settle();
@@ -303,11 +306,11 @@ describe('moving a pack to another version', () => {
   it('puts one’s own in its place, the app’s packs too', async () => {
     await show([pack({ updatesWith: 'app' })]);
     await choose('Memos', 'Replace with your own…');
-    await write('Where it is', '~/packs/memos');
+    await write('Source', '~/packs/memos');
     await click('button', 'Replace');
     expect(asked()).toEqual([['replace', { packId: 'memo-pack', packSlug: '~/packs/memos', sourceKind: 'local' }]]);
-    await answer(refused('Replacement expected pack "memo-pack", received "notes-pack"'));
-    expect(text(byRole('dialog', 'Replace Memos'))).toContain('received "notes-pack"');
+    await answer(refused('This is the pack "notes-pack", not "memo-pack"'));
+    expect(text(byRole('dialog', 'Replace Memos'))).toContain('This is the pack "notes-pack"');
     await click('button', 'Replace');
     await answer();
     expect(document.querySelector('[role="dialog"]')).toBeNull();
@@ -333,7 +336,7 @@ it('lists what comes with the app and isn’t installed apart, to be put back or
   });
   const missing = byRole('heading', 'Not installed').closest('section')!;
   expect([...missing.querySelectorAll('[role="group"]')].map((row) => row.getAttribute('aria-label'))).toEqual(['Timer']);
-  expect(document.body.textContent).toContain('The app’s own version of other-pack can’t be used: two folders hold it');
+  expect(document.body.textContent).toContain('The version of other-pack that comes with apack can’t be used: two folders hold it');
 
   await click('button', 'Install', 'Timer');
   expect(asked()).toEqual([['restore', { packId: 'timer-pack', sourceRevision: 'timer-pack now' }]]);
@@ -357,7 +360,7 @@ describe('installing a pack', () => {
     ['C:\\packs\\memos', 'local'],
   ])('takes %s from where it is', async (packSlug, sourceKind) => {
     await open();
-    await write('Where it is', ` ${packSlug} `);
+    await write('Source', ` ${packSlug} `);
     await click('button', 'Install');
     expect(asked()).toEqual([['install', { packSlug, sourceKind }]]);
   });
@@ -367,7 +370,7 @@ describe('installing a pack', () => {
     try {
       await open();
       await click('button', 'Choose a folder…');
-      expect((byRole('textbox', 'Where it is') as HTMLInputElement).value).toBe('/packs/chosen');
+      expect((byRole('textbox', 'Source') as HTMLInputElement).value).toBe('/packs/chosen');
     } finally {
       Reflect.deleteProperty(window.electronAPI!.fileUtils, 'selectDirectory');
     }
@@ -375,17 +378,17 @@ describe('installing a pack', () => {
 
   it('keeps what was typed when it is refused, and says why until it is changed', async () => {
     await open();
-    await write('Where it is', 'acme/memos');
+    await write('Source', 'acme/memos');
     await click('button', 'Install');
     await answer(refused('no release has a build'));
     expect(text(byRole('dialog', 'Install a pack'))).toContain('no release has a build');
-    await write('Where it is', 'acme/memos@v1');
+    await write('Source', 'acme/memos@v1');
     expect(text(byRole('dialog', 'Install a pack'))).not.toContain('no release has a build');
   });
 
   it('goes on when its dialog and the page are closed, is shown there again, and then says how it ended', async () => {
     await open();
-    await write('Where it is', 'acme/memos');
+    await write('Source', 'acme/memos');
     await click('button', 'Install');
     await click('button', 'Cancel');
     expect(document.body.textContent).toContain('Installing acme/memos…');
@@ -412,9 +415,9 @@ it('says what a check for updates found', async () => {
     return status();
   };
   await show([pack(), timer]);
-  expect(await check([pack(), timer])).toBe('Everything is up to date');
-  expect(await check([pack({ availableVersion: '1.2.0' }), timer])).toBe('1 update');
-  expect(await check([pack({ updateCheckError: 'GitHub answered 403' }), timer])).toBe('Not every pack could be checked');
+  expect(await check([pack(), timer])).toBe('All packs are up to date');
+  expect(await check([pack({ availableVersion: '1.2.0' }), timer])).toBe('1 update available');
+  expect(await check([pack({ updateCheckError: 'GitHub answered 403' }), timer])).toBe('Couldn’t check every pack');
   await click('button', 'Memos');
   expect(said()).toContain('GitHub answered 403');
   await click('button', 'Check for updates');

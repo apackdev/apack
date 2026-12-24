@@ -1,6 +1,6 @@
 <template>
   <div class="flex min-h-0 flex-col">
-    <EmptyState v-if="!last" class="flex-1" title="Nothing was run yet" text="What the code returns is shown here." />
+    <EmptyState v-if="!last" class="flex-1" title="No results yet" text="Run the code to see what it returns." />
 
     <EmptyState
       v-else-if="last.kind === 'stopped'"
@@ -10,9 +10,9 @@
     />
 
     <div v-else-if="last.kind === 'failed'" role="alert" class="min-h-0 flex-1 overflow-auto p-3 text-sm">
-      <p class="mb-1 font-medium text-danger">{{ kind === 'query' ? 'The query failed' : 'The transaction failed' }}</p>
+      <p class="mb-1 font-medium text-danger">{{ kind === 'query' ? 'Query failed' : 'Transaction failed' }}</p>
       <pre class="whitespace-pre-wrap break-words font-mono text-xs text-fg">{{ last.text }}</pre>
-      <Button v-if="last.isTooLong" class="mt-3" @click="emit('run-unlimited')">Let it take as long as it needs…</Button>
+      <Button v-if="last.isTooLong" class="mt-3" @click="emit('run-unlimited')">Run without a time limit…</Button>
     </div>
 
     <template v-else>
@@ -27,7 +27,7 @@
       <div v-if="table" class="flex min-h-0 flex-1">
         <DataTable
           class="min-w-0 flex-1"
-          label="What the code returned"
+          label="Results"
           :fields="table.fields"
           :rows="table.rows.slice(from, from + PAGE)"
           :selected="opened === undefined ? undefined : opened - from"
@@ -35,10 +35,10 @@
           @open="opened = opened === from + $event ? undefined : from + $event"
           @follow="emit('follow', $event)"
         />
-        <section v-if="opened !== undefined" class="flex w-96 shrink-0 flex-col border-l border-line" aria-label="One of them">
+        <section v-if="opened !== undefined" class="flex w-96 shrink-0 flex-col border-l border-line bg-base" aria-label="Selected result">
           <header class="flex h-8 shrink-0 items-center gap-1 border-b border-line pl-3 pr-1.5">
             <span class="min-w-0 flex-1 truncate font-mono text-xs">{{ idOf(opened) ?? `${formatCount(opened + 1)}.` }}</span>
-            <Button v-if="idOf(opened)" variant="ghost" size="sm" @click="emit('follow', idOf(opened)!)">Open the row</Button>
+            <Button v-if="idOf(opened)" variant="ghost" size="sm" @click="emit('follow', idOf(opened)!)">Open row</Button>
             <IconButton :icon="X" label="Close" size="sm" @click="opened = undefined" />
           </header>
           <div class="min-h-0 flex-1 overflow-auto p-3 text-sm"><DataRenderer :data="items[opened]" /></div>
@@ -51,7 +51,7 @@
             <tr class="text-xs text-fg-muted">
               <th scope="col" class="pb-1 font-medium">Step</th>
               <th scope="col" class="pb-1 font-medium">Index</th>
-              <th scope="col" class="pb-1 text-right font-medium">Looked at</th>
+              <th scope="col" class="pb-1 text-right font-medium">Scanned</th>
               <th scope="col" class="pb-1 text-right font-medium">Kept</th>
               <th scope="col" class="pb-1 text-right font-medium">Time</th>
             </tr>
@@ -113,8 +113,8 @@ const emit = defineEmits<{
 }>();
 
 const STILL_GOING = {
-  short: 'The query itself may go on for a few seconds. Nothing it finds is shown.',
-  whole: 'The query itself goes on until it is done, and nothing else in the app runs before that.',
+  short: "The query may keep running for a few seconds. Its results won't be shown.",
+  whole: 'The query keeps running until it is done, and everything else in apack waits for it. To end it now, quit apack.',
 };
 
 const answer = computed(() => (props.last?.kind === 'answered' ? props.last.answer : undefined));
@@ -144,13 +144,13 @@ function menuOf(index: number): MenuItem[] {
   const copy = {
     label: 'Copy as JSON',
     icon: Braces,
-    run: () => void copyText(JSON.stringify(items.value[index], null, 2), id ?? 'it as JSON'),
+    run: () => void copyText(JSON.stringify(items.value[index], null, 2), id ?? 'as JSON'),
   };
   if (!id) return [copy];
   return [
-    { label: 'Open the row', icon: Table2, run: () => emit('follow', id) },
+    { label: 'Open row', icon: Table2, run: () => emit('follow', id) },
     copy,
-    { label: 'Copy the ID', icon: Copy, run: () => void copyText(id, id) },
+    { label: 'Copy ID', icon: Copy, run: () => void copyText(id, id) },
     { separator: true },
     { label: 'Delete…', icon: Trash2, danger: true, run: () => emit('delete', id) },
   ];
@@ -161,14 +161,15 @@ const words = computed(() => {
   const { count, size, result } = answer.value!;
   if (size !== undefined) {
     const what = `${formatSize(size)} of JSON${count === undefined ? '' : ` in ${formatCount(count, 'item')}`}`;
-    return `${what} is too much to show. Ask for less of it, with limit(20) or pick(['label']).`;
+    return `The result is too large to show: ${what}. Return less of it, for example with limit(20) or pick(['label']).`;
   }
   const held = shape.value;
-  if (!held) return props.kind === 'transaction' ? 'Done. It returned nothing' : 'It returned nothing. What follows return is shown here';
-  if (held.kind === 'explanation') return `${formatCount(held.found, 'row')} found, ${formatCount(held.visited)} looked at`;
-  if (held.kind === 'object') return 'An object';
-  if (held.kind === 'value') return `A ${typeof result === 'object' ? 'null' : typeof result}`;
-  if (items.value.length === 0) return 'An empty list';
+  if (!held)
+    return props.kind === 'transaction' ? 'Done. The code returned nothing.' : 'The code returned nothing. Use return to see a result.';
+  if (held.kind === 'explanation') return `${formatCount(held.found, 'row')} found, ${formatCount(held.visited)} scanned`;
+  if (held.kind === 'object') return 'Returned an object';
+  if (held.kind === 'value') return `Returned ${typeof result === 'object' ? 'null' : `a ${typeof result}`}`;
+  if (items.value.length === 0) return 'Returned an empty list';
   const all = formatCount(count!, held.kind === 'rows' ? 'row' : 'value');
   return items.value.length < count! ? `The first ${formatCount(items.value.length)} of ${all}` : all;
 });

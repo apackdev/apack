@@ -24,7 +24,7 @@ import type {
   WriteBuilder,
 } from '@elmdb/ears';
 import type { Entity, NewOf, Relation, RowOf } from '../define/entity.ts';
-import type { FeatureAsks, FeatureEvents, SettingFieldsOf, ViewsOf } from '../define/feature.ts';
+import type { FeatureAsks, FeatureEvents, SettingFieldsOf, SystemAsks, ViewsOf } from '../define/feature.ts';
 import type { Held } from '../define/fields.ts';
 import type { afterCommit, savepoint } from '../ears/index.ts';
 import type {
@@ -127,23 +127,37 @@ type HostSystems = {
 };
 type HostSurfaces = { [Ref in keyof HostSurfaceEvents]: { events: HostSurfaceEvents[Ref] } };
 
+/** What each surface is sent: by its own system, and by others. Both are what the `Contract` of each says */
+type SurfacesOf<SystemContracts, SurfaceContracts> = {
+  [Id in keyof SystemContracts | keyof SurfaceContracts]: {
+    events:
+      | (Id extends keyof SystemContracts ? OutgoingEventsOf<SystemContracts[Id]> : never)
+      | (Id extends keyof SurfaceContracts ? SurfaceInboxOf<SurfaceContracts[Id]> : never);
+  };
+} & HostSurfaces;
+
 /**
- * Everything a pack's machines may name: its own features by id, and the host's as `host/<feature>`. What a feature
- * takes, answers and shows is read off the feature. What a system sends its surface, and what a surface takes from
- * others, are what the `Contract` of each says.
+ * Everything a pack's code may name: its own features by id, and the host's as `host/<feature>`. What a feature takes,
+ * answers and shows is read off the feature.
  */
 export interface NetOf<Features, SystemContracts, SurfaceContracts> {
   systems: {
     [Id in keyof Features]: { events: FeatureEvents<Features[Id]>; asks: NormalizeAsks<FeatureAsks<Features[Id]>> };
   } & HostSystems;
-  surfaces: {
-    [Id in keyof SystemContracts | keyof SurfaceContracts]: {
-      events:
-        | (Id extends keyof SystemContracts ? OutgoingEventsOf<SystemContracts[Id]> : never)
-        | (Id extends keyof SurfaceContracts ? SurfaceInboxOf<SurfaceContracts[Id]> : never);
-    };
-  } & HostSurfaces;
+  surfaces: SurfacesOf<SystemContracts, SurfaceContracts>;
   views: { [Id in keyof Features]: NetViews<ViewsOf<Features[Id]>> };
+}
+
+/**
+ * What a machine in the backend may name of it, which is what other machines there take and answer. A command is answered
+ * by its feature and a view is followed by windows, so to a machine beside them neither would ever answer.
+ */
+export interface BackendNetOf<Features, SystemContracts, SurfaceContracts> {
+  systems: {
+    [Id in keyof Features]: { events: FeatureEvents<Features[Id]>; asks: NormalizeAsks<SystemAsks<Features[Id]>> };
+  } & HostSystems;
+  surfaces: SurfacesOf<SystemContracts, SurfaceContracts>;
+  views: {};
 }
 
 /** What a module's flow events carry, each under its name */

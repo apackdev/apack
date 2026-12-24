@@ -9,7 +9,7 @@
         @click="openFeatureHelp(ref)"
       />
       <IconButton v-if="surface" :icon="ExternalLink" :label="`Open ${title}`" @click="untypedOpenSurface(surface.id)" />
-      <IconButton :icon="RotateCcw" label="Reset to defaults" @click="forget" />
+      <IconButton :icon="RotateCcw" label="Reset to defaults…" @click="forget" />
     </template>
     <template v-if="form">
       <ContributionBoundary
@@ -63,14 +63,14 @@ const resets = shallowRef(0);
 async function forget() {
   const { target, title } = props;
   const sure = await confirm({
-    title: `Forget your changes to ${title}?`,
-    text: 'Its defaults will apply again.',
+    title: `Reset ${title} settings?`,
+    text: 'All of these settings go back to their defaults.',
     action: 'Reset',
     danger: true,
   });
   if (!sure) return;
   const result = await reset(target);
   if (result.status === 'saved') resets.value++;
-  else notify({ kind: 'error', title: `Couldn’t reset ${title}`, text: result.problems.join('\n') });
+  else notify({ kind: 'error', title: `Couldn’t reset ${title} settings`, text: result.problems.join('\n') });
 }
 </script>

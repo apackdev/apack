@@ -57,7 +57,7 @@ it('is copied as it is now by its button, which writes nothing in it', async () 
   editor.commands.insertContentAt(1 + 'const a = 1'.length, '2');
   const text = editor.getText();
 
-  byRole('button', 'Copy the code').focus();
+  byRole('button', 'Copy code').focus();
   await press('Enter');
   expect(writeText.mock.calls).toEqual([['const a = 12']]);
   await vi.waitFor(() => byRole('button', 'Copied'));

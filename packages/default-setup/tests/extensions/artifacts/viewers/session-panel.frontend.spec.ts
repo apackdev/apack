@@ -450,7 +450,7 @@ describe('what is known of the session', () => {
       Session: 'abc',
       'In a terminal': 'claude --resume abc',
       Turns: '4',
-      Time: '1m 34s',
+      Time: '1 min 34 s',
       Tokens: `${formatTokens(10_000)} tokens read (${formatTokens(9000)} from the cache), ${formatTokens(2000)} written`,
       'Thinking': `${formatTokens(500)} of those written`,
       Cost: formatCost(1.25),

@@ -2,7 +2,7 @@
   <ul ref="list" class="min-h-0 overflow-y-auto p-1.5">
     <li v-for="item in items" :key="item.key">
       <RowButton
-        :aria-label="[item.title, describeAttention(item), formatRelativeTime(item.since, now)].join(', ')"
+        :aria-label="[item.title, describeAttention(item), formatRelativeTime(item.since, now)].filter(Boolean).join(', ')"
         @click="emit('open', item.key)"
         @keydown="onKey"
       >

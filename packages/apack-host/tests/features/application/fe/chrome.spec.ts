@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { ContextMenuItem } from '@apackdev/sdk/fe';
-import { computeTrail, topLevelState, type SurfaceChrome, type SurfaceStateValue } from '../../../../src/features/application/fe/chrome.ts';
+import type { ContextMenuItem, SurfaceChrome, SurfaceStateValue } from '@apackdev/sdk/fe';
+import { computeTrail, topLevelState } from '../../../../src/features/application/fe/chrome.ts';
 
 describe('topLevelState', () => {
   it('extracts the first dot-delimited segment or returns undefined for empty paths', () => {

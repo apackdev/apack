@@ -102,7 +102,7 @@ describe('the code runs', () => {
     answer = () => new Promise((resolve) => (finish = resolve));
     const { write, editor, result } = await console('transaction');
     await run();
-    byRole('button', 'Running').click();
+    byRole('button', 'Running…').click();
     editor().focus();
     await press('F5');
     expect(ran()).toHaveLength(1);
@@ -157,11 +157,11 @@ describe('the code runs', () => {
     await run();
     expect(result()).toContain('Stopped after 10 seconds');
     confirms = () => false;
-    byRole('button', 'Let it take as long as it needs…').click();
+    byRole('button', 'Run without a time limit…').click();
     await settle();
     expect(ran()).toHaveLength(1);
     confirms = () => true;
-    byRole('button', 'Let it take as long as it needs…').click();
+    byRole('button', 'Run without a time limit…').click();
     await settle();
     expect(ran()[1]).toMatchObject({ isUnlimited: true });
     expect(result()).toContain('all of it');
@@ -173,13 +173,13 @@ describe('what came back is shown', () => {
   it.each([
     ['a number', { result: 0, count: undefined }, '0'],
     ['a no', { result: false }, 'false'],
-    ['an empty text', { result: '' }, 'empty text'],
+    ['an empty text', { result: '' }, 'empty'],
     ['nothing at all', { result: null }, 'null'],
-    ['an empty list', { result: [], count: 0 }, 'An empty list'],
+    ['an empty list', { result: [], count: 0 }, 'Returned an empty list'],
     ['a list of values', { result: ['a', 'b'], count: 2 }, '2 values'],
-    ['no answer', {}, 'It returned nothing'],
+    ['no answer', {}, 'The code returned nothing'],
     ['an object', { result: { depth: 3 } }, 'depth'],
-    ['too much of it', { size: 9_000_000, count: 12 }, 'too much to show'],
+    ['too much of it', { size: 9_000_000, count: 12 }, 'too large to show'],
   ] as const)('%s', async (_what, answered, words) => {
     answer = () => ({ ...answered, ms: 0.5 });
     const { result } = await console();
@@ -195,7 +195,7 @@ describe('what came back is shown', () => {
     const { result } = await console();
     await run();
     expect(result()).toContain('nothing is not defined');
-    expect(() => byRole('button', 'Let it take as long as it needs…')).toThrow();
+    expect(() => byRole('button', 'Run without a time limit…')).toThrow();
   });
 
   it('how the rows were found, with a warning where there was no index to find them by', async () => {
@@ -206,7 +206,7 @@ describe('what came back is shown', () => {
     });
     const { root, result } = await console();
     await run();
-    expect(result()).toContain('1 row found, 900 looked at');
+    expect(result()).toContain('1 row found, 900 scanned');
     expect(root.querySelector('.text-warning')!.textContent).toBe('none: all rows');
   });
 
@@ -222,7 +222,7 @@ describe('what came back is shown', () => {
     root.querySelectorAll('tbody tr')[1]!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     await settle();
     expect(root.querySelector('section')!.textContent).toContain('Name 101');
-    byRole('button', 'Open the row').click();
+    byRole('button', 'Open row').click();
     expect(followed).toEqual(['Thread-101']);
 
     root.querySelectorAll('tbody tr')[1]!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
@@ -288,7 +288,7 @@ describe('code for the editor', () => {
     expect(editor().value).toBe('return 1');
     await shelf();
     [...document.querySelectorAll<HTMLElement>('[role="dialog"] button')]
-      .find((button) => button.textContent!.includes('The newest rows'))!
+      .find((button) => button.textContent!.includes('Newest rows'))!
       .click();
     await settle();
     expect(editor().value).toContain("query('Thread')");
@@ -329,10 +329,10 @@ describe('code for the editor', () => {
 
 describe('code asked for in words', () => {
   const ask = async (words: string) => {
-    byRole('button', 'Ask in words').click();
+    byRole('button', 'Ask an agent').click();
     await settle();
     const field = document.activeElement as HTMLTextAreaElement;
-    expect(field.getAttribute('aria-label') ?? field.labels?.[0]?.textContent).toContain('What the code should do');
+    expect(field.getAttribute('aria-label') ?? field.labels?.[0]?.textContent).toContain('Describe what you want to');
     field.value = words;
     field.dispatchEvent(new Event('input', { bubbles: true }));
     await settle();
@@ -350,14 +350,14 @@ describe('code asked for in words', () => {
 
   it('says why there is none, and can be waited for no longer', async () => {
     written = () => {
-      throw new Refusal('no-answer', 'There is no agent to ask');
+      throw new Refusal('no-answer', 'No agent is available');
     };
     const { root, editor } = await console();
     const before = editor().value;
     await ask('One');
     await press('Enter');
     await settle();
-    expect(root.textContent).toContain('There is no agent to ask');
+    expect(root.textContent).toContain('No agent is available');
 
     written = () => new Promise(() => {});
     await press('Enter');
@@ -365,7 +365,7 @@ describe('code asked for in words', () => {
     await press('Enter');
     expect(feature.asked, 'once for each time it is waited for').toHaveLength(2);
     expect(editor().readOnly).toBe(true);
-    expect(root.textContent).not.toContain('There is no agent to ask');
+    expect(root.textContent).not.toContain('No agent is available');
     byRole('button', 'Stop').click();
     await settle();
     expect([editor().readOnly, editor().value]).toEqual([false, before]);

@@ -17,7 +17,7 @@
             <ChevronRight v-if="index > 0" :size="12" class="text-fg-subtle" aria-hidden="true" />
             <Button
               variant="link"
-              class="text-xs font-semibold uppercase tracking-wider"
+              class="text-xs font-medium aria-[current]:text-fg"
               :aria-current="index === breadcrumbs.length - 1 ? 'page' : undefined"
               @click="emit('crumbClick', crumb.target || '', crumb.info)"
             >

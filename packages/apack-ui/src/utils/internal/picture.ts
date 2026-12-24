@@ -2,7 +2,7 @@
 
 async function readPicture(src: string): Promise<Blob> {
   const answer = await fetch(src);
-  if (!answer.ok) throw new Error(`Its address answered ${answer.status}`);
+  if (!answer.ok) throw new Error(`The server answered with an error (${answer.status})`);
   return answer.blob();
 }
 
@@ -18,7 +18,7 @@ async function asPng(picture: Blob): Promise<Blob> {
     canvas.height = image.naturalHeight;
     canvas.getContext('2d')!.drawImage(image, 0, 0);
     return await new Promise((resolve, reject) => {
-      canvas.toBlob((png) => (png ? resolve(png) : reject(new Error('It could not be drawn'))));
+      canvas.toBlob((png) => (png ? resolve(png) : reject(new Error("The image couldn't be converted to PNG"))));
     });
   } finally {
     URL.revokeObjectURL(image.src);

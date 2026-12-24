@@ -419,7 +419,7 @@ export function problemsWith(field: SchemaField, shown: unknown): FieldProblem[]
 const repeatedNames = (rows: { name: string }[]): FieldProblem[] =>
   rows.flatMap(({ name }, row) =>
     name !== '' && rows.findIndex((other) => other.name === name) < row
-      ? [{ row, cell: 'name', message: 'This name is already there' }]
+      ? [{ row, cell: 'name', message: 'This name is already used' }]
       : [],
   );
 
@@ -432,14 +432,14 @@ function problemWith(field: ControlField, shown: unknown): string | undefined {
       if (shown === '' && (field.none || (!field.isNeeded && takesBlank(field)))) return undefined;
       return problemWithText(field, shown as string);
     case 'number':
-      if (shown === undefined) return field.none ? undefined : 'Write a number';
+      if (shown === undefined) return field.none ? undefined : 'Enter a number';
       return problemWithNumber(field, shown as number);
     case 'choice':
-      return field.choices.some(({ value }) => value === shown) ? undefined : 'Choose one of these';
+      return field.choices.some(({ value }) => value === shown) ? undefined : 'Choose one of the options';
     case 'color':
     case 'directory':
     case 'shortcut':
-      return shown === undefined && field.isNeeded ? 'Choose one' : undefined;
+      return shown === undefined && field.isNeeded ? 'Choose a value' : undefined;
     case 'names': {
       const wrong = (shown as string[]).find((name) => problemWithText(field, name) !== undefined);
       return wrong === undefined ? problemWithSize(field, shown as string[]) : `“${wrong}”: ${problemWithText(field, wrong)}`;
@@ -453,11 +453,11 @@ const matches = (pattern: string | undefined, text: string) => pattern === undef
 const takesBlank = ({ pattern, minLength }: TextRules) => minLength === 0 && matches(pattern, '');
 
 function problemWithText({ pattern, placeholder, minLength, maxLength }: TextRules, text: string): string | undefined {
-  if (text.trim() === '') return 'Write something here';
-  if (text.length < minLength) return `Write at least ${minLength} characters`;
-  if (text.length > maxLength) return `Write at most ${maxLength} characters`;
+  if (text.trim() === '') return 'Enter a value';
+  if (text.length < minLength) return `Enter at least ${minLength} characters`;
+  if (text.length > maxLength) return `Enter at most ${maxLength} characters`;
   if (matches(pattern, text)) return undefined;
-  return placeholder ? `Write it like ${placeholder}` : 'It can’t be written like this';
+  return placeholder ? `Enter a value like ${placeholder}` : 'This isn’t a valid value';
 }
 
 function problemWithNumber({ min, max, step, unit }: ControlField & { kind: 'number' }, value: number): string | undefined {
@@ -466,20 +466,20 @@ function problemWithNumber({ min, max, step, unit }: ControlField & { kind: 'num
   if (max !== undefined && value > max) return `At most ${withUnit(max)}`;
   // A tenth has no exact binary form, so a number of them is one only this closely
   if (step === undefined || Math.abs(value / step - Math.round(value / step)) < 1e-9) return undefined;
-  return step === 1 ? 'Write a whole number' : `In steps of ${withUnit(step)}`;
+  return step === 1 ? 'Enter a whole number' : `Use steps of ${withUnit(step)}`;
 }
 
 function problemWithSize({ min, max }: { min: number; max: number }, { length }: readonly unknown[]): string | undefined {
-  if (length < min) return min === 1 ? 'Keep at least one' : `Keep at least ${min}`;
-  return length > max ? `Keep at most ${max}` : undefined;
+  if (length < min) return min === 1 ? 'At least one is needed' : `At least ${min} are needed`;
+  return length > max ? `At most ${max} are allowed` : undefined;
 }
 
 function problemWithJson({ none }: Described, text: string): string | undefined {
-  if (text.trim() === '') return none ? undefined : 'Write some JSON';
+  if (text.trim() === '') return none ? undefined : 'Enter JSON';
   try {
     JSON.parse(text);
     return undefined;
   } catch {
-    return 'This isn’t JSON';
+    return 'This isn’t valid JSON';
   }
 }

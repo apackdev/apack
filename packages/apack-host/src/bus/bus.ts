@@ -90,8 +90,6 @@ export interface RunningSystemRef {
   read(): StateSystemValue | undefined;
   /** Sends an event to this running system, in its turn. */
   send(event: StateEvent): void;
-  /** Subscribes to committed changes for this system; returns an unsubscribe function. */
-  subscribe(listener: (snapshot: StateSystemValue) => void): () => void;
 }
 
 /** Running status of the backend bus. */
@@ -297,12 +295,6 @@ export function createBus(options: BusOptions): BackendBus {
             if (isThis()) tell(id, event);
           },
         }),
-      subscribe: (listener) =>
-        sys.subscribe((changed) => {
-          if (!changed.includes(id) || !isThis()) return;
-          const snap = sys.read(handle) as StateSystemValue | undefined;
-          if (snap !== undefined) listener(snap);
-        }),
     };
   }
 
@@ -404,7 +396,7 @@ export function createBus(options: BusOptions): BackendBus {
       dropped: () =>
         end({
           ok: false,
-          failure: { kind: 'unavailable', message: `No "${request.to}" system is running to answer "${request.name}"` },
+          failure: { kind: 'unavailable', message: `"${request.to}" isn't running, so it can't answer "${request.name}"` },
         }),
     });
     return () => {

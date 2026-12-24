@@ -4,7 +4,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
-export function toPascalCase(name: string): string {
+function toPascalCase(name: string): string {
   return name
     .split('-')
     .map((w) => w[0].toUpperCase() + w.slice(1))

@@ -147,6 +147,22 @@ describe('the preset', () => {
     expect(declarations(String.raw`.bg-danger\/10`)['background-color']).toBe('rgb(var(--danger) / 0.1)');
   });
 
+  // The window has a stylesheet and each pack one of its own, and of two rules that are as strong the last one loaded wins
+  it.each([
+    ['a class with a width', 'one without', '@lg:flex-row', 'flex-col', 'row'],
+    ['a wider one', 'a narrower', '@xl:flex-col-reverse', '@lg:flex-row-reverse', 'column-reverse'],
+    ['one with a state', 'the widest', 'disabled:flex-col', '@5xl:flex-row', 'column'],
+  ])('lets %s win over %s that is loaded after it', async (_one, _other, stronger, weaker, direction) => {
+    for (const name of [stronger, weaker]) {
+      const styles: string[] = [];
+      // The rule alone, as in a box that is as wide as it asks for
+      (await cssOf([name])).walkRules((rule) => void styles.push(rule.toString()));
+      document.head.appendChild(document.createElement('style')).textContent = styles.join('\n');
+    }
+    const button = Object.assign(document.createElement('button'), { className: `${stronger} ${weaker}`, disabled: true });
+    expect(getComputedStyle(document.body.appendChild(button)).flexDirection).toBe(direction);
+  });
+
   // The widest that applies has to come last, whatever order the classes are written in
   it('lays out by the width of a box, the wider rule over the narrower', async () => {
     const root = await cssOf(['@container', '@4xl:p-4', '@lg:p-2', '@xl:p-3']);

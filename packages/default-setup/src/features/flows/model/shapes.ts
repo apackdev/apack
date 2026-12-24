@@ -78,7 +78,8 @@ export function pathsFor(
           {
             path: '$.last',
             label: 'The result before',
-            from: last.steps.length === 1 ? stepInWords(catalog, last.steps[0]!) : 'Whichever step ran last',
+            from: 'The step before',
+            description: last.steps.length === 1 ? stepInWords(catalog, last.steps[0]!) : 'Whichever ran last',
             schema: last.steps.length === 1 ? resultIn(last.steps[0]!) : {},
             ...(!last.isCertain && { isUnsure: true as const }),
           },
@@ -114,7 +115,7 @@ export function findPath(paths: readonly PathOption[], path: string): PathOption
 }
 
 /** The shape that one value shows */
-export function shapeOf(value: unknown): ParamSchema {
+function shapeOf(value: unknown): ParamSchema {
   if (Array.isArray(value)) return { type: 'array', items: shapeOf(value[0]) };
   if (isPlainObject(value)) {
     return { type: 'object', properties: Object.fromEntries(Object.entries(value).map(([name, part]) => [name, shapeOf(part)])) };
