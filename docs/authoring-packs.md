@@ -22,7 +22,8 @@ npm run dev
 `init` writes a pack that works: a feature with a page, its specs, and a suite that runs it in the app. `npm run dev`
 builds it, opens the app with it and follows your edits. A changed style shows in the page as it is, any other change of
 the frontend loads the window's page again, and one of the backend loads that again. It takes the app that is open on
-the same data, so `npm run dev` at the root can go on beside it.
+the same data, so `npm run dev` at the root can go on beside it. In a linked worktree that one has data of its own: give
+the pack's the profile that it prints, `npm run dev -- --profile <name>`.
 
 The `@apackdev` packages are published nowhere, so for now a pack is written in a checkout of this repository, and has
 nothing to install: a folder in there finds what the checkout has. `packs/` is the place for it. Git ignores that
@@ -337,7 +338,8 @@ no form, and give no default anywhere else.
 - The backend reads `settingsOf('scribbles').get()`, and a component has `useFeature('scribbles').settings`.
   `useSettings` is for one that changes them. Each follows what is stored until its component goes, so call it in setup
   and never inside a `computed`.
-- A feature with a machine hears of a change by `FEATURE_SETTINGS_UPDATED`.
+- A machine of the feature's, in the backend or in a window, hears of a change by `FEATURE_SETTINGS_UPDATED`, which
+  brings all `settings` as they are then.
 - What is secret is no setting: `ownSecrets` keeps a token of the pack's. The person's own API keys are
   `services.secrets`, by name and never by value.
 
@@ -602,6 +604,9 @@ What it adds to the app's text editor is listed in `pack.ts` (`textEditor`), one
 - **A migration changes what is stored when a new version needs it**: `npx apack pack add migration 0.2.0` writes it. It
   changes only what still needs it, since it can run again. [When each runs](../packages/host/src/migrations/CLAUDE.md),
   and what happens when one fails.
+- **A row keeps the fields it was written with.** One that was added or renamed since is missing from it, whatever its
+  type says, and nothing reports that; a `default` is given to a new row only. A migration is what gives the older ones
+  theirs. While nobody else has the pack, begin with new data instead: `npm run dev -- --fresh`.
 - **Rows made of other rows are a projection**, never kept in step by whoever writes the others. It runs in the unit of
   the write, whoever made that, and again for rows it has seen; some may be gone:
 
