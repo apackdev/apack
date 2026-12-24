@@ -56,7 +56,18 @@
       @open="send({ type: 'OPEN', url: $event })"
       @remove="removeBookmark"
     />
-    <FindBar v-if="isFinding" ref="findBar" :found="page.found" @find="find" @close="stopFinding" />
+    <FindBar
+      v-if="isFinding"
+      ref="findBar"
+      label="Find in page"
+      class="shrink-0 border-b border-line px-2 py-1"
+      :model-value="words"
+      :of="page.found?.of"
+      :at="page.found?.at"
+      @update:model-value="find"
+      @step="(to) => find(words, to)"
+      @close="stopFinding"
+    />
 
     <!-- The page is drawn over this by the main process, while there is one -->
     <div ref="area" class="flex min-h-0 flex-1 flex-col justify-center bg-surface">
@@ -95,6 +106,7 @@ import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { useDebounce } from '@apackdev/ui/composables/useDebounce';
 import Button from '@apackdev/ui/design/Button';
 import EmptyState from '@apackdev/ui/design/EmptyState';
+import FindBar from '@apackdev/ui/design/FindBar';
 import IconButton from '@apackdev/ui/design/IconButton';
 import Menu, { type MenuItem } from '@apackdev/ui/design/Menu';
 import { ask } from '#generated/events.ts';
@@ -106,7 +118,6 @@ import BookmarksBar from './components/BookmarksBar.vue';
 import BookmarksButton from './components/BookmarksButton.vue';
 import BrowserTabs from './components/BrowserTabs.vue';
 import DownloadsButton from './components/DownloadsButton.vue';
-import FindBar from './components/FindBar.vue';
 import { tabName } from './tabs.ts';
 import { zoomBeside } from './zoom.ts';
 
@@ -169,14 +180,18 @@ function toggleBookmark() {
 // --- Words in the page -----------------------------------------------------------------------------------------------
 
 const isFinding = ref(false);
+const words = ref('');
 const findBar = useTemplateRef('findBar');
+watch(findBar, (bar) => bar?.focus());
 function startFinding() {
   if (!address.value) return;
   browser?.focus(null);
   isFinding.value = true;
   findBar.value?.focus();
 }
+/** From the start of the page, or a step on from the place that is marked. '' for nothing any more */
 function find(text: string, step?: 'next' | 'previous') {
+  words.value = text;
   if (tab.value) browser?.find(tab.value.id, text, step);
 }
 function stopFinding() {
@@ -189,6 +204,7 @@ watch(
   (_now, before) => {
     if (isFinding.value && before) browser?.find(before, '');
     isFinding.value = false;
+    words.value = '';
   },
 );
 
