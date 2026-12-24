@@ -1,6 +1,7 @@
 <template>
   <!-- A row of them scrolls with the wheel, which has no other way to go -->
   <nav
+    ref="list"
     aria-label="Artifacts"
     :class="
       isRow
@@ -30,6 +31,7 @@
 </template>
 
 <script setup lang="ts">
+import { onMounted, useTemplateRef, watch } from 'vue';
 import { Bot, FileText } from 'lucide-vue-next';
 import { getArtifactBinding, useArtifactDeclarations } from '@apackdev/sdk/fe';
 import RowButton from '@apackdev/ui/design/RowButton';
@@ -37,7 +39,7 @@ import type { ArtifactRow } from '#features/threads/be/artifacts.ts';
 import { SESSION } from '../../state/tab-bar.ts';
 
 /** The thread's session with its agent, and what was made in the thread, the latest first */
-defineProps<{
+const props = defineProps<{
   artifacts: readonly ArtifactRow[];
   /** Whether there is a session to look at */
   hasSession: boolean;
@@ -64,6 +66,11 @@ function iconOf(type: string) {
   void declarations.value;
   return getArtifactBinding(type)?.binding.fe?.icon ?? FileText;
 }
+
+const list = useTemplateRef<HTMLElement>('list');
+const showChosen = () => list.value?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+onMounted(showChosen);
+watch(() => props.chosen, showChosen, { flush: 'post' });
 
 function scrollAlong(event: WheelEvent) {
   event.preventDefault();

@@ -2,7 +2,7 @@
 // until another is chosen
 import { leaveNothing, openThreads, thread } from '../../../_support/threads-window.ts';
 import { settles } from '@apackdev/sdk/testing';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import Canvas from '#features/threads/fe/canvas/agent/canvas.vue';
 import chrome from '#features/threads/fe/chrome.ts';
 import { addSession } from '#features/agents/be/repository.ts';
@@ -60,6 +60,20 @@ it.each([{ inline: false }, { inline: true }])('has what was made in the thread,
     ],
     'What Plan says',
   );
+});
+
+it('has the one that is looked at in view: as the list appears, and when another is made or chosen', async () => {
+  const brought = vi.spyOn(Element.prototype, 'scrollIntoView');
+  onTestFinished(() => brought.mockRestore());
+  const last = () => (brought.mock.contexts.at(-1) as Element | undefined)?.textContent?.trim();
+  const id = thread('Release');
+  make(id, 'Plan');
+  await openThreads(Canvas, { inline: true });
+  await settles(() => expect(last()).toBe('Plan'));
+  make(id, 'Notes');
+  await settles(() => expect(last()).toBe('Notes'));
+  button('Session').click();
+  await settles(() => expect(last()).toBe('Session'));
 });
 
 it('goes with the thread that is opened', async () => {
