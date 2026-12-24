@@ -173,11 +173,15 @@ export type MessageChange = Partial<
   Pick<Message, 'text' | 'blockResponse' | 'responseTimestamp' | 'forkable' | 'status' | 'compacted' | 'asideText'>
 >;
 
+/** Changes a message: a field given as `undefined` is taken away, and one that is not given is left as it is */
 export function updateMessageState({ messageId, updates }: { messageId: IdOf; updates: MessageChange }): void {
   assertExists(messageId, 'Message');
   // What was appended to the text is in the one it is given
   if (updates.text !== undefined) discardMessageText(messageId);
   write(messageId).setMany(updates);
+  for (const field of Object.keys(updates) as Array<keyof MessageChange>) {
+    if (field !== 'text' && updates[field] === undefined) write(messageId).delete(field);
+  }
   if (updates.status !== 'queued') return;
   for (const { target: threadId } of query.ids(messageId).outEdges('contains', 'Thread')) moveToEnd(threadId, messageId);
 }
