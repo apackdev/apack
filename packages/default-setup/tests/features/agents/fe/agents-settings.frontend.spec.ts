@@ -4,17 +4,15 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { byRole, fakeSettings, mount, startFeTestRuntime, stopFeTestRuntime, unmountAll } from '@apackdev/sdk/testing/fe';
 import AgentsSettings from '#features/agents/fe/AgentsSettings.vue';
 
-const { check } = vi.hoisted(() => ({ check: vi.fn() }));
+const { check, agents } = vi.hoisted(() => ({
+  check: vi.fn(),
+  agents: { now: {} as { data?: unknown; error?: string; refresh?: () => void } },
+}));
 vi.mock('#generated/fe.ts', async (load) => ({
   ...(await load<object>()),
   useFeature: () => ({
     view: {
-      agents: () => ({
-        data: [
-          { id: 'claude-code', name: 'Claude Code', install: 'install-claude', signIn: 'claude login' },
-          { id: 'codex', name: 'Codex', install: 'install-codex', signIn: 'codex login' },
-        ],
-      }),
+      agents: () => agents.now,
       newThread: () => ({ data: { agent: 'claude-code', plan: false } }),
     },
     run: { check },
@@ -31,6 +29,12 @@ async function open(stored: Record<string, unknown>) {
 }
 
 beforeEach(() => {
+  agents.now = {
+    data: [
+      { id: 'claude-code', name: 'Claude Code', install: 'install-claude', signIn: 'claude login' },
+      { id: 'codex', name: 'Codex', install: 'install-codex', signIn: 'codex login' },
+    ],
+  };
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   check.mockReset().mockResolvedValue({ ok: true, value: { program: '/bin/codex', account: 'user@example.com' } });
 });
@@ -60,6 +64,17 @@ it('says that the one used last is taken, once the one that was chosen is turned
   expect(byRole('combobox', 'Agent of short answers').textContent).toContain('The one of new threads (Claude Code)');
   // It is the one again as soon as it can be chosen again
   expect(stored()).toMatchObject({ defaultAgent: 'codex', agents: { codex: { off: true } } });
+});
+
+it('says why the agents can’t be shown, and offers no choice among none', async () => {
+  const refresh = vi.fn();
+  agents.now = { error: 'The database is closed', refresh };
+  await open({ defaultAgent: 'codex' });
+
+  expect(document.querySelector('[role="alert"]')?.textContent).toContain('The database is closed');
+  expect(document.querySelector('[role="combobox"]')).toBeNull();
+  byRole('button', 'Try again').click();
+  expect(refresh).toHaveBeenCalledOnce();
 });
 
 it('leaves one that can be chosen, and says why', async () => {

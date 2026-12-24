@@ -83,6 +83,17 @@ it('looks for the one at a new path, whatever is still said of the old one', asy
   expect(root.textContent).toContain('Git 2.60.0');
 });
 
+it('says why the trusted repositories can’t be shown, and not that there are none', async () => {
+  const refresh = vi.fn();
+  doors.feature = { view: { trustedRepositories: () => ({ data: undefined, error: 'The database is closed', refresh }) }, run: {} };
+  const root = await mount(TrustedRepositories);
+
+  expect(root.querySelector('[role="alert"]')?.textContent).toContain('The database is closed');
+  expect(root.textContent).not.toContain('None');
+  byRole('button', 'Try again').click();
+  expect(refresh).toHaveBeenCalledOnce();
+});
+
 it('takes back the trust in a repository, and says when it could not', async () => {
   const trusted = reactive({ data: ['/work/a/.git', '/work/b/.git'] });
   const forgetTrust = vi.fn(async ({ repository }: { repository: string }) => {
