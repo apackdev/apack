@@ -1,14 +1,13 @@
-// What the workflows ask vitest to run is there to be run.
+// What the workflows ask for is there: the files and the npm scripts they name, and the projects they have vitest run.
 //
-// The workflows start only by hand, so a project or spec they name that is gone is found by whoever needs
-// one of them next. A project no config has stops the run with a startup error. A spec file that isn't there is worse:
-// it is a filter that matches nothing, which vitest passes over as long as another one matches.
+// They start only by hand, so a name that is gone is found by whoever needs one of them next. A spec file that is gone is
+// found by nobody: it is a filter that matches nothing, which vitest passes over as long as another one matches.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { REPO_ROOT } from '@apackdev/host/build/packages-built';
 import { population } from '@apackdev/sdk/testing';
-import { SUITES } from '../../../scripts/lib/steps.ts';
+import { SUITES, WORKSPACES } from '../../../scripts/lib/steps.ts';
 
 const WORKFLOWS = path.join(REPO_ROOT, '.github/workflows');
 const workflows = (): readonly { name: string; text: string }[] =>
@@ -47,12 +46,23 @@ const missingProjects = (text: string): string[] =>
     return projects.filter((name) => !names.includes(name)).map((name) => `${config}: ${name}`);
   });
 
-const missingSpecs = (text: string): string[] =>
-  [...text.matchAll(/\bpackages\/[\w./-]+\.spec\.ts\b/g)]
-    .map(([file]) => file)
-    .filter((file) => !fs.existsSync(path.join(REPO_ROOT, file)));
+/** From the root of the repository, which each names its files from */
+const filesNamed = (text: string): string[] => text.match(/(?<![\w./-])(?:packages|tests|scripts|build)\/[\w./-]+\.(?:ts|mjs|sh)\b/g) ?? [];
+const missingFiles = (text: string): string[] => filesNamed(text).filter((file) => !fs.existsSync(path.join(REPO_ROOT, file)));
 
-describe('what a workflow asks vitest to run', () => {
+const ROOT = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf8')) as { scripts: Record<string, string> };
+
+/** What a workflow has npm run, with the rest of its line */
+const npmRuns = (text: string): string[] => text.match(/\bnpm run .*/g) ?? [];
+const missingScripts = (text: string): string[] =>
+  npmRuns(text).filter((line) => {
+    const [, script = ''] = /^npm run ([\w:.-]+)/.exec(line) ?? [];
+    const [, workspace] = /(?:-w|--workspace)[ =]["']?([@\w/.-]+)/.exec(line) ?? [];
+    const asked = workspace === undefined ? ROOT : [...WORKSPACES.values()].find(({ name }) => name === workspace);
+    return asked?.scripts?.[script] === undefined;
+  });
+
+describe('what a workflow asks for', () => {
   it('names projects its config has', () => {
     population(
       'the runs naming a project',
@@ -61,12 +71,20 @@ describe('what a workflow asks vitest to run', () => {
     for (const { name, text } of workflows()) expect(missingProjects(text), name).toEqual([]);
   });
 
-  it('names spec files that exist', () => {
+  it('names files that are there', () => {
     population(
-      'the specs named',
-      workflows().flatMap(({ text }) => text.match(/\bpackages\/[\w./-]+\.spec\.ts\b/g) ?? []),
+      'the files named',
+      workflows().flatMap(({ text }) => filesNamed(text)),
     );
-    for (const { name, text } of workflows()) expect(missingSpecs(text), name).toEqual([]);
+    for (const { name, text } of workflows()) expect(missingFiles(text), name).toEqual([]);
+  });
+
+  it('names npm scripts that are there', () => {
+    population(
+      'the scripts named',
+      workflows().flatMap(({ text }) => npmRuns(text)),
+    );
+    for (const { name, text } of workflows()) expect(missingScripts(text), name).toEqual([]);
   });
 
   it('reports a project no config has, whichever run names it', () => {
@@ -78,6 +96,11 @@ describe('what a workflow asks vitest to run', () => {
     expect(missingProjects(step('--config vitest.integration.config.ts --project @apackdev/cli --project @apackdev/ui'))).toEqual([
       'vitest.integration.config.ts: @apackdev/ui',
     ]);
-    expect(missingSpecs(step(''))).toEqual(['packages/gone.spec.ts']);
+    expect(missingFiles(step(''))).toEqual(['packages/gone.spec.ts']);
+  });
+
+  it('reports an npm script that the root or the workspace it names has not', () => {
+    const asked = ['npm run chain -- --dry', 'npm run build -w @apackdev/sdk', 'npm run build --workspace=@apackdev/gone', 'npm run gone'];
+    expect(missingScripts(asked.map((line) => `        run: ${line}\n`).join(''))).toEqual(asked.slice(2));
   });
 });
