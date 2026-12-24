@@ -797,6 +797,7 @@ export const SCENES: readonly Scene[] = [
       await page.keyboard.type('station');
       await page.locator('mark').first().waitFor(SOON);
     },
+    leave: (page) => type(page, 'Search pages', ''),
   },
   {
     at: 'default-setup/pages',

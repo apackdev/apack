@@ -10,7 +10,7 @@
         class="min-w-full border-separate border-spacing-0 text-left text-sm outline-none"
         @click="openPressed"
         @keydown="onKey"
-        @focusin="onFocus"
+        @focusin="showFocused"
       >
         <thead>
           <tr>
@@ -36,7 +36,7 @@
             data-row
             :tabindex="index === tabStop ? 0 : -1"
             :aria-selected="index === selected"
-            class="cursor-default outline-none focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+            class="scroll-mt-8 cursor-default outline-none focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
             :class="index === selected ? 'bg-selected' : 'hover:bg-hover'"
           >
             <td v-for="(cell, column) in row.cells" :key="column" class="h-7 max-w-80 truncate border-b border-line px-3 text-fg">
@@ -98,6 +98,14 @@ function nextSort(field: string): Sort | undefined {
 
 const table = useTemplateRef<HTMLTableElement>('table');
 const { rowOf, tabStop, onFocus, move } = useRowKeys(table, () => props.rows.length);
+
+/** Shows the whole of a heading that Tab goes to. The browser leaves one that is seen in part where it is */
+function showFocused(event: FocusEvent) {
+  onFocus(event);
+  const focused = event.target as Element;
+  // A press gives it the focus as well, and would end beside it if it moved
+  if (focused.matches(':focus-visible')) focused.closest('th')?.scrollIntoView({ block: 'nearest' });
+}
 
 const menuOf = (clicked: Element) => {
   const row = rowOf(clicked);

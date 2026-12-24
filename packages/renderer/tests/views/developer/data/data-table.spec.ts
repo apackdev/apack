@@ -7,7 +7,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { reactive } from 'vue';
 import DataTable from '@/views/developer/data/DataTable.vue';
 
-afterEach(unmountAll);
+afterEach(() => {
+  unmountAll();
+  vi.restoreAllMocks();
+});
 
 const isType = (name: string) => name === 'Thread';
 const row = (name: string, parent: unknown = null) => ({
@@ -85,6 +88,26 @@ describe('from the keyboard', () => {
     rows()[0]!.focus();
     for (const held of [{ metaKey: true }, { ctrlKey: true }, { altKey: true }]) await press('ArrowDown', held);
     expect(document.activeElement).toBe(rows()[0]);
+  });
+
+  it('shows the whole of the row and of the heading it goes to, and moves none that is pressed', async () => {
+    const { root, rows } = await table();
+    const shown: Element[] = [];
+    vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function (this: Element) {
+      shown.push(this);
+    });
+    // jsdom can't tell a press from a key
+    const matches = Element.prototype.matches;
+    let isPressed = false;
+    vi.spyOn(Element.prototype, 'matches').mockImplementation(function (this: Element, selector: string) {
+      return selector === ':focus-visible' ? !isPressed : matches.call(this, selector);
+    });
+    rows()[0]!.focus();
+    await press('ArrowDown');
+    byRole('button', 'parent').focus();
+    isPressed = true;
+    byRole('button', 'label').focus();
+    expect(shown).toEqual([rows()[1], root.querySelector('th:nth-child(3)')]);
   });
 
   it('reaches the first row when those the keys were on are gone', async () => {
