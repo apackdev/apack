@@ -19,7 +19,6 @@ export const chatQueries = {
   messagePage: messages.messagePage,
   messageById: messages.messageById,
   messagesOfTurn: messages.messagesOfTurn,
-  blocksOf: blocks.blocksOf,
   blocksForCopy: blocks.blocksForCopy,
   entryDetails: blocks.entryDetailsOf,
 
@@ -40,10 +39,8 @@ export const chatCommands = {
   foldMessageText,
   foldStrandedMessageText,
 
-  writeMessageBlocks: blocks.createBlocks,
   writeMessageBlock: blocks.writeMessageBlock,
   changeBlockProps: blocks.changeBlockProps,
-  removeMessageBlock: blocks.removeMessageBlock,
   appendMessageBlockText: blocks.appendMessageBlockText,
   writeToolEntry: blocks.writeToolEntry,
   compactMessageBlock: blocks.compactMessageBlock,

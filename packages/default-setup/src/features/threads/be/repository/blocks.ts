@@ -163,16 +163,6 @@ export function changeBlockProps({ blockId, props }: { blockId: IdOf; props: Pro
   write(blockId).merge('props', props);
 }
 
-/** Removes a message's block of that type, if it has one */
-export function removeMessageBlock({ messageId, type }: { messageId: IdOf; type: string }): void {
-  const held = blockOfType(messageId, type);
-  if (!held) return;
-  discardSegments(held);
-  discardEntries(held);
-  write(messageId).unlink('has_block', held);
-  write(held).destroy();
-}
-
 /** Appends the next characters of a block's text, which start at `at` */
 export function appendMessageBlockText({ blockId, at, text }: { blockId: IdOf; at: number; text: string }): void {
   if (!text) return;
