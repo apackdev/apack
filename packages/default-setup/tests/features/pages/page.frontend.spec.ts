@@ -17,23 +17,8 @@ import { palette } from '#features/pages/offers.ts';
 import { filesIn, folderOf } from '../../_support/folders.ts';
 import { answered } from '../../_support/asks.ts';
 import { drawn } from '../../_support/pages.ts';
-import {
-  buttonOf,
-  canvas,
-  choose,
-  click,
-  drag,
-  dropFiles,
-  factsOf,
-  names,
-  openMenu,
-  openWindow,
-  rowOf,
-  shown,
-  textField,
-  titleField,
-  type,
-} from '../../_support/pages-window.ts';
+import { buttonOf, canvas, factsOf, names, openWindow, rowOf, shown, textField, titleField, type } from '../../_support/pages-window.ts';
+import { choose, click, drag, dropFiles, openMenu } from '../../_support/pointer.ts';
 
 /** The folder of the pages of each pack that runs */
 const shipping = new Map<string, string | undefined>();
