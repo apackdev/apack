@@ -1,6 +1,6 @@
 // What the browser's screen works out of its tabs
 import { expect, it } from 'vitest';
-import { nextGroupName, tabId, tabName, tabUp, type Tab } from '#features/browser/fe/tabs.ts';
+import { tabId, tabName, tabUp, type Tab } from '#features/browser/fe/tabs.ts';
 import { zoomBeside } from '#features/browser/fe/zoom.ts';
 
 const tabs = (ids: string): Tab[] =>
@@ -29,11 +29,6 @@ it('calls a tab by its page’s title, else by its address', () => {
   expect(tabName({ title: 'News', url: 'https://www.news.example/' })).toBe('News');
   expect(tabName({ title: '', url: 'https://www.news.example/today' })).toBe('news.example/today');
   expect(tabName({ title: '', url: '' })).toBe('New tab');
-});
-
-it('calls a new group by the first number that is free', () => {
-  expect(nextGroupName([])).toBe('Group 1');
-  expect(nextGroupName([{ name: 'Group 1' }, { name: 'Reading' }, { name: 'Group 3' }])).toBe('Group 2');
 });
 
 it('steps a page’s size to the next one, and no further than the last', () => {

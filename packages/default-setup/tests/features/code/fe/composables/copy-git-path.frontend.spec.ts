@@ -4,23 +4,19 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { Component } from 'vue';
 import { startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
 import { provide } from '#generated/fe.ts';
-import codeState from '#features/code/fe/state.ts';
 import GitFileItem from '#features/code/fe/features/commit/GitFileItem.vue';
 import FileTreeItem from '#features/code/fe/features/pull-request/FileTreeItem.vue';
 import { button, mount, press, unmountAll } from '../../../../_support/page.ts';
-import { startMachine } from '../_support/asks.ts';
+import { startCode, type CodeSurface } from '../_support/code-surface.ts';
 
 const FILE = 'packages/app/a.ts';
-const started = () => startMachine(codeState, { id: 'default-setup/code' });
-let h: ReturnType<typeof started>;
+let h: CodeSurface;
 const written = vi.fn<(text: string) => Promise<boolean>>(async () => true);
 
 beforeEach(async () => {
   startFeTestRuntime();
   vi.stubGlobal('electronAPI', { clipboard: { writeText: written } });
-  h = started();
-  h.send({ type: 'SURFACE_STARTED', ownsAppLayout: true });
-  await h.latestAsk('GET_CODE_START').answer({ baseDirectory: '/work/packages' });
+  h = await startCode({ baseDirectory: '/work/packages' });
 });
 afterEach(() => {
   unmountAll();

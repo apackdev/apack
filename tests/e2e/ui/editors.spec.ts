@@ -66,7 +66,7 @@ test('a file is typed in, saved, and shown against what was committed', async ({
   const text = appPage.locator('.editor-frame .view-lines').first();
   await expect(text).toHaveText('hello');
   await typeOver(appPage, /^Editor content/, 'bonjour');
-  await expect(appPage.getByRole('img', { name: 'Unsaved changes' })).toBeVisible();
+  await expect(appPage.getByRole('tab', { name: 'greeting.txt, not saved' })).toBeVisible();
   await appPage.keyboard.press('ControlOrMeta+s');
   await expect.poll(() => read('greeting.txt')).toBe('bonjour');
 

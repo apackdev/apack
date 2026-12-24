@@ -65,7 +65,7 @@ function saveRecentFiles(recentFiles: string[], baseDirectory: string): void {
 /**
  * Add a file to the recent files list
  */
-export function addRecentFile(recentFiles: string[], filePath: string, baseDirectory: string): string[] {
+export function addRecentFile(recentFiles: readonly string[], filePath: string, baseDirectory: string): string[] {
   // Remove the file if it already exists (we'll add it to the front)
   const filtered = recentFiles.filter((path) => path !== filePath);
 

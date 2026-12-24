@@ -17,7 +17,7 @@
 
     <!-- Resize handle between panel content and terminal -->
     <PanelResizer
-      v-if="code.data.panelTerminalExpanded"
+      v-if="code.data.panelTerminal.isExpanded"
       orientation="vertical"
       subtle
       @resize="onTerminalResize"

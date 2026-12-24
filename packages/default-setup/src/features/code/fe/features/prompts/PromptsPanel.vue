@@ -269,7 +269,7 @@ import IconButton from '@apackdev/ui/design/IconButton';
 import uFuzzy from '@leeoniya/ufuzzy';
 
 // The code surface's codePrompts child for tab management
-const { child } = useState('code');
+const { send: sendCode, child } = useState('code');
 const { send: sendCodePrompts } = useState(() => child('codePrompts'));
 
 // The prompts, as the prompts feature's list view reads them: this panel's own page of it, a page more each time it's
@@ -488,7 +488,7 @@ const { onScroll } = useInfiniteScroll({
 
 // Event handlers
 const selectPrompt = (prompt: PromptEntity) => {
-  sendCodePrompts({ type: 'codePrompts.OPEN_PROMPT', promptId: prompt.id });
+  sendCode({ type: 'codePrompts.OPEN_PROMPT', promptId: prompt.id });
 };
 
 const goToPrompt = (prompt: PromptEntity) => {

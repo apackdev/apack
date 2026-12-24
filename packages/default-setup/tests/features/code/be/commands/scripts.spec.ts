@@ -1,44 +1,29 @@
-// An action's code and a prompt's template are edited in the code surface's tabs: opened from the entity, and saved
-// back into it.
+// An action's code and a prompt's template are edited in the code surface's tabs: read from the row, and saved back into it.
 import { expect, it } from 'vitest';
 import { startApp } from '@apackdev/testing/harness';
 import { actionCommands, actionQueries } from '#features/actions/be/repository/index.ts';
 import { promptCommands, promptQueries } from '#features/prompts/be/repository/index.ts';
 
-it("opens an action's code, saves it back into the action, and refuses one that is not there", async () => {
+it('reads the code of an action or a prompt, saves it back into the row, and refuses what is not there', async () => {
   const app = await startApp({ systems: [] });
   const action = actionCommands.create({ label: 'Tick', input: {}, actionFn: 'return 1' });
-
-  expect(await app.ask('code', 'openAction', { actionId: action.id })).toMatchObject({
-    ok: true,
-    value: { id: action.id, actionFn: 'return 1' },
-  });
-  expect(await app.ask('code', 'saveAction', { actionId: action.id, actionFn: 'return 2' })).toMatchObject({
-    ok: true,
-    value: { id: action.id, actionFn: 'return 2' },
-  });
-  expect(actionQueries.byId(action.id)?.actionFn).toBe('return 2');
-  expect(await app.ask('code', 'openAction', { actionId: 'no-such-action' })).toMatchObject({
-    ok: false,
-    failure: { kind: 'not-found' },
-  });
-});
-
-it("opens a prompt's template, saves it back into the prompt, and refuses one that is not there", async () => {
-  const app = await startApp({ systems: [] });
   const prompt = promptCommands.create({ label: 'Greet', inputs: {}, templateFn: 'return "hi"' });
 
-  expect(await app.ask('code', 'openPrompt', { promptId: prompt.id })).toMatchObject({
-    ok: true,
-    value: { id: prompt.id, templateFn: 'return "hi"' },
-  });
-  expect(await app.ask('code', 'savePrompt', { promptId: prompt.id, templateFn: 'return "yo"' })).toMatchObject({
-    ok: true,
-    value: { id: prompt.id, templateFn: 'return "yo"' },
-  });
-  expect(promptQueries.byId(prompt.id)?.templateFn).toBe('return "yo"');
-  expect(await app.ask('code', 'openPrompt', { promptId: 'no-such-prompt' })).toMatchObject({
-    ok: false,
-    failure: { kind: 'not-found' },
-  });
+  for (const [script, name, code] of [
+    [{ of: 'action', id: action.id }, 'Tick', 'return 1'],
+    [{ of: 'prompt', id: prompt.id }, 'Greet', 'return "hi"'],
+  ] as const) {
+    expect(await app.ask('code', 'readScript', script)).toEqual({ ok: true, value: { name, code, params: {} } });
+    expect(await app.ask('code', 'saveScript', { ...script, code: `${code} + 1` })).toMatchObject({ ok: true });
+  }
+
+  expect(actionQueries.byId(action.id)?.actionFn).toBe('return 1 + 1');
+  expect(promptQueries.byId(prompt.id)?.templateFn).toBe('return "hi" + 1');
+  for (const of of ['action', 'prompt'] as const) {
+    expect(await app.ask('code', 'readScript', { of, id: 'gone' })).toMatchObject({ ok: false, failure: { kind: 'not-found' } });
+    expect(await app.ask('code', 'saveScript', { of, id: 'gone', code: '' })).toMatchObject({
+      ok: false,
+      failure: { kind: 'not-found' },
+    });
+  }
 });

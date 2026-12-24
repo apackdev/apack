@@ -86,8 +86,9 @@ describe('state snapshot plain-data purity', () => {
       localStorage.setItem(
         'default-setup/code:open-tabs',
         JSON.stringify({
-          tabs: [{ path: '/src/a.ts', type: 'file', order: 0, isPinned: true, groupId: 'g-1' }],
-          activeFilePath: '/src/a.ts',
+          tabs: [{ id: 'file:1', kind: 'file', path: '/src/a.ts', name: 'a.ts', isPinned: true, group: 'g-1' }],
+          groups: [{ id: 'g-1', name: 'Group', color: 'blue', isPinned: true }],
+          active: 'file:1',
         }),
       );
 
@@ -106,6 +107,7 @@ describe('state snapshot plain-data purity', () => {
       const browserHandle = sys.start('default-setup/browser', browserState);
       const explorerHandle = sys.start('default-setup/code/explorer', explorerState);
       const codeHandle = sys.start('default-setup/code', codeState);
+      sys.send(codeHandle, { type: 'SURFACE_STARTED', ownsAppLayout: true });
 
       // Populate previously-mutable Set/Map/class fields via real transitions
       sys.send(explorerHandle, { type: 'explorer.EXPAND_DIRECTORY', path: '/tmp/dir' });
@@ -120,13 +122,14 @@ describe('state snapshot plain-data purity', () => {
       expect(browserSnap.data.going?.url).toBe('https://example.com/docs');
 
       const codeSnap = sys.read(codeHandle)!;
-      expect(codeSnap.data.pendingPersistedMetadata?.['/src/a.ts']).toMatchObject({ isPinned: true, groupId: 'g-1' });
+      expect(codeSnap.data.tabs.tabs).toMatchObject([{ path: '/src/a.ts', isPinned: true, group: 'g-1' }]);
 
       const allSnapshots = [
         ['flows', sys.read(flowsHandle)],
         ['browser', browserSnap],
         ['explorer', explorerSnap],
         ['code', codeSnap],
+        ['a file in a tab', sys.read(sys.child(codeHandle, 'file', 'file:1'))],
       ] as const;
 
       for (const [name, snap] of allSnapshots) {

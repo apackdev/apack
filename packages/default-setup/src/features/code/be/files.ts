@@ -61,7 +61,7 @@ export async function readFile(file: string): Promise<FileContent> {
   // Asked before it is read: a file written meanwhile is another than this says, however much of it was read
   const stats = await fs.stat(file);
   if (stats.isDirectory()) throw new FileError('IO_ERROR', 'Cannot read directory as file', file);
-  const facts = { path: file, size: stats.size, version: versionOf(stats) };
+  const facts = { size: stats.size, version: versionOf(stats) };
 
   const extension = extensionOf(file).toLowerCase();
   if (VIDEO_EXTENSIONS.has(extension)) return { ...facts, kind: 'video', content: '' };

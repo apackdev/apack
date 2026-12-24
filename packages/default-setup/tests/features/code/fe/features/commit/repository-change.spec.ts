@@ -1,9 +1,7 @@
 // The news that a repository changed says which parts of it did, and the commit panel asks again for those
 // alone. An edited file changes the status; reading the log, the stashes and the worktrees again for it is three
-// git processes in every window that nobody needs. A diff is read when its tab opens, so the diffs the window
-// has open are read again too, when the news says theirs changed.
+// git processes in every window that nobody needs. A change in a tab is that tab's to read (`open-files.spec.ts`).
 import { afterEach, expect, it } from 'vitest';
-import type { OpenDiffRef } from '#features/code/fe/features/commit/state.ts';
 import { startCommit, type CommitHarness } from './_support.ts';
 
 const running: CommitHarness[] = [];
@@ -13,23 +11,9 @@ afterEach(() => {
 
 const NOTHING = { status: false, diffs: false, history: false, stashes: false, worktrees: false, refs: false };
 
-const aDiffRef = (path: string, staged = false): OpenDiffRef => ({
-  tab: `diff:${path}:${staged ? 'staged' : 'unstaged'}`,
-  path,
-  staged,
-});
-
-const OPEN: OpenDiffRef[] = [aDiffRef('a.ts'), aDiffRef('a.ts', true), aDiffRef('b.ts')];
-
 const asked = (h: CommitHarness) => h.made.map((ask) => ask.event.type);
-const diffsAsked = (h: CommitHarness) =>
-  h.made
-    .map((ask) => ask.event as { type: string; path: string; staged: boolean })
-    .filter((event) => event.type === 'readDiff')
-    .map((event) => `${event.path}:${event.staged ? 'staged' : 'unstaged'}`);
-
-const told = (changed: Partial<typeof NOTHING> & { files?: string[] }, openDiffs: OpenDiffRef[] = []) => {
-  const h = startCommit({ openDiffs });
+const told = (changed: Partial<typeof NOTHING>) => {
+  const h = startCommit();
   running.push(h);
   h.send({ type: 'commit.SHOWN' });
   h.reset();
@@ -50,28 +34,8 @@ it('asks for each list whose part changed', () => {
   );
 });
 
-it('reads again the diffs the window has open of the files whose diff changed, and no other', () => {
-  const h = told({ diffs: true, files: ['a.ts'] }, OPEN);
-  expect(diffsAsked(h)).toEqual(['a.ts:unstaged', 'a.ts:staged']);
-});
-
-it('reads again every diff the window has open when the news names no file', () => {
-  const h = told({ diffs: true }, OPEN);
-  expect(diffsAsked(h)).toEqual(['a.ts:unstaged', 'a.ts:staged', 'b.ts:unstaged']);
-});
-
-it('reads no diff when none changed', () => {
-  const h = told({ status: true, history: true }, OPEN);
-  expect(new Set(asked(h))).toEqual(new Set(['readStatus', 'readHistory']));
-});
-
-it('reads again an open diff of a file inside a folder the news names', () => {
-  const h = told({ diffs: true, files: ['src/new/'] }, [aDiffRef('src/new/a.ts'), aDiffRef('src/newer/b.ts'), aDiffRef('b.ts')]);
-  expect(diffsAsked(h)).toEqual(['src/new/a.ts:unstaged']);
-});
-
 it('asks nothing while the window does not show the code surface, and asks for all that changed when it does', () => {
-  const h = startCommit({ openDiffs: OPEN });
+  const h = startCommit();
   running.push(h);
 
   h.send({ type: 'repository.CHANGED', changed: { ...NOTHING, status: true, diffs: true, files: ['a.ts'] } });
@@ -81,8 +45,7 @@ it('asks nothing while the window does not show the code surface, and asks for a
 
   h.send({ type: 'commit.SHOWN' });
   expect(h.read().at).toBe('open.shown');
-  expect(new Set(asked(h).filter((type) => type !== 'readDiff'))).toEqual(new Set(['readStatus', 'readHistory']));
-  expect(diffsAsked(h)).toEqual(['a.ts:unstaged', 'a.ts:staged', 'b.ts:unstaged']);
+  expect(new Set(asked(h))).toEqual(new Set(['readStatus', 'readHistory']));
 
   h.reset();
   h.send({ type: 'commit.HIDDEN' });

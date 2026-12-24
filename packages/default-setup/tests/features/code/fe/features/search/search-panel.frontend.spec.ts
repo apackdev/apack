@@ -5,15 +5,14 @@ import { nextTick } from 'vue';
 import { startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
 import { provide as providePackState } from '#generated/fe.ts';
 import type { SearchResult } from '#features/code/be/types.ts';
-import codeState, { setEditorSelectionGetter } from '#features/code/fe/state.ts';
+import { setEditorSelectionGetter } from '#features/code/fe/state.ts';
 import { button, input, mount, unmountAll } from '../../../../../_support/page.ts';
-import { startMachine } from '../../_support/asks.ts';
+import { startCode, type CodeSurface } from '../../_support/code-surface.ts';
 
 vi.mock('#features/code/fe/features/CodePanelHeader.vue', () => ({ default: { render: () => null } }));
 const { default: SearchPanel } = await import('#features/code/fe/features/search/SearchPanel.vue');
 
-const started = () => startMachine(codeState, { id: 'default-setup/code' });
-let h: ReturnType<typeof started>;
+let h: CodeSurface;
 
 const show = async () => {
   await mount(SearchPanel, {}, (app) => providePackState(app, h.sys));
@@ -30,9 +29,7 @@ beforeEach(async () => {
     },
   );
   startFeTestRuntime();
-  h = started();
-  h.send({ type: 'SURFACE_STARTED', ownsAppLayout: true });
-  await h.latestAsk('GET_CODE_START').answer({ baseDirectory: '/work' });
+  h = await startCode({ baseDirectory: '/work' });
 });
 afterEach(() => {
   unmountAll();
@@ -136,5 +133,5 @@ it('opens a file at the place its row shows', async () => {
 
   button('3the needle and the needle').click();
 
-  expect(h.read().data.pendingRevealLine).toMatchObject({ filePath: '/work/src/a.ts', line: 3, column: 5 });
+  expect(h.held('/work/src/a.ts').goTo).toMatchObject({ line: 3, column: 5 });
 });

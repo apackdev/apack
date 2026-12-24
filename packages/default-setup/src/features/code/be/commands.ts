@@ -13,7 +13,7 @@ import {
   waitForChange,
   writeFile,
 } from './commands/files.ts';
-import { openAction, openPrompt, saveAction, savePrompt } from './commands/scripts.ts';
+import { readScript, saveScript } from './commands/scripts.ts';
 
 export const codeCommands = {
   listFolder: listFolder,
@@ -29,8 +29,6 @@ export const codeCommands = {
   findFiles: findFiles,
   searchFiles: searchFiles,
 
-  openAction: openAction,
-  saveAction: saveAction,
-  openPrompt: openPrompt,
-  savePrompt: savePrompt,
+  readScript: readScript,
+  saveScript: saveScript,
 };

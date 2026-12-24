@@ -51,14 +51,14 @@ describe('a file named as git names it', () => {
     expect(fs.readdirSync(inside)).toEqual(['a.txt']);
   });
 
-  it('is read from where it is, with a folder inside the checkout open or the whole of it', async () => {
+  const placeOf = (named: string, checkoutOf: string) => answered(ask('resolvePath', { path: named, checkoutOf }));
+
+  it('is found with a folder inside the checkout open or the whole of it, one that is no longer there included', async () => {
     const { top, inside, file } = await checkout();
 
     for (const checkoutOf of [inside, top]) {
-      expect(await answered(ask('readFile', { path: 'packages/app/a.txt', checkoutOf }))).toMatchObject({
-        path: file,
-        content: 'one\n',
-      });
+      expect(await placeOf('packages/app/a.txt', checkoutOf)).toBe(file);
+      expect(await placeOf('deleted/b.txt', checkoutOf)).toBe(path.join(top, 'deleted', 'b.txt'));
     }
   });
 
@@ -67,16 +67,7 @@ describe('a file named as git names it', () => {
     const link = path.join(temporaryDirectory(), 'linked');
     fs.symlinkSync(inside, link, 'dir');
 
-    expect(await answered(ask('readFile', { path: 'packages/app/a.txt', checkoutOf: link }))).toMatchObject({ path: file });
-  });
-
-  it('is told where it is, one that is no longer there included', async () => {
-    const { top, inside, file } = await checkout();
-
-    const placed = (named: string) => answered(ask('resolvePath', { path: named, checkoutOf: inside }));
-
-    expect(await placed('packages/app/a.txt')).toBe(file);
-    expect(await placed('deleted/b.txt')).toBe(path.join(top, 'deleted', 'b.txt'));
+    expect(await placeOf('packages/app/a.txt', link)).toBe(file);
   });
 
   it('is refused where there is no checkout to look in', async () => {
