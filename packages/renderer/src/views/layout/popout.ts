@@ -7,6 +7,6 @@ export async function popOut({ id, label }: Pick<Surface, 'id' | 'label'>): Prom
   try {
     await window.electronAPI?.surfaces?.popout(id, label);
   } catch (error) {
-    notify({ kind: 'error', title: `Couldn’t open ${label} in its own window`, text: errorMessage(error) });
+    notify({ kind: 'error', title: `Couldn’t open ${label} in a new window`, text: errorMessage(error) });
   }
 }

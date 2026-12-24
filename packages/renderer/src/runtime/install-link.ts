@@ -17,19 +17,19 @@ const GITHUB_SLUG = /^[\w-]+\/[\w.-]+(@[^\s@]+)?$/;
  */
 export function readInstallLink(params: Record<string, string>): { request: InstallRequest } | { problem: string } {
   const { pack: packSlug, sourceKind, sha256 } = params;
-  if (!packSlug) return { problem: 'It names no pack.' };
-  if (sha256 !== undefined && !/^[a-f\d]{64}$/i.test(sha256)) return { problem: 'Its sha256 is not a checksum.' };
+  if (!packSlug) return { problem: 'The link doesn’t name a pack.' };
+  if (sha256 !== undefined && !/^[a-f\d]{64}$/i.test(sha256)) return { problem: 'The checksum (sha256) in the link isn’t valid.' };
   if (sourceKind !== undefined && sourceKind !== 'github' && sourceKind !== 'url') {
-    return { problem: `A link can’t install from a “${sourceKind}” source.` };
+    return { problem: `A link can’t install a pack from “${sourceKind}”.` };
   }
   const pin = sha256 === undefined ? {} : { sha256: sha256.toLowerCase() };
 
   if (sourceKind === 'url' || /^https?:/i.test(packSlug)) {
-    if (!URL.canParse(packSlug) || new URL(packSlug).protocol !== 'https:') return { problem: 'Its address is not an https one.' };
-    if (!sha256) return { problem: 'It gives an address without the sha256 of the pack there.' };
+    if (!URL.canParse(packSlug) || new URL(packSlug).protocol !== 'https:') return { problem: 'The pack’s address must start with https.' };
+    if (!sha256) return { problem: 'The link doesn’t include the pack’s checksum (sha256).' };
     return { request: { packSlug: new URL(packSlug).href, sourceKind: 'url', ...pin } };
   }
-  if (!GITHUB_SLUG.test(packSlug)) return { problem: `“${packSlug}” is not an owner/repo.` };
+  if (!GITHUB_SLUG.test(packSlug)) return { problem: `“${packSlug}” isn’t a GitHub repository (owner/repo).` };
   return { request: { packSlug, sourceKind: 'github', ...pin } };
 }
 
@@ -46,7 +46,7 @@ function describe({ packSlug, sourceKind, sha256 }: InstallRequest): { name: str
 }
 
 const WARNING =
-  'A link opened outside apack asks for this pack. A pack runs with the same access to your files and accounts as you have, so install only from publishers you trust.';
+  'A link from outside apack asked to install this pack. Packs have the same access to your files and accounts as you do. Only install packs from publishers you trust.';
 
 /** A link's question is open. One that is opened meanwhile asks nothing, so that a page that opens many asks once */
 let isAsking = false;
@@ -56,7 +56,7 @@ export async function installFromLink(params: Record<string, string>): Promise<v
   if (isAsking) return;
   const link = readInstallLink(params);
   if ('problem' in link) {
-    notify({ kind: 'error', title: 'The pack that a link asks for can’t be installed', text: link.problem });
+    notify({ kind: 'error', title: 'Couldn’t install the pack from the link', text: link.problem });
     return;
   }
   const { request } = link;

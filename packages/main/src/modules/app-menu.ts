@@ -77,7 +77,7 @@ export function appMenuTemplate(
         { role: 'unhide' },
         { type: 'separator' },
         {
-          label: 'Quit',
+          label: `Quit ${appName}`,
           accelerator: 'CommandOrControl+Shift+Q',
           click: () => app.quit(),
         },

@@ -153,9 +153,9 @@ it('distinguishes unknown, disabled and failed destinations, without waiting for
   disabled.declare();
   app!.send({ type: 'OPEN_SURFACE', surface: 'unknown/view', events: [] });
   expect(app!.read()!.data.awaitingSurface).toEqual([]);
-  expect(f.shell.notify.error).toHaveBeenLastCalledWith("Couldn't open unknown/view", 'No surface is declared at "unknown/view".');
+  expect(f.shell.notify.error).toHaveBeenLastCalledWith("Couldn't open unknown/view", 'No installed pack has this view.');
   app!.send({ type: 'OPEN_SURFACE', surface: 'disabled/view', events: [] });
-  expect(f.shell.notify.error).toHaveBeenLastCalledWith("Couldn't open disabled/view", 'The pack providing "disabled/view" is disabled.');
+  expect(f.shell.notify.error).toHaveBeenLastCalledWith("Couldn't open disabled", expect.stringContaining('turned off'));
   const failed = f.candidate('failed');
   failed.declare();
   app!.send({ type: 'OPEN_SURFACE', surface: 'failed/view', events: [] });
@@ -166,7 +166,7 @@ it('distinguishes unknown, disabled and failed destinations, without waiting for
   } finally {
     warn.mockRestore();
   }
-  expect(f.shell.notify.error).toHaveBeenCalledWith("Couldn't open failed/view", 'The surface "failed/view" could not be loaded.');
+  expect(f.shell.notify.error).toHaveBeenCalledWith("Couldn't open failed", "The view couldn't be loaded.");
   expect(app!.read()!.data.awaitingSurface).toEqual([]);
 });
 
@@ -179,7 +179,7 @@ it('opens none but its own surfaces while it is not connected to say which packs
   f.publish();
   app!.send({ type: 'OPEN_SURFACE', surface: 'external/view', events: [] });
   expect(app!.read()!.data.activeSurfaceId).toBe('host/settings');
-  expect(f.shell.notify.error).toHaveBeenLastCalledWith("Couldn't open external/view", 'Surface declarations are unavailable.');
+  expect(f.shell.notify.error).toHaveBeenLastCalledWith("Couldn't open external", expect.stringContaining("isn't connected"));
   f.catalog.status.mockReturnValue('ready');
   f.publish();
   app!.send({ type: 'OPEN_SURFACE', surface: 'external/view', events: [] });

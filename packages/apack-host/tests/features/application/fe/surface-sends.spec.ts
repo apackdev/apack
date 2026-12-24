@@ -86,7 +86,7 @@ it('tells the person of a send made here that reaches no surface, with who sent 
   main.app.send({ ...send, events: [...send.events], by: 'memo-pack' });
   main.app.send({ ...send, events: [...send.events] });
   expect(main.shell.notify.error.mock.calls).toEqual([
-    ["Couldn't reach memo-pack/memoz", 'No surface is declared at "memo-pack/memoz". Sent by "memo-pack".'],
-    ["Couldn't reach memo-pack/memoz", 'No surface is declared at "memo-pack/memoz".'],
+    ["Couldn't reach memo-pack/memoz", 'No installed pack has this view. Requested by "memo-pack".'],
+    ["Couldn't reach memo-pack/memoz", 'No installed pack has this view.'],
   ]);
 });

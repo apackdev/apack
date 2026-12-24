@@ -55,7 +55,7 @@
     // The button is in the summary, which a click would fold
     event.preventDefault();
     await navigator.clipboard.writeText(stackTrace.textContent);
-    copyStack.textContent = 'Copied!';
+    copyStack.textContent = 'Copied';
     setTimeout(() => (copyStack.textContent = 'Copy'), 1500);
   });
   byId('error-reload').addEventListener('click', () => {

@@ -6,11 +6,11 @@
     @wheel.prevent="($event.currentTarget as HTMLElement).scrollLeft += $event.deltaY"
   >
     <slot />
-    <ContextMenu v-if="breadcrumbs.length > 0" label="Surface menu" :items="rows">
+    <ContextMenu v-if="breadcrumbs.length > 0" label="More actions" :items="rows">
       <!-- It takes the wheel, which a place the window is moved by doesn't -->
       <nav aria-label="Breadcrumb" class="window-no-drag flex h-full min-w-max items-center gap-1 text-fg-muted">
         <Menu v-if="rows.length > 0" :items="rows">
-          <IconButton :icon="EllipsisVertical" label="Surface menu" size="sm" side="bottom" />
+          <IconButton :icon="EllipsisVertical" label="More actions" size="sm" side="bottom" />
         </Menu>
         <ol class="flex items-center gap-1">
           <li v-for="(crumb, index) in breadcrumbs" :key="index" class="flex items-center gap-1">

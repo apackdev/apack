@@ -105,7 +105,7 @@ it.each([true, false])('leads to the settings of the surface that is open when i
   settings.areThere = areThere;
   open();
   const rows = [...document.querySelectorAll('li')].map((row) => row.textContent);
-  expect(rows).toEqual(['Pop out', ...(areThere ? ['Settings'] : []), 'Canvas']);
+  expect(rows).toEqual(['Open in new window', ...(areThere ? ['Settings'] : []), 'Main area']);
 });
 
 it.each([
