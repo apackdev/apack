@@ -15,8 +15,11 @@ import { addFlows, type LookFlows } from './flows.ts';
 export interface LookData {
   /** The project's folder, a git repository with work in it that isn't committed */
   readonly project: string;
-  /** Has Code show the project, or another checkout of it in which a merge met a conflict */
-  show(checkout: 'project' | 'merge'): Promise<void>;
+  /**
+   * Has Code show the project, another checkout of it in which a merge met a conflict, a repository from elsewhere that would
+   * have git run programs, a folder without a repository, or no folder
+   */
+  show(what: 'project' | 'merge' | 'borrowed' | 'no repository' | 'nothing'): Promise<void>;
   /** A page for the in-app browser, served on this machine */
   readonly page: string;
   readonly agents: FakeAgents;
@@ -110,15 +113,25 @@ export const stations: Station[] = [
 /** Runs git in one folder */
 type Git = (...args: string[]) => unknown;
 
+const gitIn =
+  (cwd: string): Git =>
+  (...args) =>
+    execFileSync('git', args, {
+      cwd,
+      env: { PATH: process.env.PATH, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' },
+      stdio: 'pipe',
+    });
+
+/** A repository as it may come from somebody else: a setting and a hook of its own have git run programs */
+function makeBorrowed(folder: string) {
+  fs.mkdirSync(path.join(folder, '.git/hooks'), { recursive: true });
+  gitIn(folder)('init', '-qb', 'main');
+  gitIn(folder)('config', 'core.sshCommand', 'sh tools/fetch.sh');
+  fs.writeFileSync(path.join(folder, '.git/hooks/pre-commit'), '#!/bin/sh\nnpm test\n', { mode: 0o755 });
+  fs.writeFileSync(path.join(folder, 'tables.csv'), 'station,datum\nBrest,4.13\n');
+}
+
 function makeProject(project: string, other: string) {
-  const gitIn =
-    (cwd: string): Git =>
-    (...args) =>
-      execFileSync('git', args, {
-        cwd,
-        env: { PATH: process.env.PATH, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' },
-        stdio: 'pipe',
-      });
   const git = gitIn(project);
   const write = (file: string, text: string) => {
     fs.mkdirSync(path.dirname(path.join(project, file)), { recursive: true });
@@ -457,6 +470,8 @@ export async function fill(app: AppDriver, page: Page): Promise<LookData> {
   const project = path.join(root, 'tideline');
   const other = `${project}-time-zones`;
   makeProject(project, other);
+  const borrowed = path.join(root, 'tide-tables');
+  makeBorrowed(borrowed);
   const agents = installFakeAgents(path.join(root, 'agents'));
   const server = await serve();
   const address = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
@@ -495,8 +510,8 @@ export async function fill(app: AppDriver, page: Page): Promise<LookData> {
     const outcome = await set(settingsOf('agents'), ['agents'], value);
     if (!outcome.ok) throw new Error(outcome.failure.message);
   }
-  const show = (checkout: 'project' | 'merge') =>
-    app.send('default-setup/code', { type: 'SET_BASE_DIRECTORY', path: checkout === 'project' ? project : other });
+  const folders = { project, 'merge': other, borrowed, 'no repository': path.join(root, 'agents'), 'nothing': '' };
+  const show: LookData['show'] = (what) => app.send('default-setup/code', { type: 'SET_BASE_DIRECTORY', path: folders[what] });
   await add('the folder', () => show('project'));
   await add('threads', () => {
     const directory = path.join(root, 'threads');

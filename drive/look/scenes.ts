@@ -221,6 +221,19 @@ async function runScript(page: Page) {
   await page.getByText(/^Done after/).waitFor(SOON);
 }
 
+/** The way to source control, which says how much is changed */
+const SOURCE_CONTROL = /^Source control/;
+
+/** Opens what changed in a file from source control's lists. The first is what is staged of it, if anything is */
+async function openChange(page: Page, file: string) {
+  await press(page, SOURCE_CONTROL);
+  await page
+    .getByRole('treeitem')
+    .filter({ has: page.getByText(file, { exact: true }) })
+    .first()
+    .click(SOON);
+}
+
 /** Has source control list the worktrees, which it leaves out until somebody asks for them, or leaves them out again */
 async function showWorktrees(page: Page) {
   await press(page, 'Sections');
@@ -419,8 +432,8 @@ export const SCENES: readonly Scene[] = [
   ...Object.entries({
     explorer: 'Explorer',
     search: 'Search',
-    'source control': /^Commit/,
-    'pull request': /^Pull Request/,
+    'source control': SOURCE_CONTROL,
+    'pull request': 'Pull request',
   }).map(([name, panel]): Scene => ({ at: 'default-setup/code', name, open: (page) => press(page, panel), opensMore: true })),
   {
     at: 'default-setup/code',
@@ -515,9 +528,7 @@ export const SCENES: readonly Scene[] = [
     at: 'default-setup/code',
     name: 'changes of a file',
     async open(page) {
-      await press(page, /^Commit/);
-      // In the panel: the file may be open in a tab, too
-      await page.getByRole('complementary').getByText('design.md').first().click(SOON);
+      await openChange(page, 'design.md');
       await page.locator('.monaco-diff-editor').waitFor(SOON);
     },
     opensMore: true,
@@ -528,20 +539,44 @@ export const SCENES: readonly Scene[] = [
     name: 'conflict of a merge',
     async open(page, data) {
       await data.show('merge');
-      await press(page, /^Commit/);
-      await page.getByRole('complementary').getByText('tides.ts').first().click(SOON);
-      await page.getByRole('button', { name: 'Take ours' }).waitFor(SOON);
+      await openChange(page, 'tides.ts');
+      await page.getByRole('button', { name: 'Take ours' }).first().waitFor(SOON);
     },
     async leave(page, data) {
       await closeTabs(page);
       await data.show('project');
     },
   },
+  {
+    at: 'default-setup/code',
+    name: 'source control, a message',
+    async open(page) {
+      await press(page, SOURCE_CONTROL);
+      const said = 'Find a station however its name is typed\n\nCo-authored-by: Ines Moreau <ines@example.org>\nRefs: 14';
+      await page.getByRole('textbox', { name: 'Commit message' }).fill(said, SOON);
+      await page.getByRole('list', { name: 'Trailers of the message' }).waitFor(SOON);
+    },
+    leave: (page) => page.getByRole('textbox', { name: 'Commit message' }).fill('', SOON),
+  },
+  ...Object.entries({
+    'a repository to trust': ['borrowed', 'Trust this repository'],
+    'no repository': ['no repository', 'No Git repository'],
+    'no folder': ['nothing', 'No folder open'],
+  } as const).map(([name, [what, says]]): Scene => ({
+    at: 'default-setup/code',
+    name: `source control, ${name}`,
+    async open(page, data) {
+      await data.show(what);
+      await press(page, SOURCE_CONTROL);
+      await page.getByText(says).first().waitFor(SOON);
+    },
+    leave: (_page, data) => data.show('project'),
+  })),
   ...['Commits', 'Stashes', 'Worktrees'].map((section): Scene => ({
     at: 'default-setup/code',
     name: `source control, ${section.toLowerCase()}`,
     async open(page) {
-      await press(page, /^Commit/);
+      await press(page, SOURCE_CONTROL);
       if (section === 'Worktrees') await showWorktrees(page);
       await press(page, section);
     },
