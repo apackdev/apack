@@ -128,6 +128,33 @@ describe('DiffEditor', () => {
   });
 });
 
+describe('the two sides of a diff', () => {
+  const said = ({ sides }: Awaited<ReturnType<typeof open>>['editor']) =>
+    [sides.original, sides.modified].map(({ options }) => [options.ariaLabel, options.tabIndex]);
+
+  it('keep their names, which Monaco drops with every change that does not say them', async () => {
+    const { props, editor } = await open(DiffEditor, { original: 'one', modified: 'two', readonly: true, label: 'Changes to a.txt' });
+    const named = [
+      ['Changes to a.txt: before', 0],
+      ['Changes to a.txt', 0],
+    ];
+    expect(said(editor)).toEqual(named);
+    for (const side of Object.values(editor.sides)) side.updateOptions({ ariaLabel: '' });
+    expect(said(editor)).toEqual(named);
+    Object.assign(props, { label: 'Changes to b.txt' });
+    await nextTick();
+    expect(said(editor).map(([name]) => name)).toEqual(['Changes to b.txt: before', 'Changes to b.txt']);
+  });
+
+  it('are passed by Tab where one has no place, as the first has in one column', async () => {
+    const { editor } = await open(DiffEditor, { original: 'one', modified: 'two' });
+    editor.sides.original.layOut(0);
+    expect(said(editor).map(([, stop]) => stop)).toEqual([-1, 0]);
+    editor.sides.original.layOut(200);
+    expect(said(editor).map(([, stop]) => stop)).toEqual([0, 0]);
+  });
+});
+
 describe('while Monaco is not there', () => {
   it('says why it failed in the place of the editor, and offers the window loaded again', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});

@@ -17,6 +17,7 @@
       :modified="text ?? diff.modifiedContent"
       :language="getLanguageFromPath(diff.path)"
       :readonly="text === undefined"
+      :label="`Changes to ${lastNameOf(diff.path)}`"
       :options="{ wordWrap: 'off' }"
       @update:modified="(typed) => emit('typed', typed)"
     />
@@ -29,6 +30,7 @@ import type { Read } from '@apackdev/state';
 import DiffEditor from '@apackdev/ui/design/DiffEditor';
 import { getLanguageFromPath } from '@apackdev/ui/monaco/languages';
 import type { GitDiff } from '#features/sourceControl/be/types.ts';
+import { lastNameOf } from '../utils/file-paths.ts';
 
 /** A file before and after a change, as two texts or two pictures */
 const props = defineProps<{
