@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { formatReferenceHref } from '@apackdev/sdk/framework';
 import { PAGE_REFERENCE } from '#features/pages/entities.ts';
-import { linksIn, referencesIn, withoutLinksTo } from '#features/pages/links.ts';
+import { inWords, linksIn, referencesIn, withoutLinksTo } from '#features/pages/links.ts';
 
 const link = (label: string, id: string, type = PAGE_REFERENCE) => `[${label}](${formatReferenceHref({ type, id })})`;
 
@@ -45,6 +45,13 @@ it('names what a text refers to, pages and other things, each once and as its re
     { type: PAGE_REFERENCE, id: 'Document-a', label: 'A [draft]' },
     { type: 'thread', id: 'Thread-1', label: 'Talk' },
   ]);
+});
+
+it('gives a text with the words of its references alone, for where none can be followed', () => {
+  const code = `\`${link('x', 'Document-x')}\``;
+  expect(inWords(`Read ${link('A \\[draft\\]', 'Document-a')} and ${link('Talk', 'Thread-1', 'thread')}, not ${code}`)).toBe(
+    `Read A [draft] and Talk, not ${code}`,
+  );
 });
 
 it('leaves the words of a link to a page that is gone, and every other link', () => {
