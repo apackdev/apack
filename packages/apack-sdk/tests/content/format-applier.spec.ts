@@ -816,6 +816,17 @@ describe('an item the database refuses', () => {
     expect(memo('Intro')).toMatchObject({ body: 'Hello v3', mood: 'calm', contentHash: 'Intro-v3' });
   });
 
+  it('leaves one that the user threw away in the trash, although it was to come back', () => {
+    apply(compiled('demo', [{ name: 'Intro', body: 'Hello' }]), applyRecord());
+    const { id } = memo('Intro');
+    untypedWrite(id).trash();
+
+    const refusable = compiled('demo', [{ name: 'Intro', body: 'Hello v2', mood: 5, version: 'v2' }]);
+    expect(applier.apply({ compiledDir: refusable, force: true, applied: applyRecord(), log: () => {} })).toEqual(refused);
+    expect(memos('Intro')).toEqual([]);
+    expect(ears().query.withTrashed.ids(id).exists()).toBe(true);
+  });
+
   it('writes nothing of a version without a field the row needs', () => {
     const first = applyRecord();
     apply(compiled('demo', [{ name: 'Intro', body: 'Hello', mood: 'calm' }]), first);

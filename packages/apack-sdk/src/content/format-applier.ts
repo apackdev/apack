@@ -280,10 +280,14 @@ export function createFormatApplier(options: FormatApplierOptions): ContentAppli
       /**
        * Fields the last apply set and the record no longer sets are dropped. With nothing recorded of the row, there is no
        * telling them from fields the user set, so none are.
+       *
+       * One in the trash is taken out of it, with the version that is written or not at all. Only `force` reaches one: every other
+       * path reads it as the user's deletion.
        */
-      const update = (id: EARS.EntityId, record: ContentItem, applied: AppliedItem | undefined, contentKey: string) => {
+      const update = ({ id, trashedAt }: ContentEntity, record: ContentItem, applied: AppliedItem | undefined, contentKey: string) => {
         const sets = new Set(trackedFieldNames(record));
         transact(() => {
+          if (trashedAt !== undefined) untypedWrite(id).restore();
           const row = untypedWrite(id).setMany({ ...fieldsOf(restoreMedia(record, id, mediaDir, ctx.log)), contentKey });
           for (const field of Object.keys(applied?.parts ?? {})) if (!sets.has(field)) row.delete(field);
         });
@@ -362,15 +366,7 @@ export function createFormatApplier(options: FormatApplierOptions): ContentAppli
             }
 
             if (resolution === 'fast-forward') {
-              /**
-               * **A forced write to an entity the user trashed puts it back.** Only `force` reaches here
-               * with a trashed entity — every other path reads one as the user's deletion — and the user
-               * asking for the pack's item back and being given one still in the trash is not an answer.
-               * The fields the write sets are the record's, and `trashedAt` is not one of them, so nothing
-               * else would clear it.
-               */
-              if (existing!.trashedAt !== undefined) untypedWrite(existing!.id).restore();
-              update(existing!.id, record, applied, contentKey);
+              update(existing!, record, applied, contentKey);
               counts.updated++;
               ctx.log(`  ${key} updated: ${label}`);
             } else {
