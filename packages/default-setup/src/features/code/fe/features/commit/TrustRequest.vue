@@ -7,8 +7,8 @@
   >
     <p class="flex items-start gap-1.5 text-sm text-warning">
       <ShieldAlert :size="14" class="mt-0.5 shrink-0" aria-hidden="true" />
-      <template v-if="trust">This repository has {{ what }} that make git run programs. Git has not been run here.</template>
-      <template v-else>Another user owns this repository, so git won't use it.</template>
+      <template v-if="trust">This repository has {{ what }} that make Git run programs, so Git hasn't run here yet.</template>
+      <template v-else>This repository belongs to another user, so Git won't use it.</template>
     </p>
     <template v-if="trust">
       <ul class="mt-2 space-y-1">
@@ -20,13 +20,15 @@
         </Tooltip>
         <li v-if="trust.asks.length > LISTED">and {{ trust.asks.length - LISTED }} more</li>
       </ul>
-      <p class="mt-2">Trust it only if you know where it came from. Trusting it lets git run these here, as it does in a terminal.</p>
+      <p class="mt-2">
+        Trust this repository only if you know where it came from. Git can then run these programs here, as it does in a terminal.
+      </p>
     </template>
     <template v-else-if="ownership">
       <Tooltip :text="ownership.directory" repeats>
         <p class="mt-1 truncate font-mono text-fg">{{ ownership.directory }}</p>
       </Tooltip>
-      <p class="mt-2">Trusting it adds it to git's safe.directory in your global git configuration, as git suggests.</p>
+      <p class="mt-2">Trusting it adds the folder to safe.directory in your global Git configuration.</p>
     </template>
     <Button
       size="sm"

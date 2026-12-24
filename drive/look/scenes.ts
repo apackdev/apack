@@ -572,7 +572,7 @@ export const SCENES: readonly Scene[] = [
       await press(page, SOURCE_CONTROL);
       const said = 'Find a station however its name is typed\n\nCo-authored-by: Ines Moreau <ines@example.org>\nRefs: 14';
       await page.getByRole('textbox', { name: 'Commit message' }).fill(said, SOON);
-      await page.getByRole('list', { name: 'Trailers of the message' }).waitFor(SOON);
+      await page.getByRole('list', { name: 'Message trailers' }).waitFor(SOON);
     },
     leave: (page) => page.getByRole('textbox', { name: 'Commit message' }).fill('', SOON),
   },
@@ -926,12 +926,12 @@ export const SCENES: readonly Scene[] = [
     open: (page) => type(page, 'Search commands and keys', 'tab'),
     leave: (page) => type(page, 'Search commands and keys', ''),
   },
-  { at: 'settings/shortcuts', name: 'recording', open: (page) => press(page, /^Go to a file: /) },
+  { at: 'settings/shortcuts', name: 'recording', open: (page) => press(page, /^Go to file: /) },
   {
     at: 'settings/shortcuts',
     name: 'the same keys twice',
-    open: (page) => record(page, 'Go to a file', 'ControlOrMeta+s'),
-    leave: (page) => record(page, 'Go to a file', 'ControlOrMeta+p'),
+    open: (page) => record(page, 'Go to file', 'ControlOrMeta+s'),
+    leave: (page) => record(page, 'Go to file', 'ControlOrMeta+p'),
   },
   { at: 'settings/packs', name: 'one', open: (page) => press(page, /^Default/), opensMore: true },
   {

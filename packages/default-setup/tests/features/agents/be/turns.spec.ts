@@ -278,7 +278,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     /** A thread that is started with this said in it, by a user who wants to choose the folder */
     const startedWith = (text: string) => inThread(send({ agent: provider.id, text, pickFolder: true }, scope).threadId, provider);
 
-    it('is asked for where the user wants to choose it, and is where the app works from then on', async () => {
+    it('is asked for where the user wants to choose it', async () => {
       const one = startedWith('say hello');
       const asked = await one.asked();
       expect(asked.request.kind).toBe('folder');
@@ -288,7 +288,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       await one.quiet();
       expect(one.shown()).toEqual(['user: say hello', `asked: Selected: ${work.folder}`, 'assistant: hello']);
       expect(one.turns()).toMatchObject([{ state: 'done' }]);
-      expect(settingsOf('code').get()?.defaultBaseDirectory).toBe(work.folder);
+      expect(one.session().cwd).toBe(work.folder);
     });
 
     it('is asked for with the first thing said, also where a command was typed before it', async () => {

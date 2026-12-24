@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { useDraft } from '@apackdev/sdk/fe';
 import Button from '@apackdev/ui/design/Button';
 import EmptyState from '@apackdev/ui/design/EmptyState';
 import LoadState from '@apackdev/ui/design/LoadState';
@@ -9,20 +9,15 @@ import { useFeature } from '#generated/fe.ts';
 const { view, run } = useFeature('__FEATURE__');
 const all = view.all();
 
-const title = ref('');
-const problem = ref<string>();
-
-async function add() {
-  const added = await run.add({ title: title.value });
-  problem.value = added.ok ? undefined : added.failure.message;
-  if (added.ok) title.value = '';
-}
+// What is typed stays until it is added, whatever else the user opens meanwhile
+const form = useDraft(() => ({ title: '' }));
+const add = () => form.save((_changes, { title }) => run.add({ title }));
 </script>
 
 <template>
   <div class="flex flex-col gap-4 p-4">
-    <form class="flex items-start gap-2" @submit.prevent="add">
-      <TextField v-model="title" class="flex-1" label="Title" hide-label placeholder="Title" :error="problem" />
+    <form v-if="form.fields" class="flex items-start gap-2" @submit.prevent="add">
+      <TextField v-model="form.fields.title" class="flex-1" label="Title" hide-label placeholder="Title" :error="form.failure?.message" />
       <Button type="submit">Add</Button>
     </form>
     <LoadState :of="all" what="the list" inset />

@@ -3,7 +3,8 @@
 import { expect, it } from 'vitest';
 import { settle } from '@apackdev/sdk/testing/fe';
 import { button, focused, input, press, pressMenuKey } from '../../../../../_support/page.ts';
-import { buttonOf, choose, offered, openPanel, pressButton, row, rows, said, writeIn, type Panel } from './_support/panel.ts';
+import { buttonOf, choose, offered, pressButton, row, rows, said, writeIn } from '../../_support/on-screen.ts';
+import { openPanel, type Panel } from './_support/panel.ts';
 
 /** Opens the list over these branches, `main` being checked out, and this tag */
 async function openPicker(h: Panel, branches = ['main', 'feature', 'fix/slow'], tag = 'v1') {
@@ -22,14 +23,14 @@ it('reads the branches anew each time it is opened, finds one by a part of its n
   expect(rows('Branches')).toEqual(['main', 'feature', 'fix/slow']);
   expect(row('Branches', 'main').getAttribute('aria-current')).toBe('true');
 
-  await writeIn(input('Branch to check out'), 'SLOW');
+  await writeIn(input('Search branches'), 'SLOW');
   expect(rows('Branches')).toEqual(['fix/slow']);
   row('Branches', 'fix/slow').click();
   await settle();
   expect(isOpen()).toBe(false);
   expect(h.latestAsk('checkout').event).toMatchObject({ branch: 'fix/slow' });
   h.latestAsk('checkout').tell({ during: 'checkout', stage: 'Updating files', percent: 30 });
-  await expect.poll(() => button('Branch: main').textContent).toContain('Checking out Updating files 30%');
+  await expect.poll(() => button('Branch: main').textContent).toContain('Checking out: Updating files 30%');
   await h.answer('checkout');
 
   const reads = h.asksOf('readBranches').length;
@@ -40,7 +41,7 @@ it('reads the branches anew each time it is opened, finds one by a part of its n
 it('checks out exactly what was typed, which may be a branch the remote alone has, and keeps it to correct where there is none', async () => {
   const h = await openPanel();
   await openPicker(h);
-  await writeIn(input('Branch to check out'), ' fea ');
+  await writeIn(input('Search branches'), ' fea ');
   expect(rows('Branches'), 'one it would find').toEqual(['feature']);
   await press('Enter');
   await settle();
@@ -48,7 +49,7 @@ it('checks out exactly what was typed, which may be a branch the remote alone ha
 
   await h.refuse('checkout', "There is no branch 'fea'.", { code: 'unknown-ref', missingBranch: 'fea' });
   await openPicker(h);
-  expect(input('Branch to check out').value, 'as it was typed').toBe(' fea ');
+  expect(input('Search branches').value, 'as it was typed').toBe(' fea ');
   await press('Escape');
   await press('Escape');
   await settle();
@@ -58,7 +59,7 @@ it('checks out exactly what was typed, which may be a branch the remote alone ha
   await h.answer('createBranch');
   await h.reread({ branch: 'fea' });
   await pressButton('Branch: fea');
-  expect(input('Branch to check out').value, 'it is there now').toBe('');
+  expect(input('Search branches').value, 'it is there now').toBe('');
 });
 
 it('is reached from the keyboard, with what can be done with a branch in the menu of its row', async () => {
@@ -67,7 +68,7 @@ it('is reached from the keyboard, with what can be done with a branch in the men
   await press('Enter');
   await settle();
   await h.answer('readBranches', { branches: ['main', 'feature'], standing: { main: { ahead: 0, behind: 0 } }, tags: [] });
-  expect(focused()).toBe('Branch to check out');
+  expect(focused()).toBe('Search branches');
 
   await press('ArrowDown');
   expect(focused()).toBe('Branches');
@@ -76,7 +77,7 @@ it('is reached from the keyboard, with what can be done with a branch in the men
   await h.answer('previewMerge', { kind: 'conflicts', files: ['a.ts', 'b.ts'] });
   await pressMenuKey();
   await settle();
-  expect(offered()).toEqual(['Merge feature into main: would conflict in a.ts, b.ts', 'Rebase main onto feature']);
+  expect(offered()).toEqual(['Merge feature into main: conflicts in a.ts, b.ts', 'Rebase main onto feature']);
 
   await press('Escape');
   await settle();
@@ -119,7 +120,7 @@ it('leaves a branch that is given the name it has, and makes one of the name tha
   expect(h.prompts.questions).toHaveLength(1);
   expect(h.asked()).not.toContain('renameBranch');
 
-  await pressButton('Create new branch');
+  await pressButton('New branch');
   expect(h.latestAsk('createBranch').event).toMatchObject({ branch: 'main' });
 });
 
@@ -127,18 +128,18 @@ it('pushes a tag only once that is confirmed, shows it busy, and says when it is
   const h = await openPanel({ confirm: true });
   await openPicker(h);
   expect(said()).toContain('abcdef1');
-  buttonOf('Tags', 'v1', 'Push v1').click();
+  buttonOf('Tags', 'v1', 'Push tag v1').click();
   expect(h.asked(), 'asked first').not.toContain('pushTag');
   await settle();
-  expect(h.prompts.confirmations).toMatchObject([{ title: 'Push tag' }]);
+  expect(h.prompts.confirmations).toMatchObject([{ title: 'Push tag v1?' }]);
   expect(h.latestAsk('pushTag').event).toMatchObject({ name: 'v1' });
 
   await openPicker(h);
-  expect(buttonOf('Tags', 'v1', 'Push v1').getAttribute('aria-busy')).toBe('true');
-  expect(buttonOf('Tags', 'v1', 'Delete v1 here').disabled).toBe(true);
+  expect(buttonOf('Tags', 'v1', 'Push tag v1').getAttribute('aria-busy')).toBe('true');
+  expect(buttonOf('Tags', 'v1', 'Delete local tag v1').disabled).toBe(true);
   await h.answer('pushTag');
-  expect(buttonOf('Tags', 'v1', 'Push v1').getAttribute('aria-busy')).toBeNull();
-  expect(h.prompts.notices).toMatchObject([{ title: 'Tag pushed', text: 'v1 is on the remote' }]);
+  expect(buttonOf('Tags', 'v1', 'Push tag v1').getAttribute('aria-busy')).toBeNull();
+  expect(h.prompts.notices).toMatchObject([{ title: 'Pushed tag v1' }]);
 });
 
 it('deletes a tag here from its menu, unless the person thinks better of it', async () => {
@@ -146,8 +147,8 @@ it('deletes a tag here from its menu, unless the person thinks better of it', as
   await openPicker(h);
   row('Tags', 'v1').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
   await settle();
-  await choose('Delete v1 here');
-  expect(h.prompts.confirmations).toMatchObject([{ title: 'Delete tag', danger: true }]);
+  await choose('Delete local tag v1');
+  expect(h.prompts.confirmations).toMatchObject([{ title: 'Delete tag v1?', danger: true }]);
   expect(h.asked()).not.toContain('deleteTag');
 });
 
@@ -162,8 +163,8 @@ it('pushes or pulls with the button beside it, which says how much there is, or 
   await h.answer('push');
 
   await h.reread({ commitsBehind: 1, pullPreview: { kind: 'conflicts', files: ['a.ts'] } });
-  expect(sync().getAttribute('aria-label')).toBe('Pull (1 commit behind): would conflict in a.ts');
+  expect(sync().getAttribute('aria-label')).toBe('Pull (1 commit behind): conflicts in a.ts');
 
   await h.reread({ hasUpstream: false });
-  expect(button('This branch follows no remote branch: publish it first.').disabled).toBe(true);
+  expect(button('This branch has no remote branch yet. Publish it first.').disabled).toBe(true);
 });

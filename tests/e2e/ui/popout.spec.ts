@@ -3,16 +3,16 @@ import * as path from 'node:path';
 import type { ElectronApplication, Page } from '@playwright/test';
 import { test, expect } from '@apackdev/tools/testing';
 
-async function popOut(appPage: Page, electronApp: ElectronApplication, surface: string, label: string): Promise<Page> {
+async function popOut(appPage: Page, electronApp: ElectronApplication, surface: string): Promise<Page> {
   const opened = electronApp.waitForEvent('window');
-  await appPage.evaluate(([ref, title]) => (window as any).electronAPI.surfaces.popout(ref, title), [surface, label]);
+  await appPage.evaluate((ref) => (window as any).electronAPI.surfaces.popout(ref), surface);
   return opened;
 }
 
 // A surface popped out into its own window: main accepts the surface's ref as its id, and the popout renders the
 // surface's canvas as part of that surface (useSurface() in its components)
 test('pops a built-in surface out into its own window, which renders it', async ({ appPage, electronApp }) => {
-  const popout = await popOut(appPage, electronApp, 'default-setup/pages', 'Pages');
+  const popout = await popOut(appPage, electronApp, 'default-setup/pages');
 
   const errors: string[] = [];
   popout.on('pageerror', (error) => errors.push(error.message));
@@ -23,6 +23,7 @@ test('pops a built-in surface out into its own window, which renders it', async 
   expect(new URL(popout.url()).searchParams.get('surfaceId')).toBe('default-setup/pages');
   await popout.waitForLoadState('domcontentloaded');
   await expect(popout.getByTestId('page-canvas')).toBeVisible();
+  await expect(popout).toHaveTitle('Pages — apack');
   expect(await popout.evaluate(() => (window as any).__errorPageShown ?? false)).toBe(false);
   expect(errors).toEqual([]);
   // The tests after this one share the app, and a second window with a shell in it is not theirs
@@ -50,7 +51,7 @@ test.describe('the key that closes a window', () => {
   test('closes the files open in Code first', async ({ appPage, electronApp }, testInfo) => {
     const file = testInfo.outputPath('open-in-a-popout.txt');
     fs.writeFileSync(file, 'one line\n');
-    const popout = await popOut(appPage, electronApp, 'default-setup/code', 'Code');
+    const popout = await popOut(appPage, electronApp, 'default-setup/code');
     const code = () => surfaceData(popout, 'default-setup/code');
     const tellCode = (event: { type: string; path: string }) =>
       popout.evaluate((sent) => (window as any).applicationState.sendToSurface('default-setup/code', sent), event);
@@ -64,7 +65,7 @@ test.describe('the key that closes a window', () => {
   });
 
   test('closes the tabs of the browser first, with the keyboard in its address', async ({ appPage, electronApp }) => {
-    const popout = await popOut(appPage, electronApp, 'default-setup/browser', 'Browser');
+    const popout = await popOut(appPage, electronApp, 'default-setup/browser');
     const tabs = async () => (await surfaceData(popout, 'default-setup/browser'))?.tabs?.length ?? 0;
     await expect.poll(tabs).toBeGreaterThan(0);
     await popout.getByLabel('Address', { exact: true }).click();

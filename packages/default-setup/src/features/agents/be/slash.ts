@@ -12,6 +12,7 @@ import { broadcast, emitFlowEvent, sendToWindow } from '#generated/events.ts';
 import { chatCommands } from '#features/threads/be/repository/index.ts';
 import * as chat from '#features/threads/be/services/chat.ts';
 import type { MessageReferences } from '#features/threads/be/types.ts';
+import { asTyped } from '#features/threads/one-line.ts';
 import { placeFor, type Place, type Sent, type Where } from './agents.ts';
 import { providerOf } from './providers/index.ts';
 import { commandsOf, NotItsUsage, type CommandAnswer } from './slash-commands.ts';
@@ -20,7 +21,7 @@ import { untilStopped } from './turn.ts';
 export interface SlashArgs extends Where {
   /** The command, without its slash */
   name: string;
-  /** What followed it */
+  /** What followed it, as the Markdown the chat writes */
   text: string;
   references?: MessageReferences;
 }
@@ -52,14 +53,14 @@ export function slash({ name, text, references, ...where }: SlashArgs, scope: Co
 async function carryOut(name: string, text: string, { thread, session, agent }: Place, client: string | undefined): Promise<void> {
   const commands = commandsOf(providerOf(agent));
   if (!Object.hasOwn(commands, name)) return;
-  const { usage, run } = commands[name];
+  const { usage, takesMarkdown, run } = commands[name];
   const say = createAnswer(thread);
   const show = (threadId: IdOf) => {
     if (client) sendToWindow(client, 'threads', { type: 'OPEN_THREAD_CHAT', threadId });
     else broadcast('threads', { type: 'SHOW_THREAD', threadId });
   };
   try {
-    const answer = await run(text, { thread, session, meanwhile: say, show, signal: untilStopped() });
+    const answer = await run(takesMarkdown ? text : asTyped(text), { thread, session, meanwhile: say, show, signal: untilStopped() });
     if (answer) say(answer);
   } catch (error) {
     say(error instanceof NotItsUsage ? `Usage: \`/${name} ${usage}\`` : `⚠️ /${name}: ${errorMessage(error)}`);

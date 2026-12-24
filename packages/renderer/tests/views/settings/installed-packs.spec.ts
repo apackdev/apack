@@ -16,8 +16,6 @@ const pack = ({ id = 'memo-pack', name = 'Memos', ...given }: Partial<InstalledP
   dir: `/packs/${id}`,
   updatesWith: 'user',
   enabled: true,
-  contentOffers: [],
-  contentKept: [],
   ...given,
 });
 const timer = pack({ id: 'timer-pack', name: 'Timer' });
@@ -169,64 +167,6 @@ it('says that they are on their way, why they could not be loaded, or that there
   await show([]);
   expect(alerts()).toEqual([]);
   expect(document.body.textContent).toContain('No packs installed');
-});
-
-// A decision is about what the user made themselves: one whose newer version is waiting can be taken, and one the pack
-// dropped can't, since there is no version to take
-describe('what a pack changed that the user had changed too', () => {
-  const update = { key: 'a', label: 'Action “Echo”', kind: 'update' as const, parts: ['actionFn'], contentHash: 'v2' };
-  const removed = { key: 'b', label: 'Action “Gone”', kind: 'removed' as const, parts: ['inputs'] };
-  const kept = { key: 'c', label: 'Flow “Weekly”' };
-  const buttons = (group: string) => [...byRole('group', group).querySelectorAll('button')].map(text);
-
-  it('is counted on its row, and says nothing where there is nothing to decide', async () => {
-    await show([pack({ contentOffers: [update, removed] }), timer]);
-    expect(said()).toContain('The pack changed 2 items that you also changed.');
-    expect(said('Timer')).not.toContain('changed');
-    await click('button', 'Choose what to keep');
-    expect(byRole('group', update.label)).toBeDefined();
-  });
-
-  it('can be taken, kept or deleted, as far as each can', async () => {
-    await show([pack({ contentOffers: [update, removed], contentKept: [kept] })]);
-    await click('button', 'Memos');
-    expect(text(byRole('group', update.label))).toContain('You changed actionFn. Memos 1.0.0 comes with a different version');
-    expect(buttons(update.label)).toEqual(["Use the pack's version", 'Keep mine']);
-    expect(text(byRole('group', removed.label))).toContain('Memos no longer includes this item');
-    expect(buttons(removed.label)).toEqual(['Keep mine', 'Delete']);
-
-    await click('button', "Use the pack's version", update.label);
-    await answer();
-    await click('button', 'Keep mine', update.label);
-    await answer();
-    await click('button', 'Delete', removed.label);
-    await answer();
-    await click('button', `Use the pack's version of ${kept.label}`);
-    const of = (key: string) => ({ packId: 'memo-pack', key });
-    expect(asked()).toEqual([
-      ['restoreContentItem', of('a')],
-      ['dismissContentOffer', of('a')],
-      ['deleteContentItem', of('b')],
-      ['restoreContentItem', of('c')],
-    ]);
-  });
-
-  it('goes from one decision to the next with the focus, and says which one was refused', async () => {
-    await show([pack({ contentOffers: [update, removed] })]);
-    await click('button', 'Memos');
-    inside(update.label, 'Keep mine').focus();
-    await click('button', 'Keep mine', update.label);
-    await answer(refused('the item is being written'));
-    expect(alerts()).toEqual(["Couldn't keep your version of Action “Echo”: the item is being written"]);
-
-    inside(update.label, 'Keep mine').focus();
-    await click('button', 'Keep mine', update.label);
-    await answer();
-    await show([pack({ contentOffers: [removed] })]);
-    await settle();
-    expect(document.activeElement).toBe(inside(removed.label, 'Keep mine'));
-    expect(alerts()).toEqual([]);
-  });
 });
 
 it('has how many of its pages are deleted, and brings them back', async () => {

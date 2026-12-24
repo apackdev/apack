@@ -1,6 +1,6 @@
 <template>
   <div class="shrink-0 p-1.5">
-    <SearchBox v-model="typed" label="Branch to check out" size="sm" @keydown.enter="checkOutTyped" @keydown.down.prevent="tree?.focus()" />
+    <SearchBox v-model="typed" label="Search branches" size="sm" @keydown.enter="checkOutTyped" @keydown.down.prevent="tree?.focus()" />
   </div>
   <div class="min-h-0 overflow-y-auto px-1.5 pb-1.5">
     <div>
@@ -14,17 +14,17 @@
         @update:selection="askAboutMerge($event[0])"
       >
         <template #after="{ node }">
-          <Tooltip v-if="standing[node.name]?.upstreamGone" text="What it followed is gone from the remote">
+          <Tooltip v-if="standing[node.name]?.upstreamGone" text="Its remote branch no longer exists">
             <span class="shrink-0 text-2xs text-warning">gone</span>
           </Tooltip>
-          <Tooltip v-else-if="moved(node.name)" :text="`Against ${standing[node.name]?.upstream}`">
+          <Tooltip v-else-if="moved(node.name)" :text="`Compared with ${standing[node.name]?.upstream}`">
             <span class="shrink-0 text-2xs tabular-nums text-fg-subtle">{{ moved(node.name) }}</span>
           </Tooltip>
           <RowActions :actions="branchActions(node.name)" @pointerenter="askAboutMerge(node.name)" />
         </template>
         <template #empty>
           <p class="px-1.5 py-1 text-xs text-fg-muted">
-            {{ typed.trim() ? `No branches match “${typed.trim()}”. Enter checks it out.` : 'No branches yet' }}
+            {{ typed.trim() ? `Nothing matches “${typed.trim()}”. Press Enter to check it out.` : 'No branches yet' }}
           </p>
         </template>
       </Tree>
@@ -119,14 +119,14 @@ function tagActions(name: string): RowAction[] {
   const isBusy = (doing: 'pushTag' | 'deleteTag') => tagBusy === name && remotes.value?.pending[doing] === true;
   return [
     {
-      label: `Push ${name}`,
+      label: `Push tag ${name}`,
       icon: Upload,
       isBusy: isBusy('pushTag'),
       disabled: Boolean(tagBusy) && !isBusy('pushTag'),
       run: () => emit('pushTag', name),
     },
     {
-      label: `Delete ${name} here`,
+      label: `Delete local tag ${name}`,
       icon: Trash2,
       isBusy: isBusy('deleteTag'),
       disabled: Boolean(tagBusy) && !isBusy('deleteTag'),

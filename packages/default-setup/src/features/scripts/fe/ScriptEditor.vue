@@ -89,7 +89,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
 import { Copy, Download, Ellipsis, GitCompare, Hash, Play, Square, SquareFunction } from 'lucide-vue-next';
-import { notify, useDraft, usePageCommands, usePlace } from '@apackdev/sdk/fe';
+import { focusUnlessCovered, notify, useDraft, usePageCommands, usePlace } from '@apackdev/sdk/fe';
 import Banner from '@apackdev/ui/design/Banner';
 import Button from '@apackdev/ui/design/Button';
 import CodeEditor from '@apackdev/ui/design/CodeEditor';
@@ -142,9 +142,11 @@ watch(
   async (isReady) => {
     if (!isReady) return;
     await nextTick();
-    if (!props.isNew) return editor.value?.focus();
-    name.value?.focus();
-    name.value?.select();
+    focusUnlessCovered(() => {
+      if (!props.isNew) return editor.value?.focus();
+      name.value?.focus();
+      name.value?.select();
+    });
   },
   { immediate: true },
 );

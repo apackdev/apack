@@ -59,6 +59,6 @@ it("reads a closed pull request's changes after its branch is deleted, and says 
 
   expect(await app.ask('pullRequests', 'readBranchDiff', branches, asWindow)).toMatchObject({
     ok: false,
-    failure: { message: 'feature is no longer on the remote, so its changes cannot be compared.' },
+    failure: { message: "feature is no longer on the remote, so its changes can't be compared." },
   });
 });

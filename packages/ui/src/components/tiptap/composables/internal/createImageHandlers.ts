@@ -1,6 +1,7 @@
 import type { Editor } from '@tiptap/vue-3';
 import type { EditorView } from '@tiptap/pm/view';
 import { createLogger } from '@apackdev/sdk/events';
+import { notify } from '@apackdev/sdk/fe';
 import { addUploadPlaceholder, removeUploadPlaceholder } from '../../extensions/internal/image-upload-placeholder.ts';
 
 const logger = createLogger('tiptap-image-upload');
@@ -22,7 +23,13 @@ function fileToBase64(file: File): Promise<string> {
 
 let placeholderCounter = 0;
 
+const TEXT_GONE = 'The text was closed or reloaded before saving finished. Try again.';
+const NOT_SAVED = 'Reading or saving failed. Try again.';
+
 /**
+ * Adds an image to the text. Answers why it isn't in there, in words that hold for several images too, or nothing where
+ * it is.
+ *
  * The editor is taken from `getEditor` again after every await, never held across one.
  *
  * An upload outlives the editor that started it, and the editor is replaced whenever a pack's editor
@@ -32,11 +39,16 @@ let placeholderCounter = 0;
  * appears. Abandoning the upload is the honest outcome — the document it was meant for is gone — so the one
  * thing this must not do is abandon it quietly.
  */
-async function uploadAndInsertImage(file: File, getEditor: () => Editor | undefined, entityId: string | undefined, pos?: number) {
+async function uploadAndInsertImage(
+  file: File,
+  getEditor: () => Editor | undefined,
+  entityId: string,
+  pos?: number,
+): Promise<string | undefined> {
+  if (!ALLOWED_IMAGE_TYPES.has(file.type)) return 'Only PNG, JPEG, GIF and WebP images can be added.';
+  if (file.size > MAX_IMAGE_SIZE) return 'Images can be up to 10 MB.';
   const editor = getEditor();
-  if (!editor || !entityId) return false;
-  if (!ALLOWED_IMAGE_TYPES.has(file.type)) return false;
-  if (file.size > MAX_IMAGE_SIZE) return false;
+  if (!editor) return TEXT_GONE;
 
   const insertPos = pos ?? editor.state.selection.from;
   const id = `upload-${++placeholderCounter}`;
@@ -50,11 +62,11 @@ async function uploadAndInsertImage(file: File, getEditor: () => Editor | undefi
     URL.revokeObjectURL(previewUrl);
     if (getEditor() !== editor) {
       logger.warn('An image finished uploading after its editor was replaced, so it was not inserted', { file: file.name });
-      return false;
+      return TEXT_GONE;
     }
     removeUploadPlaceholder(editor.view, id);
 
-    if (!url) return false;
+    if (!url) return NOT_SAVED;
 
     if (pos !== undefined) {
       editor
@@ -65,54 +77,43 @@ async function uploadAndInsertImage(file: File, getEditor: () => Editor | undefi
     } else {
       editor.chain().focus().setImage({ src: url }).run();
     }
-    return true;
+    return undefined;
   } catch (err) {
     URL.revokeObjectURL(previewUrl);
     // Same reason as above: the placeholder belongs to an editor that may no longer be the one on screen
     if (getEditor() === editor) removeUploadPlaceholder(editor.view, id);
     logger.error('Failed to upload image', err instanceof Error ? err : new Error(String(err)));
-    return false;
+    return NOT_SAVED;
   }
 }
 
-export function createImageHandlers(getEditor: () => Editor | undefined, getEntityId: () => string | undefined, isDisabled: () => boolean) {
+/** Tells the user in one notice how many of the images that were given at once aren't in the text, and why */
+async function tellLeftOut(adding: Promise<string | undefined>[]): Promise<void> {
+  const problems = (await Promise.all(adding)).filter((problem) => problem !== undefined);
+  if (problems.length === 0) return;
+  const [left, all] = [problems.length, adding.length];
+  const what = all === 1 ? 'the image' : left === all ? `${all} images` : `${left} of ${all} images`;
+  notify({ kind: 'warning', title: `Couldn't add ${what}`, text: [...new Set(problems)].join(' ') });
+}
+
+/** `getEntityId` answers what the images of the text are kept with, or nothing where it takes none */
+export function createImageHandlers(getEditor: () => Editor | undefined, getEntityId: () => string | undefined) {
+  function add(event: Event, files: (File | null)[], pos?: number): boolean {
+    const entityId = getEntityId();
+    const images = files.filter((file) => file !== null && file.type.startsWith('image/')) as File[];
+    if (!entityId || images.length === 0) return false;
+    event.preventDefault();
+    void tellLeftOut(images.map((image) => uploadAndInsertImage(image, getEditor, entityId, pos)));
+    return true;
+  }
+
   return {
-    handlePaste: (_view: unknown, event: ClipboardEvent) => {
-      if (isDisabled()) return false;
-      const items = event.clipboardData?.items;
-      if (!items) return false;
-
-      let handled = false;
-      for (const item of items) {
-        if (item.type.startsWith('image/')) {
-          const file = item.getAsFile();
-          if (!file) continue;
-          if (!handled) {
-            event.preventDefault();
-            handled = true;
-          }
-          uploadAndInsertImage(file, getEditor, getEntityId());
-        }
-      }
-      return handled;
-    },
-    handleDrop: (view: EditorView, event: DragEvent) => {
-      if (isDisabled()) return false;
-      const files = event.dataTransfer?.files;
-      if (!files?.length) return false;
-
-      let handled = false;
-      for (const file of files) {
-        if (file.type.startsWith('image/')) {
-          if (!handled) {
-            event.preventDefault();
-            handled = true;
-          }
-          const coords = view.posAtCoords({ left: event.clientX, top: event.clientY });
-          uploadAndInsertImage(file, getEditor, getEntityId(), coords?.pos);
-        }
-      }
-      return handled;
-    },
+    handlePaste: (_view: unknown, event: ClipboardEvent) =>
+      add(
+        event,
+        Array.from(event.clipboardData?.items ?? [], (item) => item.getAsFile()),
+      ),
+    handleDrop: (view: EditorView, event: DragEvent) =>
+      add(event, Array.from(event.dataTransfer?.files ?? []), view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos),
   };
 }

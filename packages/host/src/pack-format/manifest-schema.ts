@@ -1,7 +1,6 @@
 // The shape of a built pack's manifest: the SDK's `PackManifest`, part for part, and nothing beside it. `apack pack build`
 // writes one from the pack's definition, so what is refused here was damaged, changed by hand, or built by another version.
 import type { ParamSchema, ParamsSchema } from '@apackdev/sdk/define';
-import { CONTENT_EDIT_POLICIES } from '@apackdev/sdk/framework';
 import { parseShortcut, type Shortcut } from '@apackdev/sdk/utils/pure';
 import type { FieldType } from '@elmdb/ears';
 import { z } from 'zod';
@@ -187,7 +186,6 @@ export const ManifestSchema = z.strictObject({
   flows: z.array(z.strictObject(described)).optional(),
   content: byName(
     z.strictObject({
-      onUserEdit: z.enum(CONTENT_EDIT_POLICIES).optional(),
       entities: names,
       identity: names,
       relKind: text.optional(),

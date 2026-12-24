@@ -28,7 +28,9 @@ Folders are given from `packages/host`, and modules from its `src/`.
 - **It runs without a server.** It imports no server framework, no `virtual:*` module and nothing of `packages/server`;
   its frontend half imports neither `vue` nor the renderer, and touches no `window`. What differs between the app, a
   tool and a test is handed in. `tests/boundaries.spec.ts` holds these.
-- **Of this repository's packages it imports the SDK alone**, and its own modules by their relative path.
+- **Of this repository's packages it imports the SDK alone**, and its own modules by their relative path. Any other
+  package it takes goes into the server's bundle, or, where it can't, into the server's manifest as well
+  ([the bundle](../server/CLAUDE.md#the-bundle)).
 - `packs/index.ts`, which the command line imports, and the bus never reach `packs/runtime/`: neither may load the code
   that runs packs. The same spec holds this.
 - **A folder is named for what is in it, never for a layer**: no `core/`, `shared/`, `lib/` or `utils/`, at any depth.

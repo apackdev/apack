@@ -4,10 +4,10 @@ import type { GitFailure } from './types.ts';
 
 /** What the user can do about a git that cannot be used */
 const WHAT_TO_DO = {
-  'git-not-found': 'Install Git from git-scm.com, or set where it is in Settings → Source control.',
+  'git-not-found': 'Install Git from git-scm.com, or set its path in Settings → Source control.',
   'developer-tools-missing':
-    'Install them with `xcode-select --install`, or install Git another way and set where it is in Settings → Source control.',
-  'git-too-old': 'Update Git, or set a newer one in Settings → Source control.',
+    'Install them with `xcode-select --install`, or install Git another way and set its path in Settings → Source control.',
+  'git-too-old': 'Update Git, or set the path of a newer version in Settings → Source control.',
 } as const;
 
 /** A failure whose words, or what can be done about it, are settled where it happened */
@@ -35,7 +35,7 @@ export function failureOf(error: unknown): { message: string; failure: GitFailur
   // Refused by a hook of the repository's, and said as the hook's
   if (error instanceof HookRefusedError) {
     return {
-      message: `The ${error.hook} hook refused it (exit code ${error.exitCode}).`,
+      message: `The ${error.hook} hook failed (exit code ${error.exitCode}).`,
       failure: { ...code, hook: { name: error.hook, exitCode: error.exitCode, output: error.output.trim() } },
     };
   }

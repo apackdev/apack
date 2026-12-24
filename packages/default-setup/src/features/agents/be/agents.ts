@@ -1,11 +1,12 @@
 // What a chat does with an agent: tell it something, answer it, stop it and set it. The turn that comes of it is the
 // runner's (`turn.ts`).
+import { afterCommit } from '@apackdev/sdk/ears';
 import type { CommandScope } from '@apackdev/sdk/framework';
 import { query, transact, write } from '#generated/ears.ts';
+import { tell } from '#generated/events.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { chatCommands, threadCommands } from '#features/threads/be/repository/index.ts';
 import { inOneLine, shortened } from '#features/threads/one-line.ts';
-import { settingsOf } from '#generated/settings.ts';
 import type { MessageReferences } from '#features/threads/be/types.ts';
 import { agentOfNewThreads, plansNext } from './defaults.ts';
 import { changePlan, headingOf } from './plans.ts';
@@ -207,9 +208,9 @@ function workIn({ turn, open }: AskedOfUser, answer: Extract<RequestAnswer, { ki
   startTurn(turn.id);
 }
 
-/** Has the app work in a folder the user chose from now on, new threads included */
+/** Has the app work in a folder the user chose from now on: it opens in Code, and new threads work in the one open there */
 export function workFrom(folder: string): void {
-  settingsOf('code').set({ path: ['defaultBaseDirectory'], value: folder });
+  afterCommit(() => tell('code', { type: 'SET_BASE_DIRECTORY', path: folder }));
 }
 
 /** Has a thread of its own carry a plan out, whose agent starts from the plan alone */

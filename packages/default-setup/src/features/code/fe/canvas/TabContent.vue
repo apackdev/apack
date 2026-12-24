@@ -22,7 +22,7 @@
       :name="nameOf(front)"
       @leave="left = $event"
     />
-    <RichText v-else-if="view === 'rich-text'" :id="front.id" :key="front.id" />
+    <RichText v-else-if="view === 'rich-text'" :id="front.id" :key="front.id" :name="nameOf(front)" />
     <FilePreview v-else-if="picture" :path="picture.path" :kind="picture.kind" :content="picture.content" />
     <LoadState
       v-else-if="view === 'none' && file"

@@ -11,6 +11,7 @@ import ThreadTabs from '#features/threads/fe/components/ThreadTabs.vue';
 import { provide } from '#generated/fe.ts';
 import { standInForLayout } from '../../../_support/chat-input.ts';
 import { button, focused, mount, press, unmountAll } from '../../../_support/page.ts';
+import { openPopover } from '../../../_support/popover.ts';
 
 beforeEach(standInForLayout);
 afterEach(() => {
@@ -55,6 +56,14 @@ it('has them as the window opens, and takes them for a thread the user opens or 
   writeNote();
   newThread().click();
   await takesKeys();
+});
+
+it('leaves them in what is open over the window, which would close', async () => {
+  const { send } = await openChat('Release');
+  const over = await openPopover();
+  send({ type: 'OPEN_THREAD_CHAT', threadId: thread('Tides') });
+  await isUp('Tides');
+  expect(over.hasKeys()).toBe(true);
 });
 
 it('leaves them where they are for one that a flow or an agent shows', async () => {

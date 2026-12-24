@@ -98,7 +98,10 @@ it('typechecks, and is told of a wrong name in a page, where it is written', asy
 
   const page = 'src/features/notes/page.vue';
   const written = read(page);
-  fs.writeFileSync(path.join(pack, page), written.replace('run.add({ title:', 'run.add({ titel:').replace('item.title', 'item.name'));
+  fs.writeFileSync(
+    path.join(pack, page),
+    written.replace('run.add({ title }', 'run.add({ titel: title }').replace('item.title', 'item.name'),
+  );
   try {
     const wrong = await typecheckPack(pack);
     expect(wrong.code).not.toBe(0);

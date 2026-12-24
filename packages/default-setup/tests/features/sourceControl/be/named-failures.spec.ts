@@ -41,7 +41,7 @@ it('says there is nothing staged to commit', async () => {
 
   expect(await refusal(opened(root).commit('nothing'))).toEqual({
     code: 'nothing-to-commit',
-    message: 'There is nothing staged to commit.',
+    message: 'Nothing is staged to commit.',
   });
 });
 
@@ -66,6 +66,6 @@ it("says the host refused a push, in the host's own words", async () => {
 
   expect(await refusal(opened(root).pushBranch())).toEqual({
     code: 'host-refused',
-    message: 'Failed to push: The host refused the push: GH006: Protected branch update failed for refs/heads/main.',
+    message: "Couldn't push: The remote rejected the push: GH006: Protected branch update failed for refs/heads/main.",
   });
 });

@@ -7,12 +7,12 @@ import type { ProgressDuring } from '#features/sourceControl/be/types.ts';
 /** Why something can't be done now, which the git engine decides and is worded here */
 const REASONS: Record<UnavailableReason, string> = {
   'nothing-staged': 'Nothing is staged to commit.',
-  'conflicts': 'Settle the conflicts first.',
-  'no-identity': 'Git has no name and email to commit with: set user.name and user.email.',
-  'operation-in-progress': 'Carry on with what git is in the middle of, or give it up, first.',
-  'no-upstream': 'This branch follows no remote branch: publish it first.',
-  'diverged': 'This branch and the one it follows have both moved on: pull first.',
-  'up-to-date': 'There is nothing to do: it is up to date.',
+  'conflicts': 'Resolve the conflicts first.',
+  'no-identity': "Git doesn't know your name and email. Set user.name and user.email.",
+  'operation-in-progress': 'Finish or abort the operation in progress first.',
+  'no-upstream': 'This branch has no remote branch yet. Publish it first.',
+  'diverged': 'This branch and its remote branch have diverged. Pull first.',
+  'up-to-date': 'Already up to date.',
 };
 const reasonOf = (availability: Availability) => (availability.possible ? undefined : REASONS[availability.reason]);
 
@@ -45,10 +45,10 @@ export function useCommit() {
     return { commit: reasonOf(can.commit), push: reasonOf(can.push), pull: reasonOf(can.pull) };
   });
 
-  /** How far along git says it is with something, to go after its name: ` Writing objects 42%` */
+  /** How far along git says it is with something, to go after its name: `: Writing objects 42%` */
   const progressOf = (during: ProgressDuring) => {
     const progress = commit.value?.data.progress;
-    return progress?.during === during ? ` ${progress.stage} ${progress.percent}%` : '...';
+    return progress?.during === during ? `: ${progress.stage} ${progress.percent}%` : '…';
   };
 
   let isGone = false;

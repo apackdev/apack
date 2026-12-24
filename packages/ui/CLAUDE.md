@@ -17,12 +17,13 @@ module by its path (`@apackdev/ui/design/Button`) and runs on the app's copy of 
 | `src/format.ts` | Dates, durations, sizes and counts in words. A shortcut's are `@apackdev/sdk/utils/pure`'s |
 
 **To see them**, `gallery.html` of the window shows each in its variants, in both themes
-(`packages/renderer/src/views/gallery/`): on the server `npm run dev` starts, or in the built app, for a script run by
-`npm run dev:drive`: `await appPage.goto(new URL('gallery.html?theme=light', appPage.url()).href)`.
+(`packages/renderer/src/views/gallery/`): on the server of `npm run dev`, whose address
+`npm run dev:eval -- 'return location.origin'` answers, or in the built app, for a script run by `npm run dev:drive`:
+`await appPage.goto(new URL('gallery.html?theme=light', appPage.url()).href)`.
 
-`TrackedContextMenuRoot` and `ToastNotification` are there for the screens that still use them. Anything new takes
-`ContextMenu` or `Menu`, `Disclosure` for a row that opens what is under it, and tells or asks the person with `notify`,
-`confirm` and `ask` of `@apackdev/sdk/fe`, which the window draws.
+`TrackedContextMenuRoot` is there for the screens that still use it. Anything new takes `ContextMenu` or `Menu`,
+`Disclosure` for a row that opens what is under it, and tells or asks the person with `notify`, `confirm` and `ask` of
+`@apackdev/sdk/fe`, which the window draws.
 
 ## Adding a component
 
@@ -59,7 +60,10 @@ The app compiles `src/`. Packs and their tests use `dist/`, which `npm run packa
   component beside the new one.
 - **Every control has a name.** `label` is required where the control has no text of its own, and `hideLabel` is for one
   that is not to be seen.
-- **Words.** A label is in sentence case and has no period at its end. The help under it is a sentence, and has one.
+- **Words.** Use the word people know, and the one the app already has for the thing; name the thing instead of writing
+  "it". A button is a verb with its object, a label is a noun without a period, and help is one sentence with a period
+  that says what the setting does. When something fails, say "Couldn't …", why, and what to do next. Numbers, sizes,
+  times and durations go through `format`, apostrophes are straight, and names stand in curly quotes.
 - **A name that ends with `…` asks before it acts**: a question, a form or the system's file dialog comes first, and
   what has no `…` acts at once. The pictures of every screen go by it too (`drive/look.ts`, at the root of the
   repository), which press what has one.

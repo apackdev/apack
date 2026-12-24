@@ -87,7 +87,7 @@ it("says a push was refused because the remote branch has moved on, in the panel
 
   expect(await refusal(new AppGitRepository(root).pushBranch())).toEqual({
     code: 'non-fast-forward',
-    message: 'Failed to push: Remote branch has diverged. Pull changes first.',
+    message: "Couldn't push: The remote branch has commits that this branch doesn't have. Pull first.",
   });
 });
 
@@ -102,14 +102,14 @@ it('says a pull stopped on a conflict, and one git may only fast-forward was ref
   await git(root, 'config', 'pull.ff', 'only');
   expect(await refusal(new AppGitRepository(root).pullBranch())).toMatchObject({
     code: 'diverged',
-    message: expect.stringContaining('have both moved on'),
+    message: expect.stringContaining('have diverged'),
   });
 
   await git(root, 'config', 'pull.rebase', 'false');
   await git(root, 'config', 'pull.ff', 'true');
   expect(await refusal(new AppGitRepository(root).pullBranch())).toEqual({
     code: 'conflict',
-    message: 'Failed to pull: Merge conflicts detected. Resolve conflicts and commit.',
+    message: "Couldn't pull: There are merge conflicts. Resolve them, then commit.",
   });
 });
 
@@ -120,7 +120,7 @@ it('says why a push failed in its own words, without the progress git printed be
 
   expect(await refusal(new AppGitRepository(root).pushBranch(() => {}))).toMatchObject({
     code: 'remote-unreachable',
-    message: expect.stringContaining('Failed to push: Cannot connect to remote repository'),
+    message: expect.stringContaining("Couldn't push: Couldn't connect to the remote"),
   });
 });
 
@@ -131,7 +131,7 @@ it('says the remote asked for a sign-in git does not have, and what kind of sign
 
   expect(await refusal(repo.pushBranch())).toEqual({
     code: 'authentication',
-    message: 'Failed to push: The remote asked for a sign-in that git does not have.',
+    message: "Couldn't push: The remote asked for a sign-in, and Git doesn't have one.",
   });
   expect(await repo.signInHelp()).toEqual({ host: '127.0.0.1', kind: 'https' });
 });

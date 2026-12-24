@@ -109,7 +109,7 @@ it('pops a surface out, and hides it, from the keyboard', async () => {
   const asked = await draw(surface('notes'), surface('code'));
   byRole('button', 'code').focus();
   await press('Enter', { metaKey: true });
-  expect(popout).toHaveBeenCalledExactlyOnceWith('fixture/code', 'code');
+  expect(popout).toHaveBeenCalledExactlyOnceWith('fixture/code');
 
   await press('F10', { shiftKey: true });
   await settle();

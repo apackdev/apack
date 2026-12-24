@@ -1,12 +1,9 @@
 import type { ProviderName } from './models.ts';
 
-/** Whom a stored key is for: a model provider, or `custom` for keys the app's own integrations name */
-export type SecretProvider = ProviderName | 'custom';
-
 /** A stored key, without its value: packs and the frontend never receive values */
 export interface SecretMetadata {
   id: string;
-  provider: SecretProvider;
+  provider: ProviderName;
   /** Names the account, e.g. "Work"; unique per provider */
   label: string;
   /** The key `services.inference` uses for the provider; at most one per provider */

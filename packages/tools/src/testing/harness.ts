@@ -323,8 +323,8 @@ export interface ImportContentOptions {
 }
 
 /**
- * Compiles the pack's content entries and writes them into the in-memory database, through the registered content
- * writers. Returns each key's counts.
+ * Compiles the pack's content entries and writes them into the in-memory database, as the app does. Returns each key's
+ * counts.
  */
 export async function importContent(options: ImportContentOptions = {}): Promise<Record<string, ImportResult>> {
   if (!context) throw new Error('Call setupPackTests() from a vitest setup file before importContent()');
@@ -342,12 +342,7 @@ export async function importContent(options: ImportContentOptions = {}): Promise
       content: { ...content, sources: Object.fromEntries(keys.map((key) => [key, sources[key]])) },
     });
     // What wasn't compiled has no file, and its applier says that it did nothing
-    const result = importCompiledContent({
-      compiledDir: outputDir,
-      mode: options.mode,
-      // As in the app: whoever replaces wants the pack's rows, whatever was made of them
-      force: options.mode === 'replace-on-collision',
-    });
+    const result = importCompiledContent({ compiledDir: outputDir, mode: options.mode });
     return Object.fromEntries(keys.flatMap((key) => (result[key] ? [[key, result[key]]] : [])));
   } finally {
     fs.rmSync(outputDir, { recursive: true, force: true });

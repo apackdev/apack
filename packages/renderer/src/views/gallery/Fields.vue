@@ -41,7 +41,7 @@
     <ShortcutField v-model="shortcut" label="Open the terminal" hint="Press it, and then the keys." />
   </Example>
   <Example of="DirectoryField" stacked>
-    <DirectoryField v-model="directory" label="Folder" none-label="The one opened last" />
+    <DirectoryField v-model="directory" label="Folder" none-label="Last opened folder" />
   </Example>
 </template>
 

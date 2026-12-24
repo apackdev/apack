@@ -165,7 +165,7 @@ it('refuses a fold of the first commit, and a commit across a merge', async () =
   const { commit } = await sourceControlOverFourCommits();
 
   const first = app!.ask('sourceControl', 'rewriteCommit', { directory, hash: await commit('one'), action: 'squash' }, asWindow);
-  expect((await refused(first)).message).toMatch(/nothing before it/);
+  expect((await refused(first)).message).toMatch(/no commit before it/);
 
   await git(directory, 'checkout', '--quiet', '-b', 'side', 'HEAD~1');
   fs.writeFileSync(path.join(directory, 'side.txt'), 'side\n');
@@ -174,5 +174,5 @@ it('refuses a fold of the first commit, and a commit across a merge', async () =
   await git(directory, 'checkout', '--quiet', 'main');
   await git(directory, 'merge', '--quiet', '--no-ff', '-m', 'merged', 'side');
   const acrossMerge = app!.ask('sourceControl', 'rewriteCommit', { directory, hash: await commit('two'), action: 'drop' }, asWindow);
-  expect((await refused(acrossMerge)).message).toMatch(/merge is among/);
+  expect((await refused(acrossMerge)).message).toMatch(/include a merge/);
 });

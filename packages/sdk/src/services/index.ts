@@ -57,14 +57,13 @@ export type { SettingsChange, SettingsService, SettingsAdmin } from './settings.
 export type {
   OwnSecrets,
   SecretMetadata,
-  SecretProvider,
   SecretsAdmin,
   SecretsProtection,
   SecretsSnapshot,
   SecretsStatus,
   UserSecrets,
 } from './secrets.ts';
-export { _secretRules, _secretProviderLabel, _toSecretMetadata } from './secrets-rules.ts';
+export { _secretRules, _toSecretMetadata } from './secrets-rules.ts';
 export type { ModelId, ProviderName } from './models.ts';
 export { embedPending, embedSearchText, type EmbedPendingResult } from './embeddings.ts';
 

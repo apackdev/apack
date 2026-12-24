@@ -18,7 +18,7 @@
       :model-value="message"
       label="Commit message"
       hide-label
-      :placeholder="`Message (currently on ${status?.branch || 'unknown'})`"
+      :placeholder="status?.branch ? `Message (on ${status.branch})` : 'Message'"
       :rows="4"
       :max-rows="9"
       :readonly="isGenerating"
@@ -28,7 +28,7 @@
     />
 
     <!-- The trailers git reads at the end of the message. Those the settings name are left out of what is committed -->
-    <ul v-if="trailers.length > 0" class="flex flex-wrap gap-1" aria-label="Trailers of the message">
+    <ul v-if="trailers.length > 0" class="flex flex-wrap gap-1" aria-label="Message trailers">
       <li v-for="(trailer, index) in trailers" :key="`${index} ${trailer.key}`" class="flex min-w-0 max-w-full" data-commit-trailer>
         <Tooltip :text="`${trailer.key}: ${trailer.value}${isRemoved(trailer) ? ' — removed on commit (Settings → Source control)' : ''}`">
           <Badge :remove-label="`Remove ${trailer.key} from the message`" @remove="send({ type: 'REMOVE_TRAILER', trailer })">
@@ -67,7 +67,7 @@
         size="sm"
         class="w-full"
         :disabled="Boolean(status?.operation) || isCommitting"
-        title="Amend the last commit with what is staged, and with this message if one is written"
+        title="Add the staged changes to the last commit, and replace its message if you typed one"
         data-testid="amend-button"
         @click="send({ type: 'AMEND' })"
         >Amend last commit</Button
@@ -150,6 +150,6 @@ function stash(stagedOnly: boolean) {
 }
 const stashing = computed((): MenuItem[] => [
   { label: 'Stash all changes', icon: Archive, run: () => stash(false) },
-  { label: 'Stash staged only', icon: Archive, disabled: staged.value.length === 0, run: () => stash(true) },
+  { label: 'Stash staged changes', icon: Archive, disabled: staged.value.length === 0, run: () => stash(true) },
 ]);
 </script>

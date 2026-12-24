@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { inOneLine, markedInOneLine, shortened } from '#features/threads/one-line.ts';
+import { asTyped, inOneLine, markedInOneLine, shortened } from '#features/threads/one-line.ts';
 
 it.each([
   ['Two lines\n\n&nbsp;\n\nand an empty one between\n', 'Two lines and an empty one between'],
@@ -9,6 +9,14 @@ it.each([
   [' &nbsp; ', ''],
 ])('says %j as a label does', (written, said) => {
   expect(inOneLine(written)).toBe(said);
+});
+
+it.each([
+  ['\\~/Projects/\\_drafts  \\[old\\]', '~/Projects/_drafts  [old]'],
+  ['{ "less": "1 &lt; 2" }\n', '{ "less": "1 < 2" }\n'],
+  ['C:\\\\work\\dir &amp; more', 'C:\\work\\dir &amp; more'],
+])('says %j as it was typed', (written, typed) => {
+  expect(asTyped(written)).toBe(typed);
 });
 
 it('marks in the line what is marked in the message, but what the line leaves out', () => {

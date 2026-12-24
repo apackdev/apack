@@ -27,10 +27,6 @@
     <div class="flex flex-col gap-1 pb-3 pl-9 pr-4 text-xs empty:hidden">
       <p v-if="problem" role="alert" class="break-words text-danger">{{ problem.title }}: {{ problem.text }}</p>
       <p v-if="pack.loadProblem" class="break-words text-danger">This pack isn't running: {{ pack.loadProblem }}</p>
-      <p v-if="pack.contentOffers.length && !isOpen" class="text-warning">
-        The pack changed {{ formatCount(pack.contentOffers.length, 'item') }} that you also changed.
-        <Button variant="link" tone="accent" @click="isOpen = true">Choose what to keep</Button>
-      </p>
     </div>
 
     <PackDetails v-if="isOpen" :pack="pack" :attempt="attempt" class="pb-4 pl-9 pr-4" />
@@ -49,7 +45,6 @@ import Menu, { type MenuItem } from '@apackdev/ui/design/Menu';
 import RowButton from '@apackdev/ui/design/RowButton';
 import Spinner from '@apackdev/ui/design/Spinner';
 import Switch from '@apackdev/ui/design/Switch';
-import { formatCount } from '@apackdev/ui/format';
 import { changePack, packChanges } from '@/runtime/pack-changes';
 import { askPacks } from '@/transport/packs';
 import { useAttempts } from './attempts';

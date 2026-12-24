@@ -24,13 +24,13 @@ async function asCommitted(repository: AppGitRepository, message: string): Promi
 export async function commit({ directory, message }: { directory: string; message: string }, { refuse }: GitScope): Promise<UndoableAfter> {
   return writing(directory, refuse, async (repository) => {
     if ((await repository.readStagedFiles()).length === 0) {
-      throw new Error('No files staged for commit. Please stage files before committing.');
+      throw new Error('Nothing is staged to commit.');
     }
     await repository.commit(await asCommitted(repository, message)).catch((error: unknown) => {
       const { message: said, failure } = failureOf(error);
       if (!said.includes('Please tell me who you are')) throw error;
       throw new SettledFailure(
-        'Git user not configured. Run "git config --global user.email" and "git config --global user.name"',
+        'Git doesn\'t know your name and email. Set them with "git config --global user.name" and "git config --global user.email".',
         failure,
       );
     });
@@ -117,11 +117,11 @@ async function rewriteOf(
   while (line.length < REWRITE_REACH) {
     const page = await repository.history({ cursor, limit: HISTORY_PAGE });
     for (const commit of page.commits) {
-      if (commit.parents.length > 1) throw new Error('A merge is among these commits, and rewriting them would flatten it.');
+      if (commit.parents.length > 1) throw new Error("These commits include a merge, which can't be kept when they are rewritten.");
       line.push(commit);
       if (found || (commit.hash === hash && action !== 'squash')) {
         const base = commit.parents[0];
-        if (!base) throw new Error('The first commit has nothing before it to rewrite after.');
+        if (!base) throw new Error("The first commit can't be rewritten.");
         return {
           base,
           steps: line.reverse().map(({ hash: each }) => ({
@@ -137,7 +137,9 @@ async function rewriteOf(
     cursor = page.cursor;
   }
   throw new Error(
-    found ? 'The first commit has nothing before it to be folded into.' : 'That commit is not among the last ones of what is checked out.',
+    found
+      ? "The first commit can't be squashed: there is no commit before it."
+      : "This commit isn't among the recent commits of this branch.",
   );
 }
 

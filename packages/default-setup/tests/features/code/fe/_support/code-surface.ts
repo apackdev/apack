@@ -4,6 +4,7 @@ import type { Read } from '@apackdev/state';
 import type { FileContent } from '#features/code/be/types.ts';
 import codeState, { type CodeEvent } from '#features/code/fe/state.ts';
 import type { EditedText } from '#features/code/fe/tabs/edited-text.ts';
+import type { Place } from '#features/code/fe/tabs/file.ts';
 import { labelOf, type CodeTab } from '#features/code/fe/tabs/tabs.ts';
 import { startMachine } from './asks.ts';
 
@@ -79,8 +80,7 @@ export async function startCode({
       const [name, id] = stateOf(tab(named));
       tell(name, { type: 'TYPED', text }, id);
     },
-    click: (path: string, more: { editorMode?: 'richText' | 'plainText'; at?: { line: number; column: number } } = {}) =>
-      send({ type: 'OPEN_FILE', path, ...more }),
+    click: (path: string, more: { editorMode?: 'richText' | 'plainText'; at?: Place } = {}) => send({ type: 'OPEN_FILE', path, ...more }),
     /** Opens a file as a click in the tree does, and has it stay */
     open: async (path: string, content = 'on disk\n') => {
       send({ type: 'OPEN_FILE', path });

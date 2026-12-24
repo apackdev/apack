@@ -25,7 +25,7 @@
         />
       </template>
     </Popover>
-    <IconButton :icon="GitBranchPlus" label="Create new branch" size="sm" @click="create" />
+    <IconButton :icon="GitBranchPlus" label="New branch" size="sm" @click="create" />
     <IconButton
       :icon="ahead > 0 ? ArrowUpFromLine : ArrowDownToLine"
       :label="syncLabel"
@@ -98,17 +98,18 @@ const rename = (name: string) =>
 const pushTag = (name: string) =>
   whenAnswered(
     confirmWrite(
+      `Push tag ${name}?`,
+      'Everyone with access to the remote will be able to see it.',
       'Push tag',
-      `Push the tag ${name} to the remote, where others can fetch it?`,
-      'Push tag',
-      'A tag pushed can be deleted from the remote again.',
+      'You can delete the tag from the remote later.',
     ),
     () => send({ type: 'PUSH_TAG', name }),
   );
 
 const deleteTag = (name: string) =>
-  whenAnswered(confirmWrite('Delete tag', `Delete the tag ${name} here? A copy already pushed stays on the remote.`, 'Delete tag'), () =>
-    send({ type: 'DELETE_TAG', name }),
+  whenAnswered(
+    confirmWrite(`Delete tag ${name}?`, 'Only the local tag is deleted. If it was pushed, it stays on the remote.', 'Delete tag'),
+    () => send({ type: 'DELETE_TAG', name }),
   );
 
 /** What the button does, or why git can't do it now */
@@ -116,7 +117,7 @@ const syncLabel = computed(() => {
   if (ahead.value > 0) return whyNot.value.push ?? `Push (${formatCount(ahead.value, 'commit')})`;
   if (whyNot.value.pull) return whyNot.value.pull;
   const foretold = foretell(status.value?.pullPreview);
-  const pull = behind.value > 0 ? `Pull (${formatCount(behind.value, 'commit')} behind)` : 'Pull latest';
+  const pull = behind.value > 0 ? `Pull (${formatCount(behind.value, 'commit')} behind)` : 'Pull';
   return foretold ? `${pull}: ${foretold}` : pull;
 });
 </script>

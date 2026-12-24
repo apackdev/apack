@@ -46,11 +46,4 @@ describe('secret rules', () => {
     );
     expect(_secretRules.selectedFor(_secretRules.select(unselected, 'c', 3), 'openai').id).toBe('c');
   });
-
-  it('keeps custom keys by the same rules', () => {
-    let secrets = add(add([], 'a', 'custom', 'GitHub'), 'b', 'custom', 'Linear');
-    expect(selected(secrets)).toEqual(['a']);
-    secrets = _secretRules.select(secrets, 'b', 4);
-    expect(selected(secrets)).toEqual(['b']);
-  });
 });

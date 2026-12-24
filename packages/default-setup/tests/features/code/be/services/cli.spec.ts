@@ -53,7 +53,7 @@ describe('cliService repository lifecycle', () => {
 
     setDefaultFolder(null);
     expect(cliService.workingFolder()).toBeUndefined();
-    await expect(cliService.git.readCurrentBranch()).rejects.toThrow('No project directory configured');
+    await expect(cliService.git.readCurrentBranch()).rejects.toThrow('No folder is open');
   });
 
   it('closes the AppGitRepository even when the git operation throws', async () => {

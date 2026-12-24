@@ -87,7 +87,7 @@ export const historyState = state<HistoryShape, HistoryEvent>()({
       },
     }),
     confirmRewrite: single({
-      work: ({ why }) => confirmPublished(why, 'Rewrite here anyway'),
+      work: ({ why }) => confirmPublished(why, 'Rewrite anyway'),
       done: (outcome, { input: { rewrite }, call }) => {
         if (outcome.ok && outcome.value) call('rewrite', { ...rewrite, evenIfPublished: true });
       },

@@ -103,7 +103,7 @@ it('does not trust a repository other than the one it is showing', async () => {
   const trusted = app!.ask('sourceControl', 'trustRepository', { directory, repository: '/somewhere/else/.git' }, asWindow);
 
   expect(await refused(trusted)).toMatchObject({
-    message: 'That is not the repository this panel is showing',
+    message: 'Another repository is open now',
   });
   expect(trustedRepositories()).toEqual([]);
   expect(await refused(askForStatus())).toMatchObject({ code: 'untrusted' });

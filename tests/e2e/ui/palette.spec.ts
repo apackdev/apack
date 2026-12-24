@@ -55,7 +55,7 @@ test('goes to a file of the folder that is open in Code, by the keys that are fo
     fs.mkdirSync(path.join(folder, 'src'));
     for (const name of ['the-window-frame.ts', 'the-window-title.ts']) fs.writeFileSync(path.join(folder, 'src', name), 'export {};\n');
     await app.navigate(CODE);
-    await app.send(CODE, { type: 'SET_BASE_DIRECTORY', path: folder, fromUserNavigation: false });
+    await app.send(CODE, { type: 'SET_BASE_DIRECTORY', path: folder });
 
     await appPage.keyboard.press('ControlOrMeta+p');
     await expect(fieldOf(appPage)).toHaveAttribute('placeholder', 'Search');

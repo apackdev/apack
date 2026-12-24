@@ -60,7 +60,7 @@ export interface _HostBridge {
     close: () => void;
   };
   surfaces: {
-    popout: (surfaceId: string, title?: string) => Promise<void>;
+    popout: (surfaceId: string) => Promise<void>;
   };
   fileUtils: {
     selectDirectory: () => Promise<string | null>;

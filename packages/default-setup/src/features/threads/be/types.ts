@@ -1,4 +1,3 @@
-export type * from './export-types.ts';
 import type { PackShapes } from '#generated/ears.ts';
 import type { IdOf, Held } from '@apackdev/sdk/define';
 import type { Turn } from '#features/agents/entities.ts';

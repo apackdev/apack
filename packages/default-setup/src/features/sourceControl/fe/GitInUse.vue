@@ -5,12 +5,12 @@
     </ActionRow>
     <p v-if="said.problem" role="alert" class="break-words text-xs text-danger">{{ said.problem }}</p>
     <p v-if="found && 'problem' in found" class="flex min-w-0 flex-wrap items-center gap-x-1 text-xs text-fg-subtle">
-      Install it from
+      Install Git from
       <Button variant="link" tone="accent" @click="openLink('https://git-scm.com/downloads')">git-scm.com</Button>
       <template v-if="found.install">
-        or in a terminal:
+        or run this in a terminal:
         <code class="ml-1 truncate rounded bg-sunken px-1.5 py-0.5 font-mono text-fg-muted">{{ found.install }}</code>
-        <CopyButton :text="found.install" label="Copy what installs Git" />
+        <CopyButton :text="found.install" label="Copy command" />
       </template>
     </p>
   </div>
@@ -47,10 +47,10 @@ async function check() {
 watch(() => settings.gitPath, check, { immediate: true });
 
 const said = computed((): { label: string; help?: string; problem?: string } => {
-  if (failure.value) return { label: 'Git could not be looked for', problem: failure.value };
+  if (failure.value) return { label: "Couldn't look for Git", problem: failure.value };
   if (!found.value) return { label: 'Looking for Git…' };
-  if ('problem' in found.value) return { label: 'No Git to work with', problem: found.value.problem };
+  if ('problem' in found.value) return { label: "Git can't be used", problem: found.value.problem };
   const { program, version } = found.value;
-  return { label: `Git ${version}`, help: program === 'git' ? 'The one that a terminal finds.' : program };
+  return { label: `Git ${version}`, help: program === 'git' ? 'The same one your terminal uses.' : program };
 });
 </script>

@@ -48,9 +48,9 @@ it('is asked for with the start of a change that is very long', async () => {
 });
 
 it('says why there is none', async () => {
-  await expect(write(' \n')).rejects.toThrow('No changes found');
+  await expect(write(' \n')).rejects.toThrow('There are no changes');
   work.fakes.answerOneShotsWith('```\n\n```');
-  await expect(write()).rejects.toThrow('The answer held no commit message');
+  await expect(write()).rejects.toThrow("The agent's answer had no commit message");
   work.fakes.answerOneShotsWith('\n');
   await expect(write()).rejects.toThrow("didn't answer");
 });
@@ -67,7 +67,7 @@ it('is about what is staged, and about every change where nothing is', async () 
   await app.connect();
   const generate = () => app.ask('sourceControl', 'generateMessage', { directory: work.folder }, { client: 'c-main' });
 
-  expect(await refused(generate())).toMatchObject({ kind: 'git', message: 'No changes found to generate a commit message from.' });
+  expect(await refused(generate())).toMatchObject({ kind: 'git', message: 'There are no changes to write a commit message for.' });
   expect(asked()).toBeUndefined();
 
   write('changed');

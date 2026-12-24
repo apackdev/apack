@@ -26,9 +26,10 @@ Each item is a separate task when the time comes. Sizes are judgement, not measu
 4. **Reproducible Windows libghostty build.** The Windows build of libghostty-vt is made out of band from signed
    tarballs with a specific Zig version (`vt-windows-setup.ps1`). A stranger cannot repeat that today. Public
    needs it either scripted from pinned inputs, or replaced by a published artifact. (Medium to large.)
-5. **Packaging.** The npm packages are private. Public needs: prebuilt broker binaries per platform, shipped as
-   optional dependencies or per-platform packages; the view published to npm; semantic version tags; a
-   changelog. The node package's engine range (Node 22.17) and the view's (Node 24.12) would need to agree. (Medium.)
+5. **Packaging.** The npm packages are private: a release of the repository has them as files, and the prebuilt broker
+   of each platform is an optional dependency already. Public needs: all of them published to npm; semantic version
+   tags; a changelog. The node package names no version of Node it runs on, and the view asks for 24.12: the two would
+   need to agree. (Medium.)
 6. **Signing and notarization.** A downloadable macOS or Windows binary needs signing. The app already has a
    packaging story; the broker's own binary needs to be covered by it. (Medium.)
 7. **A security policy.** How to report a vulnerability, what the broker promises and does not promise. The

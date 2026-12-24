@@ -1,7 +1,7 @@
 // What the components of the page share: where it is, the pages as they are now, and what a person can do to them. What
 // was refused says why in a notice.
 import { computed, inject, provide, ref, shallowRef, watch, type InjectionKey } from 'vue';
-import { confirm, notify, surfaceStorage, usePlace } from '@apackdev/sdk/fe';
+import { confirm, focusUnlessCovered, notify, surfaceStorage, usePlace } from '@apackdev/sdk/fe';
 import type { TransferResult } from '@apackdev/ui/components/TransferEnd';
 import { formatCount } from '@apackdev/ui/format';
 import { useFeature } from '#generated/fe.ts';
@@ -154,8 +154,7 @@ function createPages() {
       requestAnimationFrame(() => {
         const { activeElement } = document;
         if (activeElement !== from && activeElement?.matches('input, textarea, [contenteditable="true"]')) return;
-        if (isNew) to.name();
-        else to.text();
+        focusUnlessCovered(() => (isNew ? to.name() : to.text()));
       });
     },
 

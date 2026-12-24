@@ -93,7 +93,7 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { within } from '@apackdev/state';
-import { isChatShut, useShell } from '@apackdev/sdk/fe';
+import { focusUnlessCovered, isChatShut, useShell } from '@apackdev/sdk/fe';
 import Checkbox from '@apackdev/ui/design/Checkbox';
 import Dialog from '@apackdev/ui/design/Dialog';
 import ImageLightbox from '@apackdev/ui/design/ImageLightbox';
@@ -167,7 +167,7 @@ watch(
       await new Promise(requestAnimationFrame);
       if (document.activeElement !== document.body) return;
     } else if (by !== 'user') return;
-    composer.value?.focus();
+    focusUnlessCovered(() => composer.value?.focus());
   },
 );
 

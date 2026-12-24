@@ -88,6 +88,8 @@ const OF_ROLE: Record<string, string> = {
   combobox: 'select',
   link: 'a[href]',
   heading: 'h1, h2, h3, h4, h5, h6',
+  // One without a name has no role
+  region: 'section[aria-label], section[aria-labelledby]',
 };
 
 /** What a screen reader calls an element: what names it from elsewhere, its `aria-label`, its label's text or its own */

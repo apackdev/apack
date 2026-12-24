@@ -49,21 +49,21 @@ it('takes the account its sign-in ends with, and shows no code after', async () 
 it('says why a sign-in failed, but not that one was cancelled', async () => {
   const denied = started();
   denied.signIn.tell(code);
-  await denied.signIn.refuse('The sign-in was refused at GitHub.', { kind: 'denied' });
+  await denied.signIn.refuse('The sign-in was denied on GitHub.', { kind: 'denied' });
   expect(signingIn(denied.h)).toBe(false);
   expect(denied.h.read().data).toMatchObject({ code: null, failure: { reason: 'denied' } });
 
   const cancelled = started();
-  await cancelled.signIn.refuse('Signing in to GitHub was cancelled.', { kind: 'cancelled' });
+  await cancelled.signIn.refuse('Signing in to GitHub was canceled.', { kind: 'cancelled' });
   expect(cancelled.h.read().data).toMatchObject({ code: null, failure: null });
 
   const unconfigured = started();
-  await unconfigured.signIn.refuse('Signing in to GitHub is not set up.', { kind: 'unconfigured' });
+  await unconfigured.signIn.refuse("This build of apack isn't set up to sign in to GitHub.", { kind: 'unconfigured' });
   expect(unconfigured.h.read().data, 'nor one GitHub gave no code for').toMatchObject({ code: null, failure: { reason: 'unconfigured' } });
 
   const unreachable = started();
-  await unreachable.signIn.refuse('GitHub could not be reached.');
-  expect(unreachable.h.read().data.failure).toEqual({ reason: 'failed', message: 'GitHub could not be reached.' });
+  await unreachable.signIn.refuse("Couldn't reach GitHub: fetch failed");
+  expect(unreachable.h.read().data.failure).toEqual({ reason: 'failed', message: "Couldn't reach GitHub: fetch failed" });
 });
 
 it('ends the sign-in on the backend when it is cancelled, and shows nothing of it', () => {

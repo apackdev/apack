@@ -209,7 +209,7 @@ test('feature edits and reset reach another settings window', async ({ appPage, 
   await first.blur();
   await expect(appPage.getByText('Saved', { exact: true })).toBeVisible();
   const opened = electronApp.waitForEvent('window');
-  await appPage.evaluate(() => (window as any).electronAPI.surfaces.popout('host/settings', 'Settings'));
+  await appPage.evaluate(() => (window as any).electronAPI.surfaces.popout('host/settings'));
   const second = await opened;
   try {
     await second.waitForLoadState('domcontentloaded');
@@ -256,7 +256,7 @@ test("a pack's preferences are kept while it is off, and go back to its defaults
 test('host personal settings follow edits in another window', async ({ appPage, app, electronApp }) => {
   await app.openSettings('personal');
   const opened = electronApp.waitForEvent('window');
-  await appPage.evaluate(() => (window as any).electronAPI.surfaces.popout('host/settings', 'Settings'));
+  await appPage.evaluate(() => (window as any).electronAPI.surfaces.popout('host/settings'));
   const second = await opened;
   try {
     await second.waitForLoadState('domcontentloaded');

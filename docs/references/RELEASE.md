@@ -97,7 +97,10 @@ commit in the branch's history that still has its tag. A `v<version>-beta.0` on 
 release and is left alone. `packages/internal-repo-checks/tests/release-scripts.test.sh` runs both scripts against a scratch
 repository and origin.
 
-Run `npm run chain` before releasing to validate changes, including migration tests. Settings-default changes do not automatically require a migration; stored-data changes are covered by upgrade tests. The release script does not infer migration requirements from changed files.
+Run `npm run chain` before releasing: what the script runs, `npm run typecheck`, is the types, lint, format and the
+guards over the repository's files, and no package's suite. Nor does it notice that a
+[migration](../../packages/host/src/migrations/CLAUDE.md) is missing, which a change to how data is stored needs once
+there are people whose data it is. A setting whose default changes needs none.
 
 ## Production Build Pipeline
 
@@ -213,7 +216,9 @@ To collect a production diagnostics bundle:
 npm run diagnostics:packaged
 ```
 
-The command creates `diagnostics/production/<timestamp>/` with production logs, recent crash reports, process state, selected app metadata, bundled API hash, and git status.
+The command creates `diagnostics/production/<timestamp>/` with the logs, the last ten crash reports, what is known of
+the app and a hash of its server, the checkout's `git status`, and every process of this Mac with its arguments. Look
+through that last file before you send the folder to anybody.
 
 After a crash nothing of the app is left to end by hand: the server is a utility process, which ends itself once the app that
 started it is gone, and the terminals' sessions end with the main process, which holds them open.

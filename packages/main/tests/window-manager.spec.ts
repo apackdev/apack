@@ -94,8 +94,8 @@ const { WindowManager } = await import('../src/modules/WindowManager.ts');
 /** What the page of `window` sends */
 const from = (window: TestWindow) => ({ sender: window.webContents, senderFrame: window.webContents.mainFrame });
 const ready = (window: TestWindow) => electron.handlers.get('renderer:ready')!(from(window));
-const popOut = async (ref: string, title?: string) => {
-  await electron.handlers.get('surface:popout')!(from(open()[0]!), ref, title);
+const popOut = async (ref: string) => {
+  await electron.handlers.get('surface:popout')!(from(open()[0]!), ref);
 };
 
 const open = () => electron.windows.filter((window) => !window.destroyed);
@@ -265,11 +265,11 @@ describe('the main window', () => {
 describe('a popout', () => {
   it('is one for each surface, however often it is asked for', async () => {
     await started();
-    await Promise.all([popOut('pack/notes', 'Notes'), popOut('pack/notes'), popOut('pack/flows')]);
+    await Promise.all([popOut('pack/notes'), popOut('pack/notes'), popOut('pack/flows')]);
     await popOut('pack/notes');
     expect(open().map((window) => window.loaded.query)).toEqual([
       {},
-      { popout: 'surface', surfaceId: 'pack/notes', title: 'Notes' },
+      { popout: 'surface', surfaceId: 'pack/notes' },
       { popout: 'surface', surfaceId: 'pack/flows' },
     ]);
     expect(open()[1]!.shown).toBe(3);

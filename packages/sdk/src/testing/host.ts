@@ -10,7 +10,8 @@ import type { SystemErrorEvent } from '../logger/index.ts';
 import { _createRunHistory, type RunHistory } from '../services/run-history.ts';
 import { _openTestRunHistory } from './run-history.ts';
 import type { OnboardingService } from '../services/onboarding.ts';
-import type { SecretMetadata, SecretProvider, SecretsAdmin } from '../services/secrets.ts';
+import type { ProviderName } from '../services/models.ts';
+import type { SecretMetadata, SecretsAdmin } from '../services/secrets.ts';
 import { _secretRules } from '../services/secrets-rules.ts';
 
 /** The test app's root event bus: what a window (and the test) sends the backend, and what it sends them */
@@ -32,7 +33,7 @@ let testSecretCount = 0;
 const ownedSecrets = new Map<string, Map<string, string>>();
 
 /** Stores a key (no value: unit tests never reach a provider) as Settings → Providers would; returns it */
-export function addTestSecret(provider: SecretProvider, label: string): SecretMetadata {
+export function addTestSecret(provider: ProviderName, label: string): SecretMetadata {
   const id = `Secret-test-${++testSecretCount}`;
   testSecrets = _secretRules.add(testSecrets, { id, provider, label, createdAt: testNow() });
   return testSecrets.find((secret) => secret.id === id)!;

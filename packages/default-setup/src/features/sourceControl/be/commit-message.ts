@@ -14,7 +14,7 @@ export interface CommitToDescribe {
 }
 
 export async function writeCommitMessage({ diff, branch, repoName, signal }: CommitToDescribe): Promise<string> {
-  if (!diff.trim()) throw new Error('No changes found to generate a commit message from.');
+  if (!diff.trim()) throw new Error('There are no changes to write a commit message for.');
   const given = diff.length > MOST ? `${diff.slice(0, MOST)}\n... (truncated)` : diff;
   const answer = await askOnce({
     system: 'Output ONLY the commit message. No preamble, no markdown, no backticks, no quotes.',
@@ -22,7 +22,7 @@ export async function writeCommitMessage({ diff, branch, repoName, signal }: Com
     signal,
   });
   const message = withoutWrapping(answer);
-  if (!message) throw new Error('The answer held no commit message.');
+  if (!message) throw new Error("The agent's answer had no commit message. Try again.");
   return message;
 }
 

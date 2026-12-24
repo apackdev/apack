@@ -24,7 +24,7 @@ export interface GhPullRequest {
   /** Whether the head is a branch of another repository, a fork's, rather than of the one the pull request is on */
   isCrossRepository?: boolean;
   /** The head commit, which a merge names so that one of a head moved since is refused */
-  headRefOid?: string;
+  headRefOid: string;
   /**
    * Whether the head is a branch of the repository the checkout's remote names — of this repository, or of the fork
    * the checkout is a clone of — which is what checking it out and deleting it go by
@@ -51,7 +51,7 @@ export interface GhPullRequest {
     status?: string; // QUEUED | IN_PROGRESS | COMPLETED | PENDING
     conclusion?: string; // SUCCESS | FAILURE | NEUTRAL | CANCELLED | SKIPPED | TIMED_OUT | ACTION_REQUIRED | STALE
     // GitHub's commit-status API, which GitHub still answers beside the checks API: a check from a status-only
-    // integration has `state` and no `status`/`conclusion`. Not our legacy — theirs, and live (MergeButtonTooltip)
+    // integration has `state` and no `status`/`conclusion`. Not our legacy — theirs, and live (`mergeability.ts`)
     state?: string; // SUCCESS | PENDING | FAILURE | ERROR
   }>;
 }
@@ -111,5 +111,5 @@ export interface GhReviewComment {
  */
 export type PRDetails = { pr: GhPullRequest; comments: GhPRComment[]; fetchedAt: number };
 
-/** Where a file's diff is asked of: the comparison it is in, and the file */
-export type PRFileDiffWhere = { path: string; baseBranch: string; headBranch?: string; prNumber?: number };
+/** Where a file's diff is asked of: the comparison it is in, and the file, with the path it had before where it was renamed */
+export type PRFileDiffWhere = { path: string; originalPath?: string; baseBranch: string; headBranch?: string; prNumber?: number };

@@ -69,6 +69,22 @@ through the development workflow.
 [What to run after a change](CLAUDE.md#what-to-run-after-a-change) says more, and `npm run chain -- --help` lists its
 options.
 
+### Where its data is
+
+The app that `npm run dev` starts keeps its data apart from an installed one's:
+
+| | Data | Logs |
+|---|---|---|
+| macOS | `~/Library/Application Support/apack-dev` | `~/Library/Logs/apack-dev` |
+| Windows | `%APPDATA%\apack-dev` | `logs` in that folder |
+| Linux | `~/.local/share/apack-dev`, or in `$XDG_DATA_HOME` | `logs` in that folder |
+
+`npm run db:reset -- --force` deletes that data, and the API keys stored there too unless you add `--keep-keys`.
+
+Started with `APACK_USER_DATA_DIR` naming a folder, the app keeps its data in there and its logs in `apack/logs` below
+it, so a new folder is a start with nothing. In a linked worktree `npm run dev` takes a folder of its own by itself, and
+prints it.
+
 ### Build a local preview
 
 ```sh
@@ -89,13 +105,13 @@ A pack is a project of its own, in TypeScript and Vue. Its `pack.ts` says what i
 is a folder with a `feature.ts`: what it stores, what can be asked of it, the page a person uses it on, and its
 settings. Its commands live under **`apack pack`**, which `npx apack pack --help` lists; the root monorepo's
 `npm run dev` is for developing apack itself. The packages a pack builds on are not published, so for now a pack is
-written in this repository's `packages/`:
+written in a checkout of this repository, in a folder `packs/` that git ignores:
 
 ```sh
 npm run build:app                        # once: an app to run the pack in
-cd packages && npx apack pack init my-pack
-cd .. && npm install
-cd packages/my-pack && npm run dev
+mkdir packs && cd packs
+npx apack pack init my-pack
+cd my-pack && npm run dev
 ```
 
 [How packs are written](docs/authoring-packs.md) goes on from there: what a feature stores, its commands and its page,
