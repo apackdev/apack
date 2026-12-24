@@ -349,6 +349,45 @@ describe('describePack', () => {
     ]);
   });
 
+  it('refuses a flow that names what its pack does not have, and leaves what it names of another pack to the app', () => {
+    const lost = defineFlow({
+      id: 'lost',
+      label: 'Lost',
+      triggers: [
+        {
+          id: 'start',
+          on: { event: 'app.started' },
+          steps: [
+            { id: 'right', type: 'action', action: 'mine/notify' },
+            { id: 'stamped', type: 'mine/stamp' },
+            { id: 'another', type: 'action', action: 'other/notify' },
+            { id: 'written', type: 'action', code: 'return 1' },
+            { id: 'bare', type: 'action', action: 'notify' },
+            { id: 'asked', type: 'model', prompt: 'mine/notify' },
+            { id: 'marked', type: 'mine/stmp' },
+            {
+              id: 'either',
+              type: 'branch',
+              branches: [{ when: { code: 'event.title' }, steps: [{ id: 'on', type: 'run-flow', flow: 'mine/gret' }] }],
+              else: [{ id: 'told', type: 'action', action: 'mine/notfy' }],
+            },
+          ],
+        },
+      ],
+    });
+    const parts = { id: 'mine', name: 'Mine', features: { notes }, flows: [greet, lost] };
+    expect(problemsOf(definePack({ ...parts, scripts: [notify, summary] }))).toEqual([
+      'The flow "lost" names the action "notify" in its step "bare", and the pack has mine/notify',
+      'The flow "lost" names the prompt "mine/notify" in its step "asked", and the pack has mine/summary',
+      'The flow "lost" names the kind of step "mine/stmp" in its step "marked", and the pack has mine/stamp',
+      'The flow "lost" names the flow "mine/gret" in its step "on", and the pack has mine/greet, mine/lost',
+      'The flow "lost" names the action "mine/notfy" in its step "told", and the pack has mine/notify',
+    ]);
+    expect(problemsOf(definePack({ ...parts, scripts: [notify] }))).toContain(
+      'The flow "lost" names the prompt "mine/notify" in its step "asked", and the pack has none',
+    );
+  });
+
   it('refuses whatever else the parts of a pack share one set of names for', () => {
     const palette = [
       { id: 'new', title: 'New note', event: { type: 'NEW' } },
