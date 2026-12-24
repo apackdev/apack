@@ -87,12 +87,35 @@ function install(switchedSpecs) {
   process.exit(0);
 }
 
+/** The overrides that this checkout's HEAD commits @returns {Record<string, string>} */
+function committedOverrides() {
+  const manifest = execFileSync('git', ['show', 'HEAD:package.json'], { cwd: ROOT, encoding: 'utf8' });
+  return /** @type {{ overrides?: Record<string, string> }} */ (JSON.parse(manifest)).overrides ?? {};
+}
+
+/**
+ * The documents that link to a file of `repo` as it was at the commit HEAD pins. What is installed is another commit's from
+ * now on, and what a document says of such a file may not hold there, so a person reads it before its link is changed
+ * @param {string} repo @returns {string[]}
+ */
+function documentsOfThePinned(repo) {
+  const pinned = releaseOf(committedOverrides()[Object.keys(REPOSITORIES[repo].packages)[0]] ?? '')?.commit;
+  if (pinned === undefined) return [];
+  const { stdout } = spawnSync('git', ['grep', '-l', `/${repo}/blob/${pinned}/`, '--', '*.md', ':!docs/archive'], {
+    cwd: ROOT,
+    encoding: 'utf8',
+  });
+  return stdout.split('\n').filter(Boolean);
+}
+
 /** @param {string} repo @param {string | undefined} commit @returns {Record<string, string>} */
 function pin(repo, commit) {
   if (commit === undefined || !/^[0-9a-f]{40}$/.test(commit)) refuse('Name the commit by its full 40-character hash.');
   const specs = Object.fromEntries(Object.keys(REPOSITORIES[repo].packages).map((name) => [name, releaseUrl(repo, commit, name)]));
   writeOverrides(specs);
   console.log(`${repo}: the release of ${commit}`);
+  const documents = documentsOfThePinned(repo);
+  if (documents.length > 0) console.log(`These documents link to the commit before it. Read them against this one:\n  ${documents.join('\n  ')}`);
   return specs;
 }
 
@@ -114,10 +137,7 @@ function local(repo, given) {
 
 /** @param {string[]} repos @returns {Record<string, string>} */
 function released(repos) {
-  const committed =
-    /** @type {{ overrides?: Record<string, string> }} */ (
-      JSON.parse(execFileSync('git', ['show', 'HEAD:package.json'], { cwd: ROOT, encoding: 'utf8' }))
-    ).overrides ?? {};
+  const committed = committedOverrides();
   /** @type {Record<string, string>} */
   const specs = {};
   for (const repo of repos) {

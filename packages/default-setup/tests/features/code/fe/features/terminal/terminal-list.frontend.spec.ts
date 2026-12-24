@@ -173,14 +173,14 @@ it('says of one whose shell is gone what became of it, and what helps', async ()
   await settle();
   expect(marksOf('tideline')).toEqual(['The shell exited with code 3. Restart the terminal to use it again.']);
   await h.listTerminals(
-    { id: 'signal', customTitle: 'by a signal', exited: { code: null } },
+    { id: 'uncoded', customTitle: 'without a code', exited: { code: null } },
     { id: 'unstarted', customTitle: 'unstarted', exited: { code: null, unreached: true } },
     { id: 'far', customTitle: 'far', target: { id: 'devbox', label: 'staging' }, exited: { code: null, unreached: true } },
   );
   await settle();
-  expect(['by a signal', 'unstarted', 'far'].map(marksOf)).toEqual([
-    ['The shell was stopped by a signal. Restart the terminal to use it again.'],
-    ["The shell couldn't be started. Restart the terminal to try again."],
+  expect(['without a code', 'unstarted', 'far'].map(marksOf)).toEqual([
+    ['The shell ended, or the connection to it was lost. Restart the terminal to use it again.'],
+    ["Couldn't start the shell. Restart the terminal to try again."],
     ['Not connected to staging. Restart the terminal to connect.'],
   ]);
 });

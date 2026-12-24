@@ -15,7 +15,7 @@ Read Current handoff and Constraints always. Then only what your phase needs:
 - Phase G (the gate): Decisions, Phase G, Acceptance and evidence.
 - Phase S, B, H, P or A: Decisions, your phase, and the phases it depends on.
 Findings live in docs/issues/ISSUE-terminal-integration-review.md -- read the rows you are
-closing, not the document. Design lives in docs/deferred/terminal-runtime-refactor-target.md
+closing, not the document. Design lives in docs/archive/plans/terminal-runtime-refactor-target.md
 and docs/deferred/xterm-to-ghostty-web.md. Cite all three; do not restate them.
 
 Three rules are easy to skim past and expensive to miss:
@@ -217,7 +217,7 @@ closes with a test in the resulting structure, or is recorded as dissolved by co
 
 **Why one goal rather than three plans.** The review's fixes, the
 [ghostty-web migration](../plans/xterm-to-ghostty-web.md) and the
-[runtime refactor](../../deferred/terminal-runtime-refactor-target.md) are three different answers to *who owns
+[runtime refactor](../plans/terminal-runtime-refactor-target.md) are three different answers to *who owns
 a terminal session* — and today nobody does: the renderer's pool owns the emulator, the pack's service owns
 the pty. This goal delivers the refactor's design and the review's findings together and takes the migration
 out of scope; the refactor remains the design authority for the broker, the host service and the agent

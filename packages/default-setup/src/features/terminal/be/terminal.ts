@@ -152,7 +152,7 @@ export function publishedTerminal({ at, data }: Value<TerminalShape>): TerminalI
 
 /** Says that keystrokes went nowhere: they are told and not asked, so there is nobody to answer */
 export function inputFailed(error: unknown): void {
-  reportError({ error, title: 'Terminal error', source: 'terminal', operation: 'input' });
+  reportError({ error, title: "Couldn't send input to the terminal", source: 'terminal', operation: 'input' });
 }
 
 /** Ends the shell of a terminal that is being closed: the one it has, or one that may still run where nothing here holds it */
@@ -169,8 +169,8 @@ async function endShell({ at, data }: Value<TerminalShape>): Promise<void> {
  */
 const endUnused = (session: TerminalSession, terminal: TerminalData): Promise<void> =>
   session.terminate().catch((error: unknown) => {
-    const userMessage = `A shell that was started for ${terminalSpokenOf(terminal)} couldn't be ended and may still be running.`;
-    reportError({ error, title: 'Terminal error', userMessage, source: 'terminal', operation: 'end', entityId: terminal.id });
+    const userMessage = `The shell that was started for "${terminalSpokenOf(terminal)}" may still be running.`;
+    reportError({ error, title: "Couldn't end a shell", userMessage, source: 'terminal', operation: 'end', entityId: terminal.id });
   });
 
 function notStarted(error: unknown, { data, broadcast }: RunningScope) {
@@ -278,7 +278,7 @@ export const terminalState: State<TerminalShape, TerminalEvents, TerminalAsks, k
   },
   initial: 'stopped',
   on: {
-    INPUT: (_event, { data }) => inputFailed(new Error(`${data.title} isn't running`)),
+    INPUT: (_event, { data }) => inputFailed(new Error(`"${terminalSpokenOf(data)}" isn't running`)),
 
     STATUS_SEEN: (_event, { data: { id: terminalId, status }, broadcast, report }) => {
       const seen = Math.max(0, ...status.records.map(({ changed }) => changed));

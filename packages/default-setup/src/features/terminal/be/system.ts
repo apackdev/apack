@@ -146,7 +146,7 @@ export const terminalSystem: SystemOf<Contract, TerminalsShape> = state<
 
     INPUT: ({ terminalId, data: text }, { data, tell, child }) => {
       if (data.terminals[terminalId]) tell(child('terminal', terminalId), { type: 'INPUT', data: text });
-      else inputFailed(new Error("Terminal isn't running"));
+      else inputFailed(new Error(NOT_OPEN));
     },
     STATUS_SEEN: ({ terminalId }, { tell, child }) => tell(child('terminal', terminalId), { type: 'STATUS_SEEN' }),
     FEATURE_SETTINGS_UPDATED: (_event, { data, tell, child }) => {
@@ -198,7 +198,7 @@ export const terminalSystem: SystemOf<Contract, TerminalsShape> = state<
       if (!terminal) throw refuse('not-found', NOT_OPEN);
       if (answerOf(await ask(child('terminal', terminalId), 'CLOSE', {}), refuse)) return;
       const name = terminalSpokenOf(terminal);
-      throw refuse('broker-refused', `${name} is closed, but its shell couldn't be ended and may still be running.`);
+      throw refuse('broker-refused', `"${name}" is closed, but its shell couldn't be ended and may still be running.`);
     },
 
     RENAME: async ({ terminalId, customTitle }, { ask, child, refuse }) => {

@@ -40,15 +40,12 @@ function cssBy(theme: Record<string, unknown>): (name: string) => string {
   };
 }
 
-const { extend, ...theme } = uiTailwindPreset.theme;
-const { primary: _primary, neutral: _neutral, ...colors } = extend.colors;
-const { height, ...scales } = { ...extend, colors };
+/** The app's names, which stand in the place of Tailwind's: its colours, text sizes, layers, durations and shadow */
+const byTheApp = cssBy(uiTailwindPreset.theme);
 
-/** The app's names in the place of Tailwind's: its colours, its text sizes, layers, durations and shadow */
-const byTheApp = cssBy({ ...theme, ...scales, extend: { height } });
-
-/** The same beside all of Tailwind's own, as the preset gives them while there are screens that write those */
-const byTailwind = cssBy(uiTailwindPreset.theme);
+const { extend, textColor, borderColor, ...names } = uiTailwindPreset.theme;
+/** The same beside all of Tailwind's own, which tells one of those from a name that is nobody's */
+const byTailwind = cssBy({ textColor, borderColor, extend: { ...names, ...extend } });
 
 /** The names of `tokens.css`: the colours there are */
 const TOKENS = new Set(Array.from(readRepoFile(TOKENS_FILE).matchAll(/^\s*--([\w-]+):/gm), ([, name]) => name));

@@ -2,7 +2,7 @@
   <Dialog
     role="alertdialog"
     title="Paste this text?"
-    :description="`This text has ${formatCount(lineCount, 'line')}, and commands in it will run as soon as you paste it.`"
+    :description="`This text has ${formatCount(lineCount, 'line')}, and commands in it may run as soon as you paste it.`"
     action="Paste"
     danger
     :open="asked !== null"

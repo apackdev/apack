@@ -172,7 +172,7 @@ it is **one core adopted on both sides of a split that already exists**.
 - **Any change to who owns a session.** The ownership tables, the lifetime hold, `adopt`, the restart budget
   and the protocol's shape are settled and this goal consumes them. See
   [broker.md](../../references/broker.md).
-- **The agent-observation pipeline**, which [terminal-runtime-refactor-target.md](../../deferred/terminal-runtime-refactor-target.md)
+- **The agent-observation pipeline**, which [terminal-runtime-refactor-target.md](../plans/terminal-runtime-refactor-target.md)
   owns as design and no goal currently owns as delivery.
 - **Persistence, PTY multiplexing and shell-integration redesign**, as the predecessor plan excluded them.
 - **Inline images, progress reporting and core-backed selection.** Each becomes *reachable* here and none is

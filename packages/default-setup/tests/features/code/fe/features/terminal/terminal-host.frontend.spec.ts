@@ -419,7 +419,7 @@ describe('a paste that could run a command', () => {
     await showTerminal();
     const { answered } = await pasted('git status\r\nrm -rf \u0008\u001b[2K~\u007f\tdone\n');
     expect(question()!.querySelector('pre')!.textContent).toBe('git status\nrm -rf \u2408\u241b[2K~\u2421\tdone\n');
-    expect(question()!.textContent).toContain('This text has 2 lines, and commands in it will run as soon as you paste it.');
+    expect(question()!.textContent).toContain('This text has 2 lines, and commands in it may run as soon as you paste it.');
     expect(focused()).toBe('Cancel');
     await pressButton('Paste');
     expect(await answered).toBe(true);
@@ -466,8 +466,8 @@ describe('what is said over a terminal', () => {
 
   it.each([
     ['its shell exited', { exited: { code: 3 } }, 'The shell exited with code 3.'],
-    ['its shell was stopped', { exited: { code: null } }, 'The shell was stopped by a signal.'],
-    ['its shell never started', { exited: { code: null, unreached: true } }, "The shell couldn't be started."],
+    ['its shell is gone, and how is not known', { exited: { code: null } }, 'The shell ended, or the connection to it was lost.'],
+    ['its shell never started', { exited: { code: null, unreached: true } }, "Couldn't start the shell."],
     ['its target is not reached', { exited: { code: null, unreached: true }, target: DEVBOX }, 'Not connected to devbox.'],
   ] as const)('is that %s, with a way to restart it', async (_name, now, text) => {
     const h = await showTerminal();
@@ -564,12 +564,7 @@ describe('the menu of a terminal', () => {
   it.each([
     ['not where the person says no', { confirm: false }, 'Close terminal…', { closed: [], asked: ASKED }],
     ['once the person agreed', { confirm: true }, 'Close terminal…', { closed: ['term-1'], asked: ASKED }],
-    [
-      'at once where the settings say so',
-      { settings: { confirmClose: false } },
-      'Close terminal',
-      { closed: ['term-1'], asked: [] },
-    ],
+    ['at once where the settings say so', { settings: { confirmClose: false } }, 'Close terminal', { closed: ['term-1'], asked: [] }],
   ])('closes it, %s', async (_when, given, label, expected) => {
     const h = await showTerminal({}, given);
     await h.menu();

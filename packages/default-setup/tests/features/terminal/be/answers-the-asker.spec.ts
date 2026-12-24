@@ -33,7 +33,6 @@ describe('creating a terminal', () => {
     await app.connect();
 
     const opened = await answered<TerminalInfo>(app.ask('terminal', 'CREATE', { title: 'one' }, { client: WINDOW }));
-    await app.settle();
 
     // The mock is live: with a real session this list would be empty
     expect(
@@ -65,8 +64,7 @@ describe('creating a terminal', () => {
     await app.connect();
     services.settings.set({ kind: 'app' }, ['appearance'], appearance);
     try {
-      await app.ask('terminal', 'CREATE', { title: 'one' }, { client: WINDOW });
-      await app.settle();
+      await answered<TerminalInfo>(app.ask('terminal', 'CREATE', { title: 'one' }, { client: WINDOW }));
       expect(broker.opened.at(-1)!.options.env).toMatchObject({ COLORFGBG: told });
     } finally {
       services.settings.reset({ kind: 'app' });

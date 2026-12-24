@@ -2,6 +2,7 @@
 // whether it blinks; the broker holds it (`SetCursorDefaults`), so the app's part is to send it at spawn, at
 // take-up, and again when the setting changes. Each case reads what the recording broker was sent.
 import { afterEach, describe, expect, it } from 'vitest';
+import { settles } from '@apackdev/sdk/testing';
 import { resetTestData, startApp } from '@apackdev/tools/testing/harness';
 import { recordingBroker } from './_support/recording-broker.ts';
 import { settingsOf } from '#generated/settings.ts';
@@ -10,11 +11,8 @@ import type { TerminalInfo } from '#features/terminal/be/types.ts';
 
 const WINDOW = 'c-main';
 
-async function openATerminal(app: Awaited<ReturnType<typeof startApp>>) {
-  const opened = await answered<TerminalInfo>(app.ask('terminal', 'CREATE', { title: 'one' }, { client: WINDOW }));
-  await app.settle();
-  return opened.id;
-}
+const openATerminal = (app: Awaited<ReturnType<typeof startApp>>) =>
+  answered<TerminalInfo>(app.ask('terminal', 'CREATE', { title: 'one' }, { client: WINDOW }));
 
 /** The broker's name for the session a terminal was given, which is what the recording names it by */
 const sessionOf = (broker: ReturnType<typeof recordingBroker>) => broker.opened[0]!.id;
@@ -65,13 +63,14 @@ describe('the cursor default a terminal is given', () => {
     const before = broker.cursors.length;
 
     settingsOf('terminal').set({ path: ['cursorStyle'], value: 'block' });
-    await app.settle();
 
-    expect(broker.cursors.slice(before), 'the open terminal was sent the new style').toContainEqual({
-      id: sessionOf(broker),
-      style: 'block',
-      blink: 'program',
-    });
+    await settles(() =>
+      expect(broker.cursors.slice(before), 'the open terminal was sent the new style').toContainEqual({
+        id: sessionOf(broker),
+        style: 'block',
+        blink: 'program',
+      }),
+    );
     await app.stop();
   });
 });

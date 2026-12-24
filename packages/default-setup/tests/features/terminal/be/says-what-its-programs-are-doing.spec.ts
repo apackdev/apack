@@ -4,7 +4,8 @@
 // The host tells of a record that changed and of one that went, so what is held here is this feature's half: the records
 // that stand, what a window is told of them, what the person has seen, and what a terminal starts from. What follows from
 // a change (the repository check and the flow event) is `status-tells-the-repository-and-flows.spec.ts`.
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
+import { settles } from '@apackdev/sdk/testing';
 import { startApp } from '@apackdev/tools/testing/harness';
 import { terminalQueries, terminalCommands } from '#features/terminal/be/repository/index.ts';
 import { newId } from '#generated/ears.ts';
@@ -30,21 +31,20 @@ describe("what a terminal's programs say they are doing", () => {
 
     // One at a time, and what is beneath a record before the record itself
     broker.programsSay(session, [record({ id: 'build', state: 'blocked', kind: 'permission' }), record({ changed: 2 })]);
-    await running.app!.settle();
-
-    expect(lastTold()).toEqual({
-      terminalId,
-      statuses: [
-        expect.objectContaining({ id: '', state: 'working', app: 'codex', seen: false }),
-        expect.objectContaining({ id: 'build', state: 'blocked', kind: 'permission', seen: false }),
-      ],
-    });
+    await settles(() =>
+      expect(lastTold()).toEqual({
+        terminalId,
+        statuses: [
+          expect.objectContaining({ id: '', state: 'working', app: 'codex', seen: false }),
+          expect.objectContaining({ id: 'build', state: 'blocked', kind: 'permission', seen: false }),
+        ],
+      }),
+    );
     expect((await listed(terminalId))?.statuses?.map((status) => status.id)).toEqual(['', 'build']);
 
     // The last record going is told as none, and the list then carries nothing of it
     broker.programsSay(session, []);
-    await running.app!.settle();
-    expect(lastTold()).toEqual({ terminalId, statuses: [] });
+    await settles(() => expect(lastTold()).toEqual({ terminalId, statuses: [] }));
     expect(await listed(terminalId)).not.toHaveProperty('statuses');
   });
 
@@ -54,32 +54,29 @@ describe("what a terminal's programs say they are doing", () => {
     const app = (running.app = await startApp({ systems: ['terminal'] }));
     await app.connect();
     const { id } = await answered<{ id: string }>(app.ask('terminal', 'CREATE', { title: 'one' }, { client: WINDOW }));
-    await vi.waitFor(async () => expect((await listed(id))?.statuses).toEqual([{ ...first, seen: false }]));
+    await settles(async () => expect((await listed(id))?.statuses).toEqual([{ ...first, seen: false }]));
 
     // One that is kept running has its new shell kept too, which the broker is asked for before the terminal has it
     await answered(app.ask('terminal', 'KEEP', { terminalId: id, kept: true }, { client: WINDOW }));
     await answered(app.ask('terminal', 'RESTART', { terminalId: id }, { client: WINDOW }));
-    expect(broker.kept).toEqual(['broker-1', 'broker-2']);
-    await vi.waitFor(async () => expect((await listed(id))?.statuses).toEqual([{ ...first, seen: false }]));
+    await settles(() => expect(broker.kept).toEqual(['broker-1', 'broker-2']));
+    await settles(async () => expect((await listed(id))?.statuses).toEqual([{ ...first, seen: false }]));
   });
 
   it('arrives without what cannot be seen in its text', async () => {
     const { broker, session } = await aTerminal();
     // A direction override: the rest of the text reads backwards on a tab and in a notification
     broker.programsSay(session, [record({ title: 'evil‮gnp.exe', message: 'a​b⁦c' })]);
-    await running.app!.settle();
-    expect(lastTold()?.statuses[0]).toMatchObject({ title: 'evilgnp.exe', message: 'abc' });
+    await settles(() => expect(lastTold()?.statuses[0]).toMatchObject({ title: 'evilgnp.exe', message: 'abc' }));
   });
 
   it('is seen once the person has looked, in every window, until something else changes', async () => {
     const { broker, terminalId, session } = await aTerminal();
     broker.programsSay(session, [record({ state: 'done', changed: 4 })]);
-    await running.app!.settle();
-    expect(lastTold()?.statuses[0]?.seen).toBe(false);
+    await settles(() => expect(lastTold()?.statuses[0]?.seen).toBe(false));
 
     await running.app!.send('terminal', { type: 'STATUS_SEEN', terminalId }, { client: WINDOW });
-    await running.app!.settle();
-    expect(lastTold()?.statuses[0]?.seen).toBe(true);
+    await settles(() => expect(lastTold()?.statuses[0]?.seen).toBe(true));
     expect(terminalQueries.byId(terminalId as IdOf)).toMatchObject({
       statusSeenSession: session,
       statusSeenChanged: 4,
@@ -93,8 +90,7 @@ describe("what a terminal's programs say they are doing", () => {
 
     // What it finishes next is past what they looked at
     broker.programsSay(session, [record({ state: 'error', changed: 5 })]);
-    await running.app!.settle();
-    expect(lastTold()?.statuses[0]).toMatchObject({ state: 'error', seen: false });
+    await settles(() => expect(lastTold()?.statuses[0]).toMatchObject({ state: 'error', seen: false }));
   });
 
   it("is kept after its shell has gone, and not carried into the next one's", async () => {
@@ -102,7 +98,7 @@ describe("what a terminal's programs say they are doing", () => {
     // As the host ends a session: what its programs finished is told, then the exit
     broker.programsSay(session, [record({ id: 'build', state: 'done', changed: 3 })]);
     broker.endShell(session, 1);
-    await running.app!.settle();
+    await running.app!.nextEmit('code', 'terminal.CRASHED');
     expect((await listed(terminalId))?.statuses, 'still there to be looked at').toEqual([
       expect.objectContaining({ id: 'build', state: 'done' }),
     ]);
@@ -151,7 +147,7 @@ describe('a terminal whose session outlived this process', () => {
 
     const app = (running.app = await startApp({ systems: ['terminal'] }));
     const list = app.watchView<AttentionItem[]>('terminal', 'attention');
-    await vi.waitFor(() => expect(broker.adopted).toEqual([survivor.id, 'one-that-ended']));
+    await settles(() => expect(broker.adopted).toEqual([survivor.id, 'one-that-ended']));
     await app.settle();
     expect(list.updates).toEqual([]);
     goOn();

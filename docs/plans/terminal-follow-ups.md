@@ -43,9 +43,9 @@ before handing off if you disagree; the agent is told not to.
 
 **Pile 3: not for this hand-off. These need you.**
 
-- **Nothing consumes command outcomes yet.** That first consumer (a flow or an agent that acts on
-  "the build passed") is a product decision. When it is built it must use `commandSucceeded`
-  (`@apackdev/sdk/services`) and treat `unknown` and `claimed` as *not* a success.
+- **Nothing acts on a command's outcome yet**: a window shows it, and that is all. The first to act on it (a flow or an
+  agent that goes on once "the build passed") is a product decision. It has to take an outcome of `exited` with 0 for a
+  success and nothing else, a `claimed` 0 least of all ([the rules](../references/vouched-shell-marks.md#the-rules)).
 - **The keyed shell hooks have never run in the app on Windows.** The PowerShell one has run there against the real broker,
   [typed at in a session of it](../archive/references/evidence/terminal-view.md#windows-over-ssh-to-the-development-vm),
   which found one defect, fixed since. Needs the Azure Windows VM.
@@ -404,10 +404,6 @@ output* (`getByRole('menuitem', { name: 'Copy last command output' })`), which i
 command has ended. In a protected session, markers a program prints end nothing, so the item stays
 disabled while that program runs. In an unprotected one, a printed `133;D;0` would end the command and
 enable it. That difference is the test.
-
-**On 2026-12-24 the item doesn't tell the two apart.** `TerminalHost.vue` disables it only while the
-window knows of no command (`shown.commands`), and the window is told of one as it starts. Step 4 can
-pass only once the item asks for a command that has ended.
 
 **Do.** In `tests/e2e/app-integration/terminal-view.spec.ts`, after the case
 `'the commands a shell runs are marked, and text on its screen is found'`, add a case. Read that

@@ -135,7 +135,7 @@ it('says at once which of the things it asked for was not done, and why', async 
     expect(notices, ask).toMatchObject([{ kind: 'error', text: 'This is why' }]);
     return notices[0]!.title;
   };
-  expect(await failed('LIST', { type: 'terminal.REFRESH_LIST' })).toBe("Couldn't list the terminals");
+  expect(await failed('LIST', { type: 'terminal.REFRESH_LIST' })).toBe("Couldn't load the terminals");
   expect(await failed('CREATE', { type: 'terminal.CREATE' }, 'limit-reached')).toBe("Couldn't open a terminal");
   expect(await failed('CLOSE', { type: 'terminal.CLOSE', ids: [terminalId] }, 'not-found')).toBe("Couldn't close the terminal");
   // It is closed then, and what ran in it may go on
@@ -143,11 +143,13 @@ it('says at once which of the things it asked for was not done, and why', async 
   expect(await failed('RESTART', { type: 'terminal.RESTART', terminalId })).toBe("Couldn't restart the terminal");
   expect(await failed('RENAME', { type: 'terminal.RENAME', terminalId, customTitle: 'x' })).toBe("Couldn't rename the terminal");
   expect(await failed('KEEP', { type: 'terminal.KEEP', terminalId, kept: true })).toBe("Couldn't keep the terminal running");
-  expect(await failed('KEEP', { type: 'terminal.KEEP', terminalId, kept: false })).toBe("Couldn't have the terminal stop with apack");
+  expect(await failed('KEEP', { type: 'terminal.KEEP', terminalId, kept: false })).toBe(
+    "Couldn't set the terminal to stop when apack quits",
+  );
   expect(await failed('REWIND', { type: 'terminal.REWIND', terminalId })).toBe("Couldn't open the recording");
   h.send({ type: 'terminal.REWIND', terminalId });
   await h.latestAsk('REWIND').answer(REWIND);
-  expect(await failed('REWIND_SEEK', { type: 'terminal.REWIND_SEEK', at: 5 })).toBe("Couldn't show this moment");
+  expect(await failed('REWIND_SEEK', { type: 'terminal.REWIND_SEEK', at: 5 })).toBe("Couldn't go to this time in the recording");
 });
 
 it('asks for the list again when a terminal is created while it is being listed', async () => {
