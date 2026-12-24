@@ -32,7 +32,7 @@ const pullPreviewOf = async (
 const countsOf = async (repository: AppGitRepository, files: GitStatusFile[]) =>
   files.length <= COUNTED_FILES ? repository.lineCounts().catch(() => undefined) : undefined;
 
-const NO_REPOSITORY = 'This directory is not a Git repository. Initialize with "git init" first.';
+const NO_REPOSITORY = 'This folder isn\'t a Git repository. Run "git init" in it to create one.';
 
 /** What the source control panel shows of the checkout in `directory` */
 export async function readStatus({ directory }: { directory: string }, { refuse }: GitScope): Promise<CheckoutStatus> {
@@ -100,7 +100,7 @@ export async function trustRepository(
 ): Promise<void> {
   await writing(directory, refuse, async (repository) => {
     const { repository: asking } = await repository.readTrust();
-    if (!asking || asking !== shown) throw new Error('That is not the repository this panel is showing');
+    if (!asking || asking !== shown) throw new Error('Another repository is open now');
     transact(() => rememberTrust(asking));
   });
   lookAgain();
@@ -117,7 +117,7 @@ export async function trustOwnership({ directory }: { directory: string }, { ref
       () => undefined,
       (error: unknown) => error,
     );
-    if (refusal === undefined) throw new Error('Git already reads this repository');
+    if (refusal === undefined) throw new Error('Git already trusts this repository');
     if (!(refusal instanceof UnsafeOwnershipError)) throw refusal;
     await repository.trustOwnership(refusal.directory);
   });

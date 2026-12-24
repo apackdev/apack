@@ -82,7 +82,7 @@ export const recoveryState = state<RecoveryShape, RecoveryEvent>()({
       },
     }),
     confirmUndo: single({
-      work: ({ why }) => confirmPublished(why, 'Undo here anyway'),
+      work: ({ why }) => confirmPublished(why, 'Undo anyway'),
       done: (outcome, { call }) => {
         if (outcome.ok && outcome.value) call('undoLast', { evenIfPublished: true });
       },

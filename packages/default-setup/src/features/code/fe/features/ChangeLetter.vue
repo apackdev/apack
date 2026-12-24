@@ -25,8 +25,8 @@ const CHANGES = {
   renamed: { letter: 'R', words: 'Renamed', tone: 'text-info' },
   copied: { letter: 'C', words: 'Copied', tone: 'text-info' },
   untracked: { letter: 'U', words: 'Untracked', tone: 'text-fg-subtle' },
-  typechange: { letter: 'T', words: 'Changed to another kind of file', tone: 'text-warning' },
-  unmerged: { letter: 'C', words: 'In conflict', tone: 'text-danger' },
+  typechange: { letter: 'T', words: 'Type changed', tone: 'text-warning' },
+  unmerged: { letter: 'C', words: 'Conflict', tone: 'text-danger' },
 } satisfies Record<GitStatusFile['status'], { letter: string; words: string; tone: string }>;
 
 const change = computed(() => CHANGES[status]);

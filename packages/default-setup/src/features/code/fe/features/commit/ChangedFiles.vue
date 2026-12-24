@@ -31,7 +31,7 @@
       </template>
       <template #after="{ node }">
         <Tooltip v-if="node.data.nameNotText" :text="NAME_NOT_TEXT">
-          <span class="shrink-0 text-2xs text-warning" data-testid="name-not-text">name not text</span>
+          <span class="shrink-0 text-2xs text-warning" data-testid="name-not-text">invalid name</span>
         </Tooltip>
         <LineCount :count="counts.get(`${node.data.staged} ${node.data.path}`)" />
         <ChangeLetter :status="node.data.status" :about="node.data.conflict && CONFLICTS[node.data.conflict]" />
@@ -39,7 +39,7 @@
       </template>
     </Tree>
     <p v-for="folder in cutShort" :key="folder" class="break-words px-1.5 py-1 text-xs text-fg-subtle">
-      {{ folder }} holds more files than are listed here. Staging or discarding its row covers all of them.
+      {{ folder }} has more files than are listed here. Staging or discarding the folder includes all of them.
     </p>
   </section>
 </template>
@@ -77,7 +77,7 @@ defineSlots<{ /** Buttons for all of them */ default?(): unknown }>();
 
 const { code, commit, status, send } = useCommit();
 
-const NAME_NOT_TEXT = "Its name isn't valid text, so git can't be asked about it by name. What is done to all files leaves it out.";
+const NAME_NOT_TEXT = "This file's name isn't valid text, so Git can't act on it by name. Actions on all files skip it.";
 
 const lastSlash = (path: string) => path.replace(/\/$/, '').lastIndexOf('/');
 /** A folder's name keeps the slash git ends it with */
@@ -115,14 +115,14 @@ function toggleFolder(ids: readonly string[]) {
 
 const counts = computed(() => new Map(status.value?.counts?.map((count) => [`${count.staged} ${count.path}`, count])));
 
-/** How a file is in conflict: "here" is the side the checkout was on, as git's "ours" is */
+/** How a file is in conflict: "ours" is the side the checkout was on, as it is to git */
 const CONFLICTS: Record<ConflictKind, string> = {
-  'both-modified': 'Modified on both sides',
-  'both-added': 'Added on both sides',
-  'both-deleted': 'Deleted on both sides',
-  'added-by-us': 'Added here',
-  'added-by-them': 'Added by the incoming side',
-  'deleted-by-us': 'Deleted here, modified by the incoming side',
-  'deleted-by-them': 'Modified here, deleted by the incoming side',
+  'both-modified': 'modified in both',
+  'both-added': 'added in both',
+  'both-deleted': 'deleted in both',
+  'added-by-us': 'added in ours',
+  'added-by-them': 'added in theirs',
+  'deleted-by-us': 'deleted in ours, modified in theirs',
+  'deleted-by-them': 'modified in ours, deleted in theirs',
 };
 </script>

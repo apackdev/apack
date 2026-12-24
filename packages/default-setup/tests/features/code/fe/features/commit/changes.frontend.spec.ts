@@ -31,7 +31,7 @@ it('lists each file where its changes are, with what kind they are and how many 
   });
   expect(saidOf('Staged changes', 'old.ts → a.ts')).toEqual({ kind: 'Renamed', lines: '+3−1' });
   expect(saidOf('Changes', 'a.ts')).toEqual({ kind: 'Modified', lines: '+1' });
-  expect(saidOf('Merge changes', 'b.ts').kind).toBe('In conflict: Modified here, deleted by the incoming side');
+  expect(saidOf('Merge changes', 'b.ts').kind).toBe('Conflict: modified in ours, deleted in theirs');
 });
 
 it('opens the change of a file that is pressed in a tab, and shows which is in front', async () => {
@@ -81,13 +81,13 @@ it('offers in the menu of a row all that can be done with its file, which the ke
 it('discards every change git can be asked about by name, once the person knows what cannot be brought back', async () => {
   const unnamed = file('b\\377d', { status: 'untracked', nameNotText: true });
   const h = await openPanel({ status: { files: [file('b.ts'), file('c.ts'), unnamed] }, confirm: true });
-  expect(row('Changes', 'b\\377d').textContent).toContain('name not text');
+  expect(row('Changes', 'b\\377d').textContent).toContain('invalid name');
 
   await pressButton('Discard all changes');
   expect(h.latestAsk('previewDiscard').event.paths).toEqual(['b.ts', 'c.ts']);
   await h.answer('previewDiscard', ['b.ts']);
 
-  expect(h.prompts.confirmations).toMatchObject([{ title: 'Discard changes', danger: true }]);
+  expect(h.prompts.confirmations).toMatchObject([{ title: 'Discard changes?', danger: true }]);
   expect(h.prompts.confirmations[0]!.text).toContain('• b.ts');
   expect(h.latestAsk('discard').event.paths).toEqual(['b.ts', 'c.ts']);
 });
@@ -97,10 +97,10 @@ it('settles a conflict with one side or as it stands, and with our side everywhe
   const h = await openPanel({ status: { files } });
   buttonOf('Merge changes', 'a.ts', 'Accept theirs').click();
   expect(h.latestAsk('resolveConflict').event).toMatchObject({ path: 'a.ts', strategy: 'theirs' });
-  buttonOf('Merge changes', 'b.ts', 'Mark as resolved (stage as is)').click();
+  buttonOf('Merge changes', 'b.ts', 'Mark as resolved').click();
   expect(h.latestAsk('stage').event.paths).toEqual(['b.ts']);
 
-  await pressButton('Accept all ours (HEAD)');
+  await pressButton('Accept all ours');
   expect(h.prompts.confirmations).toMatchObject([{ danger: true }]);
   expect(h.asked(), 'the person said no').not.toContain('resolveAllConflicts');
 });
@@ -113,7 +113,7 @@ it('opens an untracked folder to the files in it, and says when those are not al
   await h.answer('readUntracked', { files: ['third-party/a.js', 'third-party/lib/b.js'], truncated: true });
 
   expect(rows('Changes')).toEqual(['third-party/', 'a.js', 'b.js']);
-  expect(said()).toContain('third-party/ holds more files than are listed here');
+  expect(said()).toContain('third-party/ has more files than are listed here');
   buttonOf('Changes', 'b.js', 'Stage').click();
   expect(h.latestAsk('stage').event.paths).toEqual(['third-party/lib/b.js']);
 
@@ -125,13 +125,13 @@ it('opens an untracked folder to the files in it, and says when those are not al
 it('offers to update a submodule on another commit, one at a time, saying how far along it is, until it is answered', async () => {
   const submodule = (commit: boolean) => ({ submodule: { commit, modified: !commit, untracked: false } });
   const h = await openPanel({ status: { files: [file('lib', submodule(true)), file('vendor', submodule(false)), file('b.ts')] } });
-  const update = 'Update submodule to the commit this repository records';
+  const update = 'Update submodule to the recorded commit';
   expect([...document.querySelectorAll(`[aria-label="${update}"]`)], 'only the one that is on another commit').toHaveLength(1);
 
   buttonOf('Changes', 'lib', update).click();
   await settle();
   h.latestAsk('updateSubmodule').tell({ during: 'submodule', stage: 'Receiving objects', percent: 40 });
-  const busy = await vi.waitFor(() => buttonOf('Changes', 'lib', 'Updating submodule Receiving objects 40%'));
+  const busy = await vi.waitFor(() => buttonOf('Changes', 'lib', 'Updating submodule: Receiving objects 40%'));
   expect(busy.getAttribute('aria-busy')).toBe('true');
   busy.click();
   expect(h.asksOf('updateSubmodule').map(({ event }) => event.path)).toEqual(['lib']);

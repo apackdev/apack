@@ -62,7 +62,7 @@ it('says why no git can be used, and how to get one', async () => {
   expect(byRole('alert', 'There is no git at /no/git.')).toBeTruthy();
   expect(byRole('button', 'git-scm.com')).toBeTruthy();
   expect(document.body.textContent).toContain('brew install git');
-  expect(byRole('button', 'Copy what installs Git')).toBeTruthy();
+  expect(byRole('button', 'Copy command')).toBeTruthy();
 });
 
 it('says that it could not look', async () => {

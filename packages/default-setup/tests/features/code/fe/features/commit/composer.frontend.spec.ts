@@ -75,7 +75,7 @@ it('keeps Commit off while something is in conflict, and says that is why', asyn
   await openPanel({ status: { files: [staged, { path: 'c.ts', status: 'unmerged', staged: false }] } });
   await write('Merge');
 
-  expect(button('Commit').title).toBe('Settle the conflicts first.');
+  expect(button('Commit').title).toBe('Resolve the conflicts first.');
   expect(button('Commit').disabled).toBe(true);
 });
 
@@ -125,7 +125,7 @@ it('has a push stopped that waits on the network, which it says of it, and not t
   expect(isThere('Stop pushing')).toBe(false);
   await pressWide('Push (2 commits)');
   h.latestAsk('push').tell({ during: 'push', stage: 'Writing objects', percent: 42 });
-  await vi.waitFor(() => expect(isThere('Pushing Writing objects 42%')).toBe(true));
+  await vi.waitFor(() => expect(isThere('Pushing: Writing objects 42%')).toBe(true));
 
   await pressButton('Stop pushing');
   expect(h.latestAsk('push').stopped).toBe(true);
@@ -137,7 +137,7 @@ it('stashes all of it, or what is staged alone, under the message, which the sta
   const h = await openPanel({ status: { files: [staged, unstaged] } });
   await write('Half done');
   await pressButton('More actions');
-  await choose('Stash staged only');
+  await choose('Stash staged changes');
   expect(h.latestAsk('stash').event).toMatchObject({ message: 'Half done', stagedOnly: true });
   await h.answer('stash');
   expect(box().value).toBe('');

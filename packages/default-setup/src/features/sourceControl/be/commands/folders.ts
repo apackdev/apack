@@ -28,7 +28,7 @@ export async function removeWorktree(
 export async function switchWorktree({ directory, path }: { directory: string; path: string }, { refuse }: GitScope): Promise<void> {
   await reading(directory, refuse, async (repository) => {
     const worktrees = await repository.worktreeList();
-    if (!worktrees.some((worktree) => worktree.path === path)) throw new Error(`Not a worktree of this repository: ${path}`);
+    if (!worktrees.some((worktree) => worktree.path === path)) throw new Error(`${path} isn't a worktree of this repository`);
   });
   tell('code', { type: 'SELECT_REPOSITORY', path });
 }

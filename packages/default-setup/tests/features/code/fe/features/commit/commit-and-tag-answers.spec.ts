@@ -82,7 +82,7 @@ it('asks before it amends a commit that is already pushed, and amends it where t
 
   await h.latestAsk('amend').refuse(PUSHED, { kind: 'published' });
   expect(isCommitting(h), 'the person is asked').toBe(false);
-  expect(h.prompts.confirmations).toMatchObject([{ text: PUSHED, action: 'Amend here anyway', danger: true }]);
+  expect(h.prompts.confirmations).toMatchObject([{ text: PUSHED, action: 'Amend anyway', danger: true }]);
   expect(h.open().data.failure, 'a question is no failure').toBeNull();
 
   await settle();
@@ -211,7 +211,7 @@ it('holds a tag pushed or deleted busy until its own answer, and says once it is
 
   await h.latestAsk('pushTag').answer(undefined);
   expect(h.part('remotes').data.tagBusy).toBeNull();
-  expect(h.prompts.notices).toMatchObject([{ kind: 'success', title: 'Tag pushed', text: 'v1 is on the remote' }]);
+  expect(h.prompts.notices).toMatchObject([{ kind: 'success', title: 'Pushed tag v1' }]);
 
   h.tell('remotes', { type: 'DELETE_TAG', name: 'v1' });
   await h.latestAsk('deleteTag').refuse('no such tag', { kind: 'git' });
