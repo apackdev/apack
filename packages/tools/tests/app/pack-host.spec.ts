@@ -87,7 +87,7 @@ describe('the app a pack runs in', () => {
   // Another app would be one the pack isn't compiled against, so none is taken in its place
   it('is refused when it cannot be started, saying what is missing', () => {
     const unbuilt = checkout('unbuilt', { built: false });
-    const missing = /packages\/main\/dist is missing \(run npm run build:default-setup && npm run build:runtime\)/;
+    const missing = /packages\/main\/dist is missing \(run npm run build:app\)/;
     expect(() => deriveHost(options({ checkout: () => unbuilt }))).toThrow(missing);
     expect(() => deriveHost(options({ flags: { host: unbuilt, args: [] } }))).toThrow(missing);
     expect(() => deriveHost(options({ flags: { host: path.join(parent, 'nothing'), args: [] } }))).toThrow('not an apack checkout');
