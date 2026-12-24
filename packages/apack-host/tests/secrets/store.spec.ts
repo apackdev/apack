@@ -150,7 +150,7 @@ describe('secrets store', () => {
     fs.writeFileSync(filePath, JSON.stringify(file));
 
     expect(() => store.keyFor('openai')).toThrow(
-      'The OpenAI key "Work" can\'t be read on this machine: enter it again in Settings → Providers',
+      'The OpenAI key "Work" can\'t be read on this computer: enter it again in Settings → Providers',
     );
     expect(store.keyFor('anthropic')).toBe('sk-ant-work-1234567890');
 
@@ -158,7 +158,7 @@ describe('secrets store', () => {
     const swapped = JSON.parse(fs.readFileSync(filePath, 'utf-8'));
     swapped.secrets[0].value = swapped.secrets[1].value;
     fs.writeFileSync(filePath, JSON.stringify(swapped));
-    expect(() => store.keyFor('openai')).toThrow("can't be read on this machine");
+    expect(() => store.keyFor('openai')).toThrow("can't be read on this computer");
   });
 
   it("says keys can't be read when the vault lost the data key, and stores new ones under a new key", () => {
@@ -168,7 +168,7 @@ describe('secrets store', () => {
     vault.keys.clear();
     const fresh = setup({ osVault: vault, dir }).store;
 
-    expect(() => fresh.keyFor('openai')).toThrow('The OpenAI key "Work" can\'t be read on this machine');
+    expect(() => fresh.keyFor('openai')).toThrow('The OpenAI key "Work" can\'t be read on this computer');
     fresh.add('anthropic', 'Work', 'sk-ant-work-1234567890');
     expect(fresh.keyFor('anthropic')).toBe('sk-ant-work-1234567890');
     const [work] = fresh.list();
@@ -202,14 +202,14 @@ describe('secrets store', () => {
     expect(store.status()).toEqual({ protection: 'unavailable', backend: 'Secret Service' });
     expect(heard).toEqual(['unavailable']);
 
-    expect(() => store.add('openai', 'Work', 'sk-work-1234567890')).toThrow("Secret Service isn't available on this system");
+    expect(() => store.add('openai', 'Work', 'sk-work-1234567890')).toThrow("Secret Service isn't available on this computer");
     expect(heard).toEqual(['unavailable']);
     expect(store.list()).toEqual([]);
 
     store.allowUnprotected();
     store.add('openai', 'Work', 'sk-work-1234567890');
     expect(heard).toEqual(['unavailable', 'unprotected', 'unprotected']);
-    expect(store.status()).toEqual({ protection: 'unprotected', backend: 'a file on this system' });
+    expect(store.status()).toEqual({ protection: 'unprotected', backend: 'a file on this computer' });
     expect(store.keyFor('openai')).toBe('sk-work-1234567890');
     expect(fs.readFileSync(filePath, 'utf-8')).not.toContain('sk-work');
     expect(fs.statSync(path.join(dir, 'secrets.key')).mode & 0o777).toBe(0o600);
@@ -371,7 +371,7 @@ describe('secrets store', () => {
     const file = JSON.parse(fs.readFileSync(filePath, 'utf-8'));
     file.secrets[0].value.tag = Buffer.from(file.secrets[0].value.tag, 'base64').subarray(0, 12).toString('base64');
     fs.writeFileSync(filePath, JSON.stringify(file));
-    expect(() => store.keyFor('openai')).toThrow("can't be read on this machine");
+    expect(() => store.keyFor('openai')).toThrow("can't be read on this computer");
   });
 
   it('hands redaction every value it encrypts or decrypts, so logs can mask it', () => {
@@ -423,7 +423,7 @@ describe("a pack's own secrets", () => {
     file.owned[1].value = file.owned[0].value;
     fs.writeFileSync(filePath, JSON.stringify(file));
 
-    expect(() => store.getOwned('two', 'token')).toThrow(`The secret "token" of pack "two" can't be read on this machine`);
+    expect(() => store.getOwned('two', 'token')).toThrow(`The secret "token" of pack "two" can't be read on this computer`);
     expect(store.getOwned('one', 'token')).toBe('gho_first');
   });
 

@@ -60,7 +60,7 @@ it('adds, selects, renames and deletes keys, showing each change to whoever foll
     ['Old work', false],
     ['Personal', true],
   ]);
-  expect(stored().status).toEqual({ protection: 'unprotected', backend: 'a file on this system' });
+  expect(stored().status).toEqual({ protection: 'unprotected', backend: 'a file on this computer' });
   expect(secretsStore.keyFor('openai')).toBe('sk-personal-1234567890abcdef');
 
   expect(await host.ask('secrets', 'replaceValue', { id: work.id, value: `${KEY}-new` })).toMatchObject({ ok: true });

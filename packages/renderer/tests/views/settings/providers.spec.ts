@@ -74,10 +74,10 @@ describe('API keys', () => {
     const add = () => byRole('button', 'Add') as HTMLButtonElement;
     expect(add().disabled).toBe(true);
     await type('Name', 'openai');
-    changeSecrets.mockRejectedValueOnce(new Error('OpenAI already has a key labelled "openai"'));
+    changeSecrets.mockRejectedValueOnce(new Error('There’s already a key named "openai" for OpenAI'));
     add().click();
     await settle();
-    expect(byRole('dialog', 'Add a key for OpenAI').textContent).toContain('OpenAI already has a key labelled');
+    expect(byRole('dialog', 'Add a key for OpenAI').textContent).toContain('already a key named "openai"');
     await type('Name', 'Work');
     add().click();
     await settle();
@@ -88,13 +88,13 @@ describe('API keys', () => {
     await show([key('Work', { selected: true }), key('Home')]);
     const rowOf = (name: string) => document.querySelector(`[data-testid="secret-${name}"]`)!.textContent;
     expect([rowOf('Work'), rowOf('Home')]).toEqual([expect.stringContaining('In use'), expect.not.stringContaining('In use')]);
-    expect(provider('openai').textContent).not.toContain('No key is chosen');
+    expect(provider('openai').textContent).not.toContain('No key in use');
     await click('button', 'Use Home');
     expect(changeSecrets.mock.calls).toEqual([['select', { id: 'id-Home' }]]);
     state.value = { data: { ...state.value.data, secrets: [key('Home')] } };
     await nextTick();
-    expect(provider('openai').textContent).toContain('No key is chosen');
-    expect(provider('anthropic').textContent).not.toContain('No key is chosen');
+    expect(provider('openai').textContent).toContain('No key in use');
+    expect(provider('anthropic').textContent).not.toContain('No key in use');
   });
 
   it.each<[string, typeof answers, unknown[]]>([
@@ -106,15 +106,15 @@ describe('API keys', () => {
   ])('%s with the answer %j', async (item, given, asked) => {
     answers = given;
     await show([key('Work', { selected: true })]);
-    await click('button', 'What to do with Work');
+    await click('button', 'Actions for Work');
     await click('menuitem', item);
     expect(changeSecrets.mock.calls).toEqual(asked);
   });
 
   it('replaces what a key holds, under its name', async () => {
     await show([key('Work', { selected: true })]);
-    await click('button', 'What to do with Work');
-    await click('menuitem', 'Replace the key…');
+    await click('button', 'Actions for Work');
+    await click('menuitem', 'Replace key…');
     await type('Key', 'sk-new');
     await click('button', 'Replace');
     expect(changeSecrets.mock.calls).toEqual([['replaceValue', { id: 'id-Work', value: 'sk-new' }]]);
