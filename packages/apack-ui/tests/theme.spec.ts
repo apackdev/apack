@@ -113,6 +113,11 @@ describe("Monaco's theme", () => {
       written.filter(([, color]) => contrast(color, ground) < AA).map(([name]) => `${name} on ${mark}`),
     );
     expect(faint).toEqual([]);
+
+    // Code that nothing uses is drawn paler
+    const opacity = parseInt(colors['editorUnnecessaryCode.opacity'].slice(7), 16) / 255;
+    expect(opacity).toBeLessThan(0.9);
+    expect(rules.filter(({ foreground }) => contrast(over(channels(foreground!), opacity, surface), surface) < AA)).toEqual([]);
   });
 
   // Monaco throws for a rule that isn't six digits, and paints a colour it can't read in red
