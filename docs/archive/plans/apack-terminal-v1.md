@@ -1,7 +1,8 @@
 # apack-terminal v1: the plan
 
-Status: decided 2026-11-12, not started. Written so an agent with none of the earlier conversation can carry it
-out. Read it end to end before starting any task.
+Status: **done on 2026-11-15** (`b30162c364`, but for what the owner waived), and kept as it was then. Since 2026-12-24
+the app runs a rewrite, version 2 of [the broker](../../references/broker.md). Decided 2026-11-12, and written so an
+agent with none of the earlier conversation could carry it out.
 
 ## What "v1" means here
 
