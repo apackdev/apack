@@ -102,7 +102,9 @@ and written anew, written over. The window was told of all ten but the last. On 
 - **A file that is gone:** chokidar doesn't tell of a deletion either once it has lost the file (seen the same day at
   `73625e1d9b`), so the plugin tells the window at once, on both systems. A save that deletes a file and writes it anew is
   told as two if the plugin looks in between. On macOS nothing reports the new file then while file events stall: the window,
-  told that the old one is gone, asks for it again, and that has it looked at.
+  told that the old one is gone, asks for it again, and that has it looked at. If the file isn't back by then, neither it nor
+  a later save of it is noticed until the window asks once more, as it does when the page is loaded again. Seen with a file
+  that was away for 200 ms, in all of six tries, and in none of six while folder events arrived.
 
 **The pack's watcher lost a file that a save replaced, with a Node before 24.22.** Linux has no watch over a tree, so Node makes
 one: until 24.22 out of a watch on every file and folder. It opens none on the file that replaces another, and says nothing
