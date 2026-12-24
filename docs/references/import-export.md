@@ -58,15 +58,14 @@ keeps a hash of what it wrote last. A page that still has it is updated, and goe
 other is the person's. One they deleted stays deleted, and can be asked back.
 
 **Rows of a pack's own kinds** (`content` in `pack.ts`) are compiled into the pack and applied as it starts
-(`applyPacks`, `packages/apack-host/src/packs/runtime/apply.ts`), the packs it depends on first. The shipped pack has
-none.
+(`applyPacks`, `packages/apack-host/src/packs/runtime/apply.ts`). The shipped pack has none.
 
 - One hash over the files' names and bytes says whether anything changed; if nothing did, nothing is written. File times
   are not in it, since an install replaces every file.
 - What was written is recorded for each row, a hash for each part (`appliedContent`,
   `packages/apack-host/src/app-state/applied-content.ts`). That record tells a row the person deleted from one that never
   was, and a part they changed from one the pack did: theirs stays, and the pack's newer version of it is offered.
-- An apply that failed is run again once a pack it depends on has written something since.
+- One that failed would fail again with the same files, so it is applied again once the pack ships others.
 - **Putting them back on purpose** is "Import pack content", on the page Application of Settings. It reads the folder a
   pack's content was built into (`runtime/content/` of an installed pack, `dist/runtime/content/` of one built from
   source), shows what is in it, and imports what is chosen: in place of what is there already, only what is missing, or

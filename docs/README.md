@@ -58,6 +58,7 @@ the code, an open plan or a document of elmdb's points to are here. The rest is 
   [package boundaries](archive/goals/goal-package-boundaries.md),
   [the manifest redesign](archive/goals/goal-manifest-redesign.md),
   [dependable manifests](archive/plans/manifest-maturity.md),
+  [what a manifest declared, and what the app read of it](archive/references/declarative-contributions.md),
   [discovery without activation](archive/plans/discovery-without-activation.md),
   [declared capabilities](archive/plans/declared-capabilities.md),
   [the settings extraction](archive/plans/settings-architecture.md),
@@ -70,6 +71,7 @@ the code, an open plan or a document of elmdb's points to are here. The rest is 
   [sender-enforced audiences](archive/goals/goal-sender-enforced-audiences.md),
   [decisions not to act](archive/plans/decisions.md),
   [moving the calendar into a pack of its own](archive/issues/postmortem-external-pack-calendar-extraction.md),
+  [what the app said of a pack that others needed](archive/references/evidence/starter-dependency-diagnostics.md),
   [what a pack's release needs](archive/plans/external-pack-release-readiness.md),
   [the compiler's input snapshot](archive/references/evidence/build-input-snapshot-proof.md).
 - **Flows and the chat's agents:** [how the flow canvas placed its nodes](archive/references/track-layout.md),
@@ -87,6 +89,7 @@ the code, an open plan or a document of elmdb's points to are here. The rest is 
   [live queries](archive/plans/live-queries.md), [the run history's own store](archive/plans/run-history-store.md),
   [storage format 1](archive/plans/storage-format-one.md),
   [field types from shapes](archive/plans/field-types-from-shapes.md),
+  [required fields where a tool writes](archive/plans/offline-required-fields.md),
   [EARS on elmdb](archive/plans/ears-on-elmdb.md), [reading from disk](archive/goals/goal-lmdb-only.md),
   [the storage layout](archive/plans/ears-storage-layout.md), [EARS's public API](archive/plans/ears-public-api.md),
   [query efficiency](archive/plans/ears-query-efficiency.md),
