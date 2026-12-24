@@ -117,6 +117,18 @@ describe('a page', () => {
     expect(focused()).toBe('Search pages');
   });
 
+  it('is made in another by the button on its row, which is no part of what the row is called', async () => {
+    const { run } = await openWindow();
+    await answerOf(run.add({ page: { title: 'Plans' } }));
+    await expect.poll(() => names()).toEqual(['Plans']);
+    const button = byRole('button', 'New page in Plans');
+    expect(button.getAttribute('aria-hidden')).toBe('true');
+    click(button);
+    await expect.poll(focused).toBe('Title');
+    type(titleField(), 'Now');
+    await expect.poll(() => names()).toEqual(['Plans', '  Now']);
+  });
+
   it('has a title of one line, whatever is pasted into it', async () => {
     const { run, send } = await openWindow();
     const plans = await answerOf(run.add({ page: { title: 'Plans' } }));
