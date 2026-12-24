@@ -17,9 +17,8 @@ import { readAppPackSources } from '../../../../src/packs/app-sources.ts';
 import {
   forgetPacksExcept,
   readInstalledPacks,
-  recordInstalled,
-  recordUserInstall,
-  setPackEnabled,
+  savePackEnabled,
+  userInstallRow,
   writeInstalledPacks,
 } from '../../../../src/packs/installed.ts';
 import { installPackFromLocal, restoreShippedPack } from '../../../../src/packs/installer.ts';
@@ -34,6 +33,12 @@ const dataDir = useDataDir();
 const installedDir = (id = PACK_ID) => path.join(resolveAppEnvironment().packsDir, id);
 const installedVersion = () => readPackBuild(installedDir()).manifest.version;
 const record = (id = PACK_ID) => readInstalledPacks().find((row) => row.id === id);
+/** The pack at 1.0.0, installed from the releases of a repository, which its updates come from too */
+const installFrom = (repository: string) =>
+  installPackFromLocal(packSource('1.0.0'), undefined, {
+    installedPacksFile: resolveAppEnvironment().installedPacksFile,
+    recordRow: userInstallRow(repository, 'enable'),
+  });
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -284,7 +289,7 @@ describe('a pack the app ships', () => {
       installedPacksFile: resolveAppEnvironment().installedPacksFile,
     });
     if (enabled) start();
-    else setPackEnabled(PACK_ID, false);
+    else savePackEnabled(PACK_ID, false);
   };
 
   it.each(['absent', 'disabled', 'activation-failed', 'invalid-source'])(
@@ -293,7 +298,7 @@ describe('a pack the app ships', () => {
       const dir = packSource('1.0.0');
       const absent = kind === 'absent' || kind === 'invalid-source';
       if (!absent) await installPackFromLocal(dir);
-      if (kind === 'disabled') setPackEnabled(PACK_ID, false);
+      if (kind === 'disabled') savePackEnabled(PACK_ID, false);
       if (kind === 'activation-failed') registry.recordLoadProblem(PACK_ID, 'runtime refused');
       if (kind === 'invalid-source') fs.rmSync(path.join(dir, 'dist', PACK_LAYOUT.runtimeEntry));
       advertise();
@@ -443,8 +448,7 @@ describe('a pack the app ships', () => {
 
 describe('updating a pack from its releases', () => {
   it('leaves the pack running throughout a download that is refused', async () => {
-    await installPackFromLocal(packSource('1.0.0'));
-    recordInstalled(PACK_ID, 'acme/pack');
+    await installFrom('acme/pack');
     start();
     const previous = runningPack();
     const records = readInstalledPacks();
@@ -471,9 +475,8 @@ describe('updating a pack from its releases', () => {
   });
 
   it('puts a new build in place of a disabled one without running it', async () => {
-    await installPackFromLocal(packSource('1.0.0'));
-    recordInstalled(PACK_ID, 'acme/pack');
-    setPackEnabled(PACK_ID, false);
+    await installFrom('acme/pack');
+    savePackEnabled(PACK_ID, false);
     registry.refreshCatalog();
     await stubRelease(packSource('2.0.0'));
     using packs = await runPacks();
@@ -492,8 +495,7 @@ describe('updating a pack from its releases', () => {
       registry.registerPack(testPack({ id: releaseId }));
       shipped.defer(() => registry.unregisterPack(releaseId));
     }
-    await installPackFromLocal(packSource('1.0.0'));
-    recordInstalled(PACK_ID, 'acme/reinstall-pack');
+    await installFrom('acme/reinstall-pack');
     start();
     await stubRelease(packSource('2.0.0', { id: releaseId }));
     const previous = runningPack();
@@ -508,8 +510,7 @@ describe('updating a pack from its releases', () => {
   });
 
   it('is offered once a check finds a newer release, and two windows that ask at once cause one check', async () => {
-    await installPackFromLocal(packSource('1.0.0'));
-    recordInstalled(PACK_ID, 'acme/pack');
+    await installFrom('acme/pack');
     const fetch = vi.fn(async () => new Response(JSON.stringify([{ tag_name: 'v1.1.0' }]), { status: 200 }));
     vi.stubGlobal('fetch', fetch);
     using packs = await runPacks();
@@ -631,7 +632,7 @@ describe('a pack that opens what another opens', () => {
   it('is not enabled: nothing is saved, and none of its code runs', async () => {
     await installPackFromLocal(opening('Document', '1.0.0', 'incumbent'));
     await installPackFromLocal(opening('Document'));
-    setPackEnabled(PACK_ID, false);
+    savePackEnabled(PACK_ID, false);
     using packs = await runPacks();
     registry.refreshCatalog(resolveAppEnvironment().packsDir);
     const before = registry.catalog.getSnapshot();
@@ -659,8 +660,7 @@ describe('a pack that opens what another opens', () => {
 
 describe('taking a pack off', () => {
   it('records that the user removed it', async () => {
-    await installPackFromLocal(packSource('1.0.0'));
-    recordInstalled(PACK_ID, 'acme/reinstall-pack');
+    await installFrom('acme/reinstall-pack');
     using packs = await runPacks();
     expect(await packs.ask('uninstall', { packId: PACK_ID })).toEqual({ ok: true, value: undefined });
     expect(readInstalledPacks()).toEqual([{ id: PACK_ID, enabled: true, suppressAppInstall: true }]);
@@ -724,8 +724,7 @@ describe('taking a pack off', () => {
   });
 
   it("drops what was recorded about packs boot doesn't find, so rows don't pile up", () => {
-    recordInstalled('gone-pack', 'acme/gone');
-    recordInstalled('here-pack', 'acme/here');
+    writeInstalledPacks(['gone-pack', 'here-pack'].map((id) => ({ id, enabled: true, installedFrom: `acme/${id}` })));
     forgetPacksExcept(new Set(['here-pack']));
     expect(readInstalledPacks()).toMatchObject([{ id: 'here-pack' }]);
   });
@@ -864,9 +863,8 @@ describe('the claim on a pack', () => {
   });
 
   it.each(['toggleEnabled', 'uninstall', 'update'] as const)('held by something else refuses %s as busy', async (name) => {
-    await installPackFromLocal(packSource('1.0.0'));
     // An update needs a source to update from before it asks for the claim
-    recordUserInstall(resolveAppEnvironment().installedPacksFile, PACK_ID, 'owner/repo');
+    await installFrom('owner/repo');
     using packs = await runPacks();
     using claim = registry.claimPackOperation(PACK_ID);
     expect(claim).not.toBeNull();

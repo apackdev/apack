@@ -29,7 +29,7 @@ export const RUNS_USAGE = [
 ].join('\n');
 
 /** One line per run: its id, status, when it started, its label and the flow it ran */
-export function runLine(run: FlowRunNode): string {
+function runLine(run: FlowRunNode): string {
   const flow = run.flowId ? `  (${run.flowId})` : '';
   return `${run.id}  ${run.status.padEnd(9)}  ${new Date(run.startedAt).toISOString()}  ${run.label}${flow}`;
 }

@@ -176,7 +176,7 @@ await import('./runtime/test-host.ts');
 const { testPack } = await import('@apackdev/host/testing');
 const { writeBuild } = await import('../../src/testing/builds.ts');
 const { installPackFromLocal, uninstallPack } = await import('../../src/packs/installer.ts');
-const { readInstalledPacks, setPackEnabled, recordInstalled } = await import('../../src/packs/installed.ts');
+const { readInstalledPacks, savePackEnabled } = await import('../../src/packs/installed.ts');
 const { _appDirOf, resolveAppEnvironment } = await import('@apackdev/sdk/env');
 
 let root: string;
@@ -266,9 +266,8 @@ describe('what the packs system answers for is on disk first', () => {
     expect(readInstalledPacks(installedPacksFile())).toMatchObject([{ id: 'durable-pack', suppressAppInstall: true }]);
   });
 
-  it('an enable choice, and the install source recorded after an install', async () => {
+  it('an enable choice', async () => {
     await installPackFromLocal(source('1.0.0'), packsDir(), { installedPacksFile: installedPacksFile() });
-    expect(await unsyncedAfter(() => expect(setPackEnabled('durable-pack', false)).toBe(true))).toEqual([]);
-    expect(await unsyncedAfter(() => expect(recordInstalled('durable-pack', 'owner/repo')).toBe(true))).toEqual([]);
+    expect(await unsyncedAfter(() => expect(savePackEnabled('durable-pack', false)).toBe('saved'))).toEqual([]);
   });
 });

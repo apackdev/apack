@@ -123,7 +123,7 @@ const GITIGNORE = `*
 !playwright.config.ts
 `;
 
-export const ASK_NAMES = ['eval', 'query', 'state'] as const;
+const ASK_NAMES = ['eval', 'query', 'state'] as const;
 export type AskName = (typeof ASK_NAMES)[number];
 const ASKS_TAKING_A_VALUE = new Set<AskName>(['eval', 'query']);
 
@@ -302,7 +302,7 @@ export function askTarget(mode: ProfileMode, withSecrets: boolean, dirs: CliDirs
 }
 
 /** A live question prints JSON only on success; a missing app exits 3 without an answer. */
-export const MISS_EXIT_CODE = 3;
+const MISS_EXIT_CODE = 3;
 
 interface OneShotOutput {
   /** The object for stdout, or nothing when the run failed */

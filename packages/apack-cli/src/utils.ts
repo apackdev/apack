@@ -83,7 +83,7 @@ export function findPackRoot(from: string): string {
 const cliRequire = createRequire(import.meta.url);
 
 /** The @apackdev/sdk package this CLI runs against. */
-export function sdkPackageDir(): string {
+function sdkPackageDir(): string {
   return path.dirname(cliRequire.resolve('@apackdev/sdk/package.json'));
 }
 

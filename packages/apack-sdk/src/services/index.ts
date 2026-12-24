@@ -74,14 +74,6 @@ export type { ModelId, ProviderName } from './models.ts';
 export { embedPending, embedSearchText, type EmbedPendingResult } from './embeddings.ts';
 
 /**
- * The entity type a short code belongs to, from the prefixes the bound app's registered packs declare:
- * `THR-41` → `Thread`, undefined for a code that isn't `<prefix>-<n>` or whose prefix no registered type numbers
- * with. For a code whose type isn't known — one a user typed, or one found in text — the entity is then the typed
- * query: `untypedQuery(type).where('shortCode', code).first()`.
- */
-export const entityTypeOfShortCode = (code: string): string | undefined => boundHost().packs.entityTypeOfShortCode(code);
-
-/**
  * How a pack finds the bundles of its workers, which its build puts beside the backend's. `#generated/workers.ts` is
  * this, with the names `pack.ts` gives them.
  */

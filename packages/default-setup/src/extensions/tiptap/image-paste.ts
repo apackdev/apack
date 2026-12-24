@@ -1,7 +1,7 @@
 import { Plugin } from '@tiptap/pm/state';
 
 /** Extract image URLs from clipboard — tries HTML `<img>` tags, then markdown `![](url)`. */
-export function extractImageSrcsFromClipboard(clipboardData: DataTransfer): string[] {
+function extractImageSrcsFromClipboard(clipboardData: DataTransfer): string[] {
   const html = clipboardData.getData('text/html');
   if (html) {
     try {

@@ -12,7 +12,7 @@ import { pipeline } from 'node:stream/promises';
 import { Octokit } from '@octokit/rest';
 
 /** Desktop app releases, published by .github/workflows/build-mac.yml. */
-export const APP_RELEASES_REPO = { owner: 'spankyed', repo: 'apack' };
+const APP_RELEASES_REPO = { owner: 'spankyed', repo: 'apack' };
 
 export interface ReleaseAsset {
   name: string;
@@ -32,7 +32,7 @@ export async function listAppReleases(): Promise<Release[]> {
   return octokit.paginate(octokit.rest.repos.listReleases, { ...APP_RELEASES_REPO, per_page: 100 }) as Promise<Release[]>;
 }
 
-export async function httpDownload(url: string): Promise<Readable> {
+async function httpDownload(url: string): Promise<Readable> {
   const response = await fetch(url, { headers: { 'User-Agent': 'apack-cli' } });
   if (!response.ok || !response.body) throw new Error(`Download failed (${response.status}): ${url}`);
   return Readable.fromWeb(response.body as import('node:stream/web').ReadableStream);

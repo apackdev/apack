@@ -37,7 +37,7 @@ export async function compileFormat(
 }
 
 /** The items of a folder or file in one of the formats that need no code of the pack */
-export function compileBuiltinFormat(key: string, format: MarkdownFormat | JsonFormat, from: string): ContentItem[] {
+function compileBuiltinFormat(key: string, format: MarkdownFormat | JsonFormat, from: string): ContentItem[] {
   if (format.format === 'json') return withContentHashes(jsonRecords(key, format, from));
   const { tree, media } = format;
   const items = compileMarkdownTree(from, { branch: tree?.branch, recursive: tree !== undefined, media });
@@ -93,7 +93,7 @@ function fieldValue(item: MarkdownItem, { from, default: fallback, type }: Conte
 const contentHash = (data: object): string => crypto.createHash('sha256').update(JSON.stringify(data)).digest('hex').slice(0, 16);
 
 /** Gives each item without a `contentHash` one over its fields and, for a folder, over what is in it */
-export function withContentHashes(records: readonly ContentItem[]): ContentItem[] {
+function withContentHashes(records: readonly ContentItem[]): ContentItem[] {
   return records.map((record) => {
     const whole = record.children ? { ...record, children: withContentHashes(record.children) } : record;
     if (whole.contentHash) return whole;
@@ -104,11 +104,11 @@ export function withContentHashes(records: readonly ContentItem[]): ContentItem[
 }
 
 /** How many items there are, with those in others */
-export const countRecords = (records: readonly ContentItem[]): number =>
+const countRecords = (records: readonly ContentItem[]): number =>
   records.reduce((sum, { children = [] }) => sum + 1 + countRecords(children), 0);
 
 /** An item as the import dialog lists it */
-export const previewOf = (record: ContentItem, identity: readonly string[]) => ({
+const previewOf = (record: ContentItem, identity: readonly string[]) => ({
   key: itemLabel(record, identity),
   ...(typeof record.description === 'string' && { description: record.description }),
   ...(record.children && { childCount: record.children.length }),

@@ -48,7 +48,7 @@ import { errorMessage } from '@apackdev/sdk/utils/pure';
 
 export { PACK_LAYOUT, PACK_LAYOUT_VERSION, type PackIntegrity } from '@apackdev/pack-format';
 export type { LoadedPackEntry } from './layout-types.ts';
-export { readPackIntegrity, packBuildRevision, readPackAsset, verifyPack, sha256File, packFileHashes } from './assets.ts';
+export { readPackIntegrity, packBuildRevision, verifyPack, sha256File, packFileHashes } from './assets.ts';
 
 /** What a build says of its pack, read with the check of every file of it */
 export interface PackBuild {

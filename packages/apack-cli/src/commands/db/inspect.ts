@@ -51,7 +51,7 @@ function relatedByKind(ears: Ears, entityId: EARS.EntityId, direction: Direction
  * The lines showing an entity and its relations in `options.directions`, followed `options.depth` levels (a
  * related entity at the last level is listed by id, and one already shown isn't shown again)
  */
-export function graphLines(
+function graphLines(
   ears: Ears,
   entityId: string,
   options: InspectOptions,
@@ -95,7 +95,7 @@ export function graphLines(
  * the trash included, so a type the database's own schema doesn't declare yet — a database no app has opened — is
  * counted rather than refused
  */
-export function relationStatsLines(ears: Ears, entityTypes: Iterable<string>, idsOf: (type: string) => EARS.EntityId[]): string[] {
+function relationStatsLines(ears: Ears, entityTypes: Iterable<string>, idsOf: (type: string) => EARS.EntityId[]): string[] {
   const rows = [...entityTypes].sort().flatMap((type) => {
     const ids = idsOf(type);
     if (ids.length === 0) return [];

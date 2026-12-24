@@ -54,7 +54,7 @@ export interface PackRule {
 }
 
 /** Ref-taking sends a pack gets as name-taking ones from `#generated/events`, whichever module exports them */
-const EVENT_SENDS = ['untypedBroadcast', 'untypedTell', '_sendToLocalSurface'];
+const EVENT_SENDS = ['untypedBroadcast', 'untypedTell'];
 
 /** A pack's backend: where `createLogger` replaces `console`, by the layout every pack has */
 const BACKEND_PATH = /^(features\/[^/]+\/be\/|features\/hooks\.ts$|migrations\/|extensions\/)/;

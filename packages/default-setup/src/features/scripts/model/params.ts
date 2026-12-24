@@ -95,7 +95,7 @@ export interface Param {
   schema: ParamSchema;
 }
 
-export function kindOf(schema: ParamSchema): ParamKind {
+function kindOf(schema: ParamSchema): ParamKind {
   if (schema.enum) return 'choice';
   const [type] = typesOf(schema).filter((name) => name !== 'null');
   if (type === 'string') return schema['x-control'] === 'textarea' ? 'long' : 'text';

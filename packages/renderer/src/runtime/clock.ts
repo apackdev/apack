@@ -1,32 +1,26 @@
-import { ClockController, type ClockSources } from '@apackdev/clock';
+import { ClockController, type Clock } from '@apackdev/clock';
 
 /**
- * Owns one renderer window's shared `ClockController` and the teardown hooks that must run before it closes.
+ * One renderer window's shared clock, and the teardown hooks that must run before it closes.
  *
  * Views and other window-scoped clock consumers register cleanup via `onDispose`; `dispose()` runs every
- * registered hook in reverse registration order before calling `controller.close()`, so closing the shared
- * clock never trips over armed view timers.
+ * registered hook in reverse registration order while the clock is still open, and closes it after them.
  */
 export interface RendererClockLifecycle {
-  readonly controller: ClockController;
-  readonly disposed: boolean;
-  /** Registers `listener` to run before `controller.close()`. Returns an unregister function. */
+  readonly clock: Clock;
+  /** Registers `listener` to run before the clock closes. Returns an unregister function. */
   onDispose(listener: () => void): () => void;
-  /** Runs every registered cleanup hook, then closes `controller`. Idempotent. */
+  /** Runs every registered cleanup hook, then closes the clock. Idempotent. */
   dispose(): void;
 }
 
-/** Creates an isolated renderer clock lifecycle, optionally backed by custom clock sources for tests. */
-export function createRendererClockLifecycle(sources?: Partial<ClockSources>): RendererClockLifecycle {
-  const controller = new ClockController(sources);
+export function createRendererClockLifecycle(): RendererClockLifecycle {
+  const controller = new ClockController();
   const listeners = new Set<() => void>();
   let disposed = false;
 
   return {
-    controller,
-    get disposed() {
-      return disposed;
-    },
+    clock: controller.clock,
     onDispose(listener: () => void): () => void {
       if (disposed) return () => {};
       listeners.add(listener);

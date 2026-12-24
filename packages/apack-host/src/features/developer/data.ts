@@ -176,7 +176,7 @@ export function cellOf(value: unknown, field: string, isType: (name: string) => 
 const cut = (text: string) => (text.length > CELL_LENGTH ? `${text.slice(0, CELL_LENGTH)}…` : text);
 
 /** Whether `text` is an entity's id, `<Type>-<suffix>` */
-export function isRowId(text: string, isType: (name: string) => boolean): boolean {
+function isRowId(text: string, isType: (name: string) => boolean): boolean {
   const type = text.slice(0, text.indexOf('-'));
   return type !== '' && !/\s/.test(text) && isType(type);
 }

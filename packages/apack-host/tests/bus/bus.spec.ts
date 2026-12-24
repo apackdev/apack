@@ -66,17 +66,20 @@ afterEach(() => {
   takeSystemErrors();
 });
 
-it('reads what a system holds, and says when that changes until it is told to stop', () => {
+it('reads what a system holds, and names each that changed until it is told to stop', () => {
   const running = bus.getSystem(COUNTER)!;
   const seen: unknown[] = [];
-  const unsubscribe = running.subscribe(({ at, data }) => seen.push([at, data.count]));
+  const unsubscribe = bus.subscribe((changed) => {
+    const { at, data } = running.read()!;
+    seen.push([changed, at, data.count]);
+  });
   bus.send(told('OPEN'));
   running.send({ type: 'BUMP' });
   unsubscribe();
   bus.send(told('BUMP'));
   expect(seen).toEqual([
-    ['open', 41],
-    ['open', 42],
+    [[COUNTER], 'open', 41],
+    [[COUNTER], 'open', 42],
   ]);
   expect(running.read()).toMatchObject({ at: 'open', data: { count: 43 } });
 });
