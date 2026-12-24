@@ -64,5 +64,5 @@ const across = (step: FlowStep, at: number) =>
 
 /** When a branch is taken, or that it is what is left */
 const whenOf = ({ branches }: BranchStep, at: number) =>
-  branches[at] ? conditionInWords(branches[at].when) : 'when none of the others is';
+  branches[at] ? conditionInWords(branches[at].when) : 'when no other branch is taken';
 </script>

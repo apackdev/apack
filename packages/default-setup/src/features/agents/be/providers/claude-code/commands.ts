@@ -11,13 +11,13 @@ const printed = (command: string, ...unlessGiven: string[]): AgentCommand['run']
   return async (words, { cwd }) => {
     const args = [command, ...(words.length > 0 ? words : unlessGiven)];
     const text = await runAgent(claude, args, { cwd, env: claudeEnv, timeoutMs: 60_000 });
-    return text ? `\`\`\`text\n${text}\n\`\`\`` : 'It printed nothing.';
+    return text ? `\`\`\`text\n${text}\n\`\`\`` : 'The command printed nothing.';
   };
 };
 
 export const claudeCommands: Readonly<Record<string, AgentCommand>> = {
   memory: {
-    description: 'List the memory files it reads',
+    description: 'List memory files',
     async run(_words, { cwd }) {
       const files = [
         ...inFolder(configFolder(), 'user', ['CLAUDE.md']),
@@ -25,11 +25,11 @@ export const claudeCommands: Readonly<Record<string, AgentCommand>> = {
         ...(cwd ? [...inFolder(cwd, 'project', ['CLAUDE.md']), ...inFolder(cwd, 'local', ['CLAUDE.local.md'])] : []),
         ...(cwd ? inFolder(path.join(cwd, '.claude', 'rules'), 'project') : []),
       ];
-      return files.length > 0 ? files.map(({ file, scope }) => `- \`${file}\` (${scope})`).join('\n') : 'It has no memory files here.';
+      return files.length > 0 ? files.map(({ file, scope }) => `- \`${file}\` (${scope})`).join('\n') : 'No memory files found.';
     },
   },
   skills: {
-    description: 'List the skills and commands it knows',
+    description: 'List skills and custom commands',
     async run(_words, { cwd }) {
       const roots = [{ root: configFolder(), scope: 'user' }, ...(cwd ? [{ root: path.join(cwd, '.claude'), scope: 'project' }] : [])];
       const skills = roots.flatMap(({ root, scope }) => [
@@ -38,12 +38,14 @@ export const claudeCommands: Readonly<Record<string, AgentCommand>> = {
           .map((name) => ({ name, scope })),
         ...inFolder(path.join(root, 'commands'), scope).map(({ file }) => ({ name: path.basename(file, '.md'), scope })),
       ]);
-      return skills.length > 0 ? skills.map(({ name, scope }) => `- \`/${name}\` (${scope})`).join('\n') : 'It has no skills here.';
+      return skills.length > 0
+        ? skills.map(({ name, scope }) => `- \`/${name}\` (${scope})`).join('\n')
+        : 'No skills or custom commands found.';
     },
   },
-  doctor: { description: 'Check its installation', run: printed('doctor') },
-  mcp: { description: 'List or change its MCP servers', usage: '[list | add … | remove …]', run: printed('mcp', 'list') },
-  agents: { description: 'List its agents', run: printed('agents') },
+  doctor: { description: "Check the agent's installation", run: printed('doctor') },
+  mcp: { description: 'List or change MCP servers', usage: '[list | add … | remove …]', run: printed('mcp', 'list') },
+  agents: { description: 'List configured agents', run: printed('agents') },
 };
 
 /** The Markdown files of a folder, or those of `names` it has */

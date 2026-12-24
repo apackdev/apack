@@ -17,19 +17,19 @@ const GITHUB_SLUG = /^[\w-]+\/[\w.-]+(@[^\s@]+)?$/;
  */
 export function readInstallLink(params: Record<string, string>): { request: InstallRequest } | { problem: string } {
   const { pack: packSlug, sourceKind, sha256 } = params;
-  if (!packSlug) return { problem: 'The link doesn’t name a pack.' };
-  if (sha256 !== undefined && !/^[a-f\d]{64}$/i.test(sha256)) return { problem: 'The checksum (sha256) in the link isn’t valid.' };
+  if (!packSlug) return { problem: "The link doesn't name a pack." };
+  if (sha256 !== undefined && !/^[a-f\d]{64}$/i.test(sha256)) return { problem: "The checksum (sha256) in the link isn't valid." };
   if (sourceKind !== undefined && sourceKind !== 'github' && sourceKind !== 'url') {
-    return { problem: `A link can’t install a pack from “${sourceKind}”.` };
+    return { problem: `A link can't install a pack from “${sourceKind}”.` };
   }
   const pin = sha256 === undefined ? {} : { sha256: sha256.toLowerCase() };
 
   if (sourceKind === 'url' || /^https?:/i.test(packSlug)) {
-    if (!URL.canParse(packSlug) || new URL(packSlug).protocol !== 'https:') return { problem: 'The pack’s address must start with https.' };
-    if (!sha256) return { problem: 'The link doesn’t include the pack’s checksum (sha256).' };
+    if (!URL.canParse(packSlug) || new URL(packSlug).protocol !== 'https:') return { problem: "The pack's address must start with https." };
+    if (!sha256) return { problem: "The link doesn't include the pack's checksum (sha256)." };
     return { request: { packSlug: new URL(packSlug).href, sourceKind: 'url', ...pin } };
   }
-  if (!GITHUB_SLUG.test(packSlug)) return { problem: `“${packSlug}” isn’t a GitHub repository (owner/repo).` };
+  if (!GITHUB_SLUG.test(packSlug)) return { problem: `“${packSlug}” isn't a GitHub repository (owner/repo).` };
   return { request: { packSlug, sourceKind: 'github', ...pin } };
 }
 
@@ -56,7 +56,7 @@ export async function installFromLink(params: Record<string, string>): Promise<v
   if (isAsking) return;
   const link = readInstallLink(params);
   if ('problem' in link) {
-    notify({ kind: 'error', title: 'Couldn’t install the pack from the link', text: link.problem });
+    notify({ kind: 'error', title: "Couldn't install the pack from the link", text: link.problem });
     return;
   }
   const { request } = link;
@@ -71,6 +71,6 @@ export async function installFromLink(params: Record<string, string>): Promise<v
     await changePack(request.packSlug, 'Installing', 'install', request);
     notify({ kind: 'success', title: `${name} is installed` });
   } catch (error) {
-    notify({ kind: 'error', title: `Couldn’t install ${name}`, text: errorMessage(error) });
+    notify({ kind: 'error', title: `Couldn't install ${name}`, text: errorMessage(error) });
   }
 }

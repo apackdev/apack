@@ -146,14 +146,14 @@ describe('a page', () => {
 
     broken.set('byId', 'The page is broken');
     field.editor!.commands.insertContent('Low water');
-    await expect.poll(alerts).toEqual([expect.stringContaining('Couldn’t load the page again: The page is broken')]);
+    await expect.poll(alerts).toEqual([expect.stringContaining("Couldn't load the page again: The page is broken")]);
     field.editor!.commands.insertContent(' at six');
     await expect.poll(() => stored(plans)!.content).toBe('Low water at six');
     expect(textField(), 'with its cursor, and all that can be undone').toBe(field);
     expect(focused()).toBe('Page text');
 
     click(rowOf('Shopping'));
-    await expect.poll(shown).toMatch(/Couldn’t load the page ?The page is broken/);
+    await expect.poll(shown).toMatch(/Couldn't load the page ?The page is broken/);
     broken.clear();
     click(buttonOf('Try again'));
     await expect.poll(() => titleField().value).toBe('Shopping');
@@ -773,7 +773,7 @@ describe('the search over the tree', () => {
     send({ type: 'PAGE.RUN', name: 'search-pages' });
     await expect.poll(focused).toBe('Search pages');
     type(document.activeElement as HTMLInputElement, 'plans');
-    await expect.poll(alerts).toContain('Couldn’t search: The index is broken');
+    await expect.poll(alerts).toContain("Couldn't search: The index is broken");
   });
 
   it('is what finds something at the start, as the text that is open is once there is one', async () => {

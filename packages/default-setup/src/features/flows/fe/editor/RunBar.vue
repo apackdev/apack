@@ -6,8 +6,8 @@
       <span class="text-xs text-fg-subtle">{{ [startedOn, formatDateTime(run.startedAt)].filter(Boolean).join(' · ') }}</span>
       <span v-if="run.error" class="text-danger">{{ ' ' }}{{ run.error }}</span>
     </span>
-    <Button size="sm" variant="ghost" @click="emit('open')">Open this run</Button>
-    <IconButton :icon="X" label="Hide this run" size="sm" @click="emit('close')" />
+    <Button size="sm" variant="ghost" @click="emit('open')">Open run</Button>
+    <IconButton :icon="X" label="Hide run" size="sm" @click="emit('close')" />
   </div>
 </template>
 

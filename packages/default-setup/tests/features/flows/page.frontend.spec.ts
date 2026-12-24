@@ -48,7 +48,7 @@ describe('the list of flows', () => {
     expect((await row('Answer the door')).textContent).toContain('Someone rang');
     for (const label of ['Answer the door', 'Broken']) {
       await row(label);
-      byRole('switch', `${label} starts by itself`).click();
+      byRole('switch', label).click();
     }
     await settles(() => expect(all().filter(({ enabled }) => enabled)).toHaveLength(2));
 
@@ -132,7 +132,7 @@ describe('what the flows did', () => {
     await runNow({ id: ANSWER, ...document('Answer the door', code('wait', 'await new Promise(() => {});')) });
     byRole('radio', 'Runs').click();
     const slow = await runRow('Answer the door');
-    expect(slow.textContent).toContain('Run by hand');
+    expect(slow.textContent).toContain('Run manually');
     expect(stateOf(slow)).toBe('Running');
     byRole('button', 'Stop Answer the door').click();
     await settles(() => expect(stateOf(slow)).toBe('Stopped'));
@@ -162,10 +162,10 @@ describe('what the flows did', () => {
     expect(taken[2]!.getAttribute('aria-selected')).toBe('true');
     taken[1]!.click();
     await settle();
-    expect(page()).toMatch(/It answered.*rings\s*3/);
+    expect(page()).toMatch(/Output.*rings\s*3/);
     taken[0]!.click();
     await settle();
-    expect(page()).toMatch(/What happened.*by\s*"Ana"/);
+    expect(page()).toMatch(/Event.*by\s*"Ana"/);
   });
 
   it('is gone through with the keys, and left with Escape for where it stands among the others', async () => {
@@ -179,7 +179,7 @@ describe('what the flows did', () => {
     await press('Enter');
     await settles(() => expect(focused()).toBe(byRole('tree', 'Steps')));
     await press('ArrowDown');
-    await settles(() => expect(page()).toMatch(/It answered.*rings\s*3/));
+    await settles(() => expect(page()).toMatch(/Output.*rings\s*3/));
     await press('Escape');
     await settles(() => expect(focused().textContent).toContain('First'));
     expect(window.document.querySelector('[role="tree"][aria-label="Steps"]')).toBeNull();

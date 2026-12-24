@@ -91,12 +91,12 @@ const columnsOf = () => [...document.querySelectorAll('label')].map((label) => l
 
 it('says so while no agent has worked', async () => {
   await open([]);
-  expect(document.body.textContent).toContain('No agent has worked in the last 30 days');
+  expect(document.body.textContent).toContain('No usage in the last 30 days');
 });
 
 it('says what each agent took by the name it has here, and which of them told no cost', async () => {
   await open([turn('a', 'claude-code', { cost: 0.5 }), turn('a', 'claude-code'), turn('b', 'codex')], { codex: { name: 'The other' } });
-  expect(rows('What each agent took')).toEqual([
+  expect(rows('Usage by agent')).toEqual([
     `Claude Code | 2 | ${formatTokens(20_000)} | ${formatTokens(1000)} | ${formatCost(0.5)} for 1 of 2 turns`,
     `The other | 1 | ${formatTokens(10_000)} | 500 | Not reported`,
   ]);
@@ -114,20 +114,20 @@ it('offers no columns of costs where no agent told any', async () => {
 
 it('has the days as a table too, those on which an agent worked', async () => {
   await open([turn('a', 'codex'), turn('a', 'codex', { startedAt: new Date(2026, 2, 3, 9).getTime() })]);
-  byRole('button', 'As a table').click();
+  byRole('button', 'Show as table').click();
   await nextTick();
   const took = `1 | ${formatTokens(10_000)} | 500 | Not reported`;
-  expect(rows('What the agents took each day')).toEqual([`${formatDate(NOON)} | ${took}`, `${formatDate(new Date(2026, 2, 3))} | ${took}`]);
+  expect(rows('Usage by day')).toEqual([`${formatDate(NOON)} | ${took}`, `${formatDate(new Date(2026, 2, 3))} | ${took}`]);
 });
 
 it('opens a thread, of which it lists the ones that took the most', async () => {
   const { opened } = await open(
     Array.from({ length: 12 }, (_, index) => turn(`Thread-${index}`, 'codex', { usage: { input: 100 - index, output: 0 } })),
   );
-  expect(rows('What each thread took')).toHaveLength(10);
+  expect(rows('Usage by thread')).toHaveLength(10);
   byRole('button', 'Show all 12').click();
   await nextTick();
-  expect(rows('What each thread took')).toHaveLength(12);
+  expect(rows('Usage by thread')).toHaveLength(12);
   byRole('button', 'Open THR-1 About Thread-11').click();
   expect(opened).toEqual([{ type: 'OPEN_ENTITY', id: 'Thread-11' }]);
 });
@@ -137,7 +137,7 @@ it('goes on to the next day with the first turn of it', async () => {
   vi.setSystemTime(new Date(2026, 2, 31, 8));
   await page.has(turn('a', 'codex', { startedAt: Date.now() }));
   expect(page.asked).toEqual([new Date(2026, 2, 30).getTime(), new Date(2026, 2, 31).getTime()]);
-  expect(rows('What each agent took')).toEqual([`Codex | 2 | ${formatTokens(20_000)} | ${formatTokens(1000)} | Not reported`]);
+  expect(rows('Usage by agent')).toEqual([`Codex | 2 | ${formatTokens(20_000)} | ${formatTokens(1000)} | Not reported`]);
 });
 
 it('does not say that less than a cent is nothing', () => {

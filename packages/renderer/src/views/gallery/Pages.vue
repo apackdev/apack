@@ -4,7 +4,7 @@
       <template #actions><IconButton size="sm" :icon="RotateCcw" label="Back to the defaults" /></template>
       <p class="text-fg-muted">Its content, with room around it</p>
     </Section>
-    <Section title="Danger" danger><p class="text-fg-muted">What can’t be undone</p></Section>
+    <Section title="Danger" danger><p class="text-fg-muted">What can't be undone</p></Section>
     <Section title="Without a frame" frame="none"><p class="text-fg-muted">One thing under another</p></Section>
   </Example>
   <Example of="ActionRow" stacked>
@@ -25,11 +25,11 @@
   </Example>
   <Example of="Banner" stacked>
     <Banner tone="info">
-      The app ships a newer version than the one you began with.
+      The built-in version has changed since you edited this flow.
       <template #actions><Button size="sm">Compare</Button></template>
     </Banner>
-    <Banner tone="warning" inset>Its trigger has nothing that starts it.</Banner>
-    <Banner tone="danger" inset>It wasn’t saved. The disk is full.</Banner>
+    <Banner tone="warning" inset>This flow was changed somewhere else while you were editing it.</Banner>
+    <Banner tone="danger" inset>Couldn't save the flow: The disk is full</Banner>
   </Example>
   <Example of="PanelResizer" stacked>
     <div v-for="subtle in [false, true]" :key="`${subtle}`" class="flex h-24 w-full border border-line text-fg-muted">
@@ -86,11 +86,11 @@ const ENDED: TransferResult = {
   done: '41 of 42 notes exported',
   details: ['Pictures: 12 copied'],
   path: '/Users/sam/Desktop/notes',
-  problems: ['“Garden” holds a picture that isn’t there any more'],
+  problems: ["“Garden” holds a picture that isn't there any more"],
 };
 const find = async () => 3;
 const bringIn = async (): Promise<TransferResult> => ({ done: '3 notes imported', details: ['1 was there already'] });
-const writeOut = async (): Promise<TransferResult> => ({ failed: 'The folder can’t be written to' });
+const writeOut = async (): Promise<TransferResult> => ({ failed: "The folder can't be written to" });
 
 /** A field for each way there is to draw one */
 const SCHEMA: JsonSchema = {

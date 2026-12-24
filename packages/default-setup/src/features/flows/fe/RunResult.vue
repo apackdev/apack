@@ -9,7 +9,7 @@
     <section v-for="part in parts" :key="part.label" class="min-w-0">
       <h4 class="mb-1 text-xs font-medium text-fg-muted">{{ part.label }}</h4>
       <ResultValue :value="keptOf(part.value)" />
-      <p v-if="isTruncated(part.value)" class="mt-1 text-xs text-fg-subtle">It was too long to keep: this is its beginning.</p>
+      <p v-if="isTruncated(part.value)" class="mt-1 text-xs text-fg-subtle">Too long to keep in full. This is the beginning.</p>
     </section>
   </div>
 </template>
@@ -33,10 +33,10 @@ const took = computed(() => (props.run.completedAt ?? Math.max(now.value, props.
 
 const parts = computed(() => {
   const { run } = props;
-  const given = run.kind === 'flow' ? { label: 'What happened', value: run.event?.payload } : { label: 'It was given', value: run.input };
+  const given = run.kind === 'flow' ? { label: 'Event', value: run.event?.payload } : { label: 'Input', value: run.input };
   // Why a step failed is said above. Its result only says it again
   const answered = run.error === undefined ? splitAnswer(run) : {};
-  return [given, { label: 'It answered', value: answered.main }, { label: 'About its answer', value: answered.rest }].filter(
+  return [given, { label: 'Output', value: answered.main }, { label: 'Output details', value: answered.rest }].filter(
     ({ value }) => value !== undefined,
   );
 });

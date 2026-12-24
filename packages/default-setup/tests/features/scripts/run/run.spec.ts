@@ -20,7 +20,7 @@ describe('running a script', () => {
   it('hands it its params, made to fit, and answers what it answers', async () => {
     const params = paramsSchema({ n: number(), word: text({ default: 'times' }) });
     expect(await run(script('return `${params.n + 1} ${params.word}`;', { params }), { n: '4' })).toBe('5 times');
-    await expect(run(script('return 1;', { params }))).rejects.toThrow('"N" is needed');
+    await expect(run(script('return 1;', { params }))).rejects.toThrow('"N" is required');
   });
 
   it('gives it services that know who asks', async () => {
@@ -67,7 +67,9 @@ it('a script that runs itself ends, naming how it got there', async () => {
       return run(itself, {}, services);
     },
   };
-  await expect(run(itself, {}, services)).rejects.toThrow('Scripts can run each other 10 deep, and "Mine" is one more: Mine → Mine');
+  await expect(run(itself, {}, services)).rejects.toThrow(
+    'Scripts can run each other up to 10 levels deep, and "Mine" is one level more: Mine → Mine',
+  );
   expect(runs).toBe(10);
   // The next one begins again from nothing
   expect(await run(script('return 1;'))).toBe(1);

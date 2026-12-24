@@ -7,7 +7,7 @@
       :nodes="nodes"
       multiple
       renamable
-      :validate-name="(_node, name) => (name.trim() ? undefined : 'Give it a name')"
+      :validate-name="(_node, name) => (name.trim() ? undefined : 'Enter a name')"
       :menu="menuOf"
       :query="query"
       :row-height="34"
@@ -22,10 +22,10 @@
       <template #after="{ node: { data } }">
         <span class="ml-auto flex shrink-0 items-center gap-3 pl-2 text-xs text-fg-subtle">
           <Tooltip v-if="data.problems.length > 0" :text="data.problems.join('. ')">
-            <span role="img" aria-label="It can't work yet"><TriangleAlert :size="14" class="text-warning" aria-hidden="true" /></span>
+            <span role="img" aria-label="Has problems"><TriangleAlert :size="14" class="text-warning" aria-hidden="true" /></span>
           </Tooltip>
           <!-- Each as wide in every row, so that they are read down as columns -->
-          <span class="hidden w-48 truncate @2xl:inline">{{ data.starts.join(' · ') || 'Nothing starts it' }}</span>
+          <span class="hidden w-48 truncate @2xl:inline">{{ data.starts.join(' · ') || 'No trigger' }}</span>
           <span class="flex w-3.5 items-center gap-1.5 @md:w-20">
             <template v-if="last.data?.[data.id]">
               <RunState :status="last.data[data.id].status" :error="last.data[data.id].error" />
@@ -33,19 +33,14 @@
             </template>
           </span>
           <span class="hidden w-14 justify-end @md:flex"><OriginBadge :origin="data.origin" /></span>
-          <Switch
-            :model-value="data.enabled"
-            :label="`${data.label} starts by itself`"
-            hide-label
-            @update:model-value="setEnabled([data.id], $event)"
-          />
+          <Switch :model-value="data.enabled" :label="data.label" hide-label @update:model-value="setEnabled([data.id], $event)" />
         </span>
       </template>
       <template #empty>
         <EmptyState v-if="query" :icon="FlowIcon" :title="`Nothing matches “${query}”`">
           <Button @click="emit('clear')">Clear search</Button>
         </EmptyState>
-        <EmptyState v-else :icon="FlowIcon" title="There are no flows yet" text="A flow is steps the app takes when something happens.">
+        <EmptyState v-else :icon="FlowIcon" title="No flows yet" text="A flow runs steps for you, on a schedule or when something happens.">
           <Button variant="solid" tone="accent" :icon="Plus" @click="make">New flow</Button>
         </EmptyState>
       </template>

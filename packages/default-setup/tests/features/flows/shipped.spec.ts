@@ -57,9 +57,9 @@ describe('one that tells of an agent that failed', () => {
     await runsOn('agent-failed', () => flows.emit('agent.turn.ended', { ...turn, error: 'No tokens are left' }));
     await settles(() => expect(told()).toContainEqual(['An agent failed in “Roof”', 'No tokens are left']));
     await runsOn('agent-failed', () => flows.emit('agent.turn.ended', turn));
-    await settles(() => expect(told()).toContainEqual(['An agent failed in “Roof”', 'It did not say why.']));
+    await settles(() => expect(told()).toContainEqual(['An agent failed in “Roof”', 'No reason was given.']));
     await runsOn('agent-failed', () => flows.emit('agent.turn.ended', { ...turn, threadId: 'Thread-gone' }));
-    await settles(() => expect(told()).toContainEqual(['An agent failed in “a thread that is gone”', 'It did not say why.']));
+    await settles(() => expect(told()).toContainEqual(['An agent failed in “a deleted thread”', 'No reason was given.']));
   });
 
   it('says nothing of one that did what it was asked', async () => {
@@ -112,7 +112,7 @@ it('one that answers a page tagged “ask” puts the answer under it, and leave
   await runsOn('ask-about-page', tag(ideas, ['later']));
   expect(pagesService.list(ideas)).toEqual([]);
   await runsOn('ask-about-page', tag(plans, ['ask']));
-  await settles(() => expect(told()).toContainEqual(['“Plans” was answered', 'The answer is on a page under it.']));
+  await settles(() => expect(told()).toContainEqual(['“Plans” was answered', 'The answer is on a subpage.']));
   expect(pagesService.list(plans)[0]).toMatchObject({ title: 'Answer to Plans', content: 'Thirty.' });
   expect(work.fakes.journal().findLast(({ asked }) => asked)!.asked).toContain('How many tiles?');
 });

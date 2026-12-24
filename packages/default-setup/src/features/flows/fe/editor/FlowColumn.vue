@@ -12,7 +12,7 @@
         <StepList :list="{ trigger: trigger.id }" :steps="trigger.steps" is-last />
       </section>
       <Button size="sm" variant="ghost" :icon="Plus" @click="addStart">
-        {{ document.triggers.length > 0 ? 'Start it another way too' : 'Say what starts it' }}
+        {{ document.triggers.length > 0 ? 'Add another trigger' : 'Add a trigger' }}
       </Button>
     </div>
   </div>

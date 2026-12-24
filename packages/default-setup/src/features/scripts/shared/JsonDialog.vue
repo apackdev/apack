@@ -51,7 +51,7 @@ function take() {
   try {
     value = JSON.parse(text.value);
   } catch (error) {
-    problem.value = `This can't be read as JSON: ${errorMessage(error)}`;
+    problem.value = `Not valid JSON: ${errorMessage(error)}`;
     return;
   }
   problem.value = props.problemWith?.(value);

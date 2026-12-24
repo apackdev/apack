@@ -25,13 +25,13 @@
       label="Compared with"
       hide-label
       size="sm"
-      placeholder="A word or a number"
+      placeholder="Text or a number"
       :model-value="asText(value)"
       @update:model-value="emit('change', $event)"
     />
-    <IconButton v-if="isPath" :icon="X" label="Say here what it is compared with" size="sm" @click="emit('change', undefined)" />
-    <Picker v-else label="Compare it with something from before" :options="pathOptions(paths)" @pick="emit('change', $event)">
-      <IconButton :icon="Braces" label="Compare it with something from before" size="sm" />
+    <IconButton v-if="isPath" :icon="X" label="Enter a value instead" size="sm" @click="emit('change', undefined)" />
+    <Picker v-else label="Compare with data from an earlier step" :options="pathOptions(paths)" @pick="emit('change', $event)">
+      <IconButton :icon="Braces" label="Compare with data from an earlier step" size="sm" />
     </Picker>
   </div>
 </template>

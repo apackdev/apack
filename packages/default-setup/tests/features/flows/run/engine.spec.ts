@@ -117,7 +117,7 @@ describe('an event that can start no run', () => {
     run.ring('two');
     await rest();
     expect(run.lines()).toEqual(['A failed', 'B failed', ...BOTH_COMPLETED]);
-    const why = `failed: "rang" carries something that can't be copied: $.event.call (function)`;
+    const why = `failed: The data of "rang" includes something that can't be copied: $.event.call (function)`;
     expect(run.warnings).toEqual([`"A" ${why}`, `"B" ${why}`]);
   });
 

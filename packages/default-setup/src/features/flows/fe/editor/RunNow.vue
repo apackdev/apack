@@ -4,7 +4,7 @@
       <Select
         v-if="document.triggers.length > 1"
         v-model="chosen"
-        label="Which part"
+        label="Trigger"
         :options="document.triggers.map(({ id }) => ({ value: id, label: nameOf(id) }))"
       />
       <SchemaForm v-if="isReady && asks" ref="form" v-model="event" :schema="schema" />
@@ -48,11 +48,11 @@ const toTry = view.eventToTry(() => {
 const payload = computed(() => (trigger.value ? payloadOf(catalog.value, trigger.value.on) : {}));
 const isKnown = computed(() => payload.value.properties !== undefined);
 const schema = computed((): JsonSchema =>
-  isKnown.value ? payload.value : { type: 'object', properties: { event: { title: 'What it carries, as JSON' } } },
+  isKnown.value ? payload.value : { type: 'object', properties: { event: { title: 'Event data, as JSON' } } },
 );
 const description = computed(() => {
   if (!asks.value) return undefined;
-  return `As if this had happened: ${nameOf(chosen.value!)}. ${toTry.data?.isReal ? 'It carries what it did the last time.' : 'Say what it carries.'}`;
+  return `Runs the flow as if this had happened: ${nameOf(chosen.value!)}. ${toTry.data?.isReal ? 'The event data is from the last time.' : 'Enter the event data.'}`;
 });
 
 const event = ref<unknown>();

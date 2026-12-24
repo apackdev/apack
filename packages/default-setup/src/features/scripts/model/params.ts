@@ -19,12 +19,12 @@ export function fitParams({ properties, required = [] }: ParamsSchema, given: Re
     const value = given[name] ?? structuredClone(schema.default);
     if (value === undefined || value === null) {
       if (takesNull(schema) || (value === null && schema.default === null)) fitted[name] = null;
-      else if (required.includes(name)) wrong.push(`"${labelOf(name, schema)}" is needed`);
+      else if (required.includes(name)) wrong.push(`"${labelOf(name, schema)}" is required`);
       else delete fitted[name];
       continue;
     }
     const fit = fitValue(value, schema);
-    if ('problem' in fit) wrong.push(`"${labelOf(name, schema)}" takes ${fit.problem}, not ${shown(value)}`);
+    if ('problem' in fit) wrong.push(`"${labelOf(name, schema)}" must be ${fit.problem}, not ${shown(value)}`);
     else fitted[name] = fit.value;
   }
   if (wrong.length > 0) throw new Error(wrong.join('. '));
@@ -127,6 +127,6 @@ export function withKind(param: Param, kind: ParamKind): Param {
 
 /** Why a param can't have a name, or nothing when it can: a script reads it as `params.name` */
 export function problemWithName(name: string, others: readonly string[]): string | undefined {
-  if (!/^[A-Za-z_$][\w$]*$/.test(name)) return 'Letters, digits and _ only, and no digit first';
-  return others.includes(name) ? 'Another one has this name' : undefined;
+  if (!/^[A-Za-z_$][\w$]*$/.test(name)) return "Use only letters, digits and _, and don't start with a digit";
+  return others.includes(name) ? 'This name is already used' : undefined;
 }

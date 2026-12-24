@@ -80,7 +80,7 @@ const file = (name: string, data?: FileState): TreeNode<FileState> => ({ id: nam
 const FILES: TreeNode<FileState>[] = [
   { id: 'src', name: 'src', data: undefined, children: [file('main.ts', 'changed'), file('style.css'), file('types.ts')] },
   { id: 'tests', name: 'tests', data: undefined, children: [] },
-  { id: 'dist', name: 'dist', data: undefined, isBranch: true, isFaint: true, problem: 'It can’t be read' },
+  { id: 'dist', name: 'dist', data: undefined, isBranch: true, isFaint: true, problem: "It can't be read" },
   file('package.json'),
   file('README.md'),
 ];

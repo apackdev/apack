@@ -28,7 +28,7 @@ it('says what is loaded, and nothing of what may be wrong', async () => {
 it('says why it could not be loaded, and loads it again when asked to', async () => {
   const log = loading('The file is gone');
   const root = await mount(LoadState, { of: log, what: 'the log' });
-  expect(said(root, 'alert')).toMatch(/Couldn’t load the log.*The file is gone.*Try again/);
+  expect(said(root, 'alert')).toMatch(/Couldn't load the log.*The file is gone.*Try again/);
   expect(said(root, 'status')).toBeUndefined();
 
   await tryAgain(root);
@@ -48,7 +48,7 @@ it('is nothing once all of it is there, be it that there is none', async () => {
 it('says over what is still there that it could not be loaded again, for as long as that is so', async () => {
   const log = loading('The file is gone', ['a line']);
   const root = await mount(LoadState, { of: log, what: 'the log' });
-  expect(said(root, 'alert')).toMatch(/Couldn’t load the log again: The file is gone.*Try again/);
+  expect(said(root, 'alert')).toMatch(/Couldn't load the log again: The file is gone.*Try again/);
   await tryAgain(root);
   expect(log.refresh).toHaveBeenCalledOnce();
   expect(root.textContent).toBe('');

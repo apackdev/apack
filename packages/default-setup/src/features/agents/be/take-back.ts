@@ -30,7 +30,7 @@ export async function takeBack(
   { refuse }: Pick<CommandScope<'gone'>, 'refuse'>,
 ): Promise<void> {
   const content = getAttr(artifactId, 'content') as DiffArtifactContent | undefined;
-  if (!content?.turn) throw refuse('gone', 'What that turn changed is not kept any more');
+  if (!content?.turn) throw refuse('gone', 'The changes from this turn are no longer available');
   const { taken: _before, ...turn } = content.turn;
   const say = (taken: TurnTakenBack) =>
     transact(() => chatCommands.updateArtifact(artifactId, { content: { ...content, turn: { ...turn, taken } } }));

@@ -12,22 +12,22 @@ const asked = (words: string[], flag: string) => words.includes(flag) || words.i
 
 export const codexCommands: Readonly<Record<string, AgentCommand>> = {
   models: {
-    description: 'List the models it can run on',
+    description: 'List available models',
     usage: '[--hidden]',
     async run(words) {
       const server = await connect();
       const { data } = await server.request('model/list', { limit: LIMIT, includeHidden: asked(words, 'hidden') });
       return listOf(
         data.map(({ id, displayName, isDefault, hidden }) => {
-          const notes = [isDefault && 'its own choice', hidden && 'hidden'].filter(Boolean);
+          const notes = [isDefault && 'default', hidden && 'hidden'].filter(Boolean);
           return `\`${id}\`${displayName && displayName !== id ? ` ${displayName}` : ''}${notes.length > 0 ? ` (${notes.join(', ')})` : ''}`;
         }),
-        'It lists no models.',
+        'No models found.',
       );
     },
   },
   skills: {
-    description: 'List the skills it knows',
+    description: 'List skills',
     usage: '[--reload]',
     async run(words, { cwd }) {
       const server = await connect();
@@ -35,12 +35,12 @@ export const codexCommands: Readonly<Record<string, AgentCommand>> = {
       const skills = data.flatMap((found) => found.skills ?? []);
       return listOf(
         skills.map(({ name, path }) => `\`${name}\`${path ? ` ${path}` : ''}`),
-        'It has no skills here.',
+        'No skills found.',
       );
     },
   },
   mcp: {
-    description: 'List its MCP servers',
+    description: 'List MCP servers',
     async run() {
       const server = await connect();
       const { data } = await server.request('mcpServerStatus/list', { limit: LIMIT, detail: 'toolsAndAuthOnly' });
@@ -48,7 +48,7 @@ export const codexCommands: Readonly<Record<string, AgentCommand>> = {
         data.map(
           ({ name, tools = {}, authStatus = 'unknown' }) => `\`${name}\`: ${Object.keys(tools).length} tools, sign-in: ${authStatus}`,
         ),
-        'It has no MCP servers.',
+        'No MCP servers found.',
       );
     },
   },

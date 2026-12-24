@@ -83,7 +83,7 @@ export const settings = {
   ),
   clickToChat: bool({
     label: 'Open threads in the chat',
-    help: 'Clicking a thread opens its chat. When off, it opens the thread’s details.',
+    help: "Clicking a thread opens its chat. When off, it opens the thread's details.",
     default: true,
   }),
   showOnlyRootThreads: bool({

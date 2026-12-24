@@ -1,16 +1,16 @@
 <template>
   <div class="flex flex-col">
     <div class="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-line px-3 py-1.5 text-xs text-fg-muted">
-      <Segmented v-if="isBehind" v-model="base" label="What yours is compared with" hide-label size="sm" :options="BASES" />
-      <span v-else>Marked − is what the app ships, marked + is yours.</span>
-      <span v-if="others.length > 0">Other changes: {{ others.join(', ') }}.</span>
+      <Segmented v-if="isBehind" v-model="base" label="Compare with" hide-label size="sm" :options="BASES" />
+      <span v-else>Lines marked − are from the built-in version. Lines marked + are yours.</span>
+      <span v-if="others.length > 0">Also changed: {{ others.join(', ') }}.</span>
     </div>
     <DiffEditor
       v-model:modified="code"
       class="min-h-0 flex-1"
       :original="(base === 'shipped' ? script.shipped?.code : script.startedFrom) ?? ''"
       language="javascript"
-      label="What you changed"
+      label="Your changes"
     />
   </div>
 </template>
@@ -27,18 +27,18 @@ const props = defineProps<{ script: ScriptItem }>();
 const code = defineModel<string>('code', { required: true });
 
 const BASES = [
-  { value: 'shipped', label: 'What the app ships now' },
-  { value: 'start', label: 'What you began with' },
+  { value: 'shipped', label: 'Current built-in version' },
+  { value: 'start', label: 'Version you started from' },
 ] as const;
 const base = ref<(typeof BASES)[number]['value']>('shipped');
 const isBehind = computed(() => props.script.shipped?.code !== props.script.startedFrom);
 
 const NAMES: Partial<Record<keyof ScriptFields, string>> = {
-  label: 'its name',
-  description: 'its description',
-  category: 'its category',
-  params: 'what it takes',
-  output: 'what it answers',
+  label: 'name',
+  description: 'description',
+  category: 'category',
+  params: 'inputs',
+  output: 'output',
 };
 /** What else is another than what the app ships, in words */
 const others = computed(() =>

@@ -146,7 +146,7 @@ describe('the search beside the chat', () => {
       throw new Error('The index is being built');
     });
     await writeIn(box(), 'deploy');
-    await settles(() => expect(document.querySelector('[role="alert"]')?.textContent).toContain('Couldn’t search'));
+    await settles(() => expect(document.querySelector('[role="alert"]')?.textContent).toContain("Couldn't search"));
     takeSystemErrors();
   });
 });

@@ -227,7 +227,7 @@ describe('pinning', () => {
     });
     await menuOf(await tab('One'));
     await choose('Pin');
-    await settles(() => expect(prompts.notices).toMatchObject([{ kind: 'error', title: 'Couldn’t pin “One”' }]));
+    await settles(() => expect(prompts.notices).toMatchObject([{ kind: 'error', title: "Couldn't pin “One”" }]));
     await shows(['One']);
     expect(document.querySelector('[role="tab"]')!.getAttribute('aria-label')).toBe('One');
     takeSystemErrors();

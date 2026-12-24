@@ -135,7 +135,7 @@ it('names a feature that could not look, beside what the others found', async ()
   await fail(PAGES, 'The index is being built');
   await find(THREADS, 'The plan');
   expect(listed()).toEqual(['Threads: The plan']);
-  expect(document.querySelector('ul')!.textContent).toBe('Couldn’t search Pages: The index is being built');
+  expect(document.querySelector('ul')!.textContent).toBe("Couldn't search Pages: The index is being built");
 });
 
 it('says that nothing was found, once nobody looks any more', async () => {

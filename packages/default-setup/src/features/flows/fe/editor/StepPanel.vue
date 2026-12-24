@@ -6,19 +6,19 @@
         v-if="step"
         bare
         class="min-w-0 flex-1 text-sm font-medium"
-        label="Name of the step"
+        label="Step name"
         hide-label
         :placeholder="stepInWords(catalog, { ...step, label: undefined })"
         :model-value="step.label ?? ''"
         @update:model-value="patch(id, { label: $event || undefined }, 'label')"
       />
-      <h3 v-else class="min-w-0 flex-1 truncate text-sm font-medium">What starts it</h3>
+      <h3 v-else class="min-w-0 flex-1 truncate text-sm font-medium">Trigger</h3>
       <Menu :items="() => cardMenu(editor, id)" align="end">
-        <IconButton :icon="Ellipsis" :label="`What to do with ${nameOf(id)}`" size="sm" />
+        <IconButton :icon="Ellipsis" :label="`Actions for ${nameOf(id)}`" size="sm" />
       </Menu>
     </div>
 
-    <Segmented v-if="run" v-model="side" label="What to see of it" hide-label size="sm" :options="SIDES" />
+    <Segmented v-if="run" v-model="side" label="Show" hide-label size="sm" :options="SIDES" />
     <RunResult v-if="run && side === 'result'" :key="run.id" :run="run" />
     <template v-else>
       <Banner v-if="problems.length > 0" tone="warning" inset>
@@ -36,14 +36,14 @@
       </div>
       <div v-if="step" class="flex flex-col gap-3 border-t border-line pt-4">
         <Switch
-          label="Go on when it fails"
-          hint="Its result is then what went wrong, as error"
+          label="Continue if this step fails"
+          hint="Later steps can then read the error from its result"
           :model-value="step.onError === 'continue'"
           @update:model-value="patch(id, { onError: $event ? 'continue' : undefined })"
         />
         <p class="flex items-center gap-1 text-xs text-fg-subtle">
-          <span class="min-w-0 flex-1 truncate">Later steps read it at <code class="font-mono">{{ path }}</code></span>
-          <CopyButton :text="path" label="Copy where later steps read it" size="sm" />
+          <span class="min-w-0 flex-1 truncate">Later steps read its result at <code class="font-mono">{{ path }}</code></span>
+          <CopyButton :text="path" label="Copy path" size="sm" />
         </p>
       </div>
     </template>

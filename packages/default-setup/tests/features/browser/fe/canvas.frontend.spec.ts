@@ -213,7 +213,7 @@ describe('the page', () => {
   it('says why it can’t be drawn, and is tried again', async () => {
     await show();
     await say('a', { url: 'https://a.example/', problem: 'ERR_INTERNET_DISCONNECTED' });
-    expect(document.body.textContent).toContain('You’re not connected to the internet (ERR_INTERNET_DISCONNECTED).');
+    expect(document.body.textContent).toContain("You're not connected to the internet (ERR_INTERNET_DISCONNECTED).");
     button('Try again').click();
     expect(pages.last('control')).toEqual(['a', 'reload']);
   });

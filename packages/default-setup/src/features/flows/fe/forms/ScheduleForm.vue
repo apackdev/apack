@@ -49,8 +49,8 @@
   </fieldset>
   <TextField
     v-if="schedule.every === 'custom'"
-    label="As a cron expression"
-    hint="Minute, hour, day of the month, month and day of the week. Six parts begin with the second"
+    label="Cron expression"
+    hint="Minute, hour, day of the month, month, day of the week. With six parts, seconds come first"
     :model-value="cron"
     @update:model-value="emit('change', $event)"
   />
@@ -77,7 +77,7 @@ const EVERY = [
   { value: 'minutes', label: 'Minutes' },
   { value: 'seconds', label: 'Seconds' },
   { value: 'month', label: 'Month' },
-  { value: 'custom', label: 'Something else' },
+  { value: 'custom', label: 'Custom' },
 ] as const;
 const START: Record<Exclude<Schedule['every'], 'custom'>, Schedule> = {
   day: { every: 'day', hour: 9, minute: 0, days: [] },

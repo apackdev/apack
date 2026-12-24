@@ -67,9 +67,9 @@ export async function runAgent(
     // Whichever signal aborted first is the reason it was stopped for
     case 'aborted':
       if (failure.reason !== deadline.reason) throw failure.reason;
-      throw new Error(`${agent.name} did not answer in ${Math.round(timeoutMs / 1000)} seconds`);
+      throw new Error(`${agent.name} didn't answer within ${Math.round(timeoutMs / 1000)} seconds`);
     case 'refused':
-      throw new Error(`${agent.name} was ended: it ${failure.why}`);
+      throw new Error(`${agent.name} was stopped: it ${failure.why}`);
   }
 }
 
@@ -157,7 +157,7 @@ export async function startAgent(
 
 /** What a process that ended without being asked to is told of as */
 export function describeEnd({ name }: AgentIdentity, { exitCode, signal, stderr }: ProcessEnd): string {
-  const how = signal ? `was ended by ${signal}` : `ended with exit code ${exitCode}`;
+  const how = signal ? `was stopped by ${signal}` : `ended with exit code ${exitCode}`;
   const said = stderr.trim().slice(-500);
   return `${name} ${how}${said ? `: ${said}` : ''}`;
 }
@@ -168,8 +168,8 @@ export class AgentNotFound extends Error {
   readonly where: string;
 
   constructor({ name, program: { install } }: AgentIdentity, program: string, cause: Error) {
-    const where = `${name} was not found at "${program}"`;
-    super(`${where}. Install it with \`${install}\`, or set its path in Settings.`, { cause });
+    const where = `${name} wasn't found at "${program}"`;
+    super(`${where}. Install it with \`${install}\`, or set its program in Settings → Agents.`, { cause });
     this.where = where;
   }
 }
@@ -177,7 +177,7 @@ export class AgentNotFound extends Error {
 function notStarted(agent: AgentIdentity, at: { program: string; cwd?: string }, error: Error): Error {
   const { code } = error as NodeJS.ErrnoException;
   // A folder that is gone reads as the program not being there
-  if (at.cwd !== undefined && !fs.existsSync(at.cwd)) return new Error(`The folder ${at.cwd} is not there any more`, { cause: error });
+  if (at.cwd !== undefined && !fs.existsSync(at.cwd)) return new Error(`The folder ${at.cwd} no longer exists`, { cause: error });
   return code === 'ENOENT' || code === 'EACCES' ? new AgentNotFound(agent, at.program, error) : error;
 }
 

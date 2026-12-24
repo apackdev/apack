@@ -7,26 +7,26 @@ const category = 'Data';
 /** What a person has rows of. Any other type can be named too */
 const TYPES = ['Thread', 'Message', 'Document', 'Turn', 'Flow', 'Script'];
 
-const fields = json<Record<string, unknown>>({ label: 'Fields', help: 'What it holds, by name: { "title": "Plans" }' });
+const fields = json<Record<string, unknown>>({ label: 'Fields', help: `The row's values, by name: { "title": "Plans" }` });
 
 export const findRows = defineAction({
   id: 'find-rows',
   label: 'Find rows',
-  description: 'The threads, pages or other rows that are as you say',
+  description: 'Finds threads, pages or other rows that match',
   category,
   params: {
-    type: text({ label: 'Type', help: 'What they are. A page is a Document', suggestions: TYPES }),
+    type: text({ label: 'Type', help: 'The kind of row. A page is a Document', suggestions: TYPES }),
     where: json<Record<string, unknown>>({
       label: 'Where',
-      help: 'Fields, each with the value it has: { "status": "Open", "archived": false }. null is for one that is not there',
+      help: `Fields and the values to match: { "status": "Open", "archived": false }. Use null for a field that isn't set`,
       default: {},
     }),
-    search: optional(text({ label: 'Search for', help: 'Words in them. The best come first, unless you name an order' })),
-    sort: optional(text({ label: 'Order by', help: 'A field: createdAt when you name none', suggestions: ['createdAt', 'updatedAt'] })),
+    search: optional(text({ label: 'Search for', help: 'Words to find. The best matches come first, unless you set an order' })),
+    sort: optional(text({ label: 'Order by', help: 'A field. The default is createdAt', suggestions: ['createdAt', 'updatedAt'] })),
     isDescending: bool({ label: 'Newest or largest first', default: true }),
     limit: number({ label: 'At most', min: 1, max: 1000, step: 1, default: 20 }),
   },
-  output: { rows: json({ label: 'Rows' }), count: number({ label: 'How many' }) },
+  output: { rows: json({ label: 'Rows' }), count: number({ label: 'Count' }) },
   run({ params, services }) {
     const { type, where, search, sort, isDescending, limit } = params;
     let found = services.data.query(type);
@@ -49,7 +49,7 @@ export const findRows = defineAction({
 export const createRow = defineAction({
   id: 'create-row',
   label: 'Create a row',
-  description: 'Keeps something new, of any type. A page is better made with “Add a page”, which gives it a place',
+  description: 'Creates a row of any type. For a page, use “Add a page”, which also gives it a place in the list',
   category,
   params: { type: text({ label: 'Type', suggestions: TYPES }), fields },
   run({ params, services }) {
@@ -61,17 +61,17 @@ export const createRow = defineAction({
 export const changeRow = defineAction({
   id: 'change-row',
   label: 'Change a row',
-  description: 'Gives a row other values for the fields you name',
+  description: 'Changes the fields you name and leaves the others',
   category,
   params: {
-    id: optional(text({ label: 'Row', help: 'Its id, as an earlier step or the event has it' })),
+    id: optional(text({ label: 'Row', help: 'Its ID, from an earlier step or the event' })),
     fields,
     ifMissing: choice({
-      label: 'When there is no such row',
-      options: { fail: 'Fail', skip: 'Go on', create: 'Create one' },
+      label: "If the row doesn't exist",
+      options: { fail: 'Fail', skip: 'Continue', create: 'Create it' },
       default: 'fail',
     }),
-    type: optional(text({ label: 'Type of a new one', suggestions: TYPES })),
+    type: optional(text({ label: 'Type of the new row', suggestions: TYPES })),
   },
   run({ params, services }) {
     const { fields, ifMissing, type } = params;
@@ -82,28 +82,28 @@ export const changeRow = defineAction({
       return { ...query.ids(id).pickOne(), updated: true };
     }
     if (ifMissing === 'skip') return { updated: false };
-    if (ifMissing === 'fail') throw new Error(id ? `There is no row ${id}` : 'It was given no row to change');
-    if (!type) throw new Error('Say which type a new row is of');
+    if (ifMissing === 'fail') throw new Error(id ? `There is no row with the ID ${id}` : 'No row was given');
+    if (!type) throw new Error('Set the type of the new row');
     return { ...query.ids(create(type, fields)).pickOne(), updated: false, created: true };
   },
 });
 
 export const askData = defineAction({
   id: 'ask-data',
-  label: 'Ask the data a question',
-  description: 'Has an agent write a query for a question in words, and answers what that finds. It changes nothing',
+  label: 'Ask a question about your data',
+  description: 'An agent turns your question into a query and returns what it finds. Nothing is changed',
   category,
   params: {
     question: text({ label: 'Question', help: '“Which threads did I leave open for more than a week?”', multiline: true }),
     model: optional(
       text({
         label: 'Model',
-        help: 'Writes the query with your API key. Your agent does when you name none',
+        help: "Writes the query with your API key. If you don't set one, your agent writes it",
         suggestions: availableModels.map(({ id }) => id),
       }),
     ),
   },
-  output: { query: text({ label: 'The query it wrote' }), rows: json({ label: 'What it found' }) },
+  output: { query: text({ label: 'Query' }), rows: json({ label: 'Rows' }) },
   run({ params, services, signal }) {
     return services.data.ask(params.question, { model: params.model, signal });
   },

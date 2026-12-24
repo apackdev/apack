@@ -2,10 +2,10 @@
   <section :aria-labelledby="id">
     <div class="flex items-center gap-1">
       <h3 :id="id" class="min-w-0 flex-1 truncate text-xs font-medium text-fg-muted">{{ label }}</h3>
-      <IconButton :icon="Braces" :label="`${label}: edit as JSON`" size="sm" @click="isJson = true" />
-      <IconButton v-if="isList" :icon="Plus" :label="`${label}: add one`" size="sm" @click="add" />
+      <IconButton :icon="Braces" :label="`Edit ${label.toLowerCase()} as JSON`" size="sm" @click="isJson = true" />
+      <IconButton v-if="isList" :icon="Plus" :label="isAnswer ? 'Add output value' : 'Add input'" size="sm" @click="add" />
     </div>
-    <p class="text-xs text-fg-subtle">{{ isList ? hint : 'It is described as JSON.' }}</p>
+    <p class="text-xs text-fg-subtle">{{ isList ? hint : 'Defined as JSON.' }}</p>
     <ReorderList
       v-if="isList && lines.length > 0"
       :items="lines"
@@ -17,7 +17,7 @@
         <Disclosure :label="line.param.name" :open="line === opened" @update:open="opened = $event ? line : undefined">
           <template #about>
             <span class="truncate">{{ PARAM_KINDS[line.param.kind].label }}</span>
-            <span v-if="!line.param.isRequired" class="shrink-0 text-fg-subtle">{{ isAnswer ? 'not always' : 'optional' }}</span>
+            <span v-if="!line.param.isRequired" class="shrink-0 text-fg-subtle">optional</span>
           </template>
           <template #beside>
             <ReorderHandle v-bind="handle" />
@@ -36,9 +36,9 @@
     <JsonDialog
       v-model:open="isJson"
       :title="label"
-      description="A JSON Schema of an object, whose properties are its parts."
+      description="A JSON Schema for an object. Each property is one value."
       :value="schema"
-      action="Use it"
+      action="Apply"
       :problem-with="problemWith"
       @take="schema = $event as ParamsSchema"
     />
@@ -106,7 +106,7 @@ const remove = (line: Line) => set(lines.value.filter((other) => other !== line)
 const isJson = ref(false);
 function problemWith(value: unknown): string | undefined {
   try {
-    paramsAt(value, 'It');
+    paramsAt(value, 'schema');
     return undefined;
   } catch (error) {
     return errorMessage(error);

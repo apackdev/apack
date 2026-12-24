@@ -76,7 +76,7 @@ export async function readSession(ref: string): Promise<SessionTranscript | unde
 
 export async function renameSession(ref: string, title: string): Promise<void> {
   const file = await findFile(ref);
-  if (!file) throw new Error('Claude Code has no such session any more');
+  if (!file) throw new Error('Claude Code no longer has this session');
   const line = { type: 'metadata', customTitle: title, updatedAt: new Date().toISOString() };
   await fs.promises.appendFile(file.path, `${JSON.stringify(line)}\n`);
 }

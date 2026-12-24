@@ -16,12 +16,12 @@ const run = (name: string) => ({ type: 'PAGE.RUN', name });
 /** What a person can ask of the page by name. Those with a `run` are its components' (`usePageCommands`) */
 export const palette = [
   { id: 'new-flow', title: 'New flow', event: run('new-flow') },
-  { id: 'runs', title: 'Show the runs of all flows', event: { type: 'PAGE.GO', name: 'runs', params: {} } },
+  { id: 'runs', title: 'Show all flow runs', event: { type: 'PAGE.GO', name: 'runs', params: {} } },
   { id: 'pause', title: 'Pause or resume all flows', event: run('pause') },
   { id: 'run-now', title: 'Run this flow now', when: 'at.Flow', shortcut: 'cmd+enter', event: run('run-now') },
   { id: 'save', title: 'Save this flow', when: 'at.Flow', shortcut: 'cmd+s', event: run('save') },
   { id: 'undo', title: 'Undo', when: 'at.Flow', shortcut: 'cmd+z', repeats: true, event: run('undo') },
   { id: 'redo', title: 'Redo', when: 'at.Flow', shortcut: 'cmd+shift+z', repeats: true, event: run('redo') },
   { id: 'import', title: 'Import flows', event: run('import') },
-  { id: 'export', title: 'Export every flow', event: run('export') },
+  { id: 'export', title: 'Export all flows', event: run('export') },
 ] as const satisfies readonly PaletteEntry[];

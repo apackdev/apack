@@ -65,7 +65,7 @@ function requestIn(blockId: IdOf): AgentRequest | undefined {
 /** Why an answer is none to what was asked; nothing when it is one */
 export function refusalOfAnswer(request: AgentRequest, answer: RequestAnswer): string | undefined {
   if (answer.kind !== request.kind) return `An answer to a ${answer.kind} request does not answer a ${request.kind} request`;
-  if (request.kind === 'permission' && !choiceIn(request, answer)) return 'That is none of the choices';
+  if (request.kind === 'permission' && !choiceIn(request, answer)) return "That isn't one of the choices";
   return undefined;
 }
 
@@ -87,11 +87,11 @@ function choiceIn(request: AgentRequest, answer: RequestAnswer): PermissionChoic
 function titleOf(request: AgentRequest): string {
   switch (request.kind) {
     case 'plan':
-      return 'The plan is ready. Shall it be carried out?';
+      return 'The plan is ready. Carry it out?';
     case 'question':
-      return request.questions.length > 1 ? `It has ${request.questions.length} questions` : request.questions[0].question;
+      return request.questions.length > 1 ? `The agent has ${request.questions.length} questions` : request.questions[0].question;
     case 'folder':
-      return 'Which folder shall it work in?';
+      return 'Which folder should the agent work in?';
     default:
       return request.title;
   }
@@ -100,9 +100,9 @@ function titleOf(request: AgentRequest): string {
 /** What is left of a request once it is closed, in a line */
 function summaryOf(request: AgentRequest, answer: RequestAnswer | undefined): string {
   const about = shortened(aboutOf(request), 60);
-  if (!answer) return `Cancelled — ${about}`;
+  if (!answer) return `Canceled — ${about}`;
   if (answer.kind === 'folder') return `Selected: ${answer.path}`;
-  if (answer.kind === 'plan' && answer.decision === 'revise') return `Changes asked for — ${about}`;
+  if (answer.kind === 'plan' && answer.decision === 'revise') return `Changes requested — ${about}`;
   if (answer.kind === 'plan' || answer.kind === 'permission') return `${saysNo(request, answer) ? '✗ Denied' : '✓ Approved'} — ${about}`;
   return `Answered — ${about}`;
 }

@@ -3,8 +3,8 @@
     v-if="stored.data === null"
     class="h-full"
     :icon="FlowIcon"
-    title="This flow is gone"
-    text="It was deleted, or the pack it came with is off."
+    title="This flow is no longer available"
+    text="It was deleted, or its pack is turned off."
   >
     <Button @click="emit('close')">All flows</Button>
   </EmptyState>
@@ -47,22 +47,22 @@
       <Button v-if="ran?.status === 'active'" size="sm" :icon="Square" @click="run.stop({ run: ran.id })">Stop</Button>
       <Button v-else size="sm" :icon="Play" @click="tryIt">Run now</Button>
       <Button size="sm" variant="solid" tone="accent" :disabled="!isDirty || isBehind" :loading="isSaving" @click="save">Save</Button>
-      <Menu :items="menuItems" align="end"><IconButton :icon="Ellipsis" label="More" size="sm" /></Menu>
+      <Menu :items="menuItems" align="end"><IconButton :icon="Ellipsis" label="More actions" size="sm" /></Menu>
     </header>
 
     <PausedBar />
     <LoadState :of="[stored, catalog]" what="the flow" />
     <Banner v-if="isBehind" tone="warning" role="alert">
-      This flow was changed somewhere else since you began.
+      This flow was changed somewhere else while you were editing it.
       <template #actions>
         <Button v-if="comparedWith !== 'stored'" size="sm" @click="comparedWith = 'stored'">Compare</Button>
-        <Button size="sm" @click="settle(keepMine)">Go on with mine</Button>
-        <Button size="sm" @click="settle(takeTheirs)">Take what is there</Button>
+        <Button size="sm" @click="settle(keepMine)">Keep mine</Button>
+        <Button size="sm" @click="settle(takeTheirs)">Use saved version</Button>
       </template>
     </Banner>
-    <Banner v-else-if="failure" tone="danger">It wasn't saved. {{ failure.message }}</Banner>
+    <Banner v-else-if="failure" tone="danger">Couldn't save the flow: {{ failure.message }}</Banner>
     <Banner v-if="isOutdated && !comparedWith" tone="info">
-      The app ships a newer version than the one you began with.
+      The built-in version has changed since you edited this flow.
       <template #actions><Button size="sm" @click="comparedWith = 'shipped'">Compare</Button></template>
     </Banner>
 
@@ -70,9 +70,9 @@
       v-if="comparedWith && compared"
       class="min-h-0 flex-1"
       :before="compared"
-      :words="comparedWith === 'shipped' ? 'Beside what the app ships now' : 'Beside what is stored now'"
+      :words="comparedWith === 'shipped' ? 'Compared with the built-in version' : 'Compared with the saved version'"
     >
-      <Button size="sm" @click="comparedWith = undefined">Back to the steps</Button>
+      <Button size="sm" @click="comparedWith = undefined">Back to steps</Button>
     </FlowChanges>
     <div v-else class="@container min-h-0 flex-1 overflow-y-auto">
       <div class="flex min-h-full flex-col @4xl:h-full @4xl:flex-row">
@@ -82,7 +82,7 @@
         </div>
         <aside
           class="shrink-0 grow border-t border-line bg-base @4xl:w-80 @4xl:grow-0 @4xl:overflow-y-auto @4xl:border-l @4xl:border-t-0 @5xl:w-96"
-          :aria-label="chosen === undefined ? 'About the flow' : 'About what is chosen'"
+          :aria-label="chosen === undefined ? 'Flow details' : 'Step details'"
         >
           <StepPanel v-if="chosen !== undefined" :id="chosen" :key="chosen" v-model:side="side" />
           <FlowPanel v-else :id="id" :shown="shown" @show="show" />
@@ -170,7 +170,7 @@ async function runNow(trigger: string, payload: unknown) {
   // As it is on the screen, saved or not
   const started = await run.runNow({ flow: { id: props.id, ...document.value! }, trigger, payload });
   if (started.ok) show(started.value);
-  else notify({ kind: 'error', title: 'It could not be run', text: started.failure.message });
+  else notify({ kind: 'error', title: "Couldn't run the flow", text: started.failure.message });
 }
 
 // ── What is stored, and what is on the screen ──
@@ -237,7 +237,7 @@ const menuItems = (): MenuItem[] => {
   return [
     { label: 'Duplicate', icon: Copy, run: () => void duplicate() },
     { label: 'Export…', icon: Download, run: () => void actions.exportThese([props.id]) },
-    { label: 'Copy its id', icon: Hash, run: () => void copyId() },
+    { label: 'Copy ID', icon: Hash, run: () => void copyId() },
     ...(removal ? [{ separator: true } as const, removal] : []),
   ];
 };

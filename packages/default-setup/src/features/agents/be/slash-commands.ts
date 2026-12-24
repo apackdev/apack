@@ -74,22 +74,22 @@ const asSlashCommand = (agent: AgentProvider, { description, usage, run }: Agent
 
 const everyAgents: Readonly<Record<string, SlashCommand>> = {
   'status': {
-    description: 'Say which version, account, folder and model it is on',
+    description: "Show the agent's version, account, folder and model",
     async run(_text, { thread, session: id, meanwhile, signal }) {
       const session = sessionById(id)!;
       const agent = providerOf(session.provider);
       meanwhile(`Asking ${agent.name}…`);
       const [version, account] = await Promise.all([
         runAgent(agent, ['--version'], { signal }).catch(errorMessage),
-        agent.account().then((who) => who ?? 'nobody is signed in', errorMessage),
+        agent.account().then((who) => who ?? 'not signed in', errorMessage),
       ]);
       const { ref, model, goal, settings } = session;
       return [
         `- Version: ${version}`,
-        `- Signed in: ${account}`,
+        `- Account: ${account}`,
         `- Session: ${ref === undefined ? 'none yet' : `\`${agent.sessions.nameOf(ref)}\``}`,
         `- Folder: ${folderOf(session) ? `\`${folderOf(session)}\`` : 'none yet'}`,
-        `- Model: ${settings.model ?? model ?? 'its own choice'}`,
+        `- Model: ${settings.model ?? model ?? 'default'}`,
         `- Turns: ${turnsOf(thread).filter((turn) => turn.session === id).length}`,
         ...(goal ? [`- Goal: ${goal.text} (${goal.state})`] : []),
       ].join('\n');
@@ -97,22 +97,22 @@ const everyAgents: Readonly<Record<string, SlashCommand>> = {
   },
 
   'model': {
-    description: 'Say which model it runs on, or choose another for this thread',
+    description: 'Show or change the model for this thread',
     usage: '[model | default]',
     run(name, { thread, session: id }) {
       const { provider, model, settings } = sessionById(id)!;
       if (!name)
         return settings.model
-          ? `It runs on \`${settings.model}\`.`
-          : `It runs on its own choice${model ? `, which was \`${model}\`` : ''}.`;
+          ? `The model is \`${settings.model}\`.`
+          : `The model is the agent's default${model ? ` (last used: \`${model}\`)` : ''}.`;
       const chosen = name === 'default' ? null : name;
       changeSettings({ threadId: thread, agent: provider, change: { model: chosen } }, saying);
-      return chosen ? `It runs on \`${chosen}\` from its next turn on.` : 'It runs on its own choice from its next turn on.';
+      return `The model is ${chosen ? `\`${chosen}\`` : "the agent's default"} from the next turn on.`;
     },
   },
 
   'config': {
-    description: 'Read or change its own configuration, which holds wherever you start it',
+    description: "Read or change the agent's own configuration, which applies outside apack too",
     usage: 'get <key> | set <key> <value>',
     async run(text, { session: id }) {
       const session = sessionById(id)!;
@@ -126,30 +126,30 @@ const everyAgents: Readonly<Record<string, SlashCommand>> = {
       if (!changed) throw new NotItsUsage();
       const value = valueTyped(typed);
       await config.write(changed, value);
-      return `\`${changed}\` is \`${JSON.stringify(value)}\` now.`;
+      return `\`${changed}\` is now \`${JSON.stringify(value)}\`.`;
     },
   },
 
   'context': {
-    description: 'Show how full the conversation is',
+    description: 'Show how full the context window is',
     async run(_text, { session: id, meanwhile, signal }) {
       const session = sessionById(id)!;
       const agent = providerOf(session.provider);
       const { ref } = session;
-      if (ref === undefined) return `${agent.name} has no session of this thread yet.`;
+      if (ref === undefined) return `${agent.name} has no session in this thread yet.`;
       if (agent.readWindow) meanwhile(`Asking ${agent.name}…`);
       const window = agent.readWindow ? await agent.readWindow({ ...inputOf(session), ref }, signal) : session.window;
-      if (!window) return `${agent.name} does not say how full its session is.`;
+      if (!window) return `${agent.name} doesn't say how full its context window is.`;
       transact(() => changeSession(id, { window }));
       return { text: '', blocks: [{ type: 'context-usage', props: { window, model: session.model } }] };
     },
   },
 
   'compact': {
-    description: 'Have it shorten the conversation to a summary',
+    description: 'Shorten the conversation to a summary, to free up context',
     usage: '[what to keep]',
     run(words, { thread, session }) {
-      if (sessionById(session)!.ref === undefined) return 'There is nothing to compact yet.';
+      if (sessionById(session)!.ref === undefined) return "There's nothing to compact yet.";
       assertFree(thread);
       transact(() => {
         addTurn({ thread, session, state: 'queued', requests: [], compacts: true, ...(words && { text: words }) });
@@ -159,33 +159,33 @@ const everyAgents: Readonly<Record<string, SlashCommand>> = {
   },
 
   'fork': {
-    description: 'Go on from the last answer in a thread of its own',
+    description: 'Continue from the last reply in a new thread',
     run(_text, { thread, show }) {
       const last = turnsOf(thread).findLast(({ reply, endedAt }) => reply !== undefined && endedAt !== undefined);
-      if (!last) return 'There is no answer to go on from yet.';
+      if (!last) return "There's no reply to continue from yet.";
       const { threadId } = fork({ threadId: thread, messageId: last.reply! }, saying);
       show(threadId);
-      return `Goes on in **${topicOf(threadId)}**.`;
+      return `Continues in **${topicOf(threadId)}**.`;
     },
   },
 
   'rename': {
-    description: 'Give the thread and its session another name, or one made up from what was said',
+    description: 'Rename the thread and its session, or generate a name from the conversation',
     usage: '[name]',
     async run(name, { thread, session: id, meanwhile, signal }) {
       if (!name) meanwhile('Thinking of a name…');
       const topic = name || (await titleOf(thread, signal));
-      if (!topic) return 'Nothing was said yet to name it after.';
+      if (!topic) return "There's nothing in this thread to name it after yet.";
       transact(() => threadCommands.update(thread, { topic }));
       const { provider, ref } = sessionById(id)!;
       const { sessions } = providerOf(provider);
       if (ref !== undefined) await sessions.rename(sessions.nameOf(ref), topic);
-      return `It is called **${topic}** now.`;
+      return `Renamed to **${topic}**.`;
     },
   },
 
   'bypass': {
-    description: 'Have it do everything without asking you, or have it ask again',
+    description: 'Let the agent do everything without asking, or have it ask again',
     run(_text, { thread, session }) {
       const { provider, settings } = sessionById(session)!;
       const { bypass, settings: schema } = providerOf(provider);
@@ -193,26 +193,26 @@ const everyAgents: Readonly<Record<string, SlashCommand>> = {
       const isOn = Object.entries(bypass).every(([setting, value]) => isDeepStrictEqual(now[setting], value));
       const change = isOn ? Object.fromEntries(Object.keys(bypass).map((setting) => [setting, null])) : bypass;
       changeSettings({ threadId: thread, agent: provider, change }, saying);
-      return isOn ? 'It asks you again.' : 'It asks for no permission in this thread any more.';
+      return isOn ? 'The agent asks for permission again.' : 'The agent no longer asks for permission in this thread.';
     },
   },
 
   'goal': {
-    description: 'Give it a goal to work towards, turn after turn, until it is there',
+    description: "Give the agent a goal to work on turn after turn, until it says it's done",
     usage: '<goal> | show | pause | resume | clear',
     run: sayGoal,
   },
 
   'recap': {
-    description: 'Sum up the thread for you',
+    description: 'Summarize the thread for you',
     async run(_text, { thread, meanwhile, signal }) {
-      meanwhile('Summing up the thread…');
-      return (await recapOf(thread, signal)) ?? 'Nothing was said in this thread yet.';
+      meanwhile('Summarizing the thread…');
+      return (await recapOf(thread, signal)) ?? "There's nothing to summarize yet.";
     },
   },
 
   'sessions': {
-    description: 'List its sessions, or show how one began',
+    description: "List the agent's sessions, or show how one started",
     usage: '[how many | session]',
     async run(text, { session }) {
       const agent = providerOf(sessionById(session)!.provider);
@@ -228,7 +228,7 @@ const everyAgents: Readonly<Record<string, SlashCommand>> = {
   },
 
   'resume': {
-    description: 'Go on with one of its sessions',
+    description: "Resume one of the agent's sessions",
     usage: '[session | title]',
     async run(named, place) {
       const { thread, session: id, show } = place;
@@ -243,8 +243,8 @@ const everyAgents: Readonly<Record<string, SlashCommand>> = {
       if (its) {
         show(its);
         return its === thread
-          ? `It goes on with **${found.title}** already.`
-          : `**${found.title}** has a thread already: **${topicOf(its)}**.`;
+          ? `This thread already continues **${found.title}**.`
+          : `**${found.title}** already has a thread: **${topicOf(its)}**.`;
       }
       const whole = { ...found, cwd: found.cwd ?? cwd };
       if (isUnused(thread)) {
@@ -252,15 +252,15 @@ const everyAgents: Readonly<Record<string, SlashCommand>> = {
           threadCommands.update(thread, { topic: found.title });
           takeOver(id, thread, whole);
         });
-        return `It goes on with **${found.title}**.`;
+        return `This thread now continues **${found.title}**.`;
       }
       show(transact(() => startThreadWith(agent, whole, found.title)));
-      return `Goes on in **${found.title}**.`;
+      return `Continues in **${found.title}**.`;
     },
   },
 
   'import': {
-    description: 'Make a thread of each of its sessions in this folder, or of all of them',
+    description: "Import the agent's sessions in this folder, or all of them, as threads",
     usage: '[all] [no-limit]',
     async run(text, { session: id, meanwhile, signal }) {
       const words = wordsIn(text);
@@ -276,17 +276,17 @@ const everyAgents: Readonly<Record<string, SlashCommand>> = {
         signal,
         onFound: (count) => count > 0 && meanwhile(`Importing ${counted(count)}…`),
       });
-      if (threads.length + known + failed === 0) return 'There are no sessions to import.';
+      if (threads.length + known + failed === 0) return 'No sessions to import.';
       return [
         `Imported ${counted(threads.length)}.`,
-        ...(known > 0 ? [`${known} have a thread already.`] : []),
-        ...(failed > 0 ? [`${failed} could not be read.`] : []),
+        ...(known > 0 ? [`${known} already ${known === 1 ? 'has' : 'have'} a thread.`] : []),
+        ...(failed > 0 ? [`${failed} couldn't be read.`] : []),
       ].join(' ');
     },
   },
 
   'instructions': {
-    description: 'Start a thread with instructions, for later',
+    description: 'Create a thread with instructions for later',
     usage: '<instructions>',
     run(instructions) {
       if (!instructions) throw new NotItsUsage();
@@ -297,24 +297,24 @@ const everyAgents: Readonly<Record<string, SlashCommand>> = {
   },
 
   'pr2md': {
-    description: 'Keep a pull request with the thread as Markdown, with all that was said of it',
-    usage: '[number | address on github.com]',
+    description: 'Save a pull request and its discussion to this thread as Markdown',
+    usage: '[number | link on github.com]',
     async run(text, { thread, session: id, meanwhile }) {
       const named = pullRequestNamed(text);
       if (text && !named) throw new NotItsUsage();
       const folder = folderOf(sessionById(id)!);
-      if (!folder) return 'It works in no folder yet.';
+      if (!folder) return 'This thread has no folder yet.';
       meanwhile('Reading the pull request…');
       const read = await pullRequestAsMarkdown(await realPathOf(folder), named);
       if (read.text === undefined) return `The branch \`${read.branch}\` has no pull request.`;
       const title = `PR #${read.number}: ${read.title}`;
       transact(() => chatCommands.createArtifact({ artifactType: 'markdown', title, content: read.text, threadId: thread }));
-      return `**${title}** is in the thread's dashboard.`;
+      return `Saved **${title}** to this thread's artifacts.`;
     },
   },
 
   'add-dir': {
-    description: 'Let it use another folder beside the one it works in',
+    description: 'Give the agent access to another folder',
     usage: '<folder> [--remember]',
     async run(text, { session: id }) {
       const session = sessionById(id)!;
@@ -322,17 +322,17 @@ const everyAgents: Readonly<Record<string, SlashCommand>> = {
       if (!typed) throw new NotItsUsage();
       const folder = folderTyped(typed, folderOf(session));
       transact(() => changeSession(id, { addDirs: [...new Set([...(session.addDirs ?? []), folder])] }));
-      if (typed === text) return `It may use \`${folder}\` in this thread, from its next turn on.`;
+      if (typed === text) return `The agent can use \`${folder}\` in this thread from the next turn on.`;
 
       const { config } = providerOf(session.provider);
       const known = await config.read(config.folders);
       await config.write(config.folders, [...new Set([...(Array.isArray(known) ? (known as unknown[]) : []), folder])]);
-      return `It may use \`${folder}\` in every session from now on.`;
+      return `The agent can use \`${folder}\` in every session from now on.`;
     },
   },
 
   'set-dir': {
-    description: 'Work in another folder',
+    description: 'Work in another folder, in a new thread if this one has started',
     usage: '<folder>',
     run(typed, { thread, session: id, show }) {
       if (!typed) throw new NotItsUsage();
@@ -342,7 +342,7 @@ const everyAgents: Readonly<Record<string, SlashCommand>> = {
         workFrom(folder);
         if (session.ref === undefined && isUnused(thread)) {
           changeSession(id, { cwd: folder });
-          return `It works in \`${folder}\`.`;
+          return `This thread now works in \`${folder}\`.`;
         }
         // A session stays where it was started
         const { provider, addDirs, settings } = session;
@@ -350,7 +350,7 @@ const everyAgents: Readonly<Record<string, SlashCommand>> = {
         write(other).setMany({ agent: provider, plan: threadQueries.byId(thread)!.plan });
         addSession({ thread: other, provider, cwd: folder, addDirs, settings });
         show(other);
-        return `Goes on in **${topicOf(other)}**.`;
+        return `Started **${topicOf(other)}**.`;
       });
     },
   },
@@ -375,7 +375,7 @@ const folderOf = ({ cwd }: AgentSession): string | undefined => cwd ?? cliServic
 /** A folder as it is typed, which has to be there */
 function folderTyped(text: string, from = os.homedir()): string {
   const folder = path.resolve(from, text.replace(/^~(?=\/|$)/, os.homedir()));
-  if (!fs.statSync(folder, { throwIfNoEntry: false })?.isDirectory()) throw new Error(`There is no folder \`${folder}\``);
+  if (!fs.statSync(folder, { throwIfNoEntry: false })?.isDirectory()) throw new Error(`There's no folder \`${folder}\``);
   return folder;
 }
 
@@ -385,5 +385,5 @@ const counted = (sessions: number): string => `${sessions} session${sessions ===
 
 const listed = ({ id: agent }: AgentProvider, sessions: SessionSummary[]): CommandAnswer =>
   sessions.length === 0
-    ? 'It has no sessions.'
+    ? 'No sessions found.'
     : { text: counted(sessions.length), blocks: [{ type: 'session-list', props: { agent, sessions } }] };

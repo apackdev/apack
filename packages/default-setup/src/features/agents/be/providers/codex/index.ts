@@ -40,7 +40,7 @@ export const codexAgent: AgentProvider = {
     const server = await connect();
     const { account, requiresOpenaiAuth } = await server.request('account/read', { refreshToken: false });
     if (account) return account.email ?? account.type ?? 'an account';
-    return requiresOpenaiAuth === false ? 'no account, which it needs none of' : undefined;
+    return requiresOpenaiAuth === false ? 'no account needed' : undefined;
   },
 
   close: disconnect,

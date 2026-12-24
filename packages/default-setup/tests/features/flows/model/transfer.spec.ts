@@ -63,12 +63,12 @@ describe('a flow as a file', () => {
   };
 
   it.each<[string, string, string]>([
-    ['no JSON', 'label: Everything', 'It is not JSON'],
-    ['an empty file', '', 'It is not JSON'],
-    ['an empty list', '[]', 'It is empty'],
-    ['a text', '"flow"', 'It should be an object'],
+    ['no JSON', 'label: Everything', 'Not valid JSON'],
+    ['an empty file', '', 'Not valid JSON'],
+    ['an empty list', '[]', 'The list is empty'],
+    ['a text', '"flow"', 'The file should be an object'],
     ['a list with something else in it', `[${flowFile(flow)}, 5]`, 'Item 2 should be an object'],
-    ['a script', broken((file) => (file.code = 'return 1;')), 'It is a script: import it in Scripts'],
+    ['a script', broken((file) => (file.code = 'return 1;')), 'This is a script. Import it in Scripts'],
     ['nothing to know it by', broken((file) => delete file.id), 'id is missing'],
     ['the id of something else', broken((file) => (file.id = 'Script-1')), 'id should be "Flow-…"'],
     ['no name', broken((file) => (file.label = ' ')), 'label is empty'],
@@ -78,7 +78,7 @@ describe('a flow as a file', () => {
     [
       'a step there is none of',
       broken((file) => (file.triggers[0].steps[0].branches[0].steps[1].type = 'query')),
-      'triggers[0].steps[0].branches[0].steps[1].type is "query", and there is no such step',
+      `triggers[0].steps[0].branches[0].steps[1].type is "query", which isn't a kind of step`,
     ],
     [
       'an unknown comparison',
@@ -90,7 +90,7 @@ describe('a flow as a file', () => {
       broken((file) => (file.triggers[0].steps[2].maxTokens = 'many')),
       'triggers[0].steps[2].maxTokens should be a number',
     ],
-    ['two steps of one id', broken((file) => (file.triggers[0].steps[3].id = 'deep')), 'Two of its parts have the id "deep"'],
+    ['two steps of one id', broken((file) => (file.triggers[0].steps[3].id = 'deep')), 'Two of its triggers or steps have the ID "deep"'],
   ])('is refused with %s, saying where', (_what, text, problem) => {
     expect(() => flowsIn(text)).toThrow(problem);
   });

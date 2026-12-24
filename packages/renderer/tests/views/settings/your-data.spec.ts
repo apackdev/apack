@@ -157,7 +157,7 @@ describe('backing up', () => {
   });
 
   it.each([
-    ['folder', 'Back up to', 'Enter the folder’s full path.'],
+    ['folder', 'Back up to', "Enter the folder's full path."],
     ['name', 'Name', '/backups/weekly already exists.'],
   ])('says beside the field what is wrong with the %s, until one of them is changed', async (kind, name, message) => {
     localStorage.setItem('host/settings:backup-folder', 'backups');
@@ -231,9 +231,9 @@ describe('what goes on', () => {
     await open();
     const when = formatDateTime(at);
     expect(ends()).toEqual([
-      `Couldn’t back up ${when} The disk is full`,
+      `Couldn't back up ${when} The disk is full`,
       `Restored ${when}`,
-      `Couldn’t reset apack ${when} The files are locked`,
+      `Couldn't reset apack ${when} The files are locked`,
     ]);
   });
 
@@ -253,19 +253,19 @@ describe('what goes on', () => {
     unmountAll();
     failing.reject(new Refusal('failed', 'The disk is full'));
     await settle();
-    expect(prompts.notices[1]).toEqual({ kind: 'error', title: 'Couldn’t restore the backup', text: 'The disk is full' });
+    expect(prompts.notices[1]).toEqual({ kind: 'error', title: "Couldn't restore the backup", text: 'The disk is full' });
   });
 
   it.each([
     ['busy', 'A pack is being installed.', 'A pack is being installed.'],
-    ['disconnected', 'The link closed', 'apack’s backend stopped before it finished. Check your data before you try again.'],
+    ['disconnected', 'The link closed', "apack's backend stopped before it finished. Check your data before you try again."],
   ])('is told in a notice when the app keeps no end of it: %s', async (kind, message, text) => {
     does.exportBackup = async () => {
       throw new Refusal(kind, message);
     };
     await ready();
     await press('Back up');
-    expect(prompts.notices).toEqual([{ kind: 'error', title: 'Couldn’t back up', text }]);
+    expect(prompts.notices).toEqual([{ kind: 'error', title: "Couldn't back up", text }]);
     expect(buttons()).toEqual(['on', 'on', 'on']);
   });
 });
@@ -333,7 +333,7 @@ describe('restoring', () => {
     expect(prompts.confirmations).toMatchObject([{ title: 'Restore this backup?', action: 'Restore', danger: true }]);
     expect(questions()[0]).toMatch(goes);
     expect(questions()[0]!.includes('Your flow run history is kept')).toBe(stays);
-    expect(questions()[0]).toContain('can’t be undone');
+    expect(questions()[0]).toContain("can't be undone");
     expect(asked('importBackup')).toEqual([]);
   });
 
@@ -356,8 +356,8 @@ describe('restoring', () => {
     await settle();
     const said = ends()[1];
     expect(said).toContain('The backup is missing your flow run history, so the current data was kept.');
-    expect(said).toContain('The pack “Cooking” isn’t running. Its data was restored too (12 entries)');
-    expect(said).toContain('The backup also contains 1 entry from a pack that isn’t installed (Relic).');
+    expect(said).toContain("The pack “Cooking” isn't running. Its data was restored too (12 entries)");
+    expect(said).toContain("The backup also contains 1 entry from a pack that isn't installed (Relic).");
   });
 
   it.each([true, false])('asks again about a backup of a newer app before it leaves out what it can’t take: %s', async (goesOn) => {
@@ -380,7 +380,7 @@ describe('resetting', () => {
     await open();
     await press('Reset apack…');
     expect(prompts.confirmations).toMatchObject([{ action: 'Erase everything', danger: true }]);
-    for (const what of ['your content', 'images and files', 'settings', 'flow run history', 'API keys', 'can’t be undone'])
+    for (const what of ['your content', 'images and files', 'settings', 'flow run history', 'API keys', "can't be undone"])
       expect(questions()[0]).toContain(what);
     expect(app.asked).toEqual([]);
   });
@@ -452,12 +452,12 @@ describe('a backup first', () => {
   it('that could not be made is no reason to go on', async () => {
     localStorage.setItem('host/settings:backup-folder', 'backups');
     does.exportBackup = async () => {
-      throw new Refusal('folder', 'Enter the folder’s full path.');
+      throw new Refusal('folder', "Enter the folder's full path.");
     };
     answers = ['instead', true];
     await open();
     await press('Reset apack…');
-    expect(problemOf('Back up to')).toContain('Enter the folder’s full path.');
+    expect(problemOf('Back up to')).toContain("Enter the folder's full path.");
     expect(document.activeElement, 'far from what was pressed').toBe(field('Back up to'));
     expect([questions().length, asked('resetApp')]).toEqual([1, []]);
   });
@@ -470,7 +470,7 @@ describe('a backup first', () => {
     answers = ['instead', true];
     await open();
     await press('Reset apack…');
-    expect(prompts.notices).toEqual([{ kind: 'error', title: 'Couldn’t back up', text: 'The disk is full' }]);
+    expect(prompts.notices).toEqual([{ kind: 'error', title: "Couldn't back up", text: 'The disk is full' }]);
     expect([questions().length, asked('resetApp')]).toEqual([1, []]);
   });
 

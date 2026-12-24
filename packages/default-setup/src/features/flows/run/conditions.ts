@@ -93,13 +93,13 @@ export function isMatch(text: string, pattern: string, time = PATTERN_TIME): boo
   try {
     tried = new RegExp(pattern);
   } catch {
-    throw new Error(`"${pattern}" is not a pattern (a regular expression)`);
+    throw new Error(`"${pattern}" isn't a valid regular expression`);
   }
   try {
     // oxlint-disable-next-line apack/clock -- it holds this thread, so nothing else here can end it
     return runInNewContext('pattern.test(text)', { pattern: tried, text }, { timeout: time }) as boolean;
   } catch {
-    throw new Error(`The pattern "${pattern}" takes too long to try on this text`);
+    throw new Error(`The pattern "${pattern}" takes too long to match on this text`);
   }
 }
 

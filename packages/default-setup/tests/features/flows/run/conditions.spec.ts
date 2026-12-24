@@ -50,12 +50,12 @@ describe('comparing two values', () => {
   });
 
   it('says what is wrong with a pattern rather than answering for it', () => {
-    expect(() => compare('matches', 'a', '(')).toThrow('"(" is not a pattern');
+    expect(() => compare('matches', 'a', '(')).toThrow(`"(" isn't a valid regular expression`);
   });
 
   it('gives up on a pattern that would hold up the app', () => {
     // Tried to its end, this takes longer than anyone lives
-    expect(() => isMatch(`${'a'.repeat(100)}!`, '(a+)+$', 50)).toThrow('The pattern "(a+)+$" takes too long to try on this text');
+    expect(() => isMatch(`${'a'.repeat(100)}!`, '(a+)+$', 50)).toThrow('The pattern "(a+)+$" takes too long to match on this text');
   });
 });
 

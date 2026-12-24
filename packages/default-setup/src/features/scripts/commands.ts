@@ -21,13 +21,13 @@ export const add = ({ kind, label, ...more }: Pick<ScriptFields, 'kind' | 'label
 
 export function change({ id, changes }: { id: string; changes: Changes }, { refuse }: CommandScope<'not-found'>): void {
   const script = findScript(id);
-  if (!script) throw refuse('not-found', 'That script was deleted');
+  if (!script) throw refuse('not-found', 'This script was deleted');
   update(script.rowId ?? create('Script', { ...fieldsOf(script), overrides: { id, code: script.code } }).id(), changes);
 }
 
 export function duplicate({ id }: { id: string }, { refuse }: CommandScope<'not-found'>): string {
   const script = findScript(id);
-  if (!script) throw refuse('not-found', 'That script was deleted');
+  if (!script) throw refuse('not-found', 'This script was deleted');
   return create('Script', { ...fieldsOf(script), label: `${script.label} (copy)` }).id();
 }
 

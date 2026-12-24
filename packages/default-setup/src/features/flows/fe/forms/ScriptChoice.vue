@@ -10,9 +10,7 @@
       @update:model-value="emit('update:modelValue', $event || undefined)"
     />
     <div class="flex gap-1">
-      <Button v-if="chosen" size="sm" variant="ghost" :icon="Pencil" @click="edit(chosen.id)">
-        Edit {{ kind === 'action' ? 'the action' : 'the prompt' }}
-      </Button>
+      <Button v-if="chosen" size="sm" variant="ghost" :icon="Pencil" @click="edit(chosen.id)"> Edit {{ kind }} </Button>
       <Button size="sm" variant="ghost" :icon="Plus" @click="make">New {{ kind }}</Button>
     </div>
   </div>
@@ -53,7 +51,7 @@ const edit = (id: string) => untypedOpenSurface(ref('scripts'), { type: 'PAGE.GO
 const { run } = useFeature('scripts');
 async function make() {
   const made = await run.add({ kind: props.kind, label: `New ${props.kind}` });
-  if (!made.ok) return notify({ kind: 'error', title: 'It could not be made', text: made.failure.message });
+  if (!made.ok) return notify({ kind: 'error', title: `Couldn't create the ${props.kind}`, text: made.failure.message });
   emit('update:modelValue', made.value);
   edit(made.value);
 }

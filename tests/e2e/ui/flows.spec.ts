@@ -9,7 +9,7 @@ const flowOf = (page: Page, name: string) => page.getByRole('tree', { name: 'Flo
 /** A card of the flow that is open. Its name goes on with how it went, once it ran */
 const card = (page: Page, name: string) => page.locator('button[aria-keyshortcuts]').filter({ hasText: name });
 /** Which run the cards show, and how it went */
-const ran = (page: Page) => page.getByRole('status').filter({ hasText: 'Open this run' });
+const ran = (page: Page) => page.getByRole('status').filter({ hasText: 'Open run' });
 
 /** Chooses a command by its name, as somebody does who sees no button for it. It is listed with whose it is */
 async function command(page: Page, name: string, of?: string) {
@@ -45,8 +45,8 @@ test('an example is turned on, and tried with what may happen: each of its steps
   await asked.getByRole('button', { name: 'Run', exact: true }).click();
 
   await expect(ran(appPage)).toContainText('Done');
-  await expect(ran(appPage)).toContainText('Run by hand');
-  const panel = appPage.getByRole('complementary', { name: 'About what is chosen' });
+  await expect(ran(appPage)).toContainText('Run manually');
+  const panel = appPage.getByRole('complementary', { name: 'Step details' });
   await card(appPage, 'How did it end?').click();
   await expect(panel).toContainText('It failed');
   await card(appPage, 'Tell me').click();
@@ -77,9 +77,9 @@ test('a flow is made with the keyboard alone, and says at its step why it can’
   await tabTo(appPage, appPage.getByRole('button', { name: 'Add a step after You sent a message' }));
   await pick('branch');
   await keyboard.press('Enter');
-  await expect(field('Name of branch 1')).toBeFocused();
+  await expect(field('Branch 1 name')).toBeFocused();
   await keyboard.type('Hello');
-  await tabTo(appPage, appPage.getByRole('combobox', { name: 'What is compared' }));
+  await tabTo(appPage, appPage.getByRole('combobox', { name: 'Value to compare' }));
   await pick('text');
   await tabTo(appPage, field('Compared with'));
   await keyboard.type('hello');
@@ -102,7 +102,7 @@ test('a flow is made with the keyboard alone, and says at its step why it can’
   // Nobody gave the app a key for this model
   await expect(ran(appPage)).toContainText('Failed');
 
-  await appPage.getByRole('button', { name: 'More', exact: true }).click();
+  await appPage.getByRole('button', { name: 'More actions' }).click();
   await appPage.getByRole('menuitem', { name: 'Delete…' }).click();
   await appPage.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
   await expect(flowOf(appPage, 'Tell me when an agent fails')).toBeVisible();
@@ -117,7 +117,7 @@ test('a shipped action is changed, seen beside what ships, and put back', async 
     .click();
   /** What stands beside the name of the script that is open: the list behind it says the same, unseen */
   const origin = (words: string) => appPage.getByText(words, { exact: true }).filter({ visible: true });
-  await expect(origin('Built in')).toBeVisible();
+  await expect(origin('Built-in')).toBeVisible();
   await appPage.getByRole('textbox', { name: 'Code of Notify' }).focus();
   await appPage.keyboard.press('ControlOrMeta+a');
   await appPage.keyboard.insertText("services.flows.notify(params.title.toUpperCase(), 'Mine');");
@@ -129,9 +129,9 @@ test('a shipped action is changed, seen beside what ships, and put back', async 
   await expect(diff).toContainText('params.text');
   await expect(diff).toContainText('toUpperCase');
 
-  await appPage.getByRole('button', { name: 'More', exact: true }).click();
+  await appPage.getByRole('button', { name: 'More actions' }).click();
   await appPage.getByRole('menuitem', { name: 'Reset…' }).click();
   await appPage.getByRole('alertdialog').getByRole('button', { name: 'Reset' }).click();
-  await expect(origin('Built in')).toBeVisible();
+  await expect(origin('Built-in')).toBeVisible();
   await expect(appPage.locator('.editor-frame .view-lines').first()).toContainText('params.text');
 });

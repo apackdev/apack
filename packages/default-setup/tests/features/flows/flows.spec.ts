@@ -134,8 +134,8 @@ describe('the list', () => {
       { label: 'Answer the door', starts: ['Someone rang'], problems: [] },
       {
         label: 'Mine',
-        starts: ['Every hour at :00', 'By hand, or by another flow'],
-        problems: ['Its action is gone: choose another'],
+        starts: ['Every hour at :00', 'Run manually or by another flow'],
+        problems: ['The action no longer exists. Choose another'],
       },
     ]);
   });
@@ -145,8 +145,8 @@ describe('the list', () => {
     const { events, actions, prompts, flows: others } = catalog();
     expect(events).toEqual(
       expect.arrayContaining([
-        { name: 'flow.run', label: 'By hand, or by another flow', payload: {} },
-        expect.objectContaining({ name: 'app.started', label: 'The app started' }),
+        { name: 'flow.run', label: 'Run manually or by another flow', payload: {} },
+        expect.objectContaining({ name: 'app.started', label: 'apack started' }),
         { name: 'door.rang', label: 'Someone rang', payload: expect.objectContaining({ properties: { by: { type: 'string' } } }) },
       ]),
     );

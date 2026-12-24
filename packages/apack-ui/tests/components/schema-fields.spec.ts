@@ -317,9 +317,9 @@ describe('what is wrong', () => {
       'a name in another form',
       { type: 'array', items: { type: 'string', pattern: '^\\w+$' } },
       ['ok', 'a b'],
-      ['“a b”: This isn’t a valid value'],
+      ["“a b”: This isn't a valid value"],
     ],
-    ['what isn’t JSON', {}, '{ a: 1 }', ['This isn’t valid JSON']],
+    ['what isn’t JSON', {}, '{ a: 1 }', ["This isn't valid JSON"]],
     ['a choice that isn’t there any more', { type: 'string', enum: ['a'] }, 'b', ['Choose one of the options']],
   ])('%s', (_what, schema, shown, problems) => {
     expect(wrongWith(fieldOf(schema), shown)).toEqual(problems);

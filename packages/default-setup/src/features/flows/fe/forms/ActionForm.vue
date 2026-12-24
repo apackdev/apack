@@ -6,8 +6,8 @@
     :libs="libs"
     @update:value="patch(step.id, { code: $event }, 'code')"
   >
-    What it returns is its result. It reads <code>params.event</code>, <code>params.steps</code>, <code>params.last</code> and
-    <code>params.flow</code>, and can do what any action can.
+    What the code returns is the step's result. It can read <code>params.event</code>, <code>params.steps</code>,
+    <code>params.last</code> and <code>params.flow</code>, and do anything an action can.
   </CodeField>
   <template v-else>
     <ScriptChoice kind="action" :scripts="catalog.actions" :model-value="step.action" @update:model-value="choose" />

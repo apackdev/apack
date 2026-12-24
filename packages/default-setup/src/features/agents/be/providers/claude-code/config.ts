@@ -25,16 +25,16 @@ async function readSettings(): Promise<Record<string, unknown>> {
     text = await fs.promises.readFile(file, 'utf8');
   } catch (error) {
     if (isMissing(error)) return {};
-    throw new Error(`Claude Code's settings could not be read from ${file}: ${(error as Error).message}`, { cause: error });
+    throw new Error(`Couldn't read Claude Code's settings from ${file}: ${(error as Error).message}`, { cause: error });
   }
   let settings: unknown;
   try {
     settings = JSON.parse(text);
   } catch (error) {
-    throw new Error(`${file} is not valid JSON, so nothing was changed in it: ${(error as Error).message}`, { cause: error });
+    throw new Error(`${file} isn't valid JSON, so it wasn't changed: ${(error as Error).message}`, { cause: error });
   }
   if (settings === null || typeof settings !== 'object' || Array.isArray(settings)) {
-    throw new Error(`${file} does not hold a JSON object, so nothing was changed in it`);
+    throw new Error(`${file} doesn't contain a JSON object, so it wasn't changed`);
   }
   return settings as Record<string, unknown>;
 }
@@ -57,7 +57,7 @@ async function writeSettings(settings: Record<string, unknown>): Promise<void> {
     await fs.promises.rename(written, file);
   } catch (error) {
     await fs.promises.rm(written, { force: true });
-    if (isMissing(error)) throw new Error(`There is no folder ${configFolder()}. Is Claude Code installed?`, { cause: error });
+    if (isMissing(error)) throw new Error(`The folder ${configFolder()} doesn't exist. Is Claude Code installed?`, { cause: error });
     throw error;
   }
 }

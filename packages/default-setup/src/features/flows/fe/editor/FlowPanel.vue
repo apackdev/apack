@@ -1,11 +1,11 @@
 <template>
   <div class="flex flex-col gap-5 p-3">
-    <TextArea label="What it is for" :model-value="document.description ?? ''" @update:model-value="describe" />
+    <TextArea label="Description" :model-value="document.description ?? ''" @update:model-value="describe" />
     <section aria-labelledby="flow-runs">
-      <h3 id="flow-runs" class="mb-1 text-sm font-medium">What it did</h3>
+      <h3 id="flow-runs" class="mb-1 text-sm font-medium">Runs</h3>
       <LoadState inset :of="runs" what="the runs" />
       <RunRows v-if="runs.data?.length" :runs="runs.data" :catalog="catalog" is-of-one-flow :shown="shown" @open="emit('show', $event)" />
-      <p v-else-if="runs.data" class="text-xs text-fg-subtle">It hasn't run yet.</p>
+      <p v-else-if="runs.data" class="text-xs text-fg-subtle">No runs yet.</p>
     </section>
   </div>
 </template>

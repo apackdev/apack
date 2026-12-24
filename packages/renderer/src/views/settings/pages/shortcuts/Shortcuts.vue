@@ -30,6 +30,6 @@ async function forget() {
   });
   if (!sure) return;
   const result = await reset(['shortcuts']);
-  if (result.status === 'refused') notify({ kind: 'error', title: 'Couldn’t reset the shortcuts', text: result.problems.join('\n') });
+  if (result.status === 'refused') notify({ kind: 'error', title: "Couldn't reset the shortcuts", text: result.problems.join('\n') });
 }
 </script>

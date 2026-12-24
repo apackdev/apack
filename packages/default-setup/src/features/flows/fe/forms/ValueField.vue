@@ -12,16 +12,16 @@
     <SchemaForm
       v-if="isPath && hasFallback"
       class="border-l-2 border-line pl-3"
-      :schema="formOf({ ...schema, title: 'If it is missing', description: undefined })"
+      :schema="formOf({ ...schema, title: 'If missing', description: undefined })"
       :model-value="{ [name]: fallback }"
       @update:model-value="emit('fallback', $event[name])"
     />
     <div v-if="isPath || paths.length > 0" class="absolute -top-0.5 right-0">
       <Menu v-if="isPath" :items="aboutIt" align="end">
-        <IconButton :icon="Braces" :label="`How it is taken from before: ${label}`" size="sm" tone="accent" />
+        <IconButton :icon="Braces" :label="`Actions for ${label}`" size="sm" tone="accent" />
       </Menu>
-      <Picker v-else :label="`Take it from before: ${label}`" :options="pathOptions(paths)" @pick="take">
-        <IconButton :icon="Braces" :label="`Take it from before: ${label}`" size="sm" />
+      <Picker v-else :label="`Use data from an earlier step for ${label}`" :options="pathOptions(paths)" @pick="take">
+        <IconButton :icon="Braces" :label="`Use data from an earlier step for ${label}`" size="sm" />
       </Picker>
     </div>
   </div>
@@ -110,14 +110,14 @@ const isFallbackAsked = ref(false);
 const hasFallback = computed(() => isFallbackAsked.value || props.fallback !== undefined);
 
 const aboutIt = (): MenuItem[] => [
-  { label: 'Write it here instead', icon: Pencil, run: () => void turnInto(undefined) },
+  { label: 'Enter a value instead', icon: Pencil, run: () => void turnInto(undefined) },
   ...(isText.value
-    ? [{ label: 'Write words around it', icon: TextCursorInput, run: () => void turnInto(`{{ ${String(props.value).trim()} }}`) }]
+    ? [{ label: 'Add text around it', icon: TextCursorInput, run: () => void turnInto(`{{ ${String(props.value).trim()} }}`) }]
     : []),
   ...(props.takesFallback
     ? [
         {
-          label: 'Use something else if it is missing',
+          label: 'Use another value if missing',
           checked: hasFallback.value,
           run() {
             if (hasFallback.value) emit('fallback', undefined);

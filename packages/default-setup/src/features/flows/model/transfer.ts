@@ -24,7 +24,7 @@ export const flowFile = (flow: FlowDefinition): string => `${JSON.stringify({ id
 /** The flows in a file. Throws for one that holds anything else, saying what is wrong and where */
 export const flowsIn = (text: string): FlowDefinition[] =>
   objectsIn(text).map((flow) => {
-    if (flow.code !== undefined) throw new Error('It is a script: import it in Scripts');
+    if (flow.code !== undefined) throw new Error('This is a script. Import it in Scripts');
     const document: FlowDefinition = {
       id: idAt('Flow')(flow.id, 'id'),
       label: nameAt(flow.label, 'label'),
@@ -39,7 +39,7 @@ export const flowsIn = (text: string): FlowDefinition[] =>
 function refuseTwice(document: FlowDocument): void {
   const seen = new Set<string>();
   for (const id of [...document.triggers.map((trigger) => trigger.id), ...stepsOf(document).map(({ step }) => step.id)]) {
-    if (seen.has(id)) throw new Error(`Two of its parts have the id "${id}"`);
+    if (seen.has(id)) throw new Error(`Two of its triggers or steps have the ID "${id}"`);
     seen.add(id);
   }
 }
@@ -94,7 +94,7 @@ function stepAt(value: unknown, at: string): FlowStep {
     case 'run-flow':
       return { ...base, type, ...optionalAt<Own<RunFlowStep>>(step, at, { flow: textAt, trigger: textAt, event: (event) => event }) };
     default:
-      if (!type.includes('/')) throw new Error(`${at}.type is "${type}", and there is no such step`);
+      if (!type.includes('/')) throw new Error(`${at}.type is "${type}", which isn't a kind of step`);
       return { ...base, type: type as PackStep['type'], ...optionalAt<Own<PackStep>>(step, at, params) };
   }
 }

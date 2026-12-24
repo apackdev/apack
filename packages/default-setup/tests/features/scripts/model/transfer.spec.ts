@@ -24,9 +24,9 @@ describe('a script as a file', () => {
   });
 
   it.each<[string, object, string]>([
-    ['a flow', { triggers: [] }, 'It is a flow: import it in Flows'],
+    ['a flow', { triggers: [] }, 'This is a flow. Import it in Flows'],
     ['no id', { id: undefined }, 'id is missing'],
-    ['the id of something else', { id: 'Thread-1' }, 'id should be "Script-…", or "<pack>/<name>" for one that a pack ships'],
+    ['the id of something else', { id: 'Thread-1' }, 'id should be "Script-…", or "<pack>/<name>" for one that comes with a pack'],
     ['half an id', { id: 'Script-' }, 'id should be "Script-…"'],
     ['another kind', { kind: 'step' }, 'kind should be one of action, prompt'],
     ['params that are a list', { params: [] }, 'params should be an object'],

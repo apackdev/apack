@@ -12,7 +12,7 @@ export const scriptFile = (script: ScriptFile): string => `${JSON.stringify({ id
 /** The scripts in a file. Throws for one that holds anything else, saying what is wrong and where */
 export const scriptsIn = (text: string): ScriptFile[] =>
   objectsIn(text).map((script) => {
-    if (script.triggers !== undefined) throw new Error('It is a flow: import it in Flows');
+    if (script.triggers !== undefined) throw new Error('This is a flow. Import it in Flows');
     return {
       id: idAt('Script')(script.id, 'id'),
       kind: oneOf(['action', 'prompt'])(script.kind, 'kind'),

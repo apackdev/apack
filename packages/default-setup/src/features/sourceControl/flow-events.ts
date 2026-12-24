@@ -8,6 +8,6 @@ export const flowEvents = {
       hash: text({ label: 'Commit' }),
       message: text({ label: 'Message' }),
     },
-    { label: 'You made a commit', help: 'In the app. One made in a terminal, or by an agent, is not told of.' },
+    { label: 'You made a commit', help: 'Only commits made in apack, not in a terminal or by an agent.' },
   ),
 };

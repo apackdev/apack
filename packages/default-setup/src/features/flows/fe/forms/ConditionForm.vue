@@ -1,15 +1,15 @@
 <template>
   <div class="flex min-w-0 flex-col gap-2">
-    <Segmented :model-value="kind" :label="`When ${name} is taken`" hide-label size="sm" :options="KINDS" @update:model-value="turnInto" />
+    <Segmented :model-value="kind" :label="`When to take ${name}`" hide-label size="sm" :options="KINDS" @update:model-value="turnInto" />
     <CodeField
       v-if="'code' in when"
-      :label="`When ${name} is taken`"
+      :label="`When to take ${name}`"
       :value="when.code"
       :libs="libs"
       is-short
       @update:value="emit('change', { code: $event }, 'code')"
     >
-      One expression that is true or false, of <code>event</code>, <code>steps</code>, <code>last</code> and <code>flow</code>.
+      An expression that is true or false. It can read <code>event</code>, <code>steps</code>, <code>last</code> and <code>flow</code>.
     </CodeField>
     <template v-else>
       <div v-for="(comparison, index) in comparisons" :key="index" class="flex min-w-0 flex-col gap-1.5">
@@ -17,16 +17,16 @@
         <div class="flex min-w-0 items-start gap-1">
           <PathField
             class="min-w-0 flex-1"
-            label="What is compared"
+            label="Value to compare"
             hide-label
             size="sm"
             :model-value="comparison.path"
             @update:model-value="write(index, { path: $event })"
           />
-          <IconButton v-if="comparisons.length > 1" :icon="X" label="Remove this comparison" size="sm" @click="drop(index)" />
+          <IconButton v-if="comparisons.length > 1" :icon="X" label="Remove condition" size="sm" @click="drop(index)" />
         </div>
         <Select
-          label="How it compares"
+          label="Comparison"
           hide-label
           size="sm"
           :options="WORDS"
@@ -41,7 +41,7 @@
         />
       </div>
       <Button size="sm" variant="ghost" :icon="Plus" class="self-start" @click="emit('change', build([...comparisons, NEW_COMPARISON]))">
-        {{ kind === 'all' ? 'And also' : 'Or else' }}
+        Add condition
       </Button>
     </template>
   </div>

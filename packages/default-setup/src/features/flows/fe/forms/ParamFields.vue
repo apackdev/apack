@@ -12,10 +12,10 @@
       @change="write('params', name, $event)"
       @fallback="write('fallbacks', name, $event)"
     />
-    <p v-if="Object.keys(schema.properties).length === 0" class="text-sm text-fg-subtle">It takes nothing.</p>
+    <p v-if="Object.keys(schema.properties).length === 0" class="text-sm text-fg-subtle">This step has no inputs.</p>
     <p v-for="name in left" :key="name" class="flex items-center gap-2 text-xs text-fg-subtle">
-      <span class="min-w-0 flex-1">“{{ name }}” is asked for no more.</span>
-      <Button size="sm" variant="ghost" @click="drop(name)">Remove it</Button>
+      <span class="min-w-0 flex-1">“{{ name }}” is no longer an input.</span>
+      <Button size="sm" variant="ghost" @click="drop(name)">Remove</Button>
     </p>
   </div>
 </template>

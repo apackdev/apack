@@ -1,5 +1,5 @@
 <template>
-  <ContextMenu ref="menu" :items="menuItems" :label="`What to do with ${name}`">
+  <ContextMenu ref="menu" :items="menuItems" :label="`Actions for ${name}`">
     <div
       class="w-60 border bg-raised transition-colors duration-fast"
       :class="[

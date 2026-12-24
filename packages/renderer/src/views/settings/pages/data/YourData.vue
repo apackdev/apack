@@ -86,7 +86,7 @@ function tell(job: Job, outcome: Outcome<unknown, { kind: string; message: strin
   }
   const { kind, message } = outcome.failure;
   if (kind === 'failed' && isSeen) return;
-  const why = kind === 'disconnected' ? 'apack’s backend stopped before it finished. Check your data before you try again.' : message;
+  const why = kind === 'disconnected' ? "apack's backend stopped before it finished. Check your data before you try again." : message;
   notify({ kind: 'error', title: WORDS[job].failed, text: why });
 }
 
@@ -132,7 +132,7 @@ async function restore(from: string, backup: BackupSummary, madeIn?: string) {
   if (!outcome.ok && outcome.failure.kind === 'unknown-databases') {
     const withoutThem = await confirm({
       title: 'Restore without some of the data?',
-      text: `This backup was made by a newer version of apack. It also contains ${outcome.failure.databases.join(', ')}, which this version can’t restore. Nothing has been changed yet.`,
+      text: `This backup was made by a newer version of apack. It also contains ${outcome.failure.databases.join(', ')}, which this version can't restore. Nothing has been changed yet.`,
       action: 'Restore the rest',
       danger: true,
     });
@@ -145,7 +145,7 @@ async function restore(from: string, backup: BackupSummary, madeIn?: string) {
 async function reset(madeIn?: string) {
   const sure = await confirm({
     title: 'Erase everything in apack?',
-    text: `${backedUpIn(madeIn)}This deletes your content, images and files, settings, flow run history and API keys. Backups never include API keys. Installed packs are kept. apack then restarts. This can’t be undone.`,
+    text: `${backedUpIn(madeIn)}This deletes your content, images and files, settings, flow run history and API keys. Backups never include API keys. Installed packs are kept. apack then restarts. This can't be undone.`,
     action: 'Erase everything',
     danger: true,
     instead: madeIn ? undefined : backUpFirst((folder) => void reset(folder)),

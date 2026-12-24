@@ -154,7 +154,7 @@ describe('a slash command', () => {
     const sent: Array<{ client?: string; event: { type: string } }> = [];
     const stopListening = testRootEvents.onSurfaceSend(({ event }, client) => sent.push({ client, event }));
     await app.asked('slash', { threadId: one.thread, name: 'fork', text: '' });
-    await settles(() => expect(one.shown().at(-1)).toMatch(/^assistant: Goes on in/));
+    await settles(() => expect(one.shown().at(-1)).toMatch(/^assistant: Continues in/));
     stopListening();
     expect(sent.filter(({ event }) => event.type === 'SHOW_THREAD')).toMatchObject([{ client: window.client }]);
   });

@@ -44,7 +44,7 @@ describe('an expression', () => {
     expect(problemWithCron('0 9 * * 1-5')).toBeUndefined();
     expect(problemWithCron('0 25 * * *')).toMatch('out of range');
     expect(problemWithCron('soon')).toMatch('5 or 6 field');
-    expect(problemWithCron('0 0 31 2 *')).toBe('It never comes');
+    expect(problemWithCron('0 0 31 2 *')).toBe('It never runs');
   });
 
   it('says when it comes next, in the time of this computer', () => {

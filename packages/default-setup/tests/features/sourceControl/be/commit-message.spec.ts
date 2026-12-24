@@ -52,7 +52,7 @@ it('says why there is none', async () => {
   work.fakes.answerOneShotsWith('```\n\n```');
   await expect(write()).rejects.toThrow('The answer held no commit message');
   work.fakes.answerOneShotsWith('\n');
-  await expect(write()).rejects.toThrow('gave no answer');
+  await expect(write()).rejects.toThrow("didn't answer");
 });
 
 it('is about what is staged, and about every change where nothing is', async () => {

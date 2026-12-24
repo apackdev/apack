@@ -8,9 +8,9 @@ export type Job = NonNullable<DataWork['doing']>;
 
 /** How each ended, in a line */
 export const WORDS: Record<Job, { done: string; failed: string }> = {
-  backup: { done: 'Backed up', failed: 'Couldn’t back up' },
-  restore: { done: 'Restored', failed: 'Couldn’t restore the backup' },
-  reset: { done: 'Everything was erased', failed: 'Couldn’t reset apack' },
+  backup: { done: 'Backed up', failed: "Couldn't back up" },
+  restore: { done: 'Restored', failed: "Couldn't restore the backup" },
+  reset: { done: 'Everything was erased', failed: "Couldn't reset apack" },
 };
 
 /** How the last one ended, as the page shows it. `said` words what came of one that went through */
@@ -38,8 +38,8 @@ export function aboutBackup(backup: BackupSummary): [term: string, said: string]
 
 /** What goes when a backup is restored, and what doesn't */
 export function whatRestoringLoses(backup: BackupSummary): string {
-  const stays = backup.databases.includes('runHistory') ? '' : ' Your flow run history is kept, because the backup doesn’t include any.';
-  return `This replaces ${held(backup)}. Anything newer than the backup is lost, and running flows are stopped.${stays} This can’t be undone.`;
+  const stays = backup.databases.includes('runHistory') ? '' : " Your flow run history is kept, because the backup doesn't include any.";
+  return `This replaces ${held(backup)}. Anything newer than the backup is lost, and running flows are stopped.${stays} This can't be undone.`;
 }
 
 /** What a person should know of what came back, a line each */
@@ -53,8 +53,8 @@ export function aboutRestored({ missingDatabases, unknownEntityTypes }: Restored
     ...missingDatabases.map((name) => `The backup is missing ${listed(HELD[name])}, so the current data was kept.`),
     ...Array.from(packs, ([pack, types]) =>
       pack
-        ? `The pack “${pack}” isn’t running. Its data was restored too (${countOf(types)}) and will be available once the pack is installed and turned on.`
-        : `The backup also contains ${countOf(types)} from a pack that isn’t installed (${types.map(({ type }) => type).join(', ')}). The data was restored too and will be available once that pack is installed and turned on.`,
+        ? `The pack “${pack}” isn't running. Its data was restored too (${countOf(types)}) and will be available once the pack is installed and turned on.`
+        : `The backup also contains ${countOf(types)} from a pack that isn't installed (${types.map(({ type }) => type).join(', ')}). The data was restored too and will be available once that pack is installed and turned on.`,
     ),
   ];
 }

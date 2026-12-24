@@ -74,7 +74,7 @@ export async function forgetDropped(id: IdOf, provider: AgentProvider): Promise<
   }
   // With nothing of its own to keep, it has nothing to forget by starting again
   if (ref !== undefined && !left && cut.kept.length > 0) {
-    const text = `⚠️ ${provider.name} could not take its session back, so it starts a new one and is told what is left here.${why}`;
+    const text = `⚠️ Couldn't take ${provider.name}'s session back, so it starts a new one and is given the messages left here.${why}`;
     chat.sendSystemMessage({ threadId: thread, text });
   }
   transact(() => {

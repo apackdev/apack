@@ -4,7 +4,7 @@ import { defineFlow, type FlowDefinition } from '@apackdev/sdk/define';
 const agentFailed = defineFlow({
   id: 'agent-failed',
   label: 'Tell me when an agent fails',
-  description: 'Puts it in the list of what needs you, with the thread it was in and what went wrong',
+  description: 'Shows the thread and what went wrong under “Needs you”',
   triggers: [
     {
       id: 'ended',
@@ -23,7 +23,7 @@ const agentFailed = defineFlow({
                   id: 'thread',
                   type: 'action',
                   label: 'Look up its thread',
-                  code: "const thread = services.data.query.ids(params.event.threadId).pickOne(['topic']);\nreturn thread?.topic ?? 'a thread that is gone';",
+                  code: "const thread = services.data.query.ids(params.event.threadId).pickOne(['topic']);\nreturn thread?.topic ?? 'a deleted thread';",
                 },
                 {
                   id: 'tell',
@@ -31,7 +31,7 @@ const agentFailed = defineFlow({
                   label: 'Tell me',
                   action: 'default-setup/notify',
                   params: { title: 'An agent failed in “{{ $.steps.thread }}”', text: '$.event.error' },
-                  fallbacks: { text: 'It did not say why.' },
+                  fallbacks: { text: 'No reason was given.' },
                 },
               ],
             },
@@ -44,8 +44,8 @@ const agentFailed = defineFlow({
 
 const openThreads = defineFlow({
   id: 'open-threads',
-  label: 'Sum up my open threads each weekday morning',
-  description: 'An agent reads what was said last in those that are not done, and says where each one stands',
+  label: 'Summarize my open threads each weekday morning',
+  description: "An agent reads the latest messages in the threads that aren't done, and says where each one stands",
   triggers: [
     {
       id: 'morning',
@@ -61,7 +61,7 @@ const openThreads = defineFlow({
         {
           id: 'said',
           type: 'action',
-          label: 'Read what was said last in those not done',
+          label: 'Read the latest messages in open threads',
           code: `const open = params.steps.latest.rows.filter(({ status }) => status !== 'Done');
 const said = open.map(({ id, topic }) => {
   const last = services.data.query.ids(id).out('contains', 'Message').reverse().limit(4).pick(['sender', 'text']).reverse();
@@ -75,13 +75,13 @@ return said.join('\\n\\n');`,
           label: 'Are there any?',
           branches: [
             {
-              label: 'There are',
+              label: 'Yes',
               when: { all: [{ path: '$.steps.said', op: 'not-empty' }] },
               steps: [
                 {
                   id: 'summary',
                   type: 'action',
-                  label: 'Sum them up',
+                  label: 'Summarize the threads',
                   action: 'default-setup/ask-agent',
                   params: {
                     system: 'You tell someone where their work stands, in plain words and few of them.',
@@ -108,7 +108,7 @@ return said.join('\\n\\n');`,
 const askAboutPage = defineFlow({
   id: 'ask-about-page',
   label: 'Have an agent answer a page I tag “ask”',
-  description: 'It reads the page you gave the tag, and puts its answer on a page under it',
+  description: 'The agent reads the page and puts its answer on a subpage',
   triggers: [
     {
       id: 'tagged',
@@ -117,10 +117,10 @@ const askAboutPage = defineFlow({
         {
           id: 'which',
           type: 'branch',
-          label: 'Is it that tag?',
+          label: 'Is the tag “ask”?',
           branches: [
             {
-              label: 'It is “ask”',
+              label: 'Yes',
               when: { all: [{ path: '$.event.tag', op: 'equals', value: 'ask' }] },
               steps: [
                 {
@@ -137,14 +137,14 @@ const askAboutPage = defineFlow({
                   action: 'default-setup/ask-agent',
                   params: {
                     system:
-                      'You are given a page of someone’s notes. Answer what it asks. Where it asks nothing, say what is missing in it. Write markdown, without a title.',
+                      "You are given a page of someone's notes. Answer what it asks. Where it asks nothing, say what is missing in it. Write markdown, without a title.",
                     request: '$.steps.page.text',
                   },
                 },
                 {
                   id: 'put',
                   type: 'action',
-                  label: 'Put the answer under it',
+                  label: 'Add the answer as a subpage',
                   action: 'default-setup/add-page',
                   params: { title: 'Answer to {{ $.steps.page.title }}', content: '$.steps.answer.text', under: '$.steps.page.id' },
                 },
@@ -153,7 +153,7 @@ const askAboutPage = defineFlow({
                   type: 'action',
                   label: 'Tell me',
                   action: 'default-setup/notify',
-                  params: { title: '“{{ $.steps.page.title }}” was answered', text: 'The answer is on a page under it.' },
+                  params: { title: '“{{ $.steps.page.title }}” was answered', text: 'The answer is on a subpage.' },
                 },
               ],
             },

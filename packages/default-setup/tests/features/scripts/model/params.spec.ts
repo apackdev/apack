@@ -42,10 +42,10 @@ describe('what a script is run with', () => {
   it('is refused with everything that is wrong with it', () => {
     const wrong = { copies: 'many', loud: 'maybe', how: 'steady', tags: 'a', place: 'here' };
     expect(() => fitParams(takes, wrong)).toThrow(
-      '"Title" is needed. "Copies" takes a number, not "many". "Loud" takes yes or no, not "maybe". '
-        + '"Pace" takes one of fast, slow, not "steady". "Tags" takes a list, not "a". "Place" takes an object, not "here"',
+      '"Title" is required. "Copies" must be a number, not "many". "Loud" must be yes or no, not "maybe". '
+        + '"Pace" must be one of fast, slow, not "steady". "Tags" must be a list, not "a". "Place" must be an object, not "here"',
     );
-    expect(() => fitParams(takes, { title: 'a', copies: 0 })).toThrow('"Copies" takes a number of at least 1, not 0');
+    expect(() => fitParams(takes, { title: 'a', copies: 0 })).toThrow('"Copies" must be a number of at least 1, not 0');
     expect(() => fitParams(takes, { title: 'a', copies: 10 })).toThrow('at most 9');
   });
 });
@@ -79,8 +79,8 @@ describe('the params of a script of one’s own', () => {
 
   it('have names a script can write after `params.`', () => {
     expect(problemWithName('count', ['other'])).toBeUndefined();
-    expect(problemWithName('count', ['count'])).toBe('Another one has this name');
-    for (const name of ['', '2nd', 'two words', 'a-b']) expect(problemWithName(name, [])).toMatch(/^Letters/);
+    expect(problemWithName('count', ['count'])).toBe('This name is already used');
+    for (const name of ['', '2nd', 'two words', 'a-b']) expect(problemWithName(name, [])).toMatch(/^Use only letters/);
   });
 
   it('are called what whoever wrote the script calls them, or else by their name in words', () => {

@@ -60,7 +60,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       await one.quiet();
       expect(one.shown().slice(2)).toEqual([
         'user: say two',
-        `system: ⚠️ ${provider.name} no longer has its session, so it starts a new one here and is told what was said.`,
+        `system: ⚠️ ${provider.name} no longer has its session, so it starts a new one here and is given the conversation so far.`,
         'assistant: two',
       ]);
       expect(toldTo(work.fakes)).toMatch(/You go on with a conversation the user had before.*say one/);
@@ -227,10 +227,10 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       one.say('say two');
       await shows(one, 'assistant: [ok] hello');
       await restartApp(work);
-      expect(one.turns()).toMatchObject([{ state: 'failed', error: 'The app was restarted before this was done' }]);
+      expect(one.turns()).toMatchObject([{ state: 'failed', error: 'apack was restarted before this was done' }]);
       expect(one.shown()).toEqual([
         'user: say hello then read notes.txt then wait for-ever',
-        'assistant: [ok] hello\n\n⚠️ The app was restarted before this was done',
+        'assistant: [ok] hello\n\n⚠️ apack was restarted before this was done',
         'user: (cancelled) say two',
       ]);
       expect(threadQueries.messages(one.thread)[1].blocks![0].props).toMatchObject({ state: 'error' });
@@ -304,7 +304,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       await one.asked();
       one.say('say two');
       await one.quiet();
-      expect(one.shown()).toEqual(['user: say hello', 'asked: Cancelled — Folder', 'user: say two', 'assistant: two']);
+      expect(one.shown()).toEqual(['user: say hello', 'asked: Canceled — Folder', 'user: say two', 'assistant: two']);
       expect(one.turns()).toMatchObject([{ state: 'stopped' }, { state: 'done' }]);
     });
   });

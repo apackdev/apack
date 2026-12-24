@@ -7,6 +7,6 @@ import type { OneOff } from './provider.ts';
 export async function askOnce(question: Omit<OneOff, 'cwd'>): Promise<string> {
   const agent = agentOfShortAnswers();
   const answer = await agent.ask({ ...question, cwd: tmpdir() });
-  if (!answer.trim()) throw new Error(`${agent.name} gave no answer`);
+  if (!answer.trim()) throw new Error(`${agent.name} didn't answer`);
   return answer.trim();
 }

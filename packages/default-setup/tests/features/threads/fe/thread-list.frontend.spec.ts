@@ -104,7 +104,7 @@ describe('the name of a thread', () => {
     });
     await writeIn(nameField(), 'Renamed');
     await press('Enter');
-    await settles(() => expect(prompts.notices).toMatchObject([{ kind: 'error', title: 'Couldn’t rename “Release”' }]));
+    await settles(() => expect(prompts.notices).toMatchObject([{ kind: 'error', title: "Couldn't rename “Release”" }]));
     expect(stored(id).topic).toBe('Release');
     takeSystemErrors();
   });
@@ -155,7 +155,7 @@ describe('the menu of a thread', () => {
     await choose('Copy short code');
     await settles(() =>
       expect(prompts.notices).toMatchObject([
-        { kind: 'error', title: 'Couldn’t copy the short code of “A”', text: 'Write permission denied.' },
+        { kind: 'error', title: "Couldn't copy the short code of “A”", text: 'Write permission denied.' },
       ]),
     );
   });

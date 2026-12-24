@@ -758,7 +758,7 @@ export const SCENES: readonly Scene[] = [
     name: 'none',
     async open(page, { flows }) {
       await flows!.show('none');
-      await page.getByText('There are no flows yet').waitFor(SOON);
+      await page.getByText('No flows yet').waitFor(SOON);
     },
     leave: (_page, { flows }) => flows!.show('all'),
   },
@@ -776,7 +776,7 @@ export const SCENES: readonly Scene[] = [
   },
   { at: 'default-setup/flows', name: 'one', open: (page) => openNamed(page, FLOW), opensMore: true },
   ...Object.entries({
-    'what starts it': 'The app started',
+    'what starts it': 'apack started',
     'an action': 'Read the heights',
     'branches': 'Are there any',
     'a model': 'Describe a week',
@@ -792,7 +792,7 @@ export const SCENES: readonly Scene[] = [
     name: 'one, on a schedule',
     open: (page) => openCard(page, 'Every Monday', 'Look at the tables on Mondays'),
   },
-  { at: 'default-setup/flows', name: 'one, not ready', open: (page) => openCard(page, 'Do something', 'Greet a new thread') },
+  { at: 'default-setup/flows', name: 'one, not ready', open: (page) => openCard(page, 'Action not set', 'Greet a new thread') },
   {
     at: 'default-setup/flows',
     name: 'one, run now',
@@ -821,7 +821,7 @@ export const SCENES: readonly Scene[] = [
     name: 'one, what failed',
     async open(page) {
       await openNamed(page, FLOW);
-      await page.getByRole('region', { name: 'What it did' }).getByRole('button').first().click(SOON);
+      await page.getByRole('region', { name: 'Runs' }).getByRole('button').first().click(SOON);
       await press(page, /^Describe a week/);
     },
   },

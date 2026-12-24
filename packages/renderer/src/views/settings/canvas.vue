@@ -16,7 +16,7 @@
       />
       <LoadState
         v-else
-        :of="{ error: status === 'disconnected' ? 'apack isn’t connected to its backend.' : undefined }"
+        :of="{ error: status === 'disconnected' ? `apack isn't connected to its backend.` : undefined }"
         what="the settings"
       />
     </div>

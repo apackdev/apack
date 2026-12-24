@@ -94,7 +94,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     await other.quiet();
     await converse(other, 'say two');
     expect(other.shown().slice(2)).toEqual([
-      `system: ⚠️ ${provider.name} could not copy its session, so it starts a new one here and is told what was said.${said}`,
+      `system: ⚠️ Couldn't copy ${provider.name}'s session, so it starts a new one here and is given the conversation so far.${said}`,
       'user: say two',
       'assistant: two',
     ]);
@@ -125,7 +125,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     one.say('run make it then say done');
     await one.asked();
     const other = one.fork();
-    expect(other.shown().at(-1)).toBe('asked: Cancelled — make it');
+    expect(other.shown().at(-1)).toBe('asked: Canceled — make it');
     expect(other.turns()).toEqual([]);
     permit(await askedIn(one.thread));
     await one.quiet();
@@ -183,7 +183,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     const { messageId } = one.say('say one');
     await one.quiet();
     revert({ threadId: one.thread, messageId }, scope);
-    expect(() => fork({ threadId: one.thread, messageId }, scope)).toThrow('That message is not in the thread any more');
+    expect(() => fork({ threadId: one.thread, messageId }, scope)).toThrow('This message is no longer in the thread');
   });
 
   it('is told to the flows', async () => {

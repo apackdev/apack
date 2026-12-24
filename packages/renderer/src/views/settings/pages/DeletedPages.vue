@@ -30,7 +30,7 @@ const count = computed(() => deleted.data?.[props.pack.id] ?? 0);
 const isBusy = ref(false);
 async function bringBack() {
   isBusy.value = true;
-  await props.attempt(`Couldn’t restore the pages of ${props.pack.name}`, async () => {
+  await props.attempt(`Couldn't restore the pages of ${props.pack.name}`, async () => {
     const outcome = await _askOver(windowTransport, pages, 'restoreShipped', { pack: props.pack.id });
     if (!outcome.ok) throw new Error(outcome.failure.message);
   });
