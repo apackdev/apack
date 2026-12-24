@@ -323,7 +323,9 @@ const save = () => form.save((changes) => run.save({ id: open.data!.id, changes 
 
 It is drawn with [the UI kit](../packages/ui/CLAUDE.md) and the theme's colors (`text-fg`, `border-line`). Make no
 button and no color by hand: it would miss the theme, the keyboard and the screen reader. In this repository lint
-refuses both.
+refuses both. The names of the colors are in [`tokens.css`](../packages/ui/src/tokens.css), and those of the text sizes,
+layers, durations and the shadow in [the kit's Tailwind preset](../packages/ui/src/tailwind-preset.ts). They stand in the
+place of Tailwind's own, which make no CSS: no `bg-neutral-800`, no `text-2xl`, no `z-50`.
 
 **Its words are for the person who uses the app**, and the kit's guide says how they are written. A description says
 what they get, a command is a verb with its object ("Show or hide the list"), and an event that a flow can start on is
