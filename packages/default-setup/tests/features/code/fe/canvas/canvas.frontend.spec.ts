@@ -227,13 +227,6 @@ describe('what is said under the tabs', () => {
   });
 });
 
-it('tells of what the terminals could not do', async () => {
-  h.tell('terminal', { type: 'terminal.CREATE' });
-  await h.latestAsk('CREATE').refuse('You already have 25 terminals open', { kind: 'limit-reached' });
-  await settle();
-  expect(prompts.notices).toMatchObject([{ kind: 'error', text: 'You already have 25 terminals open' }]);
-});
-
 describe('closing a tab with text nobody saved', () => {
   const dialog = () => document.querySelector('[role="alertdialog"]');
   const answer = async (label: string) => {

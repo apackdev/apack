@@ -72,7 +72,6 @@ const TERMINAL_EVENT_TYPES = [
   'terminal.SEEN',
   'terminal.KEEP',
   'terminal.REWIND',
-  'terminal.FAILURES_TOLD',
 ] as const;
 
 export function startCodeSurface(options: CodeSurfaceOptions = {}): CodeSurfaceHarness {
@@ -97,7 +96,6 @@ export function startCodeSurface(options: CodeSurfaceOptions = {}): CodeSurfaceH
         terminals: TerminalInfo[];
         activity: Record<string, TerminalActivity>;
         bells: Record<string, 'flashing' | 'quiet'>;
-        failures: Array<{ message: string }>;
       };
     },
     FakeTerminalEvent
@@ -106,7 +104,6 @@ export function startCodeSurface(options: CodeSurfaceOptions = {}): CodeSurfaceH
       terminals: options.terminals ?? [],
       activity: {},
       bells: {},
-      failures: [],
     },
     on: {
       ...(recordHandlers as Record<string, (ev: FakeTerminalEvent) => void>),

@@ -22,8 +22,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, onUnmounted, useTemplateRef, watchPostEffect } from 'vue';
-import { notify } from '@apackdev/sdk/fe';
+import { onMounted, onUnmounted, useTemplateRef } from 'vue';
 import { useExternalFileDrag } from '@apackdev/ui/composables/useExternalFileDrag';
 import { useState } from '#generated/fe.ts';
 import { setEditorSelectionGetter } from '../state.ts';
@@ -32,17 +31,7 @@ import CodeTabs from './CodeTabs.vue';
 import StatusBar from './StatusBar.vue';
 import TabContent from './TabContent.vue';
 
-const { send, child } = useState('code');
-
-// A terminal ask of this window's that was not done is told here, the one place drawn whenever the surface is: the
-// system answers it to this window alone. One that ended while the surface was not shown is told as it is shown.
-const { state: terminals, send: sendTerminal } = useState(() => child('terminal'));
-watchPostEffect(() => {
-  const told = terminals.value?.data.failures ?? [];
-  if (told.length === 0) return;
-  for (const failure of told) notify({ kind: 'error', title: 'Terminal error', text: failure.message });
-  sendTerminal({ type: 'terminal.FAILURES_TOLD', told });
-});
+const { send } = useState('code');
 
 /** Files that have nothing to show here, by what their names end in */
 const NOTHING_TO_SHOW = new Set(
