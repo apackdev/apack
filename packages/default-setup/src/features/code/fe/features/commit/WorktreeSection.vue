@@ -1,5 +1,5 @@
 <template>
-  <FoldedSection v-if="list.length > 0" v-model:open="isOpen" label="Worktrees" :count="list.length" :busy="isBusy">
+  <FoldedSection v-model:open="isOpen" :shown="list.length > 0" label="Worktrees" :count="list.length" :busy="isBusy">
     <template #beside>
       <IconButton :icon="Plus" label="Add worktree" size="sm" :disabled="isBusy" @click="startAdding" />
     </template>

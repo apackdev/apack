@@ -38,6 +38,7 @@ export async function openPanel({ status, settings = {}, confirm, ask }: Given =
     stateSystem: quietShell(),
   });
   const h = await startCode({ baseDirectory: REPOSITORY });
+  h.send({ type: 'SELECT_PANEL', panel: 'commit' });
   onTestFinished(() => {
     unmountAll();
     h.stop();
