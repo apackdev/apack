@@ -181,17 +181,12 @@ describe("the packaged app's file list", () => {
     expect(packedTemplates().filter((file) => !ships(file))).toEqual([]);
   });
 
-  /**
-   * The mutation: **both** patterns carry the templates — `packages/*` + `/dist/**` and the dedicated include — so the
-   * app breaks when no pattern reaches them, not when either is edited.
-   *
-   * And it is the `.ts` templates that depend on them: the rest are `.yml` and `.vue`, which no exclusion names,
-   * so the recursive include of `packages` carries those either way, and the case asks about the `.ts` ones alone.
-   */
-  it('would lose its TypeScript templates if both patterns that carry them went', () => {
-    const stripped = without('packages/*/dist/**', 'packages/apack-cli/dist/package/templates/**');
+  /** The mutation: some are TypeScript, which the list leaves out before it takes what was built */
+  it('would lose its TypeScript templates if what was built were taken first', () => {
+    const built = 'packages/*/dist/**';
     const typescript = packedTemplates().filter((file) => file.endsWith('.ts'));
-    expect(population('the TypeScript templates', typescript).filter((file) => shipsUnder(stripped, file))).toEqual([]);
+    const first = [built, ...without(built)];
+    expect(population('the TypeScript templates', typescript).filter((file) => shipsUnder(first, file))).toEqual([]);
   });
 
   /**
@@ -221,21 +216,31 @@ describe("the packaged app's file list", () => {
     ).toEqual([]);
   });
 
-  /**
-   * A pack's working directory, which `packages/**` would take — dotted directories included, since
-   * electron-builder reads no `.gitignore`. `apack pack build` keeps its staging, its lock and its generation
-   * record there, and the app loads none of it. Asked of a file in it, whether a pack was built here or not.
-   */
-  const inWorkDirs = [...WORKSPACES.keys()].map((pkg) => path.join('packages', pkg, PACK_WORK_DIR, 'a-file'));
+  describe('of the workspaces', () => {
+    const ENTRY = 'packages/entry-point.mjs';
+    /** Every file of theirs that git has: sources, specs, configs, pages of the renderer. None has its build there */
+    const tracked = () => repoFiles((file) => file.startsWith('packages/'));
+    /** Files that git has none of, whether there is one here or not: a pack's working directory, and what vitest keeps */
+    const kept = ['packages/server/node_modules/.vite/vitest/results.json', 'node_modules/@app/renderer/dist/index.html'].concat(
+      [...WORKSPACES.keys()].map((pkg) => path.join('packages', pkg, PACK_WORK_DIR, 'a-file')),
+    );
 
-  it("ships no pack's working directory", () => {
-    expect(inWorkDirs.filter(ships)).toEqual([]);
-  });
+    it('ships the entry and the manifests, and nothing else but what is built', () => {
+      const manifests = [...WORKSPACES.keys()].map((pkg) => `packages/${pkg}/package.json`);
+      expect(population('the files of the workspaces', tracked(), { atLeast: 2000 }).filter(ships).sort()).toEqual(
+        [ENTRY, ...manifests].sort(),
+      );
+      expect(kept.filter(ships)).toEqual([]);
+    });
 
-  /** The mutation: the recursive include of `packages` would carry them, so without the one exclusion they are back */
-  it('would carry them without the one pattern that excludes them', () => {
-    const stripped = without(`!packages/*/${PACK_WORK_DIR}/**`);
-    expect(inWorkDirs.filter((file) => !shipsUnder(stripped, file))).toEqual([]);
+    /** The mutation: a wider pattern takes specs, pages and what a pack's build keeps along with what is built */
+    it('would ship much else if it took the folders whole', () => {
+      const whole = ['packages/**/*', ...patterns];
+      const more = [...tracked(), ...kept].filter((file) => shipsUnder(whole, file) && !ships(file));
+      expect(more).toEqual(
+        expect.arrayContaining(['packages/renderer/index.html', path.join('packages/default-setup', PACK_WORK_DIR, 'a-file')]),
+      );
+    });
   });
 
   /**
@@ -297,10 +302,6 @@ describe("the packaged app's file list", () => {
     // The mutation: a plain `*.md` exclusion drops the Markdown licenses
     const plain = patterns.map((pattern) => (pattern === markdownExclusion() ? '!**/*.md' : pattern));
     expect(licenses.filter((file) => !dependencyShipsUnder(plain, file)).length).toBeGreaterThan(0);
-  });
-
-  it('ships no package source', () => {
-    expect(repoFiles((file) => /^packages\/[^/]+\/src\//.test(file)).filter(ships)).toEqual([]);
   });
 
   describe('over the built trees', () => {
