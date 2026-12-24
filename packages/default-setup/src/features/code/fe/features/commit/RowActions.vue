@@ -1,5 +1,6 @@
 <template>
-  <!-- The tree has these in the menu of the row, which is how the keyboard reaches them -->
+  <!-- The tree has these in the menu of the row, which is how the keyboard reaches them. A press leaves the keys where they
+       are: a button here goes with the pointer or with its row, and would take them along -->
   <span v-if="actions.length > 0" class="flex shrink-0 items-center">
     <IconButton
       v-for="({ label, icon, danger, disabled, isBusy, run }, index) in actions"
@@ -13,6 +14,7 @@
       tabindex="-1"
       class="!h-5 !w-5"
       :class="!always && !isBusy && 'hidden group-hover/row:inline-flex'"
+      @mousedown.prevent
       @click="run()"
     />
   </span>
