@@ -17,4 +17,4 @@ export const roomUnderTree = (page: Page): Promise<number> =>
     return Math.round(panel.getBoundingClientRect().bottom - tree.getBoundingClientRect().bottom);
   });
 export const titleOf = (page: Page): Locator => page.getByRole('textbox', { name: 'Title', exact: true });
-export const textOf = (page: Page): Locator => page.getByRole('textbox', { name: 'Text of the page', exact: true });
+export const textOf = (page: Page): Locator => page.getByRole('textbox', { name: 'Page text', exact: true });

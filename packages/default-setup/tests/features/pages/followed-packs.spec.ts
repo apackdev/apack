@@ -90,7 +90,7 @@ it("stay as they are while the pack's folder can't be read, which is said, and t
   ship('other', folderOf({ 'theirs.md': '' }));
   send({ type: 'PACK_CHANGED', packId: 'other' });
   await expect.poll(drawn).toBe('guide(start) tips theirs');
-  expect(takeSystemErrors()).toEqual([expect.objectContaining({ title: "The pages of setup can't be read" })]);
+  expect(takeSystemErrors()).toEqual([expect.objectContaining({ title: "Couldn't load the pages of the pack “setup”" })]);
 });
 
 it('are had back as the pack ships them: one that was changed, and those that were deleted', async () => {

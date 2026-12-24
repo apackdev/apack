@@ -2,11 +2,11 @@
   <div class="flex h-full min-h-0" :class="pages.settings.tasksAt === 'right' && 'flex-row-reverse'">
     <TaskList v-if="list" :key="list.id" :list="list" :current="page?.id" />
     <div class="h-full min-w-0 flex-1">
-      <EmptyState v-if="shown.error" title="This page can't be shown" :text="shown.error" :icon="FileX" />
+      <EmptyState v-if="shown.error" title="Couldn't open this page" :text="shown.error" :icon="FileX" />
       <EmptyState
         v-else-if="page === null"
         title="This page was deleted"
-        text="It is gone for good, and so are the pages that were under it."
+        text="The page and its subpages were permanently deleted."
         :icon="FileX"
       >
         <Button @click="pages.place.home()">All pages</Button>

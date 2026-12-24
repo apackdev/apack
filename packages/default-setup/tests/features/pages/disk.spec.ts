@@ -118,7 +118,7 @@ describe('what is in a folder', () => {
   it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)('is refused where it may not be read', async () => {
     const folder = folderOf();
     fs.chmodSync(folder, 0o000);
-    await expect(listFiles(folder)).rejects.toMatchObject(refused('no-access', "doesn't allow"));
+    await expect(listFiles(folder)).rejects.toMatchObject(refused('no-access', "don't have permission"));
   });
 
   it('is nothing on another drive, where Windows has several', async () => {
@@ -332,9 +332,9 @@ it('finds the folder a person typed, their own by its short name', async () => {
   expect(await directoryAt(` ${folder} `)).toBe(folder);
   expect(await directoryAt('~')).toBe(os.homedir());
   await expect(directoryAt('  ')).rejects.toMatchObject({ kind: 'invalid' });
-  await expect(directoryAt(path.join(folder, 'a.md'))).rejects.toMatchObject(refused('invalid', 'not a folder'));
+  await expect(directoryAt(path.join(folder, 'a.md'))).rejects.toMatchObject(refused('invalid', "isn't a folder"));
   await expect(directoryAt(path.join(folder, 'gone'))).rejects.toMatchObject(
-    refused('not-found', `There is no folder “${path.join(folder, 'gone')}”`),
+    refused('not-found', `The folder “${path.join(folder, 'gone')}” doesn't exist`),
   );
 });
 

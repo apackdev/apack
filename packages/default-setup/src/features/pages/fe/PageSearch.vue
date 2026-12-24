@@ -12,15 +12,13 @@
         @keydown="onKey"
       >
         <template v-if="tag !== undefined" #after>
-          <Badge class="mr-1" :color="colorOf(tag)" :remove-label="`Search all, not only ${tag}`" @remove="tag = undefined">{{
-            tag
-          }}</Badge>
+          <Badge class="mr-1" :color="colorOf(tag)" :remove-label="`Remove the ${tag} filter`" @remove="tag = undefined">{{ tag }}</Badge>
         </template>
       </SearchBox>
       <slot name="beside" />
     </div>
     <div v-if="isSearching" class="min-h-0 flex-1 overflow-y-auto pt-1">
-      <ul v-if="found.length > 0" :id="listId" role="listbox" aria-label="Pages found">
+      <ul v-if="found.length > 0" :id="listId" role="listbox" aria-label="Search results">
         <!-- The keys are the search box's, which says which of these is chosen -->
         <!-- eslint-disable-next-line vuejs-accessibility/click-events-have-key-events -->
         <li

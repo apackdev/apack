@@ -45,7 +45,9 @@ it('a script makes pages, finds them again, changes, moves and deletes them', as
   expect(drawn()).toBe('Work');
   expect(pages.findByTitle('Log')).toEqual([]);
   expect(() => pages.change(log, { title: 'Gone' })).toThrow('This page was deleted');
-  expect(() => pages.add({ title: 'Lost' }, { target: 'Document-gone' as PageId, position: 'inside' })).toThrow('is gone');
+  expect(() => pages.add({ title: 'Lost' }, { target: 'Document-gone' as PageId, position: 'inside' })).toThrow(
+    'The destination page no longer exists',
+  );
 });
 
 it('says a page to whoever can’t open it: its text and its tasks, or where a folder on disk is', async () => {

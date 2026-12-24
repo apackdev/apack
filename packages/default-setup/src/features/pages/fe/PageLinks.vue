@@ -1,5 +1,5 @@
 <template>
-  <ContextMenu :items="menuOf" label="What to do with it">
+  <ContextMenu :items="menuOf" label="Page actions">
     <ul :class="wide && 'grid grid-cols-2 gap-x-4'">
       <li v-for="page in shown" :key="page.id" class="min-w-0" :data-page="page.id">
         <RowButton :current="page.id === current" @click="pages.open(page.id)">

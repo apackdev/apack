@@ -75,7 +75,7 @@ describe('a file from elsewhere', () => {
     const text = '---\ntitle: [one\n---\nText';
     const { page, problem } = readPageFile(text, 'file');
     expect(page).toMatchObject({ title: 'file', content: text });
-    expect(problem).toContain("front matter can't be read");
+    expect(problem).toContain("couldn't read the front matter");
   });
 });
 

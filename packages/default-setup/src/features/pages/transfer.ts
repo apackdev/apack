@@ -33,7 +33,7 @@ export async function writePages(branches: readonly PageBranch[], into: string):
       if (!picture) return undefined;
       const found = resolveMedia(picture);
       if (!found) {
-        problems.push(`${file}: a picture it shows is gone`);
+        problems.push(`${file}: an image is missing`);
         return undefined;
       }
       shown.set(picture.filename, found.filePath);
@@ -91,7 +91,7 @@ export async function readPages(directory: string, from?: string): Promise<ReadF
       try {
         stored.set(address, `${await storeMedia(id, picture.there)}${picture.width ? `?w=${picture.width}` : ''}`);
       } catch {
-        problems.push(`${file}: the picture “${address}” can't be read`);
+        problems.push(`${file}: couldn't read the image “${address}”`);
       }
     }
     page.content = replacePictures(page.content, (address) => stored.get(address));

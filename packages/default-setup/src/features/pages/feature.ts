@@ -13,7 +13,7 @@ import { pagesSystem } from './system.ts';
 import { views } from './views.ts';
 
 export const pages = defineFeature({
-  description: 'Write pages in a tree of your own, with tasks, slash commands and folders on disk among them.',
+  description: 'Write and organize pages, task lists and slash commands, and work with folders on disk.',
   designation: 'pages',
   entities: { Document, PageTree, PackPages },
   relations,

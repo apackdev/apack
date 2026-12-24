@@ -69,9 +69,9 @@ async function rename() {
   const isSure =
     !isJoined
     || (await confirm({
-      title: `Make “${name}” and “${to}” one tag?`,
-      text: `There is a tag “${to}” already. Afterwards nothing says which pages had “${name}”.`,
-      action: 'Make them one',
+      title: `Merge “${name}” into “${to}”?`,
+      text: `A tag named “${to}” already exists. Pages tagged “${name}” get “${to}” instead. This can't be undone.`,
+      action: 'Merge',
       danger: true,
     }));
   if (isSure) await told(run.renameTag({ name, to }));

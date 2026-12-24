@@ -53,7 +53,7 @@ export const commands = {
     if (!page) throw refuse('not-found', DELETED);
     const stored = page[field] ?? '';
     const merged = mergeText(base, stored, text);
-    if (merged === undefined) throw refuse('changed', 'It was changed in another window', { text: stored });
+    if (merged === undefined) throw refuse('changed', 'This page changed while you were editing it', { text: stored });
     if (merged !== stored) {
       if (!merged && field === 'description') write(id).delete(field);
       else write(id).set(field, merged);
@@ -80,7 +80,7 @@ export const commands = {
   trash: ({ ids }: { ids: PageId[] }): void => putInTrash(ids),
 
   restore: ({ ids }: { ids: PageId[] }, { refuse }: CommandScope<'not-found'>): void => {
-    if (ids.some((id) => !query.withTrashed.ids(id).exists())) throw refuse('not-found', 'It was deleted for good');
+    if (ids.some((id) => !query.withTrashed.ids(id).exists())) throw refuse('not-found', "Permanently deleted pages can't be restored");
     takeOut(ids);
   },
 

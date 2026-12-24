@@ -1,6 +1,6 @@
 <template>
   <span v-if="failure" role="alert" class="flex min-w-0 items-center gap-1.5 text-xs text-danger">
-    <span class="truncate">Not saved: {{ failure.message }}</span>
+    <span class="truncate">Couldn't save: {{ failure.message }}</span>
     <Button size="sm" @click="again">Try again</Button>
   </span>
   <span v-else-if="wasTyped" class="text-xs text-fg-subtle">{{ isSaved ? 'Saved' : waitsForChoice ? 'Not saved' : 'Saving…' }}</span>

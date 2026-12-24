@@ -42,7 +42,7 @@ export function splitFrontMatter(text: string): SplitFile {
     if (typeof values !== 'object' || Array.isArray(values)) return plain;
     return { head, body, values: values as Record<string, unknown> };
   } catch (error) {
-    return { head, body, values: {}, problem: `Its front matter can't be read: ${(error as Error).message.split('\n')[0]}` };
+    return { head, body, values: {}, problem: `couldn't read the front matter: ${(error as Error).message.split('\n')[0]}` };
   }
 }
 

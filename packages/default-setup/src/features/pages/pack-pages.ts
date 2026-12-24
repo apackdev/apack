@@ -47,7 +47,7 @@ export async function followPacks(signal: AbortSignal): Promise<void> {
       if (signal.aborted) return;
       transact(() => applyShipped(pack, shipped));
     } catch (error) {
-      reportError({ error, source: 'pages', title: `The pages of ${pack} can't be read` });
+      reportError({ error, source: 'pages', title: `Couldn't load the pages of the pack “${pack}”` });
     }
   }
 }
@@ -57,14 +57,14 @@ export const packPageCommands = {
   resetShipped: async ({ id }: { id: PageId }, { refuse }: CommandScope<'not-found'>): Promise<void> => {
     const [pack, directory] = [...getShippedDocuments()].find(([pack]) => writtenOf(pack).has(id)) ?? [];
     const page = pack && directory && (await shippedIn(directory, pack)).find((page) => page.id === id);
-    if (!pack || !page) throw refuse('not-found', 'No pack ships it any more');
+    if (!pack || !page) throw refuse('not-found', 'The pack no longer includes this page');
     transact(() => resetShipped(pack, page));
   },
 
   /** Brings back every page of a pack that was deleted */
   restoreShipped: async ({ pack }: { pack: string }, { refuse }: CommandScope<'not-found'>): Promise<void> => {
     const directory = getShippedDocuments().get(pack);
-    if (directory === undefined) throw refuse('not-found', 'The pack ships no pages');
+    if (directory === undefined) throw refuse('not-found', 'This pack has no pages');
     const shipped = await shippedIn(directory, pack);
     transact(() => restoreShipped(pack, shipped));
   },

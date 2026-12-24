@@ -26,9 +26,9 @@ export const palette = [
   { id: 'new-page', title: 'New page', event: run('new-page') },
   { id: 'new-task-list', title: 'New task list', event: run('new-task-list') },
   { id: 'search-pages', title: 'Search pages', shortcut: 'cmd+shift+f', event: run('search-pages') },
-  { id: 'find', title: 'Find in this page', shortcut: 'cmd+f', event: run('find') },
-  { id: 'link-folder', title: 'Show a folder on disk', event: run('link-folder') },
+  { id: 'find', title: 'Find in page', shortcut: 'cmd+f', event: run('find') },
+  { id: 'link-folder', title: 'Add a folder from disk', event: run('link-folder') },
   { id: 'import', title: 'Import pages', event: run('import') },
-  { id: 'export', title: 'Export every page', event: run('export') },
-  { id: 'trash', title: 'Open the trash', event: { type: 'PAGE.GO', name: 'trash', params: {} } },
+  { id: 'export', title: 'Export all pages', event: run('export') },
+  { id: 'trash', title: 'Open trash', event: { type: 'PAGE.GO', name: 'trash', params: {} } },
 ] satisfies PaletteEntry[];

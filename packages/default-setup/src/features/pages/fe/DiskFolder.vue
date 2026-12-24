@@ -14,24 +14,24 @@
       <template v-if="!problem">
         <IconButton :icon="FilePlus2" label="New file" @click="files.addFile(top)" />
         <IconButton :icon="FolderPlus" label="New folder" @click="files.addFolder(top)" />
-        <IconButton :icon="RefreshCw" label="Read again" @click="folders.refresh(page.id)" />
-        <IconButton :icon="FolderOpen" label="Show in the file manager" @click="files.show(page.path!)" />
+        <IconButton :icon="RefreshCw" label="Refresh" @click="folders.refresh(page.id)" />
+        <IconButton :icon="FolderOpen" label="Show in folder" @click="files.show(page.path!)" />
       </template>
       <Menu v-if="entry" :items="() => pageMenu(pages, entry!, { isOpen: true })" align="end">
-        <IconButton :icon="Ellipsis" label="What to do with the folder" />
+        <IconButton :icon="Ellipsis" label="Folder actions" />
       </Menu>
     </header>
 
-    <EmptyState v-if="problem" title="This folder can't be read" :text="problem" :icon="FolderX">
-      <Button variant="solid" tone="accent" @click="pages.relinkFolder(page.id)">Choose the folder again…</Button>
+    <EmptyState v-if="problem" title="Couldn't open this folder" :text="problem" :icon="FolderX">
+      <Button variant="solid" tone="accent" @click="pages.relinkFolder(page.id)">Locate folder…</Button>
       <Button @click="folders.refresh(page.id)">Try again</Button>
-      <Button @click="pages.trash([page.id])">Remove from the pages</Button>
+      <Button @click="pages.trash([page.id])">Remove from Pages</Button>
     </EmptyState>
     <div v-else class="@container mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col overflow-y-auto px-4 pb-10">
       <div
         v-if="nodes?.length"
         role="group"
-        aria-label="Order of the files"
+        aria-label="Sort files by"
         class="sticky top-0 z-panel mb-1 flex shrink-0 border-b border-line bg-surface pb-1"
       >
         <Button
@@ -55,7 +55,7 @@
         v-model:selection="selection"
         v-model:renaming="renaming"
         class="!min-h-0 shrink-0 grow"
-        :label="`Files of ${titleOf(page)}`"
+        :label="`Files in ${titleOf(page)}`"
         :nodes="nodes"
         multiple
         renamable
@@ -81,7 +81,7 @@
             <span class="w-40 px-2 text-right">{{ formatDateTime(data.entry.changedAt) }}</span>
           </span>
         </template>
-        <template #empty><EmptyState title="There is nothing in this folder" :icon="FolderOpen" /></template>
+        <template #empty><EmptyState title="This folder is empty" :icon="FolderOpen" /></template>
       </Tree>
     </div>
   </section>
@@ -119,7 +119,7 @@ const COLUMNS: { by: FileOrder['by']; label: string; look: string }[] = [
   { by: 'name', label: 'Name', look: '@xl:flex-1' },
   { by: 'kind', label: 'Kind', look: '@xl:w-20' },
   { by: 'size', label: 'Size', look: '@xl:w-20 @xl:flex-row-reverse' },
-  { by: 'changed', label: 'Changed', look: '@xl:w-40 @xl:flex-row-reverse' },
+  { by: 'changed', label: 'Modified', look: '@xl:w-40 @xl:flex-row-reverse' },
 ];
 const order = ref(JSON.parse(stored.get('files-by') ?? '{"by":"name","isDescending":false}') as FileOrder);
 watch(order, (now) => stored.set('files-by', JSON.stringify(now)));

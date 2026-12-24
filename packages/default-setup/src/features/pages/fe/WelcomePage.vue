@@ -3,7 +3,7 @@
     <EmptyState
       v-if="pages.isRead.value && pages.all.value.length === 0"
       title="No pages yet"
-      text="Write one, bring in a folder of Markdown files, or show a folder on disk among your pages."
+      text="Create a page, import a folder of Markdown files, or add a folder from disk."
       :icon="NotebookText"
     >
       <Button variant="solid" tone="accent" :icon="Plus" @click="pages.add({})">New page</Button>
@@ -41,7 +41,7 @@ const search = useTemplateRef<{ focus(): void }>('search');
 usePageCommands({ find: () => search.value?.focus() });
 const lists = computed(() =>
   [
-    { name: 'Recently open', shown: pages.recent.data ?? [] },
+    { name: 'Recent', shown: pages.recent.data ?? [] },
     { name: 'Favorites', shown: pages.all.value.filter(({ favorite }) => favorite) },
   ].filter(({ shown }) => shown.length > 0),
 );

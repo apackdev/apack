@@ -11,7 +11,7 @@
       <SavedMark :texts="[title, body, description]" class="mr-1.5" />
       <template v-if="isTrashed">
         <Button size="sm" @click="restore([page.id])">Restore</Button>
-        <Button size="sm" tone="danger" @click="destroy">Delete for good</Button>
+        <Button size="sm" tone="danger" @click="destroy">Delete permanently</Button>
       </template>
       <template v-else-if="entry">
         <IconButton
@@ -21,13 +21,13 @@
           @click="change(page.id, { favorite: !page.favorite })"
         />
         <Menu :items="() => pageMenu(pages, entry!, { isOpen: true, isChanged: page.isChanged })" align="end">
-          <IconButton :icon="Ellipsis" label="What to do with the page" />
+          <IconButton :icon="Ellipsis" label="Page actions" />
         </Menu>
       </template>
     </header>
-    <ConflictNotice :text="title" message="The title was changed in another window." />
-    <ConflictNotice :text="description" message="What the command does was changed in another window." />
-    <ConflictNotice :text="body" message="The same lines were changed in another window." />
+    <ConflictNotice :text="title" message="The title changed while you were editing it." />
+    <ConflictNotice :text="description" message="The description changed while you were editing it." />
+    <ConflictNotice :text="body" message="The same lines changed while you were editing them." />
 
     <div class="relative min-h-0 flex-1">
       <FindInText v-if="editor?.editor" :editor="editor.editor" />
@@ -74,16 +74,16 @@
                 @change="change(page.id, { tags: $event })"
               />
               <span v-if="page.shortCode" class="flex items-center">
-                {{ page.shortCode }}<CopyButton :text="page.shortCode" label="Copy its code" />
+                {{ page.shortCode }}<CopyButton :text="page.shortCode" label="Copy short code" />
               </span>
-              <span :title="`Made: ${formatDateTime(page.createdAt)}`">Changed {{ formatRelativeTime(page.updatedAt, now) }}</span>
+              <span :title="`Created: ${formatDateTime(page.createdAt)}`">Edited {{ formatRelativeTime(page.updatedAt, now) }}</span>
             </div>
             <TextField
               v-if="page.type === 'command'"
               v-model="description.text"
-              label="What it does"
+              label="Description"
               :hint="commandHint"
-              placeholder="In a line, shown beside its name while one is chosen"
+              placeholder="Shown next to the command's name in the list"
               :disabled="isTrashed"
             />
           </div>
@@ -93,8 +93,8 @@
             mode="editor"
             show-gutter
             :class="below.length > 0 || linking.data?.length ? 'min-h-32' : 'grow'"
-            label="Text of the page"
-            placeholder="Write something, or choose what to add with +"
+            label="Page text"
+            placeholder="Write something, or click + to add a block"
             :model-value="body.text"
             :entity-id="page.id"
             :disabled="isTrashed"
@@ -106,8 +106,8 @@
           <div class="page-facts flex flex-col gap-4">
             <section v-if="below.length > 0">
               <h2 class="flex items-center gap-1 pb-1 text-xs font-medium text-fg-subtle">
-                Pages in this one
-                <IconButton :icon="Plus" label="New page in this one" size="sm" @click="pages.add({}, inThis)" />
+                Subpages
+                <IconButton :icon="Plus" label="New subpage" size="sm" @click="pages.add({}, inThis)" />
               </h2>
               <PageLinks :shown="below" />
             </section>
@@ -183,12 +183,12 @@ const below = computed(() => {
   return entry.value && !isListed ? shownUnder(tree.value, entry.value) : [];
 });
 const linking = pages.view.backlinks({ id });
-provide(EXTRA_BLOCK_ITEMS_KEY, [{ label: 'Page in this one', icon: FileText, command: () => void pages.add({}, inThis) }]);
+provide(EXTRA_BLOCK_ITEMS_KEY, [{ label: 'Subpage', icon: FileText, command: () => void pages.add({}, inThis) }]);
 
 const commandHint = computed(() => {
-  const name = `/${commandName(title.text) || 'its-title'}`;
-  if (!body.text.trim()) return `Typed as ${name} in a chat. Without a text, a flow carries it out.`;
-  return `Typed as ${name} in a chat, which sends the text. $ARGUMENTS in it stands for what is typed after the name.`;
+  const name = `/${commandName(title.text) || 'title'}`;
+  if (!body.text.trim()) return `Type ${name} in a chat to start the flows that listen for it. Add text below to send a message instead.`;
+  return `Type ${name} in a chat to send the text below. $ARGUMENTS is replaced with what you type after the command.`;
 });
 
 const titleField = useTemplateRef<InstanceType<typeof TextArea>>('titleField');
