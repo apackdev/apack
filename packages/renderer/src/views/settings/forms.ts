@@ -34,8 +34,8 @@ export function declarationOf(catalog: SettingsCatalog | undefined, { target, fi
 }
 
 /**
- * What packs draw of their settings themselves: a whole form of one owner's, or the part a page's layout names by its
- * path. It is followed, since a pack comes, goes and is built again while its page is open.
+ * What packs draw of their settings themselves: a whole form of one owner's, the part a page's layout names by its path, or
+ * the icon of a page. It is followed, since a pack comes, goes and is built again while its page is open.
  */
 export function useSettingsComponents() {
   const revision = shallowRef(0);
@@ -52,6 +52,10 @@ export function useSettingsComponents() {
     partOf(target: SettingsTarget, path: string) {
       void revision.value;
       return fePacks.settingsPart(target, path);
+    },
+    iconOf(target: SettingsTarget) {
+      void revision.value;
+      return fePacks.settingsIcon(target);
     },
   };
 }

@@ -167,14 +167,15 @@ export function frontendModulesOf(pack: Pack): FrontendModule[] {
 
 /** The icons a manifest names, by their Lucide names. The pack's frontend holds each (`PackFrontend.icons`) */
 export function iconsOf({ features }: PackManifest): string[] {
-  const icons = Object.values(features).flatMap(({ surface, references, steps, artifacts }) => [
+  const icons = Object.values(features).flatMap(({ surface, settings, references, steps, artifacts }) => [
     ...(surface ? [surface] : []),
+    ...(settings ? [settings] : []),
     ...Object.values(references?.types ?? {}),
     ...Object.values(references?.categories ?? {}),
     ...Object.values(steps ?? {}),
     ...Object.values(artifacts ?? {}),
   ]);
-  return [...new Set(icons.map(({ icon }) => icon))].sort();
+  return [...new Set(icons.flatMap(({ icon }) => icon ?? []))].sort();
 }
 
 /** Whether a window has something to load of a pack: an icon, or a module that its manifest speaks of */
@@ -240,7 +241,8 @@ function describeFeature(
   takeFrom: (file: string | undefined) => Take,
 ): FeatureManifest {
   const at = ['features', featureId];
-  const { description, designation, entities, relations, roles, ranks, settings, settingsLayout, settingsForm } = definition;
+  const { description, designation, entities, relations, roles, ranks } = definition;
+  const { settings, settingsLayout, settingsForm, settingsIcon } = definition;
   const take = takeFrom(file);
   return {
     description,
@@ -249,13 +251,14 @@ function describeFeature(
     relations: each(relations, ({ weighted, ...rules }) => ({ ...rules, ...(weighted && { weighted }) })),
     roles,
     ranks,
-    settings:
-      settings
-      && describeSettings(
+    settings: settings && {
+      ...describeSettings(
         { fields: settings, layout: settingsLayout, form: settingsForm, title: definition.surface?.label ?? inWords(featureId) },
         [...at, 'settings'],
         take,
       ),
+      icon: settingsIcon,
+    },
     views: namesOf(definition.views),
     commands: namesOf(definition.commands),
     system: definition.system && true,

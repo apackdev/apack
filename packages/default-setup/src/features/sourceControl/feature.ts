@@ -10,6 +10,7 @@ export const sourceControl = defineFeature({
   description: 'Review changes, commit, and manage the branches, stashes and worktrees of the repository open in Code.',
   entities: { TrustedRepository },
   settings,
+  settingsIcon: 'GitCommitVertical',
   settingsLayout: [
     { title: 'Git', component: './fe/GitInUse.vue' },
     { fields: ['gitPath', 'logGitCommands'] },

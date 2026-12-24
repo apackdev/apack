@@ -19,10 +19,11 @@ import {
   optional,
   relation,
   text,
+  type AnyFeature,
   type Pack,
 } from '../../src/define/index.ts';
 import { _withDefinitionFiles } from '../../src/define/source.ts';
-import { describePack, frontendModulesOf, PackDefinitionError } from '../../src/framework/describe.ts';
+import { describePack, frontendModulesOf, iconsOf, PackDefinitionError } from '../../src/framework/describe.ts';
 import { registrationOf } from '../../src/framework/registration.ts';
 import { systemTakes } from '../../src/framework/system-takes.ts';
 
@@ -434,6 +435,25 @@ describe('describePack', () => {
       'The text editor\'s extension "mention" is declared twice: textEditor.first.extensions, textEditor.second.extensions',
       'The ask "rename" of other is answered twice: features.other.commands, features.other.system',
       'The ask "search" of other is answered twice: features.other.search, features.other.system',
+    ]);
+  });
+});
+
+describe("the icon of a feature's settings", () => {
+  const settings = { greeting: text({ default: 'Hello' }) };
+  const surface = { label: 'Words', icon: 'Notebook', page: './page.vue' } as const;
+  const withWords = (words: AnyFeature) => definePack({ id: 'mine', name: 'Mine', features: { words } });
+
+  it('is named by a feature without a surface, and is among those the frontend carries', () => {
+    const described = describePack(withWords(defineFeature({ description: 'x', settings, settingsIcon: 'Bot' })), { version: '1.0.0' });
+    expect(described.features.words?.settings?.icon).toBe('Bot');
+    expect(iconsOf(described)).toEqual(['Bot']);
+  });
+
+  it('is the surface’s where there is one, so a second is refused', () => {
+    expect(problemsOf(withWords(defineFeature({ description: 'x', settings, surface })))).toEqual([]);
+    expect(problemsOf(withWords(defineFeature({ description: 'x', settings, surface, settingsIcon: 'Bot' })))).toEqual([
+      'The icon of the settings of words is declared twice: features.words.surface, features.words.settingsIcon',
     ]);
   });
 });

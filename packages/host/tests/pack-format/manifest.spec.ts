@@ -15,6 +15,7 @@ const manifest: PackManifest = describePack(
         description: 'Short notes',
         entities: { Memo: entity({ title: text({ default: 'Untitled' }), body: optional(text()) }, { shortCode: 'MEM' }) },
         settings: { size: text({ default: 'small', label: 'Size', help: 'How large a memo is drawn' }) },
+        settingsIcon: 'NotebookPen',
         commands: { add: ({ title }: { title: string }) => title },
         steps: {
           stamp: defineStep({ label: 'Stamp', icon: 'Stamp', params: { text: text() }, output: { on: text() }, run: () => ({ on: 'it' }) }),

@@ -18,7 +18,7 @@ import { resolveName, type FeatureRef } from '@apackdev/sdk/define';
 import { settingsTargetPath, type SettingsTarget } from '@apackdev/sdk';
 import { useWindowPacks } from '@/runtime/catalog';
 import { useWindowSettingsSnapshot } from '@/runtime/settings';
-import type { DrawnSettings } from './forms';
+import { useSettingsComponents, type DrawnSettings } from './forms';
 import Application from './pages/Application.vue';
 import YourData from './pages/data/YourData.vue';
 import Help from './pages/Help.vue';
@@ -151,6 +151,7 @@ export function useSettingsPages() {
   const snapshot = useWindowSettingsSnapshot();
   const installed = useWindowPacks();
   const { surfaces } = useShell();
+  const { iconOf } = useSettingsComponents();
   const { find } = useShortcutForm();
   const finds = { names: (query: string) => find(query)?.names ?? [], form: ShortcutForm };
   const ownPages = appPages.map((page) => (page.page === Shortcuts ? { ...page, finds } : page));
@@ -175,7 +176,8 @@ export function useSettingsPages() {
       .map(([ref, { title }]) => {
         const featureRef = ref as FeatureRef;
         const surface = surfaces.value.find(({ id }) => id === ref);
-        const page = ownerPage({ kind: 'feature', featureRef }, title, surface?.icon ?? Puzzle);
+        const target = { kind: 'feature', featureRef } as const;
+        const page = ownerPage(target, title, surface?.icon ?? iconOf(target) ?? Puzzle);
         return { ...page, description: descriptions.get(featureRef), surface: surface?.id };
       });
     const packPages = Object.entries(packs).flatMap(([packId, groups]) =>

@@ -161,6 +161,8 @@ export interface FeatureDefinition<
   settingsLayout?: readonly SettingsPart<Setting>[];
   /** Draws the whole settings page instead: a component using `useSettings` */
   settingsForm?: FilePath;
+  /** What its settings page is listed with, for a feature that has no `surface`: with one, the page has the icon of that */
+  settingsIcon?: IconName;
   /**
    * What its pages read, live: each is read again after a write that changes its answer. A view only reads the
    * database, takes one object of plain data, and answers `null` rather than nothing.

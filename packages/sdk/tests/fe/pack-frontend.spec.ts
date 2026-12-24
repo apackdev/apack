@@ -41,6 +41,7 @@ const pack = definePack({
       settingsForm: './settings.vue',
       surface: { label: 'Notes', icon: 'File', page: './page.vue' },
     }),
+    reminders: defineFeature({ description: 'Reminders', settings: {}, settingsIcon: 'Bell' }),
   },
   settings: { shared: { title: 'Shared', fields: {}, form: './shared.vue' } },
   textEditor: { suggestions: { extensions: { mention: './mention.ts' }, isSuggestionActive: './is-active.ts' } },
@@ -83,6 +84,7 @@ describe('frontendRegistrationOf', () => {
         categories: { cards: { label: 'Cards', icon: drawn('Square'), useItems: drawn('./use-items.ts') } },
       },
     });
+    expect(registration.features?.reminders).toEqual({ settingsIcon: drawn('Bell') });
     expect(registration).toMatchObject({
       id: 'mine',
       settingsForms: { shared: drawn('./shared.vue') },

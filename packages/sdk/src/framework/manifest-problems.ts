@@ -152,6 +152,8 @@ function* claims(manifest: PackManifest): Generator<[said: string, place: string
     }
     if (feature.designation !== undefined) yield [`The designation "${feature.designation}" is declared`, at];
     if (feature.surface?.default) yield ['The surface that opens first is declared', at];
+    if (feature.surface) yield [`The icon of the settings of ${id} is declared`, `${at}.surface`];
+    if (feature.settings?.icon) yield [`The icon of the settings of ${id} is declared`, `${at}.settingsIcon`];
     for (const type of feature.surface?.opens ?? []) yield [`The surface that opens a ${type} is declared`, at];
     for (const [index, { id: entry, title }] of (feature.surface?.palette ?? []).entries())
       yield [`The palette entry "${entry}" of ${id} is declared`, `${at}.surface.palette[${index}] ("${title}")`];

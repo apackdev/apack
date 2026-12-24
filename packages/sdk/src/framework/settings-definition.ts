@@ -18,6 +18,8 @@ export interface SettingsDefinition {
   )[];
   /** The frontend has a component for the whole page */
   readonly form?: true;
+  /** What the page of a feature without a surface is listed with, by the name the frontend has the icon under */
+  readonly icon?: string;
 }
 
 export interface SettingsProblem {

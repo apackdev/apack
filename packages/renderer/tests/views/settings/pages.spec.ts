@@ -1,6 +1,7 @@
 // The pages of Settings: the app's own and one for each feature and group a pack declares settings of. One is opened from
 // anywhere in the app by its name or by whose settings it shows, and what stands beside it in the list goes with it.
 import { afterEach, expect, it } from 'vitest';
+import { h } from 'vue';
 import { state } from '@apackdev/state';
 import { openHelp, openSettings, type PackFERegistration } from '@apackdev/sdk/fe';
 import type { SettingsDefinition } from '@apackdev/sdk/framework';
@@ -31,6 +32,21 @@ it('lists the app’s pages and one for all that a pack declares settings of, an
   await settingsWindow.draw();
   const own = ['Application', 'Shortcuts', 'Providers', 'Projects', 'Personal', 'Your data', 'JSON', 'Help'];
   expect(rows()).toEqual([...own, 'Tasks', 'Notes first', 'Notes second', 'Installed packs', 'Assistant']);
+});
+
+it('lists a feature with the icon of its surface, or without one with the icon it names for its settings', async () => {
+  const icon = (name: string) => () => h('svg', { 'data-icon': name });
+  const surface = { label: 'Tasks', icon: icon('surface'), state: state<Record<string, never>, never>()({}), canvas: {} };
+  settingsWindow = await openSettingsWindow({
+    settings: settingsOf(declared),
+    packs: [{ id: 'first', features: { tasks: { surface }, notes: { settingsIcon: icon('settings') } } }],
+  });
+  await settingsWindow.draw();
+  const iconOf = (title: string) => byRole('button', title).querySelector<SVGElement>('svg');
+  expect(iconOf('Tasks')?.dataset.icon).toBe('surface');
+  expect(iconOf('Notes first')?.dataset.icon).toBe('settings');
+  // A pack that names none for a feature has the app's own there
+  expect(iconOf('Notes second')?.classList).toContain('lucide-puzzle-icon');
 });
 
 it('says under the title of a feature’s page what its pack says of the feature', async () => {
