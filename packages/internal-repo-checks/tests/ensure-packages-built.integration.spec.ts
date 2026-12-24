@@ -19,8 +19,14 @@ function temporary(name: string): string {
   return dir;
 }
 
-/** Told nothing of whether the packages are built, which a step of the chain is */
-const asked = (env: NodeJS.ProcessEnv) => ({ ...process.env, [PACKAGES_PREBUILT_ENV]: undefined, ...env });
+/** Told nothing of whether the packages are built, which a step of the chain is, and to say what it says without colours */
+const asked = (env: NodeJS.ProcessEnv) => ({
+  ...process.env,
+  [PACKAGES_PREBUILT_ENV]: undefined,
+  FORCE_COLOR: undefined,
+  NO_COLOR: '1',
+  ...env,
+});
 
 async function run(cwd: string, [script, ...args]: readonly [string, ...string[]], env: NodeJS.ProcessEnv = {}) {
   let said = '';

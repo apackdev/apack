@@ -137,7 +137,7 @@ async function openFirstRow(page: Page) {
 }
 
 /** Opens the page made for it in the in-app browser, which draws it over the window: a picture has what is around it */
-async function openPage(page: Page, data: LookData) {
+async function openSite(page: Page, data: LookData) {
   await type(page, /address/i, data.page);
   await page.keyboard.press('Enter');
   await page.getByText('Tides at Brest').first().waitFor(SOON);
@@ -308,12 +308,12 @@ export const SCENES: readonly Scene[] = [
     },
   },
 
-  { at: 'default-setup/browser', name: 'page', open: openPage, opensMore: true },
+  { at: 'default-setup/browser', name: 'page', open: openSite, opensMore: true },
   {
     at: 'default-setup/browser',
     name: 'find',
     async open(page, data) {
-      await openPage(page, data);
+      await openSite(page, data);
       await page.keyboard.press('ControlOrMeta+f');
       await page.keyboard.type('high');
     },

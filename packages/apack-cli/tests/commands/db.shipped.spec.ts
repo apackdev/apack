@@ -220,7 +220,7 @@ describe('apack db query', () => {
     const { out, err } = await ok(['query', '--file', code, '--data-dir', dir, '--output', 'csv', '--out', csv]);
     expect(out).toBe('');
     expect(err).toContain(`Wrote ${csv}`);
-    expect(fs.readFileSync(csv, 'utf-8')).toBe('id,title\nNote-a,Alpha\nNote-b,"Beta, ""quoted"""\n');
+    expect(fs.readFileSync(csv, 'utf-8')).toBe('id,title\nDocument-a,Alpha\nDocument-b,"Beta, ""quoted"""\n');
   });
 
   it("can't write, and changes nothing", async () => {

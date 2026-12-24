@@ -6,9 +6,9 @@
  * The null device is git's documented way to skip a level, and makes a `git config --global` write fail rather than
  * reach the next test file. Every host config lists this file; a pack's gets it through `isolatedDataDir()`.
  */
-import * as os from 'node:os';
 
-process.env.GIT_CONFIG_GLOBAL = os.devNull;
+// Git's own name for it, on every system: on Windows it can't open what Node calls it (`\\.\nul`)
+process.env.GIT_CONFIG_GLOBAL = '/dev/null';
 process.env.GIT_CONFIG_NOSYSTEM = '1';
 for (const name of Object.keys(process.env)) {
   if (name === 'GIT_CONFIG_PARAMETERS' || /^GIT_CONFIG_(COUNT|KEY_\d+|VALUE_\d+)$/.test(name)) delete process.env[name];
