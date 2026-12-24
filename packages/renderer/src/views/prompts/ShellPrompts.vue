@@ -31,7 +31,17 @@
     @focusin="isFocused = true"
     @focusout="isFocused = false"
   >
-    <TransitionGroup name="notice" tag="section" aria-label="Notifications" aria-live="polite" class="flex flex-col gap-2">
+    <TransitionGroup
+      tag="section"
+      aria-label="Notifications"
+      aria-live="polite"
+      class="flex flex-col gap-2"
+      enter-active-class="transition duration-normal"
+      enter-from-class="translate-y-2 opacity-0"
+      leave-active-class="transition duration-normal"
+      leave-to-class="translate-y-2 opacity-0"
+      move-class="transition duration-normal"
+    >
       <NoticeCard
         v-for="shown in windowPrompts.notices"
         :key="shown.key"
@@ -105,27 +115,3 @@ function giveFocusBack(event: Event) {
   if (!open.value && before instanceof HTMLElement) before.focus();
 }
 </script>
-
-<style scoped>
-.notice-enter-active,
-.notice-leave-active,
-.notice-move {
-  transition:
-    opacity 200ms ease,
-    transform 200ms ease;
-}
-
-.notice-enter-from,
-.notice-leave-to {
-  opacity: 0;
-  transform: translateY(8px);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .notice-enter-active,
-  .notice-leave-active,
-  .notice-move {
-    transition: none;
-  }
-}
-</style>
