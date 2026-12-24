@@ -69,14 +69,13 @@ describe('a terminal in the pool', () => {
     terminalPool.focus(info.id);
     terminalPool.ensure(info);
     expect(lastView().focused).toBe(0);
-    const attachment = terminalPool.attach(info.id, host())!;
+    terminalPool.attach(info.id, host());
     expect(lastView().focused).toBe(1);
 
     terminalPool.focus(info.id);
     expect(lastView().focused).toBe(2);
-    attachment.release();
     terminalPool.attach(info.id, host());
-    expect(lastView().focused, 'a host that shows it again took the keyboard').toBe(2);
+    expect(lastView().focused, 'the host that shows it next took the keyboard').toBe(2);
   });
 
   /**
