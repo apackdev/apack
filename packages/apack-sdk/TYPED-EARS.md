@@ -9,9 +9,10 @@ The engine's types are `@elmdb/ears`' (elmdb's [`packages/ears`](https://github.
 - `@elmdb/ears`' entity types: the core `EARS` namespace (`EARS.EntityId`), `BaseEntity`, `ShapeOf`, `EntityNameArg`
 - `@elmdb/ears`' builders: `QueryBuilder`, `WriteBuilder`, `FieldValue`, `FieldValues`
 - `@elmdb/ears`' typed operations: `defineEars` and the `Typed*` helper signatures behind `#generated/ears` (the functions it returns act on the engine its getter returns, `boundEars` for a pack; the engine's own `Ears` is untyped)
-- `packages/apack-sdk/src/types/entities.ts`: the SDK's `EARS`, aliasing the engine's types and adding the SDK's entity types and relation kinds
-- `packages/apack-sdk/src/types/sdk-entities.ts`: `SdkEntityShapes` and the SDK-owned entity shapes (the flow model: Flow, Node, Action, Prompt; a flow run is a run-history record, not an entity). Preferences use the host settings contract, without a pack-owned `Settings` entity; the host's `AppState` isn't in any pack's `EntityName`
-- `packages/apack-pack-build/src/generate/ears.ts` (`generateEars`): the generated `PackShapes`, `EntityName` and `Node` override
+- `packages/apack-sdk/src/types/entities.ts`: the SDK's `EARS`, aliasing the engine's types
+- `packages/apack-sdk/src/define/{fields,entity}.ts`: the field builders, `RowOf` (what a stored row of an entity is) and `NewOf` (what a new one takes, where a field with a default may be left out)
+- `packages/apack-sdk/src/generated/index.ts`: `SchemaOf`, `PackEars` and what a door reads off a module (`EntitiesIn`, `RelationsIn`, `RolesIn`, `RanksIn`)
+- `packages/apack-pack-build/src/pack/doors.ts`: the door itself, `#generated/ears`, which names the modules that store something and no fact of theirs
 
 ## The contract
 
@@ -38,8 +39,8 @@ The engine's types are `@elmdb/ears`' (elmdb's [`packages/ears`](https://github.
 - They're typed as `keyof ShapeOf<D['shapes'], E> & string`, and picked rows as `Pick<ShapeOf<D['shapes'], E>, K>`. This covers `where`, `pick`, `pickOne`, `orderBy`, `distinct`, `groupBy`, `search`'s and `hybrid`'s `fields` and `recency.field`, `hits`' `fields` and `getAttr`. `where` takes one value type (`WhereValue`): the field's, one element of a list field, which the value index answers, or a predicate.
 - This form is what gives editors field-name completions and makes a typo's error list the valid fields.
 - `pickOne()` with no fields is the first whole row, `ShapeOf<S, E> | null`, as a write builder's `row()` is its entity's. The no-field overload is declared after the fields one, so `pickOne(['|'])` keeps its completions; `query.ids(id).pickOne()` is the row with an id, typed by a branded id or by `.ofType(type)`, which checks the entity rather than asserting a shape.
-- For a union shape, such as `Node` rows, only the fields every member has are accepted.
-- A query whose fields vary by member, or are only known at runtime, uses `untypedQuery` from `@apackdev/sdk/ears` on purpose. The brain trigger queries in default-setup are the example. (It's the same untyped `query` an engine has, `createEarsEngine(...).query`.)
+- For a union shape only the fields every member has are accepted.
+- A query whose fields vary by member, or are only known at runtime, uses `untypedQuery` from `@apackdev/sdk/ears` on purpose. (It's the same untyped `query` an engine has, `createEarsEngine(...).query`.)
 
 **Entity names.**
 - A literal entity name must be one the pack, its dependencies or the SDK declares (`EntityName`). A name typed `string` passes unchecked (`EntityNameArg`).
@@ -142,10 +143,10 @@ The engine's types are `@elmdb/ears`' (elmdb's [`packages/ears`](https://github.
 4. **Check editor completions and error messages.** `packages/apack-pack-build/tests/pack/completions.spec.ts` asks the TypeScript language service what it offers at the positions below, over that same small pack's doors. Extend it when you add a field or name parameter, and still look at anything it doesn't cover.
    - Field positions should list the entity's fields: `query(EARS.Entity.X).pick(['|'])`, `.where('|')`, `.orderBy('|')` and `getAttr(id, '|')`.
    - Entity-name positions should list entity names: `query('|')`, `newId('|')`, `.out(kind, '|')`, `.ofType('|')`.
-   - Relation-kind positions should list the pack's and the SDK's kinds: `.out('|')`, `.link('|', id)`, `.linkedTo('|', id)`.
+   - Relation-kind positions should list the pack's kinds: `.out('|')`, `.link('|', id)`, `.linkedTo('|', id)`.
    - A link's options should offer `weight` for a weighted kind and not for another: `.link(kind, id, { | })`.
    - Rank-index positions should list the pack's rank indexes: `.ranked('|')`.
-   - Role positions should list the pack's and the SDK's roles: `.grant('|')`, `.withRole('|')`.
+   - Role positions should list the pack's roles: `.grant('|')`, `.withRole('|')`.
    - A created row should list the shape's fields and the identity it may bring, never the engine's other fields: `create(type, { | })`.
    - A typo (`where('titel')`) should produce an error that lists the valid fields.
    - Compare against the previous version with the TypeScript language service (`getCompletionsAtPosition`), not just by compiling.
