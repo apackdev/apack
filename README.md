@@ -100,7 +100,8 @@ cd packages/my-pack && npm run dev
 
 Three packs here show what one holds:
 
-- [bundled-ui-pack](tests/packs/bundled-ui-pack), the smallest: one feature with its page and its settings.
+- [bundled-ui-pack](tests/packs/bundled-ui-pack), the smallest: one feature with its page and its settings, and a flow
+  with the script that it runs.
 - [external-pack](tests/packs/external-pack), one with a part of nearly every kind. The tests of both run them in the
   real app (`npm run test:external-pack`).
 - [default-setup](packages/default-setup), the pack the app ships.

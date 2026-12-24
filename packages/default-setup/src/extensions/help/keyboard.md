@@ -20,10 +20,10 @@ These keys act on the item that has the focus, which Tab and Shift+Tab move. Eve
 - **Shift+Up and Shift+Down** select more or fewer items, in the file explorer and the tree of pages.
 - **Cmd or Ctrl+Up and Down** move to a file without selecting it, in the file explorer.
 
-To put the selected files somewhere, open the menu of the place they go: it offers to move what is selected there. The menu of the selected threads puts them under another thread.
+To put the selected files somewhere, open the menu of the place they go: it offers to move what is selected there. The menu of the selected threads makes them child threads of another one.
 
 **Moving an item**
-- **Alt+Left and Alt+Right** move a tab along its bar, a card on the thread board to the next column, and a page or a task out of the page it is under or under the one above it.
+- **Alt+Left and Alt+Right** move a tab along its bar, and a card on the thread board to the next column. A page or a task they move out of its parent, or under the one above it.
 - **Alt+Up and Alt+Down** move a page, a task or a step of a flow up or down its list. On the grip of a project, a quick prompt or a run script they move that.
 
 **Closing and opening**

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { PenLine, Plus, Trash2 } from 'lucide-vue-next';
 import type { IdOf } from '@apackdev/sdk/define';
-import { useDraft, usePlace } from '@apackdev/sdk/fe';
+import { useDraft, usePageCommands, usePlace } from '@apackdev/sdk/fe';
 // Bundled into this pack (`build.bundleUi`), its CSS with it; ProseMirror and tiptap's core still come from the app
 import TiptapEditor from '@apackdev/ui/components/tiptap/TiptapEditor';
 import Button from '@apackdev/ui/design/Button';
@@ -22,6 +22,7 @@ async function add() {
   const added = await run.add();
   if (added.ok) place.go('Scribble', { id: added.value });
 }
+usePageCommands({ new: add });
 
 const form = useDraft(() => open.data);
 const save = () => form.save((changes) => run.save({ id: open.data!.id, changes }));

@@ -30,3 +30,36 @@ test('keeps what is written in its bundled editor', async ({ appPage, app }) => 
   // Two ProseMirror copies fail here ("Adding different instances of a keyed surface", instanceof checks)
   expect(errors).toEqual([]);
 });
+
+test('begins one, and finds it again, from the search across everything', async ({ appPage, app }) => {
+  const title = appPage.getByLabel('Title');
+  const save = appPage.getByRole('button', { name: 'Save' });
+  const choose = async (text: string, row: string) => {
+    await app.openSettings('packs');
+    await appPage.keyboard.press('ControlOrMeta+k');
+    await expect(appPage.getByRole('combobox', { name: 'Search everything' })).toBeFocused();
+    await appPage.keyboard.type(text);
+    await expect(appPage.getByRole('option').first()).toHaveAccessibleName(row);
+    await appPage.keyboard.press('Enter');
+  };
+
+  await choose('new scribble', 'New scribble, Scribbles');
+  await expect(title).toHaveValue('Untitled');
+  await title.fill('Groceries');
+  await save.click();
+  await expect(save).toBeDisabled();
+
+  await choose('new scribble', 'New scribble, Scribbles');
+  await expect(title).toHaveValue('Untitled');
+  await choose('groceries', 'Groceries');
+  await expect(title).toHaveValue('Groceries');
+});
+
+test('has its flow write one, by the script it ships', async ({ appPage, app }) => {
+  await app.navigate('default-setup/flows');
+  await appPage.getByText('Note the day', { exact: true }).click();
+  await appPage.getByRole('button', { name: 'Run now' }).click();
+  await app.navigate('scribbles');
+  const written = appPage.getByRole('navigation', { name: 'Scribbles', exact: true }).getByRole('button', { name: 'Today' });
+  await expect(written).toBeVisible();
+});
