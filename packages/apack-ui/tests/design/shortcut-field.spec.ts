@@ -98,19 +98,19 @@ it('is cleared by the button beside it, and goes on from the field', async () =>
 });
 
 describe('the shortcuts of the window', () => {
-  const RECORDING = 'HOTKEYS_RECORDING_START';
-  const RECORDED = 'HOTKEYS_RECORDING_END';
+  const PAUSE = 'PAUSE_SHORTCUTS';
+  const RESUME = 'RESUME_SHORTCUTS';
 
   it('stay off while one is recorded, and until its keys are let go', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     await draw();
     field().focus();
     field().click();
-    expect(sent).toEqual([RECORDING]);
+    expect(sent).toEqual([PAUSE]);
     await press('k', { metaKey: true });
-    expect(sent).toEqual([RECORDING]);
+    expect(sent).toEqual([PAUSE]);
     vi.runAllTimers();
-    expect(sent).toEqual([RECORDING, RECORDED]);
+    expect(sent).toEqual([PAUSE, RESUME]);
   });
 
   it('stay off when another is picked to record while one is', async () => {
@@ -122,11 +122,11 @@ describe('the shortcuts of the window', () => {
     field('Next').focus();
     field('Next').click();
     vi.runAllTimers();
-    expect(sent).toEqual([RECORDING, RECORDING]);
+    expect(sent).toEqual([PAUSE, PAUSE]);
 
     field('Next').blur();
     vi.runAllTimers();
-    expect(sent.at(-1)).toBe(RECORDED);
+    expect(sent.at(-1)).toBe(RESUME);
   });
 
   it('come back when the field goes away while it records', async () => {
@@ -135,6 +135,6 @@ describe('the shortcuts of the window', () => {
     field().click();
     unmountAll();
     vi.runAllTimers();
-    expect(sent).toEqual([RECORDING, RECORDED]);
+    expect(sent).toEqual([PAUSE, RESUME]);
   });
 });

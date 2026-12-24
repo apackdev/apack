@@ -41,7 +41,7 @@ export function listenKeys(target: EventTarget | undefined, { data, surfaceData,
   const onKeyDown = (event: Event) => {
     const press = event as KeyboardEvent;
     const now = data();
-    if (!now || now.hotkeysDisabled || press.defaultPrevented) return;
+    if (!now || now.shortcutsPaused || press.defaultPrevented) return;
     const shortcut = shortcutOf(press);
     const on = press.target as Partial<HTMLElement> | null;
     if (!shortcut || (on?.closest?.(TEXT) && editsText(shortcut))) return;

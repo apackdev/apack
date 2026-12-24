@@ -1,26 +1,6 @@
-import { bool, choice, list, nullable, number, object, optional, record, text } from '@apackdev/sdk/define';
-
-const shortcut = (label: string, help?: string) =>
-  object({ key: text(), modifiers: list(text()), global: optional(bool()) }, { label, help, control: 'shortcut' });
+import { bool, choice, list, nullable, number, object, record, text } from '@apackdev/sdk/define';
 
 export const settings = {
-  hotkeys: object(
-    {
-      openTerminal: nullable(shortcut('Open terminal', 'In the folder that is open.'), { default: { key: '`', modifiers: ['ctrl'] } }),
-      openTerminalTab: nullable(shortcut('Open terminal tab', 'A terminal beside the files that are open.'), {
-        default: { key: '`', modifiers: ['ctrl', 'shift'] },
-      }),
-      focusSearch: nullable(shortcut('Focus search', 'Open the search panel and type in it.'), {
-        default: { key: 'f', modifiers: ['cmd', 'shift'] },
-      }),
-      quickOpen: nullable(shortcut('Quick open', 'Go to a file by its name.'), { default: { key: 'p', modifiers: ['cmd'] } }),
-      navigatePrevPanel: nullable(shortcut('Previous panel'), { default: { key: '[', modifiers: ['cmd', 'shift'] } }),
-      navigateNextPanel: nullable(shortcut('Next panel'), { default: { key: ']', modifiers: ['cmd', 'shift'] } }),
-      saveFile: nullable(shortcut('Save file'), { default: { key: 's', modifiers: ['cmd'] } }),
-      closeTab: nullable(shortcut('Close tab'), { default: { key: 'w', modifiers: ['cmd'] } }),
-    },
-    { label: 'Shortcuts', help: 'They work while Code is open.' },
-  ),
   restoreTerminals: bool({
     label: 'Restore terminals on startup',
     help: 'Terminals that were open come back, each with the screen it had. What a terminal prints is kept in a file only you can read until it is closed.',

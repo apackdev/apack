@@ -14,7 +14,6 @@
       <p class="rounded-lg bg-overlay px-6 py-3 text-base font-medium text-accent shadow-popover">Drop to open file</p>
     </div>
 
-    <QuickOpenPalette />
     <CodeTabs />
     <TabContent ref="content" class="min-h-0 flex-1" />
     <StatusBar />
@@ -30,7 +29,6 @@ import { useState } from '#generated/fe.ts';
 import { setEditorSelectionGetter } from '../state.ts';
 import CloseDialog from './CloseDialog.vue';
 import CodeTabs from './CodeTabs.vue';
-import QuickOpenPalette from './QuickOpenPalette.vue';
 import StatusBar from './StatusBar.vue';
 import TabContent from './TabContent.vue';
 

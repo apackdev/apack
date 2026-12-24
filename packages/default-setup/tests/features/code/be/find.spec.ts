@@ -52,14 +52,14 @@ it('finds a file of the open folder by its name and its folder, and opens it whe
     titleMarks: [[0, 5]],
     detail: 'src/window',
     detailMarks: [[4, 10]],
-    open: { type: 'explorer.OPEN_FILE', path: at('src/window/frame.ts') },
+    open: { type: 'OPEN_FILE', path: at('src/window/frame.ts') },
   });
   expect(await search('readme')).toEqual([
     {
       id: at('README.md'),
       title: 'README.md',
       titleMarks: [[0, 6]],
-      open: { type: 'explorer.OPEN_FILE', path: at('README.md') },
+      open: { type: 'OPEN_FILE', path: at('README.md') },
     },
   ]);
   expect(await names('frame', 1)).toEqual(['frame.ts']);

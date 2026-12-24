@@ -219,8 +219,9 @@ describe('the page', () => {
   });
 
   it('says the keys its buttons have now, which the person may have changed', async () => {
-    await show({ shortcuts: { reload: 'ctrl+alt+r' } });
+    await show({ shortcuts: { 'reload': 'ctrl+alt+r', 'new-tab': 'ctrl+alt+t' } });
     expect(button('Reload').getAttribute('aria-keyshortcuts')).toBe('Alt+Control+R');
+    expect(button('New tab').getAttribute('aria-keyshortcuts')).toBe('Alt+Control+T');
     expect(button('Bookmark this page').getAttribute('aria-keyshortcuts')).toBeNull();
   });
 
@@ -544,6 +545,13 @@ describe('the tabs', () => {
     openMenuOf(0);
     await nextTick();
     expect(menuItem('Duplicate').ariaDisabled).toBe('true');
+  });
+
+  it('say in their menu which keys close the one that is up', async () => {
+    await show({ shortcuts: { 'close-tab': 'ctrl+alt+w' } });
+    openMenuOf(tabs().findIndex(({ ariaSelected }) => ariaSelected === 'true'));
+    await nextTick();
+    expect(menuItem('Close').getAttribute('aria-keyshortcuts')).toBe('Alt+Control+W');
   });
 
   it('have the icon of their page, once it can be drawn', async () => {

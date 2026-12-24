@@ -3,7 +3,6 @@ import {
   copyFiles,
   createFolder,
   deleteFile,
-  findFiles,
   listFolder,
   moveFiles,
   readFile,
@@ -26,7 +25,6 @@ export const codeCommands = {
   renameFile: renameFile,
   moveFiles: moveFiles,
   copyFiles: copyFiles,
-  findFiles: findFiles,
   searchFiles: searchFiles,
 
   readScript: readScript,

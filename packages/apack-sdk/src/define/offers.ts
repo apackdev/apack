@@ -30,9 +30,9 @@ export interface PaletteEntry<Id extends string = string> {
    */
   readonly everywhere?: true;
   /**
-   * The field of its surface's data that has to hold something for this to apply: `when: 'activeFilePath'`, while a file is
-   * open. Until then its keys are left to whatever else takes them, and the palette leaves it out. `null`, `false`, `0`, an
-   * empty text and an empty list are nothing
+   * The field of its surface's data that has to hold something for this to apply, or one inside it: `when: 'tabs.active'`,
+   * while a tab is open. Until then its keys are left to whatever else takes them, and the palette leaves it out. `null`,
+   * `false`, `0`, an empty text and an empty list are nothing
    */
   readonly when?: string;
   readonly event: OpenEvent;

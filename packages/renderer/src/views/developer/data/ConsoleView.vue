@@ -61,7 +61,8 @@
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
 import { Eraser, Play, Save, Sparkles, Square } from 'lucide-vue-next';
 import { examplesOf, firstCode, HOST, type DataCatalog, type DeveloperFeature, type SavedQuery } from '@apackdev/host/fe';
-import { ask, confirm, matchesHotkey, notify, useDslDeclarations, useFeature } from '@apackdev/sdk/fe';
+import { ask, confirm, notify, useDslDeclarations, useFeature } from '@apackdev/sdk/fe';
+import { shortcutOf } from '@apackdev/sdk/utils/pure';
 import Button from '@apackdev/ui/design/Button';
 import CodeEditor from '@apackdev/ui/design/CodeEditor';
 import Kbd from '@apackdev/ui/design/Kbd';
@@ -101,7 +102,7 @@ const slot = useTemplateRef<HTMLElement>('slot');
 const height = usePanelSize('console', { initial: 260, min: 100, max: 1_200 });
 
 function onKey(event: KeyboardEvent) {
-  if (!matchesHotkey(event, { key: 'Enter', modifiers: ['cmd'] }) && event.key !== 'F5') return;
+  if (shortcutOf(event) !== 'cmd+enter' && event.key !== 'F5') return;
   event.preventDefault();
   event.stopPropagation();
   void start();

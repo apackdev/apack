@@ -2,13 +2,7 @@ import { afterEach, beforeEach, expect, it } from 'vitest';
 import { explorerState } from '#features/code/fe/features/explorer/state.ts';
 import { startMachine } from '../../_support/asks.ts';
 
-const EXPLORER_REPORTS = [
-  'EXPLORER_FILE_DELETED',
-  'EXPLORER_FILES_MOVED',
-  'EXPLORER_BASE_DIRECTORY_SET',
-  'EXPLORER_QUICK_OPEN_RESULTS',
-  'EXPLORER_QUICK_OPEN_ERROR',
-] as const;
+const EXPLORER_REPORTS = ['EXPLORER_FILE_DELETED', 'EXPLORER_FILES_MOVED', 'EXPLORER_BASE_DIRECTORY_SET'] as const;
 
 const startExplorer = () => startMachine(explorerState, { reports: EXPLORER_REPORTS });
 let h: ReturnType<typeof startExplorer>;
@@ -107,24 +101,6 @@ it('tells the surface what is gone and what is somewhere else, so that its tabs 
     { type: 'EXPLORER_FILES_MOVED', moved: [{ from: '/work/b.ts', to: '/work/c.ts' }] },
     { type: 'EXPLORER_FILES_MOVED', moved },
   ]);
-});
-
-it('lists every file for quick open in a state of its own, where a newer listing replaces the one under way', async () => {
-  h.send({ type: 'explorer.QUICK_OPEN_SEARCH', baseDirectory: '/work' });
-  expect(h.read().at).toBe('findingFiles');
-  h.send({ type: 'explorer.QUICK_OPEN_SEARCH', baseDirectory: '/other' });
-  expect(h.asksOf('findFiles')[0]!.stopped, 'the first is no longer waited for').toBe(true);
-
-  await h.asksOf('findFiles')[1]!.answer(['/other/deep/x.ts', '/other/y']);
-  expect(h.asksOf('findFiles')[1]!.event).toEqual({ type: 'findFiles', folder: '/other' });
-  expect(h.reportsOf('EXPLORER_QUICK_OPEN_RESULTS').at(-1)).toEqual({
-    type: 'EXPLORER_QUICK_OPEN_RESULTS',
-    results: [
-      { path: '/other/deep/x.ts', relativePath: 'deep/x.ts', name: 'x.ts' },
-      { path: '/other/y', relativePath: 'y', name: 'y' },
-    ],
-  });
-  expect(h.read().at).toBe('idle');
 });
 
 it('shows a file in the tree with its folders open, and one outside the folder, or shown with none open, nowhere in it', () => {

@@ -5,7 +5,7 @@ import type { ShellHandlers, ShellScope } from './shell-scope.ts';
 export const hotkeyHandlers = ({ packs }: ShellScope) =>
   ({
     FORWARD_HOTKEY: ({ event }, { data, tell }) => {
-      if (data.hotkeysDisabled || data.palette.isOpen) return;
+      if (data.shortcutsPaused || data.palette.isOpen) return;
       const activeId = data.activeSurfaceId;
       const bindings = packs.surfaceBindings();
       for (const id of data.surfaceIds) {
@@ -19,7 +19,7 @@ export const hotkeyHandlers = ({ packs }: ShellScope) =>
       tell({ peer: 'shellDeliver' }, { type: 'DELIVER', ref: activeId, event: { ...event } });
     },
 
-    HOTKEYS_RECORDING_START: () => ({ data: { hotkeysDisabled: true } }),
+    PAUSE_SHORTCUTS: () => ({ data: { shortcutsPaused: true } }),
 
-    HOTKEYS_RECORDING_END: () => ({ data: { hotkeysDisabled: false } }),
+    RESUME_SHORTCUTS: () => ({ data: { shortcutsPaused: false } }),
   }) satisfies ShellHandlers;

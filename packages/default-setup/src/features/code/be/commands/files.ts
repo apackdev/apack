@@ -123,11 +123,6 @@ export async function copyFiles({ paths, folder }: { paths: string[]; folder: st
   });
 }
 
-/** Every file of a folder and of the folders in it, but for what its repository ignores */
-export async function findFiles({ folder }: { folder: string }, { refuse, signal }: FileScope): Promise<string[]> {
-  return at(folder, refuse, (inside) => search.findFiles(inside, signal));
-}
-
 /**
  * Finds a text in the files of a folder. Whoever asked hears of each file with the lines it was found in, and is answered
  * whether that was all of them: a search ends once it has found the most it may

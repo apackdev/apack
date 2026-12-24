@@ -90,10 +90,12 @@ write(note).link('mentons', note);
 write(note).grant('dialy');
 `;
 
-/** What the notes put in the palette. Their machine hears `TAB.OPEN`, and holds `open` */
+/** What the notes put in the palette. Their machine hears `TAB.OPEN`, and holds `open` and `filter.tag` */
 const PALETTE: PaletteEntry[] = [
   { id: 'again', title: 'Open the first tab', when: 'open', event: { type: 'TAB.OPEN', tab: 'first' } },
+  { id: 'filtered', title: 'Open the first with that tag', when: 'filter.tag', event: { type: 'TAB.OPEN', tab: 'first' } },
   { id: 'unheld', title: 'Asks after what it does not hold', when: 'opn', event: { type: 'TAB.OPEN', tab: 'first' } },
+  { id: 'unheld-inside', title: 'Asks for that in what it holds', when: 'filter.tga', event: { type: 'TAB.OPEN', tab: 'first' } },
   { id: 'unheard', title: 'Sends what it does not hear', event: { type: 'TAB.OPNE' } },
   {
     id: 'held',
@@ -263,6 +265,7 @@ it.each([
   ['a relation', '"mentons"', '"mentions"'],
   ['a role', '"dialy"', '"daily"'],
   ['the field an entry of the palette asks after', '"opn"', '"open"'],
+  ['the field inside that', '"filter.tga"', '"filter.tag"'],
   ['the event an entry of the palette sends', '"TAB.OPNE"', '"TAB.OPEN"'],
   ['the event it sends once its keys are let go of', '"TAB.SHUT"', '"TAB.OPEN"'],
 ])('says of %s that is misspelled what it could have been', (_what, typo, right) => {
@@ -270,5 +273,5 @@ it.each([
 });
 
 it('has nothing to say of an entry of the palette whose machine knows all it names', () => {
-  expect(entryProblems).toHaveLength(3);
+  expect(entryProblems).toHaveLength(4);
 });
