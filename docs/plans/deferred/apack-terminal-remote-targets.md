@@ -15,13 +15,13 @@ terminal service has one entry point for targets (`services.terminal.at({ comman
 
 ## What is missing on a target, measured in the code
 
-Checked on 2026-12-23 in `openTerminalSession` (`packages/default-setup/src/features/terminal/be/sessions.ts`):
+Checked on 2026-12-24 in `startShell` (`packages/default-setup/src/features/terminal/be/sessions.ts`):
 
 | Feature | Local terminal | Target |
 |---|---|---|
-| Startup hook: command marks, directory reporting, prompt boundaries | yes | no. A target is opened with no integration (`if (target) { … open({ cols, rows, colors, images }) }`) |
+| Startup hook: command marks, directory reporting, prompt boundaries | yes | no. A target is opened with a size and `COLORFGBG` alone (`if (target) return sessions.open({ ...START_SIZE, env }, …)`) |
 | Vouching key for marks | yes | no, because there is no hook |
-| Recording and playback (rewind) | yes | no. Recording is written on the machine that runs the shell, and the app never passes it a path on a target |
+| Recording and playback (rewind) | yes | no. A recording is written on the machine that runs the shell, and the app never names a folder on a target |
 | Clickable file paths | yes | no. A printed path is resolved against the terminal's directory and opened in the code surface's explorer, which reads this machine's files; on a target the path names a file the explorer cannot see |
 
 Shell marks are the one the user would notice first: on a target, a command's status cannot be read by a flow or
@@ -37,8 +37,8 @@ The work spans two repositories and one protocol.
   (`packages/default-setup/src/features/terminal/be/shell-integration.ts`), so the remote side needs the hook
   delivered to it: either the app sends the hook files over the protocol with the spawn request, or the broker
   takes over generating them. The second is a large move of code between repositories.
-- **The near side (app, `spankyed/apack`).** Drop the target exclusion, carry the marks key to the far side (the
-  spawn request already has a `marks_key` field, which the proxy passes through), read recordings and rewind them
+- **The near side (app, `spankyed/apack`).** Drop the target exclusion, carry the marks key to the far side
+  (`open` takes a `marksKey`, and the proxy passes on whatever is asked), read recordings and rewind them
   across the wire, and resolve paths against the target instead of this machine.
 - **The protocol.** Rewind needs requests that read a recording on the far side (today `rewind` opens a path on
   the machine the broker runs on). Path resolution may need the far side to report its working directory in a form
@@ -46,13 +46,14 @@ The work spans two repositories and one protocol.
 
 Each step is a protocol change that both repositories must agree on. The v1 rule is that the protocol may change
 in the same commit as the app; a target feature is larger than that, because the far side is a different
-installation that may run an older broker.
+installation that may have an older broker.
 
 ## Open questions to answer before starting
 
 1. **Versions on the far side.** If the far broker is older than the near app, a missing request must be handled
-   without crashing. The protocol's `hello` exchange already refuses a different version; decide whether this
-   feature needs a capability check instead.
+   without crashing. The greeting refuses a different version, and with a broker of version 1 over
+   there, which reads lines and not frames, there is no answer to it at all: the terminal is given up after a minute, as
+   a command that never answered. Decide whether this feature needs a check of what the far side can do instead.
 2. **Where recordings live on a target.** The far side's disk, and what happens when the target goes away. Options:
    keep them on the far side and fetch on demand; or stream them to the near side as they are written.
 3. **Hook delivery.** Send the hook files with each spawn, or install them once on the far side. Install-once is
