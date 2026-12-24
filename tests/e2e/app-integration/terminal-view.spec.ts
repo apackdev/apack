@@ -206,7 +206,6 @@ test('a double click selects the word under it, and copying puts it on the clipb
   const x = box.x + 8 + 30;
   const y = box.y + (row + 0.5) * cellHeight;
 
-  await electronApp.evaluate(({ clipboard }) => clipboard.writeText('nothing copied'));
   await appPage.mouse.dblclick(x, y);
   // The word is selected once the broker has said where it ends, which only the canvas shows. A copy made before that is
   // of the one cell under the pointer, so copying goes on until it is of the word

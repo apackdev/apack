@@ -21,6 +21,7 @@ import type { PackManifest } from '@apackdev/sdk/framework';
 import { resolveTestHost, type AppLaunch, type TestHostOptions } from './test-host.ts';
 import { appVersion } from './app-version.ts';
 import { appLaunchEnv, pinsViewport } from './launch-env.ts';
+import { giveOwnClipboard } from './own-clipboard.ts';
 import { assertPrebuiltPackCurrent } from './prebuilt-pack.ts';
 import {
   WILL_QUIT_MARKER,
@@ -477,6 +478,7 @@ export async function launchApp({ userDataDir, environment = 'test', args = [], 
   captureOutput(app, logFile);
   // From the launch, as the fixture's: a quit the app starts itself is seen too
   await watchQuitSequence(app);
+  await giveOwnClipboard(app);
   let page: Page;
   try {
     page = await findMainWindow(app);
@@ -965,6 +967,7 @@ export function createTest(options: CreateTestOptions = {}) {
           recordConsoleErrors(app);
           // From the launch rather than the close, so a quit the app starts itself is seen too; `closeApp` reads it
           await watchQuitSequence(app);
+          await giveOwnClipboard(app);
           if (process.env.DEBUG_E2E) {
             app.process().once('exit', (code, signal) => console.log('[e2e shutdown] process exited', { code, signal }));
             app.once('close', () => console.log('[e2e shutdown] Playwright application closed'));

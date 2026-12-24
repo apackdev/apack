@@ -95,6 +95,8 @@ A surface or a system is named as the pack's own code names it: its own by id, a
   `_electron` is refused elsewhere, since what it launches isn't closed and watched as this is.
 - An app that has to find something as it first starts, such as a record of installed packs, comes from
   `createTest({ prepareDataDir(dir) { … } })`. The data dir is still the fixture's own.
+- An app under test keeps to itself: it opens no speaker, and has a clipboard of its own, for text. Copying in a field with
+  ⌘C is Chromium's own and still reaches the clipboard of whoever is at the machine, so no spec presses that.
 - Closing waits while the app works on it. When it stops working, the failure says where in the quit it stood.
 - The app's output is in `app-<worker>.log` beside the test's results; a failed launch quotes the lines that matter.
 - `APACK_HOST_ROOT` and `APACK_HOST_EXECUTABLE` say which app is tested, else the checkout this comes from.
