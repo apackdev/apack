@@ -13,7 +13,6 @@ export {
   _getMediaPath,
   ensureDirectoryExists,
   createExportDir,
-  _resolvePath,
   _appDataPaths,
   packDataDir,
   type _AppDataPaths,

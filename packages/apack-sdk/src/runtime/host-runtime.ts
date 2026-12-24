@@ -14,9 +14,6 @@ import type { SettingsAdmin } from '../services/settings.ts';
 import type { PackRegistryView } from './packs-view.ts';
 import { _setBackendHostPort } from './backend-port.ts';
 
-/** The app's EARS engine as a program is handed it: its operations, without `admin` (`createEarsEngine` from `@elmdb/ears`) */
-export type { Ears } from '@elmdb/ears';
-
 /** What the app implements. Packs call it through `services`, all but `appData`, which the app's own settings offer */
 export interface HostRuntimeServices {
   /** Reset, back up and restore the app's stored data */

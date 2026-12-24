@@ -127,7 +127,7 @@ export function findBrokerBinary(): string | undefined {
  * is asking *whether* there is one — the lifetime suite, which drives the real binary — cannot ask a
  * function that throws.
  */
-export function brokerBinary(): string {
+function brokerBinary(): string {
   const found = findBrokerBinary();
   if (found) return found;
   throw new Error(

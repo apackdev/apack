@@ -18,7 +18,7 @@
 // each pass's own spec covers its cap.
 
 /** What a cell says when the pass throws on that input */
-export const _THROWS = '<throws>';
+const THROWS = '<throws>';
 
 /**
  * A value as a comparable string, tagging the types JSON would flatten.
@@ -30,7 +30,7 @@ export const _THROWS = '<throws>';
  * Keys are sorted, so a cell says what a pass produced and not the order the input happened to define things
  * in. Without that, reordering a field of an input silently rewrites a cell while no behaviour has changed.
  */
-export function _describe(value: unknown, seen: WeakSet<object> = new WeakSet()): string {
+function describeValue(value: unknown, seen: WeakSet<object> = new WeakSet()): string {
   if (typeof value === 'bigint') return `<bigint ${value}>`;
   if (typeof value === 'function') return '<function>';
   if (value === undefined) return '<undefined>';
@@ -40,10 +40,10 @@ export function _describe(value: unknown, seen: WeakSet<object> = new WeakSet())
   if (seen.has(value)) return '<loop>';
   seen.add(value);
   try {
-    if (Array.isArray(value)) return `[${value.map((entry) => _describe(entry, seen)).join(',')}]`;
+    if (Array.isArray(value)) return `[${value.map((entry) => describeValue(entry, seen)).join(',')}]`;
     const fields = Object.entries(value)
       .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
-      .map(([key, field]) => `${JSON.stringify(key)}:${_describe(field, seen)}`);
+      .map(([key, field]) => `${JSON.stringify(key)}:${describeValue(field, seen)}`);
     return `{${fields.join(',')}}`;
   } finally {
     seen.delete(value);
@@ -51,19 +51,19 @@ export function _describe(value: unknown, seen: WeakSet<object> = new WeakSet())
 }
 
 /**
- * What a pass answered for one input: the description of what it produced, or `_THROWS` when the pass threw.
+ * What a pass answered for one input: the description of what it produced, or `THROWS` when the pass threw.
  *
  * Only the pass's call is caught. Describing its result is this module's own work, so a bug there must fail the
- * run rather than quietly fill every cell with `_THROWS` and read as five passes that all throw.
+ * run rather than quietly fill every cell with `THROWS` and read as five passes that all throw.
  */
 export function _answer(run: () => unknown): string {
   let produced: { value: unknown };
   try {
     produced = { value: run() };
   } catch {
-    return _THROWS;
+    return THROWS;
   }
-  return _describe(produced.value);
+  return describeValue(produced.value);
 }
 
 /**
@@ -101,7 +101,7 @@ export const _SERIALISATION_INPUTS = {
 export type _SerialisationInput = keyof typeof _SERIALISATION_INPUTS;
 
 /**
- * One row per pass, one cell per input: what that pass answers, as `_describe` renders it.
+ * One row per pass, one cell per input: what that pass answers, as `describeValue` renders it.
  *
  * A spec asserts its own rows, so a change shows up where it was made. The rows are the five passes named in
  * the doc; `encoder` and `cliJson` produce JSON text, so their specs parse it before describing — which is why
@@ -113,7 +113,7 @@ export const _SERIALISATION_MATRIX = {
     loop: '{"id":"x","self":"[circular]"}',
     repeated: '{"left":{"id":"s"},"right":{"id":"s"}}',
     date: '{"at":"2026-01-02T03:04:05.000Z"}',
-    unreadable: _THROWS,
+    unreadable: THROWS,
     fn: '{}',
     absent: '{}',
   },
@@ -122,7 +122,7 @@ export const _SERIALISATION_MATRIX = {
     loop: '{"id":"x","self":"[Repeated]"}',
     repeated: '{"left":{"id":"s"},"right":"[Repeated]"}',
     date: '{"at":"2026-01-02T03:04:05.000Z"}',
-    unreadable: _THROWS,
+    unreadable: THROWS,
     fn: '{}',
     absent: '{}',
   },
@@ -131,7 +131,7 @@ export const _SERIALISATION_MATRIX = {
     loop: '{"id":"x","self":"[Circular Reference]"}',
     repeated: '{"left":{"id":"s"},"right":{"id":"s"}}',
     date: '{"at":"2026-01-02T03:04:05.000Z"}',
-    unreadable: _THROWS,
+    unreadable: THROWS,
     fn: '{"f":"[Function]"}',
     absent: '{"u":"[Undefined]"}',
   },
@@ -140,7 +140,7 @@ export const _SERIALISATION_MATRIX = {
     loop: '{"id":"x","self":"[Circular Reference]"}',
     repeated: '{"left":{"id":"s"},"right":{"id":"s"}}',
     date: '{"at":<date 2026-01-02T03:04:05.000Z>}',
-    unreadable: _THROWS,
+    unreadable: THROWS,
     fn: '{"f":<function>}',
     absent: '{"u":<undefined>}',
   },
