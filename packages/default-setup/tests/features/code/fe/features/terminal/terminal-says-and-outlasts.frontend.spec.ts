@@ -1,6 +1,7 @@
 // What a terminal's tab shows that its screen does not — a bell, a notification, progress, that it keeps
 // running — and the recording a window opens to look back through one.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fakeSettings, startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
 import { terminalState } from '#features/code/fe/features/terminal/state.ts';
 import { startMachine } from '../../_support/asks.ts';
 
@@ -31,9 +32,10 @@ async function started() {
   };
 }
 
-beforeEach(() => {});
+beforeEach(() => void startFeTestRuntime({ settings: fakeSettings() }));
 afterEach(() => {
   for (const h of running.splice(0)) h.stop();
+  stopFeTestRuntime();
   vi.unstubAllGlobals();
 });
 

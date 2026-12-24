@@ -4,7 +4,6 @@ import { ref, createApp, h, nextTick, type App, type Component, type Ref } from 
 import { state, system, type AnyEvent } from '@apackdev/state';
 import { fakeSettings, startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
 import { provide as providePackState } from '#generated/fe.ts';
-import type { CodeSettings } from '#features/code/be/types.ts';
 import { terminalPool } from '#features/code/fe/utils/terminal-pool.ts';
 import { fakeStream, settled } from './terminal-view.ts';
 import type { TerminalActivity, TerminalInfo } from '#features/code/fe/features/terminal/state.ts';
@@ -18,7 +17,6 @@ export interface CodeSurfaceOptions {
   panelTerminalExpanded?: boolean;
   /** The ids of the terminals that are in tabs */
   inTabs?: string[];
-  settings?: Partial<CodeSettings>;
 }
 
 export interface CodeSurfaceHarness {
@@ -131,7 +129,6 @@ export function startCodeSurface(options: CodeSurfaceOptions = {}): CodeSurfaceH
       data: {
         panelTerminal: { id?: string; isExpanded: boolean };
         tabs: { tabs: { id: string; kind: 'terminal' }[] };
-        settings: CodeSettings;
       };
       starts: { terminal: typeof fakeTerminal };
     },
@@ -140,7 +137,6 @@ export function startCodeSurface(options: CodeSurfaceOptions = {}): CodeSurfaceH
     data: {
       panelTerminal: { id: options.panelTerminalId ?? undefined, isExpanded: options.panelTerminalExpanded ?? false },
       tabs: { tabs: (options.inTabs ?? []).map((id) => ({ id, kind: 'terminal' })) },
-      settings: (options.settings ?? {}) as CodeSettings,
     },
     starts: () => ({ terminal: fakeTerminal }),
     on: {
@@ -169,9 +165,7 @@ export function startCodeSurface(options: CodeSurfaceOptions = {}): CodeSurfaceH
 
   const stopRuntime = startFeTestRuntime({
     terminalViews: fakeStream,
-    settings: fakeSettings({
-      features: { [CODE_SURFACE]: { confirmTerminalClose: false, terminalScripts: [], ...options.settings } },
-    }),
+    settings: fakeSettings(),
   });
 
   const root = document.createElement('div');

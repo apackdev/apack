@@ -1,7 +1,7 @@
 // The code canvas as it is drawn over its surface: what the strip of its tabs does and offers, what is said under them, and
 // what is asked before a tab with unsaved text closes. The states are the real ones, and only the editors are not.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fakePrompts, startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
+import { fakePrompts, fakeSettings, startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
 import { byRole, settle } from '@apackdev/sdk/testing/fe';
 import { provide as providePackState } from '#generated/fe.ts';
 import { announced, focused, input, mount, press, unmountAll } from '../../../../_support/page.ts';
@@ -26,7 +26,7 @@ beforeEach(async () => {
   localStorage.clear();
   windowCommands.length = 0;
   prompts = fakePrompts();
-  startFeTestRuntime({ prompts, stateSystem: quietShell({ windowCommands }) });
+  startFeTestRuntime({ prompts, settings: fakeSettings(), stateSystem: quietShell({ windowCommands }) });
   // What a browser has and jsdom does not
   Element.prototype.scrollIntoView = () => {};
   vi.stubGlobal('CSS', { escape: (text: string) => text.replace(/["\\]/g, '\\$&') });

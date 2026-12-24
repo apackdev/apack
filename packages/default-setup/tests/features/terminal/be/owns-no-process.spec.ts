@@ -53,13 +53,13 @@ describe('what the broker owning the process removes', () => {
     await app.connect();
     await openATerminal(app);
 
-    settingsOf('code').set({ path: ['terminalClipboardWrite'], value: false });
+    settingsOf('terminal').set({ path: ['clipboardWrite'], value: false });
     try {
       broker.happens('broker-1', { kind: 'clipboard', data: 'not allowed' });
       await app.settle();
       expect(app.emitted('code').filter((event) => event.type === 'terminal.CLIPBOARD')).toEqual([]);
     } finally {
-      settingsOf('code').set({ path: ['terminalClipboardWrite'], value: true });
+      settingsOf('terminal').set({ path: ['clipboardWrite'], value: true });
       await app.stop();
     }
   });

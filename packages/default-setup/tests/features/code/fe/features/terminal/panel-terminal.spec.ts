@@ -1,5 +1,6 @@
 // Which terminal the panel shows, and whether the user can see it.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { fakeSettings, startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
 import { aTerminal, startCode } from '../../_support/code-surface.ts';
 
 const running: Array<{ stop(): void }> = [];
@@ -11,9 +12,11 @@ const start = async () => {
 
 beforeEach(() => {
   localStorage.clear();
+  startFeTestRuntime({ settings: fakeSettings() });
 });
 afterEach(() => {
   for (const h of running.splice(0)) h.stop();
+  stopFeTestRuntime();
 });
 
 const closed = (h: Awaited<ReturnType<typeof start>>, terminalId: string) =>

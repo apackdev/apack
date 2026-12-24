@@ -36,7 +36,7 @@ test("opens every surface, and every surface's settings, without a renderer erro
 
 test('an open feature form follows its settings being reset', async ({ app, appPage }) => {
   await app.waitForSurface('default-setup/code');
-  await app.openSettings({ kind: 'feature', featureRef: 'default-setup/code' });
+  await app.openSettings({ kind: 'feature', featureRef: 'default-setup/terminal' });
   const restoreTerminals = appPage.getByRole('switch', { name: 'Restore terminals on startup' });
   await expect(restoreTerminals).toBeChecked();
   await restoreTerminals.uncheck();

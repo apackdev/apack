@@ -8,10 +8,11 @@ const set = (feature: FeatureName, path: string[], value: unknown) =>
   services.settings.set({ kind: 'feature', featureRef: ref(feature) }, path, value);
 
 it.each<[FeatureName, string[], unknown]>([
-  ['code', ['maxTerminals'], -1],
-  ['code', ['maxTerminals'], 1.5],
   ['code', ['baseDirectory'], 1],
-  ['code', ['terminalScripts'], [{ id: 'x', label: 'X' }]],
+  ['terminal', ['max'], -1],
+  ['terminal', ['max'], 1.5],
+  ['terminal', ['bell'], true],
+  ['terminal', ['scripts'], [{ id: 'x', label: 'X' }]],
   ['sourceControl', ['autoFetchIntervalSeconds'], 59],
   ['sourceControl', ['trailersRemovedOnCommit'], ['two words']],
   ['pages', ['tasksAt'], 'center'],

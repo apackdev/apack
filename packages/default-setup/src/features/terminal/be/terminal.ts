@@ -100,6 +100,7 @@ type TerminalEvents =
   | { type: 'INPUT'; data: string }
   /** The person is looking at it */
   | { type: 'STATUS_SEEN' }
+  /** A session keeps the cursor it was given until it is given another */
   | { type: 'SETTINGS_CHANGED' };
 
 type TerminalAsks = {
@@ -226,7 +227,7 @@ function hear(event: TerminalEvent, scope: LiveScope) {
     case 'progress':
       return broadcast(SURFACE, { type: 'terminal.PROGRESS', data: { terminalId, state: event.state, percent: event.percent } });
     case 'clipboard':
-      if (settingsOf('code').get()?.terminalClipboardWrite === false) return;
+      if (!settingsOf('terminal').get().clipboardWrite) return;
       return broadcast(SURFACE, { type: 'terminal.CLIPBOARD', data: { terminalId, text: event.data } });
     case 'bell':
     case 'notification': {
@@ -416,7 +417,7 @@ export const terminalState: State<TerminalShape, TerminalEvents, TerminalAsks, k
           answers: {
             KEEP: async ({ kept }, { data, raise, refuse }) => {
               if (kept && !recordsTerminals()) {
-                throw refuse('invalid', 'To keep a terminal running, turn on “Restore terminals on startup” in Settings → Code.');
+                throw refuse('invalid', 'To keep a terminal running, turn on “Restore terminals on startup” in Settings → Terminal.');
               }
               // Awaited by itself and not through the scope, so that every window is told when the one that asked has left
               await data.session.keep(kept);

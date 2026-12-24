@@ -66,7 +66,7 @@ it.each(['the shell is found before it is ended', 'the shell is ended before it 
     const [found, ended] = [Promise.withResolvers<void>(), Promise.withResolvers<void>()];
     let looks = 0;
     // A shell that is started without a hook is asked for in the same turn, and not after a file was written
-    settingsOf('code').set({ path: ['enableShellIntegration'], value: false });
+    settingsOf('terminal').set({ path: ['shellIntegration'], value: false });
     // The terminal looks for its shell first, and what closes it looks after that
     const broker = recordingBroker({ beforeAdopt: () => ((looks += 1) === 1 ? found : ended).promise });
     const { id: session } = await services.terminal.open({ cols: 80, rows: 24 }, { onExit() {} });

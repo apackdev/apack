@@ -50,7 +50,7 @@ import TerminalMarks from './TerminalMarks.vue';
 /** Every terminal there is, with what its programs say of themselves. One that is pressed is shown, and has the keys */
 const { state: code, send: sendCode, child } = useState('code');
 const { state: terminal, send } = useState(() => child('terminal'));
-const { value: settings } = useSettings('code');
+const { value: settings } = useSettings('terminal');
 const shown = computed(() => code.value.data.panelTerminal.id);
 
 const places = computed(() => ({ inPanel: shown.value, inTabs: code.value.data.tabs.tabs.map(({ id }) => id) }));
@@ -61,7 +61,7 @@ const selection = ref<readonly string[]>([]);
 watch(shown, (id) => (selection.value = id === undefined ? [] : [id]), { immediate: true });
 const renaming = ref<string | null>(null);
 
-const asks = computed(() => settings.value?.confirmTerminalClose !== false);
+const asks = computed(() => settings.value?.confirmClose !== false);
 async function close({ id, name }: TerminalNode) {
   if (!asks.value || (await confirmClose(name))) send({ type: 'terminal.CLOSE', terminalId: id });
 }

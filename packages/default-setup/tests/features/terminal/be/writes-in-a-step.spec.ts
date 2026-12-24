@@ -32,7 +32,7 @@ describe('the rows of terminals', () => {
         await createGate;
       },
     });
-    settingsOf('code').set({ path: ['restoreTerminals'], value: false });
+    settingsOf('terminal').set({ path: ['restore'], value: false });
 
     const term = startInstrumentedSystem('default-setup/terminal', terminalSystem, {});
     try {
@@ -118,8 +118,8 @@ describe('the rows of terminals', () => {
 
   it('say why there is no terminal: a target nobody set up, a row not written, one too many', async () => {
     const broker = recordingBroker({ pidBase: 5400 });
-    settingsOf('code').set({ path: ['restoreTerminals'], value: false });
-    settingsOf('code').set({ path: ['maxTerminals'], value: 1 });
+    settingsOf('terminal').set({ path: ['restore'], value: false });
+    settingsOf('terminal').set({ path: ['max'], value: 1 });
     const term = startInstrumentedSystem('default-setup/terminal', terminalSystem, {});
     try {
       const badTarget = await term.ask('CREATE', { target: 'missing-target' });

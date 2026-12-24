@@ -2,7 +2,7 @@
 // stand-ins (`./terminal-view.ts`).
 import { defineComponent, h as element } from 'vue';
 import { onTestFinished, vi } from 'vitest';
-import { startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
+import { fakeSettings, startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
 import { settle } from '@apackdev/sdk/testing/fe';
 import { provide, useState } from '#generated/fe.ts';
 import type { TerminalInfo } from '#features/terminal/be/types.ts';
@@ -26,6 +26,7 @@ export async function showTerminal(more: Partial<TerminalInfo> = {}, given: { li
   sources.length = 0;
   const streams: FakeStream[] = [];
   startFeTestRuntime({
+    settings: fakeSettings({ features: { 'default-setup/terminal': { bell: 'flash' } } }),
     terminalViews: (target) => {
       const stream = fakeStream(target);
       streams.push(stream);

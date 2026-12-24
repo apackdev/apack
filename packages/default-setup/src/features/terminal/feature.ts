@@ -3,10 +3,18 @@ import { attentionOf } from './be/attention.ts';
 import { terminalSystem } from './be/system.ts';
 import { Terminal } from './entities.ts';
 import { flowEvents } from './flow-events.ts';
+import { settings } from './settings.ts';
 
 export const terminal = defineFeature({
   description: 'Runs the terminals in Code and restores them when apack starts again.',
   entities: { Terminal },
+  settings,
+  settingsLayout: [
+    { fields: ['restore', 'confirmClose', 'closeOnTabClose', 'max', 'shellIntegration'] },
+    { title: 'Cursor', fields: ['cursorStyle', 'cursorInactiveStyle', 'cursorBlink'] },
+    { title: 'Links, clipboard and bell', fields: ['linkPreview', 'copyOnSelect', 'clipboardWrite', 'bell'] },
+    { title: 'Scripts and targets', fields: ['scripts', 'targets'] },
+  ],
   system: terminalSystem,
   flowEvents,
   // Only once all of them are back: a program that waited before the backend started again waits still

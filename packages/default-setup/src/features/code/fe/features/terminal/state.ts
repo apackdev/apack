@@ -1,8 +1,8 @@
+import { effectScope, toRaw, watch } from 'vue';
 import type { Read } from '@apackdev/state';
-import { state, type PackNet } from '#generated/fe.ts';
-import type { CodeSettings } from '../../../be/types.ts';
-import type { TerminalInfo, TerminalNews } from '#features/terminal/be/types.ts';
-import { terminalPool } from '../../utils/terminal-pool.ts';
+import { state, useSettings, type PackNet } from '#generated/fe.ts';
+import type { TerminalInfo, TerminalNews, TerminalSettings } from '#features/terminal/be/types.ts';
+import { terminalPool, viewSettingsOf } from '../../utils/terminal-pool.ts';
 import { needsLooking } from './status.ts';
 
 /**
@@ -57,12 +57,10 @@ export interface TerminalAskFailure {
   message: string;
 }
 
-/** The settings fields this machine reads for bells and status notifications */
-export type TerminalBellSettings = Pick<CodeSettings, 'bellFlash' | 'bellNotification'>;
-
 export interface CodeTerminalData {
   baseDirectory: string;
-  settings: Partial<TerminalBellSettings> | undefined;
+  /** The terminals' settings, once the window has them */
+  settings: TerminalSettings | undefined;
   terminals: TerminalInfo[];
   /** By terminal, for the ones whose program has said something */
   activity: Record<string, TerminalActivity>;
@@ -102,9 +100,8 @@ type CreateCallInput = {
 
 export type CodeTerminalEvent =
   /** The surface started over its folder: the panel asks for the running terminals */
-  | { type: 'CODE_STARTED'; baseDirectory?: string; settings?: Partial<TerminalBellSettings> }
+  | { type: 'CODE_STARTED'; baseDirectory?: string }
   | { type: 'SYNC_BASE_DIRECTORY'; baseDirectory: string }
-  | { type: 'SYNC_SETTINGS'; settings: Partial<TerminalBellSettings> | undefined }
   | { type: 'terminal.CREATE'; title?: string; cwd?: string; target?: 'tab'; command?: string; on?: string }
   | { type: 'terminal.CLOSE'; terminalId: string }
   | { type: 'terminal.RESTART'; terminalId: string }
@@ -123,6 +120,7 @@ export type CodeTerminalEvent =
 
 type CodeTerminalShape = {
   data: CodeTerminalData;
+  internal: { type: 'SETTINGS_READ'; settings: TerminalSettings | undefined };
   reports: CodeTerminalReport;
   arms: {
     bellFlash: 'each';
@@ -260,21 +258,30 @@ export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
       },
     }),
   }),
+  // The settings are those of the feature `terminal`, which has no surface that the window would tell of a change
+  setup: ({ raise }) => {
+    const following = effectScope(true);
+    following.run(() => {
+      const { value: settings } = useSettings('terminal');
+      watch(settings, (now) => raise({ type: 'SETTINGS_READ', settings: toRaw(now) }), { immediate: true, flush: 'sync' });
+    });
+    return () => following.stop();
+  },
+  internal: {
+    // The views of the terminals are pooled for the whole window
+    SETTINGS_READ: ({ settings }) => {
+      terminalPool.setCopyOnSelect(settings?.copyOnSelect === true);
+      terminalPool.setViewSettings(viewSettingsOf(settings));
+      return { data: { settings } };
+    },
+  },
   on: {
     CODE_STARTED: (event, { cancel, call }) => {
       cancel('list');
       call('list');
-      if (event.baseDirectory !== undefined || event.settings !== undefined) {
-        return {
-          data: {
-            ...(event.baseDirectory !== undefined ? { baseDirectory: event.baseDirectory } : {}),
-            ...(event.settings !== undefined ? { settings: event.settings } : {}),
-          },
-        };
-      }
+      if (event.baseDirectory !== undefined) return { data: { baseDirectory: event.baseDirectory } };
     },
     SYNC_BASE_DIRECTORY: ({ baseDirectory }) => ({ data: { baseDirectory } }),
-    SYNC_SETTINGS: ({ settings }) => ({ data: { settings } }),
     'terminal.CREATE': (ev, { data, call }) => {
       const baseDir = data.baseDirectory;
       call('create', {
@@ -353,19 +360,20 @@ export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
       void window.electronAPI?.clipboard.writeText(text).catch(() => false);
     },
     'terminal.BELL': ({ data: { terminalId, bellId } }, { data, arm }) => {
+      const bell = data.settings?.bell;
       const before = data.activity[terminalId] ?? {};
       const activity = { ...data.activity, [terminalId]: { ...before, bell: true } };
 
       let bells: Record<string, 'flashing' | 'quiet'> | undefined;
       if (data.bells[terminalId] === undefined) {
-        const flash = data.settings?.bellFlash !== false;
+        const flash = bell === 'flash' || bell === 'both';
         bells = { ...data.bells, [terminalId]: flash ? 'flashing' : 'quiet' };
         if (flash) arm('bellFlash', terminalId);
         arm('bellWindow', terminalId);
       }
 
       let notifying: CodeTerminalData['notifying'] | undefined;
-      if (data.notifying[terminalId] === undefined && data.settings?.bellNotification === true && !document.hasFocus()) {
+      if (data.notifying[terminalId] === undefined && (bell === 'notify' || bell === 'both') && !document.hasFocus()) {
         notifying = { ...data.notifying, [terminalId]: 'bell' };
         arm('notify', terminalId);
         showNotification('Terminal', 'Rang the bell', bellId);

@@ -3,8 +3,8 @@
     <Disclosure class="px-1.5 py-1" label="Terminal" heading :open="isOpen" @update:open="fold">
       <template #beside>
         <RunScriptPopover
-          :scripts="settings?.terminalScripts ?? []"
-          :save="(value) => set({ path: ['terminalScripts'], value })"
+          :scripts="settings?.scripts ?? []"
+          :save="(value) => set({ path: ['scripts'], value })"
           @run="run"
           @run-new="runInNew"
         />
@@ -31,9 +31,9 @@ import ContextMenu from '@apackdev/ui/design/ContextMenu';
 import Disclosure from '@apackdev/ui/design/Disclosure';
 import IconButton from '@apackdev/ui/design/IconButton';
 import Menu, { type MenuItem } from '@apackdev/ui/design/Menu';
+import type { TerminalScript } from '#features/terminal/be/types.ts';
 import { nameOfTerminal } from '#features/terminal/terminal-name.ts';
 import { useSettings, useState } from '#generated/fe.ts';
-import type { TerminalScript } from '../../../be/types.ts';
 import { useSectionsMenu } from '../../composables/useSectionsMenu.ts';
 import { confirmClose } from './closing.ts';
 import RunScriptPopover from './RunScriptPopover.vue';
@@ -42,7 +42,7 @@ import type { TerminalInfo } from './state.ts';
 /** The line over the terminals, under every panel of Code: it folds them, runs scripts in them and makes new ones */
 const { state: code, send: sendCode, child } = useState('code');
 const { state: terminal, send } = useState(() => child('terminal'));
-const { value: settings, set } = useSettings('code');
+const { value: settings, set } = useSettings('terminal');
 const isOpen = computed(() => code.value.data.panelTerminal.isExpanded);
 const terminals = computed(() => terminal.value?.data.terminals ?? []);
 const shown = computed(() => terminals.value.find(({ id }) => id === code.value.data.panelTerminal.id));
@@ -62,9 +62,9 @@ function run(script: TerminalScript) {
 }
 const runInNew = ({ label, command }: TerminalScript) => send({ type: 'terminal.CREATE', title: label, command });
 
-const asks = computed(() => settings.value?.confirmTerminalClose !== false);
+const asks = computed(() => settings.value?.confirmClose !== false);
 const actions = computed((): MenuItem[] => [
-  ...(settings.value?.terminalTargets ?? []).map(({ id, label }) => ({
+  ...(settings.value?.targets ?? []).map(({ id, label }) => ({
     label: `New terminal on ${label}`,
     icon: Server,
     run: () => send({ type: 'terminal.CREATE', on: id }),

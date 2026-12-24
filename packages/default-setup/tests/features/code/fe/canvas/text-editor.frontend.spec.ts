@@ -2,7 +2,7 @@
 // (`_support/monaco.ts`) and the surface's real states.
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { nextTick, shallowReactive } from 'vue';
-import { startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
+import { fakeSettings, startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
 import TextEditor from '#features/code/fe/canvas/TextEditor.vue';
 import { provide as providePackState } from '#generated/fe.ts';
 import { fake } from '../../../../_support/monaco.ts';
@@ -19,7 +19,7 @@ const CODE = '/work/index.ts';
 let h: CodeSurface;
 beforeEach(async () => {
   localStorage.clear();
-  startFeTestRuntime();
+  startFeTestRuntime({ settings: fakeSettings() });
   fake.empty();
   h = await startCode({ baseDirectory: FOLDER });
 });

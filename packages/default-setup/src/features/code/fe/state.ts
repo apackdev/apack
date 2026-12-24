@@ -66,7 +66,7 @@ import {
   type TabOf,
 } from './tabs/tabs.ts';
 import { isAtOrUnder, lastNameOf, movedPath, patternOf } from './utils/file-paths.ts';
-import { terminalPool, viewSettingsOf } from './utils/terminal-pool.ts';
+import { terminalPool } from './utils/terminal-pool.ts';
 
 const storage = surfaceStorage(ref('code'));
 
@@ -249,12 +249,6 @@ function panelShown({ tell, child }: CodeScope, panel: PanelType | undefined, is
 /** Brings the side panel in, which the person may have hidden */
 const showSidePanel = ({ tell }: Pick<CodeScope, 'tell'>): void => tell({ surface: 'host/application' }, { type: 'SHOW_SIDE_PANEL' });
 
-/** What of the settings is read outside the data: the terminals' views are pooled for the whole window */
-function drawTerminalsAs(settings: CodeSettings | undefined): void {
-  terminalPool.setCopyOnSelect(settings?.copyOnSelect === true);
-  terminalPool.setViewSettings(viewSettingsOf(settings));
-}
-
 const PANEL_TERMINAL = 'panel-terminal';
 
 function keptPanelTerminal(): CodeData['panelTerminal'] {
@@ -331,10 +325,9 @@ const codeState = state<CodeShape, CodeEvent>()({
         if (!outcome.ok) return;
         const { settings, openedDirectory } = outcome.value;
         const baseDirectory = outcome.value.baseDirectory || '';
-        drawTerminalsAs(settings);
 
         tell(child('explorer'), { type: 'CODE_STARTED', data: { baseDirectory: baseDirectory || null } });
-        tell(child('terminal'), { type: 'CODE_STARTED', baseDirectory, settings });
+        tell(child('terminal'), { type: 'CODE_STARTED', baseDirectory });
         tell(child('search'), { type: 'CODE_STARTED', baseDirectory });
         tell(child('commit'), { type: 'CODE_STARTED', directory: baseDirectory, openedDirectory: openedDirectory ?? baseDirectory });
         tell(child('pr'), { type: 'CODE_STARTED', directory: baseDirectory });
@@ -384,11 +377,7 @@ const codeState = state<CodeShape, CodeEvent>()({
       cancel('codeStart');
       call('codeStart');
     },
-    FEATURE_SETTINGS_UPDATED: ({ settings }, { tell, child }) => {
-      drawTerminalsAs(settings);
-      tell(child('terminal'), { type: 'SYNC_SETTINGS', settings });
-      return { data: { settings } };
-    },
+    FEATURE_SETTINGS_UPDATED: ({ settings }) => ({ data: { settings } }),
     SURFACE_ACTIVATED: (_event, scope) => {
       const { data, tell, child } = scope;
       tell(child('terminal'), { type: 'terminal.REFRESH_LIST' });
@@ -582,12 +571,13 @@ const codeState = state<CodeShape, CodeEvent>()({
       const [tab] = closing;
       // Several at once close their tabs alone, and the terminals among them run on
       if (closing.length === 1 && tab.kind === 'terminal') {
-        if (!isConfirmed && (data.settings?.confirmTerminalClose ?? true)) {
-          const terminal = read(child('terminal'))?.data.terminals.find(({ id }) => id === tab.id);
+        const { settings, terminals } = read(child('terminal'))!.data;
+        if (!isConfirmed && settings?.confirmClose !== false) {
+          const terminal = terminals.find(({ id }) => id === tab.id);
           call('confirmClose', { id: tab.id, name: terminal ? terminalSpokenOf(terminal) : tab.name });
           return;
         }
-        if (data.settings?.closeTerminalOnTabClose ?? true) tell(child('terminal'), { type: 'terminal.CLOSE', terminalId: tab.id });
+        if (settings?.closeOnTabClose !== false) tell(child('terminal'), { type: 'terminal.CLOSE', terminalId: tab.id });
       }
       return { data: { ...withTabs(data, closeTabs(data.tabs, ids)), closing: null } };
     },

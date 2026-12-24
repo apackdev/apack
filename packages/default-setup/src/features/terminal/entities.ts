@@ -27,9 +27,9 @@ export const Terminal = entity({
   /** Whether that session is recorded, which its broker doesn't say of one that is taken up again */
   recorded: optional(bool()),
   /**
-   * Where the terminal runs when it is not this machine: the id of one of the code settings'
-   * `terminalTargets`. A name, as `session` is: a target that has since been removed from the settings
-   * names nothing, and the terminal is then one that cannot be brought back.
+   * Where the terminal runs when it is not this machine: the id of one of the settings' `targets`. A name, as
+   * `session` is: a target that has since been removed from the settings names nothing, and the terminal is then one that
+   * cannot be brought back.
    */
   target: optional(text()),
   /**

@@ -3,8 +3,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { surfaceStorage } from '@apackdev/sdk/fe';
 import { state } from '@apackdev/state';
-import { fakePrompts, startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
+import { fakePrompts, fakeSettings, startFeTestRuntime, stopFeTestRuntime, type FakePrompts } from '@apackdev/sdk/testing';
 import { ref } from '#generated/ref.ts';
+import type { CodeTerminalData } from '#features/code/fe/features/terminal/state.ts';
+import type { TerminalSettings } from '#features/terminal/be/types.ts';
 import { aTerminal, FOLDER, startCode, type CodeSurface } from './_support/code-surface.ts';
 
 vi.mock('#features/code/fe/utils/terminal-pool.ts', async (importOriginal) => ({
@@ -30,6 +32,14 @@ const stored = (): {
   groups: { id: string }[];
 } => JSON.parse(storage.get('open-tabs') ?? '{"tabs":[],"groups":[]}');
 
+/** The settings as the window has them, and what a person chooses of the terminals' on their page */
+let settings: ReturnType<typeof fakeSettings>;
+const choose = (terminal: Partial<TerminalSettings>) => settings.set({ features: { 'default-setup/terminal': terminal } });
+const openWindow = (prompts: FakePrompts = fakePrompts()) => {
+  stopFeTestRuntime();
+  startFeTestRuntime({ prompts, settings });
+};
+
 /** Every surface a case started, stopped when it ends: a running surface holds listeners on the window */
 const running: CodeSurface[] = [];
 const start = async (options?: Parameters<typeof startCode>[0]) => {
@@ -53,7 +63,11 @@ const close = (h: CodeSurface) => {
   h.stop();
 };
 
-beforeEach(() => localStorage.clear());
+beforeEach(() => {
+  localStorage.clear();
+  settings = fakeSettings();
+  openWindow();
+});
 afterEach(() => {
   for (const h of running.splice(0)) h.stop();
   stopFeTestRuntime();
@@ -241,32 +255,50 @@ describe('the terminal pool the code surface holds', () => {
   });
 });
 
-describe("the feature's settings reaching the terminals", () => {
-  it('gives the saved copy-on-selection setting to the terminal pool when the surface starts, not only when it next changes', async () => {
-    vi.mocked(terminalPool.setCopyOnSelect).mockClear();
-    await start({ settings: { copyOnSelect: true } });
-    expect(terminalPool.setCopyOnSelect, 'the saved value reaches the terminals at start').toHaveBeenLastCalledWith(true);
-  });
+describe("the terminals' settings reaching the terminals", () => {
+  const CHOSEN = { copyOnSelect: true, cursorInactiveStyle: 'underline', linkPreview: 'all', bell: 'flash' } as const;
+  const bells = (h: CodeSurface) => (h.child('terminal') as { data: CodeTerminalData }).data.bells;
 
-  it('gives the copy-on-selection setting to the terminal pool as it changes, and off when it is not set', async () => {
-    const h = await start();
-    h.send({ type: 'FEATURE_SETTINGS_UPDATED', settings: { copyOnSelect: true } as never });
+  it('gives the terminal pool what was chosen before the surface starts', async () => {
+    choose(CHOSEN);
+    await start();
     expect(terminalPool.setCopyOnSelect).toHaveBeenLastCalledWith(true);
-
-    h.send({ type: 'FEATURE_SETTINGS_UPDATED', settings: { copyOnSelect: false } as never });
-    expect(terminalPool.setCopyOnSelect).toHaveBeenLastCalledWith(false);
-
-    h.send({ type: 'FEATURE_SETTINGS_UPDATED', settings: {} as never });
-    expect(terminalPool.setCopyOnSelect, 'a setting that is not there is off, not left as it was').toHaveBeenLastCalledWith(false);
+    expect(terminalPool.setViewSettings).toHaveBeenLastCalledWith({ cursorInactive: 'underline', linkPreview: 'all' });
   });
 
-  it('gives the cursor and link settings to the terminal pool at start and as they change, with their defaults when unset', async () => {
-    const h = await start({ settings: { cursorInactiveStyle: 'underline', linkPreview: 'all' } });
-    expect(terminalPool.setViewSettings).toHaveBeenLastCalledWith({ cursorInactive: 'underline', linkPreview: 'all' });
+  it('gives a change made while Code is open to the terminal pool and to the bell', async () => {
+    const h = await start();
+    await h.listTerminals('Terminal-1', 'Terminal-2');
+    choose({ bell: 'mark' });
+    h.send({ type: 'terminal.BELL', data: { terminalId: 'Terminal-1', bellId: '1' } });
+    expect(bells(h), 'a bell that only marks').toEqual({ 'Terminal-1': 'quiet' });
 
-    // The blink is not a view's setting: one changed leaves the view's as they were, at their defaults here
-    h.send({ type: 'FEATURE_SETTINGS_UPDATED', settings: { cursorBlink: 'off' } as never });
-    expect(terminalPool.setViewSettings).toHaveBeenLastCalledWith({ cursorInactive: 'hollow', linkPreview: 'osc8' });
+    choose(CHOSEN);
+    expect(terminalPool.setCopyOnSelect).toHaveBeenLastCalledWith(true);
+    expect(terminalPool.setViewSettings).toHaveBeenLastCalledWith({ cursorInactive: 'underline', linkPreview: 'all' });
+    h.send({ type: 'terminal.BELL', data: { terminalId: 'Terminal-2', bellId: '2' } });
+    expect(bells(h)).toEqual({ 'Terminal-1': 'quiet', 'Terminal-2': 'flashing' });
+  });
+
+  it('follows them until the surface stops, and leaves nobody listening', async () => {
+    const listening = new Set<() => void>();
+    const { subscribe } = settings;
+    settings.subscribe = (listener) => {
+      const stop = subscribe(listener);
+      listening.add(listener);
+      return () => {
+        listening.delete(listener);
+        stop();
+      };
+    };
+    const h = await start();
+    expect(listening.size, 'a running surface follows them').toBeGreaterThan(0);
+
+    close(h);
+    expect(listening.size).toBe(0);
+    vi.mocked(terminalPool.setCopyOnSelect).mockClear();
+    choose(CHOSEN);
+    expect(terminalPool.setCopyOnSelect).not.toHaveBeenCalled();
   });
 });
 
@@ -401,10 +433,11 @@ it('has the files remembered that a person opens, by their whole paths, and not 
 describe('closing the tab of a terminal', () => {
   const settled = () => new Promise((done) => setTimeout(done, 0));
   /** A window with a terminal in a tab, whose person answers so when they are asked */
-  const withTerminal = async (confirm: boolean, settings?: object) => {
+  const withTerminal = async (confirm: boolean, chosen: Partial<TerminalSettings> = {}) => {
     const prompts = fakePrompts({ confirm });
-    startFeTestRuntime({ prompts });
-    const h = await start({ settings });
+    openWindow(prompts);
+    const h = await start();
+    choose(chosen);
     await h.openTerminal('Terminal-1');
     await h.listTerminals('Terminal-1', 'Terminal-2');
     return { h, prompts, ended: () => h.asksOf('CLOSE').map(({ event }) => event.terminalId) };
@@ -431,8 +464,8 @@ describe('closing the tab of a terminal', () => {
     expect(ended()).toEqual([]);
   });
 
-  it('does not ask when `confirmTerminalClose` is off', async () => {
-    const { h, prompts, ended } = await withTerminal(false, { confirmTerminalClose: false });
+  it('does not ask when `confirmClose` is off', async () => {
+    const { h, prompts, ended } = await withTerminal(false, { confirmClose: false });
     h.close('Terminal-1');
 
     expect(prompts.confirmations).toEqual([]);
@@ -440,8 +473,8 @@ describe('closing the tab of a terminal', () => {
     expect(ended()).toEqual(['Terminal-1']);
   });
 
-  it('leaves the terminal running when `closeTerminalOnTabClose` is off, which the panel then shows', async () => {
-    const { h, ended } = await withTerminal(true, { confirmTerminalClose: false, closeTerminalOnTabClose: false });
+  it('leaves the terminal running when `closeOnTabClose` is off, which the panel then shows', async () => {
+    const { h, ended } = await withTerminal(true, { confirmClose: false, closeOnTabClose: false });
     h.close('Terminal-1');
     await h.listTerminals('Terminal-1');
 
@@ -461,7 +494,7 @@ describe('closing the tab of a terminal', () => {
 
   it('ends nothing when the terminal ended by itself before the answer', async () => {
     const answer = Promise.withResolvers<boolean>();
-    startFeTestRuntime({ prompts: { ...fakePrompts(), confirm: () => answer.promise } });
+    openWindow({ ...fakePrompts(), confirm: () => answer.promise });
     const h = await start();
     await h.openTerminal('Terminal-1');
     h.close('Terminal-1');

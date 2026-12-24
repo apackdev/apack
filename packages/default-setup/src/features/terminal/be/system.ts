@@ -12,6 +12,7 @@ import {
   type IncomingOnlyEventsOf,
   type NormalizeAsks,
 } from '@apackdev/sdk/events';
+import type { HostLifecycleEvents } from '@apackdev/sdk/framework';
 import { services, type TerminalRewind } from '@apackdev/sdk/services';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { newId } from '#generated/ears.ts';
@@ -25,6 +26,7 @@ import {
   directoryFor,
   endUnclaimedSessions,
   recordingFor,
+  recordsTerminals,
   removeStrayRecordings,
   sanitizeTitle,
   shellFor,
@@ -77,7 +79,10 @@ type TerminalsShape = {
   };
 };
 
-type TerminalsEvents = IncomingOnlyEventsOf<Contract> | Contract['internal'];
+type TerminalsEvents =
+  | IncomingOnlyEventsOf<Contract>
+  | Contract['internal']
+  | Extract<HostLifecycleEvents, { type: 'FEATURE_SETTINGS_UPDATED' }>;
 type TerminalsScope = Scope<TerminalsShape, '', TerminalsEvents, BackendNet>;
 
 /** What a terminal answered. One that isn't there, or went before it answered, is no longer open */
@@ -144,8 +149,8 @@ export const terminalSystem: SystemOf<Contract, TerminalsShape> = state<
       else inputFailed(new Error("Terminal isn't running"));
     },
     STATUS_SEEN: ({ terminalId }, { tell, child }) => tell(child('terminal', terminalId), { type: 'STATUS_SEEN' }),
-    SETTINGS_CHANGED: (event, { data, tell, child }) => {
-      for (const id of Object.keys(data.terminals)) tell(child('terminal', id), event);
+    FEATURE_SETTINGS_UPDATED: (_event, { data, tell, child }) => {
+      for (const id of Object.keys(data.terminals)) tell(child('terminal', id), { type: 'SETTINGS_CHANGED' });
     },
     REWIND_CLOSE: ({ session }) => ({
       data: ({ rewinds }) => {
@@ -155,10 +160,10 @@ export const terminalSystem: SystemOf<Contract, TerminalsShape> = state<
   },
   answers: {
     CREATE: async (args, { data, raise, ask, child, refuse }) => {
-      const max = settingsOf('code').get()?.maxTerminals ?? 0;
+      const { max } = settingsOf('terminal').get();
       if (max > 0 && Object.keys(data.terminals).length >= max) {
         const open = `${max} terminal${max === 1 ? '' : 's'}`;
-        throw refuse('limit-reached', `You already have ${open} open. Close one, or raise the limit in Settings → Code.`);
+        throw refuse('limit-reached', `You already have ${open} open. Close one, or raise the limit in Settings → Terminal.`);
       }
       let target: ReturnType<typeof targetNamed>;
       try {
@@ -239,7 +244,7 @@ export const terminalSystem: SystemOf<Contract, TerminalsShape> = state<
   states: {
     reading: {
       run: () => {
-        if (settingsOf('code').get()?.restoreTerminals === false) return { at: 'tidying' };
+        if (!recordsTerminals()) return { at: 'tidying' };
         const rows = terminalQueries.all();
         // One whose target has left the settings names nowhere to run, so there is no terminal to bring back
         const isLost = ({ target }: Terminal) => target !== undefined && !targetSetting(target);

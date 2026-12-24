@@ -15,8 +15,8 @@ export const REPOSITORY = '/work/repo';
 export interface PanelGiven {
   /** Settings of source control's */
   settings?: Record<string, unknown>;
-  /** Settings of Code's, which has those of the terminals */
-  code?: Record<string, unknown>;
+  /** Settings of the terminals' */
+  terminal?: Record<string, unknown>;
   /** What the person says to every question, or what they say to each */
   confirm?: boolean | (() => boolean);
   /** What the person writes where they are asked for a name */
@@ -24,12 +24,12 @@ export interface PanelGiven {
 }
 
 /** Draws a panel over a repository, for the test that calls it */
-export async function showPanel(name: PanelType, panel: Component, { settings = {}, code = {}, confirm, ask }: PanelGiven) {
+export async function showPanel(name: PanelType, panel: Component, { settings = {}, terminal = {}, confirm, ask }: PanelGiven) {
   const prompts = fakePrompts({ confirm, ask });
   const written = vi.fn<(text: string) => Promise<boolean>>(async () => true);
   vi.stubGlobal('electronAPI', { clipboard: { writeText: written } });
   const stored = fakeSettings({
-    features: { 'default-setup/sourceControl': { trailersRemovedOnCommit: [], ...settings }, 'default-setup/code': code },
+    features: { 'default-setup/sourceControl': { trailersRemovedOnCommit: [], ...settings }, 'default-setup/terminal': terminal },
   });
   startFeTestRuntime({ prompts, settings: stored, stateSystem: quietShell() });
   const h = await startCode({ baseDirectory: REPOSITORY });
