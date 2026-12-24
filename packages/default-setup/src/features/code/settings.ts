@@ -10,7 +10,6 @@ export const settings = {
     }),
     { default: null },
   ),
-  baseDirectory: nullable(text({ readOnly: true }), { default: null }),
   mdEditorDefault: bool({
     label: 'Use the rich text editor for Markdown files',
     help: 'Opens .md files as formatted text instead of code.',

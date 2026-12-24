@@ -12,3 +12,7 @@ export const RecentFile = entity(
   },
 );
 export type RecentFile = RowOf<typeof RecentFile>;
+
+/** The folder that Code is over, in every window the same, and was over last before the app starts: there is one row */
+export const LastFolder = entity({ path: text() });
+export type LastFolder = RowOf<typeof LastFolder>;
