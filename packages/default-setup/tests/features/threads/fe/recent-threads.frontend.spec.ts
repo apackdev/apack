@@ -178,8 +178,16 @@ describe('a new thread', () => {
     const { asked } = await openBar();
     const directories = ['/work/tides', 'C:\\work\\harbor'];
     services.settings.set({ kind: 'app' }, ['projects'], [{ name: 'Tideline', color: '#3B82F6', directories }]);
+    // What a menu offers is what the window knew as it opened, and it hears of the project a moment after that was stored
+    await settles(async () => {
+      await menuOf(add());
+      await choose('New thread in project');
+      const all = offered();
+      await closeMenu();
+      expect(all).toContain('tides');
+    });
     for (const name of ['tides', 'harbor']) {
-      await settles(async () => expect(await menuOf(add())).toContain('New thread in project'));
+      await menuOf(add());
       await choose('New thread in project', name);
     }
     expect(asked).toEqual(directories.map((directory) => ['new-thread-in-project', directory]));
