@@ -1,5 +1,5 @@
 <template>
-  <div class="flex items-center gap-1 text-xs tabular-nums text-fg-muted">
+  <div class="flex shrink-0 items-center gap-1 whitespace-nowrap text-xs tabular-nums text-fg-muted">
     <span>{{ words }}</span>
     <template v-if="total > size">
       <IconButton

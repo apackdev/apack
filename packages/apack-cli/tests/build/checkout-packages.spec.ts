@@ -99,7 +99,8 @@ describe("the checkout a pack's @apackdev packages come from", () => {
 
   it('has the packages with source for a watcher to follow, those that others are made with included', () => {
     const { dir } = packOfItsOwnCheckout();
-    const packages = path.join(fs.realpathSync(dir), 'checkout/packages');
+    // Its whole name, which only the system's own answer has on Windows, where a temporary folder may go by a short one
+    const packages = path.join(fs.realpathSync.native(dir), 'checkout/packages');
     const workspace = (folder: string, name: string, inside: string) => {
       fs.mkdirSync(path.join(packages, folder, inside), { recursive: true });
       fs.writeFileSync(path.join(packages, folder, 'package.json'), JSON.stringify({ name }));
