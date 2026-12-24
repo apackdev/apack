@@ -55,7 +55,7 @@
       <div ref="lines" class="h-28 overflow-y-auto p-2 font-mono text-xs text-fg-muted" @scroll="look">
         <p v-for="line in 30" :key="line">{{ line }} of 30 passed</p>
       </div>
-      <ScrollToBottomFob :visible="!isAtEnd" @click="lines?.scrollTo({ top: lines.scrollHeight, behavior: 'smooth' })" />
+      <ScrollToBottomFob :visible="!isAtEnd" @click="lines && scrollToEnd(lines)" />
     </div>
   </Example>
 </template>
@@ -69,6 +69,7 @@ import NamesToRemove from '@apackdev/ui/design/NamesToRemove';
 import ReorderHandle from '@apackdev/ui/design/ReorderHandle';
 import ReorderList from '@apackdev/ui/design/ReorderList';
 import ScrollToBottomFob from '@apackdev/ui/design/ScrollToBottomFob';
+import { scrollToEnd } from '@apackdev/ui/composables/scrollToEnd';
 import SearchBox from '@apackdev/ui/design/SearchBox';
 import TabStrip, { moveTab, type StripGroup, type StripTab } from '@apackdev/ui/design/TabStrip';
 import Tree, { type TreeNode } from '@apackdev/ui/design/Tree';

@@ -122,8 +122,9 @@
 }
 
 /*
- * The one place that answers a person who asked for less motion. Durations stay above zero, since what waits for a
- * transition or an animation to end waits for its event. A spinner says that work goes on, so it fades instead of turning.
+ * The one place that answers a person who asked for less motion, but for a scroll that a script asks to be smooth
+ * (`composables/scrollToEnd.ts`). Durations stay above zero, since what waits for a transition or an animation to end waits
+ * for its event. A spinner says that work goes on, so it fades instead of turning.
  */
 @media (prefers-reduced-motion: reduce) {
   *,

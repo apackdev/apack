@@ -97,6 +97,11 @@
       "types": "./dist/composables/announce.d.ts",
       "default": "./dist/composables/announce.js"
     },
+    "./composables/scrollToEnd": {
+      "@apackdev/source": "./src/composables/scrollToEnd.ts",
+      "types": "./dist/composables/scrollToEnd.d.ts",
+      "default": "./dist/composables/scrollToEnd.js"
+    },
     "./composables/useDebounce": {
       "@apackdev/source": "./src/composables/useDebounce.ts",
       "types": "./dist/composables/useDebounce.d.ts",
