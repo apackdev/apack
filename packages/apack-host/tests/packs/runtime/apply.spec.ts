@@ -175,6 +175,18 @@ describe('content that can’t be applied', () => {
     applyPacks([pack], (options) => ({ ...writing({ a: 'one' })(options), ...failing(options) }));
     expect(appliedContent.get(pack.id)).toMatchObject({ failed: true, items: { a: { entityType: 'Note', parts: { title: 'one' } } } });
   });
+
+  it('is remembered as having done nothing where its import threw, which undoes all of it', () => {
+    const pack = installed();
+    applyPacks([pack], writing({ a: 'one' }));
+    ship(pack, 'second');
+    applyPacks([pack], (options) => {
+      writing({ b: 'two' })(options);
+      options.applied!.removed.add('a');
+      throw new Error('boom');
+    });
+    expect(appliedContent.get(pack.id).items).toEqual({ a: { entityType: 'Note', parts: { title: 'one' } } });
+  });
 });
 
 describe('what is remembered of the items', () => {
