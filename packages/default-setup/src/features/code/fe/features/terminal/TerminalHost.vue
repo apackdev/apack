@@ -33,7 +33,7 @@
               :commands="shown.commands"
               :folded="shown.folded"
               @copy="attachment?.copyCommand($event)"
-              @rerun="attachment?.rerun($event)"
+              @rerun="runAgain"
               @fold="(command, folded) => attachment?.setFolded(command, folded)"
             />
           </div>
@@ -153,6 +153,12 @@ function menuItems(): MenuItem[] {
     ],
     [{ label: 'Restart terminal', icon: RotateCcw, run: () => send({ type: 'terminal.RESTART', terminalId: id }) }, closing(id)],
   );
+}
+
+/** What it prints comes at the end, wherever the person had gone back to */
+function runAgain(command: string) {
+  send({ type: 'terminal.RUN', terminalId: terminalInfo.id, command });
+  attachment.value?.followOutput();
 }
 
 /** What happened to it has been read, by somebody who goes on in it */
