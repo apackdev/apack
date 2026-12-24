@@ -57,10 +57,10 @@ test.describe('the key that closes a window', () => {
     await expect.poll(async () => Boolean(await code())).toBe(true);
     await tellCode({ type: 'explorer.SET_BASE_DIRECTORY', path: path.dirname(file) });
     await expect.poll(async () => (await code()).baseDirectory).toBe(path.dirname(file));
-    await tellCode({ type: 'OPEN_QUICK_OPEN_RESULT', path: file });
+    await tellCode({ type: 'OPEN_FILE', path: file });
     await popout.locator('.monaco-editor .view-lines').first().click();
-    expect((await code()).activeFilePath).toBe(file);
-    await closeByKey(popout, async () => (await code()).openFiles.length);
+    await expect(popout.getByRole('tab', { selected: true })).toHaveAccessibleName(path.basename(file));
+    await closeByKey(popout, async () => (await code()).tabs.tabs.length);
   });
 
   test('closes the tabs of the browser first, with the keyboard in its address', async ({ appPage, electronApp }) => {

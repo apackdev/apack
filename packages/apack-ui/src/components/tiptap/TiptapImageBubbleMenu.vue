@@ -30,7 +30,7 @@ import { Eye, Scaling, Trash2 } from 'lucide-vue-next';
 import CopyButton from '../../design/CopyButton.vue';
 import IconButton from '../../design/IconButton.vue';
 import Slider from '../../design/Slider.vue';
-import { getWidthFromSrc, setSrcWidth } from './extensions/resizable-image.ts';
+import { getWidthFromSrc, setSrcWidth } from './extensions/internal/resizable-image.ts';
 import FloatingBar from './internal/FloatingBar.vue';
 import { onEditor } from './internal/on-editor.ts';
 

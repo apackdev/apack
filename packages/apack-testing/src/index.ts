@@ -46,6 +46,7 @@ export interface AppDriver {
    * agreed on per script.
    */
   report: (name: string, value: unknown) => Promise<string>;
+  /** Opens a surface once the window has it, which it may not yet while its pack loads, and waits until it is on screen */
   navigate: (surfaceId: string) => Promise<void>;
   /** Opens a page of Settings, named as the SDK's `openSettings` names it, and waits until it is the one on screen */
   openSettings: (page: SettingsPageTarget) => Promise<void>;
@@ -816,6 +817,8 @@ export function createAppDriver(page: Page, screenshotDir: string, appPid?: numb
 
     navigate: async (surfaceId) => {
       const id0 = resolveFeature(surfaceId);
+      // The shell passes over a choice of a surface it doesn't have
+      await app.waitForSurface(surfaceId);
       await page.evaluate((id) => {
         (window as AppWindow).applicationState!.send({ type: 'SELECT_SURFACE', surface: id });
       }, id0);

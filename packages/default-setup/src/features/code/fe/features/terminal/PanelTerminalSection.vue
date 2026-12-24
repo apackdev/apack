@@ -305,7 +305,7 @@ import {
 } from '#features/code/fe/features/explorer/constants.ts';
 import type { TerminalInfo } from './state.ts';
 import { terminalPool } from '#features/code/fe/utils/terminal-pool.ts';
-import { terminalNameFor } from '#features/terminal/terminal-name.ts';
+import { terminalSpokenOf } from '#features/terminal/terminal-name.ts';
 import { useTerminalActions } from '#features/code/fe/composables/useTerminalActions.ts';
 import RunScriptPopover from './RunScriptPopover.vue';
 import TerminalActivityBadge from './TerminalActivityBadge.vue';
@@ -323,9 +323,8 @@ withDefaults(defineProps<{ height?: number }>(), { height: 256 });
 // State selectors
 const { state: code, send: sendCode, child } = useState('code');
 const { state: terminalState, send } = useState(() => child('terminal'));
-const { send: sendExplorer } = useState(() => child('explorer'));
-const panelTerminalId = computed(() => code.value.data.panelTerminalId);
-useStatusSeen(() => panelTerminalId.value ?? undefined);
+const panelTerminalId = computed(() => code.value.data.panelTerminal.id);
+useStatusSeen(() => panelTerminalId.value);
 const terminals = computed(() => terminalState.value?.data.terminals ?? []);
 
 const featureSettings = useSettings('code');
@@ -343,11 +342,11 @@ const sectionMenuItems = useSectionVisibilityMenu(codeSettings);
 
 // Derived
 const activeTerminalInfo = computed(() => terminals.value.find((t: TerminalInfo) => t.id === panelTerminalId.value));
-const isInTab = (terminalId: string) => code.value.data.openFiles.some((f) => f.path === `terminal:${terminalId}` && 'isTerminal' in f);
+const isInTab = (terminalId: string) => code.value.data.tabs.tabs.some((tab) => tab.id === terminalId);
 const getShellName = (shell?: string) => shell?.split('/').pop() ?? 'terminal';
 
 // Local state
-const isExpanded = computed(() => code.value.data.panelTerminalExpanded);
+const isExpanded = computed(() => code.value.data.panelTerminal.isExpanded);
 const container = ref<HTMLElement>();
 const listWidth = ref(125);
 const MIN_LIST_WIDTH = 80;
@@ -412,11 +411,7 @@ const attachTerminal = (terminalId: string) => {
         hasSelection.value = has;
       },
       // A path a program printed opens as the file it names, where the explorer opens every other
-      onOpenPath: (path, at) => {
-        sendExplorer({ type: 'explorer.OPEN_FILE', path });
-        // Shown at the line the program named, once the file is the one showing
-        if (at) sendCode({ type: 'REVEAL_LINE', filePath: path, line: at.line, column: at.column });
-      },
+      onOpenPath: (path, at) => sendCode({ type: 'OPEN_FILE', path, at }),
     });
     send({ type: 'terminal.SEEN', terminalId });
 
@@ -575,7 +570,7 @@ const openInTab = (terminalId: string) => {
 };
 
 const moveToPanel = (terminalId: string) => {
-  sendCode({ type: 'MOVE_TERMINAL_TO_PANEL', path: `terminal:${terminalId}` });
+  sendCode({ type: 'MOVE_TERMINAL_TO_PANEL', terminalId });
 };
 
 const handleCloseTerminal = (terminal: TerminalInfo) => {
@@ -639,7 +634,7 @@ const renameInput = ref<HTMLInputElement[]>([]);
 
 const startRename = (terminal: TerminalInfo) => {
   renamingTerminalId.value = terminal.id;
-  renameValue.value = terminal.customTitle || terminalNameFor(terminal.cwd) || terminal.title;
+  renameValue.value = terminalSpokenOf(terminal);
 };
 
 // Focus the rename input when it appears + click-outside to dismiss

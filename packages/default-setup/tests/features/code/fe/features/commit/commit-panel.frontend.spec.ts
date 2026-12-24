@@ -55,17 +55,15 @@ async function panel(
 
   const fakeCode = state<
     {
-      data: { baseDirectory: string; openFiles: unknown[]; settings: Record<string, unknown> };
+      data: { baseDirectory: string; settings: Record<string, unknown> };
       starts: { commit: typeof commitState };
     },
     AnyEvent
   >()({
-    data: { baseDirectory: '/work/repo', openFiles: [], settings: { showStashes: true, showCommits: true, ...codeSettings } },
+    data: { baseDirectory: '/work/repo', settings: { showStashes: true, showCommits: true, ...codeSettings } },
     starts: () => ({ commit: commitState }),
     on: {
-      OPEN_DIFF_TAB: () => {},
-      ACTIVATE_DIFF_TAB: () => {},
-      REFRESH_DIFF_TAB: () => {},
+      OPEN_DIFF: () => {},
       OPEN_FILE_TAB: () => {},
     },
   });

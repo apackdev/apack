@@ -1,21 +1,8 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it } from 'vitest';
 import { explorerState } from '#features/code/fe/features/explorer/state.ts';
 import { startMachine } from '../../_support/asks.ts';
 
-const EXPLORER_REPORTS = [
-  'EXPLORER_LOADING',
-  'EXPLORER_LISTED',
-  'EXPLORER_FILE_READ',
-  'EXPLORER_FILE_CHANGED',
-  'EXPLORER_FILE_SAVED',
-  'EXPLORER_FILE_DELETED',
-  'EXPLORER_FILE_SAVE_FAILED',
-  'EXPLORER_FILES_MOVED',
-  'EXPLORER_ERROR',
-  'EXPLORER_BASE_DIRECTORY_SET',
-  'EXPLORER_QUICK_OPEN_RESULTS',
-  'EXPLORER_QUICK_OPEN_ERROR',
-] as const;
+const EXPLORER_REPORTS = ['EXPLORER_FILE_DELETED', 'EXPLORER_FILES_MOVED', 'EXPLORER_BASE_DIRECTORY_SET'] as const;
 
 const startExplorer = () => startMachine(explorerState, { reports: EXPLORER_REPORTS });
 let h: ReturnType<typeof startExplorer>;
@@ -87,92 +74,45 @@ it('stops showing a folder as loading when its listing is refused, whether or no
   expect(Object.keys(h.read().data.loadingDirs)).toEqual([]);
 });
 
-it('shows why a file ask was not done, and drops the tab of a file that has gone', async () => {
-  h.send({ type: 'explorer.OPEN_FILE', path: '/work/locked' });
-  await h.latestAsk('readFile').refuse('Permission denied', { kind: 'file', code: 'PERMISSION_DENIED', path: '/work/locked' });
-  expect(h.reportsOf('EXPLORER_ERROR').at(-1)).toEqual({ type: 'EXPLORER_ERROR', message: 'Permission denied' });
+it('says why what was asked last was not done, until something else is', async () => {
+  h.send({ type: 'explorer.CREATE_DIRECTORY', path: '/work/new' });
+  await h.latestAsk('createFolder').refuse('Permission denied', { kind: 'file', code: 'PERMISSION_DENIED', path: '/work/new' });
+  expect(h.read().data.error).toBe('Permission denied');
 
-  h.send({ type: 'explorer.OPEN_FILE', path: '/work/gone' });
-  await h.asksOf('readFile')[1]!.refuse('No such file', { kind: 'file', code: 'NOT_FOUND', path: '/work/gone' });
-  expect(h.reportsOf('EXPLORER_ERROR').at(-1)).toEqual({ type: 'EXPLORER_ERROR', message: 'No such file', notFoundPath: '/work/gone' });
+  h.send({ type: 'explorer.EXPAND_DIRECTORY', path: '/work/a' });
+  await h.latestAsk('listFolder').answer([]);
+  expect(h.read().data.error).toBeNull();
 });
 
-it('lists every file for quick open in a state of its own, where a newer listing replaces the one under way', async () => {
-  h.send({ type: 'explorer.QUICK_OPEN_SEARCH', baseDirectory: '/work' });
-  expect(h.read().at).toBe('findingFiles');
-  h.send({ type: 'explorer.QUICK_OPEN_SEARCH', baseDirectory: '/other' });
-  expect(h.asksOf('findFiles')[0]!.stopped, 'the first is no longer waited for').toBe(true);
+it('tells the surface what is gone and what is somewhere else, so that its tabs follow', async () => {
+  h.send({ type: 'explorer.DELETE_FILE', path: '/work/a.ts' });
+  await h.latestAsk('deleteFile').answer(undefined);
+  expect(h.reportsOf('EXPLORER_FILE_DELETED')).toEqual([{ type: 'EXPLORER_FILE_DELETED', path: '/work/a.ts' }]);
 
-  await h.asksOf('findFiles')[1]!.answer(['/other/deep/x.ts', '/other/y']);
-  expect(h.asksOf('findFiles')[1]!.event).toEqual({ type: 'findFiles', folder: '/other' });
-  expect(h.reportsOf('EXPLORER_QUICK_OPEN_RESULTS').at(-1)).toEqual({
-    type: 'EXPLORER_QUICK_OPEN_RESULTS',
-    results: [
-      { path: '/other/deep/x.ts', relativePath: 'deep/x.ts', name: 'x.ts' },
-      { path: '/other/y', relativePath: 'y', name: 'y' },
-    ],
-  });
-  expect(h.read().at).toBe('idle');
+  h.send({ type: 'explorer.RENAME_FILE', oldPath: '/work/b.ts', newPath: '/work/c.ts' });
+  await h.latestAsk('renameFile').answer(undefined);
+  h.send({ type: 'explorer.MOVE_ITEMS', sourcePaths: ['/work/c.ts', '/work/d'], targetDir: '/work/src' });
+  const moved = [
+    { from: '/work/c.ts', to: '/work/src/c.ts' },
+    { from: '/work/d', to: '/work/src/d' },
+  ];
+  await h.latestAsk('moveFiles').answer(moved);
+  expect(h.reportsOf('EXPLORER_FILES_MOVED')).toEqual([
+    { type: 'EXPLORER_FILES_MOVED', moved: [{ from: '/work/b.ts', to: '/work/c.ts' }] },
+    { type: 'EXPLORER_FILES_MOVED', moved },
+  ]);
 });
 
-it('shows an opened file in the tree with its folders open, and one outside the folder, or opened with none, nowhere in it', async () => {
-  const opened = async (path: string) => {
-    h.send({ type: 'explorer.OPEN_FILE', path });
-    await h.latestAsk('readFile').answer({ path, content: '', size: 0, version: '1' });
+it('shows a file in the tree with its folders open, and one outside the folder, or shown with none open, nowhere in it', () => {
+  const shown = (path: string) => {
+    h.send({ type: 'explorer.REVEAL_IN_TREE', path });
     const { selectedPaths, expandedDirs } = h.read().data;
     return { selectedPaths, expanded: Object.keys(expandedDirs) };
   };
-  expect(await opened('/work/deep/er/a.ts')).toEqual({ selectedPaths: [], expanded: [] });
+  expect(shown('/work/deep/er/a.ts')).toEqual({ selectedPaths: [], expanded: [] });
 
   h.send({ type: 'CODE_STARTED', data: { baseDirectory: '/work' } });
   const expanded = ['/work/deep/er', '/work/deep', '/work'];
-  expect(await opened('/work/deep/er/a.ts')).toEqual({ selectedPaths: ['/work/deep/er/a.ts'], expanded });
-  expect(await opened('/workshop/a.ts')).toEqual({ selectedPaths: [], expanded });
-});
-
-describe('an open file', () => {
-  const FILE = '/work/a.ts';
-  const file = (version: string, content = version) => ({ path: FILE, kind: 'text', content, size: content.length, version });
-  /** The versions of it that are waited on to be another, one wait for each */
-  const waits = () => h.asksOf('waitForChange').flatMap(({ stopped, ended, event }) => (stopped || ended ? [] : [event.version]));
-  const open = async () => {
-    h.send({ type: 'explorer.OPEN_FILE', path: FILE });
-    await h.latestAsk('readFile').answer(file('one'));
-  };
-
-  it('is read again when another version of it is on disk, and waited for from there', async () => {
-    await open();
-    expect(waits()).toEqual(['one']);
-
-    await h.latestAsk('waitForChange').answer('two');
-    expect(h.reportsOf('EXPLORER_FILE_CHANGED')).toEqual([{ type: 'EXPLORER_FILE_CHANGED', path: FILE }]);
-    await h.latestAsk('readFile').answer(file('two'));
-
-    expect(h.reportsOf('EXPLORER_FILE_READ').at(-1)).toMatchObject({ reason: 'refresh', file: { content: 'two' } });
-    expect(waits()).toEqual(['two']);
-  });
-
-  it('is waited for from the version that could not be read, and not read again for it', async () => {
-    await open();
-    await h.latestAsk('waitForChange').answer('too large');
-    await h.latestAsk('readFile').refuse('File too large (max 10MB)', { kind: 'file', code: 'FILE_TOO_LARGE', path: FILE });
-
-    expect(waits()).toEqual(['too large']);
-    expect(h.asksOf('readFile')).toHaveLength(2);
-  });
-
-  it('is waited for again by a window that is connected again, and no longer once it is closed', async () => {
-    await open();
-    await h.latestAsk('waitForChange').refuse('The connection ended', { kind: 'disconnected' });
-    expect(waits()).toEqual([]);
-
-    h.send({ type: 'CODE_STARTED', data: { baseDirectory: '/work' } });
-    expect(waits()).toEqual(['one']);
-
-    h.send({ type: 'explorer.CLOSE_FILE', path: FILE });
-    expect(waits()).toEqual([]);
-    h.send({ type: 'CODE_STARTED', data: { baseDirectory: '/work' } });
-    expect(waits()).toEqual([]);
-    expect(h.asksOf('readFile'), 'nothing was read for any of it').toHaveLength(1);
-  });
+  expect(shown('/work/deep/er/a.ts')).toEqual({ selectedPaths: ['/work/deep/er/a.ts'], expanded });
+  expect(shown('/workshop/a.ts')).toEqual({ selectedPaths: [], expanded });
 });

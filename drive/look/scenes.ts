@@ -50,8 +50,8 @@ async function type(page: Page, name: Name, text: string) {
   await field.pressSequentially(text);
 }
 
-async function palette(page: Page, text: string) {
-  await page.keyboard.press('ControlOrMeta+k');
+async function palette(page: Page, text: string, keys = 'ControlOrMeta+k') {
+  await page.keyboard.press(keys);
   await page.getByRole('dialog').waitFor(SOON);
   await page.keyboard.type(text);
 }
@@ -91,10 +91,13 @@ async function write(page: Page, text: string) {
 }
 const emptyMessage = (page: Page) => composerIn(page).fill('');
 
+/** Words of a text that can be written in. A message in the chat is one that can't, and may hold the same words */
+const inText = (page: Page, words: string) => page.locator('.ProseMirror[contenteditable="true"]').getByText(words);
+
 /** Opens a page from the tree beside it */
 async function openPage(page: Page, title: string, holds: string) {
   await page.getByRole('treeitem', { name: title }).click(SOON);
-  await page.locator('.ProseMirror').getByText(holds).waitFor(SOON);
+  await inText(page, holds).waitFor(SOON);
 }
 const openText = (page: Page) => openPage(page, 'How a tide is worked out', 'harmonic constants');
 
@@ -141,6 +144,47 @@ async function openSite(page: Page, data: LookData) {
   await type(page, /address/i, data.page);
   await page.keyboard.press('Enter');
   await page.getByText('Tides at Brest').first().waitFor(SOON);
+}
+
+/** Opens a terminal in Code's panel, and answers what draws it once it can be typed into */
+async function openTerminal(page: Page) {
+  // The panel goes on drawing the one it has until the new one is there
+  const drawn = await page.locator('[data-apack-terminal]').evaluateAll((all) => all.map((one) => one.getAttribute('data-apack-terminal')));
+  await press(page, 'New Terminal');
+  const others = drawn.map((id) => `:not([data-apack-terminal="${id}"])`).join('');
+  const terminal = page.locator(`[data-apack-terminal][data-terminal-drawn]${others}`);
+  await terminal.locator('textarea').focus(SOON);
+  return terminal;
+}
+
+/** Has a program in a terminal say that it waits for the person, who goes to see what does */
+async function haveProgramWait(page: Page) {
+  await openTerminal(page);
+  const says = (state: string) => `printf "\\033]7501;state=${state}\\033\\\\"`;
+  await page.keyboard.type(`sh -c '${says('blocked:kind=permission')}; read go; ${says('working')}'\n`);
+  await page.getByRole('button', { name: /^Needs you: \d+ waiting/ }).click(SOON);
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /permission/i })
+    .first()
+    .waitFor(SOON);
+}
+
+/** Lets it go on, after which it waits no more */
+async function goOn(page: Page) {
+  await page.keyboard.press('Escape');
+  await page.locator('[data-apack-terminal][data-terminal-drawn]').last().locator('textarea').focus(SOON);
+  await page.keyboard.press('Enter');
+  await foldTerminals(page);
+}
+
+/** In a narrow window an open terminal leaves the lists over it no height */
+const foldTerminals = (page: Page) => press(page, 'TERMINAL');
+
+/** Gives a command other keys, on the page that lists them */
+async function record(page: Page, command: string, keys: string) {
+  await press(page, new RegExp(`^${command}: `));
+  await page.keyboard.press(keys);
 }
 
 /** Has a shell write in each of the sixteen colours, and on eight of them */
@@ -297,18 +341,27 @@ export const SCENES: readonly Scene[] = [
     at: 'default-setup/code',
     name: 'terminal',
     async open(page) {
-      await press(page, 'New Terminal');
-      const terminal = page.locator('[data-apack-terminal][data-terminal-drawn]').last();
-      await terminal.locator('textarea').focus(SOON);
+      const terminal = await openTerminal(page);
       await page.keyboard.type(`git --no-pager log --oneline --graph --all --color; ${ALL_COLORS}\n`);
       await terminal
         .getByText('plain 7')
         .last()
         .waitFor({ ...SOON, state: 'attached' });
     },
+    leave: foldTerminals,
   },
+  { at: 'default-setup/code', name: 'go to a file', open: (page) => palette(page, 'station', 'ControlOrMeta+p') },
+  { at: 'default-setup/code', name: 'needs you', open: haveProgramWait, leave: goOn },
 
   { at: 'default-setup/browser', name: 'page', open: openSite, opensMore: true },
+  {
+    at: 'default-setup/browser',
+    name: 'address',
+    async open(page, data) {
+      await openSite(page, data);
+      await page.getByRole('combobox', { name: 'Address' }).click(SOON);
+    },
+  },
   {
     at: 'default-setup/browser',
     name: 'find',
@@ -348,7 +401,7 @@ export const SCENES: readonly Scene[] = [
     name: 'one, a word chosen',
     async open(page) {
       await openText(page);
-      await page.locator('.ProseMirror').getByText('harmonic constants').dblclick(SOON);
+      await inText(page, 'harmonic constants').dblclick(SOON);
       await page.getByRole('button', { name: 'Bold' }).waitFor(SOON);
     },
     opensMore: true,
@@ -358,7 +411,7 @@ export const SCENES: readonly Scene[] = [
     name: 'one, find',
     async open(page) {
       await openText(page);
-      await page.locator('.ProseMirror').getByText('harmonic constants').click(SOON);
+      await inText(page, 'harmonic constants').click(SOON);
       await page.keyboard.press('ControlOrMeta+f');
       await page.keyboard.type('station');
     },
@@ -383,6 +436,16 @@ export const SCENES: readonly Scene[] = [
     },
   },
   { at: 'default-setup/pages', name: 'new', open: (page) => press(page, 'New page'), opensMore: true },
+  {
+    at: 'default-setup/pages',
+    name: 'menu of the space under them',
+    async open(page) {
+      const tree = page.getByRole('tree', { name: 'Pages' });
+      const { height } = (await tree.boundingBox(SOON))!;
+      await tree.click({ ...SOON, button: 'right', position: { x: 60, y: height - 8 } });
+      await page.getByRole('menuitem', { name: 'Page', exact: true }).waitFor(SOON);
+    },
+  },
 
   { at: 'host/developer', name: 'rows', open: (page) => openRow(page, /^Action/), opensMore: true },
   { at: 'host/developer', name: 'one row', open: openFirstRow },
@@ -416,6 +479,19 @@ export const SCENES: readonly Scene[] = [
 
   { at: 'settings/application', name: 'search', open: (page) => type(page, 'Search settings', 'terminal') },
   { at: 'settings/application', name: 'search, nothing found', open: (page) => type(page, 'Search settings', 'xyzzy') },
+  {
+    at: 'settings/shortcuts',
+    name: 'search',
+    open: (page) => type(page, 'Search commands and keys', 'tab'),
+    leave: (page) => type(page, 'Search commands and keys', ''),
+  },
+  { at: 'settings/shortcuts', name: 'recording', open: (page) => press(page, /^Go to a file: /) },
+  {
+    at: 'settings/shortcuts',
+    name: 'the same keys twice',
+    open: (page) => record(page, 'Go to a file', 'ControlOrMeta+s'),
+    leave: (page) => record(page, 'Go to a file', 'ControlOrMeta+p'),
+  },
   { at: 'settings/packs', name: 'one', open: (page) => press(page, /^Default/), opensMore: true },
   {
     at: 'settings/help',

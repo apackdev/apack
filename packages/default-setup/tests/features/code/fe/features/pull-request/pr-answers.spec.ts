@@ -7,7 +7,7 @@ import type { GhPullRequest, GhPRComment, GhReviewThread } from '#features/pullR
 import { pullRequestState, type PRAuthEvent, type PRList } from '#features/code/fe/features/pull-request/state.ts';
 import { startMachine } from '../../_support/asks.ts';
 
-const PR_REPORTS = ['PR_OPEN_DIFF_TAB', 'PR_OPEN_FILE', 'PR_SELECT_PANEL'] as const;
+const PR_REPORTS = ['PR_OPEN_DIFF', 'PR_OPEN_FILE', 'PR_SELECT_PANEL'] as const;
 
 const running: Array<{ stop(): void }> = [];
 afterEach(() => {

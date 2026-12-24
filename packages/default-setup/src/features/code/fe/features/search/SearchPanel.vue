@@ -116,9 +116,12 @@
           Too many matches to show them all. Narrow the search to find the rest.
         </p>
 
-        <!-- Progress -->
-        <div v-if="search?.at === 'searching' && searchResults.length > 0" class="p-4 text-sm text-neutral-400">
-          <div class="mb-1">Searching... {{ searchResults.length }} files</div>
+        <!-- Progress. Until a search has begun, what the one before it found stays -->
+        <div
+          v-if="search?.at === 'searching' || (isDue && searchResults.length === 0 && !search?.data.searchError)"
+          class="p-4 text-sm text-neutral-400"
+        >
+          <div class="mb-1">Searching...{{ searchResults.length > 0 ? ` ${searchResults.length} files` : '' }}</div>
           <div class="text-xs truncate text-neutral-500">{{ searchResults.at(-1)?.path }}</div>
         </div>
 
@@ -179,12 +182,7 @@
         </div>
 
         <!-- No Results -->
-        <EmptyState
-          v-else-if="searchQuery && search?.at !== 'searching'"
-          :icon="Search"
-          title="No results found"
-          subtitle="Try a different search term"
-        />
+        <EmptyState v-else-if="searchQuery" :icon="Search" title="No results found" subtitle="Try a different search term" />
 
         <!-- Initial State -->
         <EmptyState v-else :icon="Search" title="Search files" subtitle="Enter a search term to find in files" />
@@ -207,7 +205,6 @@ const { state: code, send: sendCode, child } = useState('code');
 const { state: search, send } = useState(() => child('search'));
 // What is in the box, which is what the results under it are of also when the panel is shown again
 const searchQuery = ref(search.value?.data.searchQuery ?? '');
-const { send: sendExplorer } = useState(() => child('explorer'));
 const searchResults = computed(() => search.value?.data.searchResults ?? []);
 const baseDirectory = computed(() => code.value.data.baseDirectory);
 
@@ -281,6 +278,12 @@ const searchPlaceholder = computed(() => {
 
 // Methods
 let searchTimeout: ReturnType<typeof setTimeout> | null = null;
+/** A search for what is in the box begins in a moment, once nothing more was typed */
+const isDue = ref(false);
+const forgetDue = () => {
+  if (searchTimeout) clearTimeout(searchTimeout);
+  isDue.value = false;
+};
 
 /** The text last searched for from this box */
 let searched = searchQuery.value;
@@ -289,13 +292,13 @@ watch(
   () => search.value?.data.searchQuery ?? '',
   (query) => {
     if (query === searched) return;
-    if (searchTimeout) clearTimeout(searchTimeout);
+    forgetDue();
     searched = searchQuery.value = query;
   },
 );
 
 const performSearch = () => {
-  if (searchTimeout) clearTimeout(searchTimeout);
+  forgetDue();
 
   // Always sync current pattern values to state before searching
   updateOptions();
@@ -309,7 +312,9 @@ const performSearch = () => {
     return;
   }
 
+  isDue.value = true;
   searchTimeout = setTimeout(() => {
+    isDue.value = false;
     expandedResults.value.clear();
     visibleFileCount.value = FILE_PAGE_SIZE;
     searched = searchQuery.value;
@@ -352,22 +357,8 @@ const toggleResultExpanded = (path: string) => {
   }
 };
 
-const openMatch = (result: SearchResult, match: SearchMatch) => {
-  // Open file through explorer
-  sendExplorer({
-    type: 'explorer.OPEN_FILE',
-    path: result.path,
-  });
-
-  // Tell the code surface to scroll to this line once the file is active
-  sendCode({
-    type: 'REVEAL_LINE',
-    filePath: result.path,
-    line: match.line,
-    column: match.column,
-    lineText: match.lineText,
-  });
-};
+const openMatch = ({ path }: SearchResult, { line, column, lineText }: SearchMatch) =>
+  sendCode({ type: 'OPEN_FILE', path, at: { line, column, text: lineText } });
 
 const getRelativePath = (path: string) => {
   if (baseDirectory.value && path.startsWith(baseDirectory.value)) {

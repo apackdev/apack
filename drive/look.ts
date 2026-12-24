@@ -10,14 +10,25 @@
  * something else was pressed is a line of `look/scenes.ts`.
  *
  * The pictures are in `.apack/drive/screenshots/look`, side by side in its `index.html`. The report beside them has the
- * texts that are too faint to read, and what could not be drawn, of which `not-drawn` has a picture as far as it came.
+ * texts that are too faint to read, what scrolls though all of it would nearly fit, and what could not be drawn, of which
+ * `not-drawn` has a picture as far as it came.
  */
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { ElectronApplication, Page } from '@playwright/test';
 import { drive, type AppDriver } from '@apackdev/testing';
 import { fill } from './look/data.ts';
-import { faintTexts, findOpeners, forgetOpeners, outOfSight, settled, type FaintText, type Opener } from './look/on-screen.ts';
+import {
+  faintTexts,
+  findOpeners,
+  forgetOpeners,
+  outOfSight,
+  settled,
+  slightScrolls,
+  type FaintText,
+  type Opener,
+  type SlightScroll,
+} from './look/on-screen.ts';
 import { SCENES, SOON } from './look/scenes.ts';
 
 const listOf = (variable: string, otherwise: string[]) => process.env[variable]?.split(',').filter(Boolean) ?? otherwise;
@@ -53,7 +64,8 @@ drive('look at everything', async ({ app, appPage: page, electronApp }) => {
   const pictures: Picture[] = [];
   /** What could not be drawn, with why */
   const failed = new Map<string, string>();
-  const faint = new Map<string, FaintText & { theme: string; in: string[] }>();
+  const faint: Found<FaintText & { theme: string }> = new Map();
+  const slight: Found<SlightScroll> = new Map();
 
   const { surfaceIds } = await app.getContext();
   const surfaces = surfaceIds.filter((id) => id !== 'host/settings').map((at): Place => ({ at, arrive: () => openSurface(app, page, at) }));
@@ -69,12 +81,9 @@ drive('look at everything', async ({ app, appPage: page, electronApp }) => {
       const file = `${folder}/${fileOf(name)}`;
       await app.screenshot(`look/${file}`);
       pictures.push({ name, theme, width, file: `${file}.png` });
-      for (const text of await page.evaluate(faintTexts)) {
-        const key = `${theme} ${text.color} ${text.on} ${text.element}`;
-        const known = faint.get(key);
-        if (!known) faint.set(key, { ...text, theme, in: [name] });
-        else if (!known.in.includes(name)) known.in.push(name);
-      }
+      for (const text of await page.evaluate(faintTexts))
+        note(faint, `${theme} ${text.color} ${text.on} ${text.element}`, { ...text, theme }, name);
+      for (const scroll of await page.evaluate(slightScrolls)) note(slight, `${scroll.way} ${scroll.element}`, scroll, name);
     };
 
     /**
@@ -129,18 +138,23 @@ drive('look at everything', async ({ app, appPage: page, electronApp }) => {
     const openEach = async (on: string, again: () => Promise<unknown>) => {
       if (width !== WIDTHS[0]) return;
       const taken = new Set<string>();
+      const named = new Map<string, number>();
       let openers = await page.evaluate(findOpeners);
       const drawAgain = async () => {
         await again();
         await page.evaluate(forgetOpeners);
         const drawn = await page.evaluate(findOpeners);
-        openers = openers.map((one) => drawn.find(({ name, by }) => name === one.name && by === one.by) ?? one);
+        openers = openers.map((one) => drawn.find(({ kind }) => kind === one.kind) ?? one);
       };
       for (let at = 0; at < openers.length; at++) {
         let opener = openers[at];
         // Without the time of day some rows begin with, a picture has the same name in every run
         const name = opener.name.replace(/\d+:\d\d(:\d\d)?( [AP]M)?/g, '').trim();
-        const picture = `${on}, ${opener.by === 'press' ? name.slice(0, 40) : `menu of ${name.slice(0, 24)}`}`;
+        const words = opener.by === 'press' ? name.slice(0, 40) : `menu of ${name.slice(0, 24)}`;
+        // Two can begin alike, as the row of a thread does and the name of the same thread under the message
+        const time = (named.get(words) ?? 0) + 1;
+        named.set(words, time);
+        const picture = `${on}, ${words}${time > 1 ? ` (${time})` : ''}`;
         let asking: string[] = [];
         await attempt(picture, async () => {
           if (!(await page.locator(opener.selector).isVisible())) {
@@ -214,8 +228,18 @@ drive('look at everything', async ({ app, appPage: page, electronApp }) => {
     'not in the app': data.missing,
     'not drawn': Object.fromEntries(failed),
     'too faint': [...faint.values()].sort((a, b) => a.contrast - b.contrast),
+    'scrolls by less than a row': [...slight.values()],
   });
 });
+
+/** What is wrong on some of the pictures, once each, with the names of those it is on */
+type Found<T> = Map<string, T & { in: string[] }>;
+
+function note<T>(found: Found<T>, key: string, what: T, picture: string) {
+  const known = found.get(key);
+  if (!known) found.set(key, { ...what, in: [picture] });
+  else if (!known.in.includes(picture)) known.in.push(picture);
+}
 
 /** What went wrong, and what was waited for, which is the third line of what Playwright says */
 const inShort = (error: unknown) =>

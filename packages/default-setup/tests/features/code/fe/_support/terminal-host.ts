@@ -1,5 +1,5 @@
 // What a terminal host is mounted inside: a window @apackdev/state system providing the `'default-setup/code'`
-// surface and its `terminal` and `explorer` children so Vue components using `#generated/state-fe.ts` mount cleanly.
+// surface and its `terminal` child, over which the components that draw a terminal mount.
 import { ref, createApp, h, nextTick, type App, type Component, type Ref } from 'vue';
 import { state, system, type AnyEvent } from '@apackdev/state';
 import { fakeSettings, startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
@@ -10,23 +10,19 @@ import type { TerminalActivity, TerminalInfo, TerminalRewindView } from '#featur
 /** The ref the code surface runs under, which is what a settings target names it by */
 export const CODE_SURFACE = 'default-setup/code';
 
-export interface OpenFile {
-  path: string;
-  isTerminal?: boolean;
-}
-
 export interface CodeSurfaceOptions {
   terminals?: TerminalInfo[];
   panelTerminalId?: string | null;
   panelTerminalExpanded?: boolean;
-  openFiles?: OpenFile[];
+  /** The ids of the terminals that are in tabs */
+  inTabs?: string[];
   settings?: Partial<CodeSettings>;
 }
 
 export interface CodeSurfaceHarness {
   /** The element the component tree is mounted into */
   readonly root: HTMLElement;
-  /** Every event a host sent the terminal child, in the order it sent them */
+  /** Every event a host sent the terminal child, and each file it asked the surface to open, in the order it sent them */
   readonly sent: AnyEvent[];
   /** Mounts `component` with the provided code state system; the ref is its exposed members */
   mount<T>(component: Component, props?: Record<string, unknown>): Ref<T | undefined>;
@@ -128,54 +124,40 @@ export function startCodeSurface(options: CodeSurfaceOptions = {}): CodeSurfaceH
     },
   });
 
-  const fakeExplorer = state<{}, { type: 'explorer.OPEN_FILE'; path: string }>()({
-    on: {
-      'explorer.OPEN_FILE': (ev) => {
-        sent.push(ev);
-      },
-    },
-  });
-
   type FakeCodeEvent =
     | { type: 'SELECT_PANEL_TERMINAL'; terminalId: string | null }
     | { type: 'TOGGLE_PANEL_TERMINAL' }
-    | { type: 'REVEAL_LINE'; filePath: string; line: number; column: number; lineText?: string }
+    | { type: 'OPEN_FILE'; path: string; at?: { line: number; column: number } }
     | { type: 'OPEN_TERMINAL_IN_TAB'; terminalId: string }
-    | { type: 'MOVE_TERMINAL_TO_PANEL'; path: string };
+    | { type: 'MOVE_TERMINAL_TO_PANEL'; terminalId: string };
 
   const fakeCode = state<
     {
       data: {
-        panelTerminalId: string | null;
-        panelTerminalExpanded: boolean;
-        openFiles: OpenFile[];
+        panelTerminal: { id?: string; isExpanded: boolean };
+        tabs: { tabs: { id: string; kind: 'terminal' }[] };
         settings: CodeSettings;
       };
-      starts: {
-        terminal: typeof fakeTerminal;
-        explorer: typeof fakeExplorer;
-      };
+      starts: { terminal: typeof fakeTerminal };
     },
     FakeCodeEvent
   >()({
     data: {
-      panelTerminalId: options.panelTerminalId ?? null,
-      panelTerminalExpanded: options.panelTerminalExpanded ?? false,
-      openFiles: options.openFiles ?? [],
+      panelTerminal: { id: options.panelTerminalId ?? undefined, isExpanded: options.panelTerminalExpanded ?? false },
+      tabs: { tabs: (options.inTabs ?? []).map((id) => ({ id, kind: 'terminal' })) },
       settings: (options.settings ?? {}) as CodeSettings,
     },
-    starts: () => ({
-      terminal: fakeTerminal,
-      explorer: fakeExplorer,
-    }),
+    starts: () => ({ terminal: fakeTerminal }),
     on: {
-      SELECT_PANEL_TERMINAL: ({ terminalId }) => ({
-        data: { panelTerminalId: terminalId },
+      SELECT_PANEL_TERMINAL: ({ terminalId }, { data }) => ({
+        data: { panelTerminal: { ...data.panelTerminal, id: terminalId ?? undefined } },
       }),
       TOGGLE_PANEL_TERMINAL: (_ev, { data }) => ({
-        data: { panelTerminalExpanded: !data.panelTerminalExpanded },
+        data: { panelTerminal: { ...data.panelTerminal, isExpanded: !data.panelTerminal.isExpanded } },
       }),
-      REVEAL_LINE: () => {},
+      OPEN_FILE: (ev) => {
+        sent.push(ev);
+      },
       OPEN_TERMINAL_IN_TAB: () => {},
       MOVE_TERMINAL_TO_PANEL: () => {},
     },

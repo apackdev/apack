@@ -5,15 +5,14 @@ import { nextTick } from 'vue';
 import { startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
 import { provide as providePackState } from '#generated/fe.ts';
 import type { SearchResult } from '#features/code/be/types.ts';
-import codeState, { setEditorSelectionGetter } from '#features/code/fe/state.ts';
+import { setEditorSelectionGetter } from '#features/code/fe/state.ts';
 import { button, input, mount, unmountAll } from '../../../../../_support/page.ts';
-import { startMachine } from '../../_support/asks.ts';
+import { startCode, type CodeSurface } from '../../_support/code-surface.ts';
 
 vi.mock('#features/code/fe/features/CodePanelHeader.vue', () => ({ default: { render: () => null } }));
 const { default: SearchPanel } = await import('#features/code/fe/features/search/SearchPanel.vue');
 
-const started = () => startMachine(codeState, { id: 'default-setup/code' });
-let h: ReturnType<typeof started>;
+let h: CodeSurface;
 
 const show = async () => {
   await mount(SearchPanel, {}, (app) => providePackState(app, h.sys));
@@ -30,9 +29,7 @@ beforeEach(async () => {
     },
   );
   startFeTestRuntime();
-  h = started();
-  h.send({ type: 'SURFACE_STARTED', ownsAppLayout: true });
-  await h.latestAsk('GET_CODE_START').answer({ baseDirectory: '/work' });
+  h = await startCode({ baseDirectory: '/work' });
 });
 afterEach(() => {
   unmountAll();
@@ -78,6 +75,47 @@ it('marks each place in a line, and counts them all', async () => {
   expect(marked()).toEqual(['needle', 'needle']);
   expect(document.querySelector('mark')?.parentElement?.textContent).toBe('the needle and the needle');
   expect(document.body.textContent).toContain('2 results in 1 files');
+});
+
+it('says that it searches from the first letter on, and that nothing was found only once nothing was', async () => {
+  const says = () => document.body.textContent;
+  await show();
+  box().value = 'needle';
+  box().dispatchEvent(new Event('input', { bubbles: true }));
+  await nextTick();
+  expect(searches(), 'what is typed next is waited for').toEqual([]);
+  expect(says()).toContain('Searching...');
+  expect(says()).not.toContain('No results found');
+
+  await vi.waitFor(() => expect(searches()).toEqual(['needle']));
+  await nextTick();
+  expect(says()).toContain('Searching...');
+  await h.latestAsk('searchFiles').answer({ complete: true });
+  await nextTick();
+  expect(says()).toContain('No results found');
+  expect(says()).not.toContain('Searching...');
+
+  // Asked for another way, the same words are searched for again
+  button('Match Case').click();
+  await vi.waitFor(() => expect(says()).toContain('Searching...'));
+  expect(searches()).toEqual(['needle']);
+  expect(says()).not.toContain('No results found');
+});
+
+it('leaves what was found where it is until the next search begins', async () => {
+  await show();
+  await type('needle');
+  await answer(inFile);
+
+  box().value = 'needles';
+  box().dispatchEvent(new Event('input', { bubbles: true }));
+  await nextTick();
+  expect(marked()).toEqual(['needle', 'needle']);
+
+  await vi.waitFor(() => expect(searches().at(-1)).toBe('needles'));
+  await nextTick();
+  expect(marked()).toEqual([]);
+  expect(document.body.textContent).toContain('Searching...');
 });
 
 it('is shown again with the text its results are of', async () => {
@@ -136,5 +174,5 @@ it('opens a file at the place its row shows', async () => {
 
   button('3the needle and the needle').click();
 
-  expect(h.read().data.pendingRevealLine).toMatchObject({ filePath: '/work/src/a.ts', line: 3, column: 5 });
+  expect(h.held('/work/src/a.ts').goTo).toMatchObject({ line: 3, column: 5 });
 });

@@ -28,7 +28,9 @@ export type HostSurfaceEvents = {
     // `events`; the shell waits for a surface whose pack's frontend is still loading
     | { type: 'OPEN_SURFACE'; surface: string; events?: Array<{ type: string; [key: string]: unknown }> }
     // From a surface that is to show something in its side panel, which the user may have hidden
-    | { type: 'SHOW_SIDE_PANEL' };
+    | { type: 'SHOW_SIDE_PANEL' }
+    // Opens the search across everything, on what one feature finds where `within` names it by its ref
+    | { type: 'OPEN_PALETTE'; within?: string };
   /** The app's Settings view, which shows the packs' help as well */
   'host/settings':
     // What `openSettings` sends: a page by its name, or by the path of whose settings it shows
@@ -58,6 +60,7 @@ export const HOST_SURFACE_EVENT_TYPES = {
     'ONBOARDING_COMPLETE',
     'OPEN_SURFACE',
     'SHOW_SIDE_PANEL',
+    'OPEN_PALETTE',
   ),
   'host/settings': eventTypes<HostSurfaceEvents['host/settings']>()('HELP.OPEN', 'PAGE.OPEN'),
 } satisfies Record<keyof HostSurfaceEvents, readonly string[]>;

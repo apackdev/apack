@@ -72,7 +72,7 @@ function start() {
   isRecording.value = true;
   asks.value = RECORDING;
   recorder = self;
-  shell.startHotkeyRecording();
+  shell.pauseShortcuts();
 }
 
 function stop() {
@@ -81,7 +81,7 @@ function stop() {
   setTimeout(() => {
     if (recorder !== self || isRecording.value) return;
     recorder = undefined;
-    shell.endHotkeyRecording();
+    shell.resumeShortcuts();
   }, LET_GO_MS);
 }
 

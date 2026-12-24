@@ -57,7 +57,7 @@ describe.each([
   // would keep them from it
   it('closes something by the window’s closing keys only while there is something', () => {
     const closing = withKeys(declared).filter((command) => pressed(command) === 'cmd+w');
-    expect(keysOf(closing)).toContain('browser/close-tab');
+    expect(keysOf(closing)).toEqual(expect.arrayContaining(['browser/close-tab', 'code/close-tab']));
     expect(keysOf(closing.filter(({ when }) => !when))).toEqual([]);
   });
 });

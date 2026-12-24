@@ -52,8 +52,8 @@ export async function listFolder({ path }: { path: string }, { refuse }: FileSco
   return at(path, refuse, files.listFolder);
 }
 
-export async function readFile(file: NamedFile, { refuse }: FileScope): Promise<FileContent> {
-  return atNamed(file, refuse, files.readFile);
+export async function readFile({ path }: { path: string }, { refuse }: FileScope): Promise<FileContent> {
+  return at(path, refuse, files.readFile);
 }
 
 /** Waits for as long as a file is the version an editor shows (`FileContent.version`), and answers which it is then */
@@ -121,11 +121,6 @@ export async function copyFiles({ paths, folder }: { paths: string[]; folder: st
   await at(folder, refuse, async (target) => {
     for (const path of paths.map(whole)) await noteUserChange(await files.copyInto(path, target));
   });
-}
-
-/** Every file of a folder and of the folders in it, but for what its repository ignores */
-export async function findFiles({ folder }: { folder: string }, { refuse, signal }: FileScope): Promise<string[]> {
-  return at(folder, refuse, (inside) => search.findFiles(inside, signal));
 }
 
 /**

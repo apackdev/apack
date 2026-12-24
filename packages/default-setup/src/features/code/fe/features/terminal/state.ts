@@ -88,11 +88,10 @@ export interface CodeTerminalData {
 }
 
 export type CodeTerminalReport =
-  | { type: 'TERMINAL_LIST_LOADED'; terminals: TerminalInfo[] }
-  | { type: 'TERMINAL_CREATED_FOR_WINDOW'; terminalInfo: TerminalInfo; target: 'tab' | null }
-  | { type: 'TERMINAL_CLOSED_REPORT'; terminalId: string; remainingTerminals: TerminalInfo[] }
-  | { type: 'TERMINAL_TAB_INFO_CHANGED'; terminalId: string; changes: Partial<Pick<TerminalInfo, 'title' | 'customTitle' | 'cwd'>> }
-  | { type: 'TERMINAL_OPEN_TAB_REQUEST'; terminalInfo: TerminalInfo; preserveActive?: boolean };
+  /** Every terminal there is, whenever one came, went or is called something else */
+  | { type: 'TERMINALS_CHANGED'; terminals: TerminalInfo[] }
+  /** One this window asked for, and where it is to be shown: in a tab, and else below the panel */
+  | { type: 'TERMINAL_CREATED_FOR_WINDOW'; terminalInfo: TerminalInfo; target: 'tab' | null };
 
 /** A grid the pty runs at: broadcast when it moved, or the answer to this window's own fit when that was refused */
 type TerminalGrid = { terminalId: string; cols: number; rows: number };
@@ -119,8 +118,6 @@ export type CodeTerminalEvent =
   | { type: 'terminal.DETACHED'; terminalId: string }
   | { type: 'terminal.RENAME'; terminalId: string; customTitle: string }
   | { type: 'terminal.REFRESH_LIST' }
-  | { type: 'terminal.OPEN_TAB'; terminalInfo: TerminalInfo }
-  | { type: 'terminal.OPEN_TABS'; terminalIds: string[] }
   | TerminalNews
   /** The person is looking at that terminal: what was waiting for them to is no longer */
   | { type: 'terminal.SEEN'; terminalId: string }
@@ -147,7 +144,6 @@ type CodeTerminalShape = {
     restart: { readonly many: TerminalAsks['RESTART']['args'] };
     resize: { readonly many: TerminalAsks['RESIZE']['args'] };
     rename: { readonly many: TerminalAsks['RENAME']['args'] };
-    openTab: { readonly many: TerminalAsks['GET']['args'] };
     keep: { readonly many: TerminalAsks['KEEP']['args'] };
     rewind: { readonly many: TerminalAsks['REWIND']['args'] };
     seek: { readonly many: TerminalAsks['REWIND_SEEK']['args'] };
@@ -227,7 +223,7 @@ export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
         // A terminal keeps its id across a backend restart but not its process, so this is where a pool
         // entry learns the shell under it was replaced
         terminalPool.syncProcesses(terminals);
-        report({ type: 'TERMINAL_LIST_LOADED', terminals });
+        report({ type: 'TERMINALS_CHANGED', terminals });
         return { data: { terminals } };
       },
     }),
@@ -236,6 +232,8 @@ export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
       done: (outcome, { input, data, report, tell }) => {
         if (!outcome.ok) return { data: { failures: withFailure(data.failures, outcome.failure.message) } };
         const terminalInfo = outcome.value;
+        const terminals = [...data.terminals.filter(({ id }) => id !== terminalInfo.id), terminalInfo];
+        report({ type: 'TERMINALS_CHANGED', terminals });
         report({ type: 'TERMINAL_CREATED_FOR_WINDOW', terminalInfo, target: input.target });
         // Run pending command if set. Ended the way this shell ends a line (X6): a window cannot know
         // which shell is on the other end, so the descriptor carries it.
@@ -246,6 +244,7 @@ export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
             data: input.command + (terminalInfo.submit ?? '\n'),
           });
         }
+        return { data: { terminals } };
       },
     }),
     close: many('terminal', 'CLOSE', {
@@ -265,12 +264,6 @@ export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
     }),
     rename: many('terminal', 'RENAME', {
       done: (outcome, { data }) => (outcome.ok ? undefined : { data: { failures: withFailure(data.failures, outcome.failure.message) } }),
-    }),
-    openTab: many('terminal', 'GET', {
-      done: (outcome, { data, report }) => {
-        if (!outcome.ok) return { data: { failures: withFailure(data.failures, outcome.failure.message) } };
-        report({ type: 'TERMINAL_OPEN_TAB_REQUEST', terminalInfo: outcome.value, preserveActive: true });
-      },
     }),
     keep: many('terminal', 'KEEP', {
       done: (outcome, { data }) => (outcome.ok ? undefined : { data: { failures: withFailure(data.failures, outcome.failure.message) } }),
@@ -343,25 +336,17 @@ export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
       cancel('list');
       call('list');
     },
-    'terminal.OPEN_TAB': ({ terminalInfo }, { report }) => {
-      report({ type: 'TERMINAL_OPEN_TAB_REQUEST', terminalInfo });
-    },
-    'terminal.OPEN_TABS': ({ terminalIds }, { call }) => {
-      for (const terminalId of terminalIds) {
-        call('openTab', { terminalId });
-      }
-    },
     // News: a terminal exists in some window. Ask for the list again; nothing else happens.
     'terminal.CREATED': (_event, { cancel, call }) => {
       cancel('list');
       call('list');
     },
     'terminal.CLOSED': ({ data: { terminalId } }, { data, report }) => {
-      const remainingTerminals = data.terminals.filter((t) => t.id !== terminalId);
+      const terminals = data.terminals.filter((t) => t.id !== terminalId);
       terminalPool.dispose(terminalId);
-      report({ type: 'TERMINAL_CLOSED_REPORT', terminalId, remainingTerminals });
+      report({ type: 'TERMINALS_CHANGED', terminals });
       const { [terminalId]: _gone, ...activity } = data.activity;
-      return { data: { terminals: remainingTerminals, activity } };
+      return { data: { terminals, activity } };
     },
     'terminal.CRASHED': ({ data: { terminalId, code } }, { data }) => {
       const terminals = data.terminals.map((one) => (one.id === terminalId ? { ...one, active: false, exited: { code } } : one));
@@ -378,11 +363,7 @@ export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
     },
     'terminal.RENAMED': ({ data: { terminalId, customTitle } }, { data, report }) => {
       const terminals = data.terminals.map((t) => (t.id === terminalId ? { ...t, customTitle } : t));
-      report({
-        type: 'TERMINAL_TAB_INFO_CHANGED',
-        terminalId,
-        changes: { customTitle },
-      });
+      report({ type: 'TERMINALS_CHANGED', terminals });
       return { data: { terminals } };
     },
     'terminal.CWD_CHANGED': ({ data: { terminalId, cwd, title } }, { data, report }) => {
@@ -394,11 +375,7 @@ export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
       });
       const described = terminals.find((t) => t.id === terminalId);
       if (described) terminalPool.describe(described);
-      report({
-        type: 'TERMINAL_TAB_INFO_CHANGED',
-        terminalId,
-        changes: title ? { cwd, title } : { cwd },
-      });
+      report({ type: 'TERMINALS_CHANGED', terminals });
       return { data: { terminals } };
     },
     'terminal.CLIPBOARD': ({ data: { text } }) => {

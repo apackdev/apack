@@ -10,9 +10,9 @@ export interface DevPackFrontend {
 
 /**
  * The pack directories a dev server serves frontends from source for: every pack under `packagesRoot` whose
- * codegen has written a frontend entry, plus every directory named in `APACK_DEV_PACK_DIRS` (colon- or
- * comma-separated, relative to `cwd`) — which is how a pack outside the workspace, `tests/packs/*` among
- * them, joins the same loop.
+ * codegen has written a frontend entry, plus every directory named in `APACK_DEV_PACK_DIRS` (separated as
+ * `PATH` is, or by commas, and relative to `cwd`) — which is how a pack outside the workspace, `tests/packs/*`
+ * among them, joins the same loop.
  *
  * It grants no manifest shipping privilege. A pack is eligible here because its source is on this disk, which is
  * the only thing a dev server can act on.
@@ -30,7 +30,8 @@ export function discoverDevPackFrontends(
         .map((entry) => path.resolve(packagesRoot, entry.name))
     : [];
   const named = (extraDirs ?? '')
-    .split(/[:,]/)
+    .split(path.delimiter)
+    .flatMap((dirs) => dirs.split(','))
     .filter(Boolean)
     .map((dir) => path.resolve(cwd, dir));
   const found: DevPackFrontend[] = [];

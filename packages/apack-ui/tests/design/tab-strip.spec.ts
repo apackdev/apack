@@ -204,10 +204,16 @@ describe('with the mouse', () => {
     expect(['a', 'b', 'c'].map((id) => tabOf(id).getAttribute('aria-label'))).toEqual(['a.ts, not saved', 'b.ts, working', 'c.ts, pinned']);
   });
 
-  it('has a button that adds one when it is given its name', async () => {
-    const { calls } = await openStrip({ addLabel: 'New tab', tabs: [] });
+  it('has a button that adds one when it is given its name, which says the keys that do so too', async () => {
+    const { calls, props } = await openStrip({ addLabel: 'New tab', addShortcut: 'ctrl+alt+t', tabs: [] });
+    const keys = () => byRole('button', 'New tab').getAttribute('aria-keyshortcuts');
+    expect(keys()).toBe('Alt+Control+T');
     byRole('button', 'New tab').click();
     expect(calls()).toEqual([['add']]);
+    // It is drawn after the last tab where there are any
+    props.tabs = [tab('a')];
+    await nextTick();
+    expect(keys()).toBe('Alt+Control+T');
   });
 });
 
@@ -235,7 +241,7 @@ describe('groups', () => {
 
   it('are renamed, recoloured, taken apart and closed from their menu', async () => {
     const { calls } = await openStrip({ ...grouped(), pinnable: true });
-    expect(await menuOf(labelOf('Lib'))).toEqual(['Pin group', 'Colour', 'Ungroup', 'Close group']);
+    expect(await menuOf(labelOf('Lib'))).toEqual(['Pin group', 'Color', 'Ungroup', 'Close group']);
     const field = byRole('textbox', 'Group name') as HTMLInputElement;
     expect(document.activeElement).toBe(field);
     field.value = 'Library';
@@ -245,7 +251,7 @@ describe('groups', () => {
     expect(document.querySelector('[role="menu"]')).toBeNull();
 
     await menuOf(labelOf('Lib'));
-    await openSub('Colour');
+    await openSub('Color');
     expect(byRole('menuitemcheckbox', 'Blue').getAttribute('aria-checked')).toBe('true');
     byRole('menuitemcheckbox', 'Green').click();
     await settle();
@@ -301,6 +307,17 @@ describe('the menu of a tab', () => {
     await choose('Close others');
     expect(calls()).toEqual([['close', ['b']]]);
     expect(await menuOf(tabOf('p'))).toEqual(['Rename', 'Unpin', 'Copy path', 'Close', 'Close others']);
+  });
+
+  it('says which keys close the tab that is shown, and no other', async () => {
+    await openStrip({ closeShortcut: 'ctrl+alt+w' });
+    const keyed = async (id: string) => {
+      await menuOf(tabOf(id));
+      const rows = [...document.querySelectorAll('[role="menuitem"][aria-keyshortcuts]')];
+      return rows.map((row) => row.getAttribute('aria-keyshortcuts'));
+    };
+    expect(await keyed('b')).toEqual([]);
+    expect(await keyed('a')).toEqual(['Alt+Control+W']);
   });
 
   it('pins to the end of the pinned row, and back to the end of the other', async () => {

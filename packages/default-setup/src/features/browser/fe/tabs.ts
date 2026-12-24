@@ -23,11 +23,3 @@ export function tabUp(before: readonly Tab[], now: readonly Tab[], up: Tab['id']
 }
 
 export const tabName = ({ title, url }: Pick<Tab, 'title' | 'url'>): string => title || shownAddress(url) || 'New tab';
-
-/** The first number no group is called by */
-export function nextGroupName(groups: readonly Pick<Group, 'name'>[]): string {
-  const isTaken = (name: string) => groups.some((group) => group.name === name);
-  let number = 1;
-  while (isTaken(`Group ${number}`)) number++;
-  return `Group ${number}`;
-}

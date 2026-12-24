@@ -50,10 +50,14 @@ afterEach(() => {
   fs.rmSync(folder, { recursive: true, force: true });
 });
 
-const source = (name: string, text = '0'): string => {
+// Everything written here is longer than what was written before: on Windows two saves in a row can be of the same time
+let length = 0;
+const newText = (): string => '0'.repeat((length += 1));
+
+const source = (name: string): string => {
   const file = path.join(folder, name);
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, text);
+  fs.writeFileSync(file, newText());
   return file;
 };
 /** Where it is in the folder, written the same on each system */
@@ -107,21 +111,20 @@ describe('on Linux', () => {
   const inotifyEnd = (ended: string) => {
     for (const watch of watches.filter(({ target, isOpen }) => isOpen && target === ended)) watch.report('rename', path.basename(ended));
   };
-  let texts = 0;
   const SAVES = {
     'written over'(file: string) {
-      fs.writeFileSync(file, `${(texts += 1)}`.repeat(texts));
+      fs.writeFileSync(file, newText());
       inotify(file, 'change', 'change');
     },
     replaced(file: string) {
-      fs.writeFileSync(`${file}.next`, `${(texts += 1)}`.repeat(texts));
+      fs.writeFileSync(`${file}.next`, newText());
       fs.renameSync(`${file}.next`, file);
       inotify(`${file}.next`, 'rename', 'change', 'rename');
       inotify(file, 'rename');
     },
     'deleted and written anew'(file: string) {
       fs.rmSync(file);
-      fs.writeFileSync(file, `${(texts += 1)}`.repeat(texts));
+      fs.writeFileSync(file, newText());
       inotify(file, 'rename', 'rename', 'change');
     },
   };
@@ -148,25 +151,27 @@ describe('on Linux', () => {
     expect(fs.watch).toHaveBeenCalledTimes(1);
   });
 
-  it('tells of a file that was gone for a while once it is back', async () => {
-    const server = serverOn('linux');
-    const file = source('a.ts');
-    server.load(file);
-    fs.rmSync(file);
-    inotify(file, 'rename');
-    expect(await server.told()).toEqual([]);
-
-    fs.writeFileSync(file, 'back');
-    inotify(file, 'rename', 'change');
-    expect(await server.told()).toEqual(['change a.ts']);
-  });
-
-  it("tells of a file that is back as it was, when Vite's own watcher told that it is gone", async () => {
+  // Vite's own watcher says nothing in this: it has lost the file to an earlier save
+  it('tells that a file is gone, and of it again once it is back, as it was too', async () => {
     const server = serverOn('linux');
     const file = source('a.ts');
     server.load(file);
     fs.renameSync(file, `${file}.aside`);
     inotify(file, 'rename');
+    expect(await server.told()).toEqual(['unlink a.ts']);
+    inotify(file, 'rename');
+    expect(await server.told()).toEqual([]);
+
+    fs.renameSync(`${file}.aside`, file);
+    inotify(file, 'rename');
+    expect(await server.told()).toEqual(['change a.ts']);
+  });
+
+  it("tells of a file that is back as it was, when it was Vite's own watcher that told that it is gone", async () => {
+    const server = serverOn('linux');
+    const file = source('a.ts');
+    server.load(file);
+    fs.renameSync(file, `${file}.aside`);
     await server.report('unlink', file);
     expect(await server.told()).toEqual(['unlink a.ts']);
 
@@ -183,7 +188,7 @@ describe('on Linux', () => {
     await server.report('change', file);
     expect(await server.told()).toEqual(['change a.ts']);
 
-    fs.writeFileSync(file, 'and again');
+    fs.writeFileSync(file, newText());
     await server.report('change', file);
     inotify(file, 'change', 'change');
     expect(await server.told()).toEqual(['change a.ts']);
@@ -194,7 +199,7 @@ describe('on Linux', () => {
     const [file, beside] = [source('src/a.ts'), source('src/b.ts')];
     for (const served of [file, beside]) server.load(served);
     fs.rmSync(path.dirname(file), { recursive: true });
-    for (const served of [file, beside]) source(path.relative(folder, served), 'made anew');
+    for (const served of [file, beside]) source(path.relative(folder, served));
     inotifyEnd(path.dirname(file));
     expect((await server.told()).toSorted()).toEqual(['change src/a.ts', 'change src/b.ts']);
 
@@ -214,7 +219,7 @@ describe('on Linux', () => {
     server.load(file);
     expect(await server.told()).toEqual([]);
 
-    source('src/a.ts', 'made anew');
+    source('src/a.ts');
     server.load(file);
     expect(await server.told()).toEqual(['change src/a.ts']);
     SAVES['written over'](file);
@@ -232,8 +237,8 @@ describe('on macOS', () => {
     const server = serverOn('darwin');
     const file = source('a.ts');
     server.load(file);
-    for (const text of ['replaced', 'replaced again']) {
-      fs.writeFileSync(`${file}.next`, text);
+    for (const _ of ['a save', 'the save after it']) {
+      fs.writeFileSync(`${file}.next`, newText());
       fs.renameSync(`${file}.next`, file);
       kqueue(watches.at(-1), 'rename');
       expect(await server.told()).toEqual(['change a.ts']);
@@ -246,7 +251,7 @@ describe('on macOS', () => {
     const server = serverOn('darwin');
     const file = source('a.ts');
     server.load(file);
-    fs.writeFileSync(file, 'saved, and nothing reports it');
+    fs.writeFileSync(file, newText());
     expect(await server.told()).toEqual(['change a.ts']);
   });
 
@@ -261,7 +266,7 @@ describe('on macOS', () => {
     expect(await server.told()).toEqual(['unlink a.ts']);
     expect(openWatches()).toEqual([]);
 
-    fs.writeFileSync(file, 'back');
+    fs.writeFileSync(file, newText());
     server.load(file);
     expect(await server.told()).toEqual(['change a.ts']);
     expect(openWatches()).toEqual(['a.ts']);

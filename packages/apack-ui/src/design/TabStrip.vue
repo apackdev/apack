@@ -59,7 +59,7 @@
           <IconButton :icon="ChevronDown" label="All tabs" size="sm" class="mx-1 self-center" />
         </Menu>
         <div v-if="!row.isPinned && (addLabel || $slots.end)" class="flex shrink-0 items-center gap-1 px-1">
-          <IconButton v-if="addLabel" :icon="Plus" :label="addLabel" size="sm" @click="emit('add')" />
+          <IconButton v-if="addLabel" :icon="Plus" :label="addLabel" :shortcut="addShortcut" size="sm" @click="emit('add')" />
           <slot name="end" />
         </div>
       </div>
@@ -67,7 +67,7 @@
         v-if="!rows.some((row) => !row.isPinned) && (addLabel || $slots.end)"
         class="flex h-8 items-center justify-end gap-1 border-b border-line px-1"
       >
-        <IconButton v-if="addLabel" :icon="Plus" :label="addLabel" size="sm" @click="emit('add')" />
+        <IconButton v-if="addLabel" :icon="Plus" :label="addLabel" :shortcut="addShortcut" size="sm" @click="emit('add')" />
         <slot name="end" />
       </div>
     </div>
@@ -91,6 +91,7 @@ export { moveTab, type StripGroup, type StripTab, type TabMove } from './interna
 <script setup lang="ts">
 import { computed, h, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { ALL_COLORS } from '@apackdev/sdk/fe';
+import type { Shortcut } from '@apackdev/sdk/utils/pure';
 import { ChevronDown, FolderMinus, FolderPlus, Palette, PencilLine, Pin, PinOff, Plus, Ungroup, X } from 'lucide-vue-next';
 import { placeIn, useMoveKeys } from '../composables/useMoveKeys.ts';
 import type { TagNumber } from './Badge.vue';
@@ -133,8 +134,12 @@ const props = withDefaults(
     menu?: (tab: StripTab) => readonly MenuItem[];
     /** Draws a button at the end that `add`s a tab, with this for its name */
     addLabel?: string;
+    /** The keys of the command that adds one, for that button to say */
+    addShortcut?: Shortcut;
+    /** Those of the command that closes the tab that is shown, for its menu to say */
+    closeShortcut?: Shortcut;
   }>(),
-  { groups: undefined, menu: undefined, addLabel: undefined },
+  { groups: undefined, menu: undefined, addLabel: undefined, addShortcut: undefined, closeShortcut: undefined },
 );
 
 const emit = defineEmits<{
@@ -332,7 +337,7 @@ function groupItems(group: StripGroup): MenuItem[] {
         ]
       : []),
     {
-      label: 'Colour',
+      label: 'Color',
       icon: Palette,
       items: ALL_COLORS.map((color, index) => ({
         label: color[0].toUpperCase() + color.slice(1),
@@ -376,7 +381,7 @@ function tabItems(tab: StripTab): MenuItem[] {
     ...(own.length > 0 && more.length > 0 ? [{ separator: true } as const] : []),
     ...more,
     ...(own.length > 0 || more.length > 0 ? [{ separator: true } as const] : []),
-    { label: 'Close', icon: X, run: () => close([tab.id]) },
+    { label: 'Close', icon: X, shortcut: tab.id === props.active ? props.closeShortcut : undefined, run: () => close([tab.id]) },
     { label: 'Close others', disabled: others.length === 0, run: () => close(others) },
   ];
 }

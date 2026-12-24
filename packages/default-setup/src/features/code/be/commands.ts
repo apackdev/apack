@@ -3,7 +3,6 @@ import {
   copyFiles,
   createFolder,
   deleteFile,
-  findFiles,
   listFolder,
   moveFiles,
   readFile,
@@ -13,7 +12,7 @@ import {
   waitForChange,
   writeFile,
 } from './commands/files.ts';
-import { openAction, openPrompt, saveAction, savePrompt } from './commands/scripts.ts';
+import { readScript, saveScript } from './commands/scripts.ts';
 
 export const codeCommands = {
   listFolder: listFolder,
@@ -26,11 +25,8 @@ export const codeCommands = {
   renameFile: renameFile,
   moveFiles: moveFiles,
   copyFiles: copyFiles,
-  findFiles: findFiles,
   searchFiles: searchFiles,
 
-  openAction: openAction,
-  saveAction: saveAction,
-  openPrompt: openPrompt,
-  savePrompt: savePrompt,
+  readScript: readScript,
+  saveScript: saveScript,
 };

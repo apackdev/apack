@@ -81,40 +81,41 @@ it.runIf(process.platform === 'darwin')('sees every save while watcher passes ho
 const pollOnce = (file: string) => fs.promises.stat(file);
 
 // By kqueue on macOS, by inotify on Linux. Windows needs no such watch and has none
-it.skipIf(process.platform === 'win32')('a file watch sees a save in place and a save that replaces the file', async () => {
+it.skipIf(process.platform === 'win32')('a file watch sees every save of a file, and that it is gone', async () => {
   temporary = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'apack-file-watches-')));
   const file = path.join(temporary, 'source.ts');
   fs.writeFileSync(file, 'first');
-  let fired = () => {};
-  const next = () =>
-    new Promise<void>((resolve) => {
-      fired = resolve;
-    });
+  let heard = () => {};
   const watches = createFileWatches((message) => {
     throw new Error(message);
   });
-  const hold = () => watches.hold([{ file, receive: () => fired() }]);
+  const hold = () => watches.hold([{ file, receive: () => heard() }]);
+  /** Waits until the watch is armed, and then for its report of `change` */
+  const reports = async (change: () => void) => {
+    await pollOnce(file);
+    await pollOnce(file);
+    const report = new Promise<void>((resolve) => {
+      heard = resolve;
+    });
+    change();
+    await report;
+  };
   try {
     hold();
-    await pollOnce(file);
-    await pollOnce(file);
-    let event = next();
-    fs.writeFileSync(file, 'saved in place');
-    await event;
-
-    await pollOnce(file);
-    event = next();
-    fs.writeFileSync(`${file}.tmp`, 'saved by replacing');
-    fs.renameSync(`${file}.tmp`, file);
-    await event;
-
-    // The next hold opens a watch on the file that replaced it, which sees the save after
+    await reports(() => fs.writeFileSync(file, 'written over'));
+    await reports(() => {
+      fs.writeFileSync(`${file}.tmp`, 'replaced');
+      fs.renameSync(`${file}.tmp`, file);
+    });
+    // As each pass does, which has a watch opened on the file that is there now
     hold();
-    await pollOnce(file);
-    await pollOnce(file);
-    event = next();
-    fs.writeFileSync(file, 'saved in place again');
-    await event;
+    await reports(() => fs.writeFileSync(file, 'written over again'));
+    await reports(() => {
+      fs.rmSync(file);
+      fs.writeFileSync(file, 'deleted and written anew');
+    });
+    hold();
+    await reports(() => fs.rmSync(file));
   } finally {
     watches.close();
   }

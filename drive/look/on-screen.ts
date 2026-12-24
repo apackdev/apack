@@ -7,6 +7,8 @@ export interface Opener {
   /** What it is called, or the row a right click opens the menu of. With "…" at its end it asks something before it acts */
   name: string;
   by: 'press' | 'right-click';
+  /** The same for all that open the same thing, of which a screen has one that is opened */
+  kind: string;
 }
 
 /**
@@ -37,7 +39,7 @@ export function findOpeners(): Opener[] {
       if (element.hasAttribute(attribute) || found.has(kind) || !isReachable(element)) continue;
       found.add(kind);
       element.setAttribute(attribute, `${run}-${openers.length}`);
-      openers.push({ selector: `[${attribute}="${run}-${openers.length}"]`, name: nameOf(element), by });
+      openers.push({ selector: `[${attribute}="${run}-${openers.length}"]`, name: nameOf(element), by, kind });
     }
   };
   const OPENS = '[aria-haspopup]:not([aria-haspopup="false"]), [role="combobox"]:not(input)';
@@ -75,6 +77,30 @@ export function outOfSight(selector: string): number {
     if (at.scrollHeight > at.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(at).overflowY))
       return at.scrollHeight - at.clientHeight;
   return 0;
+}
+
+export interface SlightScroll {
+  element: string;
+  way: 'down' | 'across';
+  by: number;
+}
+
+/** What scrolls by less than a row. Hardly anything is that much too long: something in it is larger than its place */
+export function slightScrolls(): SlightScroll[] {
+  const A_ROW = 32;
+  return [...document.body.querySelectorAll('*')].flatMap((element) => {
+    if (!element.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return [];
+    const { overflowX, overflowY } = getComputedStyle(element);
+    const name = `${element.tagName.toLowerCase()} ${element.getAttribute('class') ?? ''}`.trim().slice(0, 160);
+    const ways: [SlightScroll['way'], string, number][] = [
+      ['down', overflowY, element.scrollHeight - element.clientHeight],
+      ['across', overflowX, element.scrollWidth - element.clientWidth],
+    ];
+    // A pixel is what is lost where a size is not a whole number
+    return ways
+      .filter(([, overflow, by]) => /auto|scroll/.test(overflow) && by > 1 && by < A_ROW)
+      .map(([way, , by]) => ({ element: name, way, by }));
+  });
 }
 
 export interface FaintText {

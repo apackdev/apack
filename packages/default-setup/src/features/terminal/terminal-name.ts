@@ -24,3 +24,7 @@ export function terminalNameFor(cwd: string | undefined): string | undefined {
   if (root) return root;
   return path.split(/[/\\]/).filter(Boolean).pop();
 }
+
+/** What a terminal is called where it is spoken of: as somebody named it, and else by where it is */
+export const terminalSpokenOf = ({ customTitle, cwd, title }: { customTitle?: string; cwd?: string; title: string }): string =>
+  customTitle || terminalNameFor(cwd) || title;

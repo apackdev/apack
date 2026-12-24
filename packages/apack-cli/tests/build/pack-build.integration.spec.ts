@@ -17,6 +17,7 @@ import { packagesBuiltOrRefuse, REPO_ROOT } from '@apackdev/host/build/packages-
 import { PACK_RECEIPT_FILE, readPackReceipt } from '@apackdev/host/build/pack-receipt';
 import { readPackBuild } from '@apackdev/host/packs';
 import { buildHeld, HELD_COMPILER, HELD_MODULE, letBuildGo } from '../_support/held-build.ts';
+import { backendRevision } from '../../src/build/watch.ts';
 import { callCli, CLI, write } from '../_support/pack-builds.ts';
 import { runCommand } from '../_support/run-command.ts';
 
@@ -310,6 +311,13 @@ it('is ended by a signal while it runs a pack.ts, and ends by itself though that
   const finished = startBuild(root);
   expect((await finished.closed)[0], finished.output()).toBe(0);
   expect(revision(root)).not.toBe(built);
+});
+
+it("leaves all that a checkout's app takes from a build as it was when only a page changed", async () => {
+  const root = copy({ 'src/Canvas.vue': '<template><button>Another page</button></template>\n' });
+  await build(root);
+  expect(fs.readFileSync(path.join(dist(root), 'runtime/fe.js'), 'utf8')).toContain('Another page');
+  expect(backendRevision(root)).toBe(backendRevision(whole));
 });
 
 it('makes the same bytes whatever NODE_ENV the shell has', async () => {

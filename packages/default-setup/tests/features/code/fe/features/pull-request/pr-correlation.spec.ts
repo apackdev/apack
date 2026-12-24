@@ -6,7 +6,7 @@ import type { GitStatusFile } from '@apackdev/git';
 import { pullRequestState, refKey } from '#features/code/fe/features/pull-request/state.ts';
 import { startMachine } from '../../_support/asks.ts';
 
-const PR_REPORTS = ['PR_OPEN_DIFF_TAB', 'PR_OPEN_FILE', 'PR_SELECT_PANEL'] as const;
+const PR_REPORTS = ['PR_OPEN_DIFF', 'PR_OPEN_FILE', 'PR_SELECT_PANEL'] as const;
 
 const running: Array<{ stop(): void }> = [];
 afterEach(() => {
@@ -114,46 +114,17 @@ describe('a branch diff', () => {
   });
 });
 
-describe('a file diff, whose answer opens a tab', () => {
-  const ask = (h: Harness, path: string) => {
-    h.send({ type: 'pr.SELECT_FILE', file: file(path) });
-    h.send({ type: 'pr.VIEW_DIFF', path });
-  };
+it('names the comparison a file is looked at in, for a tab to read', async () => {
+  const h = started();
+  await onBranchWithoutPR(h, 'main');
+  h.send({ type: 'pr.VIEW_DIFF', path: 'a.ts' });
+  await selectPR(h, pr(1, 'develop', 'feature-a'));
+  h.send({ type: 'pr.VIEW_DIFF', path: 'a.ts' });
 
-  it('opens one tab for the diff that was asked for', async () => {
-    const h = started();
-    await selectPR(h, pr(1, 'main', 'feature-a'));
-    ask(h, 'a.ts');
-
-    await answerLatest(h, 'readFileDiff', { path: 'a.ts', staged: false, baseBranch: 'main', headBranch: 'feature-a' });
-
-    const opened = h.reportsOf('PR_OPEN_DIFF_TAB');
-    expect(opened).toHaveLength(1);
-    expect((opened[0] as unknown as { tab: unknown }).tab).toMatchObject({ path: 'pr-diff:a.ts', isPrDiff: true });
-  });
-
-  it('opens no tab for a diff asked of a pull request since left', async () => {
-    const h = started();
-    await selectPR(h, pr(1, 'main', 'feature-a'));
-    ask(h, 'a.ts');
-    const diff = h.latestAsk('readFileDiff');
-    await selectPR(h, pr(2, 'main', 'feature-b'));
-
-    await diff.answer({ path: 'a.ts', staged: false, baseBranch: 'main', headBranch: 'feature-a' });
-
-    expect(h.reportsOf('PR_OPEN_DIFF_TAB')).toEqual([]);
-  });
-
-  it('opens no tab for a file the user has moved off', async () => {
-    const h = started();
-    await selectPR(h, pr(1, 'main', 'feature-a'));
-    ask(h, 'a.ts');
-    h.send({ type: 'pr.SELECT_FILE', file: file('b.ts') });
-
-    await answerLatest(h, 'readFileDiff', { path: 'a.ts', staged: false, baseBranch: 'main', headBranch: 'feature-a' });
-
-    expect(h.reportsOf('PR_OPEN_DIFF_TAB')).toEqual([]);
-  });
+  expect(h.reportsOf('PR_OPEN_DIFF')).toEqual([
+    { type: 'PR_OPEN_DIFF', of: { folder: '/repo', path: 'a.ts', baseBranch: 'main' } },
+    { type: 'PR_OPEN_DIFF', of: { folder: '/repo', path: 'a.ts', baseBranch: 'develop', headBranch: 'feature-a', prNumber: 1 } },
+  ]);
 });
 
 describe('write cancellation and stale error isolation across repo switches', () => {

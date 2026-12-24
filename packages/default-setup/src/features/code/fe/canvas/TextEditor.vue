@@ -1,147 +1,116 @@
 <template>
   <EditorFrame :create="create" />
+  <template v-if="made">
+    <!-- What a text is read as follows from its file's name, so one that got another name is read in again -->
+    <OpenText
+      v-for="tab in texts"
+      :key="tab.kind === 'file' ? `${tab.id}:${tab.path}` : tab.id"
+      :tab="tab"
+      :is-in-front="tab.id === shown"
+      :monaco="made.monaco"
+      :editor="made.editor"
+      :show="bringToFront"
+    />
+  </template>
 </template>
 
 <script setup lang="ts">
-import { effectScope, getCurrentScope, onScopeDispose, shallowRef, watch, type EffectScope } from 'vue';
+import { computed, onScopeDispose, shallowRef, watch } from 'vue';
 import type { editor } from 'monaco-editor';
+import { within } from '@apackdev/state';
 import EditorFrame from '@apackdev/ui/monaco/EditorFrame';
-import { getLanguageFromPath } from '@apackdev/ui/monaco/languages';
 import type { Monaco } from '@apackdev/ui/monaco/load';
 import { editorOptions, FILE_OPTIONS, SCRIPT_OPTIONS } from '@apackdev/ui/monaco/options';
-import { setScriptLibs, useDslLibs, type ScriptParams } from '@apackdev/ui/monaco/scripts';
-import { bindModelText } from '@apackdev/ui/monaco/text';
+import { useState } from '#generated/fe.ts';
 import { insertConsoleLog } from '../utils/insert-console-log.ts';
+import { OpenText, type ShownText } from './open-text.ts';
 
-/** A tab whose text is edited here */
-export interface TextTab {
-  path: string;
-  content: string;
-  /** What the text is a script of, when it is one, and the parameters it is given */
-  script?: { type: string; params?: ScriptParams };
-  /** Whether nothing can be typed into it */
-  isReadOnly?: boolean;
-}
-
-/**
- * One editor for the text of every tab. A text is read into it the first time its tab is shown, and stays until the tab
- * closes, with what was typed, what can be undone and where it was scrolled to.
- */
+/** One editor for the text of every tab, each with what was typed, what can be undone and where it was scrolled to */
 const props = defineProps<{
-  tabs: readonly TextTab[];
-  /** The path of the tab in front, when it holds text */
-  shown?: string;
-  /** Who last changed each line of the tab in front, drawn before it: by line from 1 */
-  blame?: { line: number; label: string; title: string }[];
+  /** The id of the tab in front, when it holds text that is edited here */
+  shown: string | undefined;
 }>();
 
 const emit = defineEmits<{
-  change: [path: string, content: string];
-  /** The tab in front is in the editor, where a line of it can be gone to */
+  /** The text of the tab in front is in the editor, before it goes to a line it was asked to */
   show: [];
 }>();
 
-const instance = shallowRef<editor.IStandaloneCodeEditor>();
+const { state: code, child } = useState('code');
+const { state: git } = useState(() => child('commit'));
+const texts = computed(() => code.value.data.tabs.tabs.filter((tab) => tab.kind === 'file' || tab.kind === 'script'));
+
+const made = shallowRef<{ monaco: Monaco; editor: editor.IStandaloneCodeEditor }>();
 defineExpose({
   /** Monaco's editor, once it is made */
-  editor: instance,
+  editor: computed(() => made.value?.editor),
 });
 
-const tabAt = (path: string | undefined) => props.tabs.find((tab) => tab.path === path);
+/** Who last changed each line of the file in front, when that was asked for: its path is from the top of the folder */
+const blame = computed(() => {
+  const asked = git.value && within(git.value, 'open') ? git.value.data.blame : null;
+  const front = texts.value.find((tab) => tab.id === props.shown);
+  if (!asked || front?.kind !== 'file' || front.path !== `${code.value.data.baseDirectory}/${asked.path}`) return [];
+  return asked.lines.map(({ line, author, date, summary, commit }) => ({
+    range: { startLineNumber: line, startColumn: 1, endLineNumber: line, endColumn: 1 },
+    options: {
+      before: { content: `${author.slice(0, 14).padEnd(14, ' ')} ${date.slice(0, 10)}`, inlineClassName: 'blame-label' },
+      hoverMessage: { value: `${commit.slice(0, 7)} ${summary}` },
+    },
+  }));
+});
+
+/** The text in the editor. Which of them is there is said by the texts themselves, once they are read */
+let front: ShownText | undefined;
+let blamed: editor.IEditorDecorationsCollection;
+
+function leave(editor: editor.IStandaloneCodeEditor) {
+  if (front) front.view = editor.saveViewState();
+  front = undefined;
+}
+
+function bringToFront(text: ShownText) {
+  const { editor } = made.value!;
+  leave(editor);
+  front = text;
+  editor.updateOptions({ ...editorOptions({ readonly: text.isReadOnly }), ...(text.isScript ? SCRIPT_OPTIONS : FILE_OPTIONS) });
+  // It may have been hidden until now, with no size to scroll in
+  editor.layout();
+  editor.setModel(text.model);
+  editor.restoreViewState(text.view);
+  // What is drawn on a text goes from it as the editor leaves it
+  blamed.set(blame.value);
+  emit('show');
+}
 
 function create(monaco: Monaco, element: HTMLElement) {
-  const frame = getCurrentScope()!;
   const editor = monaco.editor.create(element, { ...editorOptions({}), model: null });
   // Monaco lists an editor's actions for the whole window, and one that stays listed keeps its editor
   const action = editor.addAction(insertConsoleLog(monaco));
-  instance.value = editor;
+  blamed = editor.createDecorationsCollection();
+  made.value = { monaco, editor };
   onScopeDispose(() => {
-    instance.value = undefined;
+    made.value = undefined;
     action.dispose();
     editor.dispose();
   });
 
-  interface Text {
-    model: editor.ITextModel;
-    /** Where it was left */
-    view: editor.ICodeEditorViewState | null;
-    scope: EffectScope;
-  }
-  const texts = new Map<string, Text>();
-  let front: string | undefined;
-
-  // What is drawn on a text goes from it as the editor leaves it
-  const blamed = editor.createDecorationsCollection();
-  const drawBlame = () =>
-    blamed.set(
-      (props.blame ?? []).map(({ line, label, title }) => ({
-        range: { startLineNumber: line, startColumn: 1, endLineNumber: line, endColumn: 1 },
-        options: { before: { content: label, inlineClassName: 'blame-label' }, hoverMessage: { value: title } },
-      })),
-    );
-
-  function read({ path, content, script }: TextTab): Text {
-    // Within the frame's own scope, so that a text goes after the editor does
-    const scope = frame.run(() => effectScope())!;
-    const model = monaco.editor.createModel(content, script ? 'typescript' : getLanguageFromPath(path), monaco.Uri.file(path));
-    scope.run(() => {
-      onScopeDispose(() => model.dispose());
-      bindModelText(
-        model,
-        () => tabAt(path)?.content ?? model.getValue(),
-        (text) => emit('change', path, text),
-      );
-      if (!script) return;
-      const libs = useDslLibs(script.type, () => tabAt(path)?.script?.params);
-      watch(libs, (declared) => setScriptLibs(monaco, model, declared), { immediate: true });
-    });
-    return { model, view: null, scope };
-  }
-
-  function bringToFront(path: string | undefined) {
-    const left = texts.get(front ?? '');
-    if (left) left.view = editor.saveViewState();
-    front = path;
-    const tab = tabAt(path);
-    if (!tab) {
+  watch(blame, (labels) => blamed.set(labels), { flush: 'post' });
+  watch(
+    () => props.shown,
+    (shown) => {
+      if (shown !== undefined) return;
+      leave(editor);
       editor.setModel(null);
-      return;
-    }
-    const text = texts.get(tab.path) ?? read(tab);
-    texts.set(tab.path, text);
-    editor.updateOptions(tab.script ? SCRIPT_OPTIONS : FILE_OPTIONS);
-    // It may have been hidden until now, with no size to scroll in
-    editor.layout();
-    editor.setModel(text.model);
-    editor.restoreViewState(text.view);
-    drawBlame();
-    emit('show');
-  }
-
-  watch(
-    [() => props.shown, () => props.tabs],
-    ([shown, tabs]) => {
-      if (shown !== front) bringToFront(shown);
-      for (const [path, text] of texts) {
-        if (tabs.some((tab) => tab.path === path)) continue;
-        text.scope.stop();
-        texts.delete(path);
-      }
     },
-    { immediate: true, flush: 'post' },
-  );
-  watch(() => props.blame, drawBlame, { flush: 'post' });
-  watch(
-    () => tabAt(props.shown)?.isReadOnly === true,
-    (readonly) => editor.updateOptions(editorOptions({ readonly })),
-    { immediate: true },
+    { flush: 'post' },
   );
 }
 </script>
 
-<style>
-/* A blame label before each line: who and when, dim, never part of what is edited */
-.blame-label {
+<style scoped>
+/* A blame label before each line, which Monaco draws: who and when, dim, never part of what is edited */
+:deep(.blame-label) {
   color: rgb(var(--fg-subtle));
   font-style: italic;
   margin-right: 1.5em;

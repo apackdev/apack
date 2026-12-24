@@ -83,15 +83,17 @@ the share of tests carrying a signal is about the same whatever type of commit w
 
 ## Guards that hold placement
 
-A guard is what makes a rule survive the next refactor; prose does not. These fail when a placement rule breaks, and
-all of them live in `@app/internal-repo-checks`:
+A guard is what makes a rule survive the next refactor; prose does not. Two are specs of `@app/internal-repo-checks`, and
+the rest are rules of the linter ([`scripts/lint/`](../../scripts/lint/index.ts)), which say why at the line they find:
 
 - **`spec-placement.tree.spec.ts`**: a package with a `src/` has a suite and vitest finds every spec, a directory of specs
-  is named after the source they are about, what a spec imports by its path is something its suite reads, and one that
-  lists the repository's files is a `.tree.spec.ts`.
-- **`spec-waits.tree.spec.ts`**: no test waits by the clock, but for those listed with their reasons.
+  is named after the source they are about, and one that lists the repository's files is a `.tree.spec.ts`.
 - **`steps.tree.spec.ts`**: an edit of a document or of a feature runs what it should and no more, and no step reads a file
   that is gone.
+- **`apack/imports`**: what a spec imports from another workspace, or by a path that leaves its own, is something its suite
+  reads.
+- **`apack/test-waits`** and **`apack/clock`**: a test waits for the thing itself and never by the clock. A line that may says
+  so, with its reason, where it does.
 
 The survey these rules came from is in
 [the archive](../archive/references/test-inventory-2026-09-25.md).

@@ -101,105 +101,30 @@
       "types": "./dist/components/tiptap/TiptapSearchBar.d.ts",
       "default": "./dist/components/tiptap/TiptapSearchBar.js"
     },
-    "./components/tiptap/composables/createEditorClickHandler": {
-      "@apackdev/source": "./src/components/tiptap/composables/createEditorClickHandler.ts",
-      "types": "./dist/components/tiptap/composables/createEditorClickHandler.d.ts",
-      "default": "./dist/components/tiptap/composables/createEditorClickHandler.js"
-    },
     "./components/tiptap/composables/createEditorKeyboard": {
       "@apackdev/source": "./src/components/tiptap/composables/createEditorKeyboard.ts",
       "types": "./dist/components/tiptap/composables/createEditorKeyboard.d.ts",
       "default": "./dist/components/tiptap/composables/createEditorKeyboard.js"
-    },
-    "./components/tiptap/composables/createImageHandlers": {
-      "@apackdev/source": "./src/components/tiptap/composables/createImageHandlers.ts",
-      "types": "./dist/components/tiptap/composables/createImageHandlers.d.ts",
-      "default": "./dist/components/tiptap/composables/createImageHandlers.js"
-    },
-    "./components/tiptap/composables/useBlockHandle": {
-      "@apackdev/source": "./src/components/tiptap/composables/useBlockHandle.ts",
-      "types": "./dist/components/tiptap/composables/useBlockHandle.d.ts",
-      "default": "./dist/components/tiptap/composables/useBlockHandle.js"
     },
     "./components/tiptap/composables/useExtensionState": {
       "@apackdev/source": "./src/components/tiptap/composables/useExtensionState.ts",
       "types": "./dist/components/tiptap/composables/useExtensionState.d.ts",
       "default": "./dist/components/tiptap/composables/useExtensionState.js"
     },
-    "./components/tiptap/editor-config": {
-      "@apackdev/source": "./src/components/tiptap/editor-config.ts",
-      "types": "./dist/components/tiptap/editor-config.d.ts",
-      "default": "./dist/components/tiptap/editor-config.js"
-    },
     "./components/tiptap/extensions": {
       "@apackdev/source": "./src/components/tiptap/extensions.ts",
       "types": "./dist/components/tiptap/extensions.d.ts",
       "default": "./dist/components/tiptap/extensions.js"
-    },
-    "./components/tiptap/extensions/blockquote-pipe": {
-      "@apackdev/source": "./src/components/tiptap/extensions/blockquote-pipe.ts",
-      "types": "./dist/components/tiptap/extensions/blockquote-pipe.d.ts",
-      "default": "./dist/components/tiptap/extensions/blockquote-pipe.js"
-    },
-    "./components/tiptap/extensions/code-block-copy": {
-      "@apackdev/source": "./src/components/tiptap/extensions/code-block-copy.ts",
-      "types": "./dist/components/tiptap/extensions/code-block-copy.d.ts",
-      "default": "./dist/components/tiptap/extensions/code-block-copy.js"
     },
     "./components/tiptap/extensions/command-suggestion": {
       "@apackdev/source": "./src/components/tiptap/extensions/command-suggestion.ts",
       "types": "./dist/components/tiptap/extensions/command-suggestion.d.ts",
       "default": "./dist/components/tiptap/extensions/command-suggestion.js"
     },
-    "./components/tiptap/extensions/custom-horizontal-rule": {
-      "@apackdev/source": "./src/components/tiptap/extensions/custom-horizontal-rule.ts",
-      "types": "./dist/components/tiptap/extensions/custom-horizontal-rule.d.ts",
-      "default": "./dist/components/tiptap/extensions/custom-horizontal-rule.js"
-    },
-    "./components/tiptap/extensions/details-block": {
-      "@apackdev/source": "./src/components/tiptap/extensions/details-block.ts",
-      "types": "./dist/components/tiptap/extensions/details-block.d.ts",
-      "default": "./dist/components/tiptap/extensions/details-block.js"
-    },
-    "./components/tiptap/extensions/empty-line-preserver": {
-      "@apackdev/source": "./src/components/tiptap/extensions/empty-line-preserver.ts",
-      "types": "./dist/components/tiptap/extensions/empty-line-preserver.d.ts",
-      "default": "./dist/components/tiptap/extensions/empty-line-preserver.js"
-    },
-    "./components/tiptap/extensions/image-selection-decoration": {
-      "@apackdev/source": "./src/components/tiptap/extensions/image-selection-decoration.ts",
-      "types": "./dist/components/tiptap/extensions/image-selection-decoration.d.ts",
-      "default": "./dist/components/tiptap/extensions/image-selection-decoration.js"
-    },
-    "./components/tiptap/extensions/image-upload-placeholder": {
-      "@apackdev/source": "./src/components/tiptap/extensions/image-upload-placeholder.ts",
-      "types": "./dist/components/tiptap/extensions/image-upload-placeholder.d.ts",
-      "default": "./dist/components/tiptap/extensions/image-upload-placeholder.js"
-    },
-    "./components/tiptap/extensions/list-shift-enter": {
-      "@apackdev/source": "./src/components/tiptap/extensions/list-shift-enter.ts",
-      "types": "./dist/components/tiptap/extensions/list-shift-enter.d.ts",
-      "default": "./dist/components/tiptap/extensions/list-shift-enter.js"
-    },
-    "./components/tiptap/extensions/markdown-parse-fixes": {
-      "@apackdev/source": "./src/components/tiptap/extensions/markdown-parse-fixes.ts",
-      "types": "./dist/components/tiptap/extensions/markdown-parse-fixes.d.ts",
-      "default": "./dist/components/tiptap/extensions/markdown-parse-fixes.js"
-    },
     "./components/tiptap/extensions/reference-node": {
       "@apackdev/source": "./src/components/tiptap/extensions/reference-node.ts",
       "types": "./dist/components/tiptap/extensions/reference-node.d.ts",
       "default": "./dist/components/tiptap/extensions/reference-node.js"
-    },
-    "./components/tiptap/extensions/resizable-image": {
-      "@apackdev/source": "./src/components/tiptap/extensions/resizable-image.ts",
-      "types": "./dist/components/tiptap/extensions/resizable-image.d.ts",
-      "default": "./dist/components/tiptap/extensions/resizable-image.js"
-    },
-    "./components/tiptap/extensions/search": {
-      "@apackdev/source": "./src/components/tiptap/extensions/search.ts",
-      "types": "./dist/components/tiptap/extensions/search.d.ts",
-      "default": "./dist/components/tiptap/extensions/search.js"
     },
     "./components/tiptap/place-after": {
       "@apackdev/source": "./src/components/tiptap/place-after.ts",
@@ -251,25 +176,10 @@
       "types": "./dist/composables/usePopupKeys.d.ts",
       "default": "./dist/composables/usePopupKeys.js"
     },
-    "./composables/useTabDragDrop": {
-      "@apackdev/source": "./src/composables/useTabDragDrop.ts",
-      "types": "./dist/composables/useTabDragDrop.d.ts",
-      "default": "./dist/composables/useTabDragDrop.js"
-    },
-    "./composables/useTabKeys": {
-      "@apackdev/source": "./src/composables/useTabKeys.ts",
-      "types": "./dist/composables/useTabKeys.d.ts",
-      "default": "./dist/composables/useTabKeys.js"
-    },
     "./design/ActionRow": {
       "@apackdev/source": "./src/design/ActionRow.ts",
       "types": "./dist/design/ActionRow.d.ts",
       "default": "./dist/design/ActionRow.js"
-    },
-    "./design/Autocomplete": {
-      "@apackdev/source": "./src/design/Autocomplete.ts",
-      "types": "./dist/design/Autocomplete.d.ts",
-      "default": "./dist/design/Autocomplete.js"
     },
     "./design/Badge": {
       "@apackdev/source": "./src/design/Badge.ts",
@@ -570,11 +480,6 @@
       "@apackdev/source": "./src/theme.ts",
       "types": "./dist/theme.d.ts",
       "default": "./dist/theme.js"
-    },
-    "./utils/json-detection": {
-      "@apackdev/source": "./src/utils/json-detection.ts",
-      "types": "./dist/utils/json-detection.d.ts",
-      "default": "./dist/utils/json-detection.js"
     },
     "./tokens.css": {
       "@apackdev/source": "./src/tokens.css",

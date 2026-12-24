@@ -19,7 +19,6 @@ import { state } from '#generated/state.ts';
 import type {
   Branches,
   CheckoutStatus,
-  GitDiff,
   GitFailure,
   GitProgressDuring,
   ProgressDuring,
@@ -28,7 +27,6 @@ import type {
   SlowStatus,
   StartableOperation,
 } from '#features/sourceControl/be/types.ts';
-import { diffTabPath } from '../../utils/diff-tabs.ts';
 import { folderOf, inFolder } from '../../utils/in-folder.ts';
 
 /**
@@ -48,8 +46,6 @@ export interface OpenFolder {
 
 export type Refusal = { message: string } & Partial<GitFailure>;
 
-export type OpenDiffRef = { tab: string; path: string; staged: boolean };
-
 /** What Undo would take back */
 export type Undoable = { id: string; summary: string };
 
@@ -58,10 +54,8 @@ export type RewriteRequest =
   | { type: 'commit.REWRITE_COMMIT'; hash: string; action: RewriteAction; message?: string; evenIfPublished?: boolean };
 
 export type CommitReport =
-  | { type: 'OPEN_DIFF_TAB'; diff: GitDiff }
-  | { type: 'ACTIVATE_DIFF_TAB'; tab: string }
-  | { type: 'REFRESH_DIFF_TAB'; diff: GitDiff }
-  | { type: 'OPEN_FILE_TAB'; file: GitStatusFile };
+  /** A change to show in a tab, which git names from the top of the checkout `folder` is in */
+  { type: 'OPEN_DIFF'; folder: string; path: string; isStaged: boolean } | { type: 'OPEN_FILE_TAB'; file: GitStatusFile };
 
 export type CommitChildReport =
   | { type: 'CHILD_ERROR'; failure: Refusal }
@@ -1156,8 +1150,6 @@ export type CommitShape = {
   data: {
     isShown: boolean;
     commitMessage: string;
-    appliedHunks: Record<string, string[]>;
-    openDiffs: OpenDiffRef[];
     isGeneratingMessage: boolean;
   };
   reports: CommitReport;
@@ -1201,8 +1193,6 @@ export type CommitShape = {
         repositories: 'single';
       };
       calls: {
-        diff: { readonly each: { path: string; staged: boolean } };
-        diffRefresh: { readonly each: { path: string; staged: boolean } };
         stage: { readonly many: string[] };
         unstage: { readonly many: string[] };
         trustRepository: { readonly many: string };
@@ -1211,7 +1201,6 @@ export type CommitShape = {
         markResolved: { readonly many: string };
         resolveAllConflicts: { readonly many: 'ours' | 'theirs' };
         untracked: 'each';
-        hunk: { readonly single: { path: string; staged: boolean; hunk: string } };
         speedUp: 'single';
         submodule: { readonly single: string };
       };
@@ -1237,7 +1226,6 @@ export type CommitShape = {
 
 export type CommitEvent =
   | { type: 'CODE_STARTED'; directory: string; openedDirectory: string }
-  | { type: 'OPEN_DIFFS_CHANGED'; openDiffs: OpenDiffRef[] }
   | { type: 'commit.SHOWN' }
   | { type: 'commit.HIDDEN' }
   | { type: 'commit.SELECT_FILE'; file: GitStatusFile }
@@ -1254,7 +1242,6 @@ export type CommitEvent =
   | { type: 'commit.SHOW_BLAME'; path: string }
   | { type: 'commit.CLEAR_BLAME' }
   | { type: 'commit.TOGGLE_FOLDER'; path: string }
-  | { type: 'commit.APPLY_HUNK'; path: string; staged: boolean; hunk: string }
   | { type: 'commit.SPEED_UP_STATUS' }
   | { type: 'commit.UPDATE_SUBMODULE'; path: string }
   | { type: 'commit.TRUST_REPOSITORY'; repository?: string }
@@ -1332,18 +1319,10 @@ const applyStatus = (
   };
 };
 
-const withoutAppliedHunks = (appliedHunks: Readonly<Record<string, readonly string[]>>, tab: string) => {
-  if (!(tab in appliedHunks)) return undefined;
-  const { [tab]: _removed, ...rest } = appliedHunks;
-  return rest;
-};
-
 export const commitState = state<CommitShape, CommitEvent>()({
   data: {
     isShown: false,
     commitMessage: '',
-    appliedHunks: {},
-    openDiffs: [],
     isGeneratingMessage: false,
   },
   initial: 'closed',
@@ -1352,10 +1331,9 @@ export const commitState = state<CommitShape, CommitEvent>()({
       directory
         ? {
             at: 'open',
-            data: { ...openInitialData(directory, openedDirectory), appliedHunks: {}, commitMessage: '', isGeneratingMessage: false },
+            data: { ...openInitialData(directory, openedDirectory), commitMessage: '', isGeneratingMessage: false },
           }
-        : { at: 'closed', data: { appliedHunks: {}, commitMessage: '', isGeneratingMessage: false } },
-    OPEN_DIFFS_CHANGED: ({ openDiffs }) => ({ data: { openDiffs: [...openDiffs] } }),
+        : { at: 'closed', data: { commitMessage: '', isGeneratingMessage: false } },
     'commit.SHOWN': () => ({ data: { isShown: true } }),
     'commit.HIDDEN': () => ({ data: { isShown: false } }),
     'commit.UPDATE_MESSAGE': ({ message }) => ({ data: { commitMessage: message } }),
@@ -1537,20 +1515,6 @@ export const commitState = state<CommitShape, CommitEvent>()({
             };
           },
         }),
-        hunk: single('sourceControl', 'applyHunk', {
-          whenPending: 'restart',
-          args: inFolder,
-          done: (outcome, { input }) => {
-            if (!outcome.ok) return { data: failureShown(outcome.failure) };
-            const tab = diffTabPath(input);
-            return {
-              data: (d) => {
-                const existing = d.appliedHunks[tab] ?? [];
-                d.appliedHunks[tab] = [...existing, input.hunk];
-              },
-            };
-          },
-        }),
         speedUp: single('sourceControl', 'speedUpStatus', {
           whenPending: 'restart',
           args: folderOf,
@@ -1573,47 +1537,19 @@ export const commitState = state<CommitShape, CommitEvent>()({
             };
           },
         }),
-        diff: each('sourceControl', 'readDiff', {
-          whenPending: 'restart',
-          args: (_tab, input, { directory }) => ({ ...input, directory }),
-          done: (outcome, { data, report }) => {
-            if (!outcome.ok) return { data: failureShown(outcome.failure) };
-            const diff = outcome.value;
-            report({ type: 'OPEN_DIFF_TAB', diff });
-            const nextApplied = withoutAppliedHunks(data.appliedHunks, diffTabPath(diff));
-            return nextApplied ? { data: { appliedHunks: nextApplied } } : undefined;
-          },
-        }),
-        diffRefresh: each('sourceControl', 'readDiff', {
-          whenPending: 'restart',
-          args: (_tab, input, { directory }) => ({ ...input, directory }),
-          done: (outcome, { data, report }) => {
-            if (!outcome.ok) return;
-            const diff = outcome.value;
-            report({ type: 'REFRESH_DIFF_TAB', diff });
-            const nextApplied = withoutAppliedHunks(data.appliedHunks, diffTabPath(diff));
-            return nextApplied ? { data: { appliedHunks: nextApplied } } : undefined;
-          },
-        }),
       }),
       on: {
-        'commit.VIEW_DIFF': ({ path, staged }, { data, call, report }) => {
-          const tab = diffTabPath({ path, staged });
-          if (data.openDiffs.some((d) => d.tab === tab)) {
-            report({ type: 'ACTIVATE_DIFF_TAB', tab });
-            call('diffRefresh', tab, { path, staged });
-            return;
-          }
-          call('diff', tab, { path, staged });
+        'commit.VIEW_DIFF': ({ path, staged }, { data, report }) => {
+          report({ type: 'OPEN_DIFF', folder: data.directory, path, isStaged: staged });
         },
         CODE_STARTED: ({ directory, openedDirectory }, { data, tell, child, reload }) => {
           if (!directory) {
-            return { at: 'closed', data: { appliedHunks: {}, commitMessage: '', isGeneratingMessage: false } };
+            return { at: 'closed', data: { commitMessage: '', isGeneratingMessage: false } };
           }
           if (directory !== data.directory) {
             return {
               at: 'open',
-              data: { ...openInitialData(directory, openedDirectory), appliedHunks: {}, commitMessage: '', isGeneratingMessage: false },
+              data: { ...openInitialData(directory, openedDirectory), commitMessage: '', isGeneratingMessage: false },
             };
           }
           // Same folder (e.g., reconnect): keep current state and refresh lists
@@ -1665,10 +1601,6 @@ export const commitState = state<CommitShape, CommitEvent>()({
               d.openFolders[path] = { files: [], truncated: false };
             },
           };
-        },
-        'commit.APPLY_HUNK': (ev, { call }) => {
-          call('hunk', { path: ev.path, staged: ev.staged, hunk: ev.hunk });
-          return { data: { gitError: null, gitFailure: null } };
         },
         'commit.SPEED_UP_STATUS': (_event, { call }) => {
           call('speedUp');
@@ -1768,22 +1700,11 @@ export const commitState = state<CommitShape, CommitEvent>()({
                 if (missed.history || missed.refs) tell(child('history'), { type: 'LOG_LIST' });
                 if (missed.stashes) tell(child('stashes'), { type: 'STASH_LIST' });
                 if (missed.worktrees) tell(child('worktrees'), { type: 'WORKTREE_LIST' });
-                if (missed.diffs) {
-                  if (!missed.status) {
-                    for (const path of Object.keys(data.openFolders)) {
-                      if (!missed.files || missed.files.includes(path)) {
-                        call('untracked', path);
-                      }
+                if (missed.diffs && !missed.status) {
+                  for (const path of Object.keys(data.openFolders)) {
+                    if (!missed.files || missed.files.includes(path)) {
+                      call('untracked', path);
                     }
-                  }
-                  for (const d of data.openDiffs) {
-                    if (
-                      missed.files
-                      && !missed.files.some((named) => named === d.path || (named.endsWith('/') && d.path.startsWith(named)))
-                    ) {
-                      continue;
-                    }
-                    call('diffRefresh', d.tab, { path: d.path, staged: d.staged });
                   }
                 }
                 if (missed.status) reload('status');
@@ -1800,22 +1721,11 @@ export const commitState = state<CommitShape, CommitEvent>()({
               if (changed.history || changed.refs) tell(child('history'), { type: 'LOG_LIST' });
               if (changed.stashes) tell(child('stashes'), { type: 'STASH_LIST' });
               if (changed.worktrees) tell(child('worktrees'), { type: 'WORKTREE_LIST' });
-              if (changed.diffs) {
-                if (!changed.status) {
-                  for (const path of Object.keys(data.openFolders)) {
-                    if (!changed.files || changed.files.includes(path)) {
-                      call('untracked', path);
-                    }
+              if (changed.diffs && !changed.status) {
+                for (const path of Object.keys(data.openFolders)) {
+                  if (!changed.files || changed.files.includes(path)) {
+                    call('untracked', path);
                   }
-                }
-                for (const d of data.openDiffs) {
-                  if (
-                    changed.files
-                    && !changed.files.some((named) => named === d.path || (named.endsWith('/') && d.path.startsWith(named)))
-                  ) {
-                    continue;
-                  }
-                  call('diffRefresh', d.tab, { path: d.path, staged: d.staged });
                 }
               }
               if (changed.status) reload('status');

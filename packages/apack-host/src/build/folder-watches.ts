@@ -10,8 +10,8 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 
 export interface FolderWatches {
-  /** Watches the folder of `file` from now on. False when there is no such folder, or no more can be watched */
-  hold(file: string): boolean;
+  /** Watches the folder of `file` from now on, if there is one */
+  hold(file: string): void;
   /** Whether that folder is watched, as far as is known without looking */
   holds(file: string): boolean;
   close(): void;
@@ -49,12 +49,11 @@ export function createFolderWatches(changed: (file: string) => void, refused: (e
           held = open(folder);
         } catch (error) {
           if ((error as NodeJS.ErrnoException).code !== 'ENOENT') refused(error);
-          return false;
+          return;
         }
         folders.set(folder, held);
       }
       held.files.add(file);
-      return true;
     },
     holds: (file) => folders.has(path.dirname(file)),
     close() {

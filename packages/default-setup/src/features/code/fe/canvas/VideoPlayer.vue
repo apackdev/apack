@@ -1,7 +1,7 @@
 <template>
   <media-player
     ref="playerRef"
-    class="w-full max-h-full video-player"
+    class="max-h-full w-full"
     :title="fileName"
     :src="source"
     playsinline
@@ -60,11 +60,3 @@ const source = computed(() => ({
   type: MIME_TYPES[props.filePath.split('.').pop()?.toLowerCase() ?? ''] ?? 'video/mp4',
 }));
 </script>
-
-<style scoped>
-.video-player {
-  --media-brand: #f5f5f5;
-  background: #0a0a0a;
-  border-radius: 0;
-}
-</style>

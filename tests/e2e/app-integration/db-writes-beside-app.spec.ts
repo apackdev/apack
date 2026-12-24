@@ -90,7 +90,6 @@ test('a tool killed right after committing is heard, with nothing committed in t
 });
 
 test('a reset from apack db starts the running app over, and it goes on working', async ({ app, appPage, electronApp }) => {
-  await app.waitForSurface(PAGES);
   await app.navigate(PAGES);
   await expect(rowOf(appPage, SHIPPED)).toBeVisible();
   const dataDir = (await electronApp.evaluate(() => process.env.APACK_USER_DATA_DIR))!;

@@ -66,6 +66,14 @@ it('gives the keyboard to the terminal that was asked for last', async () => {
   await vi.waitFor(() => expect(views.map((view) => view.focused)).toEqual([1, 0]));
 });
 
+it('gives it to the one a person went to before it was on the screen', async () => {
+  pool.focus('load-2');
+  show('load-1');
+  show('load-2');
+  (await request()).arrive();
+  await vi.waitFor(() => expect(views.map((view) => view.focused)).toEqual([0, 1]));
+});
+
 it('gives it to none whose host has let go, and draws none that is gone', async () => {
   const [left, closed] = [show('load-1'), show('load-2')];
   left.attachment.focus();

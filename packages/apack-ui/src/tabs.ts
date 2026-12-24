@@ -65,8 +65,13 @@ export function openTab<T extends OpenTab>(state: Tabs<T>, tab: T): Tabs<T> {
   return showTab({ ...state, tabs, closed }, tab.id);
 }
 
-export function changeTab<T extends OpenTab>(state: Tabs<T>, id: string, change: Partial<Omit<T, 'id'>>): Tabs<T> {
-  return { ...state, tabs: state.tabs.map((tab) => (tab.id === id ? { ...tab, ...change } : tab)) };
+/** What may be changed of a tab, which is of one kind where a strip holds several */
+export type TabChange<T extends OpenTab> = T extends unknown ? Partial<Omit<T, 'id'>> : never;
+
+/** Changes what is known of a tab, also of one that is closed, which is opened again as it is by then */
+export function changeTab<T extends OpenTab>(state: Tabs<T>, id: string, change: TabChange<T>): Tabs<T> {
+  const changed = (tab: T): T => (tab.id === id ? { ...tab, ...change } : tab);
+  return { ...state, tabs: state.tabs.map(changed), closed: state.closed.map((row) => ({ ...row, tab: changed(row.tab) })) };
 }
 
 /** A preview stays, as one does that is pinned or put in a group */
@@ -110,9 +115,12 @@ export function closeTabs<T extends OpenTab>(state: Tabs<T>, ids: readonly strin
   return { ...without(state, ids, then), closed: closed.slice(0, MAX_CLOSED) };
 }
 
-/** What these showed is gone, and they go with it for good. The one after what was up comes up, else the one before */
-export function dropTabs<T extends OpenTab>(state: Tabs<T>, ids: readonly string[]): Tabs<T> {
-  return { ...without(state, ids, 'beside'), closed: state.closed.filter(({ tab }) => !ids.includes(tab.id)) };
+/**
+ * What these showed is gone, and they go with it for good. Where the one that was up is among them, the one after it
+ * comes up and else the one before, or with `seen` the tab a person was on before
+ */
+export function dropTabs<T extends OpenTab>(state: Tabs<T>, ids: readonly string[], then: 'seen' | 'beside' = 'beside'): Tabs<T> {
+  return { ...without(state, ids, then), closed: state.closed.filter(({ tab }) => !ids.includes(tab.id)) };
 }
 
 /** Opens what was closed last where it was, to stay, in its group as that is by now, which is made again where it went */
@@ -132,6 +140,14 @@ export function moveTabs<T extends OpenTab>(state: Tabs<T>, move: TabMove): Tabs
   if (move.isGroup) return changeGroup(moved, move.id, { isPinned: move.isPinned });
   const isKept = move.isPinned || move.group !== undefined;
   return arranged(isKept ? keepTab(moved, move.id) : moved);
+}
+
+/** What a group is called until it is given a name: by the first number that no other is */
+export function nextGroupName(groups: readonly Pick<StripGroup, 'name'>[]): string {
+  const isTaken = (name: string) => groups.some((group) => group.name === name);
+  let number = 1;
+  while (isTaken(`Group ${number}`)) number++;
+  return `Group ${number}`;
 }
 
 /** Makes a group of a tab, where the tab is */
