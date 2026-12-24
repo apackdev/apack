@@ -143,7 +143,8 @@ export interface TerminalListeners {
   /**
    * What the program did that is not on its screen, as it happens. What it had by the time that could be heard is told
    * first: its title, its folder and what it said it is doing (which a session that was taken up has in `statuses`).
-   * Anything else from before then, a bell or a notification, is told to nobody.
+   * Anything else from before then, a bell or a notification, is told to nobody. Nor are the title and the folder of a
+   * session that was `restored`, which may be those of the shell before it.
    */
   onEvent?(event: TerminalEvent): void;
   /**

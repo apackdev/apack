@@ -67,11 +67,11 @@ describe.skipIf(!RUNS_SHELLS)("a terminal's recording", () => {
     await first.isTitled('old');
     await before.terminate();
 
+    // Its title it may have said before anybody could hear it, when it can't be told from that of the one before
     const heard = holder();
     await terminals.open({ ...says('new'), record, restore: true }, heard.listeners);
-    await heard.isTitled('new');
     await heard.hears((event) => event.kind === 'programStatus' && event.record.id === 'new', 'What it is doing');
-    expect(heard.events).toHaveLength(2);
+    expect(JSON.stringify(heard.events)).not.toContain('old');
   });
 
   it('is done without when it cannot be read, and when it cannot be written', async () => {
