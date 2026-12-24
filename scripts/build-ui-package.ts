@@ -18,10 +18,25 @@ import { computeExports, pkgDir, publicStylesheets } from '../packages/ui/script
 import { replaceDir } from '@apackdev/host/replace-dir';
 
 const outDir = path.join(pkgDir, 'dist');
-/** Built here and renamed over `dist` at the end; `scripts/build-package.ts` says why, and `.temp/` is ignored */
-const stagedDir = path.join(pkgDir, '.temp', 'build');
+/**
+ * Built here and renamed over `dist` at the end; `scripts/build-package.ts` says why, and `.temp/` is ignored. It lies as
+ * deep as `dist`, since a source map names its sources by their path from where it was written
+ */
+const stagedDir = path.join(pkgDir, '.temp');
 const require = createRequire(import.meta.url);
 const run = (bin: string, args: string[]) => execFileSync(process.execPath, [bin, ...args], { stdio: 'inherit', cwd: pkgDir });
+
+/** Every source that a map names is there: a stack trace is read by it, and so is whose code a pack's bundle carries */
+function assertMappedSourcesExist(): void {
+  const maps = walk(stagedDir).filter((file) => file.endsWith('.js.map'));
+  if (maps.length === 0) throw new Error('The kit was built without source maps');
+  for (const file of maps) {
+    const { sources } = JSON.parse(fs.readFileSync(file, 'utf-8')) as { sources: string[] };
+    const map = path.join(outDir, path.relative(stagedDir, file));
+    const missing = sources.find((source) => !fs.existsSync(path.resolve(path.dirname(map), source)));
+    if (missing) throw new Error(`${path.relative(pkgDir, map)} would name ${missing}, which isn't there`);
+  }
+}
 
 async function main(): Promise<void> {
   const pkg = JSON.parse(fs.readFileSync(path.join(pkgDir, 'package.json'), 'utf-8'));
@@ -64,6 +79,7 @@ async function main(): Promise<void> {
   }
   bareImports.assertDeclared(pkg, 'packages/ui/package.json');
   assertExportTargetsBuilt(pkgDir, pkg.exports, stagedDir);
+  assertMappedSourcesExist();
   replaceDir(stagedDir, outDir);
   console.log(`Built ${pkg.name}@${pkg.version} into ${path.relative(process.cwd(), outDir)}`);
 }
