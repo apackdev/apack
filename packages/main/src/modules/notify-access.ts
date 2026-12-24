@@ -27,11 +27,19 @@ export function notificationProblem(title: unknown, body: unknown, tag?: unknown
   return undefined;
 }
 
-/** Shows a system notification with `title` and `body`, answering whether it was shown */
+/** Hands the system a notification to show. It may refuse, as where its settings have the app's turned off: the log says so */
+export function notify(title: string, body: string): Notification {
+  const notification = new Notification({ title, body });
+  notification.on('failed', (_event, why) => console.warn('[notify] The system showed no notification:', why));
+  notification.show();
+  return notification;
+}
+
+/** Shows a system notification with `title` and `body`, answering whether it was one to show */
 export function showNotification(title: unknown, body: unknown): boolean {
   if (notificationProblem(title, body) !== undefined) return false;
   if (!Notification.isSupported()) return false;
-  new Notification({ title: title as string, body: body as string }).show();
+  notify(title as string, body as string);
   return true;
 }
 

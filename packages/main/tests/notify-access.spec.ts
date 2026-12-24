@@ -1,6 +1,6 @@
 // What a terminal's bell may show as a system notification: text of a bounded length, and nothing else. The notification
 // is the main process's, so the test reads what was shown rather than whether a call was made.
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { notifications, resetElectronStub } from './electron-stub.ts';
 import {
   MAX_NOTIFICATION_BODY,
@@ -48,6 +48,14 @@ describe('what a bell may show as a system notification', () => {
     const full = 'x'.repeat(MAX_NOTIFICATION_TITLE);
     expect(showNotification(full, '')).toBe(true);
     expect(notifications.shown).toEqual([{ title: full, body: '' }]);
+  });
+
+  it('says in the log why the system refused one', () => {
+    const warned = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    showNotification('Terminal', 'Rang the bell');
+    notifications.left[0]!.emit('failed', {}, 'Not allowed for this app');
+    expect(warned.mock.calls).toEqual([['[notify] The system showed no notification:', 'Not allowed for this app']]);
+    warned.mockRestore();
   });
 
   it('shows nothing where the system cannot show a notification', () => {

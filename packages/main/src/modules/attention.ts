@@ -4,7 +4,7 @@ import { app, BrowserWindow, Notification } from 'electron';
 import type { WindowTells } from '@app/preload/ipc';
 import { windowsAppear } from '../app-window.ts';
 import { onTell, tellWindow } from '../ipc.ts';
-import { MAX_NOTIFICATION_BODY, MAX_NOTIFICATION_TITLE } from './notify-access.ts';
+import { MAX_NOTIFICATION_BODY, MAX_NOTIFICATION_TITLE, notify } from './notify-access.ts';
 
 type Listed = Parameters<WindowTells['attention:set']>;
 
@@ -40,9 +40,8 @@ export function tellOfAttention(openMainWindow: () => Promise<BrowserWindow>): v
       if (known.has(key)) continue;
       known.add(key);
       if (!isAway) continue;
-      const notification = new Notification({ title: cut(title, MAX_NOTIFICATION_TITLE), body: cut(body, MAX_NOTIFICATION_BODY) });
+      const notification = notify(cut(title, MAX_NOTIFICATION_TITLE), cut(body, MAX_NOTIFICATION_BODY));
       notification.on('click', () => void goTo(key));
-      notification.show();
       shown.set(key, notification);
     }
     app.setBadgeCount(Math.max(0, ...windows.map(([, waiting]) => waiting)));
