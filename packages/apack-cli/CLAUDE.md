@@ -40,7 +40,7 @@ is one process, which does this in order, printing what each stage took:
 | `content` | Compiles the pack's content, each source by the format `pack.ts` gives it, and writes the JSON |
 | `documents` | Copies the pages the pack ships, as they are, into `runtime/documents` |
 | `definitions` | The types a code editor in the app completes against (`dsl-defs.ts`) |
-| `frontend` | Vite and Tailwind: `runtime/fe.js`, its chunks and `runtime/fe.css` (`fe-bundler.ts`) |
+| `frontend` | Vite and Tailwind: `runtime/fe.js`, its chunks and `runtime/fe.css` (`fe-bundler.ts`). What the host shares stays an import, and an icon is bundled: from the pack's own set, or from its SDK's |
 | `seal` | Writes the manifest, the snapshot, the integrity record and the receipt, and renames the result over `dist` |
 
 - **Nothing is written into `dist` before the end.** The stages write into `.apack/build`, and `replaceDir` puts it in

@@ -1,7 +1,7 @@
 // What an author starts from works as it is written: a scaffolded pack with one of everything `apack pack add` can add
 // validates, builds, typechecks, passes the unit tests it came with, runs in the app, and makes an archive that installs. The
-// pack is in a folder of its own, and borrows only the checkout's installed packages. What each `add` writes is
-// `add-feature.spec.ts`, `add-extensions.integration.spec.ts` and `add-command.spec.ts`.
+// pack is in a folder of its own, and borrows only the checkout's installed packages, those that its `package.json` names.
+// What each `add` writes is `add-feature.spec.ts`, `add-extensions.integration.spec.ts` and `add-command.spec.ts`.
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -43,13 +43,23 @@ let printed: string;
 
 const read = (file: string) => fs.readFileSync(path.join(pack, file), 'utf8');
 
+/** As pnpm installs a pack: npm would put what these packages depend on beside them, where a file finds what nothing names */
+function install(): void {
+  const { dependencies, devDependencies } = JSON.parse(read('package.json')) as Record<string, Record<string, string>>;
+  for (const name of Object.keys({ ...dependencies, ...devDependencies })) {
+    const at = path.join(pack, 'node_modules', name);
+    fs.mkdirSync(path.dirname(at), { recursive: true });
+    fs.symlinkSync(path.join(REPO_ROOT, 'node_modules', name), at, 'dir');
+  }
+}
+
 beforeAll(async () => {
   parent = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'apack-scaffold-')));
   const { code, output } = await callCli(parent, 'init', ['demo-pack']);
   expect(code, output).toBe(0);
   printed = output;
   pack = path.join(parent, 'demo-pack');
-  fs.symlinkSync(path.join(REPO_ROOT, 'node_modules'), path.join(pack, 'node_modules'), 'dir');
+  install();
   for (const args of ADDED) {
     const added = await callCli(pack, 'add', args);
     expect(added.code, added.output).toBe(0);
