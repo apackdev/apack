@@ -12,7 +12,7 @@ export interface TreeNode<T = unknown> {
   isBranch?: boolean;
   /** Why its children can't be shown, said in their place */
   problem?: string;
-  /** Drawn faint: hidden, ignored, about to move */
+  /** Drawn faint, with a name that can still be read: done, hidden, ignored */
   isFaint?: boolean;
   /** It is what is open, where the selection doesn't say so: several can be selected, or something else */
   isCurrent?: boolean;
