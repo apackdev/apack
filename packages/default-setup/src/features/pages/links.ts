@@ -20,17 +20,23 @@ function replaceReferences(content: string, write: (reference: Reference, whole:
   });
 }
 
+/** A label as its reader sees it */
+const asRead = (label: string): string => label.replace(/\\(.)/g, '$1');
+
 const isToPage = ({ type, id }: Reference) => type === PAGE_REFERENCE && id.startsWith('Document-');
 
 /** What a text refers to, each once, in the order they come */
 export function referencesIn(content: string): Reference[] {
   const found = new Map<string, Reference>();
   replaceReferences(content, (reference, whole) => {
-    if (!found.has(reference.id)) found.set(reference.id, { ...reference, label: reference.label.replace(/\\(.)/g, '$1') });
+    if (!found.has(reference.id)) found.set(reference.id, { ...reference, label: asRead(reference.label) });
     return whole;
   });
   return [...found.values()];
 }
+
+/** A text with the words of its references alone, for where none can be followed, as in the name of a thread */
+export const inWords = (content: string): string => replaceReferences(content, ({ label }) => asRead(label));
 
 /** The pages a text links to, each once, in the order they come */
 export const linksIn = (content: string): PageId[] =>

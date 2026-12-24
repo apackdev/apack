@@ -31,7 +31,7 @@ import { HoverCardContent, HoverCardPortal, HoverCardRoot, HoverCardTrigger } fr
 import CodeEditor from '../design/CodeEditor.vue';
 import CopyButton from '../design/CopyButton.vue';
 import { formatCount } from '../format.ts';
-import { jsonOf } from '../utils/json-detection.ts';
+import { jsonOf } from '../utils/internal/json-detection.ts';
 
 /** Shows the whole of a value beside the line that stands for it: JSON set out, any other as text */
 const props = defineProps<{

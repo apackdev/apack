@@ -80,6 +80,13 @@ it('says in the log that the window could not be opened', async () => {
   expect(await logged).toEqual(['[attention] The window could not be opened for', 'core/a', new Error('No page')]);
 });
 
+it('says in the log why the system showed none', () => {
+  const warned = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  lists(window, 'a');
+  notifications.left[0]!.emit('failed', {}, 'Not allowed for this app');
+  expect(warned.mock.calls).toEqual([['[notify] The system showed no notification:', 'Not allowed for this app']]);
+});
+
 it('counts what waits on the icon, the same things once, and nothing once they are settled or the windows have gone', () => {
   const popout = openAppWindow();
   lists(window, 'a', 'b');

@@ -9,15 +9,11 @@ import {
   goBack,
   goForward,
   notify,
-  processHotkeys,
   pushNavHistory,
   surfaceStorage,
-  type HotkeyEvent,
-  type HotkeysMap,
   type NavHistory,
   type SurfaceLifecycleEvent,
 } from '@apackdev/sdk/fe';
-import type { KeyboardShortcut } from '@apackdev/sdk/types';
 import { randomId } from '@apackdev/sdk/utils/pure';
 import type { StripGroup, TabMove } from '@apackdev/ui/design/TabStrip';
 import {
@@ -46,7 +42,7 @@ import { state, type PackNet } from '#generated/state.ts';
 import type { CodeSettings } from '../be/types.ts';
 import { actionsState } from './features/actions/state.ts';
 import { commitState, type CommitReport } from './features/commit/state.ts';
-import { explorerState, type CodeExplorerReport, type QuickOpenResult } from './features/explorer/state.ts';
+import { explorerState, type CodeExplorerReport } from './features/explorer/state.ts';
 import { githubState } from './features/github/state.ts';
 import { promptsState } from './features/prompts/state.ts';
 import { pullRequestState, type CodePullRequestReport } from './features/pull-request/state.ts';
@@ -74,7 +70,6 @@ import {
   type TabOf,
 } from './tabs/tabs.ts';
 import { isAtOrUnder, movedPath, patternOf } from './utils/file-paths.ts';
-import { addRecentFile, loadRecentFiles } from './utils/recent-files.ts';
 import { terminalPool, viewSettingsOf } from './utils/terminal-pool.ts';
 
 const storage = surfaceStorage(ref('code'));
@@ -115,13 +110,6 @@ export interface CodeData {
   panelNavHistory: NavHistory<PanelType>;
   /** The terminal below the panel, which is none that is in a tab, and whether that part is open */
   panelTerminal: { id?: string; isExpanded: boolean };
-  isQuickOpenVisible: boolean;
-  quickOpenQuery: string;
-  quickOpenResults: QuickOpenResult[];
-  quickOpenSelectedIndex: number;
-  quickOpenLoading: boolean;
-  recentlyOpenedFiles: string[];
-  hotkeys: HotkeysMap;
   settings: CodeSettings | undefined;
   /** Raised to put the focus into the search box */
   searchFocusTrigger: number;
@@ -153,6 +141,8 @@ export type CodeEvent =
   | { type: 'FEATURE_SETTINGS_UPDATED'; settings: CodeSettings }
   // Tabs
   | ({ type: 'OPEN_FILE' } & OpenedFile)
+  /** Has the search across everything opened on the files of the folder */
+  | { type: 'GO_TO_FILE' }
   | { type: 'SELECT_TAB'; id: string }
   /** A preview stays */
   | { type: 'KEEP_TAB'; id: string }
@@ -180,20 +170,12 @@ export type CodeEvent =
   | { type: 'OPEN_TERMINAL_IN_TAB'; terminalId: string }
   | { type: 'MOVE_TERMINAL_TO_PANEL'; terminalId: string }
   // The panel
-  | HotkeyEvent
   | { type: 'NAVIGATE_BACK' }
   | { type: 'NAVIGATE_FORWARD' }
   | { type: 'NAVIGATE_PREV_PANEL' }
   | { type: 'NAVIGATE_NEXT_PANEL' }
   | { type: 'FOCUS_SEARCH' }
-  | { type: 'SEARCH_IN_FOLDER'; folder: string }
-  // Quick open
-  | { type: 'TOGGLE_QUICK_OPEN' }
-  | { type: 'SHOW_QUICK_OPEN' }
-  | { type: 'HIDE_QUICK_OPEN' }
-  | { type: 'UPDATE_QUICK_OPEN_QUERY'; query: string }
-  | { type: 'SELECT_QUICK_OPEN_RESULT'; index: number }
-  | { type: 'OPEN_QUICK_OPEN_RESULT'; path: string };
+  | { type: 'SEARCH_IN_FOLDER'; folder: string };
 
 export type CodeShape = {
   data: CodeData;
@@ -201,6 +183,7 @@ export type CodeShape = {
     codeStart: 'single';
     /** Where a file that git names is, which is opened then */
     findFile: { readonly many: OpenedFile & { checkoutOf: string } };
+    fileOpened: { readonly many: { path: string } };
     confirmClose: { readonly single: { id: string; name: string } };
   };
   starts: {
@@ -285,15 +268,13 @@ function panelShown({ tell, child }: CodeScope, panel: PanelType | undefined, is
   else if (panel === 'pr') tell(child('pr'), { type: 'pr.REFRESH_STATUS' });
 }
 
+/** Brings the side panel in, which the person may have hidden */
+const showSidePanel = ({ tell }: Pick<CodeScope, 'tell'>): void => tell({ surface: 'host/application' }, { type: 'SHOW_SIDE_PANEL' });
+
 /** What of the settings is read outside the data: the terminals' views are pooled for the whole window */
 function drawTerminalsAs(settings: CodeSettings | undefined): void {
   terminalPool.setCopyOnSelect(settings?.copyOnSelect === true);
   terminalPool.setViewSettings(viewSettingsOf(settings));
-}
-
-function hotkeysOf(settings: CodeSettings | undefined, fallback: Read<HotkeysMap>): HotkeysMap {
-  const set = Object.entries(settings?.hotkeys ?? {}).filter((entry): entry is [string, KeyboardShortcut] => Boolean(entry[1]));
-  return set.length > 0 ? Object.fromEntries(set) : { ...fallback };
 }
 
 const PANEL_TERMINAL = 'panel-terminal';
@@ -308,14 +289,6 @@ function keptPanelTerminal(): CodeData['panelTerminal'] {
   }
 }
 
-const NO_QUICK_OPEN = {
-  isQuickOpenVisible: false,
-  quickOpenQuery: '',
-  quickOpenResults: [],
-  quickOpenSelectedIndex: 0,
-  quickOpenLoading: false,
-} satisfies Partial<CodeData>;
-
 const codeState = state<CodeShape, CodeEvent>()({
   data: {
     ownsAppLayout: false,
@@ -329,9 +302,6 @@ const codeState = state<CodeShape, CodeEvent>()({
     selectedPanel: 'explorer',
     panelNavHistory: createNavHistory<PanelType>('explorer'),
     panelTerminal: { isExpanded: false },
-    ...NO_QUICK_OPEN,
-    recentlyOpenedFiles: [],
-    hotkeys: {},
     settings: undefined,
     searchFocusTrigger: 0,
   },
@@ -406,14 +376,7 @@ const codeState = state<CodeShape, CodeEvent>()({
           tell(child('file', tab.id), { type: 'CONNECTED' });
           tell(child('explorer'), { type: 'explorer.REVEAL_IN_TREE', path: tab.path });
         }
-        return {
-          data: {
-            baseDirectory,
-            recentlyOpenedFiles: loadRecentFiles(baseDirectory),
-            settings,
-            hotkeys: hotkeysOf(settings, data.hotkeys),
-          },
-        };
+        return { data: { baseDirectory, settings } };
       },
     }),
     findFile: many('code', 'resolvePath', {
@@ -423,6 +386,8 @@ const codeState = state<CodeShape, CodeEvent>()({
         else notify({ kind: 'error', title: `Could not open ${path.split('/').at(-1)}`, text: outcome.failure.message });
       },
     }),
+    // One that isn't remembered is only found further down the next time
+    fileOpened: many('code', 'fileOpened', { done: () => {} }),
     confirmClose: single({
       args: ({ name }) => ({ name }),
       work: ({ name }) => confirm({ title: `Close terminal "${name}"?`, action: 'Close', danger: true }),
@@ -448,10 +413,10 @@ const codeState = state<CodeShape, CodeEvent>()({
       cancel('codeStart');
       call('codeStart');
     },
-    FEATURE_SETTINGS_UPDATED: ({ settings }, { data, tell, child }) => {
+    FEATURE_SETTINGS_UPDATED: ({ settings }, { tell, child }) => {
       drawTerminalsAs(settings);
       tell(child('terminal'), { type: 'SYNC_SETTINGS', settings });
-      return { data: { settings, hotkeys: hotkeysOf(settings, data.hotkeys) } };
+      return { data: { settings } };
     },
     SURFACE_ACTIVATED: (_event, scope) => {
       const { data, tell, child } = scope;
@@ -561,12 +526,8 @@ const codeState = state<CodeShape, CodeEvent>()({
     EXPLORER_BASE_DIRECTORY_SET: ({ path }, { tell, child }) => {
       tell(child('search'), { type: 'search.DIRECTORY_CHANGED', baseDirectory: path });
       tell(child('terminal'), { type: 'SYNC_BASE_DIRECTORY', baseDirectory: path });
-      return { data: { baseDirectory: path, recentlyOpenedFiles: loadRecentFiles(path) } };
+      return { data: { baseDirectory: path } };
     },
-    EXPLORER_QUICK_OPEN_RESULTS: ({ results }, { data }) => {
-      if (data.isQuickOpenVisible) return { data: { quickOpenResults: results, quickOpenLoading: false } };
-    },
-    EXPLORER_QUICK_OPEN_ERROR: () => ({ data: { quickOpenLoading: false } }),
     /** Those that have ended take their tabs with them, and a tab says what its terminal is called by now */
     TERMINALS_CHANGED: ({ terminals }, { data }) => {
       const ended = allTabs(data.tabs).filter((tab) => tab.kind === 'terminal' && !terminals.some(({ id }) => id === tab.id));
@@ -614,18 +575,15 @@ const codeState = state<CodeShape, CodeEvent>()({
       if (data.files.includes(tab.id)) tell(child('file', tab.id), { type: 'READ' });
       if (at) tell(child('file', tab.id), { type: 'GO_TO', place: at });
       tell(child('explorer'), { type: 'explorer.REVEAL_IN_TREE', path });
+      call('fileOpened', { path });
 
       const isMarkdown = path.toLowerCase().endsWith('.md');
       const isRichText = editorMode ? editorMode === 'richText' : isMarkdown && data.settings?.mdEditorDefault === true;
       // Text nobody saved stays in the editor it was typed in, unless the other one is asked for
       const keepsEditor = there?.isUnsaved === true && !editorMode;
-      return {
-        data: {
-          ...opened(data, { ...tab, isRichText: keepsEditor ? there.isRichText : isRichText }).data,
-          recentlyOpenedFiles: addRecentFile(data.recentlyOpenedFiles, path, data.baseDirectory),
-        },
-      };
+      return opened(data, { ...tab, isRichText: keepsEditor ? there.isRichText : isRichText });
     },
+    GO_TO_FILE: (_event, { tell }) => tell({ surface: 'host/application' }, { type: 'OPEN_PALETTE', within: ref('code') }),
     SELECT_TAB: ({ id }, { data }) => ({ data: { tabs: showTab(data.tabs, id) } }),
     KEEP_TAB: ({ id }, { data }) => ({ data: { tabs: keepTab(data.tabs, id) } }),
     MOVE_TAB: ({ move }, { data }) => ({ data: { tabs: moveTabs(data.tabs, move) } }),
@@ -677,16 +635,22 @@ const codeState = state<CodeShape, CodeEvent>()({
     TAKE_FROM_DISK: ({ id }, scope) => tellText(scope, tabWith(scope.data.tabs, id), { type: 'TAKE_FROM_DISK' }),
 
     // ── Terminals ─────────────────────────────────────────────────────────────────────
-    OPEN_TERMINAL: (_event, { data, tell, child }) => {
-      const { id, isExpanded } = data.panelTerminal;
+    OPEN_TERMINAL: (_event, scope) => {
+      const { data, tell, child } = scope;
+      const { id } = data.panelTerminal;
+      // Unfolded in a side panel that is hidden it is not seen, and is brought in as one that is folded
+      if (id !== undefined && terminalPool.isShown(id)) return { data: { panelTerminal: { id, isExpanded: false } } };
+      showSidePanel(scope);
       if (id === undefined) tell(child('terminal'), { type: 'terminal.CREATE', cwd: data.baseDirectory });
-      return { data: { panelTerminal: { id, isExpanded: id === undefined || !isExpanded } } };
+      return { data: { panelTerminal: { id, isExpanded: true } } };
     },
     OPEN_TERMINAL_TAB: (_event, { data, tell, child }) =>
       tell(child('terminal'), { type: 'terminal.CREATE', cwd: data.baseDirectory, target: 'tab' }),
-    SHOW_TERMINAL: ({ terminalId }, { data, raise, tell }) => {
-      if (tabWith(data.tabs, terminalId)) return raise({ type: 'SELECT_TAB', id: terminalId });
-      tell({ surface: 'host/application' }, { type: 'SHOW_SIDE_PANEL' });
+    SHOW_TERMINAL: ({ terminalId }, scope) => {
+      // Whoever goes to a terminal types there next
+      terminalPool.focus(terminalId);
+      if (tabWith(scope.data.tabs, terminalId)) return scope.raise({ type: 'SELECT_TAB', id: terminalId });
+      showSidePanel(scope);
       return { data: { panelTerminal: { id: terminalId, isExpanded: true } } };
     },
     SELECT_PANEL_TERMINAL: ({ terminalId }, { data }) => ({ data: { panelTerminal: { ...data.panelTerminal, id: terminalId } } }),
@@ -725,53 +689,25 @@ const codeState = state<CodeShape, CodeEvent>()({
       panelShown(scope, entry, true);
       return { data: { panelNavHistory: history, selectedPanel: entry } };
     },
-    NAVIGATE_PREV_PANEL: (_event, { data, raise }) =>
-      raise({ type: 'SELECT_PANEL', panel: ALL_PANELS.at(ALL_PANELS.indexOf(data.selectedPanel) - 1)! }),
-    NAVIGATE_NEXT_PANEL: (_event, { data, raise }) =>
-      raise({ type: 'SELECT_PANEL', panel: ALL_PANELS[(ALL_PANELS.indexOf(data.selectedPanel) + 1) % ALL_PANELS.length] }),
-    HOTKEY_PRESSED: (event, { data, raise }) => {
-      // Without a tab the key that closes one is left to the window: a popout closes by it
-      const hotkeys = data.tabs.active === undefined ? { ...data.hotkeys, closeTab: null } : data.hotkeys;
-      const actionType = processHotkeys(event, hotkeys as HotkeysMap, {
-        openTerminal: 'OPEN_TERMINAL',
-        openTerminalTab: 'OPEN_TERMINAL_TAB',
-        navigatePrevPanel: 'NAVIGATE_PREV_PANEL',
-        navigateNextPanel: 'NAVIGATE_NEXT_PANEL',
-        focusSearch: 'FOCUS_SEARCH',
-        quickOpen: 'SHOW_QUICK_OPEN',
-        saveFile: 'SAVE_ACTIVE_FILE',
-        closeTab: 'CLOSE_ACTIVE_TAB',
-      });
-      if (actionType) raise({ type: actionType });
+    NAVIGATE_PREV_PANEL: (_event, scope) => {
+      showSidePanel(scope);
+      scope.raise({ type: 'SELECT_PANEL', panel: ALL_PANELS.at(ALL_PANELS.indexOf(scope.data.selectedPanel) - 1)! });
     },
-    FOCUS_SEARCH: (_event, { data, raise, tell, child }) => {
+    NAVIGATE_NEXT_PANEL: (_event, scope) => {
+      showSidePanel(scope);
+      scope.raise({ type: 'SELECT_PANEL', panel: ALL_PANELS[(ALL_PANELS.indexOf(scope.data.selectedPanel) + 1) % ALL_PANELS.length] });
+    },
+    FOCUS_SEARCH: (_event, scope) => {
+      const { data, raise, tell, child } = scope;
       const query = selectedText?.();
       if (query) tell(child('search'), { type: 'search.START', query });
+      showSidePanel(scope);
       raise({ type: 'SELECT_PANEL', panel: 'search' });
       return { data: { searchFocusTrigger: data.searchFocusTrigger + 1 } };
     },
     SEARCH_IN_FOLDER: ({ folder }, { data, tell, child, raise }) => {
       tell(child('search'), { type: 'search.UPDATE_OPTIONS', options: { includePattern: patternOf(folder, data.baseDirectory) } });
       raise({ type: 'SELECT_PANEL', panel: 'search' });
-    },
-
-    // ── Quick open ────────────────────────────────────────────────────────────────────
-    TOGGLE_QUICK_OPEN: (_event, { data, raise }) => raise({ type: data.isQuickOpenVisible ? 'HIDE_QUICK_OPEN' : 'SHOW_QUICK_OPEN' }),
-    SHOW_QUICK_OPEN: (_event, { data, tell, child }) => {
-      tell(child('explorer'), { type: 'explorer.QUICK_OPEN_SEARCH', baseDirectory: data.baseDirectory });
-      return { data: { ...NO_QUICK_OPEN, isQuickOpenVisible: true, quickOpenLoading: true } };
-    },
-    HIDE_QUICK_OPEN: (_event, { tell, child }) => {
-      tell(child('explorer'), { type: 'explorer.CANCEL_QUICK_OPEN_SEARCH' });
-      return { data: NO_QUICK_OPEN };
-    },
-    UPDATE_QUICK_OPEN_QUERY: ({ query }) => ({ data: { quickOpenQuery: query, quickOpenSelectedIndex: 0 } }),
-    SELECT_QUICK_OPEN_RESULT: ({ index }, { data }) => ({
-      data: { quickOpenSelectedIndex: Math.max(0, Math.min(index, data.quickOpenResults.length - 1)) },
-    }),
-    OPEN_QUICK_OPEN_RESULT: ({ path }, { raise }) => {
-      raise({ type: 'HIDE_QUICK_OPEN' });
-      raise({ type: 'OPEN_FILE', path });
     },
   },
 });

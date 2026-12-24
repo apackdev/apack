@@ -53,8 +53,8 @@ export type HostShellEvent =
   | { type: 'RESTORE_CHAT' }
   | { type: 'SET_SURFACE_VISIBILITY'; surface: string; visible: boolean }
   | { type: 'CLOSE_DEV_LETTER' }
-  | { type: 'HOTKEYS_RECORDING_START' }
-  | { type: 'HOTKEYS_RECORDING_END' };
+  | { type: 'PAUSE_SHORTCUTS' }
+  | { type: 'RESUME_SHORTCUTS' };
 
 /**
  * The shell, for a component or composable: its state as read-only refs, kept current, and what it may ask of it. What it says
@@ -72,9 +72,9 @@ export interface Shell extends ShellPrompts {
   resizeCanvas(size: number): void;
   /** Shows or hides the tab of the surface at `ref`, in every window */
   setSurfaceVisible(ref: string, visible: boolean): void;
-  /** Stops the app's hotkeys while a shortcut is being recorded, and starts them again */
-  startHotkeyRecording(): void;
-  endHotkeyRecording(): void;
+  /** Has the window's shortcuts do nothing while one is being recorded, and work again after */
+  pauseShortcuts(): void;
+  resumeShortcuts(): void;
   /** Closes the welcome letter and goes on with onboarding */
   closeDevLetter(): void;
 }
@@ -163,8 +163,8 @@ export function useShell(): Shell {
     restoreChat: () => send({ type: 'RESTORE_CHAT' }),
     resizeCanvas: (size) => send({ type: 'RESIZE_PANEL', panel: 'canvas', size }),
     setSurfaceVisible: (ref, visible) => send({ type: 'SET_SURFACE_VISIBILITY', surface: ref, visible }),
-    startHotkeyRecording: () => send({ type: 'HOTKEYS_RECORDING_START' }),
-    endHotkeyRecording: () => send({ type: 'HOTKEYS_RECORDING_END' }),
+    pauseShortcuts: () => send({ type: 'PAUSE_SHORTCUTS' }),
+    resumeShortcuts: () => send({ type: 'RESUME_SHORTCUTS' }),
     closeDevLetter: () => send({ type: 'CLOSE_DEV_LETTER' }),
     notify,
     confirm,

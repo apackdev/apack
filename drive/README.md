@@ -65,10 +65,11 @@ LOOK_ONLY=settings,code-file LOOK_THEMES=light LOOK_WIDTHS=1400 npm run dev:driv
 ```
 
 `LOOK_ONLY` takes parts of the pictures' file names. `.apack/drive/screenshots/look/index.html` has them all side by side.
-The report, `look`, has every text that is too faint to read, with the colour it is on, and what could not be drawn, each
-with a picture of where it came to a stand in `not-drawn`. The script asks the app what there is, so a new surface, page or
-menu is in the pictures by itself. What shows only once something else was pressed is a line in `look/scenes.ts`. A page in
-the in-app browser is the one thing no picture has: it is a view of its own over the window.
+The report, `look`, has every text that is too faint to read, with the colour it is on, what scrolls by less than a row,
+which is a sign that something in it is larger than its place, and what could not be drawn, each with a picture of where it
+came to a stand in `not-drawn`. The script asks the app what there is, so a new surface, page or menu is in the pictures by
+itself. What shows only once something else was pressed is a line in `look/scenes.ts`. A page in the in-app browser is the
+one thing no picture has: it is a view of its own over the window.
 
 ## One question
 

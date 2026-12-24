@@ -52,13 +52,30 @@ describe('a terminal in the pool', () => {
     const info = terminal();
     terminalPool.ensure(info);
     expect(lastView().mountedIn, 'a view was mounted before any host asked for it').toBeNull();
+    expect(terminalPool.isShown(info.id)).toBe(false);
 
     const attachment = terminalPool.attach(info.id, host())!;
     expect(lastView().mountedIn).not.toBeNull();
+    expect(terminalPool.isShown(info.id)).toBe(true);
 
     expect(attachment.release()).toBe(true);
     expect(lastView().mountedIn).toBeNull();
+    expect(terminalPool.isShown(info.id)).toBe(false);
     expect(lastView().disposed, 'letting go of a terminal ended its view').toBe(false);
+  });
+
+  it('has the keyboard once a person went to it: at once where it is seen, else as it comes up, and never by itself', () => {
+    const info = terminal();
+    terminalPool.focus(info.id);
+    terminalPool.ensure(info);
+    expect(lastView().focused).toBe(0);
+    terminalPool.attach(info.id, host());
+    expect(lastView().focused).toBe(1);
+
+    terminalPool.focus(info.id);
+    expect(lastView().focused).toBe(2);
+    terminalPool.attach(info.id, host());
+    expect(lastView().focused, 'the host that shows it next took the keyboard').toBe(2);
   });
 
   /**

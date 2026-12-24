@@ -7,7 +7,7 @@
 
 <script setup lang="ts">
 import type { Component } from 'vue';
-import { CircleCheck, FileText, HardDrive, ListChecks, SquareSlash } from 'lucide-vue-next';
+import { Circle, CircleCheck, FileText, HardDrive, ListChecks, SquareSlash } from 'lucide-vue-next';
 import { isTask, type PageEntry } from '../tree.ts';
 
 type Shown = Partial<Pick<PageEntry, 'icon' | 'type' | 'completed' | 'path'>>;
@@ -19,6 +19,7 @@ function iconOf(page: Shown): Component {
   if (page.path !== undefined) return HardDrive;
   if (page.type === 'tasklist') return ListChecks;
   if (page.type === 'command') return SquareSlash;
-  return isTask(page) ? CircleCheck : FileText;
+  if (!isTask(page)) return FileText;
+  return page.completed ? CircleCheck : Circle;
 }
 </script>

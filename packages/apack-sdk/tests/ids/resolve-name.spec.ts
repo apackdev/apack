@@ -9,7 +9,7 @@ describe('resolveName', () => {
   });
 
   it("takes any other feature, the host's too, named <pack>/<feature>, as it is", () => {
-    expect(resolveName('default-setup/notes', 'memo-pack')).toBe('default-setup/notes');
+    expect(resolveName('default-setup/pages', 'memo-pack')).toBe('default-setup/pages');
     expect(resolveName('host/application', 'memo-pack')).toBe('host/application');
   });
 
@@ -19,7 +19,7 @@ describe('resolveName', () => {
   });
 
   it('throws for a bare name with no pack to belong to, naming the form to write', () => {
-    expect(() => resolveName('notes')).toThrow('"notes" names no pack\'s feature: write "<packId>/notes"');
+    expect(() => resolveName('pages')).toThrow('"pages" names no pack\'s feature: write "<packId>/pages"');
   });
 
   // What it makes is a ref splitRef reads back, or nothing
@@ -28,7 +28,7 @@ describe('resolveName', () => {
       ['', 'memo-pack'],
       ['a.b', 'memo-pack'],
       ['my-feature', 'memo-pack'],
-      ['notes', 'Memo_Pack'],
+      ['pages', 'Memo_Pack'],
     ]) {
       expect(() => resolveName(name, packId), `${packId}/${name}`).toThrow("isn't a feature's ref");
     }
@@ -37,19 +37,19 @@ describe('resolveName', () => {
 
 describe('splitRef', () => {
   it('splits a ref into its pack and feature', () => {
-    expect(splitRef('default-setup/notes')).toEqual({ packId: 'default-setup', featureId: 'notes' });
+    expect(splitRef('default-setup/pages')).toEqual({ packId: 'default-setup', featureId: 'pages' });
   });
 
   it("returns undefined for what isn't a ref: a bare name, or a malformed one", () => {
     expect(splitRef('application')).toBeUndefined();
-    expect(splitRef('/notes')).toBeUndefined();
+    expect(splitRef('/pages')).toBeUndefined();
     expect(splitRef('default-setup/')).toBeUndefined();
     expect(splitRef('a/b/c')).toBeUndefined();
-    expect(splitRef('default-setup.notes')).toBeUndefined();
+    expect(splitRef('default-setup.pages')).toBeUndefined();
     expect(splitRef('default-setup/a.b')).toBeUndefined();
-    expect(splitRef('Default_Setup/notes')).toBeUndefined();
+    expect(splitRef('Default_Setup/pages')).toBeUndefined();
     // A popout's URL carries a surface's ref, which main checks with this
-    for (const ref of ['', '../x', 'a b/notes', 'default-setup/notes?x=1']) expect(splitRef(ref), ref).toBeUndefined();
+    for (const ref of ['', '../x', 'a b/pages', 'default-setup/pages?x=1']) expect(splitRef(ref), ref).toBeUndefined();
   });
 });
 

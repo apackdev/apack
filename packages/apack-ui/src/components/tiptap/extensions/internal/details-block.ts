@@ -4,7 +4,7 @@ import { mergeAttributes, InputRule } from '@tiptap/core';
 import { Selection } from '@tiptap/pm/state';
 import type { MarkdownNodeSpec } from 'tiptap-markdown';
 import { ChevronDown, ChevronRight } from 'lucide-vue-next';
-import IconButton from '../../../design/IconButton.vue';
+import IconButton from '../../../../design/IconButton.vue';
 
 function applyAttributes(dom: HTMLElement, ...sources: Record<string, unknown>[]) {
   for (const [key, value] of Object.entries(mergeAttributes(...sources))) {

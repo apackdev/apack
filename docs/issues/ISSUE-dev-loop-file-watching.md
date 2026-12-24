@@ -142,7 +142,7 @@ dev servers got a watch on each file they serve the same day.
     sources of the checkout's packages, and what is built of any other linked package.
   - `readWatchedInputs` hashes them. A pass builds when they are not what the last build read, so events are hints and the
     inputs are the truth. It lists them anew each time, so whatever asks for a pass also finds a new file.
-  - `watchedDirectories` holds the folders, and `createFileWatches` each file, on macOS alone.
+  - `watchedDirectories` holds the folders, and `createFileWatches` each file, on macOS and Linux.
   - `coalescingRunner` debounces and coalesces requests for a pass.
 - **`packages/apack-cli/src/build/input-subscriptions.ts`:** `createInputSubscriptions` (directory watches, held open) and
   `createFileWatches`, the watches for known files. On macOS it handles kqueue arming, inode keys and replace-on-close; on Linux
@@ -151,10 +151,9 @@ dev servers got a watch on each file they serve the same day.
   have: the renderer's (`packages/renderer/vite.config.ts`) and `apack pack dev`'s (`packDevServerConfig` in
   `packages/apack-cli/src/build/fe-bundler.ts`).
   - On macOS it opens an `fs.watch` on each file the server has read, which is kqueue, and on Linux one on each folder of
-    those (`folder-watches.ts` beside it). Vite's own watcher stays as it comes, and is what notices a new file, a deleted one
-    and a folder.
-  - A watch's event only asks for a look. The file's inode, time and size say whether it was saved, and a save that both
-    watchers report reaches the window once.
+    those (`folder-watches.ts` beside it). Vite's own watcher stays as it comes, and is what notices a new file and a folder.
+  - A watch's event only asks for a look. The file's inode, time and size say whether it was saved, or that it is gone, and a
+    save that both watchers report reaches the window once.
 - **`packages/dev-mode.js`:** `npm run dev`. **Three processes** each watch on their own:
   - the pack's watcher, `apack pack build --watch`;
   - this one, with the renderer's Vite server, which serves the window and the shipped pack's frontend from their sources;

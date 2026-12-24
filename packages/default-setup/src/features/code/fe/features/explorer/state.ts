@@ -1,18 +1,10 @@
 // The explorer's part of the Code surface: the tree of its folder, and what is done to the files and folders in it. What
 // a file holds is with the tab it is open in (`fe/tabs/file.ts`).
-import { given } from '@apackdev/state';
 import { state, type PackNet } from '#generated/state.ts';
 import type { FileInfo } from '#features/code/be/types.ts';
 import { isAtOrUnder } from '#features/code/fe/utils/file-paths.ts';
 
 type CodeAsks = PackNet['systems']['code']['asks'];
-
-/** A file as quick open lists it, named from the folder it was found under */
-export interface QuickOpenResult {
-  path: string;
-  relativePath: string;
-  name: string;
-}
 
 /** Derive parent directory path from a file/folder path */
 function getParentDir(filePath: string): string {
@@ -51,9 +43,7 @@ export type CodeExplorerReport =
   | { type: 'EXPLORER_FILE_DELETED'; path: string }
   /** Files and folders are somewhere else, and with a folder everything under it */
   | { type: 'EXPLORER_FILES_MOVED'; moved: { from: string; to: string }[] }
-  | { type: 'EXPLORER_BASE_DIRECTORY_SET'; path: string }
-  | { type: 'EXPLORER_QUICK_OPEN_RESULTS'; results: QuickOpenResult[] }
-  | { type: 'EXPLORER_QUICK_OPEN_ERROR' };
+  | { type: 'EXPLORER_BASE_DIRECTORY_SET'; path: string };
 
 export type CodeExplorerEvent =
   | { type: 'explorer.CREATE_DIRECTORY'; path: string }
@@ -67,9 +57,6 @@ export type CodeExplorerEvent =
   | { type: 'explorer.COLLAPSE_DIRECTORY'; path: string }
   | { type: 'explorer.SELECT_ITEMS'; paths: string[] }
   | { type: 'explorer.MOVE_ITEMS'; sourcePaths: string[]; targetDir: string }
-  // Quick open events
-  | { type: 'explorer.QUICK_OPEN_SEARCH'; baseDirectory: string }
-  | { type: 'explorer.CANCEL_QUICK_OPEN_SEARCH' }
   | { type: 'explorer.COPY_FILES'; sourcePaths: string[]; targetDir: string }
   // Reveal in tree
   | { type: 'explorer.REVEAL_IN_TREE'; path: string }
@@ -90,24 +77,9 @@ type CodeExplorerShape = {
     move: { readonly many: CodeAsks['moveFiles']['args'] };
     copy: { readonly many: CodeAsks['copyFiles']['args'] };
   };
-  states: {
-    idle: {};
-    findingFiles: {
-      data: { quickOpenDir: string };
-      calls: {
-        findFiles: 'single';
-      };
-    };
-  };
 };
 
-function quickOpenResult(path: string, folder: string): QuickOpenResult {
-  const relativePath = path.slice(folder.length).replace(/^[\\/]/, '');
-  return { path, relativePath, name: relativePath.split(/[\\/]/).at(-1)! };
-}
-
 export const explorerState = state<CodeExplorerShape, CodeExplorerEvent>()({
-  initial: 'idle',
   data: emptyTreeState(''),
   calls: ({ each, many }) => ({
     list: each('code', 'listFolder', {
@@ -222,11 +194,6 @@ export const explorerState = state<CodeExplorerShape, CodeExplorerEvent>()({
     'explorer.COPY_PATH': ({ path, checkoutOf }, { call }) => {
       call('copyPath', { path, checkoutOf });
     },
-    // Entering `findingFiles` again stops the listing under way and starts this one
-    'explorer.QUICK_OPEN_SEARCH': ({ baseDirectory }) => ({
-      at: 'findingFiles',
-      data: { quickOpenDir: baseDirectory },
-    }),
     'explorer.REVEAL_IN_TREE': ({ path }, { data, call }) => {
       const { baseDirectory } = data;
       // What is outside the folder that is open, or opened with none, has no place in its tree
@@ -253,31 +220,5 @@ export const explorerState = state<CodeExplorerShape, CodeExplorerEvent>()({
       };
     },
     'explorer.CLEAR_REVEAL': () => ({ data: { revealPath: null } }),
-  },
-  states: {
-    idle: {},
-    // Every file under a folder is being listed for quick open, for exactly as long as this state is
-    findingFiles: {
-      data: { quickOpenDir: given },
-      calls: ({ single }) => ({
-        findFiles: single('code', 'findFiles', {
-          args: ({ quickOpenDir }) => ({ folder: quickOpenDir }),
-          done: (outcome, { data: { quickOpenDir }, report }) => {
-            if (!outcome.ok) {
-              report({ type: 'EXPLORER_QUICK_OPEN_ERROR' });
-              return { at: 'idle', data: { error: outcome.failure.message } };
-            }
-            report({ type: 'EXPLORER_QUICK_OPEN_RESULTS', results: outcome.value.map((path) => quickOpenResult(path, quickOpenDir)) });
-            return { at: 'idle' };
-          },
-        }),
-      }),
-      run: ({ call }) => {
-        call('findFiles');
-      },
-      on: {
-        'explorer.CANCEL_QUICK_OPEN_SEARCH': () => ({ at: 'idle' }),
-      },
-    },
   },
 });

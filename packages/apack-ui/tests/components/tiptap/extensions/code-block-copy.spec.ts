@@ -35,7 +35,7 @@ afterEach(() => {
 });
 
 async function open(content: string) {
-  const { CodeBlockCopy } = await import('../../../../src/components/tiptap/extensions/code-block-copy.ts');
+  const { CodeBlockCopy } = await import('../../../../src/components/tiptap/extensions/internal/code-block-copy.ts');
   const editor = new Editor({
     element: document.body.appendChild(document.createElement('div')),
     extensions: [StarterKit.configure({ codeBlock: false }), CodeBlockCopy],

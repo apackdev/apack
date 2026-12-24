@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { jsonOf } from '../src/utils/json-detection.ts';
+import { jsonOf } from '../src/utils/internal/json-detection.ts';
 
 it('finds the JSON a value is or holds, and none in what only looks like it', () => {
   const list = [1, 2];

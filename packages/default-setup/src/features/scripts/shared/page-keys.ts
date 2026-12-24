@@ -1,7 +1,6 @@
 // The keys of a whole page, such as the one that saves what is on it.
 import { watch, type Ref } from 'vue';
-import { hotkeyOf, matchesHotkey } from '@apackdev/sdk/fe';
-import type { Shortcut } from '@apackdev/sdk/utils/pure';
+import { asPressed, shortcutOf, type Shortcut } from '@apackdev/sdk/utils/pure';
 
 /**
  * Hears these keys wherever the focus is in `page`, and before what has it does: a code editor has uses of its own for some.
@@ -13,8 +12,9 @@ export function usePageKeys(
   keys: Readonly<Partial<Record<Shortcut, () => boolean | void>>>,
 ): void {
   const hear = (event: KeyboardEvent) => {
-    const pressed = (Object.keys(keys) as Shortcut[]).find((shortcut) => matchesHotkey(event, hotkeyOf(shortcut)));
-    if (!pressed || keys[pressed]!() === false) return;
+    const pressed = shortcutOf(event);
+    const named = (Object.keys(keys) as Shortcut[]).find((shortcut) => asPressed(shortcut) === pressed);
+    if (!named || keys[named]!() === false) return;
     event.preventDefault();
     event.stopPropagation();
   };

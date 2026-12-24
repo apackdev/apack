@@ -79,6 +79,30 @@ export function outOfSight(selector: string): number {
   return 0;
 }
 
+export interface SlightScroll {
+  element: string;
+  way: 'down' | 'across';
+  by: number;
+}
+
+/** What scrolls by less than a row. Hardly anything is that much too long: something in it is larger than its place */
+export function slightScrolls(): SlightScroll[] {
+  const A_ROW = 32;
+  return [...document.body.querySelectorAll('*')].flatMap((element) => {
+    if (!element.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return [];
+    const { overflowX, overflowY } = getComputedStyle(element);
+    const name = `${element.tagName.toLowerCase()} ${element.getAttribute('class') ?? ''}`.trim().slice(0, 160);
+    const ways: [SlightScroll['way'], string, number][] = [
+      ['down', overflowY, element.scrollHeight - element.clientHeight],
+      ['across', overflowX, element.scrollWidth - element.clientWidth],
+    ];
+    // A pixel is what is lost where a size is not a whole number
+    return ways
+      .filter(([, overflow, by]) => /auto|scroll/.test(overflow) && by > 1 && by < A_ROW)
+      .map(([way, , by]) => ({ element: name, way, by }));
+  });
+}
+
 export interface FaintText {
   text: string;
   /** Its contrast with what is behind it. 4.5 is enough for a text of this size, 3 for a large one */

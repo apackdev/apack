@@ -154,7 +154,7 @@ A window draws and types at a terminal over a connection of its own to the broke
 - Every window's page runs in Chromium's sandbox with `contextIsolation` and without Node, and reaches the app only through the preload (`#create`); `app.enableSandbox()` holds the first of those for any page this process will ever show. The additional argument `--startup-id=<id>` is the preload's to read.
 - `surface:popout` opens one popout per surface (`apack-Popout-<ref>`), loading the renderer with `?popout=surface&surfaceId=…&title=…`; Cmd/Ctrl+W closes it, which is left to its page (`closeOnItsKey`, `packages/renderer/src/boot/close-key.ts`): a surface with something of its own to close has the key first.
 - Size: 1400×900 in a dev build, 1920×1200 otherwise (`import.meta.env.DEV`). From source its icon is `build/resources/icon-dev.png`.
-- **Under Playwright no window is shown or focused unless `PLAYWRIGHT_VISIBLE=1`** (`windowsAppear`, `src/app-window.ts`), the splash screen and the system's menu of a right click included. Bring a window to the front with `showWindow` from there, which holds to that; nothing else calls a window's `show`.
+- **Under Playwright no window is shown or focused unless `PLAYWRIGHT_VISIBLE=1`** (`windowsAppear`, `src/app-window.ts`), the splash screen and the system's menu of a right click included, and no notification is shown (`canNotify`, `src/modules/notify-access.ts`): the first one has macOS ask the person whether the app may. Bring a window to the front with `showWindow` from there, which holds to that; nothing else calls a window's `show`.
 
 ## Protocols
 

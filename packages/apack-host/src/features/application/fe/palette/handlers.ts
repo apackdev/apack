@@ -91,7 +91,8 @@ export const CLOSED: PaletteState = { isOpen: false, commands: [] };
 export const openPalette = ({ runtime }: ShellScope) =>
   (({ within, inPage }, { data }) => {
     const commands = applying(data.windowCommands, runtime.surfaceData).filter(({ key }) => key !== PALETTE_COMMAND);
-    return { data: { palette: { isOpen: true, commands, within, inPage } } };
+    const source = data.searchSources.find(({ ref }) => ref === within);
+    return { data: { palette: { isOpen: true, commands, within: source, inPage } } };
   }) satisfies ShellHandlers['OPEN_PALETTE'];
 
 /** Opens what a feature found, or what needs the person in it. It names a surface as its pack does */

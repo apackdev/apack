@@ -86,7 +86,7 @@ export function createShellState(options: ShellOptions, runtime: ShellRuntimeBri
       surfaceGenerations: given,
       defaultToggles: { canvas: false },
       panelSizes: given,
-      hotkeysDisabled: false,
+      shortcutsPaused: false,
       ownsLastActiveSurface: given,
       pendingSurfaceId: given,
       awaitingSurface: [],

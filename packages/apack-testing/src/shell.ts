@@ -279,8 +279,13 @@ export async function startShell(
       prompts: {
         ...prompts,
         notify: (notice) => {
-          notices.push({ title: notice.title, detail: notice.text });
-          prompts.notify(notice);
+          const told = { title: notice.title, detail: notice.text };
+          notices.push(told);
+          const takeAway = prompts.notify(notice);
+          return () => {
+            if (notices.includes(told)) notices.splice(notices.indexOf(told), 1);
+            takeAway();
+          };
         },
       },
     }),

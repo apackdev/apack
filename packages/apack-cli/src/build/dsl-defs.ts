@@ -1,11 +1,12 @@
 // What the app's script editors complete against: for each `extensions.dsl` entry, the declarations its module exports,
 // bundled into one text. The pack's snapshot carries them, so an editor reads them as data.
+import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { isBuiltin } from 'node:module';
+import type { Plugin } from 'rollup';
 import type ts from 'typescript';
 import type { PackManifest } from '@apackdev/pack-format';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
-import { sortLiteralUnions } from './declaration-text.ts';
 import { readPackTsconfig } from './pack-tsconfig.ts';
 
 /** A package specifier (`vue`, `node:fs`), rather than a path or one of the pack's own `#` subpaths */
@@ -64,6 +65,19 @@ function resolutionOptions(packDir: string): ts.CompilerOptions {
   return { baseUrl, paths, pathsBasePath, module, moduleResolution, target, jsx, allowImportingTsExtensions: true, skipLibCheck: true };
 }
 
+/**
+ * Reads the modules' files one after another. TypeScript writes the members of an inferred type, and the parts of a union, in
+ * the order in which it first met their names, in whichever module that was, so the same sources give the same text only
+ * when their modules come in the same order. Rollup reads several files at a time and goes on with whichever is there first.
+ */
+const readInOrder: Plugin = {
+  name: 'read-in-order',
+  load(id) {
+    this.addWatchFile(id);
+    return fs.readFileSync(id, 'utf8');
+  },
+};
+
 /** One entry's declarations with the modules it imports inlined, but for those `isExternal` leaves as imports, and the files it read */
 async function bundleDeclarations(
   input: string,
@@ -75,7 +89,7 @@ async function bundleDeclarations(
   await using bundle = await rollup({
     input,
     external: isExternal,
-    plugins: [dts({ respectExternal: true, compilerOptions })],
+    plugins: [readInOrder, dts({ respectExternal: true, compilerOptions })],
     onwarn: ({ code, exporter, id }) => {
       // Rollup would leave it an import, and the editor would complete nothing from it and say nothing
       if (code === 'UNRESOLVED_IMPORT') throw new Error(`${path.basename(id!)} imports ${exporter}, which isn't there`);
@@ -112,7 +126,7 @@ export async function bundleDslDefs(
       isBuiltin(id) || (isPackageSpecifier(id) && !inlined.some((pkg) => id === pkg || id.startsWith(`${pkg}/`)));
     try {
       const { code, read } = await bundleDeclarations(path.join(packDir, entry), isExternal, compilerOptions);
-      definitions[name] = sortLiteralUnions(`declare module "@app/defs/${name}" {\n${withoutRenameSuffixes(code)}\n}\n`);
+      definitions[name] = `declare module "@app/defs/${name}" {\n${withoutRenameSuffixes(code)}\n}\n`;
       files.push(...read);
     } catch (error) {
       throw new Error(`${name}: ${errorMessage(error)}`);

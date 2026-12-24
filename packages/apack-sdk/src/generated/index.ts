@@ -213,7 +213,11 @@ export type MachinesIn<Modules> = {
     : never;
 };
 
-type FieldOf<Data> = Data extends unknown ? keyof Data & string : never;
+type FieldsIn<Held> = Held extends readonly unknown[] ? never : Held extends object ? keyof Held & string : never;
+/** The fields of `Data` by their names, and those of an object in one by both: `open`, `tabs.active` */
+type FieldOf<Data> = Data extends unknown
+  ? { [Name in keyof Data & string]-?: Name | `${Name}.${FieldsIn<Data[Name]>}` }[keyof Data & string]
+  : never;
 
 /**
  * An entry of the palette, once its surface's `Machine` hears what it sends (`event`, and `released`) and holds the field it

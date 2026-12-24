@@ -41,7 +41,7 @@ import { EXTRA_BLOCK_ITEMS_KEY, type BlockItem } from '@apackdev/sdk/fe';
 import { ChevronDown, GripVertical, Hash, Minus, Plus } from 'lucide-vue-next';
 import IconButton from '../../design/IconButton.vue';
 import Menu from '../../design/Menu.vue';
-import { useBlockHandle } from './composables/useBlockHandle.ts';
+import { useBlockHandle } from './composables/internal/useBlockHandle.ts';
 import { BLOCK_KINDS } from './internal/block-kinds.ts';
 import { onEditor } from './internal/on-editor.ts';
 

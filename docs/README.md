@@ -23,11 +23,13 @@ its requirements are complete.
 
 ## Current work
 
-The [completed settings and pack contracts goal](archive/goals/goal-settings-and-pack-contracts.md#outcome-2026-10-19)
-records the delivered architecture and acceptance, and the archived [manifest maturity](archive/plans/manifest-maturity.md)
-roadmap the decisions behind it. Consult document status rather than
-treating historical handoffs as additional instructions. Other goals and plans carry their own status;
-this index is not a second backlog.
+How a pack says what it is made of, how it is built, and what becomes of what it ships are three decisions:
+[packs written in TypeScript](references/adr/packs-written-in-typescript.md), [the plain build](references/adr/plain-pack-build.md)
+and [what a pack ships](references/adr/what-a-pack-ships.md). How a window and the backend talk is
+[a fourth](references/adr/one-message-path.md).
+
+Goals and plans carry their own status, and this index is not a second backlog. Consult a document's status rather than
+treating historical handoffs as additional instructions.
 
 For interactive Windows development, use the
 [Windows development VM guide](references/guides/windows-development-vm.md). It covers access, source
@@ -49,7 +51,7 @@ Finished, superseded and rejected work. Of what was archived before 2026-12-23, 
 the code, an open plan or a document of elmdb's points to are here. The rest is deleted, and stays readable in git:
 `git show --stat 023474f474` lists it, and `git show 023474f474^:docs/archive/goals/<name>.md` prints one.
 
-- **Packs, their contracts and settings:**
+- **Packs, their contracts and settings**, all from when a pack was described by a manifest in JSON:
   [complete settings and discoverable pack contracts](archive/goals/goal-settings-and-pack-contracts.md),
   [its evidence](archive/references/evidence/settings-and-pack-contracts.md),
   [one kind of pack](archive/goals/goal-one-kind-of-pack.md),

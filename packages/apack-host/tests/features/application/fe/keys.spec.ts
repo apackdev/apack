@@ -143,9 +143,9 @@ it('hands keys whose command does not apply to one of another surface that works
 
 it('takes no key somebody took before it, and none while a shortcut is being recorded', () => {
   press('cmd+n', { isTaken: true });
-  app.send({ type: 'HOTKEYS_RECORDING_START' });
+  app.send({ type: 'PAUSE_SHORTCUTS' });
   expect(press('cmd+n')).toBe(false);
-  app.send({ type: 'HOTKEYS_RECORDING_END' });
+  app.send({ type: 'RESUME_SHORTCUTS' });
   expect(heard).toEqual([]);
   press('cmd+n');
   expect(heard).toHaveLength(1);
@@ -189,8 +189,8 @@ it('tells main which keys a page leaves to the window: those that work now, and 
   expect(page.shortcuts).toEqual([...ofWindow, 'cmd+n', 'cmd+j']);
   const { told } = page;
   app.sendToSurface('mine/notes', { type: 'OPEN_TAB', tab: 'first' });
-  app.send({ type: 'HOTKEYS_RECORDING_START' });
-  app.send({ type: 'HOTKEYS_RECORDING_END' });
+  app.send({ type: 'PAUSE_SHORTCUTS' });
+  app.send({ type: 'RESUME_SHORTCUTS' });
   expect(page.told).toBe(told);
 
   app.sendToSurface('mine/board', { type: 'OPEN_TAB', tab: 'first' });

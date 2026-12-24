@@ -26,7 +26,6 @@ export const NOT_ON_THE_KIT: Readonly<Record<string, readonly string[]>> = {
     'packages/default-setup/src/features/threads/fe/settings.vue',
   ],
   'rework/code': [
-    'packages/default-setup/src/features/code/fe/canvas/QuickOpenPalette.vue',
     'packages/default-setup/src/features/code/fe/canvas/TerminalView.vue',
     'packages/default-setup/src/features/code/fe/composables/useTerminalActions.ts',
     'packages/default-setup/src/features/code/fe/features/**',
@@ -38,7 +37,6 @@ export const NOT_ON_THE_KIT: Readonly<Record<string, readonly string[]>> = {
     'packages/apack-ui/src/components/RunNodeListItem.vue',
     'packages/apack-ui/src/components/TipSection.vue',
     'packages/apack-ui/src/components/node-styles.ts',
-    'packages/apack-ui/src/design/Autocomplete.vue',
     'packages/apack-ui/src/design/CategoryFilter.vue',
     'packages/apack-ui/src/design/CollapsibleSection.vue',
     'packages/apack-ui/src/design/ParameterRow.vue',

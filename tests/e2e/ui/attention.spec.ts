@@ -32,7 +32,9 @@ test('a program in a terminal that waits is listed until it goes on, and its key
     await expect.poll(async () => (await app.getContext()).activeSurfaceId).toBe(CODE);
     // Going there answers nothing: it waits for as long as the program does
     await expect(buttonIn(appPage)).toHaveAccessibleName('Needs you: 1 waiting');
-    await type(appPage, terminalId, '\n');
+    // What it asks for is typed with no click on the way
+    await expect(appPage.locator(`[data-apack-terminal="${terminalId}"] textarea`)).toBeFocused();
+    await appPage.keyboard.press('Enter');
     await expect.poll(() => screen(appPage, terminalId)).toContain('went2on');
     await expect(buttonIn(appPage)).toHaveAccessibleName('Needs you: nothing');
   } finally {

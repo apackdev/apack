@@ -5,7 +5,7 @@
 <script setup lang="ts">
 import { computed, onScopeDispose, shallowRef, watch } from 'vue';
 import type { editor } from 'monaco-editor';
-import { matchesHotkey } from '@apackdev/sdk/fe';
+import { shortcutOf } from '@apackdev/sdk/utils/pure';
 import EditorFrame from '../monaco/EditorFrame.vue';
 import type { Monaco } from '../monaco/load.ts';
 import { editorOptions, SCRIPT_OPTIONS, type EditorOptions } from '../monaco/options.ts';
@@ -64,7 +64,7 @@ function create(monaco: Monaco, element: HTMLElement) {
 }
 
 function saveByKey(event: KeyboardEvent) {
-  if (!props.onSave || !matchesHotkey(event, { key: 's', modifiers: ['cmd'] })) return;
+  if (!props.onSave || shortcutOf(event) !== 'cmd+s') return;
   event.preventDefault();
   event.stopPropagation();
   props.onSave();

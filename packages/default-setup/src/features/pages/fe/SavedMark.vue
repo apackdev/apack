@@ -3,7 +3,7 @@
     <span class="truncate">Not saved: {{ failure.message }}</span>
     <Button size="sm" @click="again">Try again</Button>
   </span>
-  <span v-else-if="wasTyped" class="text-xs text-fg-subtle">{{ isSaved ? 'Saved' : 'Saving…' }}</span>
+  <span v-else-if="wasTyped" class="text-xs text-fg-subtle">{{ isSaved ? 'Saved' : waitsForChoice ? 'Not saved' : 'Saving…' }}</span>
 </template>
 
 <script setup lang="ts">
@@ -20,7 +20,8 @@ watch(isSaved, (saved) => {
   if (!saved) wasTyped.value = true;
 });
 
-/** Where others changed the same lines, a notice asks what to do */
+/** Others changed the same lines: a notice asks what to do, and nothing is saved before that is answered */
+const waitsForChoice = computed(() => props.texts.some((text) => text.theirs !== undefined));
 const failed = computed(() => props.texts.filter((text) => text.failure && text.theirs === undefined));
 const failure = computed(() => failed.value[0]?.failure);
 const again = () => {

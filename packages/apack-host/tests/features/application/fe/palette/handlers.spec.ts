@@ -71,6 +71,16 @@ it('opens once the window is connected, and not over what a new person is shown 
   expect([shown().palette.isOpen, listed()]).toEqual([true, ['New card', 'Stop everything']]);
 });
 
+it('opens on what one feature finds where that is named, and on everything where it is not searched', () => {
+  connect();
+  const openWithin = (within: string) => {
+    app.send({ type: 'OPEN_PALETTE', within });
+    return shown().palette.within;
+  };
+  expect(openWithin('mine/board')).toEqual({ ref: 'mine/board', label: 'Board' });
+  expect(openWithin('mine/notes')).toBeUndefined();
+});
+
 it('lists what applies as it opens: a command that asks after what its surface holds only once that is there', () => {
   shell.offer({
     ref: 'mine/board',
