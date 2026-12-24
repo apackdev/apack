@@ -34,7 +34,6 @@ export type {
   FlowCondition,
   FlowDefinition,
   FlowDocument,
-  FlowPath,
   FlowStep,
   FlowStepBase,
   FlowTrigger,

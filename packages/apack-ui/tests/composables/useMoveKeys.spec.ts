@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { h, nextTick, ref } from 'vue';
 import { byRole, mount, press, unmountAll } from '@apackdev/sdk/testing/fe';
-import { placeIn, stepIn, useMoveKeys } from '../../src/composables/useMoveKeys.ts';
+import { placeIn, useMoveKeys } from '../../src/composables/useMoveKeys.ts';
 
 const said = () => document.querySelector('[role="status"]')?.textContent?.trim();
 const focused = () => document.activeElement?.textContent;
@@ -18,8 +18,8 @@ beforeEach(async () => {
   await mount({
     setup() {
       const step = (id: string, by: number) => {
-        const to = stepIn(order.value, id, by);
-        if (to === undefined) return false;
+        const to = order.value.indexOf(id) + by;
+        if (to < 0 || to >= order.value.length) return false;
         asked.push(order.value.filter((item) => item !== id).toSpliced(to, 0, id));
         return true;
       };

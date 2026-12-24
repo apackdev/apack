@@ -116,18 +116,12 @@ describe('Tier 6 — Utility delegates', () => {
   });
 
   it('export utilities are callable', async () => {
-    const { writeExportJson, stripInternalFields } = await import('@apackdev/sdk/utils');
+    const { writeExportJson } = await import('@apackdev/sdk/utils');
     expect(typeof writeExportJson).toBe('function');
-    expect(typeof stripInternalFields).toBe('function');
   });
 
   it('randomId is callable', async () => {
     const { randomId } = await import('@apackdev/sdk/utils');
     expect(typeof randomId).toBe('function');
-  });
-
-  it('BinaryOperator is accessible', async () => {
-    const { BinaryOperator } = await import('@apackdev/sdk/utils');
-    expect(BinaryOperator).toBeDefined();
   });
 });

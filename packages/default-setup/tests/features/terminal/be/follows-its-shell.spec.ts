@@ -1,0 +1,58 @@
+// Where a terminal is while its shell runs. The shell says so in a mark before each prompt, which the broker reads out of the
+// output, and the terminal follows: the windows are told, it is called after the folder, and it starts there next time.
+import { expect, it } from 'vitest';
+import type { IdOf } from '@apackdev/sdk/define';
+import { terminalQueries } from '#features/terminal/be/repository/index.ts';
+import { aTerminal, running, stopsAfterEach, WINDOW } from './_support/statuses.ts';
+
+stopsAfterEach();
+
+const told = () =>
+  running
+    .app!.emitted('code')
+    .filter((event) => event.type === 'terminal.CWD_CHANGED')
+    .map((event) => event.data);
+
+/** A terminal, and its shell saying where it is */
+async function follow() {
+  const { broker, terminalId, session } = await aTerminal();
+  return {
+    terminalId,
+    stored: () => terminalQueries.byId(terminalId as IdOf),
+    async says(cwd: string) {
+      broker.happens(session, { kind: 'cwdChanged', cwd });
+      await running.app!.settle();
+    },
+  };
+}
+
+it('goes along into a folder, is called after it, and says so once', async () => {
+  const { terminalId, stored, says } = await follow();
+  await says('/Users/someone/work');
+  await says('/Users/someone/work');
+  expect(told()).toEqual([{ terminalId, cwd: '/Users/someone/work', title: 'work' }]);
+  expect(stored()).toMatchObject({ cwd: '/Users/someone/work', title: 'work' });
+});
+
+it('keeps the name a person gave it', async () => {
+  const { terminalId, stored, says } = await follow();
+  await running.app!.ask('terminal', 'RENAME', { terminalId, customTitle: 'Deploys' }, { client: WINDOW });
+  await says('/Users/someone/work');
+  expect(told()).toEqual([{ terminalId, cwd: '/Users/someone/work', title: undefined }]);
+  expect(stored()).toMatchObject({ customTitle: 'Deploys', title: 'one' });
+});
+
+// A mark is a URL, whose path has a slash before the drive, and nothing on Windows opens that
+it('has the folder as its own system spells it', async () => {
+  const { stored, says } = await follow();
+  await says('/C:/Users/someone/my project');
+  expect(stored()?.cwd).toBe('C:\\Users\\someone\\my project');
+});
+
+it('stays where it is when what the shell says is no folder', async () => {
+  const { stored, says } = await follow();
+  const before = stored();
+  await says('some/relative/thing');
+  expect(told()).toEqual([]);
+  expect(stored()).toEqual(before);
+});

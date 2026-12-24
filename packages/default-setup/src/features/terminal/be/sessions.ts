@@ -23,7 +23,6 @@ import { resolveAppEnvironment } from '@apackdev/sdk/env';
 import type { AppSettings } from '@apackdev/sdk/types';
 import { TERMINAL_PALETTES, terminalColors } from './colors.ts';
 import { directoryToStart, shellToStart } from './known-shells.ts';
-import { cwdAsReported } from './osc-cwd.ts';
 import { toldStatuses } from './statuses.ts';
 import { integrationDirectory, integrationFor, MARKS_KEY_VARIABLE } from './shell-integration.ts';
 
@@ -333,20 +332,6 @@ export async function openTerminalSession(
 export async function runningBrokerSessions(): Promise<Map<string, TerminalSessionSummary>> {
   const sessions = await services.terminal.sessions().catch((): readonly TerminalSessionSummary[] => []);
   return new Map(sessions.map((session) => [session.id, session]));
-}
-
-/** What a live session's shell reports of itself (cwd shaped for this platform + finished command count). */
-export async function reportedFactsOf(
-  session: TerminalSession | undefined,
-): Promise<{ cwd: string | undefined; finished: number } | undefined> {
-  if (!session) return undefined;
-  const { cwd, finished } = await session.facts();
-  return { cwd: cwd === null ? undefined : cwdAsReported(cwd), finished };
-}
-
-/** Where a live session's shell says it is, shaped for this platform (X5). */
-export async function reportedCwdOf(session: TerminalSession | undefined): Promise<string | undefined> {
-  return (await reportedFactsOf(session))?.cwd;
 }
 
 export type { TerminalStatus };
