@@ -183,6 +183,7 @@ export function recordingBroker({
       // only this rejection to act on
       if (refusal !== undefined) throw new Error(refusal);
       terminated.push(id);
+      live.delete(id);
       listening.get(id)?.onExit(null, 'SIGHUP');
     },
   });

@@ -4,9 +4,9 @@ Status: planned 2026-11-12 and not carried out; other work has answered three of
 Pile 1 says which. Written to be carried out by an agent that has not seen the conversation it came from, so
 everything it needs is here or is a file this names.
 
-**The broker is being rewritten**, on the branch `v2-cutover` of its repository. The app installs `cfc498f`, the newest
-commit of its `master`, whose files Stage A and task C3 name; the rewrite has moved nearly all of them into `crates/`.
-Do those two on whichever the app installs by then, and look for the same question in the new files first.
+**The broker was rewritten since**, on the branch `v2-cutover` of its repository, and the app installs the rewrite:
+version 0.2.0, from the commit `6112b17`. Stage A and task C3 name files of the version before it, which are in
+`crates/` now or gone. Look for the same question in the new files first.
 
 ## Read this first (for whoever hands this off)
 
@@ -17,11 +17,11 @@ before handing off if you disagree; the agent is told not to.
 
 | Item | Where it is done | On 2026-12-23 |
 |---|---|---|
-| Control characters 0x80–0x9F in a marker | Stage A, task A1. Measured on 2026-11-12: they do **not** break a marker. The work is the test that pins it. | Open, on `master` and in the rewrite |
-| `Rendering::look`'s unused return value | Stage A, task A2 | Open on `master`; the rewrite has no such function |
-| The pre-push check runs mutants one at a time | Stage A, task A3 | Open, on `master` and in the rewrite |
+| Control characters 0x80–0x9F in a marker | Stage A, task A1. Measured on 2026-11-12: they do **not** break a marker. The work is the test that pins it. | Open |
+| `Rendering::look`'s unused return value | Stage A, task A2 | **Done**: the rewrite has no such function |
+| The pre-push check runs mutants one at a time | Stage A, task A3 | Open |
 | The broker repository tracks a `.DS_Store` (found while planning) | Stage A, task A4 | **Done**: it tracks none |
-| The app's pin is behind the broker's `master` | Stage B, task B1 | **Done**: the app installs its newest commit |
+| The app's pin is behind the broker's `master` | Stage B, task B1 | **Done**: the app installs the rewrite's release |
 | No committed end-to-end test for vouched marks | Stage C, task C1 | Open |
 | bash 5.1, 5.3 and bash-preexec untested | Stage C, task C2 | Open |
 | No mutation pass since the orphan fix | Stage C, task C3 | Open |

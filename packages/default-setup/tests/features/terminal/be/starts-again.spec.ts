@@ -7,11 +7,11 @@
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { resetTestData, startApp, takeSystemErrors } from '@apackdev/tools/testing/harness';
 import { recordingBroker } from './_support/recording-broker.ts';
 import { answered } from '../../../_support/asks.ts';
-import { terminalQueries } from '#features/terminal/be/repository/index.ts';
+import { terminalCommands, terminalQueries } from '#features/terminal/be/repository/index.ts';
 import type { TerminalInfo } from '#features/terminal/be/types.ts';
 
 const WINDOW = 'c-main';
@@ -142,6 +142,25 @@ describe('restarting a terminal', () => {
     expect(broker.opened, 'another shell was started beside it').toHaveLength(1);
     await app.stop();
     resetTestData();
+  });
+
+  it('has no shell when the row could not be written that names it, and can be started again', async () => {
+    const { broker, app, info, list } = await aTerminal();
+    vi.spyOn(terminalCommands, 'recordSession').mockImplementationOnce(() => {
+      throw new Error('the disk is full');
+    });
+    const refused = await app.ask('terminal', 'RESTART', { terminalId: info.id }, { client: WINDOW });
+    expect(refused).toMatchObject({ ok: false, failure: { message: 'the disk is full' } });
+    await app.settle();
+    expect(broker.opened).toHaveLength(2);
+    expect(broker.terminated, 'a shell goes on that no row names').toEqual(broker.opened.map(({ id }) => id));
+    expect((await list())[0]).toMatchObject({ id: info.id, active: false });
+
+    await answered(app.ask('terminal', 'RESTART', { terminalId: info.id }, { client: WINDOW }));
+    expect((await list())[0]).toMatchObject({ active: true });
+    await app.stop();
+    resetTestData();
+    takeSystemErrors();
   });
 
   it('looks for no shell that was seen to end', async () => {
