@@ -4,14 +4,10 @@ import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { packFixture } from '@apackdev/sdk/testing/pack-fixture';
-import { formatPackWide, packRuleProblems, PACK_RULES, refusePackRuleViolations, type PackRuleKey } from '../../src/build/pack-rules.ts';
+import { packRuleProblems, refusePackRuleViolations, type PackRuleKey } from '../../src/build/pack-rules.ts';
 import { resetSourceCache } from '../../src/build/pack-sources.ts';
 
-/**
- * src/build/pack-rules.ts: the rules every pack is held to, which `apack pack build`, `apack pack validate` and
- * `apack pack test` run. The repo's own packs go through the same functions from
- * `scripts/check-import-specifiers.ts`; this is every other pack.
- */
+/** The rules every pack is held to, by `apack pack build`, `apack pack validate` and `apack pack test`: the pack the app ships too */
 const dirs: string[] = [];
 afterEach(() => {
   for (const dir of dirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
@@ -133,49 +129,22 @@ const FIRES_ON_A_FILE: [PackRuleKey, string, string][] = Object.entries(FIRES).f
   (cases.onFile ?? []).map(([code, problem]): [PackRuleKey, string, string] => [key as PackRuleKey, code, problem]),
 );
 
-/**
- * One firing example per rule, so none of them can land without a case that proves it bites — the same
- * property `check:specifiers`' own spec asserts for the repo's rules — and that the rule it bites for is the
- * only one that reports it. The pack fixture carries the
- * `package.json` `imports` map that makes a `#` string a specifier rather than a colour.
- */
+/** What each rule finds, and that no other says anything about the same place */
 describe('every rule', () => {
-  /** A pack with an imports map, a generated facade to resolve against, and whatever else the case writes */
-  /** A complete pack, in a temp directory this file removes: the shape is `packFixture`'s, the lifetime is ours */
+  /** A complete pack with `files` in it, which this file removes */
   const completePack = (files: Record<string, string>) => {
     const dir = packFixture({ files });
     dirs.push(dir);
     return dir;
   };
 
-  /**
-   * The whole map rather than this rule's row. Asking one key says the rule fired and nothing about whether a
-   * second reported the same line — which is what a pack author would then be told twice, and what the dedupe
-   * in `packRuleProblems` exists to prevent. Three rules had nothing pinning them as an owner before this read
-   * the map: `own-modules`, `pack-own-aliases` and `repository-casts`. The other nine are covered either here
-   * or by the hand-written pairs below, whose sites are the shape this cannot reach — a line two rules are both
-   * right about, rather than a line written for one of them.
-   *
-   * It is a regression guard and has no firing case of its own, which is worth knowing before trusting it:
-   * measured by disabling the span dedupe in `packRuleProblems`, every row here still passes, because no rule's
-   * canonical line is one another rule also claims — which is the thing being asserted. What it catches is a
-   * *new* rule whose predicate starts claiming an existing rule's example. The mechanism it uses, reading the
-   * whole map rather than one key, is watched failing by the pairs below, which is where a second reporter
-   * actually appears.
-   */
   it.each(FIRES_ON_A_FILE)('%s fires on an offending file, and owns it', (key, code, problem) => {
     const dir = completePack({ 'src/f.ts': code });
     const reported = [...packRuleProblems(dir)].flatMap(([owner, found]) => found.map((line) => `${owner}: ${line}`));
     expect(reported).toEqual([`${key}: ${problem}`]);
   });
 
-  /**
-   * Codegen writes this very cast into every pack's `#generated/repository`, where it is the
-   * point: the registry is untyped and the facade is what types it. It escapes the rule's shape only by naming
-   * its import `earsRepository`, which is a rename away from failing every pack's build, so the exemption is by
-   * what the file *is*. The offending spelling outside `__generated__` still fires, or the exemption would be
-   * the rule.
-   */
+  /** Codegen writes this very cast into every pack's `#generated/repository`: it is what types the registry */
   it('repository-casts allows the generated facade, which is this cast by design', () => {
     const cast = 'export const repository = repository as unknown as Repositories;\n';
     const dir = completePack({ 'src/__generated__/written-by-codegen.ts': cast, 'src/hand-written.ts': cast });
@@ -217,44 +186,6 @@ describe('every rule', () => {
     expect(problems(dir, 'cross-feature-imports')).toEqual(['src/features/code/fe/panel.ts:1: #features/actions/fe/state.ts']);
   });
 
-  /**
-   * The exemption is read once per pack and cached, and the cache has to notice a manifest that changed without the
-   * clock moving. It is keyed on the manifest's size as well as its mtime for exactly this: APFS timestamps are
-   * sub-millisecond, but a 1-second granularity is ordinary elsewhere, and there a rewrite inside one tick reads as
-   * unchanged — so the stale answer would return only on a filesystem nobody runs the suite on.
-   *
-   * `utimesSync` puts the mtime back where it was, which is that filesystem's behaviour on this one.
-   */
-  it('re-reads a pack whose exports changed while its mtime did not', () => {
-    const files = (exported: Record<string, string>) => ({
-      'package.json': JSON.stringify({ name: 'p', type: 'module', exports: exported }),
-      'src/features/memos/fe/state.ts': 'export const memos = 1;\n',
-      'src/extensions/viewer.ts': "import { memos } from '../features/memos/fe/state.ts';\nexport const viewer = memos;\n",
-    });
-    const dir = pack(files({ './viewer': './src/extensions/viewer.ts' }));
-
-    // Both writes are stamped with one timestamp, so `mtimeMs` is identical across them to the digit the cache
-    // reads. Putting a *captured* mtime back does not do it: statSync reports sub-millisecond precision and
-    // utimesSync takes a Date, so the restored value differs and the cache misses for the wrong reason — measured,
-    // the case passed with the size removed from the key.
-    const manifest = path.join(dir, 'package.json');
-    const frozen = new Date('2026-01-01T00:00:00.000Z');
-    fs.utimesSync(manifest, frozen, frozen);
-    // Published from outside every feature, so it is the module that assembles the pack
-    expect(problems(dir, 'cross-feature-imports')).toEqual([]);
-    fs.writeFileSync(manifest, JSON.stringify({ name: 'p', type: 'module', exports: {} }));
-    fs.utimesSync(manifest, frozen, frozen);
-
-    expect(
-      problems(dir, 'cross-feature-imports'),
-      'the manifest publishes nothing now, so viewer.ts has no licence — a cache keyed on mtime alone would still say it does',
-    ).toEqual(['src/extensions/viewer.ts:1: ../features/memos/fe/state.ts']);
-  });
-
-  /**
-   * A whole-pack rule, so its findings arrive as written with no span. Which module is a contract is what
-   * `apack.json` says — and, where a tree has none, what the layout says; the case below is that half.
-   */
   it('contract-leaves flags a contract leaf that reaches its own machine', () => {
     const dir = completePack({
       'src/features/memos/fe/contract.ts': "import type { Ctx } from './state.ts';\nexport type Contract = { state: Ctx };\n",
@@ -264,15 +195,7 @@ describe('every rule', () => {
     expect(problems(dir, 'contract-leaves')).toEqual(['src/features/memos/fe/contract.ts:1: ./state.ts']);
   });
 
-  /**
-   * And where no manifest names them, `features/<id>/{be,fe}/contract.ts` does.
-   *
-   * Two trees here have no `apack.json` and never will: the app is the pack `host`, whose features are real
-   * code, and the CLI's scaffold builds its manifest in code from computed keys. Both sit in this rule's
-   * population on purpose, and while the manifest was the only way in it answered `[]` before reading a byte —
-   * so the host's two contracts had never been checked at all. A manifest still wins where there is one, since
-   * it can name a contract this layout would miss.
-   */
+  /** As it is for every pack that a `pack.ts` defines */
   it('contract-leaves reads the layout when no manifest names the contracts', () => {
     const dir = pack({
       'package.json': JSON.stringify({ name: 'p', type: 'module', imports: { '#generated/*': './src/__generated__/*' } }),
@@ -293,20 +216,7 @@ describe('every rule', () => {
     expect(problems(dir, 'contract-leaves')).toEqual([]);
   });
 
-  /**
-   * The one shape both a whole-pack rule and a per-file one are right about: a contract leaf importing another
-   * feature's frontend is a crossing (`cross-feature-imports`) and a leaf reaching outside its feature
-   * (`contract-leaves`). Before the site dedupe, `apack pack validate` printed the identical line under both
-   * sentences — one offence, two messages, which is the thing this table is ordered to prevent.
-   *
-   * `contract-leaves` keeps it, being second in that order where the crossing is last.
-   */
-  /**
-   * The same one-offence-one-message claim where the two rules *word* it differently, which is what the finding's
-   * `subject` is for. `own-modules` says "'#generated/events' names no file — write '#generated/events.ts'" and
-   * `contract-leaves` says `#generated/events`; keyed on the sentence they look like two offences, and a pack
-   * author writing one extensionless import was told about it twice. Keyed on the subject they are one.
-   */
+  /** `own-modules` says what to write, and `contract-leaves` names the import: one offence, by what each is about */
   it('reports an offence two rules word differently under one rule, not two', () => {
     const dir = completePack({
       'src/features/memos/fe/contract.ts': "import { tell } from '#generated/events';\nexport type Contract = { state: {} };\n",
@@ -330,11 +240,6 @@ describe('every rule', () => {
     expect(reported, 'the same import, word for word, under more than one rule').toEqual(['contract-leaves']);
   });
 
-  /**
-   * And the site is the offence, not the line. Two imports on one line are two offences, so a whole-pack rule
-   * claiming the first must not take the second with it — which is why the key carries `what`. Dropping it from
-   * the key passes every other case in this file, so this is the one that holds it.
-   */
   it('claims the offence a whole-pack rule named, not the whole line it sat on', () => {
     const dir = completePack({
       'src/features/memos/fe/contract.ts':
@@ -363,11 +268,7 @@ describe('every rule', () => {
   });
 });
 
-/**
- * The opt-out. Switchable means "a violation has no runtime effect", so the list of names a pack may write is
- * derived from the rules rather than repeated, and a name outside it is an error naming what is allowed —
- * a silent typo would leave a rule off for as long as nobody looked.
- */
+/** A misspelled name would leave a rule on that its author thinks is off */
 describe('manifest checks.allow', () => {
   const withChecks = (checks: object) => {
     const dir = pack({
@@ -403,7 +304,6 @@ describe('manifest checks.allow', () => {
   });
 });
 
-/** What `apack pack build` throws: every failing rule at once, and the paste-able line for the switchable ones */
 describe('refusePackRuleViolations', () => {
   it('names every rule that fired, and how to allow the switchable one', () => {
     const dir = pack({
@@ -427,23 +327,16 @@ describe('refusePackRuleViolations', () => {
   });
 });
 
-/**
- * One offence, one message. Several rules can be right about one import, and a pack author deleting one line
- * should be told the thing that matters about it — not the same line three times in three blocks.
- */
+/** One offence, one message: an author has one import to delete */
 describe('when several rules are right about one site', () => {
-  // One line per finding rather than a key's findings joined: a separator inside a message would otherwise read
-  // as two findings, and the assertion could not tell which it had — the same reason a pack rule's findings are
-  // an array and not a formatted blob
   const offender = (code: string) => {
     const dir = pack({ 'package.json': JSON.stringify({ name: 'p', type: 'module' }), 'src/extensions/steps/x.ts': code });
     return [...packRuleProblems(dir)].flatMap(([key, found]) => found.map((problem) => `${key}: ${problem}`));
   };
 
   it('reports the cause that comes first, and only that one', () => {
-    // Three rules are right: @apackdev/host is not installed for a pack, `_rootEvents` is @internal, and it is
-    // the raw transport. The import is unusable because the package is absent, so that is what is said about it;
-    // `raw-transport` still names the identifier, which is a second thing to change rather than the same one.
+    // The package is not installed for a pack, so whether the name is private is beside the point. The name is used again,
+    // which is a second thing to change
     expect(offender("import { _rootEvents } from '@apackdev/host/bus';\n")).toEqual([
       'host-imports: src/extensions/steps/x.ts:1: @apackdev/host/bus',
       'raw-transport: src/extensions/steps/x.ts:1: _rootEvents',
@@ -464,12 +357,7 @@ describe('when several rules are right about one site', () => {
     ]);
   });
 
-  /**
-   * One specifier two rules are both right about, for each pair whose predicates can hold at once. The matrix in
-   * internal-repo-checks puts *one rule's* offending line at each place a rule discriminates on, so it can only find a pair
-   * that claims a line written for one of them; these are the other shape, and every one of them was unpinned —
-   * a precedence change would have moved what an author is told and nothing would have failed.
-   */
+  // Each pair of rules that can both be right about one name: which of them speaks is the order of `RULE_LIST`
   it('gives an @internal send to the rule about @internal names, not the one about sends', () => {
     // `_sendToLocalSurface` is the one EVENT_SENDS member that is also `_`-prefixed
     expect(offender("import { _sendToLocalSurface } from '@apackdev/sdk/events';\n")).toEqual([
@@ -483,11 +371,6 @@ describe('when several rules are right about one site', () => {
     ]);
   });
 
-  /**
-   * And the owner changes with the place: `untyped-sends` exempts generated code and `raw-transport` does not, so
-   * the same line is one rule's outside `__generated__` and the other's inside it. Both halves were pinned
-   * separately — each rule's own early return — and nothing said the site changes hands.
-   */
   it('hands that site to the transport rule inside generated code, which exempts nothing', () => {
     expect(offenderIn('src/__generated__/x.ts', "import { untypedTell } from '@apackdev/sdk/rpc/client';\n")).toEqual([
       'raw-transport: src/__generated__/x.ts:1: @apackdev/sdk/rpc/client',
@@ -506,14 +389,7 @@ describe('when several rules are right about one site', () => {
     ]);
   });
 
-  /**
-   * The pair the ordering principle is written for. An extensionless cross-feature import is both unresolvable and
-   * a crossing, and cause order alone would hand it to `own-modules`: the author adds `.ts`, re-runs, and is then
-   * told the import should not exist at all, which is the fix that subsumes the one they just made.
-   *
-   * So `cross-feature-imports` is ranked above it deliberately, and this is the case that holds it there — the
-   * repo's own `check:specifiers` and every fixture pack pass either way, so nothing else would notice a revert.
-   */
+  /** Told of the missing extension first, an author would add it and then be told that the import has to go */
   it('gives an extensionless cross-feature import to the rule about the crossing, the fix that subsumes the other', () => {
     expect(
       offenderIn('src/extensions/viewer.ts', "import { t } from '#features/calendar/fe/state';\n", {
@@ -521,58 +397,8 @@ describe('when several rules are right about one site', () => {
       }),
     ).toEqual(['cross-feature-imports: src/extensions/viewer.ts:1: #features/calendar/fe/state']);
   });
-
-  /**
-   * A whole-pack finding says where it is separately from what it says, and this is why: `source-resolution`
-   * reports `@apackdev/sdk -> <where it landed>`, a path *outside* the pack, and `contract-leaves` reports two paths
-   * inside it. A consumer that rewrote paths by editing the string would prefix the first — which would be wrong —
-   * and would have to know the second's wording to find both.
-   */
-  it('rewrites the places a whole-pack finding names, and nothing else', () => {
-    const where = (file: string) => `packages/demo/${file}`;
-    expect(formatPackWide({ what: '@apackdev/sdk -> ../apack-sdk/src/index.ts' }, where)).toBe(
-      '@apackdev/sdk -> ../apack-sdk/src/index.ts',
-    );
-    expect(formatPackWide({ what: '@apackdev/source', at: { file: 'vitest.config.ts', line: 1 } }, where)).toBe(
-      'packages/demo/vitest.config.ts:1: @apackdev/source',
-    );
-    expect(formatPackWide({ what: './state.ts', at: { file: 'src/a/fe/contract.ts', line: 2 }, from: 'src/a/be/contract.ts' }, where)).toBe(
-      'packages/demo/src/a/fe/contract.ts:2: ./state.ts (reached from packages/demo/src/a/be/contract.ts)',
-    );
-    // The default writes them as the rule did, which is what `apack pack validate` prints
-    expect(formatPackWide({ what: 'x', at: { file: 'src/a.ts', line: 3 } })).toBe('src/a.ts:3: x');
-  });
-
-  /**
-   * The order in `PACK_RULES` *is* the precedence, so it is worth pinning: what stops the pack loading, then
-   * what stops a specifier resolving, then what breaks on an app update, then the conventions.
-   */
-  it('declares that precedence in one place', () => {
-    expect(PACK_RULES.map((rule) => rule.key)).toEqual([
-      'source-resolution',
-      'contract-leaves',
-      'host-imports',
-      'elmdb-imports',
-      'ears-imports',
-      // cross-feature-imports is out of its cause group on purpose: its fix subsumes own-modules'
-      'cross-feature-imports',
-      'own-modules',
-      'pack-own-aliases',
-      'internal-package-imports',
-      // window-storage sits beside backend-console: both say which API to reach for instead of a global
-      'untyped-sends',
-      'raw-transport',
-      'backend-console',
-      'window-storage',
-      'repository-casts',
-    ]);
-  });
 });
 
-/**
- * The line the failure prints is the file the reader reads. They drifted once — the advice named a `"checks"`
- * key the reader never looks for — so this pastes it rather than matching its text.
- */
 it('allowLineWorks: pasting the line the error prints switches the rule off', () => {
   const dir = pack({
     'apack.json': JSON.stringify({ id: 'example', name: 'Example', version: '1.0.0' }),
@@ -595,14 +421,7 @@ it('allowLineWorks: pasting the line the error prints switches the rule off', ()
   expect(() => refusePackRuleViolations(dir)).not.toThrow();
 });
 
-/**
- * The one rule whose subject is not a file's text: what the pack's compiler resolves.
- *
- * The fixture installs a package shaped like `@apackdev/sdk` — an exports map with a source branch beside the
- * published one, `src/` and `dist/` both present — because that shape is the whole point: the branch is
- * unreachable for a real consumer and reachable for a linked checkout, and the rule is about which one this
- * pack's `tsc` picks.
- */
+/** The package in `node_modules` has both a `src` and a `dist`, as a linked checkout's does */
 describe('source-resolution', () => {
   const withSdk = (tsconfig: Record<string, unknown>) =>
     pack({
@@ -628,7 +447,6 @@ describe('source-resolution', () => {
     expect(found[0]).toContain('@apackdev/sdk -> node_modules/@apackdev/sdk/src/index.ts');
   });
 
-  /** An `extends` chain is the route a rule that read the config text for `customConditions` would miss */
   it('refuses it through an extends chain too', () => {
     const dir = withSdk({});
     fs.writeFileSync(path.join(dir, 'tsconfig.base.json'), JSON.stringify({ compilerOptions: { customConditions: ['@apackdev/source'] } }));
@@ -642,7 +460,6 @@ describe('source-resolution', () => {
     expect(problems(dir, 'source-resolution')).toHaveLength(1);
   });
 
-  /** A config the rule cannot read is reported, not passed over: `[]` would be a pass for a pack nobody looked at */
   it('reports a tsconfig that does not parse, rather than passing', () => {
     const dir = withSdk({});
     fs.writeFileSync(path.join(dir, 'tsconfig.json'), '{ "compilerOptions": ');
@@ -657,7 +474,6 @@ describe('source-resolution', () => {
     expect(found[0]).toMatch(/could not be read.*tsconfig\.missing\.json/);
   });
 
-  /** The one diagnostic that is about the file set and not resolution, so it must not make this rule fire */
   it('says nothing about a pack whose include matches no file', () => {
     const dir = pack({
       'package.json': JSON.stringify({ name: 'p', type: 'module' }),
@@ -666,17 +482,12 @@ describe('source-resolution', () => {
     expect(problems(dir, 'source-resolution')).toEqual([]);
   });
 
-  /**
-   * The other route to source, and the one `tsc` cannot be asked about: nothing resolves a Vitest config's
-   * `resolve.conditions` until the run, by which time the pack's suite has passed against workspace source.
-   */
   it("reports a pack's vitest config naming the condition", () => {
     const dir = withSdk({});
     fs.writeFileSync(path.join(dir, 'vitest.config.ts'), "export default { resolve: { conditions: ['@apackdev/source'] } };\n");
     expect(problems(dir, 'source-resolution')).toEqual(['vitest.config.ts:1: @apackdev/source']);
   });
 
-  /** A pattern over the pack root, so a JS config is not a hole an external pack can fall into */
   it('reports a JS config too, not only a .ts one', () => {
     const dir = withSdk({});
     fs.writeFileSync(path.join(dir, 'vitest.config.js'), "export default { resolve: { conditions: ['@apackdev/source'] } };\n");

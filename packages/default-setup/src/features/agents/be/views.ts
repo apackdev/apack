@@ -29,6 +29,8 @@ export interface SessionInfo extends Pick<AgentSession, 'id' | 'ref' | 'cwd' | '
   addDirs: string[];
   /** What its next turn goes by */
   settings: Record<string, unknown>;
+  /** Whether that turn plans, changing nothing until the plan is approved, whatever it may do by its settings. A goal's does not */
+  plan: boolean;
   /** The settings that hold for as long as it works towards its goal, whatever the thread has set */
   fixed: string[];
   turns: number;
@@ -75,6 +77,7 @@ export const agentViews = {
   sessions: ({ threadId }: { threadId: IdOf }): SessionInfo[] => {
     const turns = turnsOf(threadId);
     const last = turns.at(-1);
+    const plan = query.ids(threadId).ofType('Thread').pickOne(['plan'])?.plan === true;
     return sessionsOf(threadId)
       .toSorted((a, b) => a.createdAt - b.createdAt)
       .map((session) => {
@@ -93,6 +96,7 @@ export const agentViews = {
           window,
           goal,
           settings: settingsNow(session),
+          plan: plan && goal?.state !== 'active',
           fixed: goal?.state === 'active' ? Object.keys(agent.towardsGoal ?? {}) : [],
           turns: own.length,
           ...(last?.session === id && last.error !== undefined && { error: last.error }),

@@ -5,7 +5,7 @@
     :name-of="isSecret ? () => 'A secret, which is not shown' : undefined"
     :lead="displayText"
   />
-  <form v-else class="space-y-2" novalidate @submit.prevent="submit">
+  <form v-else class="w-[480px] max-w-full space-y-2" novalidate @submit.prevent="submit">
     <TextArea
       v-if="multiline"
       v-model="words"

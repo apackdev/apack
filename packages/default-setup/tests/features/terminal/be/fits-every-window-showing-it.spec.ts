@@ -275,7 +275,7 @@ describe('the grid a terminal runs at', () => {
     // terminalSystem's setup cleanup must have unsubscribed so no resize or error occurs.
     const resizeCountBeforeStop = broker.resized.length;
     await app.stop();
-    const observer = await startApp({ systems: ['notes'] });
+    const observer = await startApp({ systems: ['pages'] });
     try {
       await observer.endConnection(BIG);
       expect(broker.resized.length).toBe(resizeCountBeforeStop);

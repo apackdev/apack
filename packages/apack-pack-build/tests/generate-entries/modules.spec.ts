@@ -452,15 +452,15 @@ describe("the SDK's entities and relation kinds", () => {
     });
 
     it('may name what a dependency and the SDK declare', async () => {
-      const data = { ranks: { mixed: { types: ['Item', 'Document'], relations: ['tagged', 'parent_of'] } } };
+      const data = { ranks: { mixed: { types: ['Item', 'Prompt'], relations: ['tagged', 'contains'] } } };
       await expect(generate({ data, dependencies: { 'base-pack': '*' } }, { 'base-pack': base({}) })).resolves.toBeDefined();
     });
 
     it("refuses a type or a kind nothing declares, and a name a dependency's tree holds", async () => {
-      await expect(generate({ data: { ranks: { lost: { types: ['Nowhere'], relations: ['parent_of'] } } } })).rejects.toThrow(
+      await expect(generate({ data: { ranks: { lost: { types: ['Nowhere'], relations: ['contains'] } } } })).rejects.toThrow(
         'data.ranks.lost names Nowhere',
       );
-      await expect(generate({ data: { ranks: { lost: { types: ['Document'], relations: ['nowhere'] } } } })).rejects.toThrow(
+      await expect(generate({ data: { ranks: { lost: { types: ['Prompt'], relations: ['nowhere'] } } } })).rejects.toThrow(
         'data.ranks.lost names nowhere',
       );
       const taken = { entities: { Note: {} }, relations: { cites: {} }, ranks: { coreRank: { types: ['Note'], relations: ['cites'] } } };
@@ -840,7 +840,6 @@ describe('the snapshot format', () => {
   const MANIFEST_EXTENSION_FIELDS: Record<keyof NonNullable<PackManifest['extensions']>, true> = {
     artifacts: true,
     blocks: true,
-    commands: true,
     dsl: true,
     appExtensions: true,
     textEditor: true,
@@ -1012,7 +1011,7 @@ describe('the snapshot format', () => {
           'permissions',
           'version',
         ],
-        extensions: ['appExtensions', 'artifacts', 'blocks', 'commands', 'dsl', 'help', 'services', 'settings', 'steps', 'textEditor'],
+        extensions: ['appExtensions', 'artifacts', 'blocks', 'dsl', 'help', 'services', 'settings', 'steps', 'textEditor'],
         feature: [
           'commands',
           'description',

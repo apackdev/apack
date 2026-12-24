@@ -66,10 +66,9 @@ const UNBRIDGED_BY_POLICY = new Map<string, string>([
   ],
   [
     '@apackdev/host/build/own-module-specifiers',
-    "build-time only: the rule that a pack's own-module specifier "
-      + 'names the file that is there, applied by check:specifiers here and by apack pack build to every other pack',
+    "build-time only: the rule that a module of one's own is named by the file that is there, a pack's and this repository's",
   ],
-  ['@apackdev/host/build/packages-built', 'checkout build tooling: the freshness rule behind npm run packages:ensure'],
+  ['@apackdev/host/build/packages-built', 'checkout build tooling: whether the packages of a checkout are built, which its runner knows'],
   ['@apackdev/host/build/served-file-watches', 'for the dev servers alone: a watch on each file one has served'],
   [
     '@apackdev/host/build/pack-workdir',

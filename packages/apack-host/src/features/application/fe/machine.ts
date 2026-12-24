@@ -70,7 +70,6 @@ export function createShellState(options: ShellOptions, runtime: ShellRuntimeBri
     data: {
       surfaceIds: given,
       surfaceVisibility: {},
-      commands: [],
       windowCommands: given,
       searchSources: given,
       palette: CLOSED,
@@ -196,7 +195,6 @@ export function createShellState(options: ShellOptions, runtime: ShellRuntimeBri
       ...attentionHandlers,
       ...panelHandlers(scope),
       ...errorHandlers,
-      COMMANDS_UPDATED: (event) => ({ data: { commands: event.commands } }),
       NOOP: () => {},
     },
   });

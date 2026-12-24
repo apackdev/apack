@@ -3,7 +3,7 @@ import { keepHostModulesResolvable, withModuleBridge } from '../module-bridge.ts
 import { SHARED_INSTANCE_MODULES } from './sdk-modules.ts';
 
 // The SDK bridge: pack runtime code shares the loader's shared-instance packages (@apackdev/sdk,
-// @apackdev/state); it never requires @apackdev/host (check:specifiers and apack pack build reject it).
+// @apackdev/state); it never requires @apackdev/host, which `apack pack build` refuses.
 // The server's bundle inlines them (tsup bundles them), so a pack's runtime that requires '@apackdev/sdk'
 // would otherwise get a SEPARATE module instance, with no bound app and no installed engine.
 // sdk-modules.ts imports every export statically, so they resolve to the BUNDLED instances, the

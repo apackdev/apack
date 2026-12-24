@@ -229,6 +229,8 @@ import { Mic, MicOff, PaperclipIcon, Sparkle, Hash, CornerDownLeft, EllipsisVert
 import FileBlock from './FileBlock.vue';
 import ImageThumbnail from './ImageThumbnail.vue';
 import StatusLine from './StatusLine.vue';
+import { FLOW_COMMANDS } from './commands.ts';
+import { useSlashCommands } from './composables/useSlashCommands.ts';
 import { useSpeechRecognition } from './composables/useSpeechRecognition.ts';
 import { DOUBLE_ESC_MS } from '@apackdev/ui/components/tiptap/composables/createEditorKeyboard';
 import { useFreeEscape } from './composables/useFreeEscape.ts';
@@ -243,20 +245,13 @@ import type { Component } from 'vue';
 import Button from '@apackdev/ui/design/Button';
 import TiptapEditor from '@apackdev/ui/components/tiptap/TiptapEditor';
 import StatusIndicator from './status-indicator.vue';
-import type { AgentThreadData, AgentMode, MessageReferences, QuickPrompt } from '../../be/types.ts';
-import { commandSuggestionKey } from '@apackdev/ui/components/tiptap/extensions/command-suggestion';
-import { matchesHotkey, surfaceStorage, useShell, type HotkeyEvent, type HotkeysMap } from '@apackdev/sdk/fe';
+import type { AgentThreadData, AgentMode, ContextReference, MessageReferences, QuickPrompt } from '../../be/types.ts';
+import { commandIn, commandSuggestionKey } from '@apackdev/ui/components/tiptap/extensions/command-suggestion';
+import { matchesHotkey, surfaceStorage, type HotkeyEvent, type HotkeysMap } from '@apackdev/sdk/fe';
 import type { SettingsWriteResult } from '@apackdev/sdk/types';
 import { ref as featureRef } from '#generated/ref.ts';
 import QuickPromptsPopup from './QuickPromptsPopup.vue';
 import RevertHistoryPopup from './RevertHistoryPopup.vue';
-
-interface ContextReference {
-  refType: 'thread' | 'document' | 'note';
-  refId: string;
-  shortCode: string;
-  label: string;
-}
 
 const props = defineProps<{
   currentThread: AgentThreadData | null;
@@ -311,8 +306,7 @@ interface ActionButton {
   class?: string;
 }
 
-const shell = useShell();
-const commands = computed(() => shell.commands.value.map(({ name, placeholder }) => ({ name, usage: placeholder })));
+const { commands, messageOf } = useSlashCommands(() => FLOW_COMMANDS);
 
 const tiptapRef = ref<InstanceType<typeof TiptapEditor> | null>(null);
 const inputCardRef = ref<HTMLElement | null>(null);
@@ -718,25 +712,24 @@ const handleSubmit = async () => {
     const entityId = props.currentThread?.id || 'chat-attachments';
     const attachmentRefs = await collectAttachments(entityId);
     const contextRefs = collectContextReferences(editor);
-    const references: MessageReferences = {
+    const referencesWith = (context: ContextReference[]): MessageReferences => ({
       ...attachmentRefs,
-      ...(contextRefs.length > 0 ? { context: contextRefs } : {}),
-    };
+      ...(context.length > 0 ? { context } : {}),
+    });
 
-    // Check if this is a command submission
-    const cmdState = commandSuggestionKey.getState(editor.state);
-    if (cmdState?.active && cmdState.selectedCommand) {
-      const commandName = cmdState.selectedCommand.name;
-      const prefix = `/${commandName} `;
-      const bodyText = md.startsWith(prefix) ? md.slice(prefix.length) : md.slice(`/${commandName}`.length);
-      emit('send-command', commandName, bodyText.trim(), references);
+    const typed = commandIn(editor);
+    if (typed) {
+      const { command, text } = typed;
+      const message = messageOf(command.name, text);
+      if (message) emit('send-message', message.text, referencesWith([...contextRefs, ...message.context]));
+      else emit('send-command', command.name, text, referencesWith(contextRefs));
 
       // Deactivate the command suggestion
       const { tr } = editor.state;
       tr.setMeta(commandSuggestionKey, { deactivate: true });
       editor.view.dispatch(tr);
     } else {
-      emit('send-message', md, references);
+      emit('send-message', md, referencesWith(contextRefs));
     }
 
     sentHistory.value.push(md);

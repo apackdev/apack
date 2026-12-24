@@ -72,12 +72,17 @@ const CONVERSATION = 'Find a station however its name is typed';
 
 /** Shows a conversation in the chat, by what its thread is about, and waits for what was said in it */
 async function openChat(page: Page, topic: string, said = topic) {
-  await press(page, /^List( View)?$/);
-  // Beside its name, which opens the thread's own page
-  await rowOf(page, topic).click({ ...SOON, position: { x: 3, y: 10 } });
+  await press(page, 'List');
+  await rowOf(page, topic).click(SOON);
   await page.locator('[data-message-id]').filter({ hasText: said }).first().waitFor(SOON);
 }
 const openConversation = (page: Page) => openChat(page, CONVERSATION, 'finds nothing');
+
+/** Shows the threads that are open as tabs over the chat, or puts them away again */
+async function showTabs(page: Page) {
+  await page.getByRole('button', { name: /show its artifacts$/ }).click({ ...SOON, button: 'right' });
+  await page.getByRole('menuitemcheckbox', { name: 'Tabs over the chat' }).click(SOON);
+}
 
 /** Writes in the message that comes next */
 async function write(page: Page, text: string) {
@@ -86,16 +91,16 @@ async function write(page: Page, text: string) {
 }
 const emptyMessage = (page: Page) => composerIn(page).fill('');
 
-/** Opens a note from the list beside it, which comes after what the surface itself says of it */
-async function openNote(page: Page, title: string, holds: string) {
-  await page.getByText(title, { exact: true }).last().click(SOON);
+/** Opens a page from the tree beside it */
+async function openPage(page: Page, title: string, holds: string) {
+  await page.getByRole('treeitem', { name: title }).click(SOON);
   await page.locator('.ProseMirror').getByText(holds).waitFor(SOON);
 }
-const openText = (page: Page) => openNote(page, 'How a tide is worked out', 'harmonic constants');
+const openText = (page: Page) => openPage(page, 'How a tide is worked out', 'harmonic constants');
 
-/** Opens the note with a picture, and chooses the picture */
+/** Opens the page with a picture, and chooses the picture */
 async function choosePicture(page: Page) {
-  await openNote(page, 'What the harbour office said', 'chart datum');
+  await openPage(page, 'What the harbour office said', 'chart datum');
   await page.locator('.ProseMirror img').first().click(SOON);
   await page.getByRole('button', { name: 'View image' }).waitFor(SOON);
 }
@@ -158,16 +163,16 @@ export const SCENES: readonly Scene[] = [
     leave: endFirstStart,
   },
 
-  { at: 'default-setup/threads', name: 'board', open: (page) => press(page, /^(Kanban )?Board$/), opensMore: true },
+  { at: 'default-setup/threads', name: 'board', open: (page) => press(page, 'Board'), opensMore: true },
   { at: 'default-setup/threads', name: 'dashboard', open: (page) => press(page, 'Dashboard'), opensMore: true },
-  { at: 'default-setup/threads', name: 'new', open: (page) => press(page, /^New thread$/i), opensMore: true },
+  { at: 'default-setup/threads', name: 'new', open: (page) => press(page, 'New thread'), opensMore: true },
   {
     at: 'default-setup/threads',
     name: 'one',
     async open(page) {
       const row = rowOf(page, CONVERSATION);
       await row.hover(SOON);
-      await row.getByRole('button', { name: /details$/i }).click(SOON);
+      await row.getByRole('button', { name: 'Details' }).click(SOON);
     },
     opensMore: true,
   },
@@ -178,7 +183,7 @@ export const SCENES: readonly Scene[] = [
     async open(page) {
       await openConversation(page);
       await page
-        .getByRole('button', { name: /(show its|^thread) artifacts$/i })
+        .getByRole('button', { name: /show its artifacts$/ })
         .first()
         .click(SOON);
     },
@@ -190,11 +195,40 @@ export const SCENES: readonly Scene[] = [
     name: 'conversation, all threads beside it',
     async open(page) {
       await openConversation(page);
-      await press(page, /^(Toggle thread sidebar|Threads beside the chat)$/);
+      await press(page, 'Threads beside the chat');
+      // Its headings are shut at first, and stay as they were left
+      for (const name of ['Today', 'Pinned']) {
+        await page.getByRole('treeitem', { name }).first().waitFor(SOON);
+        const shut = page.getByRole('treeitem', { name, expanded: false }).first();
+        if (await shut.isVisible()) await shut.click(SOON);
+      }
     },
     isChat: true,
     opensMore: true,
-    leave: (page) => press(page, /^(Toggle thread sidebar|Threads beside the chat)$/),
+    leave: (page) => press(page, 'Threads beside the chat'),
+  },
+  {
+    at: 'default-setup/threads',
+    name: 'conversation, tabs over it',
+    async open(page) {
+      await openConversation(page);
+      await showTabs(page);
+    },
+    isChat: true,
+    opensMore: true,
+    leave: showTabs,
+  },
+  {
+    at: 'default-setup/threads',
+    name: 'a flow asks',
+    open: (page) => openChat(page, 'Add the station of Roscoff', 'May it be added'),
+    isChat: true,
+  },
+  {
+    at: 'default-setup/threads',
+    name: 'a flow was answered',
+    open: (page) => openChat(page, 'Add the station of Concarneau', 'May it be added'),
+    isChat: true,
   },
   ...Object.entries({
     'agent asks to run a command': 'read src/search.ts',
@@ -308,9 +342,9 @@ export const SCENES: readonly Scene[] = [
   { at: 'default-setup/prompts', name: 'one', open: (page) => page.locator('tbody tr button').first().click(SOON), opensMore: true },
   { at: 'default-setup/prompts', name: 'new', open: (page) => press(page, 'New Prompt'), opensMore: true },
 
-  { at: 'default-setup/notes', name: 'one', open: openText, opensMore: true },
+  { at: 'default-setup/pages', name: 'one', open: openText, opensMore: true },
   {
-    at: 'default-setup/notes',
+    at: 'default-setup/pages',
     name: 'one, a word chosen',
     async open(page) {
       await openText(page);
@@ -320,7 +354,7 @@ export const SCENES: readonly Scene[] = [
     opensMore: true,
   },
   {
-    at: 'default-setup/notes',
+    at: 'default-setup/pages',
     name: 'one, find',
     async open(page) {
       await openText(page);
@@ -329,9 +363,9 @@ export const SCENES: readonly Scene[] = [
       await page.keyboard.type('station');
     },
   },
-  { at: 'default-setup/notes', name: 'picture', open: choosePicture },
+  { at: 'default-setup/pages', name: 'picture', open: choosePicture },
   {
-    at: 'default-setup/notes',
+    at: 'default-setup/pages',
     name: 'picture, in full',
     async open(page) {
       await choosePicture(page);
@@ -339,8 +373,16 @@ export const SCENES: readonly Scene[] = [
       await page.getByRole('dialog').waitFor(SOON);
     },
   },
-  { at: 'default-setup/notes', name: 'search', open: (page) => press(page, 'Search notes') },
-  { at: 'default-setup/library', name: 'new document', open: (page) => press(page, 'New Document'), opensMore: true },
+  {
+    at: 'default-setup/pages',
+    name: 'search',
+    async open(page) {
+      await page.getByRole('searchbox', { name: 'Search pages' }).first().click(SOON);
+      await page.keyboard.type('station');
+      await page.locator('mark').first().waitFor(SOON);
+    },
+  },
+  { at: 'default-setup/pages', name: 'new', open: (page) => press(page, 'New page'), opensMore: true },
 
   { at: 'host/developer', name: 'rows', open: (page) => openRow(page, /^Action/), opensMore: true },
   { at: 'host/developer', name: 'one row', open: openFirstRow },

@@ -53,16 +53,13 @@ export { _MODULE_REFERENCE_PATTERN, _MODULE_PATH_PATTERN, _parseModulePath, _par
 export {
   ALLOWABLE_PACK_CHECKS,
   CONTENT_EDIT_POLICIES,
-  DECLARED_COMMANDS_KEY,
   MIGRATION_LINES,
   MIGRATION_TARGET_PATTERN,
   PACK_PERMISSIONS,
   SPECIALTY_CONTENT_KEYS,
-  declaredContentKeys,
 } from './declaration-types.ts';
 export type {
   AllowablePackCheck,
-  CommandsExtensionDeclaration,
   ContentConfig,
   ContentEditPolicy,
   ContentFieldDeclaration,

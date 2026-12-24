@@ -12,7 +12,7 @@ async function popOut(appPage: Page, electronApp: ElectronApplication, surface: 
 // A surface popped out into its own window: main accepts the surface's ref as its id, and the popout renders the
 // surface's canvas as part of that surface (useSurface() in its components)
 test('pops a built-in surface out into its own window, which renders it', async ({ appPage, electronApp }) => {
-  const popout = await popOut(appPage, electronApp, 'default-setup/notes', 'Notes');
+  const popout = await popOut(appPage, electronApp, 'default-setup/pages', 'Pages');
 
   const errors: string[] = [];
   popout.on('pageerror', (error) => errors.push(error.message));
@@ -20,9 +20,9 @@ test('pops a built-in surface out into its own window, which renders it', async 
     if (message.type() === 'error') errors.push(message.text());
   });
 
-  expect(new URL(popout.url()).searchParams.get('surfaceId')).toBe('default-setup/notes');
+  expect(new URL(popout.url()).searchParams.get('surfaceId')).toBe('default-setup/pages');
   await popout.waitForLoadState('domcontentloaded');
-  await expect(popout.getByTestId('notes-canvas')).toBeVisible();
+  await expect(popout.getByTestId('page-canvas')).toBeVisible();
   expect(await popout.evaluate(() => (window as any).__errorPageShown ?? false)).toBe(false);
   expect(errors).toEqual([]);
   // The tests after this one share the app, and a second window with a shell in it is not theirs

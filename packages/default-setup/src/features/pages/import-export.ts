@@ -1,8 +1,8 @@
 // What the windows ask to write pages into a folder on disk, and to take them in from one.
 import { isDeepStrictEqual } from 'node:util';
 import type { ChangesOf } from '@apackdev/sdk/define';
+import { create, query, transact, update, write } from '#generated/ears.ts';
 import { directoryAt } from './disk.ts';
-import { create, query, transact, update, write } from './doors.ts';
 import type { Document, PageId } from './entities.ts';
 import { onDisk, type DiskScope } from './files.ts';
 import type { FolderPage, PageBranch } from './folder.ts';

@@ -30,8 +30,8 @@ export default defineConfigWithVueTs(
     'tests/**',
   ]),
 
-  // The directives in the source are oxlint's too, for rules this leaves to it
-  { name: 'apack/directives', linterOptions: { reportUnusedDisableDirectives: 'off' } },
+  // An `eslint-disable` is this linter's alone: oxlint reads its own (`.oxlintrc.json`)
+  { name: 'apack/directives', linterOptions: { reportUnusedDisableDirectives: 'error' } },
   { name: 'apack/typescript-parser', extends: [vueTsConfigs.base] },
   { name: 'apack/any', rules: { '@typescript-eslint/no-explicit-any': 'error' } },
 

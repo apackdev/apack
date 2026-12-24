@@ -14,8 +14,8 @@ const ENTITIES: Record<string, CommandArgs & { load: () => Promise<(args: string
   'action': { values: ['--category'], load: async () => (await import('./add/action')).addAction },
   'prompt': { load: async () => (await import('./add/prompt')).addPrompt },
   'flow': { load: async () => (await import('./add/flow')).addFlow },
-  'command': { values: ['--placeholder', '--document', '--folder'], load: async () => (await import('./add/command')).addCommand },
-  'document': { values: ['--content', '--section', '--folder', '--tag'], load: async () => (await import('./add/document')).addDocument },
+  'command': { values: ['--description', '--content', '--folder'], load: async () => (await import('./add/command')).addCommand },
+  'document': { values: ['--content', '--folder', '--tag'], load: async () => (await import('./add/document')).addDocument },
   'service': { values: ['--feature'], load: async () => (await import('./add/service')).addService },
   'migration': { flags: ['--app'], values: ['--version'], load: async () => (await import('./add/migration')).addMigration },
 };
@@ -31,8 +31,8 @@ Entities:
   action <name>      An action
   prompt <name>      A prompt
   flow <name>        A flow
-  command <name>     A chat slash command
-  document <name>    A library document
+  command <name>     A slash command of the chat
+  document <name>    A page
   service <name>     Functions the user's scripts can call
   migration          A change to stored data that comes with a version
 

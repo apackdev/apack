@@ -175,7 +175,7 @@ export interface PackTestConfig {
  * with its next update of this package.
  *
  * **No `resolve.conditions`, ever.** A pack resolves the `@apackdev` packages' published `dist`, which is the
- * one layout a pack author has, and `check:specifiers` refuses a pack config that declares the source
+ * one layout a pack author has, and the pack rule `source-resolution` refuses a config that declares the source
  * condition. A helper that quietly declared it would break that for every pack at once.
  */
 export async function definePackTestConfig(options: PackTestConfig = {}): Promise<ViteUserConfig> {

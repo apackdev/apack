@@ -83,23 +83,26 @@ export function openFeature(root: string, asked: string | undefined): Definition
 }
 
 /**
- * The folder the pack keeps its content of this kind in, from its root. A pack without one gets `src/content/<kind>`, named
- * in `pack.ts`: what no content names is never read.
+ * The folder `pack.ts` names at `at`, such as `['content', 'actions']`, from the pack's root. A pack that names none gets
+ * `folder`, and a `pack.ts` that does: what isn't named is never read.
  */
-export function contentFolder(root: string, kind: string): { folder: string; added: boolean } {
+export function folderAt(root: string, at: readonly string[], folder: string): { folder: string; added: boolean } {
   const pack = openDefinition(root, PACK_FILE);
-  const content = pack.read(['content', kind]);
-  if (content) {
-    const folder = ts.isObjectLiteralExpression(content) ? valueOf(content, 'path') : content;
-    if (!folder || !ts.isStringLiteralLike(folder)) {
-      throw new Error(`${PACK_FILE} doesn't write out where its ${kind} are, so write this one there yourself`);
+  const said = pack.read(at);
+  if (said) {
+    const written = ts.isObjectLiteralExpression(said) ? valueOf(said, 'path') : said;
+    if (!written || !ts.isStringLiteralLike(written)) {
+      throw new Error(`${PACK_FILE} doesn't write out where its ${at.at(-1)} are, so write this one there yourself`);
     }
-    return { folder: path.posix.normalize(folder.text), added: false };
+    return { folder: path.posix.normalize(written.text), added: false };
   }
-  pack.add(['content'], kind, `'./src/content/${kind}'`);
+  pack.add(at.slice(0, -1), at.at(-1)!, `'./${folder}'`);
   pack.save();
-  return { folder: `src/content/${kind}`, added: true };
+  return { folder, added: true };
 }
+
+/** The folder the pack keeps its content of this kind in */
+export const contentFolder = (root: string, kind: string) => folderAt(root, ['content', kind], `src/content/${kind}`);
 
 /** `text` as code. Its line breaks, quotes and backslashes are escaped */
 export const quoted = (text: string): string => `'${JSON.stringify(text).slice(1, -1).replaceAll('\\"', '"').replaceAll("'", "\\'")}'`;

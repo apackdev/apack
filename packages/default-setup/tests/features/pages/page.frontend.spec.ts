@@ -2,10 +2,12 @@
 import '../../_support/backend-in-page.ts';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { settles } from '@apackdev/sdk/testing';
 import { byRole, mount, press, settle, unmountAll } from '@apackdev/sdk/testing/fe';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { effectScope, nextTick } from 'vue';
-import { query, settingsOf } from '#features/pages/doors.ts';
+import { query } from '#generated/ears.ts';
+import { settingsOf } from '#generated/settings.ts';
 import { followPacks } from '#features/pages/pack-pages.ts';
 import type { PageId } from '#features/pages/entities.ts';
 import useReferences from '#features/pages/fe/references.ts';
@@ -49,9 +51,9 @@ async function chooseAlso(name: string): Promise<void> {
   click(rowOf(name), { metaKey: true });
   await expect.poll(chosen).toContain(name);
 }
-/** Answers the question for a folder that is open */
+/** Answers the question for a folder, once it is asked */
 async function giveFolder(directory: string, action: string): Promise<HTMLInputElement> {
-  const field = byRole('textbox', 'Folder') as HTMLInputElement;
+  const field = await settles(() => byRole('textbox', 'Folder') as HTMLInputElement);
   type(field, directory);
   await settle();
   click(byRole('button', action));
@@ -488,7 +490,6 @@ describe('a folder that is asked for', () => {
     const from = folderOf({ 'Plans.md': 'one', 'Plans/Now.md': 'two' });
     const { send } = await openWindow();
     send({ type: 'PAGE.RUN', name: 'import' });
-    await expect.poll(isAsked).toBe(true);
     const field = await giveFolder(`${from}/nowhere`, 'Import');
     await expect.poll(() => field.getAttribute('aria-invalid')).toBe('true');
     await giveFolder(from, 'Import');
@@ -504,7 +505,6 @@ describe('a folder that is asked for', () => {
     const { prompts, run, send } = await openWindow();
     await answerOf(run.add({ page: { title: 'Plans', content: 'one' } }));
     send({ type: 'PAGE.RUN', name: 'export' });
-    await expect.poll(isAsked).toBe(true);
     await giveFolder(into, 'Export');
     unmountAll();
     await expect.poll(() => prompts.notices).toMatchObject([{ kind: 'success', title: '1 page written' }]);
@@ -548,8 +548,7 @@ describe('a folder that is asked for', () => {
     vi.stubGlobal('electronAPI', { fileUtils: { selectDirectory: async () => directory }, shell: {} });
     const { crumbs, send } = await openWindow();
     send({ type: 'PAGE.RUN', name: 'link-folder' });
-    await expect.poll(isAsked).toBe(true);
-    click(byRole('button', 'Choose the folder…'));
+    click(await settles(() => byRole('button', 'Choose the folder…')));
     await expect.poll(() => (byRole('textbox', 'Folder') as HTMLInputElement).value).toBe(directory);
     click(byRole('button', 'Show'));
     await expect.poll(crumbs).toEqual(['Pages', 'notes']);
@@ -579,8 +578,7 @@ describe('the tags', () => {
     await expect.poll(() => names()).toEqual(['Plans', 'Shopping', 'Taxes']);
 
     click(byRole('button', 'Change the tags'));
-    await expect.poll(isAsked).toBe(true);
-    const field = byRole('textbox', 'Name of shop') as HTMLInputElement;
+    const field = await settles(() => byRole('textbox', 'Name of shop') as HTMLInputElement);
     type(field, 'garden');
     field.dispatchEvent(new Event('change', { bubbles: true }));
     await expect.poll(() => tagsOf(shopping)).toEqual(['garden']);

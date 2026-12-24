@@ -1,7 +1,7 @@
 <template>
   <RequestAnswered v-if="disabled && answers" :request="{ kind: 'question', questions }" :answer="{ kind: 'question', answers }" />
   <GivenAnswer v-else-if="disabled && response" :response="response" />
-  <form v-else ref="form" class="space-y-3" @submit.prevent="goOn">
+  <form v-else ref="form" class="w-[480px] max-w-full space-y-3" @submit.prevent="goOn">
     <p v-if="!isAlone" class="text-xs text-fg-subtle">Question {{ step + 1 }} of {{ questions.length }}</p>
     <QuestionFields
       :key="question.id"

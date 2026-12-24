@@ -38,15 +38,13 @@ const catalog: PackCatalogView = {
   subscribe: () => () => {},
 };
 
-/** Draws a part of the threads as the app's main window has it, with who answers what it asks */
-export async function openThreads(component: Component, props: Record<string, unknown> = {}, answers: Answers = {}) {
+/** Draws a part of the threads as a window has it, the app's main one but where it isn't, with who answers what it asks */
+export async function openThreads(component: Component, props: Record<string, unknown> = {}, answers: Answers = {}, isMain = true) {
   const app = await startApp({ systems: ['threads'] });
   await app.connect();
   const prompts = fakePrompts(answers);
-  const shell = await startShell({ surfaces: { threads: { state: threadsState } }, prompts, catalog });
+  const shell = await startShell({ surfaces: { threads: { state: threadsState } }, prompts, catalog, isMain });
   const send = (event: Sent) => shell.sendToSurface('threads', event);
-  // The harness starts it as a popout, which keeps nothing of how it is left
-  send({ type: 'SURFACE_STARTED', ownsAppLayout: true });
   await mount(component, props, (page) => provide(page, shell.stateSystem));
   await settle();
   return {

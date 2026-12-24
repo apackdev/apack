@@ -175,7 +175,7 @@ describe('parseManifest', () => {
     expect(refused({ entities: { Memo: { shortCode: 'MEM' }, Tag: { shortCode: 'MEM' } } })).toContain(
       'declared for both "Memo" and "Tag"',
     );
-    expect(refused({ entities: { Memo: { shortCode: 'DOC' } } })).toContain("the SDK's Document prefix");
+    expect(refused({ entities: { Memo: { shortCode: 'FLW' } } })).toContain("the SDK's Flow prefix");
   });
 
   it("refuses a text or vector index over the engine's fields, a model's size past elmdb's, and a field index named as one of them", () => {
@@ -430,9 +430,7 @@ describe('content.formats, content.sources and content.datasets', () => {
 
   it("treats settings as a pack's own content key: a source, in any pack", () => {
     expect(errorsFor({ settings: 'src/content/default-settings.ts' })).toEqual([
-      expect.stringMatching(
-        /"content\.sources\.settings": Unknown content key "settings": only actions, prompts, flows, documents, commands take a path/,
-      ),
+      expect.stringMatching(/"content\.sources\.settings": Unknown content key "settings": only actions, prompts, flows take a path/),
     ]);
     expect(errorsFor({ settings: { path: 'src/content/settings.json', format: 'memos', applier: 'src/content/settings.ts' } })).toEqual([]);
   });
@@ -443,30 +441,6 @@ describe('content.formats, content.sources and content.datasets', () => {
   it('refuses features[].earlySystem as the unknown key it now is, in any pack', () => {
     const features = { logs: { description: 'Inspect logs.', earlySystem: true, system: { entry: 'src/logs/system.ts' } } };
     expect(messagesOf(parseManifest({ ...pack, features }))).toEqual([expect.stringMatching(/features\.logs.*[Uu]nrecognized key/)]);
-  });
-
-  // The shorthand: names and placeholders in the manifest, desugared into ordinary content at build time.
-  // `list` is nested so `onUserEdit` has somewhere to sit that is not also a command name.
-  it('takes slash commands declared in the manifest, with an optional edit policy beside them', () => {
-    const commands = (value: unknown) => ({ ...pack, extensions: { commands: value } });
-
-    expect(messagesOf(parseManifest(commands({ list: { 'pr2md': { placeholder: 'PR number' } } })))).toEqual([]);
-    expect(messagesOf(parseManifest(commands({ onUserEdit: 'theirs', list: { 'pr2md': { placeholder: 'PR number' } } })))).toEqual([]);
-
-    expect(messagesOf(parseManifest(commands({ list: { 'PR2MD': { placeholder: 'x' } } })))).toEqual([
-      expect.stringMatching(/A command name must be a lowercase letter/),
-    ]);
-    expect(messagesOf(parseManifest(commands({ list: { 'pr2md': { placeholder: '' } } }))).length).toBeGreaterThan(0);
-    expect(messagesOf(parseManifest(commands({ list: { 'pr2md': { placeholder: 'x', extra: 1 } } }))).length).toBeGreaterThan(0);
-    expect(messagesOf(parseManifest(commands({ list: {} })))).toEqual([expect.stringMatching(/declares no command/)]);
-    expect(messagesOf(parseManifest(commands({ onUserEdit: 'theirs' }))).length).toBeGreaterThan(0);
-  });
-
-  // A pack used to name a function that served its slash commands. The app reads the stored documents
-  // itself now, so there is nothing to declare and the key is refused rather than quietly ignored.
-  it('refuses features[].getCommands as the unknown key it now is, in any pack', () => {
-    const features = { library: { description: 'Serves them.', getCommands: 'src/library/be/commands.ts#commands' } };
-    expect(messagesOf(parseManifest({ ...pack, features }))).toEqual([expect.stringMatching(/features\.library.*[Uu]nrecognized key/)]);
   });
 
   // Which surface opens first is an annotation on the surface, not a feature id at the root: an id there

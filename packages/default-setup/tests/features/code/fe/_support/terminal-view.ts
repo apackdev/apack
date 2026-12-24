@@ -4,6 +4,7 @@
 // host has: what they are about is which session a terminal is drawn from, where it is mounted, and what
 // the host is told. So the stand-in records exactly that — every view made, with the session it was made
 // for and what was asked of it — and lets a case say what a real view would have reported.
+// oxlint-disable-next-line apack/reserved -- what stands in for it has its types
 import type { Command, Theme, ViewOptions } from '@apackdev/terminal-view';
 
 export interface FakeView {

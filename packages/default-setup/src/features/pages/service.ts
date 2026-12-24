@@ -1,11 +1,11 @@
 // What the user's own scripts do with the pages, as `services.pages`. The files of a folder on disk they read and write
 // themselves: its page says where it is, as `path`.
 import type { ChangesOf, NewOf } from '@apackdev/sdk/define';
-import { query, transact, update } from './doors.ts';
+import { query, transact, update } from '#generated/ears.ts';
 import type { Document, PageId } from './entities.ts';
 import { addPage, DELETED, movePages } from './places.ts';
 import { putInTrash } from './trash.ts';
-import { titleOf, treeOf, type PagePlace } from './tree.ts';
+import { isTask, titleOf, treeOf, type PagePlace, type PageTree } from './tree.ts';
 import { views, type FoundPage } from './views.ts';
 
 /** A script hears of a refusal as of any other failure */
@@ -47,6 +47,16 @@ export const pagesService = {
     return ids.map((id) => pages.get(id)!);
   },
 
+  /** What a page says to whoever can't open it: its text and the tasks under it, or where a folder on disk is */
+  asText(id: PageId): string | undefined {
+    const page = query.ids(id).pickOne(['title', 'content', 'path']);
+    if (!page) return undefined;
+    const title = titleOf(page);
+    if (page.path !== undefined) return `[Folder: ${title} → ${page.path}]`;
+    const said = [page.content.trim(), tasksUnder(treeOf(views.tree()), id).join('\n')].filter(Boolean);
+    return [`--- Page: ${title} ---`, said.join('\n\n'), '---'].join('\n');
+  },
+
   /** The pages that have the words of `text`, or the tag, or both: the best first */
   search: (text: string, tag?: string): FoundPage[] => views.search({ text, tag }),
 
@@ -66,3 +76,9 @@ export const pagesService = {
   /** Puts pages in the trash, with all that is under them */
   trash: (ids: PageId[]): void => transact(() => putInTrash(ids)),
 };
+
+const tasksUnder = (tree: PageTree, id: PageId, indent = ''): string[] =>
+  tree
+    .under(id)
+    .filter(isTask)
+    .flatMap((task) => [`${indent}- [${task.completed ? 'x' : ' '}] ${titleOf(task)}`, ...tasksUnder(tree, task.id, `${indent}  `)]);

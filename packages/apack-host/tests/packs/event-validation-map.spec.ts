@@ -36,15 +36,11 @@ describe('getEventValidationMap', () => {
     );
   });
 
-  // The host is a pack like any other: its features' systems are checked the same way — and one of them is also
-  // named in `HOST_SYSTEM_EVENT_TYPES`, so its entry is the union of the two. `HELLO` here is what the system itself
-  // declares, which the map set over rather than merged into: the sends packs may make reached it and nothing else did.
+  // The host is a pack like any other: its features' systems are checked the same way
   it("lists the host's systems once it registers", () => {
     expect(getEventValidationMap().has('host/application')).toBe(false);
     registerPack(hostRegistration({ application: { machine, receives: ['HELLO'] } }));
-    expect(getEventValidationMap().get('host/application')).toEqual(
-      new Set(['HELLO', ...SYSTEM_EVENT_TYPES, ...HOST_SYSTEM_EVENT_TYPES['host/application']]),
-    );
+    expect(getEventValidationMap().get('host/application')).toEqual(new Set(['HELLO', ...SYSTEM_EVENT_TYPES]));
     // The bus is no feature's system, so its entry is only what packs may send it
     expect(getEventValidationMap().get('host/bus')).toEqual(new Set(HOST_SYSTEM_EVENT_TYPES['host/bus']));
     unregisterPack('host');
@@ -143,7 +139,7 @@ describe('a host surface', () => {
     expect(registry.getSurfaceEventValidationMap().get('host/developer')).toEqual(receives());
     expect(registry.getSurfaceEventValidationMap().get('host/settings')).toEqual(receives(...HOST_SURFACE_EVENT_TYPES['host/settings']));
     expect(registry.getSurfaceEventValidationMap().get('host/application')).toEqual(
-      receives('CLIENT_CONNECTED', 'SURFACE_VISIBILITY_UPDATED', 'COMMANDS_UPDATED', 'ONBOARDING_COMPLETE', 'OPEN_SURFACE'),
+      receives(...HOST_SURFACE_EVENT_TYPES['host/application']),
     );
   });
 

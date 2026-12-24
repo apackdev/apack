@@ -4,7 +4,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import postcss, { type Rule } from 'postcss';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { h, nextTick, ref } from 'vue';
+import { h, nextTick, ref, watch } from 'vue';
 import type { Editor } from '@tiptap/vue-3';
 import { Selection } from '@tiptap/pm/state';
 import { mount, press, startFeTestRuntime, stopFeTestRuntime, unmountAll } from '@apackdev/sdk/testing/fe';
@@ -158,6 +158,34 @@ describe('what an editor says was changed', () => {
   it.each(SPELLED_OTHERWISE)('is nothing until something is, for %j', async (text) => {
     const { told, editor } = await held(text);
     editor.view.dispatch(editor.state.tr.setSelection(Selection.atEnd(editor.state.doc)));
+
+    expect(told).toEqual([]);
+  });
+
+  it.each(SPELLED_OTHERWISE)('is nothing when something reaches it before it says that it is there, for %j', async (text) => {
+    const told: string[] = [];
+    let editor: Editor | undefined;
+    const toEditor = (each: unknown) => {
+      watch(
+        () => (each as { editor?: Editor } | null)?.editor,
+        (made) => {
+          if (!made || editor) return;
+          editor = made;
+          expect(made.isInitialized).toBe(false);
+          made.view.dispatch(made.state.tr.setSelection(Selection.atEnd(made.state.doc)));
+        },
+        { immediate: true, flush: 'sync' },
+      );
+    };
+    const Holder = () =>
+      h(TiptapEditor, {
+        ref: toEditor,
+        mode: 'editor',
+        modelValue: text,
+        'onUpdate:modelValue': (text: string) => told.push(text),
+      } as never);
+    await mount(Holder, {});
+    await vi.waitFor(() => expect(editor?.isInitialized).toBe(true));
 
     expect(told).toEqual([]);
   });

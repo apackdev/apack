@@ -109,9 +109,7 @@
                 "Flow",
                 "Node",
                 "Action",
-                "Prompt",
-                "Document",
-                "Collection"
+                "Prompt"
               ]
             }
           },
@@ -251,8 +249,7 @@
               "enum": [
                 "contains",
                 "transitions_to",
-                "instance_of",
-                "parent_of"
+                "instance_of"
               ]
             }
           },
@@ -385,9 +382,7 @@
                   "Flow",
                   "Node",
                   "Action",
-                  "Prompt",
-                  "Document",
-                  "Collection"
+                  "Prompt"
                 ]
               }
             },
@@ -1184,46 +1179,6 @@
     "extensions": {
       "type": "object",
       "properties": {
-        "commands": {
-          "type": "object",
-          "properties": {
-            "list": {
-              "type": "object",
-              "propertyNames": {
-                "type": "string",
-                "pattern": "^[a-z][a-z0-9-]*$"
-              },
-              "additionalProperties": {
-                "type": "object",
-                "properties": {
-                  "placeholder": {
-                    "type": "string",
-                    "minLength": 1,
-                    "description": "What the chat shows after the command name, as a hint for what to type."
-                  }
-                },
-                "required": [
-                  "placeholder"
-                ],
-                "additionalProperties": false
-              },
-              "description": "The commands, keyed by the name typed after the \"/\"."
-            },
-            "onUserEdit": {
-              "type": "string",
-              "enum": [
-                "theirs",
-                "offer"
-              ],
-              "description": "What an apply does about an item the user has edited: \"theirs\" leaves it theirs for good (the default), \"offer\" records the newer version so they can take it. Neither overwrites their edit."
-            }
-          },
-          "required": [
-            "list"
-          ],
-          "additionalProperties": false,
-          "description": "Slash commands this pack seeds. Desugared into ordinary content, so a user owns and may delete what it writes."
-        },
         "settings": {
           "type": "object",
           "propertyNames": {
@@ -2000,7 +1955,7 @@
               }
             ]
           },
-          "description": "Content this pack writes into the database. Keys name the content; the specialty keys (actions, prompts, flows, documents, commands) take a path, other keys an entry object."
+          "description": "Content this pack writes into the database. Keys name the content; the specialty keys (actions, prompts, flows) take a path, other keys an entry object."
         },
         "datasets": {
           "type": "object",

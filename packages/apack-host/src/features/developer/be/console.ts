@@ -35,6 +35,7 @@ export async function runCode({ kind, code, isUnlimited = false, limit }: CodeRe
 /** Runs `work`, and stops it when it takes too long before it first waits for something: V8 ends the code where it is */
 function withinTime<T>(ms: number, work: () => T): T {
   try {
+    // oxlint-disable-next-line apack/clock -- it holds this thread, so nothing else here can end it
     return runInNewContext('work()', { work }, { timeout: ms });
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ERR_SCRIPT_EXECUTION_TIMEOUT') throw new QueryTooLongError(ms);

@@ -53,6 +53,7 @@ jobs:
           --project '@apackdev/cli' --project '@apackdev/host' --project '@apackdev/ui'
           packages/apack-host/tests/build/pack-inputs.spec.ts
           packages/apack-host/tests/build/pack-receipt.spec.ts
+          packages/apack-host/tests/build/served-file-watches.spec.ts
           packages/apack-host/tests/replace-dir.spec.ts
           packages/apack-ui/tests/exports.spec.ts
           packages/apack-cli/tests/build/build-lock.spec.ts

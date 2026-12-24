@@ -480,6 +480,7 @@ export async function installPackFromUrl(url: string, targetPacksDir?: string, o
   }
 
   // The signal bounds the body too, so a download that stalls fails instead of hanging the install
+  // oxlint-disable-next-line apack/clock -- of a download nothing else can be read
   const signal = AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS);
   const response = await fetch(url, { signal }).catch(downloadFailed(url));
   if (!response.ok) throw new Error(`Download failed: ${response.status} ${response.statusText}`);

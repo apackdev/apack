@@ -13,13 +13,13 @@ import Gallery from '@/views/gallery/Gallery.vue';
 /** What a field that records a shortcut takes for the app's shell: one with no surfaces, and no shortcuts to hold back */
 const shell = state<
   {
-    data: { surfaceIds: string[]; activeSurfaceId: string; surfaceVisibility: object; commands: unknown[]; panelSizes: object };
+    data: { surfaceIds: string[]; activeSurfaceId: string; surfaceVisibility: object; panelSizes: object };
     states: { running: object };
   },
   { type: 'PAUSE_SHORTCUTS' } | { type: 'RESUME_SHORTCUTS' }
 >()({
   initial: 'running',
-  data: { surfaceIds: [], activeSurfaceId: '', surfaceVisibility: {}, commands: [], panelSizes: {} },
+  data: { surfaceIds: [], activeSurfaceId: '', surfaceVisibility: {}, panelSizes: {} },
   states: { running: {} },
 });
 

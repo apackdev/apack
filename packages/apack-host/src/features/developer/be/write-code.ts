@@ -31,7 +31,7 @@ const withoutFence = (answer: string) =>
     .replace(/\n?```$/, '')
     .trim();
 
-const READING = `query('Thread')                    the rows of a type, the oldest first. query(['Thread', 'Note']): of several
+const READING = `query('Thread')                    the rows of a type, the oldest first. query(['Thread', 'Flow']): of several
 query.ids('Thread-1')              a row by its id. query.ids([a, b]): several, without those that are gone
 query.all()                        every row there is
 query.trashed('Thread')            those in the trash. query.withTrashed('Thread'): those as well
@@ -58,9 +58,9 @@ getAttr(id, 'field')  getRoles(id)
 findRelations({ source, target, kind })    the links by any of these
 catalog()                          { types: [{ name, count, fields }], relations: [{ kind, count }], roles }`;
 
-const WRITING = `create('Collection', { name: 'Example' })   a new row, with every field its type needs. The database gives it its id,
+const WRITING = `create('Thread', { topic: 'Example' })     a new row, with every field its type needs. The database gives it its id,
                                            createdAt, updatedAt and, where its type has one, shortCode
-upsert('Collection', { id, name })         the row with that id written, or made when there is none
+upsert('Thread', { id, topic })            the row with that id written, or made when there is none
 write(id)                                  a row there is
 
 These follow each of the three, one after another:

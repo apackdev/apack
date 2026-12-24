@@ -2,7 +2,7 @@
   <TransferPanel
     kind="import"
     label="Import pack content"
-    help="Actions, prompts, flows, documents, commands, notes and settings, from the directory a pack’s content was built into."
+    help="Actions, prompts, flows and settings, from the directory a pack’s content was built into."
     :look="look"
     :action="`Import ${formatCount(count, 'item')}`"
     :action-disabled="count === 0"

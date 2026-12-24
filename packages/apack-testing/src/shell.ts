@@ -34,6 +34,8 @@ export interface StartShellOptions {
   surfaces: Record<string, TestSurface>;
   /** The feature whose surface the shell opens first, as the pack's default; the first listed when unset */
   defaultSurface?: string;
+  /** Whether it is the app's main window, which keeps how it is left. Without it, it is one that a surface was popped out into */
+  isMain?: boolean;
   /** Roles the features play (`apack.json` `features[].designation`), by feature id */
   designations?: Record<string, string>;
   /** Who answers `confirm` and `ask`: `fakePrompts({ confirm: true })`. Without it the person backs out of each */
@@ -264,7 +266,7 @@ export async function startShell(
         },
       },
     },
-    { ownsLastActiveSurface: false },
+    { ownsLastActiveSurface: options.isMain ?? false },
   );
   // Bound before the shell starts: starting it starts the surfaces' states, which may reach the frontend host
   stops.defer(
