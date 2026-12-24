@@ -95,11 +95,11 @@
             </ContextMenuItem>
             <TerminalMenuExtras :terminal-id="terminalInfo.id" :attachment="() => attachment" />
             <ContextMenuSeparator :class="MENU_SEPARATOR_CLASS" />
-            <ContextMenuItem @select="$emit('restart-terminal')" :class="MENU_ITEM_CLASS">
+            <ContextMenuItem @select="send({ type: 'terminal.RESTART', terminalId: terminalInfo.id })" :class="MENU_ITEM_CLASS">
               <RotateCcw class="w-4 h-4" />
               Restart Terminal
             </ContextMenuItem>
-            <ContextMenuItem @select="$emit('kill-terminal')" :class="MENU_ITEM_DANGER_CLASS">
+            <ContextMenuItem @select="send({ type: 'terminal.CLOSE', terminalId: terminalInfo.id })" :class="MENU_ITEM_DANGER_CLASS">
               <Trash2 class="w-4 h-4" />
               Kill Terminal
             </ContextMenuItem>
@@ -137,14 +137,8 @@ const props = defineProps<{
   terminalInfo: TerminalInfo;
 }>();
 
-defineEmits<{
-  'kill-terminal': [];
-  'restart-terminal': [];
-}>();
-
 const { send: sendCode, child } = useState('code');
 const { state: terminals, send } = useState(() => child('terminal'));
-const { send: sendExplorer } = useState(() => child('explorer'));
 useStatusSeen(() => props.terminalInfo.id);
 // Whether this terminal's bell is flashing now, which the state starts and ends
 const bellFlashing = computed(() => terminals.value?.data.bells[props.terminalInfo.id] === 'flashing');
@@ -279,11 +273,7 @@ onMounted(() => {
       commands.value = list;
     },
     // A path a program printed opens as the file it names, where the explorer opens every other
-    onOpenPath: (path, at) => {
-      sendExplorer({ type: 'explorer.OPEN_FILE', path });
-      // Shown at the line the program named, once the file is the one showing
-      if (at) sendCode({ type: 'REVEAL_LINE', filePath: path, line: at.line, column: at.column });
-    },
+    onOpenPath: (path, at) => sendCode({ type: 'OPEN_FILE', path, at }),
   });
   // The pool's view outlives this component, so what it already knows is shown now rather than at the next command
   if (attachment) {

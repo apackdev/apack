@@ -1,5 +1,7 @@
+import type { ActionParameter, TemplateInput } from '@apackdev/sdk';
 import type { Held } from '@apackdev/sdk/define';
 import type { settings } from '../settings.ts';
+
 /** One thing in a folder. A link is a file, whatever it leads to */
 export interface FileInfo {
   name: string;
@@ -10,7 +12,6 @@ export interface FileInfo {
 
 /** A file as an editor shows it */
 export interface FileContent {
-  path: string;
   /**
    * What it was read as. A text in another encoding than UTF-8 is not to be written over the file: `content` is what can
    * be read of it. Of the binary files, only the images and the videos are shown
@@ -54,6 +55,14 @@ export interface SearchMatch {
 export interface SearchResult {
   path: string;
   matches: SearchMatch[];
+}
+
+/** An action or a prompt as its code is edited in a tab */
+export interface CodeScript {
+  name: string;
+  code: string;
+  /** What the code is given, by name */
+  params: Record<string, ActionParameter | TemplateInput>;
 }
 
 export interface TerminalScript {

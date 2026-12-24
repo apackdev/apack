@@ -269,7 +269,7 @@ import IconButton from '@apackdev/ui/design/IconButton';
 import uFuzzy from '@leeoniya/ufuzzy';
 
 // The code surface's codeActions child for tab management
-const { child } = useState('code');
+const { send: sendCode, child } = useState('code');
 const { send: sendCodeActions } = useState(() => child('codeActions'));
 
 // The actions, as the actions feature's list view reads them: this panel's own page of it, a page more each time it's
@@ -481,7 +481,7 @@ const { onScroll } = useInfiniteScroll({
 
 // Event handlers
 const selectAction = (action: ActionEntity) => {
-  sendCodeActions({ type: 'codeActions.OPEN_ACTION', actionId: action.id });
+  sendCode({ type: 'codeActions.OPEN_ACTION', actionId: action.id });
 };
 
 const goToAction = (action: ActionEntity) => {

@@ -6,19 +6,10 @@ import { startMachine } from './_support/asks.ts';
 vi.mock('#features/code/fe/utils/terminal-pool.ts', () => ({
   terminalPool: { dispose: vi.fn(), syncProcesses: vi.fn(), describe: vi.fn() },
 }));
-vi.mock('#features/code/fe/utils/terminal-events.ts', () => ({
-  terminalEventBus: { emit: vi.fn(), clearOutput: vi.fn(), prunePersistedOutputs: vi.fn() },
-}));
 
 const { terminalState } = await import('#features/code/fe/features/terminal/state.ts');
 
-const TERMINAL_REPORTS = [
-  'TERMINAL_LIST_LOADED',
-  'TERMINAL_CREATED_FOR_WINDOW',
-  'TERMINAL_CLOSED_REPORT',
-  'TERMINAL_TAB_INFO_CHANGED',
-  'TERMINAL_OPEN_TAB_REQUEST',
-] as const;
+const TERMINAL_REPORTS = ['TERMINALS_CHANGED', 'TERMINAL_CREATED_FOR_WINDOW'] as const;
 
 const running: Array<{ stop(): void }> = [];
 function startTerminal() {

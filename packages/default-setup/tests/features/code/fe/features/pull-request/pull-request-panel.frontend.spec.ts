@@ -51,12 +51,12 @@ async function connect() {
     CODE_SURFACE,
     state<
       {
-        data: { baseDirectory: string; openFiles: unknown[]; settings: Record<string, unknown> };
+        data: { baseDirectory: string; settings: Record<string, unknown> };
         starts: { commit: typeof commitState; pr: typeof pullRequestState; github: typeof githubState };
       },
       AnyEvent
     >()({
-      data: { baseDirectory: '/work/repo', openFiles: [], settings: {} },
+      data: { baseDirectory: '/work/repo', settings: {} },
       starts: () => ({ commit: commitState, pr: pullRequestState, github: githubState }),
     }),
   );

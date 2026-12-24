@@ -108,8 +108,11 @@ it('opens a file another surface asks for in the explorer, wherever on the disk 
 it('takes a file opened from a pull request to the explorer, with the pull request a step back', async () => {
   const h = await startedOnPullRequests();
   h.send({ type: 'PR_OPEN_FILE', path: 'packages/app/a.ts', checkoutOf: '/work' });
-  expect(h.latestAsk('readFile').event).toMatchObject({ path: 'packages/app/a.ts', checkoutOf: '/work' });
+  // Git names it from the top of the checkout, which may be above the folder that is open
+  expect(h.latestAsk('resolvePath').event).toMatchObject({ path: 'packages/app/a.ts', checkoutOf: '/work' });
   expect(panels().selectedPanel).toBe('explorer');
+  await h.latestAsk('resolvePath').answer('/packages/app/a.ts');
+  expect(h.latestAsk('readFile').event).toMatchObject({ path: '/packages/app/a.ts' });
 
   h.send({ type: 'NAVIGATE_BACK' });
   expect(panels().selectedPanel).toBe('pr');

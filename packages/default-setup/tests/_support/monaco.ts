@@ -83,6 +83,17 @@ export class FakeEditor {
   setScrollTop(top: number) {
     this.line = top;
   }
+  /** Where the caret was put */
+  at: { lineNumber: number; column: number } | undefined;
+  setPosition(place: { lineNumber: number; column: number }) {
+    this.at = place;
+  }
+  revealLineInCenter(line: number) {
+    this.line = line;
+  }
+  focus() {
+    this.field.focus();
+  }
   createDecorationsCollection = () => ({
     set: (decorations: { range: { startLineNumber: number }; options: { before: { content: string } } }[]) => {
       this.decorations = decorations.map(({ range, options }) => `${range.startLineNumber}: ${options.before.content}`);

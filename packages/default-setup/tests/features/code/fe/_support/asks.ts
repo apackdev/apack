@@ -115,8 +115,9 @@ export interface MachineHarness<S extends Shape, E extends AnyEvent, A extends A
   reportsOf<T extends string>(type: T): Array<AnyEvent & { type: T }>;
   read(): Value<S>;
   send(event: Read<E>): void;
-  child<K extends string>(name: K): unknown;
-  childHandle<K extends string>(name: K): unknown;
+  /** A state it started, by its name, and by its key where there is one for each of several */
+  child(name: string, key?: string): unknown;
+  childHandle(name: string, key?: string): unknown;
   stop(): void;
 }
 
@@ -162,6 +163,9 @@ export function startMachine<S extends Shape, E extends AnyEvent, A extends Asks
     handle = sys.start(options.id ?? 'default-setup/code', machine) as unknown as Handle<Value<S>, E, A, any>;
   }
 
+  const childHandle = (name: string, key?: string) =>
+    (sys.child as (of: unknown, ...named: unknown[]) => unknown)(handle, ...(key === undefined ? [name] : [name, key]));
+
   let stopped = false;
   return {
     ...askPort,
@@ -171,11 +175,8 @@ export function startMachine<S extends Shape, E extends AnyEvent, A extends Asks
     reportsOf: <T extends string>(type: T) => reports.filter((r): r is AnyEvent & { type: T } => r.type === type),
     read: () => sys.read(handle),
     send: (event) => sys.send(handle, event),
-    child: (name) => {
-      const ch = (sys.child as (of: unknown, key: string) => unknown)(handle, name);
-      return sys.read(ch as never);
-    },
-    childHandle: (name) => (sys.child as (of: unknown, key: string) => unknown)(handle, name),
+    child: (name, key) => sys.read(childHandle(name, key) as never),
+    childHandle,
     reset: () => {
       askPort.reset();
       reports.length = 0;

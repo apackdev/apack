@@ -4,7 +4,7 @@ import { nextTick } from 'vue';
 import { startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
 import { provide as providePackState } from '#generated/fe.ts';
 import { mount, unmountAll } from '../../../../_support/page.ts';
-import { startMachine } from '../_support/asks.ts';
+import { startCode, type CodeSurface } from '../_support/code-surface.ts';
 
 const nothing = vi.hoisted(() => () => ({ default: { render: () => null } }));
 vi.mock('#features/code/fe/canvas/TextEditor.vue', nothing);
@@ -13,18 +13,15 @@ vi.mock('@apackdev/ui/components/tiptap/TiptapEditor', nothing);
 vi.mock('@apackdev/terminal-view', async () => (await import('../_support/terminal-view.ts')).viewModule());
 
 const { lastView, views } = await import('../_support/terminal-view.ts');
-const { terminalInfo } = await import('../_support/terminal-host.ts');
 const { terminalPool, loadDrawing } = await import('#features/code/fe/utils/terminal-pool.ts');
 await loadDrawing();
-const codeState = (await import('#features/code/fe/state.ts')).default;
 const { default: Canvas } = await import('#features/code/fe/canvas/canvas.vue');
 
 const SHELL = {
   at: 'running.connected',
   data: { surfaceIds: [], activeSurfaceId: '', surfaceVisibility: {}, commands: [], panelSizes: {} },
 };
-const started = () => startMachine(codeState, { id: 'default-setup/code' });
-let h: ReturnType<typeof started>;
+let h: CodeSurface;
 
 beforeEach(async () => {
   localStorage.clear();
@@ -33,10 +30,9 @@ beforeEach(async () => {
   Element.prototype.scrollIntoView = () => {};
   vi.stubGlobal('CSS', { escape: (text: string) => text });
   vi.stubGlobal('electronAPI', { fileUtils: { getPathForFile: (file: File) => `/notes/${file.name}` } });
-  h = started();
-  h.send({ type: 'SURFACE_STARTED', ownsAppLayout: true });
-  await h.latestAsk('GET_CODE_START').answer({ baseDirectory: '/work' });
-  h.send({ type: 'TERMINAL_CREATED_FOR_WINDOW', terminalInfo: terminalInfo('t-drop', { shell: '/bin/zsh' }), target: 'tab' } as never);
+  h = await startCode({ baseDirectory: '/work' });
+  await h.openTerminal('t-drop');
+  await h.listTerminals('t-drop');
   await mount(Canvas, {}, (app) => providePackState(app, h.sys));
   await nextTick();
 });
@@ -63,7 +59,7 @@ async function carry(from: Element, to: Element) {
   await drag('dragleave', from);
 }
 const terminal = () => lastView().element;
-const tabs = () => document.querySelector('[data-container="main"]')!;
+const tabs = () => document.querySelector('[role="tablist"]')!;
 const offersToOpen = () => document.body.textContent?.includes('Drop to open file');
 const opened = () => h.asksOf('readFile').map(({ event }) => event.path);
 

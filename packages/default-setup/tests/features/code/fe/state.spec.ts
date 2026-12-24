@@ -1,366 +1,213 @@
-// Two defects in the code surface's tab bookkeeping (T3 and T9 in the terminal integration review).
-//
-// A restore has no completion signal, so it has a 2,500 ms deadline. The deadline is the give-up — a restore
-// that completes settles itself as each tab lands — but settling also *persisted* the list it had just
-// pruned, which turned a slow restore into a permanent one: the backend spawns restored shells one at a
-// time, so a terminal that had not come back in time was dropped from storage as well as from the surface,
-// and the next launch had nothing left to ask for.
-//
-// And moving a terminal from a tab into the panel removed the tab without pruning the group it emptied,
-// where every other removal in this machine prunes.
+// The Code surface as a window starts it: the tabs of the last time, which window stores them, and what its settings, its
+// keys and its panels do with it. What happens to an open file is in `open-files.spec.ts`.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { surfaceStorage } from '@apackdev/sdk/fe';
 import { state } from '@apackdev/state';
-import type { OpenFile } from '#features/code/fe/contract.ts';
-import { startMachine } from './_support/asks.ts';
+import { fakePrompts, startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
+import { ref } from '#generated/ref.ts';
+import { FOLDER, startCode, type CodeSurface } from './_support/code-surface.ts';
 
 vi.mock('#features/code/fe/utils/terminal-pool.ts', async (importOriginal) => ({
   // The real `viewSettingsOf` is the mapping under test; only the pool is replaced
   ...(await importOriginal<typeof import('#features/code/fe/utils/terminal-pool.ts')>()),
   terminalPool: { dispose: vi.fn(), syncProcesses: vi.fn(), disposeAll: vi.fn(), setCopyOnSelect: vi.fn(), setViewSettings: vi.fn() },
 }));
-vi.mock('#features/code/fe/utils/terminal-events.ts', () => ({
-  terminalEventBus: { emit: vi.fn(), clearOutput: vi.fn(), prunePersistedOutputs: vi.fn() },
-}));
-
-const codeState = (await import('#features/code/fe/state.ts')).default;
 const { terminalPool } = await import('#features/code/fe/utils/terminal-pool.ts');
 
-const TABS_KEY = 'default-setup/code:open-tabs';
-const GROUPS_KEY = 'default-setup/code:tab-groups';
+const storage = surfaceStorage(ref('code'));
+const stored = (): {
+  active?: string;
+  tabs: { id: string; path?: string; isPinned?: boolean; group?: string }[];
+  groups: { id: string }[];
+} => JSON.parse(storage.get('open-tabs') ?? '{"tabs":[],"groups":[]}');
 
 /** Every surface a case started, stopped when it ends: a running surface holds listeners on the window */
-const running: Array<{ stop(): void }> = [];
-const started = () => {
-  const h = startMachine(codeState, { id: 'default-setup/code' });
+const running: CodeSurface[] = [];
+const start = async (options?: Parameters<typeof startCode>[0]) => {
+  const h = await startCode(options);
   running.push(h);
   return h;
 };
-/** Starts the surface as the shell does, and answers what it asks the code system for with `start` */
-const startOver = async (h: ReturnType<typeof started>, start: { baseDirectory: string; settings?: object }) => {
-  h.send({ type: 'SURFACE_STARTED', ownsAppLayout: true });
-  await h.latestAsk('GET_CODE_START').answer({ openedDirectory: start.baseDirectory, ...start });
-  expect(h.read().data.baseDirectory).toBe(start.baseDirectory);
+/** The window is gone, with nothing of it left but what it stored */
+const close = (h: CodeSurface) => {
+  running.splice(running.indexOf(h), 1);
+  h.stop();
 };
-const dataOf = (h: ReturnType<typeof started>) => h.read().data;
-const storedTabs = (): { tabs: Array<{ path: string }> } => JSON.parse(localStorage.getItem(TABS_KEY) ?? '{"tabs":[]}');
 
-beforeEach(() => {
-  localStorage.clear();
-});
+beforeEach(() => localStorage.clear());
 afterEach(() => {
   for (const h of running.splice(0)) h.stop();
+  stopFeTestRuntime();
   // Stopping a surface disposes its pool, which is one case's subject and no other's
   vi.mocked(terminalPool.disposeAll).mockClear();
 });
 
-describe('settling a restore that did not finish', () => {
-  /** A previous session: one file and one terminal, the terminal pinned and in a group */
-  const seedTwoTabs = () => {
-    localStorage.setItem(
-      TABS_KEY,
-      JSON.stringify({
-        tabs: [
-          { path: '/src/a.ts', type: 'file', order: 0 },
-          { path: 'terminal:t-1', type: 'terminal', terminalId: 't-1', order: 1, isPinned: true, groupId: 'g-1' },
-        ],
-        activeFilePath: '/src/a.ts',
-      }),
-    );
-    localStorage.setItem(GROUPS_KEY, JSON.stringify([{ id: 'g-1', name: 'shells', color: 'blue', isCollapsed: false, order: 0 }]));
-  };
+describe('the tabs of the last time', () => {
+  /** A window that had a file in front, a terminal that is pinned and in a group, an action, and a change */
+  async function left() {
+    const h = await start();
+    await h.openTerminal('Terminal-1');
+    h.send({ type: 'GROUP_TAB', id: 'Terminal-1' });
+    h.send({ type: 'CHANGE_GROUP', id: h.data().tabs.groups[0].id, change: { isPinned: true } });
+    h.send({ type: 'codeActions.OPEN_ACTION', actionId: 'Action-1' });
+    await h.latestAsk('readScript').answer({ name: 'Greet', code: 'one', params: {} });
+    await h.open('/work/a.ts');
+    h.type('/work/a.ts', 'typed, not saved\n');
+    h.send({ type: 'OPEN_DIFF', folder: FOLDER, path: 'b.ts', isStaged: true });
+    h.send({ type: 'SELECT_TAB', id: h.tab('/work/a.ts').id });
+    close(h);
+  }
 
-  it('leaves storage alone, so what has not arrived is still there next launch', () => {
-    seedTwoTabs();
-    const h = started();
-    // Nothing has arrived: no child answered inside the window
-    expect(dataOf(h).openFiles).toEqual([]);
+  it('are there at once, as they were, and are read anew', async () => {
+    await left();
+    const h = await start();
 
-    h.send({ type: 'RESTORE_PERSISTED_TABS_SETTLED' });
-
-    expect(
-      storedTabs().tabs.map((tab) => tab.path),
-      'persisting the pruned list is what made the loss permanent',
-    ).toEqual(['/src/a.ts', 'terminal:t-1']);
+    expect(h.names(), 'a change was one of what the repository was at').toEqual(['zsh', 'Greet', 'a.ts']);
+    expect(h.inFront()).toBe('a.ts');
+    expect(h.tab('Terminal-1')).toMatchObject({ isPinned: true, group: h.data().tabs.groups[0].id });
+    expect(h.asksOf('readFile').map(({ event }) => event.path)).toEqual(['/work/a.ts']);
+    expect(h.asksOf('readScript').map(({ event }) => event.id)).toEqual(['Action-1']);
+    await h.landed('/work/a.ts', 'on disk\n');
+    expect(h.held('/work/a.ts').text, 'what nobody saved went with the window').toMatchObject({ text: 'on disk\n', base: 'on disk\n' });
+    expect(h.tab('/work/a.ts').isUnsaved).toBeFalsy();
   });
 
-  it('keeps the metadata of a tab that has not arrived, so a late one still has its pin and group', () => {
-    seedTwoTabs();
-    const h = started();
+  it('stay for as long as their terminals and their files are on their way, and are stored meanwhile', async () => {
+    await left();
+    const h = await start();
+    await h.landed('/work/a.ts', 'on disk\n');
+    h.close('/work/a.ts');
 
-    h.send({ type: 'RESTORE_PERSISTED_TABS_SETTLED' });
-
-    const metadata = dataOf(h).pendingPersistedMetadata;
-    expect(Object.keys(metadata ?? {})).toEqual(['/src/a.ts', 'terminal:t-1']);
-    expect(metadata?.['terminal:t-1']).toMatchObject({ isPinned: true, groupId: 'g-1' });
+    expect(stored().tabs.map(({ id }) => id)).toEqual(['Terminal-1', 'Action-1']);
+    expect(stored().groups).toHaveLength(1);
+    // The terminals are answered for once they are back, however long that takes
+    await h.listTerminals('Terminal-1');
+    expect(h.names()).toEqual(['zsh', 'Greet']);
   });
 
-  it('keeps the group a tab that has not arrived belongs to', () => {
-    seedTwoTabs();
-    const h = started();
+  it('go where what they are of is gone by now, but for the one in front, which says so', async () => {
+    const h = await start();
+    for (const path of ['/work/a.ts', '/work/b.ts']) await h.open(path);
+    await h.openTerminal('Terminal-1');
+    h.send({ type: 'SELECT_TAB', id: h.tab('/work/b.ts').id });
+    close(h);
 
-    h.send({ type: 'RESTORE_PERSISTED_TABS_SETTLED' });
+    const again = await start();
+    for (const path of ['/work/a.ts', '/work/b.ts'])
+      await again.latestOf('readFile', path).refuse('File not found', { kind: 'file', code: 'NOT_FOUND' });
+    await again.listTerminals();
 
-    expect(dataOf(h).tabGroups.map((group) => group.id)).toEqual(['g-1']);
-    expect(h.read().armed.restorePersistedTabsSettle).toBe(false);
+    expect(again.names()).toEqual(['b.ts']);
+    expect(again.held('/work/b.ts').failure).toBe('File not found');
+    expect(stored().tabs.map(({ path }) => path)).toEqual(['/work/b.ts']);
   });
 
-  it('arms the restore settle timer in setup and settles automatically after 2500 ms', async () => {
-    vi.useFakeTimers();
-    try {
-      seedTwoTabs();
-      const h = started();
-      expect(h.read().armed.restorePersistedTabsSettle).toBe(true);
-      expect(dataOf(h).pendingTabOrder).toBeDefined();
+  it('are all still there when the terminals could not be listed', async () => {
+    await left();
+    const h = await start();
+    h.tell('terminal', { type: 'terminal.REFRESH_LIST' });
+    await h.latestAsk('LIST').refuse('The terminal broker is not running');
 
-      await vi.advanceTimersByTimeAsync(2500);
-
-      expect(h.read().armed.restorePersistedTabsSettle).toBe(false);
-      expect(dataOf(h).pendingTabOrder).toBeUndefined();
-    } finally {
-      vi.useRealTimers();
-    }
+    expect(h.names()).toEqual(['zsh', 'Greet', 'a.ts']);
   });
 
-  it('persists nothing while the restore is still arriving, so a partial list is never written', () => {
-    seedTwoTabs();
-    const h = started();
+  it('say why where one of them can’t be read, and are read again when they come up', async () => {
+    const h = await start();
+    for (const path of ['/work/a.ts', '/work/b.ts']) await h.open(path);
+    close(h);
+    const again = await start();
+    await again.latestOf('readFile', '/work/a.ts').refuse('Permission denied', { kind: 'file', code: 'PERMISSION_DENIED' });
 
-    // One of the two arrives; the other is still expected, so the batch is in flight
-    h.send({ type: 'ADD_TAB', tab: { path: '/src/a.ts' } as OpenFile });
-
-    expect(
-      storedTabs().tabs.map((tab) => tab.path),
-      'a save mid-restore wrote the list it had so far',
-    ).toEqual(['/src/a.ts', 'terminal:t-1']);
-  });
-
-  it('keeps what has not arrived when a close forces a save mid-restore', () => {
-    seedTwoTabs();
-    const h = started();
-
-    // One of the two arrives; the terminal is still expected, so the batch is in flight
-    h.send({ type: 'ADD_TAB', tab: { path: '/src/a.ts' } as OpenFile });
-    h.send({ type: 'CLOSE_TAB', path: '/src/a.ts' });
-
-    expect(
-      storedTabs().tabs.map((tab) => tab.path),
-      'the close wrote a list without the tab still arriving',
-    ).toEqual(['terminal:t-1']);
-  });
-
-  it('keeps a still-expected tab s group when another tab arrives after the settle', () => {
-    seedTwoTabs();
-    const h = started();
-    h.send({ type: 'RESTORE_PERSISTED_TABS_SETTLED' });
-
-    // `/src/a.ts` arrives late; `terminal:t-1` is still expected, and `g-1` is its group
-    h.send({ type: 'ADD_TAB', tab: { path: '/src/a.ts' } as OpenFile });
-
-    expect(
-      dataOf(h).tabGroups.map((group) => group.id),
-      'the group of a tab still coming was pruned',
-    ).toEqual(['g-1']);
-  });
-
-  it('leaves a still-expected tab s group in storage when another tab arrives after the settle', () => {
-    seedTwoTabs();
-    const h = started();
-    h.send({ type: 'RESTORE_PERSISTED_TABS_SETTLED' });
-
-    h.send({ type: 'ADD_TAB', tab: { path: '/src/a.ts' } as OpenFile });
-
-    const stored = JSON.parse(localStorage.getItem(GROUPS_KEY) ?? '[]') as Array<{ id: string }>;
-    expect(
-      stored.map((group) => group.id),
-      'storage lost the group, so the next launch has nothing to restore it from',
-    ).toEqual(['g-1']);
-  });
-
-  it('stops waiting, so a restore settles exactly once', () => {
-    seedTwoTabs();
-    const h = started();
-
-    h.send({ type: 'RESTORE_PERSISTED_TABS_SETTLED' });
-
-    expect(dataOf(h).pendingTabOrder).toBeUndefined();
-    expect(dataOf(h).pendingTerminalTabIds).toBeUndefined();
+    expect(again.names()).toEqual(['a.ts', 'b.ts']);
+    expect(again.held('/work/a.ts').failure).toBe('Permission denied');
   });
 });
 
 describe('showing a terminal that needs the person', () => {
-  /** How often the shell of the window was told to show the side panel, in place of the shell */
-  const shellOf = ({ sys }: ReturnType<typeof started>) => {
+  /** Stands in for the shell of the window: how often it was told to show the side panel */
+  const shellOf = ({ sys }: Awaited<ReturnType<typeof start>>) => {
     const shown = vi.fn();
     sys.start('host/application', state<{}, { type: 'SHOW_SIDE_PANEL' }>()({ on: { SHOW_SIDE_PANEL: () => void shown() } }));
     return shown;
   };
 
-  it('goes to its tab, where it has one', () => {
-    const h = started();
+  it('goes to its tab, where it has one', async () => {
+    const h = await start();
     const shown = shellOf(h);
-    h.send({
-      type: 'ADD_TAB',
-      tab: { path: 'terminal:t-1', isTerminal: true, terminalInfo: { id: 't-1', title: 't-1', cwd: '/tmp' } } as never,
-    });
-    h.send({ type: 'ADD_TAB', tab: { path: '/src/b.ts', content: '', originalContent: '', modified: false } as OpenFile });
+    await h.openTerminal('Terminal-1');
+    await h.open('/work/b.ts');
 
-    h.send({ type: 'SHOW_TERMINAL', terminalId: 't-1' });
+    h.send({ type: 'SHOW_TERMINAL', terminalId: 'Terminal-1' });
 
-    expect(dataOf(h)).toMatchObject({ activeFilePath: 'terminal:t-1', panelTerminalId: null });
+    expect(h.data().tabs.active).toBe('Terminal-1');
+    expect(h.data().panelTerminal).toEqual({ isExpanded: false });
     expect(shown).not.toHaveBeenCalled();
   });
 
-  it('opens the panel on it otherwise, whichever terminal was there, and the side panel that is in', () => {
-    const h = started();
+  it('opens the panel on it otherwise, whichever terminal was there, and the side panel that is in', async () => {
+    const h = await start();
     const shown = shellOf(h);
-    h.send({ type: 'SELECT_PANEL_TERMINAL', terminalId: 't-1' });
+    await h.listTerminals('Terminal-1', 'Terminal-2');
+    h.send({ type: 'SELECT_PANEL_TERMINAL', terminalId: 'Terminal-1' });
 
-    h.send({ type: 'SHOW_TERMINAL', terminalId: 't-2' });
-    expect(dataOf(h)).toMatchObject({ panelTerminalId: 't-2', panelTerminalExpanded: true });
+    h.send({ type: 'SHOW_TERMINAL', terminalId: 'Terminal-2' });
+    expect(h.data().panelTerminal).toEqual({ id: 'Terminal-2', isExpanded: true });
     expect(shown).toHaveBeenCalledOnce();
 
-    h.send({ type: 'SHOW_TERMINAL', terminalId: 't-2' });
-    expect(dataOf(h).panelTerminalExpanded, 'asked again, it stays open').toBe(true);
+    h.send({ type: 'SHOW_TERMINAL', terminalId: 'Terminal-2' });
+    expect(h.data().panelTerminal.isExpanded, 'asked again, it stays open').toBe(true);
   });
 });
 
 describe('moving a terminal from a tab into the panel', () => {
-  it('prunes the group it emptied', () => {
-    const h = started();
-    h.send({
-      type: 'ADD_TAB',
-      tab: { path: 'terminal:t-1', isTerminal: true, terminalInfo: { id: 't-1', title: 't-1', cwd: '/tmp' } } as never,
-    });
-    h.send({ type: 'CREATE_GROUP', name: 'shells', tabPaths: ['terminal:t-1'] });
-    expect(dataOf(h).tabGroups).toHaveLength(1);
+  it('takes the group along that it was alone in', async () => {
+    const h = await start();
+    await h.openTerminal('Terminal-1');
+    h.send({ type: 'GROUP_TAB', id: 'Terminal-1' });
+    expect(h.data().tabs.groups).toHaveLength(1);
 
-    h.send({ type: 'MOVE_TERMINAL_TO_PANEL', path: 'terminal:t-1' });
+    h.send({ type: 'MOVE_TERMINAL_TO_PANEL', terminalId: 'Terminal-1' });
 
-    expect(dataOf(h).openFiles).toEqual([]);
-    expect(dataOf(h).tabGroups, 'a group with no tabs still renders in the tab bar').toEqual([]);
+    expect(h.data().tabs).toMatchObject({ tabs: [], groups: [], closed: [] });
+    expect(h.data().panelTerminal).toEqual({ id: 'Terminal-1', isExpanded: true });
   });
 });
 
 describe('which window keeps the layout', () => {
-  const aWindowWithATab = (ownsAppLayout?: boolean) => {
-    localStorage.setItem(
-      TABS_KEY,
-      JSON.stringify({
-        tabs: [{ path: '/src/a.ts', type: 'file', order: 0 }],
-        activeFilePath: '/src/a.ts',
-      }),
-    );
-    const h = started();
-    if (ownsAppLayout !== undefined) h.send({ type: 'SURFACE_STARTED', ownsAppLayout });
-    // The restore gives up, which is what makes this machine one that saves from here on
-    h.send({ type: 'RESTORE_PERSISTED_TABS_SETTLED' });
-    h.send({ type: 'ADD_TAB', tab: { path: '/src/b.ts', content: '', originalContent: '', modified: false } as OpenFile });
-    return h;
-  };
+  it('stores nothing when the shell says another window keeps it', async () => {
+    const h = await start();
+    await h.open('/src/a.ts');
 
-  it('writes nothing when the shell says another window keeps it', () => {
-    aWindowWithATab(false);
+    const popout = await start({ ownsAppLayout: false });
+    expect(popout.names()).toEqual(['a.ts']);
+    await popout.open('/src/b.ts');
+    popout.close('/src/a.ts');
 
-    expect(
-      storedTabs().tabs.map((tab) => tab.path),
-      "the popout rewrote the main window's tabs",
-    ).toEqual(['/src/a.ts']);
-  });
-
-  it('writes when the shell says this window keeps it', () => {
-    aWindowWithATab(true);
-
-    expect(storedTabs().tabs.map((tab) => tab.path)).toContain('/src/b.ts');
-  });
-
-  it('writes when nothing has said otherwise, since a window that was never told is the only one', () => {
-    aWindowWithATab();
-
-    expect(storedTabs().tabs.map((tab) => tab.path)).toContain('/src/b.ts');
+    expect(stored().tabs.map(({ path }) => path)).toEqual(['/src/a.ts']);
   });
 });
 
 describe('the terminal pool the code surface holds', () => {
-  it('is left alone while the surface is running', () => {
-    const h = started();
-    h.send({ type: 'ADD_TAB', tab: { path: '/src/a.ts' } as OpenFile });
-
+  it('is left alone while the surface runs, and disposed when it stops, which is when the shell replaces this frontend', async () => {
+    const h = await start();
+    await h.open('/src/a.ts');
     expect(terminalPool.disposeAll, 'a running surface disposed the emulators it is drawing with').not.toHaveBeenCalled();
-  });
 
-  it('is disposed when the surface stops, which is when the shell replaces this frontend', () => {
-    const h = started();
-
-    h.stop();
+    close(h);
 
     expect(terminalPool.disposeAll, 'the stopped surface left its emulators in the window').toHaveBeenCalledTimes(1);
   });
 });
 
-describe('an open diff read again', () => {
-  const unstaged = (modifiedContent: string, originalContent = 'in the index\n') => ({
-    path: 'a.ts',
-    staged: false,
-    originalContent,
-    modifiedContent,
-  });
-  const theTab = (h: ReturnType<typeof started>) => dataOf(h).openFiles.find((file) => file.path === 'diff:a.ts:unstaged') as OpenFile;
-  const opened = async () => {
-    const { diffTab } = await import('#features/code/fe/utils/diff-tabs.ts');
-    const h = started();
-    h.send({ type: 'ADD_TAB', tab: diffTab(unstaged('first edit\n'), dataOf(h).baseDirectory) });
-    return h;
-  };
-
-  it('shows the file as it is now, where the tab is', async () => {
-    const h = await opened();
-    // Kept, so that the next tab opens beside it and not in its place
-    h.send({ type: 'PROMOTE_PREVIEW_TAB', path: 'diff:a.ts:unstaged' });
-    h.send({ type: 'ADD_TAB', tab: { path: '/src/other.ts', content: '', originalContent: '', modified: false } });
-
-    h.send({ type: 'REFRESH_DIFF_TAB', diff: unstaged('second edit\n', 'staged since\n') });
-
-    expect(theTab(h)).toMatchObject({ content: 'second edit\n', originalContent: 'second edit\n', modified: false });
-    expect(theTab(h).gitDiff?.originalContent).toBe('staged since\n');
-    expect(dataOf(h).activeFilePath, 'and the tab being looked at stays the one in front').toBe('/src/other.ts');
-  });
-
-  it('keeps what was typed into it, and says the file changed under that', async () => {
-    const h = await opened();
-    h.send({ type: 'UPDATE_TAB_CONTENT', path: 'diff:a.ts:unstaged', content: 'typed, not saved\n' });
-
-    h.send({ type: 'REFRESH_DIFF_TAB', diff: unstaged('first edit\n', 'staged since\n') });
-    expect(theTab(h), 'only the index moved: nothing to settle').toMatchObject({ content: 'typed, not saved\n', modified: true });
-    expect(theTab(h).pendingSaveConflict).toBeFalsy();
-    expect(theTab(h).gitDiff?.originalContent).toBe('staged since\n');
-
-    h.send({ type: 'REFRESH_DIFF_TAB', diff: unstaged('edited by something else\n') });
-    expect(theTab(h)).toMatchObject({ content: 'typed, not saved\n', modified: true, externallyModified: true, pendingSaveConflict: true });
-  });
-
-  it('opens no tab for a diff whose tab was closed since', async () => {
-    const h = await opened();
-    h.send({ type: 'CLOSE_TAB', path: 'diff:a.ts:unstaged' });
-
-    h.send({ type: 'REFRESH_DIFF_TAB', diff: unstaged('second edit\n') });
-
-    expect(dataOf(h).openFiles.map((file) => file.path)).toEqual([]);
-  });
-});
-
 describe("the feature's settings reaching the terminals", () => {
   it('gives the saved copy-on-selection setting to the terminal pool when the surface starts, not only when it next changes', async () => {
-    const h = started();
     vi.mocked(terminalPool.setCopyOnSelect).mockClear();
-
-    await startOver(h, { baseDirectory: '/work', settings: { copyOnSelect: true } });
+    await start({ settings: { copyOnSelect: true } });
     expect(terminalPool.setCopyOnSelect, 'the saved value reaches the terminals at start').toHaveBeenLastCalledWith(true);
   });
 
-  it('gives the copy-on-selection setting to the terminal pool as it changes, and off when it is not set', () => {
-    const h = started();
-    vi.mocked(terminalPool.setCopyOnSelect).mockClear();
-
+  it('gives the copy-on-selection setting to the terminal pool as it changes, and off when it is not set', async () => {
+    const h = await start();
     h.send({ type: 'FEATURE_SETTINGS_UPDATED', settings: { copyOnSelect: true } as never });
     expect(terminalPool.setCopyOnSelect).toHaveBeenLastCalledWith(true);
 
@@ -372,10 +219,7 @@ describe("the feature's settings reaching the terminals", () => {
   });
 
   it('gives the cursor and link settings to the terminal pool at start and as they change, with their defaults when unset', async () => {
-    const h = started();
-    vi.mocked(terminalPool.setViewSettings).mockClear();
-
-    await startOver(h, { baseDirectory: '/work', settings: { cursorInactiveStyle: 'underline', linkPreview: 'all' } });
+    const h = await start({ settings: { cursorInactiveStyle: 'underline', linkPreview: 'all' } });
     expect(terminalPool.setViewSettings).toHaveBeenLastCalledWith({ cursorInactive: 'underline', linkPreview: 'all' });
 
     // The blink is not a view's setting: one changed leaves the view's as they were, at their defaults here
@@ -386,167 +230,158 @@ describe("the feature's settings reaching the terminals", () => {
 
 describe('starting over a folder', () => {
   it("has each panel ask about the folder the start names, which is the surface's by the time they ask", async () => {
-    const h = started();
-    h.reset();
-
-    await startOver(h, { baseDirectory: '/work' });
+    const h = await start({ baseDirectory: '/work' });
 
     expect(h.latestAsk('checkAccess').event, 'the pull request panel asks whether GitHub answers for it').toMatchObject({
       directory: '/work',
     });
     expect(h.latestAsk('findRepositories').event, 'the commit panel asks for the repositories under it').toMatchObject({ under: '/work' });
   });
+
+  it('has what is open read anew where the window was away, and not what is still waited for', async () => {
+    const h = await start();
+    for (const path of [`${FOLDER}/a.ts`, `${FOLDER}/b.ts`]) await h.open(path);
+    await h.latestOf('waitForChange', `${FOLDER}/a.ts`).refuse('The app is gone', { kind: 'disconnected' });
+    const reads = () => h.asksOf('readFile').map(({ event }) => event.path);
+    const before = reads().length;
+
+    h.send({ type: 'BASE_DIRECTORY_CHANGED', baseDirectory: FOLDER });
+    await h.latestAsk('GET_CODE_START').answer({ baseDirectory: FOLDER, openedDirectory: FOLDER });
+
+    expect(reads().slice(before)).toEqual([`${FOLDER}/a.ts`]);
+    expect(h.revealed()).toBe(`${FOLDER}/b.ts`);
+  });
+
+  it('hears the ask made last: one still under way when the directory moves is stopped, and its answer changes nothing', async () => {
+    const h = await start();
+    h.send({ type: 'BASE_DIRECTORY_CHANGED', baseDirectory: '/first' });
+    const first = h.latestAsk('GET_CODE_START');
+    h.send({ type: 'BASE_DIRECTORY_CHANGED', baseDirectory: '/second' });
+    expect(first.stopped).toBe(true);
+
+    await h.latestAsk('GET_CODE_START').answer({ baseDirectory: '/second' });
+    await first.answer({ baseDirectory: '/first' });
+
+    expect(h.data().baseDirectory, 'the stopped ask is not heard after it').toBe('/second');
+  });
 });
 
 it('searches in one folder, and in all of them for the folder that is open', async () => {
-  const h = started();
-  await startOver(h, { baseDirectory: '/work' });
+  const h = await start({ baseDirectory: '/work' });
   const lookedIn = () => (h.child('search') as { data: { searchOptions: { includePattern: string } } }).data.searchOptions.includePattern;
 
   h.send({ type: 'SEARCH_IN_FOLDER', folder: '/work/src/app' });
-  expect(dataOf(h).selectedPanel).toBe('search');
+  expect(h.data().selectedPanel).toBe('search');
   expect(lookedIn()).toBe('src/app/**');
 
   h.send({ type: 'SEARCH_IN_FOLDER', folder: '/work' });
   expect(lookedIn()).toBe('');
 });
 
-describe('asking for what the surface starts from', () => {
-  it('hears the ask made last: one still under way when the directory moves is stopped, and its answer changes nothing', async () => {
-    const h = started();
-    h.send({ type: 'SURFACE_STARTED', ownsAppLayout: true });
-    const first = h.latestAsk('GET_CODE_START');
-
-    h.send({ type: 'BASE_DIRECTORY_CHANGED', baseDirectory: '/second' });
-    const second = h.latestAsk('GET_CODE_START');
-    expect(first.stopped).toBe(true);
-
-    await second.answer({ baseDirectory: '/second' });
-    await first.answer({ baseDirectory: '/first' });
-
-    expect(dataOf(h).baseDirectory, 'the stopped ask is not heard after it').toBe('/second');
-  });
-});
-
 describe('toggling quick open', () => {
-  it('starts a file search when opening, cancels it when closing, and does not fire a second search', () => {
-    const h = started();
+  it('starts a file search when opening, cancels it when closing, and does not fire a second search', async () => {
+    const h = await start();
     h.reset();
 
     h.send({ type: 'TOGGLE_QUICK_OPEN' });
-    expect(dataOf(h).isQuickOpenVisible).toBe(true);
-    expect(dataOf(h).quickOpenLoading).toBe(true);
+    expect(h.data()).toMatchObject({ isQuickOpenVisible: true, quickOpenLoading: true });
     const first = h.asksOf('findFiles');
     expect(first).toHaveLength(1);
     expect(first[0]!.stopped).toBe(false);
 
     h.send({ type: 'TOGGLE_QUICK_OPEN' });
-    expect(dataOf(h).isQuickOpenVisible).toBe(false);
-    expect(dataOf(h).quickOpenLoading).toBe(false);
+    expect(h.data()).toMatchObject({ isQuickOpenVisible: false, quickOpenLoading: false });
     expect(first[0]!.stopped, 'closing quick open cancels the in-flight search').toBe(true);
     expect(h.asksOf('findFiles'), 'closing quick open must not fire a new search').toHaveLength(1);
   });
 });
 
-it('closes the tab that is up by its key, and leaves the key to the window when there is none', () => {
-  const h = started();
-  h.send({ type: 'FEATURE_SETTINGS_UPDATED', settings: { hotkeys: { closeTab: { key: 'w', modifiers: ['ctrl'] } } } as never });
-  h.send({ type: 'ADD_TAB', tab: { path: '/repo/a.ts', content: '', modified: false } });
+it('closes the tab that is up by its key, and leaves the key to the window when there is none', async () => {
+  const h = await start({ settings: { hotkeys: { closeTab: { key: 'w', modifiers: ['ctrl'] } } } });
+  await h.open('/repo/a.ts');
   const press = () => {
     const preventDefault = vi.fn();
     h.send({ type: 'HOTKEY_PRESSED', key: 'w', ctrlKey: true, metaKey: false, altKey: false, shiftKey: false, preventDefault });
     return preventDefault;
   };
   expect(press()).toHaveBeenCalledOnce();
-  expect(dataOf(h).openFiles).toEqual([]);
+  expect(h.names()).toEqual([]);
   expect(press()).not.toHaveBeenCalled();
 });
 
-describe('closing a terminal tab without blocking confirm()', () => {
-  const terminalTab = (id = 'term-1') => ({
-    path: `terminal:${id}`,
-    content: '',
-    modified: false,
-    isTerminal: true as const,
-    terminalInfo: { id, title: 'zsh', cwd: '/repo', status: 'running' as const },
+describe('closing the tab of a terminal', () => {
+  const settled = () => new Promise((done) => setTimeout(done, 0));
+  /** A window with a terminal in a tab, whose person answers so when they are asked */
+  const withTerminal = async (confirm: boolean, settings?: object) => {
+    const prompts = fakePrompts({ confirm });
+    startFeTestRuntime({ prompts });
+    const h = await start({ settings });
+    await h.openTerminal('Terminal-1');
+    await h.listTerminals('Terminal-1', 'Terminal-2');
+    return { h, prompts, ended: () => h.asksOf('CLOSE').map(({ event }) => event.terminalId) };
+  };
+
+  it('ends the terminal once that is confirmed, by its own close and by the key', async () => {
+    const { h, prompts, ended } = await withTerminal(true);
+    h.close('Terminal-1');
+    expect(h.names(), 'nothing is closed before the answer').toEqual(['zsh']);
+    await settled();
+
+    expect(prompts.confirmations).toMatchObject([{ title: 'Close terminal "repo"?', danger: true }]);
+    expect(h.names()).toEqual([]);
+    expect(ended()).toEqual(['Terminal-1']);
   });
 
-  it('records pendingTerminalClose on CLOSE_TAB / CLOSE_ACTIVE_TAB, cancels cleanly, and closes on CONFIRM_CLOSE_TERMINAL', () => {
-    const h = started();
-    h.send({ type: 'ADD_TAB', tab: terminalTab('term-1') });
-    expect(dataOf(h).openFiles.map((f) => f.path)).toEqual(['terminal:term-1']);
-
-    // Default confirmTerminalClose is true: CLOSE_TAB enters pendingTerminalClose without closing
-    h.send({ type: 'CLOSE_TAB', path: 'terminal:term-1' });
-    expect(dataOf(h).pendingTerminalClose).toEqual({ path: 'terminal:term-1', name: 'repo' });
-    expect(dataOf(h).openFiles.map((f) => f.path)).toEqual(['terminal:term-1']);
-
-    // Cancel clears pendingTerminalClose and leaves tab open
-    h.send({ type: 'CANCEL_CLOSE_TERMINAL' });
-    expect(dataOf(h).pendingTerminalClose).toBeNull();
-    expect(dataOf(h).openFiles.map((f) => f.path)).toEqual(['terminal:term-1']);
-
-    // CLOSE_ACTIVE_TAB also enters pendingTerminalClose; CONFIRM_CLOSE_TERMINAL closes tab & terminal
+  it('leaves both when the answer is no', async () => {
+    const { h, prompts, ended } = await withTerminal(false);
     h.send({ type: 'CLOSE_ACTIVE_TAB' });
-    expect(dataOf(h).pendingTerminalClose).toEqual({ path: 'terminal:term-1', name: 'repo' });
-    h.send({ type: 'CONFIRM_CLOSE_TERMINAL' });
-    expect(dataOf(h).pendingTerminalClose).toBeNull();
-    expect(dataOf(h).openFiles).toEqual([]);
+    await settled();
+
+    expect(prompts.confirmations).toHaveLength(1);
+    expect(h.names()).toEqual(['zsh']);
+    expect(ended()).toEqual([]);
   });
 
-  it('closes immediately when confirmTerminalClose is false', () => {
-    const h = started();
-    h.send({ type: 'FEATURE_SETTINGS_UPDATED', settings: { confirmTerminalClose: false } as never });
-    h.send({ type: 'ADD_TAB', tab: terminalTab('term-2') });
+  it('does not ask when `confirmTerminalClose` is off', async () => {
+    const { h, prompts, ended } = await withTerminal(false, { confirmTerminalClose: false });
+    h.close('Terminal-1');
 
-    h.send({ type: 'CLOSE_TAB', path: 'terminal:term-2' });
-    expect(dataOf(h).pendingTerminalClose).toBeNull();
-    expect(dataOf(h).openFiles).toEqual([]);
+    expect(prompts.confirmations).toEqual([]);
+    expect(h.names()).toEqual([]);
+    expect(ended()).toEqual(['Terminal-1']);
   });
 
-  it('clears pendingTerminalClose when the terminal is closed externally, moved to panel, or removed via DELETE_GROUP', () => {
-    const h = started();
+  it('leaves the terminal running when `closeTerminalOnTabClose` is off, which the panel then shows', async () => {
+    const { h, ended } = await withTerminal(true, { confirmTerminalClose: false, closeTerminalOnTabClose: false });
+    h.close('Terminal-1');
+    await h.listTerminals('Terminal-1');
 
-    // External close via TERMINAL_CLOSED_REPORT
-    h.send({ type: 'ADD_TAB', tab: terminalTab('term-ext') });
-    h.send({ type: 'CLOSE_TAB', path: 'terminal:term-ext' });
-    expect(dataOf(h).pendingTerminalClose?.path).toBe('terminal:term-ext');
-    h.send({ type: 'TERMINAL_CLOSED_REPORT', terminalId: 'term-ext', remainingTerminals: [] });
-    expect(dataOf(h).pendingTerminalClose).toBeNull();
-
-    // Move terminal tab to panel
-    h.send({ type: 'ADD_TAB', tab: terminalTab('term-panel') });
-    h.send({ type: 'CLOSE_TAB', path: 'terminal:term-panel' });
-    expect(dataOf(h).pendingTerminalClose?.path).toBe('terminal:term-panel');
-    h.send({ type: 'MOVE_TERMINAL_TO_PANEL', path: 'terminal:term-panel' });
-    expect(dataOf(h).pendingTerminalClose).toBeNull();
-
-    // Delete tab group containing the terminal tab
-    h.send({ type: 'ADD_TAB', tab: terminalTab('term-grp') });
-    h.send({ type: 'CREATE_GROUP', name: 'Work', tabPaths: ['terminal:term-grp'] });
-    const groupId = dataOf(h).tabGroups[0]!.id;
-    h.send({ type: 'CLOSE_TAB', path: 'terminal:term-grp' });
-    expect(dataOf(h).pendingTerminalClose?.path).toBe('terminal:term-grp');
-    h.send({ type: 'DELETE_GROUP', groupId, closeTabsInGroup: true });
-    expect(dataOf(h).pendingTerminalClose).toBeNull();
+    expect(ended()).toEqual([]);
+    expect(h.data().panelTerminal.id).toBe('Terminal-1');
   });
 
-  it('short-circuits CONFIRM_CLOSE_TERMINAL when the pending tab is no longer open', () => {
-    const h = started();
-    // Reach a state where pendingTerminalClose is non-null while its path is absent from openFiles
-    h.send({
-      type: 'ADD_TAB',
-      tab: { path: '/src/other.ts', content: '', modified: false },
-      extraUpdates: { pendingTerminalClose: { path: 'terminal:term-stale', name: 'stale' } },
-    });
-    expect(dataOf(h).pendingTerminalClose).toEqual({ path: 'terminal:term-stale', name: 'stale' });
-    expect(dataOf(h).openFiles.some((f) => f.path === 'terminal:term-stale')).toBe(false);
+  it('closes the tabs alone where several are closed at once', async () => {
+    const { h, prompts, ended } = await withTerminal(true);
+    await h.open('/work/a.ts');
+    h.close('Terminal-1', '/work/a.ts');
 
-    h.reset();
-    h.send({ type: 'CONFIRM_CLOSE_TERMINAL' });
-    expect(dataOf(h).pendingTerminalClose).toBeNull();
-    expect(h.tellsOf('explorer.CLOSE_FILE')).toHaveLength(0);
-    expect(h.asksOf('CLOSE')).toHaveLength(0);
-    expect(dataOf(h).openFiles.map((f) => f.path)).toEqual(['/src/other.ts']);
+    expect(h.names()).toEqual([]);
+    expect(prompts.confirmations).toEqual([]);
+    expect(ended()).toEqual([]);
+  });
+
+  it('ends nothing when the terminal ended by itself before the answer', async () => {
+    const answer = Promise.withResolvers<boolean>();
+    startFeTestRuntime({ prompts: { ...fakePrompts(), confirm: () => answer.promise } });
+    const h = await start();
+    await h.openTerminal('Terminal-1');
+    h.close('Terminal-1');
+    await h.listTerminals('Terminal-2');
+    expect(h.names()).toEqual([]);
+
+    answer.resolve(true);
+    await settled();
+
+    expect(h.asksOf('CLOSE')).toEqual([]);
   });
 });

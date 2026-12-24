@@ -42,18 +42,18 @@
       <!-- Error alert banner -->
       <div v-if="showError" class="flex items-center gap-2 px-3 py-1.5 bg-red-950/60 border-b border-red-900/50 text-red-300 text-xs">
         <AlertCircle :size="14" class="shrink-0" />
-        <span class="flex-1 truncate">{{ code.data.error }}</span>
+        <span class="flex-1 truncate">{{ explorer?.data.error }}</span>
         <button
           type="button"
           aria-label="Dismiss"
-          @click="dismissedError = code.data.error"
+          @click="dismissedError = explorer?.data.error"
           class="shrink-0 p-0.5 rounded hover:bg-red-900/50 text-red-400 hover:text-red-200 transition-colors"
         >
           <X :size="14" />
         </button>
       </div>
 
-      <div v-if="code.data.isLoading && rootFiles.length === 0" class="flex items-center justify-center flex-1">
+      <div v-if="explorer?.data.loadingDirs[baseDirectory] && rootFiles.length === 0" class="flex items-center justify-center flex-1">
         <div class="text-sm text-neutral-400">Loading...</div>
       </div>
 
@@ -129,8 +129,21 @@ const findFile = (path: string): FileInfo | undefined =>
   [rootFiles.value, ...Object.values(dirContents.value)].flat().find((file) => file.path === path);
 
 // Error dismissal
-const dismissedError = ref<string | null>(null);
-const showError = computed(() => !!code.value.data.error && code.value.data.error !== dismissedError.value);
+const dismissedError = ref<string | null>();
+const showError = computed(() => Boolean(explorer.value?.data.error) && explorer.value?.data.error !== dismissedError.value);
+
+/** The files that are open in tabs */
+const openFiles = computed(() => code.value.data.tabs.tabs.filter((tab) => tab.kind === 'file'));
+
+function openFile(path: string, editorMode?: 'richText' | 'plainText') {
+  sendCode({ type: 'OPEN_FILE', path, editorMode });
+}
+
+/** Keeps the tab of a file that was opened as a preview */
+function keepFile(path: string) {
+  const tab = openFiles.value.find((file) => file.path === path);
+  if (tab) sendCode({ type: 'KEEP_TAB', id: tab.id });
+}
 
 // Delete functionality
 const showDeleteDialog = ref(false);
@@ -140,8 +153,8 @@ const deleteDescription = computed(() => {
   const file = fileToDelete.value;
   if (!file) return '';
   const question = `Are you sure you want to delete '${file.name}'? This action cannot be undone.`;
-  const unsaved = code.value.data.openFiles
-    .filter((tab) => tab.modified && isAtOrUnder(tab.path, file.path))
+  const unsaved = openFiles.value
+    .filter((tab) => tab.isUnsaved && isAtOrUnder(tab.path, file.path))
     // From the folder, since files in two of its folders may have one name
     .map((tab) => tab.path.slice(file.path.length + 1) || file.name);
   if (unsaved.length === 0) return question;
@@ -220,9 +233,7 @@ provide('explorer-expand-dir', (path: string) => {
 provide('explorer-collapse-dir', (path: string) => {
   send({ type: 'explorer.COLLAPSE_DIRECTORY', path });
 });
-provide('explorer-open-file', (path: string, editorMode?: 'richText' | 'plainText') => {
-  send({ type: 'explorer.OPEN_FILE', path, editorMode });
-});
+provide('explorer-open-file', openFile);
 
 const codeSettings = useSettings('code');
 const storedCodeSettings = codeSettings.value;
@@ -245,9 +256,7 @@ provide('explorer-open-terminal', (path: string) => {
 provide('explorer-search-in-folder', (path: string) => {
   sendCode({ type: 'SEARCH_IN_FOLDER', folder: path });
 });
-provide('explorer-promote-preview', (path: string) => {
-  sendCode({ type: 'PROMOTE_PREVIEW_TAB', path });
-});
+provide('explorer-promote-preview', keepFile);
 provide('explorer-selected-paths', () => selectedPaths.value);
 provide('explorer-current-path', () => currentPath.value);
 provide('explorer-selected-for', selectedFor);
@@ -426,8 +435,8 @@ const handleKeydown = (e: KeyboardEvent) => {
     if (findFile(path)?.type === 'directory') {
       send({ type: expandedDirs.value[path] ? 'explorer.COLLAPSE_DIRECTORY' : 'explorer.EXPAND_DIRECTORY', path });
     } else {
-      sendCode({ type: 'PROMOTE_PREVIEW_TAB', path });
-      send({ type: 'explorer.OPEN_FILE', path });
+      keepFile(path);
+      openFile(path);
     }
     return;
   }

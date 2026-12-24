@@ -207,7 +207,6 @@ const { state: code, send: sendCode, child } = useState('code');
 const { state: search, send } = useState(() => child('search'));
 // What is in the box, which is what the results under it are of also when the panel is shown again
 const searchQuery = ref(search.value?.data.searchQuery ?? '');
-const { send: sendExplorer } = useState(() => child('explorer'));
 const searchResults = computed(() => search.value?.data.searchResults ?? []);
 const baseDirectory = computed(() => code.value.data.baseDirectory);
 
@@ -352,22 +351,8 @@ const toggleResultExpanded = (path: string) => {
   }
 };
 
-const openMatch = (result: SearchResult, match: SearchMatch) => {
-  // Open file through explorer
-  sendExplorer({
-    type: 'explorer.OPEN_FILE',
-    path: result.path,
-  });
-
-  // Tell the code surface to scroll to this line once the file is active
-  sendCode({
-    type: 'REVEAL_LINE',
-    filePath: result.path,
-    line: match.line,
-    column: match.column,
-    lineText: match.lineText,
-  });
-};
+const openMatch = ({ path }: SearchResult, { line, column, lineText }: SearchMatch) =>
+  sendCode({ type: 'OPEN_FILE', path, at: { line, column, text: lineText } });
 
 const getRelativePath = (path: string) => {
   if (baseDirectory.value && path.startsWith(baseDirectory.value)) {

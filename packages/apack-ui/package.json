@@ -261,16 +261,6 @@
       "types": "./dist/composables/usePopupKeys.d.ts",
       "default": "./dist/composables/usePopupKeys.js"
     },
-    "./composables/useTabDragDrop": {
-      "@apackdev/source": "./src/composables/useTabDragDrop.ts",
-      "types": "./dist/composables/useTabDragDrop.d.ts",
-      "default": "./dist/composables/useTabDragDrop.js"
-    },
-    "./composables/useTabKeys": {
-      "@apackdev/source": "./src/composables/useTabKeys.ts",
-      "types": "./dist/composables/useTabKeys.d.ts",
-      "default": "./dist/composables/useTabKeys.js"
-    },
     "./design/ActionRow": {
       "@apackdev/source": "./src/design/ActionRow.ts",
       "types": "./dist/design/ActionRow.d.ts",

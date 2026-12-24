@@ -133,7 +133,7 @@
 import { ref, computed, watch, nextTick, onMounted, onUnmounted, useId, type ComponentPublicInstance } from 'vue';
 import { useShell } from '@apackdev/sdk/fe';
 import { useState } from '#generated/fe.ts';
-import type { QuickOpenResult } from '#features/code/fe/state.ts';
+import type { QuickOpenResult } from '#features/code/fe/features/explorer/state.ts';
 import { getFileIcon } from '#features/code/fe/utils/file-icons.ts';
 import { fuzzySearch, highlightMatches } from '#features/code/fe/utils/fuzzy-search.ts';
 import { getRecencyScore } from '#features/code/fe/utils/recent-files.ts';
@@ -170,18 +170,19 @@ const overlayStyle = computed(() => ({
 }));
 const hoveredIndex = ref(-1);
 
+const openFilePaths = computed(() => code.value.data.tabs.tabs.flatMap((tab) => (tab.kind === 'file' ? [tab.path] : [])));
+
 // Computed filtered results
 const filteredResults = computed<EnhancedSearchResult[]>(() => {
   if (!searchQuery.value.trim()) {
     // When no query, show recent files first
-    const openFilePaths = code.value.data.openFiles.map((f) => f.path);
 
     // First, add currently open files ordered by recency
     const openFileResults: EnhancedSearchResult[] = [];
 
     // Order open files by their position in recentlyOpenedFiles
     for (const recentPath of code.value.data.recentlyOpenedFiles) {
-      if (openFilePaths.includes(recentPath)) {
+      if (openFilePaths.value.includes(recentPath)) {
         const fileItem = code.value.data.quickOpenResults.find((item) => item.path === recentPath);
         if (fileItem) {
           openFileResults.push({
@@ -196,7 +197,7 @@ const filteredResults = computed<EnhancedSearchResult[]>(() => {
     }
 
     // Add any open files that aren't in recent files (shouldn't happen, but just in case)
-    for (const openPath of openFilePaths) {
+    for (const openPath of openFilePaths.value) {
       if (!openFileResults.some((result) => result.item.path === openPath)) {
         const fileItem = code.value.data.quickOpenResults.find((item) => item.path === openPath);
         if (fileItem) {
@@ -218,7 +219,7 @@ const filteredResults = computed<EnhancedSearchResult[]>(() => {
     // Go through recent files in order (they're already sorted by recency)
     for (const recentPath of code.value.data.recentlyOpenedFiles) {
       if (recentCount >= 10) break; // Show max 10 recent files
-      if (openFilePaths.includes(recentPath)) continue; // Skip if already open
+      if (openFilePaths.value.includes(recentPath)) continue; // Skip if already open
 
       const fileItem = code.value.data.quickOpenResults.find((item) => item.path === recentPath);
       if (fileItem) {
@@ -234,7 +235,7 @@ const filteredResults = computed<EnhancedSearchResult[]>(() => {
     }
 
     // Finally, add other files
-    const shownPaths = [...openFilePaths, ...code.value.data.recentlyOpenedFiles];
+    const shownPaths = [...openFilePaths.value, ...code.value.data.recentlyOpenedFiles];
     const otherFileResults: EnhancedSearchResult[] = code.value.data.quickOpenResults
       .filter((item) => !shownPaths.includes(item.path))
       .slice(0, 20)
@@ -278,7 +279,7 @@ const filteredResults = computed<EnhancedSearchResult[]>(() => {
 
       // Mark if it's a recent file
       const isRecent = code.value.data.recentlyOpenedFiles.includes(result.item.path);
-      const isOpen = code.value.data.openFiles.some((f) => f.path === result.item.path);
+      const isOpen = openFilePaths.value.includes(result.item.path);
 
       return {
         ...result,

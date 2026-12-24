@@ -34,7 +34,7 @@ function bar(given: { staged?: boolean; unsaved?: boolean; busy?: boolean } = {}
   const onReveal = vi.fn();
   app = createApp({ render: () => h(DiffHunkBar, { ...props, onApply, onReveal }) });
   app.mount(document.body.appendChild(document.createElement('div')));
-  const button = (title: string) => document.querySelector<HTMLButtonElement>(`button[title="${title}"]`)!;
+  const button = (label: string) => document.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
   const apply = () => document.querySelector<HTMLButtonElement>('[data-testid="apply-hunk"]');
   return { props, onApply, onReveal, button, apply, text: () => document.body.textContent ?? '' };
 }
@@ -42,7 +42,7 @@ function bar(given: { staged?: boolean; unsaved?: boolean; busy?: boolean } = {}
 it('names the piece it is on and stages that one', async () => {
   const { text, apply, onApply } = bar();
   expect(text()).toContain('Change 1 of 2 · lines 1–6');
-  expect(apply()!.textContent).toBe('Stage this change');
+  expect(apply()!.textContent?.trim()).toBe('Stage this change');
 
   apply()!.click();
 
@@ -65,7 +65,7 @@ it('moves to the next piece, goes to where it changed, and comes round to the fi
 });
 
 it('offers to take a piece back when the pieces are of what is staged', () => {
-  expect(bar({ staged: true }).apply()!.textContent).toBe('Unstage this change');
+  expect(bar({ staged: true }).apply()!.textContent?.trim()).toBe('Unstage this change');
 });
 
 // The pieces are of the file as it was saved, and an edit not yet saved is in none of them

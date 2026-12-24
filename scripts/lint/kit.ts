@@ -25,7 +25,12 @@ export const NOT_ON_THE_KIT: Readonly<Record<string, readonly string[]>> = {
     'packages/default-setup/src/features/threads/fe/chat/square-svg.vue',
     'packages/default-setup/src/features/threads/fe/settings.vue',
   ],
-  'rework/code': ['packages/default-setup/src/features/code/**'],
+  'rework/code': [
+    'packages/default-setup/src/features/code/fe/canvas/QuickOpenPalette.vue',
+    'packages/default-setup/src/features/code/fe/canvas/TerminalView.vue',
+    'packages/default-setup/src/features/code/fe/composables/useTerminalActions.ts',
+    'packages/default-setup/src/features/code/fe/features/**',
+  ],
   'rework/flows': [
     'packages/apack-ui/src/components/BaseForm.vue',
     'packages/apack-ui/src/components/BaseNode.vue',

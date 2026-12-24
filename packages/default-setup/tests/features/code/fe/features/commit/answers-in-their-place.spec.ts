@@ -1,7 +1,6 @@
-// What the panel waits on belongs to the folder, the tab, the stash list or the history it was asked of. A folder
-// change leaves nothing busy and no write outstanding; an open diff takes only the answer to its latest ask; a
-// piece staged from one diff is held in that diff's tab alone; a stash's files go when the list moves; and a file's
-// history is asked for again as that file's.
+// What the panel waits on belongs to the folder, the stash list or the history it was asked of. A folder change leaves
+// nothing busy and no write outstanding; a stash's files go when the list moves; and a file's history is asked for again
+// as that file's.
 import { afterEach, expect, it } from 'vitest';
 import { startCommit, type CommitHarness } from './_support.ts';
 
@@ -21,18 +20,16 @@ it('leaves nothing busy and no write outstanding when the surface starts over an
   h.sendRemotes({ type: 'PUSH_BRANCH' });
   h.sendStashes({ type: 'STASH_PUSH' });
   h.sendWorktrees({ type: 'WORKTREE_SWITCH', path: '/work/one-wt' });
-  h.send({ type: 'commit.APPLY_HUNK', path: 'a.txt', staged: false, hunk: 'a piece' });
   h.send({ type: 'commit.STAGE_FILES', paths: ['a.txt'] });
 
   h.send({ type: 'CODE_STARTED', directory: '/work/two', openedDirectory: '/work/two' });
 
-  for (const ask of ['push', 'stash', 'switchWorktree', 'applyHunk']) {
+  for (const ask of ['push', 'stash', 'switchWorktree']) {
     expect(h.latestAsk(ask).stopped, `${ask} is waited on by nobody`).toBe(true);
   }
   expect(h.remotes().pending.push).toBe(false);
   expect(h.stashes().pending.stash).toBe(false);
   expect(h.worktrees().at).toBe('idle');
-  expect(h.open().pending.hunk).toBe(false);
   expect(h.latestAsk('stage').stopped, 'the write made of the folder before is waited on by nobody').toBe(true);
   // The new folder's status is shown: no write of the folder before is waited on
   await h.latestAsk('readStatus').answer({
@@ -45,33 +42,6 @@ it('leaves nothing busy and no write outstanding when the surface starts over an
     watching: true,
   });
   expect(h.open().data.gitStatus.map((file) => file.path)).toEqual(['b.txt']);
-});
-
-it('takes only the answer to the latest ask for an open diff', async () => {
-  const h = open({ openDiffs: [{ tab: 'diff:a.txt:unstaged', path: 'a.txt', staged: false }] });
-  h.send({ type: 'commit.VIEW_DIFF', path: 'a.txt', staged: false });
-  h.send({ type: 'commit.VIEW_DIFF', path: 'a.txt', staged: false });
-  const [older, newer] = h.asksOf('readDiff');
-  const diff = (modifiedContent: string) => ({ path: 'a.txt', staged: false, originalContent: '', modifiedContent });
-
-  expect(older!.stopped, 'the ask before it is stopped, so its answer is never taken').toBe(true);
-  await newer!.answer(diff('newer'));
-
-  expect(h.reportsOf('REFRESH_DIFF_TAB').map((r) => (r as unknown as { diff: { modifiedContent: string } }).diff.modifiedContent)).toEqual([
-    'newer',
-  ]);
-  expect(h.reportsOf('OPEN_DIFF_TAB')).toEqual([]);
-});
-
-it("holds a piece staged from one diff in that diff's tab, through another file's diff being read", async () => {
-  const h = open();
-  h.send({ type: 'commit.APPLY_HUNK', path: 'a.txt', staged: false, hunk: 'h1' });
-  await h.latestAsk('applyHunk').answer(undefined);
-
-  h.send({ type: 'commit.VIEW_DIFF', path: 'b.txt', staged: false });
-  await h.latestAsk('readDiff').answer({ path: 'b.txt', staged: false, originalContent: '', modifiedContent: '' });
-
-  expect(h.root().data.appliedHunks, "and not in the same file's staged diff").toEqual({ 'diff:a.txt:unstaged': ['h1'] });
 });
 
 async function stashesListed(h: CommitHarness, messages: string[]) {

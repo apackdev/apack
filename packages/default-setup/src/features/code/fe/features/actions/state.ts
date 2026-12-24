@@ -1,72 +1,16 @@
-import type { ActionEntity, ActionParameter } from '@apackdev/sdk';
+import type { ActionParameter } from '@apackdev/sdk';
 import type { IdOf } from '@apackdev/sdk/define';
-import { state, type PackNet } from '#generated/state.ts';
-import type { ActionTab } from '../../contract.ts';
-export type { ActionTab } from '../../contract.ts';
-
-type CodeAsks = PackNet['systems']['code']['asks'];
-
-export type CodeActionsReport =
-  | { type: 'CODE_ACTIONS_SHOW_TAB'; tab: ActionTab }
-  /** `content` is what was saved, which the tab may have moved on from */
-  | { type: 'CODE_ACTIONS_ACTION_SAVED'; action: ActionEntity; content: string }
-  | { type: 'CODE_ACTIONS_SAVE_FAILED'; actionId: string; message: string };
+import { state } from '#generated/state.ts';
 
 export type CodeActionsEvent =
-  | { type: 'codeActions.OPEN_ACTION'; actionId: string }
-  | { type: 'codeActions.SAVE_ACTION'; actionId: string; content: string }
-  // Tab restoration
-  | { type: 'codeActions.OPEN_TABS'; actionIds: string[] }
   /** The panel's edits, which the actions surface has its system make */
   | { type: 'codeActions.UPDATE_INPUT'; actionId: string; input: Record<string, ActionParameter> }
   | { type: 'codeActions.UPDATE_LABEL'; actionId: string; label: string }
   | { type: 'codeActions.DELETE'; actionId: IdOf }
   | { type: 'codeActions.CREATE_INLINE'; label: string; actionFn: string; input: Record<string, ActionParameter> };
 
-type CodeActionsShape = {
-  reports: CodeActionsReport;
-  calls: {
-    open: { readonly many: CodeAsks['openAction']['args'] };
-    save: { readonly many: CodeAsks['saveAction']['args'] };
-  };
-};
-
-export const actionsState = state<CodeActionsShape, CodeActionsEvent>()({
-  calls: ({ many }) => ({
-    // The asks about an action's code. Several run at once, one per tab opening or saving.
-    open: many('code', 'openAction', {
-      done: (outcome, { report }) => {
-        if (!outcome.ok) return;
-        const action = outcome.value;
-        const tab: ActionTab = {
-          path: `action:${action.id}`,
-          content: action.actionFn || '',
-          modified: false,
-          isAction: true,
-          actionEntity: action,
-        };
-        report({ type: 'CODE_ACTIONS_SHOW_TAB', tab });
-      },
-    }),
-    save: many('code', 'saveAction', {
-      done: (outcome, { input: { actionId, actionFn }, report }) => {
-        if (outcome.ok) report({ type: 'CODE_ACTIONS_ACTION_SAVED', action: outcome.value, content: actionFn });
-        else report({ type: 'CODE_ACTIONS_SAVE_FAILED', actionId, message: outcome.failure.message });
-      },
-    }),
-  }),
+export const actionsState = state<{}, CodeActionsEvent>()({
   on: {
-    'codeActions.OPEN_ACTION': ({ actionId }, { call }) => {
-      call('open', { actionId });
-    },
-    'codeActions.SAVE_ACTION': ({ actionId, content }, { call }) => {
-      call('save', { actionId, actionFn: content });
-    },
-    'codeActions.OPEN_TABS': ({ actionIds }, { call }) => {
-      for (const actionId of actionIds) {
-        call('open', { actionId });
-      }
-    },
     'codeActions.UPDATE_INPUT': ({ actionId, input }, { tell }) => {
       tell({ surface: 'actions' }, { type: 'ACTION.UPDATE_INPUT', actionId, input });
     },
