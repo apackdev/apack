@@ -76,8 +76,8 @@ is `packs/runtime/start.ts`, which a start and a reset share.
 
 **Registered.** A program makes one registry (`createPackRegistry()`), and no module keeps anything of one. A pack's
 facts are read from its manifest, and its code is bound to them by name (`packs/bind.ts`): where one has a name the
-other hasn't, the pack doesn't run. A pack that can't be loaded has the reason recorded, which the Packs page shows, and
-the others load.
+other hasn't, the pack doesn't run. A pack that can't be loaded has the reason recorded, which Settings → Installed packs
+shows, and the others load.
 
 **A name that packs share is one pack's** (`packs/claims.ts`): of an entity, a relation, a role, a rank, a short code, a
 service, a flow event, an artifact, a message block, a reference, a designation, a script language, an extension of the
