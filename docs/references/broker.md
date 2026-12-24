@@ -180,8 +180,8 @@ place.
   this machine: into the app's data directory, in a folder only the user can read, which goes when the terminal is
   closed. What else lies there at a start and belongs to no terminal's row is removed then, once the rows were read.
 - **The name the last program gave the terminal**, which is in the recording too. A restored session begins with it, and
-  nothing tells whose it is. So the pack's hooks for zsh and bash take it back before the first prompt, and fish names
-  the terminal at each prompt itself. One whose shell does neither may show the old name until a program gives another.
+  nothing tells whose it is. The app shows it nowhere: it calls a terminal after its folder, or as the person named it.
+  A pack that opens sessions of its own hears it as their `title`, and the old one until a program gives another.
 - **The shell itself, where asked.** `keep` marks a session to outlive the app's hold on the broker. The broker then
   stays for as long as it has one, and the next start finds it by the id on its terminal's row and takes it up again. A
   terminal's mark is its shell's: the shell that replaces a kept one is kept too. A kept shell that no terminal takes up
