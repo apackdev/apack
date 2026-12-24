@@ -3,7 +3,7 @@ import type { IdOf } from '@apackdev/sdk/define';
 import { threadQueries } from '#features/threads/be/repository/index.ts';
 import type { ToolActivityEntry } from '#features/threads/be/types.ts';
 import { askOnce } from './one-off.ts';
-import { promptNamed } from './prompts.ts';
+import { promptText } from './prompts.ts';
 
 /** The most of it an agent is given, in characters: the end of it, for a thread that is longer */
 const MOST = 400_000;
@@ -16,7 +16,7 @@ export async function recapOf(thread: IdOf, signal: AbortSignal): Promise<string
   const said = saidIn(thread, { tools: true }).join('\n\n');
   if (!said) return undefined;
   const text = said.length > MOST ? `[What came before this is left out]\n\n${said.slice(-MOST)}` : said;
-  return askOnce({ system: promptNamed('Recap System'), text, signal });
+  return askOnce({ system: await promptText('recap'), text, signal });
 }
 
 /** Makes up a name for a thread from what was said in it last. Nothing where nothing was */

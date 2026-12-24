@@ -25,11 +25,7 @@ export function getCompiledDir(): string {
  * besides the entry's own `onUserEdit` — which the caller merges in, since it is the manifest's to say and
  * not this table's.
  */
-const SPECIALTY_APPLIERS: Record<string, { factory: string; options: Record<string, unknown> }> = {
-  actions: { factory: 'createFormatApplier', options: { key: 'actions', entities: ['Action'], identity: ['label'] } },
-  prompts: { factory: 'createFormatApplier', options: { key: 'prompts', entities: ['Prompt'], identity: ['label'] } },
-  flows: { factory: 'createFlowApplier', options: {} },
-};
+const SPECIALTY_APPLIERS: Record<string, { factory: string; options: Record<string, unknown> }> = {};
 
 /**
  * The pack's content runtime (entity types, relation kinds, repositories, content writers), what applying its
@@ -71,7 +67,7 @@ export function generateAppliers(context: GenerationContext): string {
   for (const [name, format] of Object.entries(manifest.content?.formats ?? {})) {
     for (const entity of formatEntities(format)) {
       if (!entityNames.has(entity)) {
-        throw new Error(`Content format "${name}": entity "${entity}" isn't declared by this pack, its dependencies or the SDK`);
+        throw new Error(`Content format "${name}": entity "${entity}" isn't declared by this pack or its dependencies`);
       }
     }
   }
@@ -93,8 +89,6 @@ export function generateAppliers(context: GenerationContext): string {
       const specialty = SPECIALTY_APPLIERS[key]!;
       applierImports.add(specialty.factory);
       const options = { ...specialty.options, ...(source.onUserEdit && { onUserEdit: source.onUserEdit }) };
-      // A factory with a fixed key (`createFlowApplier()`) takes no options at all when the entry declares none,
-      // which is most packs
       registrations.push(`${specialty.factory}(${Object.keys(options).length > 0 ? dataLiteral(options) : ''})`);
       continue;
     }
@@ -103,7 +97,7 @@ export function generateAppliers(context: GenerationContext): string {
     for (const entity of formatEntities(format)) {
       if (!entityNames.has(entity)) {
         throw new Error(
-          `Content "${key}": format "${source.formatRef}" writes entity "${entity}", which isn't declared by this pack, its dependencies or the SDK`,
+          `Content "${key}": format "${source.formatRef}" writes entity "${entity}", which neither this pack nor its dependencies declare`,
         );
       }
     }

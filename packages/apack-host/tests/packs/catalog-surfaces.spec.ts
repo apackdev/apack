@@ -15,7 +15,7 @@ import { appSettingsDefinition } from '../../src/features/settings/be/app-defini
 
 startTestRuntime({ appVersion: '1.0.0' });
 
-const feature = { description: 'Open actions', surface: { label: 'Actions', state: 'missing.ts' } };
+const feature = { description: 'Open documents', surface: { label: 'Documents', state: 'missing.ts' } };
 function source(id: string, enabled = true) {
   const manifest = { id, name: id, version: '1.0.0', features: { view: feature } };
   return {
@@ -25,27 +25,29 @@ function source(id: string, enabled = true) {
       manifest,
       declarationRevision: _declarationRevision(manifest),
       format: PACK_SNAPSHOT_FORMAT,
-      types: { entities: {}, relKinds: {}, roles: {} },
+      types: { entities: { Document: 'Document' }, relKinds: {}, roles: {} },
       facades: {},
       eventContracts: eventContractsFixture(manifest),
-      entityDestinations: { Action: 'view' },
+      entityDestinations: { Document: 'view' },
     },
   };
 }
 
 it('projects compiled claims without source or activation, leaving source previews unbuilt', () => {
   const catalog = createContributionCatalog(appSettingsDefinition);
-  catalog.setNative([{ id: 'native', features: { view: feature }, entityDestinations: { Prompt: 'view' } }]);
+  catalog.setNative([
+    { id: 'native', features: { view: { ...feature, entities: { Folder: {} } } }, entityDestinations: { Folder: 'view' } },
+  ]);
   catalog.replace([source('installed', false)]);
   const manifest = { ...source('source').snapshot.manifest, id: 'source' };
   catalog.setSources([{ dir: '/no-sources', manifest, declarationRevision: _declarationRevision(manifest) }]);
   expect(catalog.surfaces()).toMatchObject([
-    { featureRef: 'native/view', description: 'Open actions', opens: ['Prompt'] },
-    { featureRef: 'installed/view', enabled: false, opens: ['Action'] },
+    { featureRef: 'native/view', description: 'Open documents', opens: ['Folder'] },
+    { featureRef: 'installed/view', enabled: false, opens: ['Document'] },
     { featureRef: 'source/view', origin: 'source' },
   ]);
   expect(catalog.surfaces()[2]).not.toHaveProperty('opens');
-  expect(Reflect.set(catalog.surfaces()[0].opens!, 0, 'Action')).toBe(false);
+  expect(Reflect.set(catalog.surfaces()[0].opens!, 0, 'Document')).toBe(false);
 });
 
 it('refuses enabled conflicts atomically, naming both owners; disabled claims do not compete', () => {
@@ -54,9 +56,9 @@ it('refuses enabled conflicts atomically, naming both owners; disabled claims do
     second = source('second', false);
   catalog.replace([first, second]);
   const before = catalog.getSnapshot();
-  expect(() => catalog.assertPackEnabled('second', true)).toThrow(/Action.*first\/view.*second\/view/);
-  expect(() => catalog.replace([first, { ...second, enabled: true }])).toThrow(/Action.*first\/view.*second\/view/);
-  expect(() => catalog.assertPackDestinations(second)).toThrow(/Action.*first\/view.*second\/view/);
+  expect(() => catalog.assertPackEnabled('second', true)).toThrow(/Document.*first\/view.*second\/view/);
+  expect(() => catalog.replace([first, { ...second, enabled: true }])).toThrow(/Document.*first\/view.*second\/view/);
+  expect(() => catalog.assertPackDestinations(second)).toThrow(/Document.*first\/view.*second\/view/);
   expect(catalog.getSnapshot()).toBe(before);
   expect(catalog.get('second')!.enabled).toBe(false);
   catalog.replace([
@@ -70,9 +72,11 @@ it('checks native destinations and conflicts before publishing composition chang
   const catalog = createContributionCatalog(appSettingsDefinition);
   catalog.replace([source('installed')]);
   const before = catalog.getSnapshot();
-  const invalid: Record<string, string>[] = [{ Action: 'view' }, { Missing: 'view' }, { Prompt: 'constructor' }];
+  const invalid: Record<string, string>[] = [{ Document: 'view' }, { Missing: 'view' }, { Folder: 'constructor' }];
   for (const entityDestinations of invalid) {
-    expect(() => catalog.setNative([{ id: 'native', features: { view: feature }, entityDestinations }])).toThrow(/Entity destination/);
+    expect(() =>
+      catalog.setNative([{ id: 'native', features: { view: { ...feature, entities: { Folder: {} } } }, entityDestinations }]),
+    ).toThrow(/Entity destination/);
     expect(catalog.getSnapshot()).toBe(before);
   }
 });
@@ -94,7 +98,7 @@ it('refuses a conflicting verified candidate before importing its executable ent
     sealPack(dir);
     const previous = catalog.getSnapshot();
     expect(loadSingleExternalPack({ catalog }, dir)).toMatchObject({
-      problem: expect.stringMatching(/Action.*incumbent\/view.*candidate\/view/),
+      problem: expect.stringMatching(/Document.*incumbent\/view.*candidate\/view/),
     });
     expect(fs.existsSync(marker)).toBe(false);
     expect(catalog.getSnapshot()).toBe(previous);
@@ -122,8 +126,8 @@ it('reports every competing installed owner without stopping boot or importing i
     }
     const registry = createPackRegistry();
     expect(loadExternalPacks(registry)).toEqual([]);
-    expect(registry.loadProblem('first')).toMatch(/Action.*first\/view.*second\/view/);
-    expect(registry.loadProblem('second')).toMatch(/Action.*first\/view.*second\/view/);
+    expect(registry.loadProblem('first')).toMatch(/Document.*first\/view.*second\/view/);
+    expect(registry.loadProblem('second')).toMatch(/Document.*first\/view.*second\/view/);
     expect(registry.catalog.getSnapshot().problems.map((problem) => problem.id)).toEqual(['first', 'second']);
     expect(loadSingleExternalPack(registry, path.join(packsDir, 'first'))).toMatchObject({
       problem: expect.stringContaining('second/view'),
@@ -150,7 +154,7 @@ function referencing(id: string, enabled = true) {
       manifest,
       declarationRevision: _declarationRevision(manifest),
       format: PACK_SNAPSHOT_FORMAT,
-      types: { entities: {}, relKinds: {}, roles: {} },
+      types: { entities: { Document: 'Document' }, relKinds: {}, roles: {} },
       facades: {},
       eventContracts: eventContractsFixture(manifest),
       entityDestinations: {},

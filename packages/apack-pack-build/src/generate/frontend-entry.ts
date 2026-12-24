@@ -5,7 +5,7 @@ import { _settingsParts, type SettingsDefinition } from '@apackdev/sdk/framework
 import { _declarationRevision, packFeatures } from '@apackdev/pack-format';
 import { dataLiteral, propertyKey } from '../code-literals.ts';
 import { HEADER, surfaceBinding, toImportPath } from './output.ts';
-import { artifactDefinitionsFE, blockDefinitionsFE, frontendBindings, stepDefinitionsFor } from './contributions.ts';
+import { artifactDefinitionsFE, blockDefinitionsFE, frontendBindings } from './contributions.ts';
 import { componentFile, valueExport } from './targets.ts';
 import type { GenerationContext } from './context.ts';
 
@@ -81,7 +81,6 @@ export function generateFrontendEntry(context: GenerationContext): string {
 
   const blocks = blockDefinitionsFE(context);
   const artifacts = artifactDefinitionsFE(context);
-  const steps = stepDefinitionsFor(context, 'frontend');
 
   const extraImports: string[] = [];
   if (features.some((feature) => feature.references)) extraImports.push("import { FEATURE_REFERENCES } from './references.ts';");
@@ -117,7 +116,7 @@ export function generateFrontendEntry(context: GenerationContext): string {
       parts.push(`isSuggestionActive: ${editorBinding(`${label}.isSuggestionActive`, contribution.isSuggestionActive, true)}`);
     return `${propertyKey(id)}: { ${parts.join(', ')} }`;
   });
-  extraImports.push(...steps.imports, ...artifacts.imports, ...blocks.imports);
+  extraImports.push(...artifacts.imports, ...blocks.imports);
   const appExt = Object.entries(frontend.appExtensions ?? {});
   for (const [key, extPath] of appExt) {
     extraImports.push(`import __appExtension_${key} from '${toImportPath(root, extPath)}';`);
@@ -134,7 +133,6 @@ export function generateFrontendEntry(context: GenerationContext): string {
     });
     if (entries.length) regProps.push(`  ${field}: { ${entries.join(', ')} },`);
   }
-  if (steps.literal) regProps.push(`  steps: ${steps.literal},`);
   if (contributions.length) regProps.push(`  textEditor: { ${contributions.join(', ')} },`);
   if (appExt.length) {
     const extObj = appExt.map(([key]) => `${propertyKey(key, key)}: __appExtension_${key}`).join(', ');

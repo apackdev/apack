@@ -75,7 +75,7 @@ export const defineAction = <F extends Fields = {}>({
   output?: Fields;
 }): ScriptDefinition => ({ ...(action as Omit<ScriptDefinition, 'kind' | 'params'>), kind: 'action', params: params ?? {} });
 
-/** Text to ask a model, made from what it is given: `` run: ({ params }) => `Summarise this:\n${params.text}` `` */
+/** Text to ask a model, made from what it is given: `` run({ params }) { return `Summarise this:\n${params.text}`; } `` */
 export const definePrompt = <F extends Fields = {}>({
   params,
   ...prompt

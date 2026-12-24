@@ -18,8 +18,6 @@ packages/apack-pack-format/apack.schema.json
 packages/apack-host/src/packs/runtime/sdk-modules.ts
 # scripts/app-settings-types.ts, compared byte for byte by packages/apack-host/tests/features/settings/app.spec.ts
 packages/apack-sdk/src/types/app-settings.ts
-# npm run content-parity:update, and the exported flows
-**/__golden__/
 # Other tools' own settings
 .vscode/
 # Icon Composer's documents

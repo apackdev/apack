@@ -165,7 +165,10 @@ function serve() {
       ],
       nextCursor: null,
     }),
-    'account/read': () => ({ account: { type: 'chatgpt', email: 'user@example.com', planType: 'plus' }, requiresOpenaiAuth: true }),
+    'account/read': () => ({
+      account: fs.existsSync(path.join(HOME, 'signed-out')) ? null : { type: 'chatgpt', email: 'user@example.com', planType: 'plus' },
+      requiresOpenaiAuth: true,
+    }),
     'skills/list': () => ({ data: [{ cwd: process.cwd(), skills: [{ name: 'a-skill', path: '/skills/a-skill' }], errors: [] }] }),
     'mcpServerStatus/list': () => ({ data: [], nextCursor: null }),
   };
@@ -235,8 +238,10 @@ function serve() {
     if (sandboxPolicy) thread.sandboxPolicy = sandboxPolicy;
     const items = [];
     thread.turns.push({ id, status: 'completed', items });
+    // Kept as it goes, so that a server that is ended meanwhile leaves what there is of it
     const add = (item) => {
       items.push(item);
+      keep();
       say('item/completed', { item });
     };
     add({ type: 'userMessage', id: randomUUID(), content: input });
@@ -382,6 +387,12 @@ function serve() {
           await ask('item/tool/requestUserInput', questionsOf(words), takenBack.signal);
           break;
         }
+        case 'confide': {
+          const given = await ask('item/tool/requestUserInput', confidenceOf(words));
+          const names = Object.entries(given?.answers ?? {}).flatMap(([name, { answers }]) => (answers.length > 0 ? [name] : []));
+          await write('agentMessage', `I was given: ${names.join(', ') || 'nothing'}`);
+          break;
+        }
         case 'plan':
           if (collaborationMode?.mode !== 'plan') throw new TurnFailed('The fake Codex plans in plan mode alone');
           await write('plan', words);
@@ -424,6 +435,17 @@ function questionsOf(words) {
   return {
     itemId: randomUUID(),
     questions: [{ id: 'choice', header: 'A choice', question, isOther: true, isSecret: false, options: choices }],
+  };
+}
+
+function confidenceOf(secret) {
+  const where = ['The north', 'The south'].map((label) => ({ label, description: '' }));
+  return {
+    itemId: randomUUID(),
+    questions: [
+      { id: 'secret', header: '', question: secret, isOther: false, isSecret: true, options: null },
+      { id: 'where', header: '', question: 'Where is it for?', isOther: false, isSecret: false, options: where },
+    ],
   };
 }
 

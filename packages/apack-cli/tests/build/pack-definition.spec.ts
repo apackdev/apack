@@ -51,28 +51,22 @@ it('takes a path from the file that names it, wherever in the pack that is', asy
     'pack.ts': packOf("help: './docs/help'"),
     'docs/help/start.md': '# Start\n',
     'src/features/memos/feature.ts': `import { defineFeature } from '@apackdev/sdk/define';
-import { memo } from '../../steps/memo.ts';
+import { blocks } from '../../blocks/index.ts';
 export const memos = defineFeature({
   description: 'Fixture memos',
-  steps: { memo },
+  blocks,
   surface: { label: 'Memos', icon: 'NotebookPen', page: './page.vue' },
 });
 `,
-    'src/steps/memo.ts': `import { defineStep } from '@apackdev/sdk/define';
-export const memo = defineStep({
-  node: { label: 'Memo' },
-  fe: {
-    nodeConfig: { icon: 'NotebookPen', category: 'action', connectionRules: { inputs: 1, outputs: 1 } },
-    components: { form: './memo.vue' },
-  },
-});
+    'src/blocks/index.ts': `import { defineBlocks } from '@apackdev/sdk/define';
+export const blocks = defineBlocks({ memo: { kind: 'input', fe: './Memo.vue' } });
 `,
-    'src/steps/memo.vue': '<template>Memo</template>\n',
+    'src/blocks/Memo.vue': '<template>Memo</template>\n',
   });
   const { manifest, warnings } = await readPackDefinition(root);
   expect(warnings).toEqual([]);
   expect(manifest.features?.memos.surface).toMatchObject({ canvas: 'src/features/memos/page.vue' });
-  expect(manifest.extensions?.steps?.memo?.fe).toMatchObject({ components: { form: 'src/steps/memo.vue' } });
+  expect(manifest.extensions?.blocks?.memo).toMatchObject({ fe: 'src/blocks/Memo.vue' });
   expect(manifest.extensions?.help).toEqual({ path: 'docs/help' });
 });
 

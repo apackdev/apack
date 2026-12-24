@@ -18,7 +18,7 @@ import type { FlowTrigger } from '@apackdev/sdk/define';
 import SchemaForm, { type JsonSchema } from '@apackdev/ui/components/SchemaForm';
 import Dialog from '@apackdev/ui/design/Dialog';
 import Select from '@apackdev/ui/design/Select';
-import { useFeature } from '#features/scripts/window.ts';
+import { useFeature } from '#generated/fe.ts';
 import { payloadOf } from '../../model/catalog.ts';
 import { readsEvent } from '../../model/document.ts';
 import { scheduledEvent } from '../../model/schedule.ts';

@@ -2,7 +2,7 @@
 // starts again.
 import { transact } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
-import { chatService as chat } from '#features/threads/be/services/chat.ts';
+import * as chat from '#features/threads/be/services/chat.ts';
 import { changeSession, sessionById } from './repository.ts';
 import type { ContextWindow } from './types.ts';
 

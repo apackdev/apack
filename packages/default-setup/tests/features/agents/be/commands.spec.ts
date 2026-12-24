@@ -51,6 +51,14 @@ describe('what is said', () => {
     for (const { threadId } of [first, second]) expect(await quietIn(threadId)).toMatchObject({ state: 'done' });
   });
 
+  it('names the thread it starts after its words, without the address of what it refers to', async () => {
+    const app = await openApp();
+    const said = await app.asked('send', { text: 'say I read [Bread](apack-ref://page/Document-bread) first', folder: work.folder });
+    const { threadId } = (said as { value: { threadId: IdOf } }).value;
+    await quietIn(threadId);
+    expect(thread(threadId).topic).toBe('say I read Bread first');
+  });
+
   it('goes to the agent the thread is set to, which plans where it is set to', async () => {
     const app = await openApp();
     const one = chatWith(work, claude.provider);
@@ -60,6 +68,8 @@ describe('what is said', () => {
     await one.quiet();
     expect(one.turns()).toMatchObject([{ plan: true }]);
     expect(sessionsOf(one.thread).find(({ id }) => id === one.turns()[0].session)).toMatchObject({ provider: codex.provider.id });
+    // A list of threads can be narrowed down to those of an agent
+    expect(thread(one.thread).tags).toEqual([claude.provider.id, codex.provider.id]);
   });
 
   it('goes to the agent of new threads in a new one, or to the one that was talked to last', async () => {
@@ -98,7 +108,7 @@ describe('what is said', () => {
     const app = await openApp();
     const one = chatWith(work, claude.provider);
     const said = { threadId: one.thread, text: 'say hello', plan: false };
-    const messages = (told: Awaited<ReturnType<typeof toldToFlows>>) => told.filter(({ eventType }) => eventType === 'user.message');
+    const messages = (told: Awaited<ReturnType<typeof toldToFlows>>) => told.filter(({ name }) => name === 'user.message');
     const byUser = await toldToFlows(async () => {
       await app.asked('send', said);
       await one.quiet();

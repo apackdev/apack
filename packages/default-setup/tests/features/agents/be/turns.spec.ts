@@ -2,14 +2,15 @@
 // fails. The agents are the fakes, each a real process.
 import { describe, expect, it } from 'vitest';
 import { settles } from '@apackdev/sdk/testing';
-import { unqueue } from '#features/agents/be/agents.ts';
-import { changeTurn, turnById } from '#features/agents/be/repository.ts';
+import { send, unqueue } from '#features/agents/be/agents.ts';
+import { changeSession, changeTurn, turnById } from '#features/agents/be/repository.ts';
+import { slash } from '#features/agents/be/slash.ts';
 import { endAllTurns, endTurn, isHeld, settleTurns } from '#features/agents/be/turn.ts';
 import { transact } from '#generated/ears.ts';
-import { chatQueries } from '#features/threads/be/repository/index.ts';
+import { threadQueries } from '#features/threads/be/repository/index.ts';
 import { settingsOf } from '#generated/settings.ts';
 import { agentsAtWork, toldTo } from './_support/agents-at-work.ts';
-import { AGENTS, chatWith, permit, reply, restartApp, toldToFlows } from './_support/chats.ts';
+import { AGENTS, chatWith, inThread, permit, reply, restartApp, scope, toldToFlows } from './_support/chats.ts';
 
 const work = agentsAtWork();
 
@@ -32,7 +33,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
         endedAt: expect.any(Number),
       });
       expect(one.shown()).toEqual(['user: think how hard then read notes.txt then say done with it', 'assistant: [ok] done with it']);
-      const [, answered] = chatQueries.threadData(one.thread)!.messages!;
+      const [, answered] = threadQueries.messages(one.thread);
       expect(answered).toMatchObject({ id: one.turns()[0].reply, responseTimestamp: expect.any(Number) });
       expect(answered.blocks!.map(({ type, props }) => [type, props.state])).toEqual([
         ['thinking', 'done'],
@@ -50,6 +51,21 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       expect(one.shown().at(-1)).toBe('assistant: I was told: say one | recall');
     });
 
+    it('says in the thread that the agent starts over, where it no longer has its session', async () => {
+      const one = chat();
+      one.say('say one');
+      await one.quiet();
+      transact(() => changeSession(one.session().id, { ref: '11111111-2222-4333-8444-555555555555' }));
+      one.say('say two');
+      await one.quiet();
+      expect(one.shown().slice(2)).toEqual([
+        'user: say two',
+        `system: ⚠️ ${provider.name} no longer has its session, so it starts a new one here and is told what was said.`,
+        'assistant: two',
+      ]);
+      expect(toldTo(work.fakes)).toMatch(/You go on with a conversation the user had before.*say one/);
+    });
+
     it('is told to the flows as it starts, as it asks and as it ends', async () => {
       const one = chat(strict);
       const told = await toldToFlows(async () => {
@@ -58,7 +74,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
         await one.quiet();
       });
       const of = { threadId: one.thread, turnId: one.turns()[0].id, agent: provider.id };
-      expect(told.map(({ eventType, payload }) => [eventType, payload])).toEqual([
+      expect(told.map(({ name, payload }) => [name, payload])).toEqual([
         ['agent.turn.started', of],
         ['agent.turn.asked', { ...of, request: 'permission' }],
         ['agent.turn.ended', { ...of, outcome: 'done' }],
@@ -131,8 +147,8 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       const one = chat();
       const first = one.say('wait go then say one');
       const second = one.say('say two');
-      unqueue(second);
-      unqueue(first);
+      unqueue(second, scope);
+      expect(() => unqueue(first, scope)).toThrow(expect.objectContaining({ kind: 'under-way' }));
       work.fakes.release('go');
       await one.quiet();
       expect(one.shown()).toEqual(['user: wait go then say one', 'user: (cancelled) say two', 'assistant: one']);
@@ -210,14 +226,14 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       one.say('say hello then read notes.txt then wait for-ever');
       one.say('say two');
       await shows(one, 'assistant: [ok] hello');
-      restartApp();
+      await restartApp(work);
       expect(one.turns()).toMatchObject([{ state: 'failed', error: 'The app was restarted before this was done' }]);
       expect(one.shown()).toEqual([
         'user: say hello then read notes.txt then wait for-ever',
         'assistant: [ok] hello\n\n⚠️ The app was restarted before this was done',
         'user: (cancelled) say two',
       ]);
-      expect(chatQueries.threadData(one.thread)!.messages![1].blocks![0].props).toMatchObject({ state: 'error' });
+      expect(threadQueries.messages(one.thread)[1].blocks![0].props).toMatchObject({ state: 'error' });
       one.say('say here again');
       expect(await one.quiet()).toMatchObject({ state: 'done' });
     });
@@ -226,12 +242,12 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       const one = chat(strict);
       one.say('run make it then say done');
       await one.asked();
-      restartApp();
+      await restartApp(work);
       expect(one.turns()).toMatchObject([{ state: 'waiting' }]);
 
       permit(await one.asked());
       expect(one.turns()).toMatchObject([{ state: 'stopped' }, { state: 'running' }]);
-      await one.quiet();
+      expect(await one.quiet()).toMatchObject({ state: 'done' });
       expect(one.shown().slice(0, 3)).toEqual(['user: run make it then say done', 'assistant: [denied]', 'asked: ✓ Approved — make it']);
       expect(toldTo(work.fakes)).toContain('They allow it');
     });
@@ -241,9 +257,9 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       one.say('say hello then read notes.txt then wait for-ever');
       await shows(one, 'assistant: [ok] hello');
       one.stop();
-      restartApp();
+      await restartApp(work);
       expect(one.turns()).toMatchObject([{ state: 'stopped', endedAt: expect.any(Number) }]);
-      expect(chatQueries.threadData(one.thread)!.messages![1].blocks![0].props).toMatchObject({ state: 'done' });
+      expect(threadQueries.messages(one.thread)[1].blocks![0].props).toMatchObject({ state: 'done' });
     });
 
     it('fails a turn that waits for a secret, which is not kept', async () => {
@@ -259,15 +275,11 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
   });
 
   describe('the folder a turn runs in', () => {
-    const nowhere = () => {
-      const one = chat();
-      settingsOf('code').set({ path: ['defaultBaseDirectory'], value: '' });
-      return one;
-    };
+    /** A thread that is started with this said in it, by a user who wants to choose the folder */
+    const startedWith = (text: string) => inThread(send({ agent: provider.id, text, pickFolder: true }, scope).threadId, provider);
 
     it('is asked for where the user wants to choose it, and is where the app works from then on', async () => {
-      const one = nowhere();
-      one.say('say hello', { pickFolder: true });
+      const one = startedWith('say hello');
       const asked = await one.asked();
       expect(asked.request.kind).toBe('folder');
       expect(toldTo(work.fakes)).not.toContain('say hello');
@@ -279,9 +291,16 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       expect(settingsOf('code').get()?.defaultBaseDirectory).toBe(work.folder);
     });
 
-    it('is asked for no more once the user says something else', async () => {
-      const one = nowhere();
-      one.say('say hello', { pickFolder: true });
+    it('is asked for with the first thing said, also where a command was typed before it', async () => {
+      const { threadId } = slash({ agent: provider.id, name: 'model', text: '', pickFolder: true }, scope);
+      const one = inThread(threadId, provider);
+      one.say('say hello');
+      expect((await one.asked()).request.kind).toBe('folder');
+    });
+
+    it('is asked for no more once the user says something else, where the app has one to work in', async () => {
+      settingsOf('code').set({ path: ['defaultBaseDirectory'], value: work.folder });
+      const one = startedWith('say hello');
       await one.asked();
       one.say('say two');
       await one.quiet();

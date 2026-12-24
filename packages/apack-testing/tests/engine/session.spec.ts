@@ -89,7 +89,7 @@ const sessionWith = (overrides: Partial<SessionPage> = {}) => {
   const fake = fakePage();
   const client = fakeApi();
   const errors = ['renderer blew up'];
-  const log = ['[api] boot', '[brain] started a flow', '[api] a thing happened'].join('\n');
+  const log = ['[api] boot', '[flows] started a flow', '[api] a thing happened'].join('\n');
   const session = createSession({
     page: { ...fake.page, ...overrides },
     api: client.api,
@@ -507,13 +507,13 @@ describe('the app log', () => {
     const { session } = sessionWith();
 
     // `since` names a line rather than a time: what a reader wants is "after the thing I just did"
-    expect(await lines(session.logs({ since: 'boot' }))).toEqual(['[brain] started a flow', '[api] a thing happened']);
+    expect(await lines(session.logs({ since: 'boot' }))).toEqual(['[flows] started a flow', '[api] a thing happened']);
   });
 
   it('narrows to one source', async () => {
     const { session } = sessionWith();
 
-    expect(await lines(session.logs({ source: '[brain]' }))).toEqual(['[brain] started a flow']);
+    expect(await lines(session.logs({ source: '[flows]' }))).toEqual(['[flows] started a flow']);
   });
 
   /**

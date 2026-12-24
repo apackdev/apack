@@ -1,15 +1,13 @@
-// The prompts the app ships and the user may change, by their names.
-import { promptService } from '#features/prompts/be/services/prompt.ts';
+// What the agents are asked and told that the user may change: prompts among the scripts.
+import type { PromptAnswer } from '@apackdev/sdk/define';
+import { packId } from '#generated/ref.ts';
+import { scripts } from '#features/scripts/services.ts';
 
-export type ShippedPrompt = 'Commit Message' | 'Edit Phase Tips System' | 'Plan Phase Tips System' | 'Recap System';
+export type AgentPrompt = 'commit-message' | 'recap' | 'advice-planning' | 'advice-editing';
 
-/** A prompt as it is now, or nothing where the user deleted it */
-export const findPrompt = (name: ShippedPrompt, params: Record<string, unknown> = {}): string | undefined =>
-  promptService.usePrompt(name, params) || undefined;
-
-/** A prompt that what is asked can't do without */
-export function promptNamed(name: ShippedPrompt, params: Record<string, unknown> = {}): string {
-  const prompt = findPrompt(name, params);
-  if (prompt === undefined) throw new Error(`There is no prompt "${name}" any more. Restore it under Prompts`);
-  return prompt;
+/** What one says now. One that the user emptied says nothing */
+export async function promptText(name: AgentPrompt, params: Record<string, unknown> = {}): Promise<string> {
+  const answer = (await scripts.run(`${packId}/${name}`, params)) as PromptAnswer | undefined;
+  if (answer === undefined) return '';
+  return (typeof answer === 'string' ? answer : answer.map(({ content }) => content).join('\n\n')).trim();
 }

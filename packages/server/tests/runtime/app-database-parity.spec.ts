@@ -14,6 +14,13 @@ const dataDir = useDataDir('database-parity', { shipping: true });
 /** What a page must have beside its title. The app fills it in, and a tool doesn't */
 const PAGE = { content: '', tags: [], favorite: false, hideCompleted: false, links: [] };
 
+/** Installs a pack that declares a role. The shipped one declares none */
+const installJournal = () =>
+  installPack(
+    { id: 'journal', name: 'journal', version: '1.0.0', data: { roles: ['daily'] } },
+    `{ ears: { entities: {}, relKinds: {}, roles: { DAILY: 'daily' } } }`,
+  );
+
 /** Every entity with its attributes and roles, and every relation, in a stable order */
 function snapshot(ears: Ears) {
   // Every entity, the trash included, and every relation's row
@@ -29,13 +36,13 @@ function snapshot(ears: Ears) {
 
 describe('a data dir opened by the app and by openAppDatabase', () => {
   it('reads the same entities, relations and roles', async () => {
-    // A first run applies the shipped pack's content, its pages once they are read; the user adds a page with a role and a
-    // relation
+    await installJournal();
+    // A first run brings the shipped pack's pages once they are read; the user adds a page with a role and a relation
     const first = await startApp();
     await expect.poll(() => first.engine.query('Document').count()).toBeGreaterThan(0);
     transact(() => {
       untypedCreate('Document', { id: 'Document-child', title: 'child' });
-      untypedCreate('Document', { id: 'Document-parity', title: 'mine' }).grant('assistant_birth').link('has_page', 'Document-child');
+      untypedCreate('Document', { id: 'Document-parity', title: 'mine' }).grant('daily').link('has_page', 'Document-child');
     });
     await first.stop();
 
@@ -48,10 +55,11 @@ describe('a data dir opened by the app and by openAppDatabase', () => {
     const fromTool = snapshot(db.ears);
     db.close();
 
-    expect(fromApp.entities.length).toBeGreaterThan(10);
+    const compared = new Set(fromApp.entities.map(({ attributes }) => attributes?.entityType));
+    expect([...compared]).toEqual(expect.arrayContaining(['AppState', 'Document', 'PageTree']));
     expect(fromApp.relations.length).toBeGreaterThan(0);
     expect(fromApp.entities.some(({ roles }) => roles.length > 0)).toBe(true);
-    expect(fromApp.entities.find(({ id }) => id === 'Document-parity')).toMatchObject({ roles: ['assistant_birth'] });
+    expect(fromApp.entities.find(({ id }) => id === 'Document-parity')).toMatchObject({ roles: ['daily'] });
     expect(fromTool).toEqual(fromApp);
     // The tool knows the shipped pack's entity types
     expect(db.schema.getRegisteredEntityTypes()).toEqual(types);
@@ -62,16 +70,17 @@ describe('a data dir opened by the app and by openAppDatabase', () => {
 // theirs to, and lands where the app reads it
 describe('what the tool writes', () => {
   it('lands where the app reads it', async () => {
+    await installJournal();
     await (await startApp()).stop();
 
     const db = await openAppDatabase({ env: 'test', userDataDir: dataDir });
     expect(() => untypedCreate('Document', { id: 'Document-bare' })).toThrow(expect.objectContaining({ code: 'REQUIRED_FIELD' }));
-    untypedCreate('Document', { ...PAGE, id: 'Document-tool', title: 'from the tool' }).grant('assistant_birth');
+    untypedCreate('Document', { ...PAGE, id: 'Document-tool', title: 'from the tool' }).grant('daily');
     db.close();
 
     await using app = await startApp();
     expect(app.engine.getRow('Document-tool')?.title).toBe('from the tool');
-    expect([...app.engine.getRoles('Document-tool')]).toEqual(['assistant_birth']);
+    expect([...app.engine.getRoles('Document-tool')]).toEqual(['daily']);
   });
 });
 

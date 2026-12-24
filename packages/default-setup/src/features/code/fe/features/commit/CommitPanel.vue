@@ -670,7 +670,7 @@
               ]"
               :title="
                 removedOnCommit(trailer)
-                  ? `${trailer.key}: ${trailer.value} — removed on commit (Settings › Code)`
+                  ? `${trailer.key}: ${trailer.value} — removed on commit (Settings → Source control)`
                   : `${trailer.key}: ${trailer.value}`
               "
               data-commit-trailer
@@ -1294,7 +1294,7 @@ import { whatCanBeDone, type Availability, type UnavailableReason } from '@apack
 import { computed, onBeforeUnmount, ref, nextTick, useId, useTemplateRef, watch } from 'vue';
 import { within } from '@apackdev/state';
 import { useShell } from '@apackdev/sdk/fe';
-import { useState } from '#generated/fe.ts';
+import { useSettings, useState } from '#generated/fe.ts';
 import type { Read } from '@apackdev/state';
 import type { ConflictKind, GitStatusFile, OperationMove, RepositoryOperation, StashEntry, Trailer } from '@apackdev/git';
 import type { ProgressDuring } from '#features/sourceControl/be/types.ts';
@@ -1362,9 +1362,10 @@ const { state: worktrees, send: sendWorktrees } = useState(() => commitChild('wo
 
 // Settings from code state
 const codeSettings = computed(() => code.value.data.settings);
+const { value: settings } = useSettings('sourceControl');
 /** Whether the settings leave this trailer out of what is committed: by key, whatever its case, as git reads one */
 const removedOnCommit = (trailer: Trailer) =>
-  (codeSettings.value?.trailersRemovedOnCommit ?? []).some((key) => key.toLowerCase() === trailer.key.toLowerCase());
+  (settings.value?.trailersRemovedOnCommit ?? []).some((key) => key.toLowerCase() === trailer.key.toLowerCase());
 
 // Section visibility context menu
 const sectionMenuItems = useSectionVisibilityMenu(codeSettings);

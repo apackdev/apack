@@ -65,7 +65,6 @@ function fixture() {
       blocks: () => state.blocks,
       events: () => [],
       dsl: () => [],
-      steps: () => [],
       references: () => [],
       frontend: () => [],
       subscribe(listener) {

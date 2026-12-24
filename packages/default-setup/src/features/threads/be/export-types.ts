@@ -40,8 +40,10 @@ export interface ExportedThread {
   shortCode: string;
   timestamp: number;
   createdAt?: number;
-  sideTopics?: string[];
   pinned?: boolean;
+  /** The agent it talks to, by its id, and whether that plans first */
+  agent?: string;
+  plan?: boolean;
   messages: ExportedMessage[];
   linkedThreads: ExportedThreadLink[];
   forkedFrom?: string;

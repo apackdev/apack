@@ -31,6 +31,8 @@ import {
 } from '../../src/packs/installer.ts';
 import { readInstalledPacks, writeInstalledPacks } from '../../src/packs/installed.ts';
 import { PACK_SNAPSHOT_FORMAT } from '@apackdev/pack-format';
+import { defineFeature, definePack, defineStep } from '@apackdev/sdk/define';
+import { describePack } from '@apackdev/sdk/framework';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import { packBuildRevision, readPackAsset } from '../../src/packs/assets.ts';
 
@@ -379,6 +381,8 @@ describe('installed build reader', () => {
     expect(beforePlace).not.toHaveBeenCalled();
   });
 
+  const demo = defineFeature({ description: 'Wait.', steps: { demo: defineStep({ label: 'Demo', icon: 'Timer', run: () => null }) } });
+  const withStep = definePack({ id: 'demo-pack', name: 'Demo', features: { demo } });
   const feature = (entry: Record<string, unknown>) => ({
     features: { view: { description: 'Present a fixture contribution.', ...entry } },
   });
@@ -388,7 +392,7 @@ describe('installed build reader', () => {
     ['feature form', feature({ settings: { schema: { type: 'object' }, defaults: {}, form: 'src/Form.vue' } })],
     ['references', feature({ references: { types: {}, categories: {} } })],
     ['group form', { extensions: { settings: { extra: { schema: { type: 'object' }, defaults: {}, form: 'src/Form.vue' } } } }],
-    ['step', { extensions: { steps: { demo: { node: { label: 'Demo' } } } } }],
+    ['step', { definition: describePack(withStep, { version: '1.0.0' }) }],
     ['block', { extensions: { blocks: { demo: {} } } }],
     ['artifact', { extensions: { artifacts: { demo: { icon: 'File' } } } }],
     ['editor', { extensions: { textEditor: { demo: {} } } }],
@@ -417,7 +421,6 @@ describe('installed build reader', () => {
     const root = builtPack({
       extensions: {
         settings: { extra: { schema: { type: 'object' }, defaults: {} } },
-        steps: {},
         blocks: {},
         artifacts: {},
         textEditor: {},

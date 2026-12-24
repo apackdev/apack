@@ -314,7 +314,7 @@ export function undeclaredEntityTypes(db: AppDatabase): Array<{ type: string; ro
 }
 
 /**
- * `EARS` for console code: the SDK's names, the installed packs' — and the entity types the data turned out to
+ * `EARS` for console code: the app's names, the installed packs' — and the entity types the data turned out to
  * hold, so that a type whose pack is gone can still be named in a query.
  *
  * **Declared wins on a collision**, so a pack's name keeps the value it declared and an observed type only ever

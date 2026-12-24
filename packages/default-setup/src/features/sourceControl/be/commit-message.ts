@@ -1,6 +1,6 @@
 // A commit message for what is about to be committed, written by the agent that gives short answers.
 import { askOnce } from '#features/agents/be/one-off.ts';
-import { promptNamed } from '#features/agents/be/prompts.ts';
+import { promptText } from '#features/agents/be/prompts.ts';
 
 /** The most of a diff the agent is given, in characters */
 const MOST = 40_000;
@@ -18,7 +18,7 @@ export async function writeCommitMessage({ diff, branch, repoName, signal }: Com
   const given = diff.length > MOST ? `${diff.slice(0, MOST)}\n... (truncated)` : diff;
   const answer = await askOnce({
     system: 'Output ONLY the commit message. No preamble, no markdown, no backticks, no quotes.',
-    text: promptNamed('Commit Message', { diff: given, branch, repoName }),
+    text: await promptText('commit-message', { diff: given, branch, repoName }),
     signal,
   });
   const message = withoutWrapping(answer);

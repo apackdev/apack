@@ -118,7 +118,6 @@ export const SHARED_DEPS: Record<string, SharedDep> = {
   '@tiptap/vue-3': { globalKey: 'tiptapVue3', target: 'fe' },
   '@tiptap/starter-kit': { globalKey: 'tiptapStarterKit', target: 'fe' },
   'reka-ui': { globalKey: 'rekaUi', target: 'fe' },
-  '@vue-flow/core': { globalKey: 'vueFlowCore', target: 'fe' },
   'monaco-editor': { globalKey: 'monacoEditor', target: 'fe', loadedBy: 'loadMonaco (@apackdev/ui/monaco/load)' },
 };
 
@@ -207,7 +206,6 @@ export const SDK_FE_MODULES: Record<string, SdkFeModule> = {
   '@apackdev/sdk/fe': { globalKey: 'sdkFe' },
   '@apackdev/sdk/fe/references': { globalKey: 'sdkFeReferences' },
   '@apackdev/sdk/runtime': { globalKey: 'sdkRuntime' },
-  '@apackdev/sdk/steps': { globalKey: 'sdkSteps' },
   '@apackdev/sdk/artifacts': { globalKey: 'sdkArtifacts' },
   '@apackdev/sdk/blocks': { globalKey: 'sdkBlocks' },
   '@apackdev/sdk/designations': { globalKey: 'sdkDesignations' },

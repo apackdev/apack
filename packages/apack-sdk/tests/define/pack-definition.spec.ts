@@ -14,6 +14,7 @@ import {
   defineStep,
   entity,
   id,
+  number,
   object,
   optional,
   relation,
@@ -30,14 +31,12 @@ const byId = ({ id }: { id: string }) => id;
 const rename = async ({ title }: { title: string }) => title;
 const search = ({ text }: { text: string }) => [{ id: text, title: text, open: { type: 'OPEN_ENTITY', id: text } }];
 const stamp = defineStep({
-  node: { label: 'Stamp', defaults: { count: 1 } },
-  build: { compile: () => ({ entity: {}, relations: [] }), validate: () => [], getLabel: () => 'Stamp' },
-  runtime: { handler: () => {} },
-  fe: {
-    nodeConfig: { icon: 'Stamp', category: 'action', connectionRules: { inputs: 1, outputs: 1 } },
-    components: { form: './StampForm.vue' },
-    layout: './layout.ts',
-  },
+  label: 'Stamp',
+  icon: 'Stamp',
+  description: 'Puts a stamp on it',
+  params: { count: number({ default: 1 }) },
+  output: { at: number() },
+  run: ({ params }) => ({ at: params.count }),
 });
 
 const notes = defineFeature({
@@ -175,14 +174,11 @@ describe('describePack', () => {
           },
           steps: {
             stamp: {
-              node: { label: 'Stamp', defaults: { count: 1 } },
-              build: { compile: true, validate: true, getLabel: true },
-              runtime: { handler: true },
-              fe: {
-                nodeConfig: { icon: 'Stamp', category: 'action', connectionRules: { inputs: 1, outputs: 1 } },
-                components: { form: true },
-                layout: true,
-              },
+              label: 'Stamp',
+              icon: 'Stamp',
+              description: 'Puts a stamp on it',
+              params: { type: 'object', properties: { count: { type: 'number', default: 1 } } },
+              output: { type: 'object', properties: { at: { type: 'number' } }, required: ['at'], additionalProperties: false },
             },
           },
           artifacts: { page: { icon: 'File', fe: true }, plain: { icon: 'File' } },
@@ -282,8 +278,8 @@ describe('describePack', () => {
         'chat-logs': defineFeature({
           description: 'x',
           services: { 'send mail': () => {} },
-          steps: { 'Stamp it': stamp, keep_alive: stamp },
-          artifacts: { 'a/b': { icon: 'File' } },
+          steps: { 'Stamp it': stamp },
+          artifacts: { 'a/b': { icon: 'File' }, cost_update: { icon: 'File' } },
           blocks: { '2nd': {} },
         }),
       },
@@ -295,7 +291,7 @@ describe('describePack', () => {
       'The pack "My pack" has to be named in small letters, digits and dashes, a letter first',
       'The feature "chat-logs" has to be named in letters and digits, a small letter first',
       'The service "send mail" has to be named in letters and digits, a letter first',
-      'The step "Stamp it" has to be named in small letters, digits, dashes and underscores, a letter first',
+      'The step "Stamp it" has to be named in small letters, digits and dashes, a letter first',
       'The artifact "a/b" has to be named in small letters, digits, dashes and underscores, a letter first',
       'The block "2nd" has to be named in small letters, digits, dashes and underscores, a letter first',
       'The script "Sum_up" has to be named in small letters, digits and dashes, a letter first',
@@ -304,19 +300,10 @@ describe('describePack', () => {
     ]);
   });
 
-  it('refuses what every pack has already, and the id of the app', () => {
-    const taking = defineFeature({
-      description: 'x',
-      entities: { Action: Note },
-      relations: { transitions_to: relation() },
-      roles: ['root_flow'],
-      services: { logger: {}, repository: {} },
-    });
+  it('refuses a service that every pack has already, and the id of the app', () => {
+    const taking = defineFeature({ description: 'x', services: { logger: {}, repository: {} } });
     expect(problemsOf(definePack({ id: 'host', name: 'Mine', features: { taking } }))).toEqual([
       'The pack "host" is the app itself: pick another id',
-      'The entity "Action" is the app\'s own, and every pack has it: take it out of features.taking.entities',
-      'The relation "transitions_to" is the app\'s own, and every pack has it: take it out of features.taking.relations',
-      'The role "root_flow" is the app\'s own, and every pack has it: take it out of features.taking.roles',
       'The service "logger" is the app\'s own, and every pack has it: take it out of features.taking.services',
     ]);
   });
@@ -396,8 +383,6 @@ describe('frontendModulesOf', () => {
     expect(frontendModulesOf(pack).map(({ at, path }) => [at.join('.'), path])).toEqual([
       ['features.notes.settings.parts../Preview.vue', './Preview.vue'],
       ['features.notes.surface.page', './page.vue'],
-      ['features.notes.steps.stamp.components.form', './StampForm.vue'],
-      ['features.notes.steps.stamp.layout', './layout.ts'],
       ['features.notes.artifacts.page', './PageArtifact.vue'],
       ['features.notes.blocks.ask', './Ask.vue'],
       ['features.board.surface.state', './fe/state.ts'],
@@ -423,7 +408,6 @@ describe('frontendModulesOf', () => {
         panel: './panel.vue',
         chat: './chat.vue',
       },
-      steps: { stamp: defineStep({ ...stamp, fe: { ...stamp.fe, components: { node: './Node.vue', form: './Form.vue' } } }) },
       artifacts: defineArtifacts({ page: { icon: 'File', fe: './Artifact.vue' } }),
       blocks: defineBlocks({ ask: { fe: './Block.vue' } }),
     });
@@ -436,30 +420,25 @@ describe('frontendModulesOf', () => {
     });
     const byLoad = Map.groupBy(frontendModulesOf(drawn), ({ onDemand }) => onDemand);
     const paths = (onDemand: boolean) => (byLoad.get(onDemand) ?? []).map(({ path }) => path).sort();
-    expect(paths(true)).toEqual(
-      ['./Artifact.vue', './Form.vue', './Node.vue', './Welcome.vue', './list.vue', './page.vue', './panel.vue', './settings.vue'].sort(),
-    );
-    expect(paths(false)).toEqual(
-      ['./Block.vue', './chat.vue', './chrome.ts', './layout.ts', './mention.ts', './popup.vue', './state.ts'].sort(),
-    );
+    expect(paths(true)).toEqual(['./Artifact.vue', './Welcome.vue', './list.vue', './page.vue', './panel.vue', './settings.vue'].sort());
+    expect(paths(false)).toEqual(['./Block.vue', './chat.vue', './chrome.ts', './mention.ts', './popup.vue', './state.ts'].sort());
   });
 
   it('says which file each path is from, while a build reads the definition', () => {
-    let file = '/pack/steps/stamp.ts';
+    let file = '/pack/artifacts/page.ts';
     const read = _withDefinitionFiles(
       () => file,
       () => {
-        const step = defineStep({ ...stamp, fe: { ...stamp.fe, components: { form: './Form.vue' } } });
+        const artifacts = defineArtifacts({ page: { icon: 'File', fe: './Page.vue' } });
         file = '/pack/features/x/feature.ts';
-        const feature = defineFeature({ description: 'x', steps: { step }, surface: { label: 'X', icon: 'X', page: './page.vue' } });
+        const feature = defineFeature({ description: 'x', artifacts, surface: { label: 'X', icon: 'X', page: './page.vue' } });
         file = '/pack/pack.ts';
         return definePack({ id: 'x', name: 'X', features: { x: feature }, appExtensions: { welcome: './Welcome.vue' } });
       },
     );
     expect(frontendModulesOf(read).map(({ path, file }) => [path, file])).toEqual([
       ['./page.vue', '/pack/features/x/feature.ts'],
-      ['./Form.vue', '/pack/steps/stamp.ts'],
-      ['./layout.ts', '/pack/steps/stamp.ts'],
+      ['./Page.vue', '/pack/artifacts/page.ts'],
       ['./Welcome.vue', '/pack/pack.ts'],
     ]);
   });
@@ -486,7 +465,7 @@ describe('registrationOf', () => {
         { type: 'ask', kind: 'input' },
         { type: 'aside', kind: 'display' },
       ],
-      steps: [{ type: 'stamp', kind: 'step' }],
+      steps: { stamp },
       migrations: { pack: [{ target: '1.2.0', description: 'Titles the untitled' }], app: [] },
     });
     expect(registration.ears?.rowRules?.Note, 'a rule of the database is no place for what a row starts as').not.toHaveProperty('defaults');

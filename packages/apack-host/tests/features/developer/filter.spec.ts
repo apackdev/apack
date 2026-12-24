@@ -21,9 +21,9 @@ describe('a filter', () => {
     ['-debug', 'an info line', true],
     ['-debug', 'a debug line', false],
     ['flow -ended', 'The flow has ended', false],
-    ['brain|threads', 'from threads', true],
-    ['brain|threads', 'from pages', false],
-    ['-brain|threads', 'from threads', false],
+    ['flows|threads', 'from threads', true],
+    ['flows|threads', 'from pages', false],
+    ['-flows|threads', 'from threads', false],
     ['"not found"', 'the row was not found', true],
     ['"not found"', 'found, but not here', false],
     ['-"not found"', 'the row was not found', false],
@@ -33,9 +33,9 @@ describe('a filter', () => {
   });
 
   it('looks in one field when the word before the colon names one', () => {
-    expect(finds('source:brain', 'started', { source: 'default-setup/brain' })).toBe(true);
-    expect(finds('source:brain', 'the brain started', { source: 'host/packs' })).toBe(false);
-    expect(finds('-source:brain|packs', 'started', { source: 'host/packs' })).toBe(false);
+    expect(finds('source:flows', 'started', { source: 'default-setup/flows' })).toBe(true);
+    expect(finds('source:flows', 'the flows started', { source: 'host/packs' })).toBe(false);
+    expect(finds('-source:flows|packs', 'started', { source: 'host/packs' })).toBe(false);
     expect(finds('displayname:"two words"', 'x', { displayName: 'Has two words' })).toBe(true);
   });
 
@@ -47,7 +47,7 @@ describe('a filter', () => {
 
   // So the list doesn't go empty between two keys
   it.each(['-', '"', 'source:', '|', '-source:'])('asks for nothing while %j is all there is', (text) => {
-    expect(finds(text, 'anything', { source: 'brain' })).toBe(true);
+    expect(finds(text, 'anything', { source: 'flows' })).toBe(true);
   });
 
   it('takes a quote that is still open up to the end', () => {
@@ -71,7 +71,7 @@ describe('the parts of a text a filter matches', () => {
   });
 
   it('are those of a field only in that field', () => {
-    expect(matched('source:brain error', 'brain error')).toEqual(['error']);
-    expect(matched('source:brain error', 'brain error', 'source')).toEqual(['brain', 'error']);
+    expect(matched('source:flows error', 'flows error')).toEqual(['error']);
+    expect(matched('source:flows error', 'flows error', 'source')).toEqual(['flows', 'error']);
   });
 });

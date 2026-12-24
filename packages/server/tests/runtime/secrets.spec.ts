@@ -43,10 +43,10 @@ describe('the app’s services', () => {
   it('delete the stored keys when the app’s data is reset, once the database is emptied', async () => {
     secretsStore.add('openai', 'Work', KEY);
     engine.transact(() =>
-      engine.create('Prompt', { id: 'Prompt-before-reset' as EARS.EntityId, label: 'gone by then', inputs: {}, templateFn: 'return ""' }),
+      engine.create('SavedQuery', { id: 'SavedQuery-before-reset' as EARS.EntityId, name: 'gone by then', kind: 'query', code: '' }),
     );
     const rowAtChange: boolean[] = [];
-    const stop = secretsStore.onChange(() => rowAtChange.push(engine.getRow('Prompt-before-reset' as EARS.EntityId) !== undefined));
+    const stop = secretsStore.onChange(() => rowAtChange.push(engine.getRow('SavedQuery-before-reset' as EARS.EntityId) !== undefined));
     try {
       await services.appData.reset();
     } finally {

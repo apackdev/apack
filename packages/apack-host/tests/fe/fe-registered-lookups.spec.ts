@@ -6,9 +6,8 @@ import { createNativeFrontendTestRegistry } from '@apackdev/host/fe/testing';
 // lookup sees the pack once it registers and loses it when it unregisters.
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Surface, SurfaceDefinition, PackFERegistration, TextEditorExtensions } from '@apackdev/sdk/fe';
-import { textEditorExtensionsRegistry, getStepFrontendBindings } from '@apackdev/sdk/fe';
+import { stepIcon, textEditorExtensionsRegistry } from '@apackdev/sdk/fe';
 import { bindFeHost } from '@apackdev/sdk/runtime';
-import { type StepDefinition } from '@apackdev/sdk/steps';
 import { artifactRegistry } from '@apackdev/sdk/artifacts';
 import { blockRegistry } from '@apackdev/sdk/blocks';
 import { getDesignated, hasDesignation } from '@apackdev/sdk/designations';
@@ -62,20 +61,9 @@ function remove(packId: string): Surface[] {
 }
 
 const surface = (label: string) => ({ label, state: state()({}) }) satisfies SurfaceDefinition;
-// A frontend registration carries `node` beside `fe`: the label and the field defaults are what both
-// halves read, so codegen emits that facet into this registration and the backend's alike
-const NoteNode = {};
-const NoteForm = {};
+const SayIcon = {};
 const CardView = {};
 const Choice = {};
-const noteStepFE = {
-  type: 'note',
-  node: { label: 'Note' },
-  fe: {
-    nodeConfig: { icon: {}, category: 'data', connectionRules: { inputs: 1, outputs: 1 } },
-    components: { node: NoteNode, form: NoteForm },
-  },
-} satisfies StepDefinition;
 const cardView = { type: 'card-view', fe: { icon: {}, component: CardView } };
 const choice = { type: 'choice', fe: { component: Choice } };
 const mentions: TextEditorExtensions = { extensions: {} };
@@ -85,7 +73,7 @@ describe("a pack's frontend", () => {
   it('is found once it registers, and gone once it unregisters', () => {
     add('notebook-pack', {
       features: { notebookMain: { surface: surface('Notebook'), designation: 'notebook' } },
-      steps: [noteStepFE],
+      steps: { say: SayIcon },
       artifacts: [cardView],
       blocks: [choice],
       textEditor: { mentions },
@@ -95,14 +83,9 @@ describe("a pack's frontend", () => {
     // Registered at the feature's address, which also answers the role
     expect(surfaces()).toMatchObject([{ label: 'Notebook', id: 'notebook-pack/notebookMain' }]);
     expect(getDesignated('notebook')).toBe('notebook-pack/notebookMain');
-    expect(getStepFrontendBindings().get('note')?.binding.node?.label).toBe('Note');
-    expect(getStepFrontendBindings().get('note')?.binding.fe).toBeDefined();
-    expect([...getStepFrontendBindings().keys()]).toEqual(['note']);
+    expect(stepIcon('notebook-pack/say')).toBe(SayIcon);
     expect(artifactRegistry.all()).toEqual([cardView]);
     expect(blockRegistry.all()).toEqual([choice]);
-    // Its components are accepted bindings
-    expect(getStepFrontendBindings().get('note')?.binding.fe?.components?.node).toBe(NoteNode);
-    expect(getStepFrontendBindings().get('note')?.binding.fe?.components?.form).toBe(NoteForm);
     expect(artifactRegistry.getComponent('card-view')).toBe(CardView);
     expect(blockRegistry.getComponent('choice')).toBe(Choice);
     expect(textEditorExtensionsRegistry.getAll()).toContainEqual({ packId: 'notebook-pack', groupId: 'mentions', binding: mentions });
@@ -111,8 +94,7 @@ describe("a pack's frontend", () => {
     expect(remove('notebook-pack')).toMatchObject([{ label: 'Notebook', id: 'notebook-pack/notebookMain' }]);
     expect(surfaces()).toEqual([]);
     expect(hasDesignation('notebook')).toBe(false);
-    expect(getStepFrontendBindings().get('note')?.binding).toBeUndefined();
-    expect([...getStepFrontendBindings().values()].map((entry) => entry.binding)).toEqual([]);
+    expect(stepIcon('notebook-pack/say')).toBeUndefined();
     expect(artifactRegistry.has('card-view')).toBe(false);
     expect(artifactRegistry.all()).toEqual([]);
     expect(blockRegistry.has('choice')).toBe(false);
@@ -120,30 +102,23 @@ describe("a pack's frontend", () => {
     expect(appExtension('welcome')).toBeUndefined();
   });
 
-  it('refuses another pack supplying a facet of the same step wire', () => {
-    const original: StepDefinition = { type: 'note', kind: 'step', node: { label: 'Original' } };
-    add('first-pack', { steps: [original] });
-    expect(() => add('notebook-pack', { steps: [noteStepFE], appExtensions: { welcome: Welcome } })).toThrow(
-      /Step "note".*first-pack.*notebook-pack/,
-    );
-    expect(getStepFrontendBindings().get('note')?.binding?.node?.label).toBe('Original');
-    expect(getStepFrontendBindings().get('note')?.binding.fe).toBeUndefined();
-    expect(appExtension('welcome')).toBeUndefined();
+  it('draws a step by the pack that has it, two of one name each their own', () => {
+    const LouderIcon = {};
+    add('first-pack', { steps: { say: SayIcon } });
+    add('second-pack', { steps: { say: LouderIcon } });
+    expect(stepIcon('first-pack/say')).toBe(SayIcon);
+    expect(stepIcon('second-pack/say')).toBe(LouderIcon);
     remove('first-pack');
-    add('notebook-pack', { steps: [noteStepFE] });
-    expect(getStepFrontendBindings().get('note')?.binding.fe).toBeDefined();
+    expect(stepIcon('first-pack/say')).toBeUndefined();
+    expect(stepIcon('second-pack/say')).toBe(LouderIcon);
   });
 
-  it('keeps unrelated slot contributions when another step owner unregisters', () => {
-    const first: StepDefinition = { type: 'first', node: { label: 'First' } };
+  it('gives a place in the window back to the pack that had it before', () => {
     const otherWelcome = { name: 'OtherWelcome' };
-    add('first-pack', { steps: [first], appExtensions: { welcome: Welcome } });
-    add('notebook-pack', { steps: [noteStepFE], appExtensions: { welcome: otherWelcome } });
-    expect(getStepFrontendBindings().get('note')?.binding?.fe).toBeDefined();
+    add('first-pack', { appExtensions: { welcome: Welcome } });
+    add('notebook-pack', { appExtensions: { welcome: otherWelcome } });
     expect(appExtension('welcome')).toBe(otherWelcome);
     remove('notebook-pack');
-    expect(getStepFrontendBindings().get('first')?.binding?.node?.label).toBe('First');
-    expect(getStepFrontendBindings().get('note')?.binding).toBeUndefined();
     expect(appExtension('welcome')).toBe(Welcome);
   });
 

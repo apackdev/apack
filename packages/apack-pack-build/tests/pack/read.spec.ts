@@ -18,14 +18,14 @@ const notes = defineFeature({
   entities: { Note: entity({ title: text() }) },
   surface: { label: 'Notes', icon: 'Notebook', page: './page.vue' },
 });
-const pack = definePack({ id: 'mine', name: 'Mine', features: { notes }, content: { documents: './src/content/pages' } });
+const pack = definePack({ id: 'mine', name: 'Mine', features: { notes }, documents: './src/content/pages' });
 
 it('describes it whole, though nothing says which file a feature is in', () => {
-  const { manifest, content } = describeImportedPack(root, pack);
+  const { manifest, documents } = describeImportedPack(root, pack);
   expect(manifest).toMatchObject({ id: 'mine', version: '1.2.0', definition: { features: { notes: { entities: { Note: {} } } } } });
   // The page is known to be there, which is all that a test asks of it
   expect(manifest.features?.notes.surface).toMatchObject({ label: 'Notes', canvas: 'features/notes/surface/page' });
-  expect(content.sources.documents).toMatchObject({ path: 'src/content/pages' });
+  expect(documents).toBe('src/content/pages');
 });
 
 it('takes the text of a script as it was written, though what loads a test has changed it', () => {

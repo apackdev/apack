@@ -33,7 +33,7 @@
             <Tooltip :text="path" side="right" repeats><span class="truncate">{{ nameOf(path) }}</span></Tooltip>
           </li>
         </ul>
-        <p v-if="content.turn.takenBack" class="text-fg-subtle">Taken back: the files are as they were before this turn.</p>
+        <p v-if="taken?.outcome === 'done'" class="text-fg-subtle">Taken back: the files are as they were before this turn.</p>
         <!-- Some of its files may hold the user's own work: taking the turn back loses that, so it is asked about by name -->
         <div
           v-else-if="asked.length > 0"
@@ -46,13 +46,15 @@
             <p v-for="path in paths" :key="path" class="break-words text-fg">{{ path }}</p>
           </div>
           <div class="flex flex-wrap gap-1.5">
-            <Button size="sm" variant="solid" tone="danger" @click="takeBack(asked.flatMap(({ paths }) => paths))">Take back anyway</Button>
+            <Button size="sm" variant="solid" tone="danger" :loading="isTaking" @click="takeBack(asked.flatMap(({ paths }) => paths))">
+              Take back anyway
+            </Button>
             <Button size="sm" @click="keptChanges = true">Keep them</Button>
           </div>
         </div>
         <template v-else-if="content.turn.changes.length > 0">
-          <p v-if="content.turn.notTakenBack" class="text-danger">Could not be taken back: {{ content.turn.notTakenBack }}</p>
-          <Button size="sm" :icon="Undo2" @click="takeBack()">Take back this turn</Button>
+          <p v-if="taken?.outcome === 'failed'" class="text-danger">Could not be taken back: {{ taken.why }}</p>
+          <Button size="sm" :icon="Undo2" :loading="isTaking" @click="takeBack()">Take back this turn</Button>
         </template>
       </div>
     </div>
@@ -79,8 +81,9 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { tell } from '#generated/events.ts';
-import { useState } from '#generated/fe.ts';
+import { notify } from '@apackdev/sdk/fe';
+import type { IdOf } from '@apackdev/sdk/define';
+import { ask } from '#generated/events.ts';
 import { FileDiff, Undo2 } from 'lucide-vue-next';
 import type { ArtifactItem } from '@apackdev/sdk/artifacts';
 import type { DiffArtifactContent } from '#features/threads/be/types.ts';
@@ -119,40 +122,34 @@ const selection = computed({
   set: ([path]) => (chosen.value = path),
 });
 
-const { child } = useState('threads');
-const { state: activeChat } = useState(() => child('activeChat'));
-const currentThread = computed(() => activeChat.value?.data.currentThread ?? null);
-
+/** What came of asking to take the turn back last */
+const taken = computed(() => content.value.turn?.taken);
+const isTaking = ref(false);
 /** The user chose to keep what they were asked about; asking for the turn again asks about it again */
 const keptChanges = ref(false);
 /** The files the user is being asked whether to lose what they may have done to, by why they are asked */
 const asked = computed(() => {
-  const { changedSince = [], changedDuring = [] } = (!keptChanges.value && content.value.turn) || {};
+  if (keptChanges.value || taken.value?.outcome !== 'asked') return [];
+  const { since, during } = taken.value;
   return [
     {
-      why: `${changedSince.length === 1 ? 'This file was' : 'These files were'} changed after this turn. Taking it back loses those changes:`,
-      paths: changedSince,
+      why: `${since.length === 1 ? 'This file was' : 'These files were'} changed after this turn. Taking it back loses those changes:`,
+      paths: since,
     },
     {
-      why: `You, or a command the agent ran, changed ${changedDuring.length === 1 ? 'this file' : 'these files'} during this turn. Taking it back loses those changes:`,
-      paths: changedDuring,
+      why: `You, or a command the agent ran, changed ${during.length === 1 ? 'this file' : 'these files'} during this turn. Taking it back loses those changes:`,
+      paths: during,
     },
   ].filter(({ paths }) => paths.length > 0);
 });
 
-/**
- * Asks for the turn to be taken back, through the flows: the files it changed go back as they were when it started.
- * `overwrite` names the files they were asked about and agreed to lose
- */
-function takeBack(overwrite?: string[]) {
-  const threadId = currentThread.value?.id;
-  if (!content.value.turn || !threadId) return;
+/** `overwrite` names the files the user was asked about, and agreed to lose. What comes of it is said in the diff itself */
+async function takeBack(overwrite?: string[]) {
+  isTaking.value = true;
   keptChanges.value = false;
-  tell('threads', {
-    type: 'FORWARD_BRAIN_EVENT',
-    eventType: 'user.turn.takeBack',
-    payload: { threadId, artifactId: props.artifact.id, ...(overwrite && { overwrite }) },
-  });
+  const asking = await ask('agents', 'takeBack', { artifactId: props.artifact.id as IdOf, overwrite });
+  isTaking.value = false;
+  if (!asking.ok) notify({ kind: 'error', title: 'The turn was not taken back', text: asking.failure.message });
 }
 
 const versions = computed(() => patchVersions(selectedFile.value?.patch ?? ''));
