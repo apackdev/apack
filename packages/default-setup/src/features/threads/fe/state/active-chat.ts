@@ -11,9 +11,17 @@ import { MESSAGE_PAGE_SIZE, defaultChatThread } from './shared.ts';
 /** How a chat that has not started is to start: with which agent, whether with a plan, and in which folder */
 export type NewChat = Omit<Where, 'threadId'>;
 
+/**
+ * What has a thread come up: the user opens it, the one before it is closed, the window is drawn with the one it had, or it
+ * is shown by a flow or an agent
+ */
+export type OpenedBy = 'user' | 'closing' | 'window' | 'flow';
+
 interface ActiveChatData {
   /** The open thread without its messages. Only its id is known until its view was read, and nothing where none is open */
   currentThread: AgentThreadData;
+  /** Where none is open, it is as if the last one had been closed */
+  openedBy: OpenedBy;
   messagePagination: { hasMore: boolean; isLoading: boolean };
   /** The message that is scrolled to once it is shown */
   focusMessage: { threadId: string; messageId: string } | null;
@@ -30,7 +38,7 @@ interface ActiveChatData {
 export type ActiveChatReport = { type: 'THREAD_DROP_TAB'; threadId: string } | { type: 'CHAT_OPEN_THREAD'; threadId: string };
 
 export type ActiveChatEvent =
-  | { type: 'OPEN_CHAT'; threadId: string }
+  | { type: 'OPEN_CHAT'; threadId: string; by: OpenedBy }
   /** Closes the chat where this thread is the one that is open in it */
   | { type: 'CLOSE_CHAT'; threadId: string }
   | { type: 'START_CHAT'; folder?: string; pickFolder?: boolean }
@@ -73,6 +81,7 @@ type ActiveChatShape = {
 
 const NONE_OPEN = {
   currentThread: defaultChatThread,
+  openedBy: 'closing' as OpenedBy,
   messagePagination: { hasMore: false, isLoading: false },
   focusMessage: null,
 };
@@ -177,7 +186,7 @@ export const threadsActiveChatState = state<ActiveChatShape, ActiveChatEvent>()(
   },
   on: {
     // A thread is looked at as it is opened, and as it is left: what came of it meanwhile was seen here
-    OPEN_CHAT: ({ threadId }, { data, snapshot, tell }) => {
+    OPEN_CHAT: ({ threadId, by }, { data, snapshot, tell }) => {
       const open = within(snapshot, 'open') ? snapshot.data.threadId : undefined;
       tell('threads', { type: 'VIEW_THREAD', threadId, left: open === threadId ? undefined : open });
       if (open === threadId) return;
@@ -189,6 +198,7 @@ export const threadsActiveChatState = state<ActiveChatShape, ActiveChatEvent>()(
           ...noMessages,
           threadId,
           currentThread: { ...defaultChatThread, id: threadId as IdOf, agent, plan },
+          openedBy: by,
           messagePagination: { hasMore: false, isLoading: true },
           focusMessage: data.focusMessage?.threadId === threadId ? data.focusMessage : null,
         },

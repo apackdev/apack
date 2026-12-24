@@ -22,7 +22,7 @@ export async function say(where: Where, { text, command, references }: Said) {
       ? ask('agents', 'send', { ...where, text, references })
       : ask('agents', 'slash', { ...where, name: command, text, references }),
   );
-  if (outcome.ok && outcome.value.started) show(outcome.value.threadId);
+  if (outcome.ok && outcome.value.started) open(outcome.value.threadId);
   return outcome;
 }
 
@@ -43,10 +43,10 @@ export const revert = (threadId: IdOf, messageId: IdOf, restoreFiles: boolean) =
 export const summarize = (threadId: IdOf, messageId: IdOf) =>
   told("Couldn't summarize the conversation", ask('agents', 'summarize', { threadId, messageId }));
 
-/** Goes on from a message in a thread of its own, which is shown */
+/** Goes on from a message in a thread of its own, which is opened */
 export async function fork(threadId: IdOf, messageId: IdOf) {
   const outcome = await told("Couldn't fork the conversation", ask('agents', 'fork', { threadId, messageId }));
-  if (outcome.ok) show(outcome.value.threadId);
+  if (outcome.ok) open(outcome.value.threadId);
 }
 
 /** Takes a message that no agent was given out of its thread */
@@ -55,7 +55,8 @@ export const dismiss = (messageId: IdOf) => tell('threads', { type: 'DELETE_MESS
 /** Hides the messages a summary stands for, or shows them again */
 export const setCompacted = (markerId: IdOf, compacted: boolean) => tell('threads', { type: 'TOGGLE_COMPACTED', markerId, compacted });
 
-const show = (threadId: IdOf) => sendToSurface('threads', { type: 'SHOW_THREAD', threadId });
+/** Opens a thread the user started here */
+const open = (threadId: IdOf) => sendToSurface('threads', { type: 'OPEN_THREAD_CHAT', threadId });
 
 /** How it went, once the user was told why it was not done */
 async function told<How extends { ok: true } | { ok: false; failure: { message: string } }>(

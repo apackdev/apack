@@ -19,7 +19,7 @@ import type { OutgoingThreadsEvents } from '#features/threads/be/types.ts';
 import type { ThreadsContext, ThreadsInboxEvent } from './contract.ts';
 import { getInitialView, persistDashboardView, persistKanbanView, persistListView } from './state/shared.ts';
 import { threadsCatalogState } from './state/catalog.ts';
-import { threadsActiveChatState, type ActiveChatEvent, type ActiveChatReport } from './state/active-chat.ts';
+import { threadsActiveChatState, type ActiveChatEvent, type ActiveChatReport, type OpenedBy } from './state/active-chat.ts';
 import { keptTabs, threadsTabBarState, type ThreadsTabBarReport } from './state/tab-bar.ts';
 
 // Pointer position tracked while this surface runs.
@@ -63,9 +63,8 @@ type ThreadsRouteEvent =
   | {
       type: 'OPEN_THREAD_CHAT';
       threadId: string;
-      restore?: boolean;
-      /** A flow or an agent opens it, and not the person */
-      isUnasked?: boolean;
+      /** The user, where nothing else is said */
+      by?: OpenedBy;
     };
 
 /** What the window's commands have the chat do (`palette` of the feature) */
@@ -193,7 +192,7 @@ const threadsState = state<ThreadsShape, ThreadsEvents>()({
         tell(child('catalog'), { type: 'SETTINGS_UPDATED', settings: start.settings });
 
         const threadToLoad = wasUp ?? start.currentThreadId;
-        if (threadToLoad) raise({ type: 'OPEN_THREAD_CHAT', threadId: threadToLoad, restore: true });
+        if (threadToLoad) raise({ type: 'OPEN_THREAD_CHAT', threadId: threadToLoad, by: 'window' });
       },
     }),
   }),
@@ -218,15 +217,16 @@ const threadsState = state<ThreadsShape, ThreadsEvents>()({
       raise({ type: 'SELECT_THREAD', id: event.threadId });
     },
     SHOW_THREAD: ({ threadId }, { raise }) => {
-      raise({ type: 'OPEN_THREAD_CHAT', threadId, isUnasked: true });
+      raise({ type: 'OPEN_THREAD_CHAT', threadId, by: 'flow' });
     },
     OPEN_THREAD_CHAT: (event, { data, tell, child }) => {
+      const by = ('by' in event && event.by) || 'user';
       tell(child('tabBar'), { type: 'ENSURE_TAB', threadId: event.threadId });
-      tell(child('activeChat'), { type: 'OPEN_CHAT', threadId: event.threadId });
+      tell(child('activeChat'), { type: 'OPEN_CHAT', threadId: event.threadId, by });
       const openId = event.threadId as ThreadRow['id'];
       // The chat a window opens with stands beside the page it was left on
-      if ('restore' in event && event.restore) return { data: { openId } };
-      if (data.hasChat && !('isUnasked' in event)) tell({ surface: 'host/application' }, { type: 'SHOW_CHAT' });
+      if (by === 'window') return { data: { openId } };
+      if (data.hasChat && by === 'user') tell({ surface: 'host/application' }, { type: 'SHOW_CHAT' });
       return {
         at: 'dashboard',
         data: { openId, navHistory: pushNavHistory(data.navHistory, 'dashboard') },
@@ -289,7 +289,7 @@ const threadsState = state<ThreadsShape, ThreadsEvents>()({
     },
     TAB_DROPPED: ({ threadId, next }, { tell, child }) => {
       // Switch activeChat in place without changing root page state (`list`/`kanban` stays where the user is).
-      tell(child('activeChat'), next ? { type: 'OPEN_CHAT', threadId: next } : { type: 'CLOSE_CHAT', threadId });
+      tell(child('activeChat'), next ? { type: 'OPEN_CHAT', threadId: next, by: 'closing' } : { type: 'CLOSE_CHAT', threadId });
       return { data: { openId: next as ThreadRow['id'] | undefined } };
     },
   },
