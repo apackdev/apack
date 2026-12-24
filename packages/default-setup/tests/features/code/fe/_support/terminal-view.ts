@@ -70,8 +70,10 @@ export interface FakeView {
   /** Which match it is on, from one */
   current: number;
   /** The commands the session's shell is said to have marked, and the ones whose output was selected */
-  commands: CommandRecord[];
+  readonly commands: CommandRecord[];
   readonly selectedOutputs: number[];
+  /** The shell has marked these by now. As a real view does, it writes them in the one list it has, and hands that over each time */
+  reportCommands(...commands: CommandRecord[]): void;
   /** Its host has room for this many cells, as a real view measures it */
   reportFit(cols: number, rows: number): void;
   reportFollowing(following: boolean): void;
@@ -214,7 +216,7 @@ export function viewModule(): Record<string, unknown> {
     readonly matchCases: boolean[] = [];
     matches = 0;
     current = 0;
-    commands: CommandRecord[] = [];
+    readonly commands: CommandRecord[] = [];
     readonly selectedOutputs: number[] = [];
     /** Whether a selection is copied as the pointer is let go, as the view was last told */
     copyOnSelect: boolean;
@@ -291,6 +293,10 @@ export function viewModule(): Record<string, unknown> {
     folds: Array<{ first: number; last: number }> = [];
     setFolds(folds: Array<{ first: number; last: number }>): void {
       this.folds = folds.map((fold) => ({ ...fold }));
+    }
+    reportCommands(...commands: CommandRecord[]): void {
+      this.commands.splice(0, this.commands.length, ...commands);
+      this.options.onCommands?.(this.commands);
     }
     async copyCommand(command: { id: number }): Promise<boolean> {
       this.copiedCommands.push(command.id);

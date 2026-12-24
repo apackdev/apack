@@ -587,7 +587,8 @@ class TerminalPool {
       linkPreview: this.viewSettings.linkPreview,
       onCommands: (commands) => {
         this.applyFolds(entry);
-        entry.shown.commands = commands;
+        // The view goes on writing in the list it hands over
+        entry.shown.commands = [...commands];
       },
     });
     view.element.dataset.apackTerminal = entry.terminalId;
