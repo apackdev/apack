@@ -10,6 +10,9 @@ import { button } from '../../../_support/page.ts';
 
 afterEach(leaveNothing);
 
+/** What the panel says of a session that the thread's first message begins */
+const TO_COME = 'It starts with your first message';
+
 const make = (threadId: ReturnType<typeof thread>, title: string) =>
   chatCommands.createArtifact({ threadId, artifactType: 'text', title, content: `What ${title} says` }).artifactId;
 
@@ -29,11 +32,18 @@ it.each([{ inline: false }, { inline: true }])('has what was made in the thread,
   const id = thread('Release');
   make(id, 'Plan');
   await openThreads(Canvas, props);
-  await shows([['Plan', true]], 'What Plan says');
+  await shows(
+    [
+      ['Session', false],
+      ['Plan', true],
+    ],
+    'What Plan says',
+  );
 
   make(id, 'Notes');
   await shows(
     [
+      ['Session', false],
       ['Notes', true],
       ['Plan', false],
     ],
@@ -42,6 +52,7 @@ it.each([{ inline: false }, { inline: true }])('has what was made in the thread,
   button('Plan').click();
   await shows(
     [
+      ['Session', false],
       ['Notes', false],
       ['Plan', true],
     ],
@@ -49,14 +60,20 @@ it.each([{ inline: false }, { inline: true }])('has what was made in the thread,
   );
 });
 
-it('says so where nothing was made yet, and goes with the thread that is opened', async () => {
+it('goes with the thread that is opened', async () => {
   const other = thread('Other');
   make(other, 'Plan');
   thread('Release', { lastVisitedTimestamp: 100 });
   const { send } = await openThreads(Canvas);
-  await settles(() => expect(document.body.textContent).toContain('No artifacts yet'));
+  await shows([['Session', true]], TO_COME);
   send({ type: 'OPEN_THREAD_CHAT', threadId: other });
-  await shows([['Plan', true]], 'What Plan says');
+  await shows(
+    [
+      ['Session', false],
+      ['Plan', true],
+    ],
+    'What Plan says',
+  );
 });
 
 describe('the session with its agent', () => {
@@ -66,7 +83,7 @@ describe('the session with its agent', () => {
   it('is looked at by itself where nothing else was made, and stands before what is made then', async () => {
     const id = thread('Release');
     await openThreads(Canvas);
-    await settles(() => expect(document.body.textContent).toContain('No artifacts yet'));
+    await shows([['Session', true]], TO_COME);
     begin(id);
     await shows([['Session', true]], folder);
 
@@ -124,7 +141,7 @@ describe('the session with its agent', () => {
     begin(other);
     thread('Release', { lastVisitedTimestamp: 100 });
     const { send } = await openThreads(Canvas);
-    await settles(() => expect(document.body.textContent).toContain('No artifacts yet'));
+    await shows([['Session', true]], TO_COME);
     send({ type: 'OPEN_THREAD_CHAT', threadId: other });
     await shows([['Session', true]], folder);
   });

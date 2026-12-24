@@ -1,4 +1,3 @@
-import type { ActionParameter, TemplateInput } from '@apackdev/sdk';
 import type { Held } from '@apackdev/sdk/define';
 import type { settings } from '../settings.ts';
 
@@ -55,14 +54,6 @@ export interface SearchMatch {
 export interface SearchResult {
   path: string;
   matches: SearchMatch[];
-}
-
-/** An action or a prompt as its code is edited in a tab */
-export interface CodeScript {
-  name: string;
-  code: string;
-  /** What the code is given, by name */
-  params: Record<string, ActionParameter | TemplateInput>;
 }
 
 export interface TerminalScript {

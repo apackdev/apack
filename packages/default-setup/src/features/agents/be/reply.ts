@@ -7,7 +7,7 @@
 import { transact } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { chatCommands, chatQueries } from '#features/threads/be/repository/index.ts';
-import { chatService as chat } from '#features/threads/be/services/chat.ts';
+import * as chat from '#features/threads/be/services/chat.ts';
 import type { ToolActivityEntry } from '#features/threads/be/types.ts';
 import type { Message } from '#features/threads/entities.ts';
 import type { ToolUse, TurnEnd } from './provider.ts';
@@ -135,7 +135,7 @@ type ToolWriter = ReturnType<typeof createToolWriter>;
 
 function createMessageWriter(id: IdOf) {
   const text = createGrowingText({
-    feed: (at, more) => chat.streamMessageText({ messageId: id, at, text: more }),
+    feed: (at, more) => chat.streamText({ messageId: id, at, text: more }),
     keep: (at, more) => chat.appendMessageText(id, at, more),
   });
   const thinking = createThinkingWriter(id);
@@ -148,7 +148,7 @@ function createMessageWriter(id: IdOf) {
       const tail = text.stop();
       // The row first: a window lets go of what it was sent once it hears that it is done, and falls back to the row
       chat.updateMessageState(id, { text: text.all, responseTimestamp: Date.now() });
-      if (text.all) chat.streamMessageText({ messageId: id, ...tail, done: true });
+      if (text.all) chat.streamText({ messageId: id, ...tail, done: true });
     },
     drop() {
       text.stop();
@@ -167,7 +167,7 @@ function createThinkingWriter(messageId: IdOf) {
   let saidFor: number | undefined;
 
   const text = createGrowingText({
-    feed: (at, more) => block && chat.streamMessageBlockText({ messageId, blockId: block, at, text: more }),
+    feed: (at, more) => block && chat.streamText({ messageId, blockId: block, at, text: more }),
     keep: (at, more) => block && chat.appendMessageBlockText(block, at, more),
   });
 
@@ -188,7 +188,7 @@ function createThinkingWriter(messageId: IdOf) {
     since = undefined;
     if (saidFor === undefined) write();
     else text.flush();
-    if (block) chat.streamMessageBlockText({ messageId, blockId: block, at: text.all.length, text: '', done: true });
+    if (block) chat.streamText({ messageId, blockId: block, at: text.all.length, text: '', done: true });
   };
 
   return {

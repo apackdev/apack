@@ -18,17 +18,17 @@ afterEach(() => {
 });
 
 it("the menu key on a message's revert button offers to restore the files too", async () => {
-  const restore = vi.fn();
-  const message = { id: 'Message-1', sender: 'user', text: 'Try it', blocks: [], createdAt: 1 };
-  await mount(Message, { message, isTail: true, onRevertWithFiles: restore });
+  const turnBack = vi.fn();
+  const message = { id: 'Message-1', sender: 'user', text: 'Try it', blocks: [], timestamp: 1 };
+  await mount(Message, { message, threadId: 'Thread-1', isTail: true, onTurnBack: turnBack });
   button('Revert (right-click for options)').focus();
 
   await pressMenuKey();
-  expect(focused()).toBe('Revert & restore files');
+  expect(focused()).toBe('Revert and restore files');
   await press('Escape');
-  await vi.waitFor(() => expect(document.activeElement?.getAttribute('title')).toBe('Revert (right-click for options)'));
+  await vi.waitFor(() => expect(focused()).toBe('Revert (right-click for options)'));
 
   await pressMenuKey();
   await press('Enter');
-  await vi.waitFor(() => expect(restore).toHaveBeenCalledExactlyOnceWith('Message-1'));
+  await vi.waitFor(() => expect(turnBack).toHaveBeenCalledExactlyOnceWith('restore'));
 });

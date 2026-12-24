@@ -26,10 +26,5 @@ export type Contract = {
   asks: {
     /** What a window's code surface starts from: the directory and the settings. Its panels ask for what they show */
     GET_CODE_START: { answer: CodeConnectedData };
-    /**
-     * Finds a CLI and runs it, answered with where it is, which is kept in this feature's settings. The app's own Settings
-     * view asks it, of whichever feature plays the role `code`
-     */
-    TEST_CLI_PROVIDER: { args: { provider: string }; answer: { resolvedPath: string }; refuses: { 'not-usable': {} } };
   };
 };

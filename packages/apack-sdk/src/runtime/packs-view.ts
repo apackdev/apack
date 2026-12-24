@@ -1,14 +1,12 @@
 // What the registered packs contributed, as the SDK reads it. The app that registers them owns the data (host's
 // createPackRegistry and createFePackRegistry) and binds read-only views: HostRuntime.packs in a backend process,
 // FeHostRuntime.packs (FePackRegistryView, fe-host.ts) in the renderer.
-import type { FlowDefinition } from '../define/flow.ts';
+import type { FlowDefinition, PackStep } from '../define/flow.ts';
 import type { ParamSchema } from '../define/script.ts';
+import type { StepDefinition } from '../define/step.ts';
 import type { ScriptManifest } from '../framework/pack-manifest.ts';
 import type { ProjectionDefinition } from '../framework/projections.ts';
 import type { FeatureRef } from '../ids/refs.ts';
-import type { StepDefinition } from '../steps/types.ts';
-import type { StepBackendBinding } from '../steps/catalog.ts';
-import type { StepCatalogEntry } from '../framework/catalog-view.ts';
 import type { ArtifactDefinition } from '../artifacts/types.ts';
 import type { BlockDefinition } from '../blocks/types.ts';
 import type { ContentWriter } from '../content/writers.ts';
@@ -37,19 +35,14 @@ export interface PackExtensionsView {
 
 /** The registered packs, read-only: what the SDK looks up in them in a backend process */
 export interface PackRegistryView extends PackExtensionsView {
-  step(type: string): StepDefinition | undefined;
-  /** Every registered step definition, in registration order */
-  steps(): StepDefinition[];
-  /** Committed declarations, independent of backend activation. */
-  stepDeclarations(): readonly StepCatalogEntry[];
-  /** Accepted backend bindings; current declaration eligibility is checked separately. */
-  stepBindings(): ReadonlyMap<string, StepBackendBinding>;
   /** Every registered pack's services, by name */
   getRegisteredServices(): Record<string, unknown>;
   /** The actions and prompts the registered packs ship, each by `<pack>/<id>` */
   scripts(): ReadonlyMap<string, ScriptManifest>;
   /** The flows the registered packs ship, each by `<pack>/<id>` */
   flows(): ReadonlyMap<string, FlowDefinition>;
+  /** The kinds of step the registered packs add to flows, each by `<pack>/<name>` */
+  steps(): ReadonlyMap<PackStep['type'], StepDefinition>;
   /** The folder of the pages that each registered pack ships, by the pack's id: nothing for one that ships none */
   documents(): ReadonlyMap<string, string | undefined>;
   /** What the registered packs have flows start on, each by its name, with what it carries */

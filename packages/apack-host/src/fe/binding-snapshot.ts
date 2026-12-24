@@ -1,4 +1,3 @@
-import { captureStepBinding } from '../packs/step-bindings.ts';
 import { _settingsJsonProblems } from '@apackdev/sdk/framework';
 import type { frontendBindingProblem } from './declaration-binding.ts';
 import type { PackFERegistration } from '@apackdev/sdk/fe';
@@ -10,7 +9,7 @@ export function captureFrontendBindings(
   declarations: Parameters<typeof frontendBindingProblem>[0],
 ): PackFERegistration {
   const captured = { ...registration };
-  for (const field of ['settingsForms', 'appExtensions'] as const) {
+  for (const field of ['settingsForms', 'appExtensions', 'steps'] as const) {
     if (isPlainObject(captured[field])) captured[field] = Object.freeze({ ...captured[field] });
   }
   if (isPlainObject(captured.settingsParts)) {
@@ -20,7 +19,6 @@ export function captureFrontendBindings(
   }
   if (Array.isArray(captured.artifacts)) captured.artifacts = captured.artifacts.map(captureFacet);
   if (Array.isArray(captured.blocks)) captured.blocks = captured.blocks.map(captureFacet);
-  if (Array.isArray(captured.steps)) captured.steps = captured.steps.map(captureStepBinding);
   if (isPlainObject(captured.textEditor))
     captured.textEditor = Object.fromEntries(
       Object.entries(captured.textEditor).map(([id, surface]) => {

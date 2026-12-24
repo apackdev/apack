@@ -12,7 +12,7 @@
 <script setup lang="ts">
 import Button from '@apackdev/ui/design/Button';
 import { Play } from 'lucide-vue-next';
-import { useFeature, useSettings } from '#features/scripts/window.ts';
+import { useFeature, useSettings } from '#generated/fe.ts';
 
 /** Says that nothing runs, wherever a person may wonder why, and ends it */
 const { settings } = useFeature('flows');

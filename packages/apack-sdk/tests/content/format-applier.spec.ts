@@ -36,7 +36,7 @@ beforeAll(() => {
   dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'applier-data-'));
   process.env.APACK_ENV ??= 'test';
   process.env.APACK_USER_DATA_DIR ??= dataDir;
-  startTestRuntime({ entityTypes: ['Memo', 'Folder'] });
+  startTestRuntime({ entityTypes: ['Memo', 'Folder'], relationKinds: ['contains'] });
 });
 beforeEach(() => resetTestData());
 afterEach(() => testPacks.contentWriters.clear());

@@ -2,10 +2,10 @@
 // keeps the document it was made from.
 import type { CommandScope, FlowDefinition, FlowDocument } from '@apackdev/sdk/define';
 import { errorMessage, isEqual } from '@apackdev/sdk/utils/pure';
-import { create, now, update, write } from '#features/scripts/doors.ts';
+import { create, now, update, write } from '#generated/ears.ts';
 import { takeIn, writeExport, type ImportArgs, type ImportRefusals } from '#features/scripts/files.ts';
 import { isShippedId } from '#features/scripts/model/parse.ts';
-import type { Flow } from './next/entities.ts';
+import type { Flow } from './entities.ts';
 import { findFlow, findFlows } from './find.ts';
 import { documentOf, type FlowItem } from './model/items.ts';
 import { flowFile, flowsIn } from './model/transfer.ts';

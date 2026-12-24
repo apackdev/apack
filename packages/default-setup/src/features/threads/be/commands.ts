@@ -1,15 +1,12 @@
 // What is done to threads: by a window, and by the app's own code (`ask('threads', 'pin', { … })`).
 import type { IdOf } from '@apackdev/sdk/define';
-import { afterCommit } from '@apackdev/sdk/ears';
 import type { CommandScope } from '@apackdev/sdk/framework';
 import { RepositoryError } from '@apackdev/sdk/repositories';
 import { removeThreadRows } from '#features/agents/be/repository.ts';
 import { endTurn } from '#features/agents/be/turn.ts';
 import { query } from '#generated/ears.ts';
-import { tell } from '#generated/events.ts';
+import { emitFlowEvent } from '#generated/events.ts';
 import { threadCommands, threadQueries } from './repository/index.ts';
-import { cliService } from '#features/code/be/services/cli.ts';
-import { codexService } from '#features/code/be/services/codex/index.ts';
 import { exportThreads } from './export-threads.ts';
 import { searchThreads } from './find.ts';
 import { importThreads } from './import-threads.ts';
@@ -46,6 +43,7 @@ export const threadsCommands = {
     const { id } = threadCommands.create({ instructions: '', ...fields });
     link(id, linkedThreads, refuse);
     if (parent) link(existing(parent, refuse), [{ relation: 'parent_of', id }], refuse);
+    emitFlowEvent('thread.created', { threadId: id, topic: fields.topic });
     return id;
   },
 
@@ -54,9 +52,7 @@ export const threadsCommands = {
     hasName(changes, refuse);
     orRefuse(refuse, () => threadCommands.update(existing(id, refuse), changes));
     const { status } = changes;
-    if (status === undefined) return;
-    const payload = { threadId: id, status, userInduced: true };
-    afterCommit(() => tell('brain', { type: 'TRIGGER_BRAIN_EVENT', eventType: 'thread.status.changed', payload }));
+    if (status !== undefined) emitFlowEvent('thread.status.changed', { threadId: id, status });
   },
 
   /** Keeps threads first in the lists and open in every window, or no longer does */
@@ -84,9 +80,6 @@ export const threadsCommands = {
     for (const id of threads) {
       void endTurn(id);
       removeThreadRows(id);
-      // The flows of the chat run the agents themselves, and each ends its own
-      cliService.claudeCode.endTurn(id);
-      codexService.endTurn(id);
       threadCommands.delete(id);
     }
   },

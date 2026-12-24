@@ -1,16 +1,8 @@
 import { _settingsParts } from '@apackdev/sdk/framework';
-import type {
-  DeclarationData,
-  PackManifest,
-  SurfaceDeclaration,
-  SettingsDefinition,
-  ReferenceDeclarations,
-  StepFrontendDeclaration,
-} from '@apackdev/sdk/framework';
+import type { DeclarationData, PackManifest, SurfaceDeclaration, SettingsDefinition, ReferenceDeclarations } from '@apackdev/sdk/framework';
 import { isState, type PackFERegistration, type PackFEFeature, type SurfaceDefinition, type TextEditorExtensions } from '@apackdev/sdk/fe';
 import { isPlainObject, hasOwn } from '@apackdev/sdk/utils/pure';
 import { namedBindings, sameKeys } from '../packs/binding-shape.ts';
-import { isEqual } from '../features/settings/document.ts';
 
 const REGISTRATION_KEYS = {
   id: true,
@@ -119,33 +111,6 @@ function surfaceBindingProblem(declaration: SurfaceDeclaration, surface: unknown
     return problem('fallbackPanel');
 }
 
-/** Bindings supply components and callable layouts; all editor metadata must match the declaration. */
-function stepFrontendProblem(declaration: StepFrontendDeclaration, actual: unknown): string | undefined {
-  if (!sameKeys(actual, Object.keys(declaration))) return 'fe';
-  const facet = actual as Record<string, unknown>;
-  for (const field of ['colorKey', 'handlePrefix'] as const) if (facet[field] !== declaration[field]) return `fe.${field}`;
-  if (!sameKeys(facet.nodeConfig, Object.keys(declaration.nodeConfig))) return 'fe.nodeConfig';
-  const config = facet.nodeConfig as Record<string, unknown>;
-  if (!isComponent(config.icon)) return 'fe.nodeConfig.icon';
-  for (const [key, value] of Object.entries(declaration.nodeConfig)) {
-    if (key !== 'icon' && !isEqual(config[key], value)) return `fe.nodeConfig.${key}`;
-  }
-  if (declaration.components !== undefined) {
-    if (
-      !sameKeys(facet.components, Object.keys(declaration.components))
-      || Object.values(facet.components as Record<string, unknown>).some((value) => !isComponent(value))
-    )
-      return 'fe.components';
-  }
-  if (declaration.layout !== undefined) {
-    if (!sameKeys(facet.layout, Object.keys(declaration.layout))) return 'fe.layout';
-    const layout = facet.layout as Record<string, unknown>;
-    for (const [key, value] of Object.entries(declaration.layout)) {
-      if (typeof value === 'string' ? typeof layout[key] !== 'function' : layout[key] !== value) return `fe.layout.${key}`;
-    }
-  }
-}
-
 /** Validate the complete reference facet without calling providers or components. */
 function referenceBindingProblem(declaration: ReferenceDeclarations, actual: unknown): string | undefined {
   if (!sameKeys(actual, ['types', 'categories'])) return 'references';
@@ -238,24 +203,6 @@ export function frontendBindingProblem(
     if (!areComponents((registration.settingsParts as Record<string, unknown>)[id], parts)) return problem(`settingsParts.${id}`);
   }
   const extensions = manifest.extensions;
-  const stepDeclarations = Object.entries(extensions?.steps ?? {});
-  const steps = namedBindings(
-    registration.steps,
-    'type',
-    stepDeclarations.map(([type]) => type),
-  );
-  if (!steps) return problem('steps');
-  for (const [type, entry] of stepDeclarations) {
-    const step = steps.get(type)!;
-    if ((step.kind ?? 'step') !== (entry.kind ?? 'step')) return problem(`steps.${type}.kind`);
-    if (!isEqual(step.node, entry.node)) return problem(`steps.${type}.node`);
-    if ((step.fe !== undefined) !== !!entry.fe || (entry.fe && !isPlainObject(step.fe))) return problem(`steps.${type}.fe`);
-    if (entry.fe) {
-      const mismatch = stepFrontendProblem(entry.fe, step.fe);
-      if (mismatch) return problem(`steps.${type}.${mismatch}`);
-    }
-    for (const facet of ['build', 'runtime', 'trigger']) if (step[facet] !== undefined) return problem(`steps.${type}.${facet}`);
-  }
   const artifacts = namedBindings(registration.artifacts, 'type', Object.keys(extensions?.artifacts ?? {}));
   if (!artifacts) return problem('artifacts');
   for (const [type, entry] of Object.entries(extensions?.artifacts ?? {})) {

@@ -1,5 +1,6 @@
 // What scripts call as `services.flows`.
-import { tell } from '#features/scripts/doors.ts';
+import { tell } from '#generated/events.ts';
+import { currentRun } from './run/runner.ts';
 
 export const flows = {
   /**
@@ -8,5 +9,10 @@ export const flows = {
    */
   emit(name: string, payload: object = {}, { flow }: { flow?: string } = {}): void {
     tell('flows', { type: 'FLOW_EVENT', name, payload, ...(flow !== undefined && { flow }) });
+  },
+  /** Tells the person something: it is in the app's list of what needs them until they have looked at the run that said it */
+  notify(title: string, text = ''): void {
+    const run = currentRun();
+    tell('flows', { type: 'NOTICE', title, text, ...(run !== undefined && { run }) });
   },
 };

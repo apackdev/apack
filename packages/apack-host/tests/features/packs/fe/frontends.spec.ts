@@ -610,7 +610,11 @@ it.each(['identity', 'declaration'])('pins accepted backend %s before asynchrono
   const registry = createNativeFrontendTestRegistry();
   const { io } = fakeIO({});
   const frontends = createPackFrontends(io, registry);
-  const registration = { id: 'ext', declarationRevision: 'current', steps: [{ type: 'memo', node: { label: 'Memo' } }] };
+  const registration = {
+    id: 'ext',
+    declarationRevision: 'current',
+    features: { memos: { surface: { label: 'Memos', state: state()({}) } } },
+  };
   let deliver!: (value: { default: unknown }) => void;
   io.importModule = vi.fn(
     () =>
@@ -626,18 +630,18 @@ it.each(['identity', 'declaration'])('pins accepted backend %s before asynchrono
     declarationRevision: 'current',
     buildRevision,
     feEntry: 'runtime/fe.js',
-    manifest: { ...declaration('ext'), extensions: { steps: { memo: { node: { label: 'Memo' } } } } },
+    manifest: { ...declaration('ext'), features: { memos: { description: 'Memos', surface: { label: 'Memos', state: 'src/state.ts' } } } },
   };
   const pending = frontends.load(pack);
   pack.registrationId = 'changed-runtime';
   pack.buildRevision = 'b'.repeat(64);
-  if (change === 'declaration') pack.manifest.extensions.steps.memo.node.label = 'Changed';
+  if (change === 'declaration') pack.manifest.features.memos.surface.label = 'Changed';
   deliver({ default: registration });
   await pending;
-  expect(registry.stepBindings().get('memo')).toMatchObject({
+  expect(registry.surfaceBindings().get('ext/memos')).toMatchObject({
     registrationId: 'accepted-runtime',
     buildRevision,
-    declaration: { node: { label: 'Memo' } },
+    declaration: { label: 'Memos' },
   });
   expect(io.importModule).toHaveBeenCalledWith(`pack://ext/builds/${buildRevision}/runtime/fe.js`);
   frontends.unload('ext');

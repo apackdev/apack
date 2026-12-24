@@ -2,14 +2,25 @@
 // projection reads. `staying` is the packs registered beside it, without the one it replaces.
 import type { RowRules } from '@elmdb/ears';
 import { _HOST_SERVICE_NAMES, type PackEARS, type PackRegistration } from '@apackdev/sdk/framework';
-import { SDK_ROW_RULES, SDK_SHORT_CODES, _reservedEntries } from '@apackdev/sdk/types';
+import { hasOwn } from '@apackdev/sdk/utils/pure';
 import type { AdmittedPackContributions } from './contributions.ts';
 import { appEARS } from './registered-ears.ts';
 
 /**
- * Throws when a pack's EARS entry uses a name (key or value) the app or another registered pack declares:
- * the rule the manifest schema and the code generator apply
+ * The entries of `declared` (a pack's names of one kind) that use a name `reserved` owns, its key or its value: `"Memo"`, or
+ * `"Run": "RunNode"` when they differ
  */
+function reservedEntries(declared: Readonly<Record<string, string>>, reserved: Readonly<Record<string, string>>): string[] {
+  const values = new Set(Object.values(reserved));
+  return (
+    Object.entries(declared)
+      // An own key only: `constructor` or `toString` is a pack's to use
+      .filter(([key, value]) => hasOwn(reserved, key) || values.has(value))
+      .map(([key, value]) => (key === value ? `"${key}"` : `"${key}": "${value}"`))
+  );
+}
+
+/** Throws when a pack's EARS entry uses a name (key or value) that the app or another registered pack declares */
 export function checkEARS(registration: PackRegistration, staying: readonly PackRegistration[]): void {
   if (!registration.ears) return;
   const kinds = [
@@ -20,17 +31,17 @@ export function checkEARS(registration: PackRegistration, staying: readonly Pack
   ] as const;
   for (const [kind, namesOf] of kinds) {
     const declared = namesOf(registration.ears);
-    const [reserved] = _reservedEntries(declared, namesOf(appEARS()));
+    const [reserved] = reservedEntries(declared, namesOf(appEARS()));
     if (reserved) throw new Error(`EARS collision: ${kind} ${reserved} — pack "${registration.id}" vs the app's own`);
     for (const existing of staying) {
-      const [taken] = existing.ears ? _reservedEntries(declared, namesOf(existing.ears)) : [];
+      const [taken] = existing.ears ? reservedEntries(declared, namesOf(existing.ears)) : [];
       if (taken) throw new Error(`EARS collision: ${kind} ${taken} — pack "${registration.id}" vs "${existing.id}"`);
     }
   }
   // A short code names one entity type across the app, so two types may not number with one prefix
   const prefixes = (ears: PackEARS) =>
     Object.entries(ears.rowRules ?? {}).flatMap(([type, { shortCode }]) => (shortCode ? [[shortCode, type] as const] : []));
-  const owners = new Map<string, string>(Object.entries(SDK_SHORT_CODES).map(([type, prefix]) => [prefix, `the SDK's ${type}`]));
+  const owners = new Map<string, string>();
   for (const existing of staying) {
     if (!existing.ears) continue;
     for (const [prefix, type] of prefixes(existing.ears)) owners.set(prefix, `${type} of pack "${existing.id}"`);
@@ -44,15 +55,12 @@ export function checkEARS(registration: PackRegistration, staying: readonly Pack
 /**
  * A projection reads what changed in each type it derives from, which the database keeps only for a type whose owner
  * declares `changeOrder`: one without it would derive everything again on every catch-up. The owner may be the pack
- * itself, a dependency or the SDK. Another pack's projections are checked over the types this one declares, now or
+ * itself or a dependency. Another pack's projections are checked over the types this one declares, now or
  * in the version it replaces, so a new version that stops keeping an order another's projection reads is refused, and
  * nothing this pack doesn't declare can refuse it
  */
 export function checkProjections(registration: PackRegistration, staying: readonly PackRegistration[], replaced?: PackRegistration): void {
-  const ordered = new Map<string, RowRules>([
-    ...Object.entries(SDK_ROW_RULES),
-    ...[...staying, registration].flatMap((reg) => Object.entries(reg.ears?.rowRules ?? {})),
-  ]);
+  const ordered = new Map<string, RowRules>([...staying, registration].flatMap((reg) => Object.entries(reg.ears?.rowRules ?? {})));
   const declares = new Set([registration, replaced].flatMap((reg) => Object.keys(reg?.ears?.rowRules ?? {})));
   for (const reg of [registration, ...staying]) {
     for (const [featureId, feature] of Object.entries(reg.features ?? {})) {

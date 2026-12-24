@@ -3,7 +3,8 @@
 **Status: in work, 2026-12-23, by a shorter way than D1 and D2.** A feature offers what needs the person as its live view
 `attention` (`defineFeature`), so nothing is raised, settled or replaced by hand, and no service holds a list. The
 window's half is built: the list in the toolbar and in the palette, the key for the next one, the notification, the badge
-and the two settings. So are the feeders: the terminals and the agents offer what they wait for. Phase 5 is not driven yet.
+and the two settings. So are the feeders: the terminals and the agents offer what they wait for. Phase 5 is driven for the
+terminals. An agent's request waits for the chat to run on the `agents` feature ([the handoff](#current-handoff)).
 The plan below is as it was written on 2026-11-16, but for its handoff and [where the result
 differs](#where-the-result-differs). [The terminal program status
 goal](../archive/goals/goal-terminal-program-status.md), whose Phases 1 to 3 this one waited for, is done.
@@ -25,12 +26,15 @@ Written so that an implementer who did not write it can finish it. Seams were re
   window, which it opens, and not in the window that asked: that may be a popout, or gone.
 - **D6.** macOS draws a badge only for an app that may send notifications, which the setting says. With no window open
   nothing is listed, so there is no badge then.
-- **D7.** The key is a command of the window (`next-attention`, ⇧⌘U), which the palette lists too. It goes to the first, and
-  pressed again on through the list.
-- **D9.** The `terminal` feature offers it, read again as its system's statuses change. An item is another one when its state,
-  its kind or `since` is: `changed` moves with every word a program says of the same wait, and each would be a notification
-  more. Choosing one sends Code `SHOW_TERMINAL`. The terminals' own notification went with its setting
-  `terminalStatusNotification`, so what needs the person is told of by one switch, that of the app.
+- **D7.** A popped-out window has no toolbar, so its palette has the list. The key is a command of the window
+  (`next-attention`, ⇧⌘U), which the palette lists too. It goes to the first, and pressed again on through the list. The
+  text editor has its underline on ⌘U alone, so the key is heard from the middle of a message too.
+- **D9.** The `terminal` feature offers it, read again as its system's statuses change. An item is another one when its
+  state, its kind or `since` is: `changed` moves with every word a program says of the same wait, and each would be a
+  notification more. While the terminals of a backend that started again aren't all back, the feature can't say, and
+  what was listed stays: an empty list would take the notification away for good. Choosing one sends Code
+  `SHOW_TERMINAL`. The terminals' own notification went with its setting `terminalStatusNotification`, so what needs the
+  person is told of by one switch, that of the app.
 - **D10.** The `agents` feature offers it, not the threads: an agent's request is on the row of its turn, and is gone from it
   once it is answered or cancelled, or the turn ends. A plan to agree to is a `permission`, as an action is. Choosing one opens
   the message in its thread. Nothing asks whether onboarding is complete, for no turn of an agent is part of it.
@@ -308,7 +312,18 @@ Done when, recorded in the evidence:
 ## Current handoff
 
 - **Source:** the whole of it, D3 to D12.
-- **Next:** Phase 5, in the real app.
+- **Next:** the half of Phase 5 that an agent has part in: its request beside a terminal's, in the order they have
+  waited, and its message opened by choosing it and by the key.
+- **Seen in the real app,** 2026-12-23, with hidden windows and a stand-in for Electron's `Notification`. The programs
+  of two terminals asked, one while the person was in the app and one while they were not: both in the list and the
+  count, the longest first, and one notification, for the second. A click on it went to its terminal, with the keyboard.
+  A popout's palette listed the same two. A restart of the API left both where they were, and the notification with
+  them, told of no second time. The key, pressed from the middle of a message, went to the first, an answer took it from
+  both windows, and the badge went from 2 to none.
+- **Seen by nobody:** a notification and the badge on a desktop. macOS asks the person at the first notification, and
+  refused it to the Electron that the source runs on (`UNErrorDomain error 1`), so both are to be looked at in a signed
+  build.
 - **Proven:** by the specs of the shell, main and the window: the order, the key, a notification for each while nobody is
   in the app and where its click leads, the count, and what each setting leaves out. By those of the two features: what
-  each lists, that it goes when it no longer waits, and what makes it another one.
+  each lists, that it goes when it no longer waits, and what makes it another one. `tests/e2e/ui/attention.spec.ts` holds a
+  terminal's way through the real app: listed, gone to by the key, answered and gone.

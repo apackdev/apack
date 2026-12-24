@@ -2,6 +2,7 @@ import * as path from 'path';
 import { answered, type Read } from '@apackdev/state';
 import { afterCommit } from '@apackdev/sdk/ears';
 import { newId } from '#generated/ears.ts';
+import { emitFlowEvent } from '#generated/events.ts';
 import type { IdOf, SystemOf } from '@apackdev/sdk/define';
 import { terminalQueries, terminalCommands } from './repository/index.ts';
 import { services } from '@apackdev/sdk/services';
@@ -1245,17 +1246,13 @@ export const terminalSystem: SystemOf<Contract, TerminalShape> = state<
           if (leftWorking) tell('code', { type: 'CHECK_FOR_EXTERNAL_CHANGES' });
           for (const { record, previous } of moves) {
             if (record.confirmed === 'mismatched') continue;
-            tell('brain', {
-              type: 'TRIGGER_BRAIN_EVENT',
-              eventType: 'terminal.status',
-              payload: {
-                terminalId,
-                id: record.id,
-                app: record.app,
-                state: record.state,
-                kind: record.kind,
-                previous,
-              },
+            emitFlowEvent('terminal.status', {
+              terminalId,
+              id: record.id,
+              app: record.app,
+              state: record.state,
+              kind: record.kind,
+              previous,
             });
           }
           return {

@@ -25,15 +25,7 @@ const pack = definePack({
         canvas: { list: './fe/list.vue', card: './fe/card.vue' },
         chat: './fe/chat.vue',
       },
-      steps: {
-        stamp: defineStep({
-          node: { label: 'Stamp' },
-          fe: {
-            nodeConfig: { icon: 'Stamp', category: 'action', connectionRules: { inputs: 1, outputs: 1 } },
-            components: { form: '../../steps/StampForm.vue' },
-          },
-        }),
-      },
+      steps: { stamp: defineStep({ label: 'Stamp', icon: 'Stamp', run: () => null }) },
       blocks: defineBlocks({ ask: { kind: 'input', fe: './fe/Ask.vue' } }),
     }),
     memos: defineFeature({ description: 'Memos', surface: { label: 'Memos', icon: 'StickyNote', page: './page.vue' } }),
@@ -92,7 +84,7 @@ it('registers each module where the definition names it, with every icon the man
   expect(await draw(canvas.card)).toBe('card.vue');
   expect(await draw(board.chat)).toBe('chat.vue');
   expect(await draw(blocks![0].fe!.component)).toBe('Ask.vue');
-  expect(await draw(steps![0].fe!.components!.form)).toBe('StampForm.vue');
+  expect(await draw(steps!.stamp)).toContain('<svg');
   expect(await draw(appExtensions!.welcome)).toBe('Welcome.vue');
   expect(await draw(board.icon)).toContain('<svg');
 });
@@ -103,4 +95,15 @@ it('loads with the window what it starts with, and the rest once it is drawn', a
   await renderToString(createSSRApp(entry.features!.memos.surface!.page as object));
   expect(loaded).toContain('page.vue');
   expect(loaded).not.toContain('list.vue');
+});
+
+it('is there for a pack that only has a step, whose icon the window draws, and not for one that draws nothing', () => {
+  const entryOf = (steps?: Record<string, ReturnType<typeof defineStep>>) => {
+    const defined = definePack({ id: 'mine', name: 'Mine', features: { board: defineFeature({ description: 'A board', steps }) } });
+    return frontendModules(root, describePack(defined, { version: '1.0.0' }), [])[FRONTEND_ENTRY];
+  };
+  expect(entryOf({ stamp: defineStep({ label: 'Stamp', icon: 'Stamp', run: () => null }) })).toContain(
+    "import { Stamp } from 'lucide-vue-next';",
+  );
+  expect(entryOf()).toBeUndefined();
 });

@@ -4,8 +4,6 @@ import {
   _parseModulePath,
   _parseModuleReference,
   _referenceTargets,
-  _stepBackendParts,
-  _stepFrontendTargets,
   _surfaceTargets,
   type PackManifest,
   type SettingsDefinition,
@@ -79,25 +77,6 @@ export function _packModuleTargets(manifest: Partial<PackManifest>): ModuleTarge
     if (shape !== null) add([...owner.split('.'), 'entities', name], shape, 'type', 'named', `Entity shape "${name}"`);
   }
   for (const [name, target] of Object.entries(manifest.extensions?.services ?? {})) add(['extensions', 'services', name], target);
-  for (const [name, entry] of Object.entries(manifest.extensions?.steps ?? {})) {
-    const prefix = ['extensions', 'steps', name];
-    for (const [facet, parts] of Object.entries(_stepBackendParts(entry))) {
-      for (const [name, target] of Object.entries(parts.callbacks)) add([...prefix, facet, name], target);
-    }
-    add([...prefix, 'runtime', 'handler'], entry.runtime?.handler);
-    add([...prefix, 'types'], entry.types, 'types', 'module', `Step "${name}": types`);
-    if (entry.dsl?.helpers !== undefined)
-      targets.push({
-        path: [...prefix, 'dsl', 'helpers'],
-        target: entry.dsl.helpers,
-        kind: 'script',
-        reference: 'module',
-        label: `Step "${name}": dsl.helpers`,
-      });
-    for (const [field, target, kind] of entry.fe ? _stepFrontendTargets(entry.fe) : []) {
-      add([...prefix, 'fe', ...field.split('.')], target, kind, kind === 'component' ? 'default' : 'named');
-    }
-  }
   for (const [name, entry] of Object.entries(manifest.extensions?.blocks ?? {})) {
     add(['extensions', 'blocks', name, 'be'], entry.be);
     add(['extensions', 'blocks', name, 'fe'], entry.fe, 'component', 'module');

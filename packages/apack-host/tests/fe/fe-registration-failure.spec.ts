@@ -2,10 +2,8 @@ import { state } from '@apackdev/state';
 import { createNativeFrontendTestRegistry } from '@apackdev/host/fe/testing';
 import { describe, expect, it } from 'vitest';
 import type { PackFERegistration, SurfaceDefinition } from '@apackdev/sdk/fe';
-import type { StepDefinition } from '@apackdev/sdk/steps';
 
 const surface = (label: string) => ({ label, icon: {}, state: state()({}), canvas: {} }) satisfies SurfaceDefinition;
-const step = (type: string): StepDefinition => ({ type, kind: 'step', node: { label: type } });
 const registration = (id: string, r: Partial<PackFERegistration>) => ({ id, ...r }) as PackFERegistration;
 
 describe('a surface', () => {
@@ -45,7 +43,7 @@ describe('a frontend registration that throws partway', () => {
         registration('partial-pack', {
           features: { ghost: { surface: surface('ghost'), designation: 'occupied' } },
           artifacts: [{ type: 'ghost-view', fe: { icon: {} } }],
-          steps: [step('ghost-step')],
+          steps: { ghost: {} },
         }),
       ),
     ).toThrow(/Designation collision/);
@@ -54,7 +52,7 @@ describe('a frontend registration that throws partway', () => {
       registry.getRegisteredSurfaces().map((p) => p.id),
       'its surface stayed in the list',
     ).toEqual(['neighbour-pack/neighbour']);
-    expect(registry.stepBindings().get('ghost-step'), 'its step stayed registered').toBeUndefined();
+    expect(registry.stepIcon('partial-pack/ghost'), 'its step stayed registered').toBeUndefined();
     expect(registry.artifact('ghost-view'), 'its artifact stayed registered').toBeUndefined();
     expect(registry.unregisterPackFE('partial-pack'), 'it was recorded as registered').toEqual([]);
   });
@@ -64,14 +62,14 @@ describe('a frontend registration that throws partway', () => {
     expect(() =>
       registry.registerFixture(
         registration('broken-pack', {
-          steps: [step('theirs')],
+          steps: { theirs: {} },
           features: { first: { designation: 'duplicate' }, second: { designation: 'duplicate' } },
         }),
       ),
     ).toThrow();
 
     expect(() =>
-      registry.registerFixture(registration('later-pack', { features: { mine: { surface: surface('mine') } }, steps: [step('mine')] })),
+      registry.registerFixture(registration('later-pack', { features: { mine: { surface: surface('mine') } }, steps: { mine: {} } })),
     ).not.toThrow();
     expect(registry.getRegisteredSurfaces().map((p) => p.id)).toEqual(['later-pack/mine']);
   });
@@ -82,7 +80,7 @@ describe('a frontend registration that throws partway', () => {
       registry.registerFixture(
         registration('default-pack', {
           features: { first: { surface: surface('first'), default: true, designation: 'duplicate' }, second: { designation: 'duplicate' } },
-          steps: [step('boom')],
+          steps: { boom: {} },
         }),
       ),
     ).toThrow();

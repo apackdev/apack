@@ -5,10 +5,10 @@ import { settles } from '@apackdev/sdk/testing';
 import { byRole, press, settle, unmountAll } from '@apackdev/sdk/testing/fe';
 import { registerPack, unregisterPack } from '@apackdev/testing/harness';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { ask } from '#features/scripts/doors.ts';
+import { ask } from '#generated/events.ts';
 import { scriptFile } from '#features/scripts/model/transfer.ts';
 import { all, byId } from '#features/scripts/views.ts';
-import { answerOf } from '../../_support/flows-pack.ts';
+import { answerOf } from '../../_support/answered.ts';
 
 const SAY = 'my-pack/say';
 const SAY_CODE = "return 'Said ' + params.words;";

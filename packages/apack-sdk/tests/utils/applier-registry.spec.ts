@@ -63,21 +63,6 @@ describe('importCompiledContent', () => {
     expect(importCompiledContent({ compiledDir: compiledDir('pack-c') })).toEqual({});
   });
 
-  it('applies flows after what they name, wherever the pack lists them', () => {
-    const applied: string[] = [];
-    const applier = (key: string): ContentApplier => ({
-      key,
-      apply: () => {
-        applied.push(key);
-        return { created: 0, updated: 0, skipped: 0 };
-      },
-    });
-    registerAppliers('pack-a', ['flows', 'notes', 'prompts', 'actions'].map(applier));
-
-    importCompiledContent({ compiledDir: compiledDir('pack-a') });
-    expect(applied).toEqual(['notes', 'prompts', 'actions', 'flows']);
-  });
-
   it('refuses a directory that names no pack', () => {
     expect(() => importCompiledContent({ compiledDir: compiledDir() })).toThrow('packId');
   });

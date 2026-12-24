@@ -1,4 +1,4 @@
-import { bool, choice, list, nullable, number, object, record, text } from '@apackdev/sdk/define';
+import { bool, choice, list, nullable, number, object, text } from '@apackdev/sdk/define';
 
 export const settings = {
   restoreTerminals: bool({
@@ -88,29 +88,6 @@ export const settings = {
     help: 'A file you click once opens as a preview, whose tab the next one takes. Double-click it or edit it to keep the tab.',
     default: true,
   }),
-  autoFetchRemote: bool({
-    label: 'Auto-fetch remote',
-    help: 'Look for new commits to pull from time to time.',
-    default: false,
-  }),
-  autoFetchIntervalSeconds: number({
-    label: 'Fetch interval',
-    help: 'How often to look, while auto-fetch is on.',
-    default: 180,
-    min: 60,
-    step: 1,
-    unit: 'seconds',
-  }),
-  logGitCommands: bool({
-    label: 'Log git commands',
-    help: 'Write every git command the panel runs to the app’s log, with how long it took and whether it worked.',
-    default: false,
-  }),
-  trustedRepositories: list(text({ readOnly: true }), {
-    label: 'Trusted repositories',
-    help: 'Git runs the programs that the configuration and hooks of these name. In one you remove, it asks again before it runs any.',
-    default: [],
-  }),
   terminalScripts: list(
     object({
       id: text({ readOnly: true }),
@@ -142,10 +119,4 @@ export const settings = {
   showStashes: bool({ label: 'Show stashes', default: true }),
   showCommits: bool({ label: 'Show commits', default: true }),
   showWorktrees: bool({ label: 'Show worktrees', default: false }),
-  trailersRemovedOnCommit: list(text({ placeholder: 'Signed-off-by', pattern: '^[A-Za-z0-9-]+$' }), {
-    label: 'Trailers removed on commit',
-    help: 'Lines at the end of a commit message with one of these keys, such as Co-authored-by:, are left out of what the panel commits or amends. The panel lists them under the message.',
-    default: ['Co-authored-by'],
-  }),
-  cliPaths: record(text(), { readOnly: true, default: {} }),
 };

@@ -50,8 +50,8 @@ describe('a moment', () => {
 
   it('reads an ISO string, and writes nothing for what is no moment', () => {
     expect(formatRelativeTime(ago(MINUTE).toISOString(), now)).toBe('1m ago');
-    for (const format of [formatDate, formatTime, formatDateTime, formatRelativeTime]) {
-      expect([format(undefined), format(null), format(''), format('not a date')]).toEqual(['', '', '', '']);
+    for (const at of [undefined, null, '', 'not a date']) {
+      expect([formatDate(at), formatTime(at), formatDateTime(at), formatRelativeTime(at, now)]).toEqual(['', '', '', '']);
     }
   });
 });

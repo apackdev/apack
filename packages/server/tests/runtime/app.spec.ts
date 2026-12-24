@@ -95,7 +95,7 @@ function runPack(app: App, cleanup: Ending, onShutdown: Ending = () => {}): void
 
 const writeInATurn = async (id: string) => {
   await new Promise((resolve) => setImmediate(resolve));
-  transact(() => untypedCreate('Prompt', { id: `Prompt-${id}`, label: id, inputs: {}, templateFn: 'return ""' }));
+  transact(() => untypedCreate('SavedQuery', { id: `SavedQuery-${id}`, name: id, kind: 'query', code: '' }));
 };
 
 /** The errors logged until the test ends, each with why */
@@ -138,7 +138,7 @@ describe('stopping the app', () => {
 
     expect(held()).toEqual(NOTHING);
     await using _again = await startApp();
-    expect(untypedQuery.withTrashed('Prompt').ids().toSorted()).toEqual(['Prompt-its-pack', 'Prompt-its-system']);
+    expect(untypedQuery.withTrashed('SavedQuery').ids().toSorted()).toEqual(['SavedQuery-its-pack', 'SavedQuery-its-system']);
   });
 
   it('gives up on one that never ends and does nothing, says so, and closes the data', async () => {
@@ -175,7 +175,7 @@ describe('stopping the app', () => {
     await app.stop();
 
     expect(() => reportError({ error: new Error('its work was cut short'), source: 'memo' })).not.toThrow();
-    expect(() => transact(() => untypedCreate('Prompt', { label: 'late', inputs: {}, templateFn: '' }))).toThrow('is closed');
+    expect(() => transact(() => untypedCreate('SavedQuery', { name: 'late', kind: 'query', code: '' }))).toThrow('is closed');
   });
 
   it("stops the rest when one part fails to, and says which didn't", async () => {

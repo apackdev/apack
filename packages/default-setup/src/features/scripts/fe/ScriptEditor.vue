@@ -81,7 +81,7 @@
             :kind="form.fields.kind"
             :categories="categories"
           >
-            <p v-if="script.data.updatedAt" class="text-xs text-fg-subtle">Changed {{ formatRelativeTime(script.data.updatedAt) }}</p>
+            <p v-if="script.data.updatedAt" class="text-xs text-fg-subtle">Changed {{ formatRelativeTime(script.data.updatedAt, now) }}</p>
           </ScriptDetails>
         </aside>
       </div>
@@ -100,6 +100,7 @@ import IconButton from '@apackdev/ui/design/IconButton';
 import Menu, { type MenuItem } from '@apackdev/ui/design/Menu';
 import Segmented from '@apackdev/ui/design/Segmented';
 import TextField from '@apackdev/ui/design/TextField';
+import { useNow } from '@apackdev/ui/composables/useNow';
 import { formatRelativeTime } from '@apackdev/ui/format';
 import { useDslLibs } from '@apackdev/ui/monaco/scripts';
 import { paramTypes } from '../model/type-of.ts';
@@ -108,7 +109,7 @@ import { exportChosen } from '../shared/choose-files.ts';
 import OriginBadge from '../shared/OriginBadge.vue';
 import { usePageKeys } from '../shared/page-keys.ts';
 import type { ScriptSummary } from '../views.ts';
-import { useFeature } from '../window.ts';
+import { useFeature } from '#generated/fe.ts';
 import { KIND_ICONS } from './kinds.ts';
 import ScriptChanges from './ScriptChanges.vue';
 import ScriptDetails from './ScriptDetails.vue';
@@ -125,6 +126,7 @@ const emit = defineEmits<{ open: [id: string]; close: [] }>();
 
 const { view, run } = useFeature('scripts');
 const script = view.byId(() => ({ id: props.id }));
+const now = useNow();
 usePlace().breadcrumbs(() => [{ label: script.data?.label }]);
 
 const form = useDraft(() => script.data);

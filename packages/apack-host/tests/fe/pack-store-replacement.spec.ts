@@ -2,7 +2,6 @@ import { state } from '@apackdev/state';
 import { createNativeFrontendTestRegistry } from '@apackdev/host/fe/testing';
 import { describe, expect, it, vi } from 'vitest';
 import type { PackFERegistration } from '@apackdev/sdk/fe';
-import type { StepDefinition } from '@apackdev/sdk/steps';
 
 const formTarget = { kind: 'pack', packId: 'owner', groupId: 'preferences' } as const;
 
@@ -25,14 +24,12 @@ function replacing() {
 describe('prepared frontend replacement', () => {
   it('refuses a role another pack holds, and keeps the frontend that was there', () => {
     const { packs, notified } = replacing();
-    const step: StepDefinition = { type: 'taken', node: { label: 'Taken' } };
     packs.registerFixture({ id: 'neighbour', features: { occupied: { designation: 'reserved' } } });
     notified.mockClear();
     const previous = packs.settingsForm(formTarget);
-    expect(() => packs.replaceFixture({ ...registration('New'), features: { code: { designation: 'reserved' } }, steps: [step] })).toThrow(
+    expect(() => packs.replaceFixture({ ...registration('New'), features: { code: { designation: 'reserved' } } })).toThrow(
       /Designation collision/,
     );
-    expect(step.fe?.components).toBeUndefined();
     expect(packs.settingsForm(formTarget)).toBe(previous);
     expect(packs.getRegisteredSurfaces()[0].label).toBe('Old');
     expect(notified).not.toHaveBeenCalled();
@@ -130,28 +127,5 @@ describe('prepared frontend replacement', () => {
     removal.commit();
     expect(packs.hasPackFE('owner')).toBe(false);
     expect(packs.settingsForm(formTarget)).toBeUndefined();
-  });
-
-  it('never rereads authored collection membership during another commit or removal', () => {
-    const packs = createNativeFrontendTestRegistry();
-    const type = vi.fn(() => 'captured');
-    const steps: StepDefinition[] = [
-      {
-        get type() {
-          return type();
-        },
-        node: { label: 'Captured' },
-      },
-    ];
-    packs.registerPackFE(
-      { kind: 'native', declaration: { id: 'owner', steps: { captured: { node: { label: 'Captured' } } } } },
-      { id: 'owner', steps },
-    );
-    steps.length = 0;
-    packs.registerFixture({ id: 'other' });
-    expect(type).toHaveBeenCalledOnce();
-    expect(packs.stepBindings().get('captured')).toBeDefined();
-    packs.unregisterPackFE('owner');
-    expect(packs.stepBindings().get('captured')).toBeUndefined();
   });
 });

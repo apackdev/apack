@@ -63,7 +63,7 @@ export function resolveContentSources(
         ...(typeof entry === 'object' && entry.onUserEdit && { onUserEdit: entry.onUserEdit }),
       };
     } else if (typeof entry === 'string') {
-      throw new Error(`Unknown content key "${key}": only ${SPECIALTY_CONTENT_KEYS.join(', ')} take a path`);
+      throw new Error(`Content "${key}" must be { "path", "format" } or { "applier" }`);
     } else if (entry.applier && entry.path === undefined && entry.format === undefined) {
       resolved[key] = { kind: 'applier', applier: entry.applier };
     } else {

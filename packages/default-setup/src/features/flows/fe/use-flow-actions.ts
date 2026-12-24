@@ -3,7 +3,7 @@ import type { Outcome } from '@apackdev/state';
 import { notify } from '@apackdev/sdk/fe';
 import { askToRemove } from '#features/scripts/shared/ask-to-remove.ts';
 import { exportChosen, importChosen } from '#features/scripts/shared/choose-files.ts';
-import { useFeature } from '#features/scripts/window.ts';
+import { useFeature } from '#generated/fe.ts';
 import { newFlow } from '../model/document.ts';
 import type { FlowSummary } from '../views.ts';
 

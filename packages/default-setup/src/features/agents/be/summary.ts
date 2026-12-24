@@ -2,7 +2,7 @@
 // of what was said from a message on, of which the agents then know no more than it says.
 import { transact } from '#generated/ears.ts';
 import { chatCommands } from '#features/threads/be/repository/index.ts';
-import { chatService as chat } from '#features/threads/be/services/chat.ts';
+import * as chat from '#features/threads/be/services/chat.ts';
 import { cutThread, dropTurns } from './cut.ts';
 import type { Reply } from './reply.ts';
 import { changeTurn } from './repository.ts';

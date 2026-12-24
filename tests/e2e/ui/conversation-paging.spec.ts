@@ -151,7 +151,7 @@ test.afterEach(async ({ appPage }, info) => {
     const sys = (window as unknown as PagingWindow).applicationState.system;
     const context = (sys.read(sys.child({ ref: 'default-setup/threads' }, 'activeChat'))?.data ?? {}) as {
       currentThread?: { id: string };
-      chatMessageIds?: string[];
+      messageIds?: string[];
       chatLimit?: number;
       messagePagination?: unknown;
       focusMessage?: unknown;
@@ -160,7 +160,7 @@ test.afterEach(async ({ appPage }, info) => {
     const container = row?.closest<HTMLElement>('.overflow-y-auto');
     return {
       thread: context.currentThread?.id,
-      ids: context.chatMessageIds,
+      ids: context.messageIds,
       limit: context.chatLimit,
       pagination: context.messagePagination,
       focus: context.focusMessage,

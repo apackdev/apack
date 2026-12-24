@@ -73,7 +73,7 @@ it('captures every metadata container while retaining machines, components and c
     appExtensions: { welcome: component },
     artifacts: [{ type: 'card', fe: { icon: component, component } }],
     blocks: [{ type: 'answer', fe: { component } }],
-    steps: [{ type: 'memo', node: { label: 'Memo' } }],
+    steps: { say: component },
   } satisfies PackFERegistration;
   const preference = { schema: { type: 'object' }, defaults: {}, form: 'native/form.vue', layout: [{ component: 'native/part.vue' }] };
   const declaration: NativePackDeclaration = {
@@ -100,11 +100,10 @@ it('captures every metadata container while retaining machines, components and c
     blocks: { answer: { fe: 'native/answer.vue' } },
     dsl: { items: { entry: 'native/types.ts', globals: { item: 'Item' } } },
     dslDefinitions: { items: 'initial' },
-    steps: { memo: { node: { label: 'Memo' } } },
   };
   const registry = createFePackRegistry();
   const prepared = registry.preparePackFE({ kind: 'native', declaration }, registration);
-  expect(registry.stepBindings().size).toBe(0);
+  expect(registry.stepIcon('owner/say')).toBeUndefined();
   surface.label = 'Changed';
   surface.canvas.list = replacement;
   surface.hotkeys[0].action = 'CHANGED';
@@ -118,8 +117,7 @@ it('captures every metadata container while retaining machines, components and c
   registration.appExtensions.welcome = replacement;
   registration.artifacts[0].fe.component = replacement;
   registration.blocks[0].fe.component = replacement;
-  registration.steps[0].node.label = 'Changed';
-  declaration.steps!.memo.node.label = 'Changed';
+  registration.steps.say = replacement;
   prepared.commit();
   prepared.dispose();
   const accepted = registry.getRegisteredSurfaces()[0];
@@ -139,53 +137,11 @@ it('captures every metadata container while retaining machines, components and c
   expect(registry.appExtension('welcome')).toBe(component);
   expect(registry.artifact('card')?.fe?.component).toBe(component);
   expect(registry.block('answer')?.fe?.component).toBe(component);
-  const row = registry.stepBindings().get('memo')!;
-  expect(row).toMatchObject({ packId: 'owner', declaration: { node: { label: 'Memo' } }, binding: { node: { label: 'Memo' } } });
-  expect(row.registrationId).toBeUndefined();
-  expect(row.buildRevision).toBeUndefined();
-  expect(row.declarationRevision).toBeUndefined();
-  expect(Reflect.set(row, 'packId', 'other')).toBe(false);
-  expect(Reflect.set(row.declaration.node, 'label', 'Other')).toBe(false);
+  expect(registry.stepIcon('owner/say')).toBe(component);
   expect(Reflect.set(accepted.options!, 'headerClass', 'Other')).toBe(false);
   expect(Reflect.set(accepted, 'label', 'Other')).toBe(false);
   expect(component.render).not.toHaveBeenCalled();
   expect(isShown).not.toHaveBeenCalled();
-});
-
-it('retains accepted backend identities for source-delivered frontends and stable rows until replacement', () => {
-  const registry = createFePackRegistry();
-  const pack = {
-    id: 'owner',
-    name: 'Owner',
-    version: '1.0.0',
-    registrationId: 'runtime-one',
-    declarationRevision: 'declaration',
-    buildRevision: 'a'.repeat(64),
-    developmentBaseUrl: 'http://127.0.0.1:1',
-    manifest: { id: 'owner', name: 'Owner', version: '1.0.0', extensions: { steps: { memo: { node: { label: 'Memo' } } } } },
-  };
-  const registration = { id: 'owner', declarationRevision: 'declaration', steps: [{ type: 'memo', node: { label: 'Memo' } }] };
-  registry.registerPackFE({ kind: 'loaded', pack }, registration);
-  const row = registry.stepBindings().get('memo')!;
-  expect(row).toMatchObject({
-    packId: 'owner',
-    registrationId: 'runtime-one',
-    declarationRevision: 'declaration',
-    buildRevision: 'a'.repeat(64),
-  });
-  pack.registrationId = 'runtime-two';
-  registry.registerPackFE({ kind: 'native', declaration: { id: 'other' } }, { id: 'other' });
-  expect(registry.stepBindings().get('memo')).toBe(row);
-  const copy = registry.stepBindings();
-  expect(Reflect.set(row, 'registrationId', 'forged')).toBe(false);
-  expect(copy.get('memo')).toBe(row);
-  Map.prototype.clear.call(copy);
-  expect(registry.stepBindings().get('memo')).toBe(row);
-  registry.replacePackFE({ kind: 'loaded', pack }, registration);
-  expect(registry.stepBindings().get('memo')).not.toBe(row);
-  expect(registry.stepBindings().get('memo')?.registrationId).toBe('runtime-two');
-  registry.unregisterPackFE('owner');
-  expect(registry.stepBindings().size).toBe(0);
 });
 
 it('validates loaded declaration data before reading its declarative identity accessor', () => {
@@ -269,8 +225,8 @@ it('refuses impure or unidentifiable native declarations on the frontend admissi
   expect(nativeFrontendDeclarationProblem({ id: 'Bad-Id' })).toContain('pack id');
   expect(nativeFrontendDeclarationProblem({ id: 'native', features: [] })).toContain('features: Expected a plain object');
   expect(nativeFrontendDeclarationProblem({ id: 'native', features: { view: null } })).toContain('features.view: Expected a plain object');
-  expect(nativeFrontendDeclarationProblem({ id: 'native', entityDestinations: { Action: 'missing' } })).toContain(
-    'Entity destination "Action" names feature "missing"',
+  expect(nativeFrontendDeclarationProblem({ id: 'native', entityDestinations: { Document: 'missing' } })).toContain(
+    'Entity destination "Document" names feature "missing"',
   );
   expect(
     nativeFrontendDeclarationProblem({
