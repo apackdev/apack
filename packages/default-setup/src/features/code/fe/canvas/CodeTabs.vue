@@ -8,6 +8,7 @@
     pinnable
     :renamable="(tab) => tabWith(tab.id)?.kind === 'terminal'"
     :menu="menuOf"
+    :close-shortcut="shortcuts['close-tab']"
     @select="(id) => send({ type: 'SELECT_TAB', id })"
     @close="(ids) => send({ type: 'CLOSE_TABS', ids })"
     @keep="(id) => send({ type: 'KEEP_TAB', id })"

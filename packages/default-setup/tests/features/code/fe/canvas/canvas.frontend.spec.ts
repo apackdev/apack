@@ -145,15 +145,21 @@ describe('the tabs', () => {
   });
 
   it('say in their menu the keys its commands have now, which the person may have changed', async () => {
-    windowCommands.push({ key: 'default-setup/code/reopen-tab', shortcut: 'ctrl+alt+t' });
+    windowCommands.push(
+      { key: 'default-setup/code/reopen-tab', shortcut: 'ctrl+alt+t' },
+      { key: 'default-setup/code/close-tab', shortcut: 'ctrl+alt+w' },
+    );
     await open('/work/a', '/work/b');
     h.close('/work/b');
     await settle();
 
     await menuOf('a');
     const keyed = [...document.querySelectorAll('[role="menuitem"][aria-keyshortcuts]')];
-    expect(keyed.map((row) => row.getAttribute('aria-keyshortcuts'))).toEqual(['Alt+Control+T']);
-    expect(keyed[0].textContent).toContain('Reopen closed tab');
+    expect(keyed.map((row) => row.getAttribute('aria-keyshortcuts'))).toEqual(['Alt+Control+T', 'Alt+Control+W']);
+    expect(keyed.map(({ textContent }) => textContent)).toEqual([
+      expect.stringContaining('Reopen closed tab'),
+      expect.stringContaining('Close'),
+    ]);
   });
 
   it('of terminals are renamed, moved to the panel and have theirs ended', async () => {

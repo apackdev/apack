@@ -6,6 +6,8 @@
     :active="active"
     :menu="menuOf"
     add-label="New tab"
+    :add-shortcut="shortcuts['new-tab']"
+    :close-shortcut="shortcuts['close-tab']"
     movable
     @select="emit('select', tabId($event))"
     @add="emit('open', {})"
@@ -42,6 +44,7 @@ import type { MenuItem } from '@apackdev/ui/design/Menu';
 import TabStrip, { moveTab, type StripGroup, type StripTab, type TabMove } from '@apackdev/ui/design/TabStrip';
 import { nextGroupName } from '@apackdev/ui/tabs';
 import { ask } from '#generated/events.ts';
+import { useFeature } from '#generated/fe.ts';
 import type { BrowserGroupId, BrowserWindow } from '../../be/types.ts';
 import { tabId, tabName, type Group, type Tab } from '../tabs.ts';
 import SiteIcon from './SiteIcon.vue';
@@ -59,6 +62,8 @@ const emit = defineEmits<{
   /** A tab is to be opened, which is then up */
   open: [tab: { url?: string; beside?: Tab['id'] }];
 }>();
+
+const { shortcuts } = useFeature('browser');
 
 const strip = computed(() =>
   props.tabs.map((tab): StripTab => {
