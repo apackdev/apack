@@ -1,97 +1,97 @@
-<!--
-  A terminal's recording, looked back through: drawn over the terminal it is a recording of, with the
-  moment shown under it. What is drawn is a session of its own with no process, so nothing typed here
-  reaches the shell, which runs on underneath.
--->
 <template>
-  <div v-if="rewind" data-terminal-rewind class="absolute inset-0 z-10 flex flex-col bg-surface">
-    <TerminalNotice v-if="drawn" :terminal-info="{}" :shown="drawn" @reconnect="attachment?.reconnect()" />
-    <div class="min-h-0 flex-1 p-2"><div ref="container" class="h-full"></div></div>
-    <div class="flex items-center gap-3 border-t border-neutral-700 bg-neutral-900 px-3 py-2 text-xs text-neutral-300">
-      <History class="h-3.5 w-3.5 flex-shrink-0 text-neutral-400" />
-      <input
-        type="range"
-        class="min-w-0 flex-1 accent-blue-500"
-        aria-label="The moment shown"
-        data-terminal-rewind-moment
-        :min="rewind.first"
-        :max="rewind.last"
-        :value="rewind.at"
-        @input="seek(Number(($event.target as HTMLInputElement).value))"
+  <ContextMenu :items="menuItems" :label="`Actions for the recording of ${nameOfTerminal(terminalInfo)}`">
+    <section :aria-label="`Recording of ${nameOfTerminal(terminalInfo)}`" class="absolute inset-0 z-panel flex flex-col bg-surface">
+      <TerminalNotice
+        of="recording"
+        :terminal-info="{}"
+        :shown="shown"
+        @reconnect="attachment?.reconnect()"
+        @dismiss="attachment?.dismissNews()"
       />
-      <span class="flex-shrink-0 tabular-nums text-neutral-400" data-terminal-rewind-time>{{ shown }}</span>
-      <button
-        class="flex-shrink-0 rounded border border-neutral-600 px-2 py-0.5 hover:bg-neutral-800"
-        data-terminal-rewind-close
-        @click="send({ type: 'terminal.REWIND_CLOSE' })"
-      >
-        Back to now
-      </button>
-    </div>
-  </div>
+      <div class="relative min-h-0 flex-1 px-2 py-1">
+        <div ref="container" class="h-full"></div>
+        <TerminalFindBar ref="findBar" class="absolute right-2 top-2 z-panel" :shown="shown" :terminal="attachment" />
+      </div>
+      <div class="flex items-center gap-3 border-t border-line px-3 py-2">
+        <History :size="14" class="shrink-0 text-fg-subtle" aria-hidden="true" />
+        <Slider
+          ref="slider"
+          class="flex-1"
+          hide-label
+          label="Time in the recording"
+          :min="oldest"
+          :max="recording.last"
+          :step="step"
+          :model-value="recording.at"
+          :format="timeOf"
+          @update:model-value="send({ type: 'terminal.REWIND_SEEK', at: $event })"
+        />
+        <Button size="sm" variant="outline" @click="close">Back to now</Button>
+      </div>
+    </section>
+  </ContextMenu>
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
-import { History } from 'lucide-vue-next';
-import { rewindViewId, type TerminalInfo } from '#features/code/fe/features/terminal/state.ts';
-import { terminalPool, type ShownTerminal, type TerminalAttachment } from '#features/code/fe/utils/terminal-pool.ts';
+import { onBeforeUnmount, onMounted, shallowRef, useTemplateRef } from 'vue';
+import { Copy, History, Search, TextSelect } from 'lucide-vue-next';
+import type { Read } from '@apackdev/state';
+import Button from '@apackdev/ui/design/Button';
+import ContextMenu from '@apackdev/ui/design/ContextMenu';
+import type { MenuItem } from '@apackdev/ui/design/Menu';
+import Slider from '@apackdev/ui/design/Slider';
+import { formatTime } from '@apackdev/ui/format';
 import { useState } from '#generated/fe.ts';
+import { nameOfTerminal } from '#features/terminal/terminal-name.ts';
+import { inGroups } from '../../utils/menu-groups.ts';
+import { FIND_SHORTCUT, terminalPool, type TerminalAttachment } from '../../utils/terminal-pool.ts';
+import type { TerminalInfo, TerminalRewindView } from './state.ts';
+import TerminalFindBar from './TerminalFindBar.vue';
 import TerminalNotice from './TerminalNotice.vue';
 
-/** How often a drag of the moment asks for another: each is a screen rebuilt and sent */
-const SEEK_EVERY_MS = 50;
-
-const props = defineProps<{ terminalInfo: TerminalInfo }>();
+/**
+ * A terminal's recording, looked back through for as long as this is mounted, over the terminal it is of. It is a session of
+ * its own with no shell in it, so nothing that is typed here reaches the one that runs on underneath
+ */
+const { terminalInfo, recording } = defineProps<{ terminalInfo: TerminalInfo; recording: Read<TerminalRewindView> }>();
 
 const { child } = useState('code');
-const { state: terminals, send } = useState(() => child('terminal'));
-const rewind = computed(() => (terminals.value?.data.rewind?.terminalId === props.terminalInfo.id ? terminals.value.data.rewind : null));
-const container = ref<HTMLElement>();
-const drawn = shallowRef<Readonly<ShownTerminal>>();
-const attachment = shallowRef<TerminalAttachment | null>(null);
+const { send } = useState(() => child('terminal'));
 
-const shown = computed(() => (rewind.value ? new Date(rewind.value.at).toLocaleTimeString() : ''));
-
-// The recording is drawn by a view of its own, pooled under a name no terminal has
-watch(
-  () => rewind.value?.session,
-  async (session, _before, onCleanup) => {
-    if (!session) return;
-    await nextTick();
-    if (!container.value) return;
-    const id = rewindViewId(session);
-    // A recording is on this machine's broker and has no shell under it, whatever the terminal it is of has
-    drawn.value = terminalPool.ensure({
-      ...props.terminalInfo,
-      id: id as TerminalInfo['id'],
-      session,
-      exited: undefined,
-      target: undefined,
-    });
-    // Drawn in the size the terminal had at the moment shown
-    const opened = terminalPool.attach(id, container.value);
-    attachment.value = opened;
-    onCleanup(() => {
-      opened?.release();
-    });
-  },
-  { immediate: true },
+// No terminal is called so. A recording is on this machine, wherever the terminal it is of runs
+const id = `rewind:${recording.session}` as TerminalInfo['id'];
+const shown = terminalPool.ensure(
+  { ...terminalInfo, id, session: recording.session, exited: undefined, target: undefined },
+  { isRecording: true },
 );
-
-let wanted: number | undefined;
-let waiting: ReturnType<typeof setTimeout> | undefined;
-function seek(at: number) {
-  wanted = at;
-  waiting ??= setTimeout(() => {
-    waiting = undefined;
-    if (wanted !== undefined) send({ type: 'terminal.REWIND_SEEK', at: wanted });
-  }, SEEK_EVERY_MS);
-}
-
-// Looking back ends with the host that was showing it: a recording nobody is looking at is closed
-onBeforeUnmount(() => {
-  if (waiting) clearTimeout(waiting);
-  if (rewind.value) send({ type: 'terminal.REWIND_CLOSE' });
+const container = useTemplateRef('container');
+const findBar = useTemplateRef('findBar');
+const slider = useTemplateRef('slider');
+const attachment = shallowRef<TerminalAttachment | null>(null);
+onMounted(() => {
+  attachment.value = terminalPool.attach(id, container.value!, { onFind: () => void findBar.value?.open() });
+  slider.value?.focus();
 });
+
+const close = () => send({ type: 'terminal.REWIND_CLOSE', session: recording.session });
+// A recording that nobody looks at is closed. Where this goes because it was, there is nothing left to close
+onBeforeUnmount(() => {
+  terminalPool.dispose(id);
+  close();
+});
+
+/** What an arrow key moves by: a thousandth of it, counted back from its end, which can so be gone to */
+const step = Math.max(1, Math.ceil((recording.last - recording.first) / 1000));
+const oldest = recording.last - Math.ceil((recording.last - recording.first) / step) * step;
+const timeOf = (at: number) => formatTime(at, { seconds: true });
+
+const menuItems = (): MenuItem[] =>
+  inGroups(
+    [
+      ...(shown.hasSelection ? [{ label: 'Copy', icon: Copy, run: () => void attachment.value?.copy() }] : []),
+      { label: 'Select all', icon: TextSelect, run: () => attachment.value?.selectAll() },
+    ],
+    [{ label: 'Find…', icon: Search, shortcut: FIND_SHORTCUT, run: () => void findBar.value?.open() }],
+    [{ label: 'Back to now', icon: History, run: close }],
+  );
 </script>

@@ -25,6 +25,7 @@
   </Example>
   <Example of="Slider" stacked>
     <Slider v-model="share" label="Opacity" :min="0" :max="100" unit="%" />
+    <Slider v-model="minute" label="Reminder" :min="0" :max="1439" :format="timeOf" />
     <Slider v-model="share" label="Disabled" :min="0" :max="100" disabled />
   </Example>
   <Example of="ColorPicker">
@@ -46,6 +47,7 @@ import Segmented from '@apackdev/ui/design/Segmented';
 import Select from '@apackdev/ui/design/Select';
 import Slider from '@apackdev/ui/design/Slider';
 import Switch from '@apackdev/ui/design/Switch';
+import { formatTime } from '@apackdev/ui/format';
 import Example from './Example.vue';
 
 const MODELS = [
@@ -72,6 +74,8 @@ const side = ref<string | undefined>('left');
 const isOn = ref(true);
 const isOff = ref(false);
 const share = ref(60);
+const minute = ref(8 * 60 + 30);
+const timeOf = (minuteOfDay: number) => formatTime(new Date(2026, 0, 1, 0, minuteOfDay));
 const color = ref<string | null>('#f87171');
 const emoji = ref<string | null>('🥕');
 </script>

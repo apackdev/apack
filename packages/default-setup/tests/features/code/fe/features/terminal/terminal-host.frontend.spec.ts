@@ -6,6 +6,7 @@ import { nextTick } from 'vue';
 import type { CommandRecord } from '@apackdev/terminal-view';
 import { sessionNumber } from '@apackdev/sdk/fe';
 import { byRole, settle } from '@apackdev/sdk/testing/fe';
+import { formatTime } from '@apackdev/ui/format';
 import { terminalPool } from '#features/code/fe/utils/terminal-pool.ts';
 import { button, focused, press } from '../../../../../_support/page.ts';
 import { choose, pressButton, writeIn } from '../../_support/on-screen.ts';
@@ -168,6 +169,74 @@ describe('a terminal that somebody opens', () => {
     await settle();
     expect(lastView().session).toBe(sessionNumber(NEXT.session!));
     expect(hasKeys()).toBe(false);
+  });
+});
+
+describe('a recording of a terminal', () => {
+  const RECORDING = { terminalId: 'term-1', session: '909-1700000000000', first: 1_000, last: 9_000 };
+  /** A terminal, and what it printed opened to look back through */
+  const lookingBack = async () => {
+    const h = await showTerminal({ recorded: true, customTitle: 'build' });
+    const terminal = lastView();
+    terminalPool.focus(h.info.id);
+    await h.menu();
+    await choose('Rewind…');
+    await h.latestAsk('REWIND').answer(RECORDING);
+    await settle();
+    return { h, terminal, recording: lastView() };
+  };
+  const place = () => page().querySelector('[aria-label="Recording of build"]');
+  const moment = () => byRole('slider', 'Time in the recording') as HTMLInputElement;
+
+  it('is drawn over the terminal, which nobody types in meanwhile', async () => {
+    const { terminal, recording } = await lookingBack();
+    expect(recording.session).toBe(909);
+    expect(place()?.contains(recording.element)).toBe(true);
+    expect(place()?.contains(terminal.element)).toBe(false);
+    expect(terminal.mountedIn?.closest('[inert]')).not.toBeNull();
+    expect(focused(), 'the arrows go through it').toBe('Time in the recording');
+  });
+
+  it('is gone through by its slider, which reaches both of its ends and says the time', async () => {
+    const { h } = await lookingBack();
+    expect([moment().min, moment().max, moment().value]).toEqual(['1000', '9000', '9000']);
+    expect(moment().getAttribute('aria-valuetext')).toBe(formatTime(9_000, { seconds: true }));
+    await writeIn(moment(), '3000');
+    expect(h.latestAsk('REWIND_SEEK').event).toMatchObject({ session: RECORDING.session, at: 3_000 });
+    expect(moment().getAttribute('aria-valuetext')).toBe(formatTime(3_000, { seconds: true }));
+  });
+
+  it('goes back to the terminal, with the keys, and is closed', async () => {
+    const { h, terminal, recording } = await lookingBack();
+    await pressButton('Back to now');
+    expect(place()).toBeNull();
+    expect(recording.disposed).toBe(true);
+    expect(h.tellsOf('REWIND_CLOSE').map(({ event }) => event.session)).toEqual([RECORDING.session]);
+    expect(terminal.mountedIn?.closest('[inert]')).toBeNull();
+    expect(terminal.element.contains(document.activeElement)).toBe(true);
+  });
+
+  it('is closed with the terminal that it covers, as another tab is gone to', async () => {
+    const { h, recording } = await lookingBack();
+    h.hide();
+    expect(recording.disposed).toBe(true);
+    expect(h.tellsOf('REWIND_CLOSE')).toHaveLength(1);
+  });
+
+  it('has a menu and a find bar of its own', async () => {
+    const { h, terminal, recording } = await lookingBack();
+    expect(await h.menu()).toEqual(['Select all', 'Find…', 'Back to now']);
+    await choose('Find…');
+    await writeIn(byRole('searchbox', 'Find in terminal'), 'word');
+    expect(recording.searches.at(-1)).toBe('word');
+    expect(terminal.searches).toEqual([]);
+  });
+
+  it('says that its connection was lost, in its own name', async () => {
+    const { h } = await lookingBack();
+    h.streams.at(-1)!.drop();
+    await settle();
+    expect(place()?.textContent).toContain('The connection to this recording was lost.');
   });
 });
 
@@ -442,7 +511,7 @@ describe('the menu of a terminal', () => {
   it('offers what can be done with it as it is now', async () => {
     const h = await showTerminal();
     expect(await h.menu()).toEqual([...ALWAYS, 'Restart terminal', 'Close terminal']);
-    expect(byRole('menu', 'Actions for tmp')).toBeTruthy();
+    expect(byRole('menu', 'Actions for zsh')).toBeTruthy();
     expect(byRole('menuitem', 'Copy last command output').getAttribute('aria-disabled')).toBe('true');
     await choose('Select all');
 

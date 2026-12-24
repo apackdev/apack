@@ -24,9 +24,15 @@ import { whatBecameOf } from './status.ts';
  * What there is to know of a terminal beside what is in it: why nothing new appears there, or else what has just happened to
  * it. It takes a line of its own over the terminal, since a new shell writes in the first rows and an old one in the last
  */
-const { terminalInfo, shown } = defineProps<{
+const {
+  terminalInfo,
+  shown,
+  of = 'terminal',
+} = defineProps<{
   terminalInfo: Read<Pick<TerminalInfo, 'exited' | 'target'>>;
   shown: Readonly<Pick<ShownTerminal, 'undrawn' | 'news'>>;
+  /** What it stands over, as it is called here */
+  of?: 'terminal' | 'recording';
 }>();
 
 const emit = defineEmits<{
@@ -44,15 +50,7 @@ interface Said {
   readonly offers?: 'restart' | 'reconnect' | 'dismiss';
 }
 
-const UNDRAWN: Record<NonNullable<ShownTerminal['undrawn']>, Said> = {
-  // Its shell may still run, and a restart would end what runs in it
-  disconnected: {
-    tone: 'danger',
-    text: 'The connection to this terminal was lost. Try again, or reload the window.',
-    offers: 'reconnect',
-  },
-  'not-loaded': { tone: 'danger', text: "Couldn't load the terminal view. Reload the window to try again." },
-};
+const NOT_LOADED: Said = { tone: 'danger', text: "Couldn't load the terminal view. Reload the window to try again." };
 
 const NOT_PASTED: Record<Extract<TerminalNews, { kind: 'not-pasted' }>['why'], string> = {
   'too-large': "Couldn't paste this text. It's too large to paste at once.",
@@ -63,7 +61,11 @@ const NOT_PASTED: Record<Extract<TerminalNews, { kind: 'not-pasted' }>['why'], s
 const said = computed((): Said | undefined => {
   const became = whatBecameOf(terminalInfo);
   if (became) return { tone: toneOf(terminalInfo.exited!), text: became, offers: 'restart' };
-  if (shown.undrawn) return UNDRAWN[shown.undrawn];
+  if (shown.undrawn === 'not-loaded') return NOT_LOADED;
+  // Its shell may still run, and a restart would end what runs in it
+  if (shown.undrawn) {
+    return { tone: 'danger', text: `The connection to this ${of} was lost. Try again, or reload the window.`, offers: 'reconnect' };
+  }
   if (!shown.news) return undefined;
   return shown.news.kind === 'not-pasted'
     ? { tone: 'danger', text: NOT_PASTED[shown.news.why], offers: 'dismiss' }

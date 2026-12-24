@@ -27,9 +27,6 @@ export const BELL_WINDOW_MS = 500;
  */
 export const NOTIFY_WINDOW_MS = 1000;
 
-/** The name a recording's view is pooled under, which is not a terminal's and cannot be taken for one */
-export const rewindViewId = (session: string) => `rewind:${session}`;
-
 /**
  * What a terminal's program has said that is not on its screen, as its tab shows it.
  *
@@ -49,7 +46,7 @@ export interface TerminalRewindView {
   terminalId: string;
   /** What its view is drawn from */
   session: string;
-  /** The moments it runs between, and the one it shows, in milliseconds since the Unix epoch */
+  /** The moments it runs between, and the one it shows or is to show next, in milliseconds since the Unix epoch */
   first: number;
   last: number;
   at: number;
@@ -122,7 +119,7 @@ export type CodeTerminalEvent =
   | { type: 'terminal.KEEP'; terminalId: string; kept: boolean }
   | { type: 'terminal.REWIND'; terminalId: string }
   | { type: 'terminal.REWIND_SEEK'; at: number }
-  | { type: 'terminal.REWIND_CLOSE' };
+  | { type: 'terminal.REWIND_CLOSE'; session: string };
 
 type CodeTerminalShape = {
   data: CodeTerminalData;
@@ -140,7 +137,7 @@ type CodeTerminalShape = {
     rename: { readonly many: TerminalAsks['RENAME']['args'] };
     keep: { readonly many: TerminalAsks['KEEP']['args'] };
     rewind: { readonly many: TerminalAsks['REWIND']['args'] };
-    seek: { readonly many: TerminalAsks['REWIND_SEEK']['args'] };
+    seek: { readonly single: TerminalAsks['REWIND_SEEK']['args'] };
   };
 };
 
@@ -241,22 +238,25 @@ export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
     keep: many('terminal', 'KEEP', {
       done: (outcome, { data }) => (outcome.ok ? undefined : { data: { failures: withFailure(data.failures, outcome.failure.message) } }),
     }),
+    // A window has one recording open: the backend closes the one before
     rewind: many('terminal', 'REWIND', {
-      done: (outcome, { data }) => {
+      done: (outcome, { data, cancel }) => {
         if (!outcome.ok) return { data: { failures: withFailure(data.failures, outcome.failure.message) } };
-        const opened = outcome.value;
-        if (data.rewind && data.rewind.session !== opened.session) {
-          terminalPool.dispose(rewindViewId(data.rewind.session));
-        }
-        return { data: { rewind: { ...opened, at: opened.last } } };
+        cancel('seek');
+        return { data: { rewind: { ...outcome.value, at: outcome.value.last } } };
       },
     }),
-    seek: many('terminal', 'REWIND_SEEK', {
-      done: (outcome, { data }) => {
+    // One moment after another: each is a screen that is drawn up from the recording. Of those that the person passes over
+    // while one is, the last is asked for next
+    seek: single('terminal', 'REWIND_SEEK', {
+      done: (outcome, { input, data, call }) => {
         if (!outcome.ok) return { data: { failures: withFailure(data.failures, outcome.failure.message) } };
-        const sought = outcome.value;
-        if (!sought || data.rewind?.session !== sought.session) return;
-        return { data: { rewind: { ...data.rewind, at: sought.at } } };
+        if (!data.rewind) return;
+        if (data.rewind.at !== input.at) {
+          call('seek', { session: data.rewind.session, at: data.rewind.at });
+          return;
+        }
+        return outcome.value ? { data: { rewind: { ...data.rewind, at: outcome.value.at } } } : undefined;
       },
     }),
   }),
@@ -435,13 +435,14 @@ export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
       call('rewind', { terminalId });
     },
     'terminal.REWIND_SEEK': ({ at }, { data, call }) => {
-      if (data.rewind) call('seek', { session: data.rewind.session, at });
+      if (!data.rewind) return;
+      call('seek', { session: data.rewind.session, at });
+      return { data: { rewind: { ...data.rewind, at } } };
     },
-    'terminal.REWIND_CLOSE': (_event, { data, tell }) => {
-      if (data.rewind) {
-        tell('terminal', { type: 'REWIND_CLOSE', session: data.rewind.session });
-        terminalPool.dispose(rewindViewId(data.rewind.session));
-      }
+    'terminal.REWIND_CLOSE': ({ session }, { data, tell, cancel }) => {
+      if (data.rewind?.session !== session) return;
+      cancel('seek');
+      tell('terminal', { type: 'REWIND_CLOSE', session });
       return { data: { rewind: null } };
     },
   },
