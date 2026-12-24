@@ -15,7 +15,7 @@
         v-bind="page.props"
       />
       <p v-else role="status" class="text-sm text-fg-muted">{{
-        status === 'loading' ? 'Loading settings…' : 'Settings are unavailable while the backend is disconnected.'
+        status === 'loading' ? 'Loading settings…' : 'Settings aren’t available: apack isn’t connected to its backend.'
       }}</p>
     </div>
   </div>

@@ -84,8 +84,8 @@ it('refuses what is not settings before sending', async () => {
   const el = render();
   for (const [next, said] of [
     ['settings', 'must be a JSON object'],
-    [{ ...snapshot.value!.values, general: {} }, '"general" isn\'t a settings owner'],
-    [{ ...snapshot.value!.values, features: { notARef: {} } }, '"notARef" isn\'t a ref'],
+    [{ ...snapshot.value!.values, general: {} }, '"general" isn\'t allowed here'],
+    [{ ...snapshot.value!.values, features: { notARef: {} } }, '"notARef" doesn\'t name a feature'],
   ] as const) {
     await edit(el, next);
     expect(saveButton(el).disabled).toBe(true);

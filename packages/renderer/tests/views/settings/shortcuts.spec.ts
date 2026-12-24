@@ -121,14 +121,14 @@ it('stores none where a command is to have no keys, and nothing where it has tho
 it('forgets every change once the person agrees to it', async () => {
   settings.set({ app: { shortcuts: { 'mine/board/new': 'cmd+m', 'gone/chat/send': 'cmd+s' } } });
   agrees = false;
-  await click('Reset every shortcut');
+  await click('Reset all shortcuts…');
   expect(settings.resets).toEqual([]);
   agrees = true;
   settings.answer({ status: 'refused', problems: ['The disk is full'] });
-  await click('Reset every shortcut');
+  await click('Reset all shortcuts…');
   expect(prompts.notices).toMatchObject([{ kind: 'error', text: 'The disk is full' }]);
   settings.answer({ status: 'saved' });
-  await click('Reset every shortcut');
+  await click('Reset all shortcuts…');
   expect(settings.resets.at(-1)).toEqual({ target: { kind: 'app' }, path: ['shortcuts'] });
 });
 
@@ -157,5 +157,5 @@ it.each([
 it('says when no command has these words or keys', async () => {
   await search('zeppelin');
   expect(listed()).toEqual([]);
-  expect(document.body.textContent).toContain('No command is called “zeppelin”');
+  expect(document.body.textContent).toContain('No commands match “zeppelin”');
 });

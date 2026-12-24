@@ -68,7 +68,7 @@ export function createSettingsStore({ ears, catalog, onCatalogChanged }: Setting
   }
   function stored(): SettingsOverrides {
     const value = rawStored();
-    if (!isPlainObject(value)) throw new SettingsRefusedError(['Stored settings must be a JSON object']);
+    if (!isPlainObject(value)) throw new SettingsRefusedError(['The saved settings must be a JSON object']);
     return value as SettingsOverrides;
   }
   /** What readers are shown while the data is replaced: the effective settings, or the defaults over a row they refuse */
@@ -81,7 +81,7 @@ export function createSettingsStore({ ears, catalog, onCatalogChanged }: Setting
     }
   }
   function effective(): SettingsDocument {
-    if (recovering) throw new SettingsRefusedError(['Settings require recovery. Reset the invalid values and restart.']);
+    if (recovering) throw new SettingsRefusedError(["Some saved settings aren't valid. Reset them and restart apack."]);
     const base = defaults();
     const overrides = stored();
     validation.validate(overrides);
@@ -93,9 +93,9 @@ export function createSettingsStore({ ears, catalog, onCatalogChanged }: Setting
    * replacement writes: anyone else's change would be lost with the data, or taken for one the new data came with.
    */
   function assertWritable(): void {
-    if (recovering) throw new SettingsRefusedError(['Settings require recovery. Reset the invalid values and restart.']);
+    if (recovering) throw new SettingsRefusedError(["Some saved settings aren't valid. Reset them and restart apack."]);
     if (replacingData && !replacement.getStore()?.active)
-      throw new SettingsRefusedError(['App data is being replaced. Change the settings once it has finished.']);
+      throw new SettingsRefusedError(["Your data is being replaced. Change the settings when that's done."]);
   }
   function getRecovery(): SettingsRecovery | undefined {
     if (!recovering) return undefined;
@@ -112,7 +112,7 @@ export function createSettingsStore({ ears, catalog, onCatalogChanged }: Setting
     }
   };
   function assertDeclared(target: SettingsTarget): void {
-    if (!settingsDefinition(declarations(), target)) throw new SettingsRefusedError(['This settings definition is unavailable']);
+    if (!settingsDefinition(declarations(), target)) throw new SettingsRefusedError(["These settings aren't available"]);
   }
 
   function checkPath(path: readonly string[]): void {
@@ -135,7 +135,7 @@ export function createSettingsStore({ ears, catalog, onCatalogChanged }: Setting
       || condition.expected.exists !== (value !== undefined)
       || (condition.expected.exists && !isEqual(value, condition.expected.value))
     ) {
-      throw new SettingsRefusedError(['This setting changed since editing began. Review the current value before saving.']);
+      throw new SettingsRefusedError(['This setting changed while you were editing it. Check its current value before you save.']);
     }
   }
 
@@ -191,7 +191,7 @@ export function createSettingsStore({ ears, catalog, onCatalogChanged }: Setting
     },
     getRecovery,
     recover(request: SettingsRecoveryRequest): void {
-      if (replacingData) throw new SettingsRefusedError(['App data is being replaced. Repair the settings once it has finished.']);
+      if (replacingData) throw new SettingsRefusedError(["Your data is being replaced. Reset the settings when that's done."]);
       const current = getRecovery();
       if (
         !current?.problems.length
@@ -199,21 +199,21 @@ export function createSettingsStore({ ears, catalog, onCatalogChanged }: Setting
         || _settingsJsonProblems(request).length
         || !isEqual(request.version, current.version)
       ) {
-        throw new SettingsRefusedError(['Settings changed. Review the current problems before resetting.']);
+        throw new SettingsRefusedError(['The settings changed in the meantime. Check the list again before you reset them.']);
       }
       if (request.reset === 'all') {
         write({});
         return;
       }
       if (!Array.isArray(request.reset) || !request.reset.length || current.problems.some((problem) => !problem.target)) {
-        throw new SettingsRefusedError(['Select affected settings groups, or reset all preferences for a malformed document.']);
+        throw new SettingsRefusedError(['Select the settings to reset, or reset all settings.']);
       }
       const affected = new Set(current.problems.map((problem) => JSON.stringify(settingsTargetPath(problem.target!))));
       let next = rawStored();
       for (const target of request.reset) {
         assertSettingsTarget(target);
         if (!affected.has(JSON.stringify(settingsTargetPath(target))))
-          throw new SettingsRefusedError(['Only affected settings groups can be reset during recovery.']);
+          throw new SettingsRefusedError(["Only settings that aren't valid can be reset here."]);
         next = removeIn(next, settingsTargetPath(target));
       }
       write(next);

@@ -14,8 +14,8 @@
   <EmptyState
     v-else
     :icon="SearchX"
-    :title="`No command is called “${query.trim()}”`"
-    :text="`Try fewer words, or its keys, such as ${formatShortcut('cmd+k')}.`"
+    :title="`No commands match “${query.trim()}”`"
+    :text="`Try fewer words, or search by keys, such as ${formatShortcut('cmd+k')}.`"
   />
 </template>
 
@@ -49,6 +49,6 @@ function change(name: string, keys: Shortcut | null) {
 function problemOf(name: string): string | undefined {
   const command = commandOf(name);
   const [other] = command ? conflictsOf(commands.value, command) : [];
-  return other && `“${other.title}” has the same keys, so only one of the two works`;
+  return other && `“${other.title}” has the same shortcut, so only one of the two works`;
 }
 </script>

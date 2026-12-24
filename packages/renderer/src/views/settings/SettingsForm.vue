@@ -20,7 +20,7 @@
         <component :is="partOf(target, component)" />
       </ContributionBoundary>
     </template>
-    <template #empty><EmptyState :icon="SlidersHorizontal" title="There is nothing to set here" /></template>
+    <template #empty><EmptyState :icon="SlidersHorizontal" title="No settings here" /></template>
   </SchemaForm>
 </template>
 

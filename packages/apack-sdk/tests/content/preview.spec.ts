@@ -65,11 +65,11 @@ describe('previewPackContent', () => {
     });
   });
 
-  it("fails when the compiling pack registered no appliers (it isn't installed)", () => {
+  it("fails when the compiling pack registered no appliers (it isn't running)", () => {
     const out = writeDemoIndex();
     testPacks.appliers.set('other', [noopApplier('glossary')]);
     try {
-      expect(() => previewPackContent(out)).toThrow(/Pack "demo" isn't installed/);
+      expect(() => previewPackContent(out)).toThrow(/The pack "demo" isn't running/);
     } finally {
       testPacks.appliers.delete('other');
     }

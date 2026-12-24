@@ -33,15 +33,15 @@
     <EmptyState
       v-else-if="help.target.articleId"
       :icon="FileX"
-      title="This article is gone"
-      text="Its pack may be disabled, removed or updated since."
+      title="This article is no longer available"
+      text="Its pack may have been removed or updated."
     >
       <Button @click="openHelp()">Browse all help</Button>
     </EmptyState>
     <EmptyState
       v-else-if="found.length === 0"
       :icon="SearchX"
-      :title="help.query ? 'No article has these words' : 'There are no articles here'"
+      :title="help.query ? `No articles match “${help.query.trim()}”` : 'No articles'"
     />
     <template v-else>
       <Section v-for="[packName, articles] in byPack" :key="packName" :title="packName" frame="none">

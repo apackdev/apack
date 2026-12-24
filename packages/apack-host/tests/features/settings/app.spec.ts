@@ -129,7 +129,7 @@ it('refuses unknown root sections even when unchanged', () => {
   const data = { obsolete: { value: true } };
   untypedCreate('Settings', { id }).set('data', data);
   const settings = store();
-  expect(() => settings.set({ kind: 'app' }, ['personal', 'name'], 'Ada')).toThrow('settings owner');
+  expect(() => settings.set({ kind: 'app' }, ['personal', 'name'], 'Ada')).toThrow("isn't allowed here");
   expect(settings.getOverrides()).toEqual(data);
   settings.resetAll();
   expect(settings.getOverrides()).toEqual({});

@@ -14,8 +14,8 @@
     <EmptyState
       v-if="found.length === 0"
       :icon="SearchX"
-      :title="`Nothing is called “${query.trim()}”`"
-      text="Try fewer words, or other ones."
+      :title="`No settings match “${query.trim()}”`"
+      text="Try fewer or different words."
     />
   </div>
 </template>

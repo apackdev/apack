@@ -51,23 +51,23 @@ it('says what is wrong and where, resets those groups once the person agrees, an
   const props = await render(invalid);
   expect(words()).toContain('app · projects: must be array');
   agrees = false;
-  await click('button', 'Reset selected groups…');
+  await click('button', 'Reset selected settings…');
   expect(io.recover).not.toHaveBeenCalled();
   agrees = true;
-  await click('button', 'Reset selected groups…');
-  expect(prompts.confirmations.at(-1)).toMatchObject({ title: 'Reset app, features/memo/notes?', danger: true });
+  await click('button', 'Reset selected settings…');
+  expect(prompts.confirmations.at(-1)).toMatchObject({ text: expect.stringContaining('app, features/memo/notes'), danger: true });
   expect(io.recover.mock.calls).toEqual([[{ version: invalid.version, reset: invalid.problems.map(({ target }) => target) }]]);
   props.recovery = { version: { ...invalid.version, revision: 1 }, problems: [] };
   await settle();
   expect(words()).toContain('Settings repaired');
-  await click('button', 'Restart app');
+  await click('button', 'Restart apack');
   expect(io.relaunch).toHaveBeenCalledTimes(1);
 });
 
 it('resets only the groups that are chosen', async () => {
   await render(invalid);
   await click('checkbox', 'app');
-  await click('button', 'Reset selected groups…');
+  await click('button', 'Reset selected settings…');
   expect(io.recover.mock.calls).toEqual([[{ version: invalid.version, reset: [invalid.problems[1].target] }]]);
 });
 
@@ -87,7 +87,7 @@ it('resets what the person was asked about, and says so when the host refuses si
     props.recovery = { ...invalid, version: { ...invalid.version, revision: 1 } };
     return confirm(confirmation);
   };
-  await click('button', 'Reset selected groups…');
+  await click('button', 'Reset selected settings…');
   expect(io.recover.mock.calls).toMatchObject([[{ version: invalid.version }]]);
   expect(words()).toContain('Review current problems');
   expect(words()).not.toContain('Settings repaired');

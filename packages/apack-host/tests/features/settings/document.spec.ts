@@ -64,7 +64,7 @@ describe('settingsProblems', () => {
     expect(check({ packs: { first: { 'not/a/group': {} } } })).toHaveLength(1);
     expect(check({ features: { code: {} } })).toHaveLength(1);
     expect(check({ app: [] })).toHaveLength(1);
-    expect(check('not a document')).toEqual(['The settings must be a JSON object']);
+    expect(check('not a document')).toEqual(['Settings must be a JSON object']);
   });
 
   it.each([undefined, NaN, Infinity, 1n, new Date(), () => {}, Symbol('value')])(

@@ -3,7 +3,7 @@ import type { SettingsDefinition } from '@apackdev/sdk/framework';
 /** The host owns app preferences, whether or not any pack is installed. */
 export const appSettingsDefinition: SettingsDefinition = {
   'title': 'App',
-  'description': 'Host-owned application preferences.',
+  'description': 'Settings of apack itself.',
   'defaults': {
     'appearance': 'dark',
     'shortcuts': {},
@@ -16,7 +16,7 @@ export const appSettingsDefinition: SettingsDefinition = {
     'properties': {
       'appearance': {
         'title': 'Appearance',
-        'description': 'Whether the app is dark or light. System follows what this computer is set to.',
+        'description': 'System matches your computer’s setting.',
         'type': 'string',
         'enum': ['system', 'dark', 'light'],
         'x-labels': { 'system': 'System', 'dark': 'Dark', 'light': 'Light' },
@@ -24,15 +24,14 @@ export const appSettingsDefinition: SettingsDefinition = {
       },
       'shortcuts': {
         'title': 'Shortcuts',
-        'description':
-          'The keys of the commands that have others than they start with, by the name of each: cmd+shift+k, or null for none.',
+        'description': 'The shortcuts that differ from their defaults, by the name of the command: cmd+shift+k, or null for no shortcut.',
         'type': 'object',
         'additionalProperties': { 'type': ['string', 'null'] },
       },
       'attention': {
         '$ref': '#/definitions/AppAttention',
-        'title': 'What needs you',
-        'description': 'How you are told of what waits for you, has failed or is done.',
+        'title': 'Needs you',
+        'description': 'How apack tells you that something is waiting for you, failed or finished.',
       },
       'personal': {
         '$ref': '#/definitions/AppPersonalInfo',
@@ -55,12 +54,13 @@ export const appSettingsDefinition: SettingsDefinition = {
           'notifications': {
             'type': 'boolean',
             'title': 'Notifications',
-            'description': 'While you are in another app, one for each thing. Click it to go there.',
+            'description': 'Shown while you’re in another app. Click one to go to what it’s about.',
           },
           'dockBadge': {
             'type': 'boolean',
-            'title': 'Count on the app’s icon',
-            'description': 'How many things wait for you. macOS shows it only if the app may send notifications; Windows never does.',
+            'title': 'Badge on the app icon',
+            'description':
+              'The number of things waiting for you. On macOS, apack needs permission to send notifications. Not available on Windows.',
           },
         },
         'required': ['notifications', 'dockBadge'],
@@ -129,7 +129,6 @@ export const appSettingsDefinition: SettingsDefinition = {
           'phoneNumber': {
             'type': 'string',
             'title': 'Phone number',
-            'description': 'For important notifications.',
             'x-placeholder': '(555) 123-4567',
           },
           'address': {

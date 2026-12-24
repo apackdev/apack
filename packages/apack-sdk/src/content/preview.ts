@@ -13,13 +13,13 @@ export type { PackContentPreview, PackContentPreviewItem } from '../framework/pr
 export function previewPackContent(directory: string): PackContentPreview {
   const indexFile = path.join(directory, CONTENT_INDEX_FILE);
   if (!fs.existsSync(indexFile)) {
-    throw new Error(`${directory} has no ${CONTENT_INDEX_FILE}: choose a pack's compiled content directory (built by apack pack build)`);
+    throw new Error(`${directory} has no ${CONTENT_INDEX_FILE}. Choose the runtime/content folder of a pack's build.`);
   }
   const index = _readContentIndex(directory);
   const packId = index.packId;
   const registered = new Set(registeredContentKeys(packId));
   if (registered.size === 0) {
-    throw new Error(`Pack "${packId}" isn't installed, so its content can't be imported: install the pack first`);
+    throw new Error(`The pack "${packId}" isn't running, so its content can't be imported. Install it and turn it on first.`);
   }
   const written = index.entries.filter((entry) => entry.written);
   return {

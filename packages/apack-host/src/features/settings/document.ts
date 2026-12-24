@@ -32,17 +32,17 @@ export function removeIn(node: unknown, path: readonly string[]): unknown {
 export function settingsProblems(next: unknown): string[] {
   const json = _settingsJsonProblems(next);
   if (json.length) return json.map((problem) => `${problem.path.join('.') || 'settings'}: ${problem.message}`);
-  if (!isPlainObject(next)) return ['The settings must be a JSON object'];
+  if (!isPlainObject(next)) return ['Settings must be a JSON object'];
   const problems: string[] = [];
   for (const [owner, value] of Object.entries(next)) {
     if (!['app', 'packs', 'features'].includes(owner))
-      problems.push(`"${owner}" isn't a settings owner: the settings hold app, packs, features`);
+      problems.push(`"${owner}" isn't allowed here, only "app", "packs" and "features" are`);
     else if (!isPlainObject(value)) problems.push(`"${owner}" must be an object`);
   }
   const packs = ownValue(next, 'packs');
   if (isPlainObject(packs)) {
     for (const [packId, groups] of Object.entries(packs)) {
-      if (!PACK_ID_PATTERN.test(packId) || !isPlainObject(groups)) problems.push(`Invalid pack settings owner "${packId}"`);
+      if (!PACK_ID_PATTERN.test(packId) || !isPlainObject(groups)) problems.push(`Invalid settings for the pack "${packId}"`);
       else
         for (const groupId of Object.keys(groups)) {
           if (!FEATURE_ID_PATTERN.test(groupId)) problems.push(`Invalid settings group "${packId}/${groupId}"`);
@@ -52,7 +52,7 @@ export function settingsProblems(next: unknown): string[] {
   const features = ownValue(next, 'features');
   if (isPlainObject(features)) {
     for (const key of Object.keys(features)) {
-      if (!splitRef(key)) problems.push(`"${key}" isn't a ref: a feature's settings are stored under "<packId>/<featureId>"`);
+      if (!splitRef(key)) problems.push(`"${key}" doesn't name a feature: write it as "<pack ID>/<feature ID>"`);
     }
   }
   return problems;

@@ -188,7 +188,7 @@ describe('one validated writer', () => {
   it('refuses incomplete replacement instead of silently restoring omitted defaults', () => {
     const heard: string[] = [];
     store.onChange((change) => heard.push(change));
-    expect(() => store.replaceAll({ features: { [THREADS]: { limit: 10, sort: 'newest' } } })).toThrow('Missing settings owner app');
+    expect(() => store.replaceAll({ features: { [THREADS]: { limit: 10, sort: 'newest' } } })).toThrow('"app" is missing');
     const replacement = store.getAll();
     replacement.features[THREADS] = { limit: 10 };
     expect(() => store.replaceAll(replacement)).toThrow('sort');
@@ -203,8 +203,8 @@ describe('one validated writer', () => {
     expect(store.getOverrides()).toMatchObject(orphan);
     const replacement = store.getAll();
     replacement.features['absent/code'] = { limit: 3 };
-    expect(() => store.replaceAll(replacement)).toThrow('Unavailable settings owner');
-    expect(() => store.get({ kind: 'pack', packId: 'absent', groupId: 'assistant' })).toThrow('unavailable');
+    expect(() => store.replaceAll(replacement)).toThrow('no installed pack has these settings');
+    expect(() => store.get({ kind: 'pack', packId: 'absent', groupId: 'assistant' })).toThrow("aren't available");
     store.reset({ kind: 'pack', packId: 'absent', groupId: 'assistant' });
     expect(store.getOverrides().packs?.absent).toEqual({});
   });
@@ -290,13 +290,13 @@ describe('draft comparisons', () => {
     store.set(assistant, ['name'], 'Unrelated');
     store.set(app, ['projects'], [{ name: 'First', directories: ['/first'], color: '#fff' }], condition);
     const before = store.getOverrides();
-    expect(() => store.set(app, ['projects'], [], condition)).toThrow('changed since editing began');
+    expect(() => store.set(app, ['projects'], [], condition)).toThrow('changed while you were editing it');
     expect(store.getOverrides()).toEqual(before);
   });
 
   it('refuses a draft from another backend run even if its value is unchanged', () => {
     expect(() => store.set(app, ['projects'], [], { runId: 'stopped-run', expected: { exists: true, value: [] } })).toThrow(
-      'changed since editing began',
+      'changed while you were editing it',
     );
     expect(store.getOverrides()).toEqual({});
   });
@@ -326,8 +326,8 @@ it('lets only the replacement itself write while the data is replaced', async ()
     store.reset(assistant);
   });
   try {
-    expect(() => store.set(assistant, ['name'], 'Racing')).toThrow('App data is being replaced');
-    expect(() => store.reset(assistant)).toThrow('App data is being replaced');
+    expect(() => store.set(assistant, ['name'], 'Racing')).toThrow('Your data is being replaced');
+    expect(() => store.reset(assistant)).toThrow('Your data is being replaced');
   } finally {
     finish();
     await replacing;
@@ -338,8 +338,8 @@ it('lets only the replacement itself write while the data is replaced', async ()
 it.each([null, [], 'invalid'])('refuses a malformed stored row rather than treating %j as missing preferences', (data) => {
   untypedUpsert(SETTINGS_ENTITY, { id: SETTINGS_ID, data });
   const before = rowData();
-  expect(() => store.getAll()).toThrow('Stored settings must be a JSON object');
-  expect(() => store.set(app, ['personal', 'name'], 'Ada')).toThrow('Stored settings must be a JSON object');
+  expect(() => store.getAll()).toThrow('The saved settings must be a JSON object');
+  expect(() => store.set(app, ['personal', 'name'], 'Ada')).toThrow('The saved settings must be a JSON object');
   expect(rowData()).toEqual(before);
 });
 
@@ -379,7 +379,7 @@ it('does not let detached initialization work retain write access during a later
   const replacing = store.whileReplacingData(() => pending);
   try {
     release();
-    await expect(detached).rejects.toThrow('App data is being replaced');
+    await expect(detached).rejects.toThrow('Your data is being replaced');
   } finally {
     finish();
     await replacing;
@@ -402,19 +402,19 @@ describe('explicit settings recovery', () => {
   it('attributes schema problems and refuses typed reads of the invalid values', () => {
     const recovery = corrupt({ features: { [THREADS]: { limit: 'invalid' } } });
     expect(recovery.problems).toContainEqual({ target: feature, path: ['limit'], message: 'must be integer' });
-    expect(() => store.get(feature)).toThrow('recovery');
-    expect(() => store.getAll()).toThrow('recovery');
-    expect(() => store.getSnapshot()).toThrow('recovery');
+    expect(() => store.get(feature)).toThrow("aren't valid");
+    expect(() => store.getAll()).toThrow("aren't valid");
+    expect(() => store.getSnapshot()).toThrow("aren't valid");
     expect(rowData()).toEqual({ features: { [THREADS]: { limit: 'invalid' } } });
   });
 
   it('refuses every write but the recovery reset, leaving the stored row as it was', () => {
     const data = { features: { [THREADS]: { limit: 'invalid' } } };
     corrupt(data);
-    expect(() => store.set(feature, ['sort'], 'oldest')).toThrow('recovery');
-    expect(() => store.reset(feature)).toThrow('recovery');
-    expect(() => store.replaceAll({})).toThrow('recovery');
-    expect(() => store.resetAll()).toThrow('recovery');
+    expect(() => store.set(feature, ['sort'], 'oldest')).toThrow("aren't valid");
+    expect(() => store.reset(feature)).toThrow("aren't valid");
+    expect(() => store.replaceAll({})).toThrow("aren't valid");
+    expect(() => store.resetAll()).toThrow("aren't valid");
     expect(rowData()).toEqual(data);
   });
 
@@ -438,12 +438,12 @@ describe('explicit settings recovery', () => {
     expect(() => store.recover({ version: recovery.version, reset: [feature] })).toThrow('assistant');
     expect(rowData()).toEqual(data);
     expect(heard).not.toHaveBeenCalled();
-    expect(() => store.recover({ version: recovery.version, reset: [app] })).toThrow('Only affected');
+    expect(() => store.recover({ version: recovery.version, reset: [app] })).toThrow("Only settings that aren't valid");
     store.recover({ version: recovery.version, reset: [feature, assistant] });
     expect(heard).toHaveBeenCalledTimes(1);
     expect(store.getRecovery()).toEqual({ version: { ...recovery.version, revision: recovery.version.revision + 1 }, problems: [] });
     expect(rowData()).toEqual({ app: data.app, features: { 'absent/feature': { keep: true } }, packs: { 'default-setup': {} } });
-    expect(() => store.getSnapshot()).toThrow('recovery'); // Normal reads still require a new app lifetime.
+    expect(() => store.getSnapshot()).toThrow("aren't valid"); // Normal reads still require a new app lifetime.
   });
 
   it('requires explicit owner selection for a conditional schema rather than inferring deletions from error paths', () => {
@@ -469,7 +469,7 @@ describe('explicit settings recovery', () => {
       const data = { app: { personal: { name: 'Keep' } }, packs: { [id]: { options: { mode: 'advanced', keep: 'My choice' } } } };
       const recovery = corrupt(data);
       expect(recovery.problems).toContainEqual(expect.objectContaining({ target, path: ['details'] }));
-      expect(() => store.recover({ version: recovery.version, reset: [] })).toThrow('Select affected');
+      expect(() => store.recover({ version: recovery.version, reset: [] })).toThrow('Select the settings to reset');
       expect(rowData()).toEqual(data);
       store.recover({ version: recovery.version, reset: [target] });
       expect(rowData()).toEqual({ app: data.app, packs: { [id]: {} } });
@@ -482,7 +482,7 @@ describe('explicit settings recovery', () => {
   it.each([null, [], 'broken', { features: null }])('requires a complete reset for malformed data %j', (data) => {
     const recovery = corrupt(data);
     expect(recovery.problems.every((problem) => !problem.target)).toBe(true);
-    expect(() => store.recover({ version: recovery.version, reset: [feature] })).toThrow('malformed');
+    expect(() => store.recover({ version: recovery.version, reset: [feature] })).toThrow('reset all settings');
     expect(rowData()).toEqual(data);
     store.recover({ version: recovery.version, reset: 'all' });
     expect(rowData()).toEqual({});

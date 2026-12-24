@@ -72,7 +72,7 @@ it('runs the app alone while stored settings are invalid, takes their repair, an
     path: ['limit'],
     message: 'must be integer',
   });
-  expect(() => settings.getSnapshot()).toThrow('recovery');
+  expect(() => settings.getSnapshot()).toThrow("aren't valid");
   expect(await shown('host/settings', 'snapshot')).toMatchObject({ ok: true, value: { recovery: { problems: recovery.problems } } });
 
   // What is installed shows, and nothing of it can be changed
@@ -91,7 +91,7 @@ it('runs the app alone while stored settings are invalid, takes their repair, an
 
   // A window that opens now is told of the restart the app needs, rather than shown an app without packs as if ready
   expect(await shown('host/settings', 'snapshot')).toMatchObject({ ok: true, value: { recovery: { problems: [] } } });
-  expect(() => app.packs.catalog.assertPackSettings({ id: 'candidate', name: 'Candidate', version: '1.0.0' })).toThrow('Restart the app');
+  expect(() => app.packs.catalog.assertPackSettings({ id: 'candidate', name: 'Candidate', version: '1.0.0' })).toThrow('Restart apack');
   expect(loadAppPacks).not.toHaveBeenCalled();
   expect(startPacks).not.toHaveBeenCalled();
   fixture.data = settings.getOverrides();

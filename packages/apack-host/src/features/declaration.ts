@@ -36,10 +36,10 @@ export const hostDeclaration: NativePackDeclaration = {
   },
   features: {
     application: { description: 'Manage sidebar visibility and the last active surface.' },
-    developer: { description: "Look through the app's data and its logs.", surface: hostSurfaceDeclarations.developer },
+    developer: { description: "Browse apack's data and logs.", surface: hostSurfaceDeclarations.developer },
     help: { description: 'Browse help articles from installed packs.' },
     packs: { description: 'Manage installed packs and their update choices.' },
     secrets: { description: 'Keep API keys for model providers.' },
-    settings: { description: 'Edit app, pack and feature preferences.', surface: hostSurfaceDeclarations.settings },
+    settings: { description: 'Change settings for apack and its packs.', surface: hostSurfaceDeclarations.settings },
   },
 };

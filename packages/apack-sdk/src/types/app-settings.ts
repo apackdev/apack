@@ -1,11 +1,11 @@
 // Generated from the host app definition. Run npx tsx scripts/app-settings-types.ts.
 export interface AppSettings {
   /**
-   * Whether the app is dark or light. System follows what this computer is set to.
+   * System matches your computer’s setting.
    */
   appearance: "system" | "dark" | "light";
   /**
-   * The keys of the commands that have others than they start with, by the name of each: cmd+shift+k, or null for none.
+   * The shortcuts that differ from their defaults, by the name of the command: cmd+shift+k, or null for no shortcut.
    */
   shortcuts: {
     [k: string]: string | null;
@@ -16,11 +16,11 @@ export interface AppSettings {
 }
 export interface AppAttention {
   /**
-   * While you are in another app, one for each thing. Click it to go there.
+   * Shown while you’re in another app. Click one to go to what it’s about.
    */
   notifications: boolean;
   /**
-   * How many things wait for you. macOS shows it only if the app may send notifications; Windows never does.
+   * The number of things waiting for you. On macOS, apack needs permission to send notifications. Not available on Windows.
    */
   dockBadge: boolean;
 }
@@ -29,9 +29,6 @@ export interface AppPersonalInfo {
    * How you'd like to be addressed.
    */
   name?: string;
-  /**
-   * For important notifications.
-   */
   phoneNumber?: string;
   address?: AppAddress;
 }
