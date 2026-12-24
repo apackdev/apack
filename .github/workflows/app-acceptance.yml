@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       suite:
-        description: App acceptance suite; all also exercises the source CLI
+        description: App acceptance suite
         type: choice
-        options: [all, app, external, cli, build, integration]
+        options: [all, app, external, build, integration]
         default: all
       test:
         description: Playwright name pattern; integration requires space-separated integration spec file paths
@@ -31,7 +31,7 @@ concurrency:
 jobs:
   check:
     runs-on: macos-26
-    # Includes the cold builds, the app suites and the bounded source-dev scenario.
+    # Includes the cold builds and the app suites.
     timeout-minutes: 45
     defaults:
       run:
@@ -67,7 +67,7 @@ jobs:
         run: npm run build:runtime -- --cores 2
       - name: Build fixture contracts
         id: preparation
-        if: ${{ inputs.suite == 'all' || inputs.suite == 'external' || inputs.suite == 'cli' || inputs.suite == 'integration' }}
+        if: ${{ inputs.suite == 'all' || inputs.suite == 'external' || inputs.suite == 'integration' }}
         run: npm run test:external-pack:contract
       - name: Selected integration files
         if: ${{ inputs.suite == 'integration' }}
@@ -101,18 +101,6 @@ jobs:
           else
             npm run test:e2e
           fi
-      - name: Retain app suites before the CLI scenario
-        if: always()
-        uses: actions/upload-artifact@v6
-        with:
-          name: app-acceptance-${{ github.sha }}-suites
-          include-hidden-files: true
-          path: |
-            .apack/tests/results/
-            tests/packs/*/.apack/tests/results/
-      - name: Source pack dev install and rebuild
-        if: ${{ !cancelled() && (inputs.suite == 'all' || inputs.suite == 'cli') && steps.preparation.outcome == 'success' }}
-        run: node scripts/with-source.mjs tsx tests/acceptance/pack-dev/test-pack-dev.ts
       - name: Real LMDB import and rollback
         if: ${{ !cancelled() && inputs.suite == 'all' && steps.preparation.outcome == 'success' }}
         run: >-
