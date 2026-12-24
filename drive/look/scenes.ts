@@ -755,15 +755,6 @@ export const SCENES: readonly Scene[] = [
 
   {
     at: 'default-setup/flows',
-    name: 'none',
-    async open(page, { flows }) {
-      await flows!.show('none');
-      await page.getByText('No flows yet').waitFor(SOON);
-    },
-    leave: (_page, { flows }) => flows!.show('all'),
-  },
-  {
-    at: 'default-setup/flows',
     name: 'nothing found',
     open: (page) => type(page, 'Search flows', 'xyzzy'),
     leave: (page) => type(page, 'Search flows', ''),

@@ -145,8 +145,6 @@ const flowsWith = (heights: string, describe: string) =>
   }) satisfies Record<string, FlowDocument>;
 
 export interface LookFlows {
-  /** Has the app hold none, or all of them again */
-  show(which: 'none' | 'all'): Promise<void>;
   /** Has the one that fails start by itself, which the person is told of */
   fail(): Promise<void>;
 }
@@ -159,18 +157,14 @@ export async function addFlows(app: AppDriver, folder: string): Promise<LookFlow
     if (!outcome.ok) throw new Error(outcome.failure.message);
     return outcome.value as T;
   }
-  const exportOf = async (feature: string, ids: string[]) => {
-    const to = fs.mkdtempSync(path.join(folder, 'export-'));
-    await ask(feature, 'exportTo', { ids, folder: to });
-    return fs.readdirSync(to).map((name) => ({ name, text: fs.readFileSync(path.join(to, name), 'utf8') }));
-  };
 
   const heights = await ask<string>(SCRIPTS, 'add', HEIGHTS);
   const describe = await ask<string>(SCRIPTS, 'add', DESCRIBE);
   await ask(SCRIPTS, 'add', SEND);
   const message = 'default-setup/commit-message';
-  const [{ text }] = await exportOf(SCRIPTS, [message]);
-  const { code } = JSON.parse(text) as { code: string };
+  const to = fs.mkdtempSync(path.join(folder, 'export-'));
+  await ask(SCRIPTS, 'exportTo', { ids: [message], folder: to });
+  const { code } = JSON.parse(fs.readFileSync(path.join(to, fs.readdirSync(to)[0]), 'utf8')) as { code: string };
   const plainer = code.replace(
     /- Use conventional commits[^\n]*\n(- Types:[^\n]*\n)?/,
     '- Write one plain sentence that says what changed\n',
@@ -178,10 +172,8 @@ export async function addFlows(app: AppDriver, folder: string): Promise<LookFlow
   if (plainer === code) throw new Error('The prompt for the message of a commit no longer asks for conventional commits');
   await ask(SCRIPTS, 'change', { id: message, changes: { code: plainer } });
 
-  const ids: string[] = [];
   const add = async (document: FlowDocument, enabled: boolean) => {
     const id = await ask<string>(FLOWS, 'add', { document });
-    ids.push(id);
     if (enabled) await ask(FLOWS, 'setEnabled', { id, enabled });
     return { id, ...document };
   };
@@ -193,14 +185,5 @@ export async function addFlows(app: AppDriver, folder: string): Promise<LookFlow
   await ask(FLOWS, 'runNow', { flow: going, trigger: 'monday', payload: { date: '2026-12-21', time: '07:00', at: 1_798_000_000_000 } });
   const fail = () => app.send(FLOWS, { type: 'FLOW_EVENT', name: 'app.started', payload: {}, flow: failing.id });
   await fail();
-
-  const files = await exportOf(FLOWS, ids);
-  return {
-    fail,
-    async show(which) {
-      if (which === 'none') return ask(FLOWS, 'remove', { ids });
-      await ask(FLOWS, 'importFiles', { files });
-      for (const id of ids.slice(0, 3)) await ask(FLOWS, 'setEnabled', { id, enabled: true });
-    },
-  };
+  return { fail };
 }
