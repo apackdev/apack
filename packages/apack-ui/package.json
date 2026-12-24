@@ -191,11 +191,6 @@
       "types": "./dist/design/ActionRow.d.ts",
       "default": "./dist/design/ActionRow.js"
     },
-    "./design/Autocomplete": {
-      "@apackdev/source": "./src/design/Autocomplete.ts",
-      "types": "./dist/design/Autocomplete.d.ts",
-      "default": "./dist/design/Autocomplete.js"
-    },
     "./design/Badge": {
       "@apackdev/source": "./src/design/Badge.ts",
       "types": "./dist/design/Badge.d.ts",
