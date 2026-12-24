@@ -16,6 +16,7 @@ import { FileWarning, Video } from 'lucide-vue-next';
 import Button from '@apackdev/ui/design/Button';
 import EmptyState from '@apackdev/ui/design/EmptyState';
 import { nativeVideoExtensions } from '../utils/file-icons.ts';
+import { lastNameOf } from '../utils/file-paths.ts';
 import VideoPlayer from './VideoPlayer.vue';
 
 /** A file that is no text: a picture, a video, or neither */
@@ -26,7 +27,7 @@ const props = defineProps<{
   content: string;
 }>();
 
-const name = computed(() => props.path.split('/').at(-1)!);
+const name = computed(() => lastNameOf(props.path));
 const isPlayable = computed(() => props.kind === 'video' && nativeVideoExtensions.includes(name.value.split('.').at(-1)!.toLowerCase()));
 const openOutside = () => window.electronAPI?.shell.openPath(props.path);
 </script>

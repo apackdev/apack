@@ -232,6 +232,8 @@ describe('a file', () => {
     await opened('/work/logo.png', 'image', 'data:image/png;base64,AA==');
     await draw();
     expect(document.querySelector('img')).toMatchObject({ alt: 'logo.png', src: 'data:image/png;base64,AA==' });
+    await opened('C:\\work\\logo.png', 'image', 'data:image/png;base64,AA==');
+    expect(document.querySelector('img')).toMatchObject({ alt: 'logo.png' });
 
     await opened('/work/program', 'binary');
     expect(page()).toContain("Binary files can't be shown");

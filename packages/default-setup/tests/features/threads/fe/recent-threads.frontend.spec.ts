@@ -12,6 +12,7 @@ import {
   thread,
   writeIn,
 } from '../../../_support/threads-window.ts';
+import { services } from '@apackdev/sdk/services';
 import { settles } from '@apackdev/sdk/testing';
 import { afterEach, describe, expect, it } from 'vitest';
 import RecentThreads from '#features/threads/fe/chat/recent-threads.vue';
@@ -171,6 +172,17 @@ describe('a new thread', () => {
     await menuOf(add());
     await choose('New thread in project', 'Choose a folder later');
     expect(asked).toEqual([['new-thread'], ['new-thread-as-child', id], ['new-thread-no-project']]);
+  });
+
+  it('is begun in a folder of a project, which its last name stands for', async () => {
+    const { asked } = await openBar();
+    const directories = ['/work/tides', 'C:\\work\\harbor'];
+    services.settings.set({ kind: 'app' }, ['projects'], [{ name: 'Tideline', color: '#3B82F6', directories }]);
+    for (const name of ['tides', 'harbor']) {
+      await settles(async () => expect(await menuOf(add())).toContain('New thread in project'));
+      await choose('New thread in project', name);
+    }
+    expect(asked).toEqual(directories.map((directory) => ['new-thread-in-project', directory]));
   });
 
   it('says where projects are set up while there are none', async () => {

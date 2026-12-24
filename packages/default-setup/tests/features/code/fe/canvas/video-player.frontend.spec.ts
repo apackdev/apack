@@ -29,3 +29,9 @@ it('goes on from where this video was left, and starts another one at its beginn
   unmountAll();
   expect((await shown('/films/a.mp4')).currentTime).toBe(42);
 });
+
+it('is called by the last name in its path, on Windows too', async () => {
+  expect((await shown('/films/a.mp4')).title).toBe('a.mp4');
+  unmountAll();
+  expect((await shown('C:\\films\\a.mp4')).title).toBe('a.mp4');
+});

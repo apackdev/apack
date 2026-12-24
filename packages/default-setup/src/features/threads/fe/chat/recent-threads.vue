@@ -192,7 +192,7 @@ function placesForNew(): MenuItem[] {
           { separator: true },
           { heading: name },
           ...directories.map((directory) => ({
-            label: directory.split('/').findLast(Boolean) ?? directory,
+            label: directory.split(/[\\/]/).findLast(Boolean) ?? directory,
             icon: dotOf(color),
             run: () => emit('new-thread-in-project', directory),
           })),

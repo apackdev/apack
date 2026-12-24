@@ -126,7 +126,7 @@ export function useFileMenu({ nodes, remove }: FileMenuOptions) {
         ...(isOne ? [{ label: 'Show in folder', icon: FolderOpen, run: () => void window.electronAPI?.shell.showItemInFolder(path) }] : []),
       ],
       isOne && isFolder ? itemsFor(path) : [],
-      [{ label: 'Delete', icon: Trash2, danger: true, run: () => remove(whole) }],
+      [{ label: 'Delete…', icon: Trash2, danger: true, run: () => remove(whole) }],
     );
   };
 }
