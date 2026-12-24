@@ -1,5 +1,5 @@
 // The trash. A page goes there with all that is under it and comes back with it, for a week.
-import { now, query, write } from './doors.ts';
+import { now, query, write } from '#generated/ears.ts';
 import type { PageId } from './entities.ts';
 import { withoutLinksTo } from './links.ts';
 import { hasPlace, put } from './places.ts';

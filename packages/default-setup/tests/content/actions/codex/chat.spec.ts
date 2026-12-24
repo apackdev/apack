@@ -36,9 +36,9 @@ function startCodex(resolved: { textPrefix: string; imageBlocks: unknown[]; addD
 
 describe('Codex Chat', () => {
   it("puts what the user attached before their text, as Claude Code's chat does", async () => {
-    const references = { context: [{ refType: 'note', refId: 'Note-1', shortCode: 'NOT-1', label: 'Plan' }] };
+    const references = { context: [{ refType: 'page', refId: 'Document-1', shortCode: 'DOC-1', label: 'Plan' }] };
     const { threadId, startTurn, resolveReferences } = startCodex({
-      textPrefix: '--- Note: Plan ---\nShip it\n---',
+      textPrefix: '--- Page: Plan ---\nShip it\n---',
       imageBlocks: [],
       addDirs: [],
     });
@@ -47,7 +47,7 @@ describe('Codex Chat', () => {
 
     expect(resolveReferences).toHaveBeenCalledWith(references);
     const sent = startTurn.mock.calls[0]![0].input[0].text as string;
-    expect(sent).toContain('--- Note: Plan ---\nShip it\n---\n\nwhat does the plan say?');
+    expect(sent).toContain('--- Page: Plan ---\nShip it\n---\n\nwhat does the plan say?');
   });
 
   // The turn's model is a required part of its collaboration mode, and a thread the user chose none for has the server's

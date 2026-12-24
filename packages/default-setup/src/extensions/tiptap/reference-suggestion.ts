@@ -3,7 +3,7 @@ import { Plugin, PluginKey, type EditorState, type Transaction } from '@tiptap/p
 import { getReferenceCategoryDeclarations } from '@apackdev/sdk/fe/references';
 import { placeAfter } from '@apackdev/ui/components/tiptap/place-after';
 
-/** What a `#` before the cursor asks for: a category, and once one is named, as in `#notes:`, something that is in it */
+/** What a `#` before the cursor asks for: a category, and once one is named, as in `#pages:`, something that is in it */
 export interface ReferenceSuggestionState {
   active: boolean;
   /** Where the `#` is */

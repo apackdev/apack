@@ -42,6 +42,7 @@ function buildBrainState(
   startError: Error | undefined,
   paused: boolean,
 ): Extract<OutgoingBrainEvents, { type: 'BRAIN_STATE' }> {
+  // oxlint-disable-next-line apack/environment -- how much is logged goes by how the code was built
   const inspectEnabled = settingsOf('brain').get()?.inspectEnabled ?? process.env.NODE_ENV !== 'production';
   setDebugEnabled('brain', inspectEnabled);
   return {

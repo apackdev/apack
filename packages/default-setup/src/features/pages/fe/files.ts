@@ -3,17 +3,17 @@
 import type { Ref } from 'vue';
 import { confirm, notify, type FeatureClient, type Place } from '@apackdev/sdk/fe';
 import { formatCount } from '@apackdev/ui/format';
+import { openSurface } from '#generated/fe.ts';
 import type { DiskEntry } from '../disk.ts';
 import type { pages } from '../feature.ts';
 import type { PageFile } from '../files.ts';
-import { openSurface } from './doors.ts';
 import { nameOf, nodeIdOf, parentOf } from './nodes.ts';
 import type { Places } from './pages.ts';
 import { dropTexts, renameTexts, saveTexts } from './saved-text.ts';
 import { told } from './told.ts';
 
 /** Opens a file where code is written */
-export const openAsCode = (path: string): void => openSurface('default-setup/code', { type: 'explorer.OPEN_FILE', path });
+export const openAsCode = (path: string): void => openSurface('code', { type: 'explorer.OPEN_FILE', path });
 
 /** A file as a list of them has it */
 export type ListedFile = Pick<PageFile, 'id'> & { entry: DiskEntry };

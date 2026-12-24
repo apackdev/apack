@@ -4,10 +4,11 @@ import { computed, inject, provide, ref, shallowRef, watch, type InjectionKey } 
 import { confirm, notify, surfaceStorage, usePlace } from '@apackdev/sdk/fe';
 import type { TransferResult } from '@apackdev/ui/components/TransferEnd';
 import { formatCount } from '@apackdev/ui/format';
+import { useFeature } from '#generated/fe.ts';
+import { ref as refOf } from '#generated/ref.ts';
 import type { NewPage, PageChanges } from '../commands.ts';
 import type { PageId } from '../entities.ts';
 import { titleOf, treeOf, type PagePlace } from '../tree.ts';
-import { ref as refOf, useFeature } from './doors.ts';
 import { fileActions } from './files.ts';
 import { useFolders } from './folders.ts';
 import { nodeIdOf, openFolders, parentOf } from './nodes.ts';

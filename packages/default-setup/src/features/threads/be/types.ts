@@ -93,10 +93,9 @@ export interface ImageReference {
   name: string;
 }
 
-export type ContextReferenceType = 'thread' | 'document' | 'note' | 'task' | 'tasklist' | 'folder';
-
 export interface ContextReference {
-  refType: ContextReferenceType;
+  /** What it is: a `thread`, a `page`, or what another pack calls a thing of its own */
+  refType: string;
   refId: string;
   shortCode: string;
   label: string;
@@ -491,12 +490,7 @@ export type UserMessage = {
   references?: {
     images?: { url: string; name: string }[];
     files?: { name: string; path: string; typeLabel: string; isImage: boolean }[];
-    context?: {
-      refType: 'thread' | 'document' | 'note' | 'task' | 'tasklist' | 'folder';
-      refId: string;
-      shortCode: string;
-      label: string;
-    }[];
+    context?: ContextReference[];
   };
   cwdOverride?: string;
   forceDirectoryPicker?: boolean;
@@ -512,12 +506,7 @@ export type UserCommand = {
   references?: {
     images?: { url: string; name: string }[];
     files?: { name: string; path: string; typeLabel: string; isImage: boolean }[];
-    context?: {
-      refType: 'thread' | 'document' | 'note' | 'task' | 'tasklist' | 'folder';
-      refId: string;
-      shortCode: string;
-      label: string;
-    }[];
+    context?: ContextReference[];
   };
   cwdOverride?: string;
 };

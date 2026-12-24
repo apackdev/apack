@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { afterEach, expect, it } from 'vitest';
 import { createEarsEngine, type EARS, type EarsEngine } from '@elmdb/ears';
 import { openDatabase } from '@elmdb/ears/database';
+// oxlint-disable-next-line apack/reserved -- what this tests
 import { _installProjections } from '../../src/runtime/projections.ts';
 import { startTestRuntime, testPacks } from '../../src/testing/index.ts';
 

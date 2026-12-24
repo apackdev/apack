@@ -2,7 +2,7 @@
 import type { CommandScope } from '@apackdev/sdk/define';
 import { getShippedDocuments } from '@apackdev/sdk/framework';
 import { createLogger, reportError } from '@apackdev/sdk/logger';
-import { create, query, transact, update, upsert } from './doors.ts';
+import { create, query, transact, update, upsert } from '#generated/ears.ts';
 import { packPagesOf, type PageId } from './entities.ts';
 import type { FiledPage } from './codec.ts';
 import type { FolderPage } from './folder.ts';

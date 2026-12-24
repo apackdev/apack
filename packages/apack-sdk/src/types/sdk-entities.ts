@@ -1,6 +1,6 @@
 /**
  * The entity types and relation kinds the SDK owns: the data model the SDK's compilers, appliers and
- * repositories are written against (flows and their nodes, actions, prompts and documents). A relation
+ * repositories are written against (flows and their nodes, actions and prompts). A relation
  * is not an entity: `findRelations` reads them. A flow run is not one: it is a record in the run history
  * (`services.runHistory`). Every pack has them, and no pack declares them. The
  * generator, the manifest schema and the host all read this module.
@@ -15,38 +15,29 @@ export const SDK_ENTITIES = {
   Node: 'Node',
   Action: 'Action',
   Prompt: 'Prompt',
-  /** Text a pack ships and the user edits; a feature's surface is the editor over these rows */
-  Document: 'Document',
-  /** A folder documents and other folders sit in */
-  Collection: 'Collection',
 } as const;
 
 /**
  * The short code prefix of each SDK entity that is numbered, as a pack's manifest entry declares one (`shortCode`): three
- * uppercase letters, the word's common abbreviation where it has one (`DOC`) and otherwise its first letter and
- * next two consonants (`FLW`, `PRM`). The shapes' `ShortCode` and `SDK_ROW_RULES` both take theirs from here
+ * uppercase letters, the word's first letter and next two consonants (`FLW`, `PRM`). The shapes' `ShortCode` and `SDK_ROW_RULES` both take theirs from here
  */
 export const SDK_SHORT_CODES = {
   Flow: 'FLW',
   Action: 'ACT',
   Prompt: 'PRM',
-  Document: 'DOC',
 } as const;
 
 export const SDK_REL_KINDS = {
   CONTAINS: 'contains',
   TRANSITIONS_TO: 'transitions_to',
   INSTANCE_OF: 'instance_of',
-  /** A folder's child folders; its documents are `contains` */
-  PARENT_OF: 'parent_of',
 } as const;
 
 /**
- * What the SDK's relation kinds hold their edges to: folders nest as a tree, so `parent_of` closes no cycle, and a
- * flow's transitions are one per pair of handles they join, so two nodes may be joined by several
+ * What the SDK's relation kinds hold their edges to: a flow's transitions are one per pair of handles they join, so two
+ * nodes may be joined by several
  */
 export const SDK_RELATION_RULES: Readonly<Record<string, RelationRules>> = {
-  [SDK_REL_KINDS.PARENT_OF]: { acyclic: true },
   [SDK_REL_KINDS.TRANSITIONS_TO]: { key: ['sourceHandle', 'targetHandle'] },
 };
 
@@ -133,78 +124,6 @@ export interface PromptEntity extends BaseEntity {
   updatedAt: number;
 }
 
-export interface FieldContent {
-  type: 'field';
-  fields: Array<{ key: string; value: string }>;
-}
-export interface ListContent {
-  type: 'list';
-  items: string[];
-}
-export interface MarkdownContent {
-  type: 'markdown';
-  text: string;
-}
-export interface TextContent {
-  type: 'text';
-  text: string;
-}
-export interface CodeContent {
-  type: 'code';
-  text: string;
-  language: string;
-}
-
-/** A section of a document's content, as a markdown source's `<!-- section:<type> -->` markers split it */
-export type ContentSection = FieldContent | ListContent | MarkdownContent | TextContent | CodeContent;
-export type ContentType = ContentSection['type'];
-
-/** A document's human-readable code, which `create` numbers */
-export type DocumentShortCode = ShortCode<typeof SDK_SHORT_CODES.Document>;
-
-/**
- * A document: text a pack ships and the user edits.
- *
- * The SDK owns it because the app reads it — `getCommands()` is a query over the documents whose
- * `documentType` marks them command lists — and because a pack can then store one without depending on
- * whichever pack used to own them. A feature's surface is the editor over these rows, as the flows canvas
- * is over `Flow`.
- *
- * `displayOrder` is here rather than with that editor because it is written when a document is created,
- * and its siblings are mixed: folders by `parent_of`, documents by `contains`. An entity that moved
- * without it would sort differently depending on who wrote it.
- */
-export interface DocumentEntity extends BaseEntity {
-  entityType: typeof SDK_ENTITIES.Document;
-  name: string;
-  content: ContentSection[];
-  /** Numbered by `create` */
-  shortCode: DocumentShortCode;
-  displayOrder?: number;
-  tags?: string[];
-  /** What the document is: `commands` marks a slash-command list. Absent, it is just a document. */
-  documentType?: string;
-  /** Hash of the content source at the last apply. Absent on user-created documents. */
-  contentHash?: string;
-}
-
-/**
- * A folder, holding documents by `contains` and other folders by `parent_of`.
- *
- * A place rather than an owner: removing one keeps what it held. `symlinkPath` is a folder standing for a
- * directory on disk — the field is stored here, and resolving it is the editor's, since nothing in the
- * core reads the filesystem.
- */
-export interface CollectionEntity extends BaseEntity {
-  entityType: typeof SDK_ENTITIES.Collection;
-  name: string;
-  description?: string;
-  displayOrder?: number;
-  symlinkPath?: string;
-  /** Hash of the content source at the last apply. Absent on user-created folders. */
-  contentHash?: string;
-}
-
 /**
  * Shapes of the SDK's entities; every pack's generated PackShapes includes them. A pack that defines
  * steps reads Node rows as its step node types (and its dependencies') instead of NodeBase.
@@ -214,19 +133,10 @@ export type SdkEntityShapes = {
   Node: NodeBase;
   Action: ActionEntity;
   Prompt: PromptEntity;
-  Document: DocumentEntity;
-  Collection: CollectionEntity;
 };
 
 /** The keys of SdkEntityShapes, at runtime */
-export const SDK_SHAPED_ENTITIES = [
-  SDK_ENTITIES.Flow,
-  SDK_ENTITIES.Node,
-  SDK_ENTITIES.Action,
-  SDK_ENTITIES.Prompt,
-  SDK_ENTITIES.Document,
-  SDK_ENTITIES.Collection,
-] as const;
+export const SDK_SHAPED_ENTITIES = [SDK_ENTITIES.Flow, SDK_ENTITIES.Node, SDK_ENTITIES.Action, SDK_ENTITIES.Prompt] as const;
 
 // Fails to compile when SDK_SHAPED_ENTITIES and SdkEntityShapes list different entities
 type SameKeys<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
@@ -247,15 +157,6 @@ export const SDK_ROW_RULES = {
   Node: { required: ['nodeType', 'label'] },
   Action: { required: ['label', 'input', 'actionFn'], shortCode: SDK_SHORT_CODES.Action, indexes: ['label', 'category'] },
   Prompt: { required: ['label', 'inputs', 'templateFn'], shortCode: SDK_SHORT_CODES.Prompt, indexes: ['label'] },
-  // Its text index reads its name and tags: a section's text is under keys beside its type's tag, which a field's
-  // strings read whole would match
-  Document: {
-    required: ['name', 'content'],
-    shortCode: SDK_SHORT_CODES.Document,
-    indexes: ['name'],
-    search: { fields: { name: 3, tags: 1 } },
-  },
-  Collection: { required: ['name'], indexes: ['name'] },
 } as const satisfies {
   [E in keyof SdkEntityShapes]: RowRules & {
     required: readonly RequiredField<SdkEntityShapes, E>[];

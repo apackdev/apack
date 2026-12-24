@@ -114,9 +114,7 @@ describe('the applied content over this pack’s real content', () => {
 
     expect(entries.map((entry) => entry.key).sort(), 'the pack stopped applying a key this spec covers').toEqual([
       'actions',
-      'commands',
       'flows',
-      'notes',
       'prompts',
     ]);
     expect(declared, 'the index declares nothing, so every case here would pass over nothing').toBeGreaterThan(50);

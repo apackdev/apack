@@ -67,11 +67,10 @@ const EVERY_PACK_HAS = {
 
 type OfTheSdk<Names> = Names[keyof Names];
 /**
- * What the shipped pack's next `flows` and `pages` store, whose specs describe a pack that declares it, while the app still
- * has it for the features they replace. A name the SDK lets go of doesn't compile here any more, and the list goes with the
- * last of them
+ * What the shipped pack's next `flows` stores, whose specs describe a pack that declares it, while the app still has it for
+ * the feature it replaces. A name the SDK lets go of doesn't compile here any more, and the list goes with the last of them
  */
-const CHANGING_HANDS: ReadonlyArray<OfTheSdk<typeof SDK_ENTITIES> | OfTheSdk<typeof SDK_REL_KINDS>> = ['Flow', 'Document', 'contains'];
+const CHANGING_HANDS: ReadonlyArray<OfTheSdk<typeof SDK_ENTITIES> | OfTheSdk<typeof SDK_REL_KINDS>> = ['Flow'];
 const isTaken = (part: keyof typeof EVERY_PACK_HAS, name: string) =>
   EVERY_PACK_HAS[part].includes(name) && !CHANGING_HANDS.some((one) => one === name);
 

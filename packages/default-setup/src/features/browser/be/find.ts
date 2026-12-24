@@ -10,7 +10,6 @@ import { fitOf, suggestPages } from './visits.ts';
  */
 export function findPages({ text, limit }: SearchArgs): SearchHit[] {
   const typed = text.trim();
-  if (typed === '') return [];
   const bookmarks = query('BrowserBookmark')
     .pick(['url', 'title'])
     .map((page) => ({ page, fit: fitOf(page, typed) }))

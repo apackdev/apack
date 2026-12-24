@@ -7,7 +7,7 @@ import { packagesBuiltOrRefuse, REPO_ROOT } from '@apackdev/host/build/packages-
 import { validatePack } from '../../src/commands/validate.ts';
 import { tsconfig, write } from '../_support/pack-builds.ts';
 
-packagesBuiltOrRefuse('npm run packages:ensure');
+await packagesBuiltOrRefuse();
 
 let root: string;
 beforeEach(() => {

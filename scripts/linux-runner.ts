@@ -50,7 +50,7 @@ const FILTERS = [
  * The caches kept in the volume. Every other one under `node_modules/.cache` is deleted by each run, since nothing else
  * would: one volume reached 40 GB that way. A name missing here costs a rebuild and never a wrong answer
  */
-const CONTAINER_CACHES = ['apack-chain', 'apack-packages-build', 'eslint', 'tsbuildinfo'];
+const CONTAINER_CACHES = ['apack-chain', 'eslint', 'tsbuildinfo'];
 
 /**
  * The file at a work volume's root naming the checkout it serves, written by every sync.
@@ -186,7 +186,7 @@ const sync = [
   '  echo "$lock" > node_modules/.apack-installed-lock',
   'fi',
   // The platform's own builds, reused when their inputs have not moved
-  'npm run -s chain -- --only packages:ensure,build:default-setup --cores 2',
+  `npm run -s chain -- --only ${quote('package:*,build:default-setup')} --cores 2`,
 ].join('\n');
 /**
  * One container at a time per volume, for the whole run rather than the sync alone.

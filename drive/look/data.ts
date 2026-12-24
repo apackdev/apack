@@ -194,6 +194,59 @@ Somebody who types *malaga* finds nothing, since the station is written *Málaga
 
 > The order of the names that only contain the words stays by name.`;
 
+/** What a flow asks somebody in the chat, in each way there is, and what it was answered */
+const ASKED = [
+  {
+    text: 'Which heights should it use?',
+    blocks: [
+      {
+        type: 'choice',
+        props: {
+          choices: [
+            { id: 'published', label: 'The published ones', description: 'Above the chart datum, as the harbour office gives them' },
+            { id: 'own', label: 'Our own', description: 'Above mean sea level' },
+          ],
+          allowCustom: true,
+        },
+      },
+    ],
+    answer: 'published',
+  },
+  {
+    text: 'What should be read for it?',
+    blocks: [
+      {
+        type: 'choice',
+        props: {
+          multiSelect: true,
+          modelValue: ['constants'],
+          choices: [
+            { id: 'constants', label: 'Harmonic constants' },
+            { id: 'tables', label: 'Tables of next year' },
+            { id: 'picture', label: 'A picture of the pier' },
+          ],
+        },
+      },
+    ],
+    answer: ['constants', 'tables'],
+  },
+  {
+    text: 'How is its name written?',
+    blocks: [{ type: 'text', props: { placeholder: 'The name of the station', suggestions: ['Roscoff', 'Port of Roscoff'] } }],
+    answer: 'Concarneau',
+  },
+  {
+    text: 'Where are its tables?',
+    blocks: [{ type: 'file-picker', props: { fileType: 'directory' } }],
+    answer: '/Users/robin/tables',
+  },
+  {
+    text: 'May it be added to the list of stations?',
+    blocks: [{ type: 'approval', props: { allowReason: true } }],
+    answer: { approved: true, reason: 'The heights agree with those that are published.' },
+  },
+];
+
 /** Two weeks of threads, in the form they are exported in: the newest is a conversation with all a message can hold */
 function threads() {
   const now = Date.now();
@@ -204,6 +257,7 @@ function threads() {
     ...more,
   });
   const block = (type: string, props: object) => ({ type, props });
+  const asking = ({ text, blocks }: (typeof ASKED)[number], minutes: number) => message('assistant', minutes * MINUTE, text, { blocks });
   const thread = (topic: string, status: string, tags: string[], ago: number, more: object = {}) => ({
     id: `Thread-look-${topic.toLowerCase().replace(/\W+/g, '-')}`,
     topic,
@@ -310,6 +364,10 @@ function threads() {
         ),
       ],
     }),
+    thread('Add the station of Roscoff', 'In Review', ['Feature'], 40 * MINUTE, { messages: ASKED.map((ask, i) => asking(ask, 40 - i)) }),
+    thread('Add the station of Concarneau', 'Done', ['Feature'], 90 * MINUTE, {
+      messages: ASKED.map((ask, i) => ({ ...asking(ask, 90 - i), blockResponse: ask.answer, responseTimestamp: now - (90 - i) * MINUTE })),
+    }),
     thread('Show the time of each tide in the time zone of its station', 'In Review', ['Bug'], 3 * HOUR, { pinned: true }),
     thread('Draw the curve of a day', 'In Progress', ['Feature'], 7 * HOUR),
     thread('Say when the tables were last read', 'Open', ['Enhancement', 'Low Priority'], 26 * HOUR),
@@ -352,7 +410,6 @@ export async function fill(app: AppDriver, page: Page): Promise<LookData> {
   const agents = installFakeAgents(path.join(root, 'agents'));
   const server = await serve();
   const address = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
-  const notes = notesWith(`${address}pier.svg`);
   const missing: string[] = [];
 
   /** One part of the data, which the app may have no place for */
@@ -391,17 +448,16 @@ export async function fill(app: AppDriver, page: Page): Promise<LookData> {
     fs.writeFileSync(path.join(directory, 'exported-threads.json'), JSON.stringify({ version: 2, threads: threads() }));
     return app.ask('default-setup/threads', 'import', { directory });
   });
-  for (const [title, content] of Object.entries(notes))
-    await add(`the note "${title}"`, () => app.ask('default-setup/notes', 'CREATE_NOTE', { title, content }));
-  for (const [title, content] of Object.entries(notes))
-    await add(`the page "${title}"`, () => app.ask('default-setup/pages', 'add', { title, content }));
+  for (const [title, content] of Object.entries(pagesWith(`${address}pier.svg`)))
+    await add(`the page "${title}"`, () => app.ask('default-setup/pages', 'add', { page: { title, content } }));
 
   await app.navigate('default-setup/threads');
   for (const [script, answer] of Object.entries(CONVERSATIONS))
     await add(`the conversation "${script}"`, async () => {
+      // The chat's own: the list of threads beside it has one too, which opens a form
       await page
         .getByRole('button', { name: /^New( thread)?$/ })
-        .first()
+        .last()
         .click({ timeout: 10_000 });
       await page.waitForFunction(() => !document.querySelector('[data-message-id]'), undefined, { timeout: 10_000 });
       await composerIn(page).fill(script, { timeout: 10_000 });
@@ -421,7 +477,7 @@ export async function fill(app: AppDriver, page: Page): Promise<LookData> {
   };
 }
 
-const notesWith = (picture: string): Record<string, string> => ({
+const pagesWith = (picture: string): Record<string, string> => ({
   'What the harbour office said': `Call with the harbour office, **Thursday**.
 
 - Their heights are above the *chart datum*, ours above mean sea level

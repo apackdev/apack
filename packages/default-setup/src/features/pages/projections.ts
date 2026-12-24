@@ -1,5 +1,5 @@
 // What a page's text says of other rows: the pages it links to, kept in step whoever writes the text.
-import { query, write } from './doors.ts';
+import { query, write } from '#generated/ears.ts';
 import type { PageId } from './entities.ts';
 import { linksIn } from './links.ts';
 

@@ -16,19 +16,19 @@ asserts nothing is exactly right. A throwaway script goes here rather than under
 `testDir`: anything there is collected.
 
 ```ts
-// drive/notes.ts
+// drive/pages.ts
 import { drive } from '@apackdev/testing';
 
-drive('open notes and look at it', async ({ app, appPage }) => {
-  await app.navigate('default-setup/notes');
-  await app.screenshot('notes');
+drive('open Pages and look at it', async ({ app, appPage }) => {
+  await app.navigate('default-setup/pages');
+  await app.screenshot('pages');
   // appPage is a Playwright Page: click, type, evaluate — whatever you need
 });
 ```
 
 ```bash
 npm run dev:drive                    # every script here, windows shown
-npm run dev:drive -- drive/notes.ts  # just one
+npm run dev:drive -- drive/pages.ts  # just one
 ```
 
 **It drives the *built* app**, loaded from `file://`. `npm run build:app` puts what you changed on disk, and the run warns
@@ -80,7 +80,7 @@ npm run dev                                       # one terminal: source watcher
 # Or: npm run dev:open                                # hold the built app; no builds or watchers
 npm run dev:state                               # another: 0.9s
 npm run dev:eval -- 'return document.title'     # {"value":"apack","state":"attached",…}
-npm run dev:query -- 'return query(EARS.Entity.Note).count()'
+npm run dev:query -- 'return query(EARS.Entity.Document).count()'
 ```
 
 **It is a function body, not an expression** — so `return` is required, and a body without one answers no

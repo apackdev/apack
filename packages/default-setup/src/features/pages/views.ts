@@ -1,8 +1,9 @@
 // What the windows read of the pages, live. The tree reads no page's text, so typing in one is heard by the windows that
 // show it and by no other.
-import { query } from './doors.ts';
+import { query } from '#generated/ears.ts';
 import { packOf, type Document, type PageId } from './entities.ts';
 import { beginningOf, excerptOf, type Mark } from './excerpt.ts';
+import { referencesIn, type Reference } from './links.ts';
 import { hashOf } from './shipped.ts';
 import { commandName, ENTRY_FIELDS, inTreeOrder, type PageEntry } from './tree.ts';
 
@@ -45,10 +46,16 @@ export interface TrashedPage extends ListedPage {
   under: number;
 }
 
-export interface SlashCommand {
+/** A page that is a slash command */
+export interface PageCommand {
   id: PageId;
+  /** What it is typed by, without the slash */
   name: string;
   description?: string;
+  /** What it says, for `filledIn`. One that says nothing names a command that a flow carries out */
+  content: string;
+  /** What that refers to, which goes with it */
+  references: Reference[];
 }
 
 const SEARCHED = [...LISTED, 'tags', 'content', 'description'] as const;
@@ -136,13 +143,13 @@ export const views = {
   },
 
   /** The slash commands, by the names they are typed by */
-  commands: (): SlashCommand[] =>
+  commands: (): PageCommand[] =>
     query('Document')
       .where('type', 'command')
-      .pick(['title', 'description'])
-      .flatMap(({ id, title, description }) => {
+      .pick(['title', 'description', 'content'])
+      .flatMap(({ id, title, description, content }) => {
         const name = commandName(title);
-        return name ? [{ id, name, ...(description && { description }) }] : [];
+        return name ? [{ id, name, content, references: referencesIn(content), ...(description && { description }) }] : [];
       })
       .toSorted((a, b) => byName.compare(a.name, b.name)),
 

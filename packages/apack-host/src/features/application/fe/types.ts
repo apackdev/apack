@@ -6,7 +6,6 @@ import type { AttentionItem } from '@apackdev/sdk/define';
 import type { HotkeyEvent, SurfaceEvent, ShellPanelSizes, _HostBridge } from '@apackdev/sdk/fe';
 import type { ViewUpdate } from '@apackdev/sdk/framework';
 import type { HostSurfaceEvents, Message } from '@apackdev/sdk/events';
-import type { PackCommand } from '@apackdev/sdk/commands';
 import type { ShellClient, ShellFailure } from '../../../fe/client.ts';
 import type { ShellPackFrontends } from '../../../fe/pack-frontends.ts';
 import type { ShellSurfaceCatalog } from '../../../fe/surface-selection.ts';
@@ -139,8 +138,6 @@ export interface ShellContext {
   surfaceIds: string[];
   /** Which tabs show, the host's (AppState) */
   surfaceVisibility: Record<string, boolean>;
-  /** The chat's slash commands, the app's: whichever feature plays the `commands` designation serves them */
-  commands: PackCommand[];
   /** The surfaces opened, for back and forward */
   surfaceHistory: string[];
   historyIndex: number;

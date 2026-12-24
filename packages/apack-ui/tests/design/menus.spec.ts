@@ -202,6 +202,14 @@ describe('a context menu', () => {
     expect(isAnyMenuOpen.value).toBe(false);
   });
 
+  it('is not found, and leaves the click to the system, while it is turned off', async () => {
+    await mount(ContextMenu, { items: [{ label: 'Delete' }], disabled: true }, { default: () => list() });
+    expect(document.querySelector('[data-context-menu]')).toBeNull();
+    expect(rightClick(document.getElementById('a')!)).toBe(true);
+    await settle();
+    expect(items()).toEqual([]);
+  });
+
   it('leaves the click to the system where it has nothing to offer, and over text being edited', async () => {
     await mount(
       ContextMenu,

@@ -19,7 +19,11 @@ import { userChangesSince } from '#features/code/be/services/user-changes.ts';
 import { filesIn, folderOf } from '../../_support/folders.ts';
 
 /** A folder that stands for another disk: what is in it says so, and nothing is renamed into it or out of it */
-const other = vi.hoisted(() => ({ disk: undefined as string | undefined, saysSo: true }));
+const other = vi.hoisted(() => {
+  // The setup has read the module with the whole pack, over the disk as it is
+  vi.resetModules();
+  return { disk: undefined as string | undefined, saysSo: true };
+});
 vi.mock('node:fs/promises', async (importOriginal) => {
   const real = await importOriginal<typeof import('node:fs/promises')>();
   const isThere = (file: unknown) => other.disk !== undefined && String(file).startsWith(other.disk);

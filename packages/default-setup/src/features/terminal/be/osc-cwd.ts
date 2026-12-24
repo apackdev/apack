@@ -45,7 +45,7 @@ export function cwdAsReported(reported: string, platform: NodeJS.Platform = proc
   if (path.length === 0 || path.length > LONGEST_PATH) return undefined;
   // A control character cannot be in a path any of the three platforms would hand back, and one in a string
   // the app stores and draws is a claim worth refusing rather than stripping
-  // eslint-disable-next-line no-control-regex
+  // oxlint-disable-next-line no-control-regex
   if (/[\x00-\x1F\x7F]/.test(path)) return undefined;
   // A drive-letter path is Windows' whichever machine is reading it, and separators follow the path's shape
   // rather than the reader's

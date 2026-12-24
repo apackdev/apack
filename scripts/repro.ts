@@ -12,7 +12,7 @@ import { STEPS } from './lib/steps.ts';
 
 /** Each builds again though nothing has changed, which the steps they stand for do not */
 const BUILDS = ['npm run packages:build', 'npm run build -w @app/default-setup -- --force', 'npm run build:runtime'];
-const BUILT = STEPS.filter(({ name }) => name === 'packages:ensure' || name.startsWith('build:')).flatMap((step) => step.outputs!);
+const BUILT = STEPS.filter(({ name }) => /^(package|build):/.test(name)).flatMap((step) => step.outputs!);
 
 function build(): Map<string, string> {
   for (const command of BUILDS) {

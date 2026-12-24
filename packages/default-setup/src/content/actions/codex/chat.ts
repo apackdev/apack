@@ -231,7 +231,7 @@ async function startTurn(params: ChatParams, services: Services, claim: TurnClai
           }
         : undefined;
 
-    // Attached notes, documents, threads and files go before the text, as Claude Code's chat does
+    // Attached pages, threads and files go before the text, as Claude Code's chat does
     const resolved = await services.chat.resolveReferences(references);
     const fullText = resolved.textPrefix ? `${resolved.textPrefix}\n\n${text}` : text;
     let turnText = opened

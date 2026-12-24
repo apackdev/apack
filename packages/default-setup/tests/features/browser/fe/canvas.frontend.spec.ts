@@ -1,7 +1,7 @@
 // The browser's screen: where the page is drawn and when it isn't, and what is asked of the page and of the rows
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
-import { system } from '@apackdev/state';
+import { state, system } from '@apackdev/state';
 import type { BrowserPage, NoticesCorner } from '@apackdev/sdk/fe';
 import { fakePrompts, startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
 import { provide } from '#generated/fe.ts';
@@ -51,10 +51,21 @@ interface Shown {
   bookmarks?: Bookmark[];
   settings?: { showBookmarksBar: boolean; openLinksInApp: boolean };
   prompts?: ReturnType<typeof fakePrompts>;
+  /** The keys commands have in this window, by the command's id */
+  shortcuts?: Record<string, string>;
 }
 
-async function show({ tabs = [tab('a'), tab('b')], groups = [], bookmarks = [], settings, prompts = fakePrompts() }: Shown = {}) {
+async function show({
+  tabs = [tab('a'), tab('b')],
+  groups = [],
+  bookmarks = [],
+  settings,
+  prompts = fakePrompts(),
+  shortcuts = {},
+}: Shown = {}) {
   sys = system({ side: 'window' });
+  const windowCommands = Object.entries(shortcuts).map(([id, shortcut]) => ({ key: `default-setup/browser/${id}`, shortcut }));
+  sys.start('host/application', state<{ data: { windowCommands: typeof windowCommands } }>()({ data: { windowCommands } }));
   startFeTestRuntime({
     prompts,
     stateSystem: sys,
@@ -205,6 +216,12 @@ describe('the page', () => {
     expect(document.body.textContent).toContain('ERR_INTERNET_DISCONNECTED');
     button('Try again').click();
     expect(pages.last('control')).toEqual(['a', 'reload']);
+  });
+
+  it('says the keys its buttons have now, which the person may have changed', async () => {
+    await show({ shortcuts: { reload: 'ctrl+alt+r' } });
+    expect(button('Reload').getAttribute('aria-keyshortcuts')).toBe('Alt+Control+R');
+    expect(button('Bookmark this page').getAttribute('aria-keyshortcuts')).toBeNull();
   });
 
   it('goes back and forward as far as it can, and stops while it loads', async () => {

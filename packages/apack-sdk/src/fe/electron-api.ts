@@ -49,8 +49,7 @@ export type _ApiStatusEvent =
  *
  * **Host-only, and the underscore is what makes that checkable.** Publishing the whole bridge under a
  * pack-facing name would point pack authors at `backendPort` through a different door than the one the
- * pack-facing view closes; `check:specifiers` refuses pack code importing an `_`-prefixed export, so this
- * is a boundary something enforces rather than an omission nothing does.
+ * pack-facing view closes; the pack rule `internal-package-imports` refuses pack code importing an `_`-prefixed export.
  *
  * @internal
  */

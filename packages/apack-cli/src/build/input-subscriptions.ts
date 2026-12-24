@@ -49,6 +49,7 @@ export function createInputSubscriptions(refused: (watched: string, error: unkno
     const { key, path: watched, recursive } = subscription;
     const entry: Held = {
       receive: subscription.receive,
+      // oxlint-disable-next-line apack/input-watch -- this is that module
       native: fs.watch(watched, { recursive }, (event, file) => {
         if (held.get(key) === entry) entry.receive(event, file);
       }),

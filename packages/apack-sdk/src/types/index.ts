@@ -1,23 +1,5 @@
 export { EARS } from './entities.ts';
-export type {
-  SdkEntityShapes,
-  FlowEntity,
-  NodeBase,
-  ActionEntity,
-  ActionParameter,
-  PromptEntity,
-  TemplateInput,
-  DocumentEntity,
-  CollectionEntity,
-  DocumentShortCode,
-  ContentSection,
-  ContentType,
-  FieldContent,
-  ListContent,
-  MarkdownContent,
-  TextContent,
-  CodeContent,
-} from './sdk-entities.ts';
+export type { SdkEntityShapes, FlowEntity, NodeBase, ActionEntity, ActionParameter, PromptEntity, TemplateInput } from './sdk-entities.ts';
 export type { RunNodeKind } from '../steps/types.ts';
 // The SDK-owned entity types, relation kinds and roles
 export {
