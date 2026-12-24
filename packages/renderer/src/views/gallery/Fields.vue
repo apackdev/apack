@@ -30,7 +30,14 @@
   </Example>
   <Example of="FindBar"><FindBar v-model="found" label="Find in page" :of="12" :at="3" /></Example>
   <Example of="RenameField" stacked>
-    <RenameField v-if="isRenaming" name="notes.md" label="New name of notes.md" is-file-name @end="isRenaming = false" />
+    <RenameField
+      v-if="isRenaming"
+      name="notes.md"
+      label="New name of notes.md"
+      is-file-name
+      :validate="(name) => (name.includes('/') ? 'A name can\'t contain /' : undefined)"
+      @end="isRenaming = false"
+    />
     <p v-else>notes.md <Button variant="link" tone="accent" @click="isRenaming = true">Rename</Button></p>
   </Example>
   <Example of="TagField" stacked>

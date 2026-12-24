@@ -2,10 +2,11 @@
   <input
     ref="field"
     v-model="text"
+    v-bind="$attrs"
     type="text"
     :aria-label="label"
     :aria-invalid="problem ? true : undefined"
-    :title="problem"
+    :aria-description="problem"
     spellcheck="false"
     class="h-5 min-w-0 flex-1 rounded border bg-surface px-1 text-sm text-fg outline-none"
     :class="problem ? 'border-danger' : 'border-accent'"
@@ -17,10 +18,16 @@
     @dblclick.stop
     @pointerdown.stop
   />
+  <TooltipBubble v-if="anchor && problem" :anchor="anchor" :text="problem" side="bottom" is-problem />
 </template>
 
 <script setup lang="ts">
 import { onMounted, ref, useTemplateRef } from 'vue';
+import { announce } from '../composables/announce.ts';
+import TooltipBubble from './internal/TooltipBubble.vue';
+import { useTooltip } from './internal/use-tooltip.ts';
+
+defineOptions({ inheritAttrs: false });
 
 /** A name edited where it is written: Enter and leaving it keep what was typed, Escape and an empty name keep the old one */
 const props = defineProps<{
@@ -38,6 +45,7 @@ const emit = defineEmits<{
 }>();
 
 const field = useTemplateRef<HTMLInputElement>('field');
+const { anchor, show } = useTooltip();
 const text = ref(props.name);
 const problem = ref<string>();
 // Taking the field away takes the focus from it, which is told as leaving it once more
@@ -56,7 +64,11 @@ function end(isKept: boolean, byKey = false) {
   const name = text.value.trim();
   const isNew = isKept && name !== '' && name !== props.name;
   problem.value = isNew ? props.validate?.(name) : undefined;
-  if (problem.value && byKey) return;
+  if (problem.value && byKey) {
+    show(field.value!);
+    announce(problem.value);
+    return;
+  }
   isOver = true;
   if (isNew && !problem.value) emit('rename', name);
   emit('end', byKey);

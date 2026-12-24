@@ -419,9 +419,12 @@ describe('a name edited in place', () => {
     await press('Enter');
     expect(events).not.toHaveBeenCalled();
     expect(field().getAttribute('aria-invalid')).toBe('true');
-    expect(field().title).toBe('docs is taken');
+    expect(field().getAttribute('aria-description')).toBe('docs is taken');
+    expect(document.querySelector('[role="tooltip"]')?.textContent, 'under the field').toBe('docs is taken');
+    expect(said()).toBe('docs is taken');
     await write('guide');
     expect(field().getAttribute('aria-invalid')).toBeNull();
+    expect(document.querySelector('[role="tooltip"]')).toBeNull();
     field().blur();
     await nextTick();
     expect(events.mock.calls[0]).toEqual(['rename', 'readme.md', 'guide']);
