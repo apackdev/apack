@@ -200,8 +200,7 @@ function showChange(content: string) {
 const imageHandlers = cfg.editorInteractions
   ? createImageHandlers(
       () => editor.value,
-      () => props.entityId,
-      () => props.disableImages || !props.entityId,
+      () => (props.disableImages ? undefined : props.entityId),
     )
   : {};
 
