@@ -13,7 +13,7 @@
     >
       <template #after>
         <span v-if="text && found" class="shrink-0 px-1 text-xs tabular-nums text-fg-muted" aria-live="polite">
-          {{ found.of === 0 ? 'Not found' : `${found.at} of ${found.of}` }}
+          {{ found.of === 0 ? 'No results' : `${found.at} of ${found.of}` }}
         </span>
       </template>
     </SearchBox>

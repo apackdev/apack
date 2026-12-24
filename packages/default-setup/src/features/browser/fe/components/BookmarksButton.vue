@@ -2,7 +2,11 @@
   <Popover label="Bookmarks" align="end" content-class="w-80">
     <template #trigger><IconButton :icon="BookmarkIcon" label="Bookmarks" /></template>
     <template #default="{ close }">
-      <EmptyState v-if="bookmarks.length === 0" title="No bookmarks yet" text="The star beside the address bookmarks a page." />
+      <EmptyState
+        v-if="bookmarks.length === 0"
+        title="No bookmarks yet"
+        text="To add one, open a page and click the star next to its address."
+      />
       <ul v-else class="min-h-0 overflow-y-auto p-1">
         <li v-for="bookmark in bookmarks" :key="bookmark.id" class="flex items-center gap-1 pr-1">
           <RowButton

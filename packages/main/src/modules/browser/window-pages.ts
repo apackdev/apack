@@ -126,7 +126,7 @@ export function createWindowPages(window: BrowserWindow, session: () => Session)
     });
     contents.on('render-process-gone', (_event, { reason }) => {
       if (reason === 'clean-exit') return;
-      say(id, { problem: 'The page stopped unexpectedly', isLoading: false });
+      say(id, { problem: 'The page stopped unexpectedly.', isLoading: false });
       draw();
     });
     contents.on('page-title-updated', (_event, title) => say(id, { title }));
