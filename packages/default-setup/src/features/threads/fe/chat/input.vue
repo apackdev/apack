@@ -111,7 +111,7 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue';
 import type { Editor } from '@tiptap/core';
 import { CornerDownLeft, EllipsisVertical, Hash, Mic, MicOff, Paperclip, Sparkle, Square } from 'lucide-vue-next';
-import { useSurfaceDraft } from '@apackdev/sdk/fe';
+import { notify, useSurfaceDraft } from '@apackdev/sdk/fe';
 import { useExternalFileDrag } from '@apackdev/ui/composables/useExternalFileDrag';
 import { DOUBLE_ESC_MS } from '@apackdev/ui/components/tiptap/composables/createEditorKeyboard';
 import { commandIn } from '@apackdev/ui/components/tiptap/extensions/command-suggestion';
@@ -320,6 +320,7 @@ const {
   onResult(heard) {
     if (heard.trim()) field.value?.editor?.commands.insertContent(`${heard.trim()}. `);
   },
+  onError: (why, hadBegun) => notify({ kind: 'warning', title: hadBegun ? 'Voice input ended' : "Couldn't start voice input", text: why }),
   maxDurationMs: () => settings.value && settings.value.recordingLimitMinutes * 60_000,
 });
 
