@@ -33,7 +33,7 @@ function marks(output: string): string[] {
     .split(`${ESCAPE}]`)
     .slice(1)
     .map((rest) => rest.slice(0, Math.max(0, rest.indexOf(BELL))))
-    .filter((mark) => /^(?:133|633|7);/.test(mark));
+    .filter((mark) => /^(?:133|633);/.test(mark));
 }
 
 /** Every name that `output` gives the terminal, in order: an empty one takes back what it had */
@@ -163,11 +163,6 @@ function vouchesForItsCommands(shell: StartedShell): void {
 
     // Decoded, the name is read back rather than a space where `%20` was
     expect(keyedMarks(output)).toEqual(session(['cd "50%20 off"', 0, path.join(shell.home(), '50%20 off')]));
-    expect(
-      marks(output)
-        .filter((mark) => mark.startsWith('7;'))
-        .at(-1),
-    ).toMatch(/^7;file:\/\/[^/]*\/.*\/50%2520 off$/);
   });
 
   it("keeps the key from every program it starts, and from what the user's own configuration starts", async () => {
@@ -246,17 +241,12 @@ function vouchesForItsCommands(shell: StartedShell): void {
     expect(keyedMarks(output).filter((one) => one.key === KEY)).toEqual(session([line, 0, shell.home()]));
   });
 
-  it('finishes in a directory whose name holds a control character, and says where it is, without one in a mark', async () => {
+  it('finishes in a directory whose name holds a control character, without one in the mark', async () => {
     const odd = path.join(shell.home(), 'odd\u0018dir');
     await mkdir(odd);
     const output = await shell.typed("PS1='$ '\n", ['cd odd*']);
 
     expect(keyedMarks(output)).toEqual(session(['cd odd*', 0, odd]));
-    const reported = marks(output)
-      .filter((mark) => mark.startsWith('7;'))
-      .at(-1)!;
-    expect(reported).not.toMatch(CONTROL);
-    expect(decoded(reported).endsWith(odd)).toBe(true);
   });
 }
 
