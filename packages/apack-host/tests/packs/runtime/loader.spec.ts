@@ -160,12 +160,12 @@ describe('which packs are loaded', () => {
     [
       'an older',
       undefined,
-      `its snapshot is format (none), written by an older apack CLI (SDK 0.1.0); this apack reads format ${PACK_SNAPSHOT_FORMAT}. Rebuild it with the apack CLI that matches this apack`,
+      `it was built with an older version of apack (no format, SDK 0.1.0), and this version reads format ${PACK_SNAPSHOT_FORMAT}. Install a newer version of the pack, or build it again.`,
     ],
     [
       'a newer',
       PACK_SNAPSHOT_FORMAT + 1,
-      `its snapshot is format ${PACK_SNAPSHOT_FORMAT + 1}, written by a newer apack CLI (SDK 0.1.0); this apack reads format ${PACK_SNAPSHOT_FORMAT}. Update apack to use it`,
+      `it was built with a newer version of apack (format ${PACK_SNAPSHOT_FORMAT + 1}, SDK 0.1.0), and this version reads format ${PACK_SNAPSHOT_FORMAT}. Update apack to use it.`,
     ],
   ])('leaves out one that %s command line built, saying which of the two to move', (_which, format, reason) => {
     const dir = installUnrun({ id: 'other-build' });
@@ -226,7 +226,7 @@ describe('the code of a pack', () => {
       `require('@apackdev/sdk/rpc');`,
       "@apackdev/sdk/rpc isn't provided by this apack: rebuild the pack with the current @apackdev/cli",
     ],
-    ['an error of its own', `throw new Error('no such luck');`, 'its runtime (runtime/index.cjs) threw: no such luck'],
+    ['an error of its own', `throw new Error('no such luck');`, 'its code (runtime/index.cjs) failed: no such luck'],
   ])('that ends in %s is that pack’s problem alone', (_what, prologue, problem) => {
     install('bad-pack', prologue);
     install('good-pack');
@@ -237,7 +237,7 @@ describe('the code of a pack', () => {
   });
 
   it.each<[what: string, code: string, problem: RegExp]>([
-    ['has no pack for its default export', 'exports.registration = {};', /it has no pack for its default export/],
+    ['has no pack for its default export', 'exports.registration = {};', /its default export isn't a pack/],
     [
       'is another pack’s',
       `const { definePack } = require('@apackdev/sdk/define'); exports.default = definePack({ id: 'other-pack', name: 'Other', features: {} });`,

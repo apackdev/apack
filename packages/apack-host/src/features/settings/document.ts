@@ -41,10 +41,10 @@ export function settingsProblems(next: unknown): string[] {
   const packs = ownValue(next, 'packs');
   if (isPlainObject(packs)) {
     for (const [packId, groups] of Object.entries(packs)) {
-      if (!PACK_ID_PATTERN.test(packId) || !isPlainObject(groups)) problems.push(`Invalid settings for the pack "${packId}"`);
+      if (!PACK_ID_PATTERN.test(packId) || !isPlainObject(groups)) problems.push(`The settings of the pack "${packId}" aren't valid`);
       else
         for (const groupId of Object.keys(groups)) {
-          if (!FEATURE_ID_PATTERN.test(groupId)) problems.push(`Invalid settings group "${packId}/${groupId}"`);
+          if (!FEATURE_ID_PATTERN.test(groupId)) problems.push(`"${packId}/${groupId}" isn't a valid settings group`);
         }
     }
   }

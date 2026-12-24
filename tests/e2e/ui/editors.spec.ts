@@ -137,11 +137,22 @@ const remember = (page: Page) =>
     seen.push(...Array.from(document.querySelectorAll('.editor-frame'), (frame) => new WeakRef(frame)));
   });
 
+/** Does something on the page that shows the kit */
+async function onTheKitsPage(page: Page, look: () => Promise<void>) {
+  const app = page.url();
+  await page.goto(new URL('gallery.html', app).href);
+  try {
+    await look();
+  } finally {
+    // The cases after this one go on in this window, whatever was found here
+    await page.goto(app);
+    await waitForAppReady(page);
+  }
+}
+
 // Whether its text is in the part of it that is seen, which only a page with its stylesheets as they are built can say
 test('an editor that is given a height shows its text in it', async ({ appPage }) => {
-  const app = appPage.url();
-  await appPage.goto(new URL('gallery.html', app).href);
-  try {
+  await onTheKitsPage(appPage, async () => {
     const editors = appPage.locator('#editors .editor-frame');
     await expect(editors).toHaveCount(3);
     for (const editor of await editors.all()) {
@@ -150,11 +161,35 @@ test('an editor that is given a height shows its text in it', async ({ appPage }
       // what has to be seen is the words in it
       await expect(editor.locator('.monaco-editor').last().locator('.view-line > span').nth(1)).toBeInViewport({ ratio: 1 });
     }
-  } finally {
-    // The cases after this one go on in this window, whatever was found here
-    await appPage.goto(app);
-    await waitForAppReady(appPage);
-  }
+  });
+});
+
+test('what a diff in one column says was removed has the colors of its language, in either theme', async ({ appPage }) => {
+  await onTheKitsPage(appPage, async () => {
+    const diff = appPage.locator('#editors .monaco-diff-editor').first();
+    /** Drawn apart from the text that is there now, and drawn anew when the theme changes */
+    const removed = diff.locator('.view-zones .view-lines').first();
+    /** The colors of a comment that was removed, of the one in its place, and of a name, which has none of its own */
+    const colors = () =>
+      diff.evaluate((element) => {
+        const colorOf = (part: string, text: string) => {
+          const words = [...element.querySelectorAll(`${part} span`)].filter((span) => !span.childElementCount);
+          return getComputedStyle(words.find((span) => span.textContent!.includes(text))!).color;
+        };
+        return { removed: colorOf('.view-zones', 'Adds'), added: colorOf('.view-lines', 'What'), name: colorOf('.view-lines', 'open') };
+      });
+    const areRight = async () => {
+      const { removed, added, name } = await colors();
+      return removed === added && added !== name;
+    };
+    await removed.waitFor();
+    await expect.poll(areRight).toBe(true);
+
+    const drawn = await removed.elementHandle();
+    await appPage.getByRole('radio', { name: 'Light' }).check();
+    await expect.poll(() => drawn!.evaluate((lines) => lines.isConnected)).toBe(false);
+    await expect.poll(areRight).toBe(true);
+  });
 });
 
 test('an editor that was closed is let go of', async ({ app, appPage }) => {

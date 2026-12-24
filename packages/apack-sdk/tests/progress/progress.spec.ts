@@ -197,7 +197,7 @@ describe('waiting for another party', () => {
 
   it('fails naming it once it does nothing', async () => {
     const waiting = expect(answerWhileWorking(new Promise(() => {}), { work: idle, what: 'The worker' })).rejects.toThrow(
-      'The worker did not answer, and did no work for 120s',
+      "The worker didn't answer, and did no work for 120s",
     );
     await pass(IDLE_MS);
     await waiting;

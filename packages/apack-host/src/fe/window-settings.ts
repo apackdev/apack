@@ -37,7 +37,7 @@ export function createWindowSettings(follow: FollowView<SettingsView>, ask: AskS
   };
 
   async function change<K extends keyof SettingsChanges>(name: K, args: SettingsChanges[K]['args']): Promise<SettingsWriteResult> {
-    if (settings.status() !== 'ready') return refused('Settings have not loaded.');
+    if (settings.status() !== 'ready') return refused("The settings aren't available right now. Try again in a moment.");
     // Sent, a value JSON has no word for would arrive as another
     if (_settingsJsonProblems(args).length) return refused('Settings changes must contain ordinary JSON data.');
     const outcome = await ask(name, args);
@@ -58,7 +58,7 @@ export function createWindowSettings(follow: FollowView<SettingsView>, ask: AskS
     subscribe: settings.subscribe,
     async update(target, path, value, condition) {
       const now = snapshot();
-      if (!now) return refused('Settings have not loaded.');
+      if (!now) return refused("The settings aren't available right now. Try again in a moment.");
       const shown = getIn(now.values, [...settingsTargetPath(target), ...path]);
       return change('update', {
         target,

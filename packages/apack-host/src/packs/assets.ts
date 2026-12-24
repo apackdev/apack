@@ -66,7 +66,7 @@ export function readPackAsset(dir: string, packId: string, revision: string, fil
 
 export function readPackIntegrity(dir: string): PackIntegrity {
   const integrityPath = path.join(dir, PACK_LAYOUT.integrity);
-  if (!fs.existsSync(integrityPath)) throw new Error(`Not a pack layout: no ${PACK_LAYOUT.integrity} in ${dir}`);
+  if (!fs.existsSync(integrityPath)) throw new Error(`There's no built pack in ${dir}: it has no ${PACK_LAYOUT.integrity}`);
   return JSON.parse(fs.readFileSync(integrityPath, 'utf-8'));
 }
 
@@ -113,7 +113,7 @@ export function readVerifiedPackFiles(
 ): { integrity: PackIntegrity; files: ReadonlyMap<string, Buffer> } {
   const files = new Map<string, Buffer>();
   const receipt = fs.lstatSync(path.join(dir, PACK_LAYOUT.integrity), { throwIfNoEntry: false });
-  if (!receipt) throw new Error(`Not a pack layout: no ${PACK_LAYOUT.integrity} in ${dir}; rebuild the complete pack`);
+  if (!receipt) throw new Error(`There's no built pack in ${dir}: it has no ${PACK_LAYOUT.integrity}. Build the pack again.`);
   if (receipt.isSymbolicLink()) throw new Error('integrity.json must be a file, not a symbolic link');
   if (!receipt.isFile()) throw new Error('integrity.json must be a regular file');
   const integrity = readPackIntegrity(dir);
@@ -135,7 +135,7 @@ export function readVerifiedPackFiles(
   }
   if (integrity.formatVersion !== PACK_LAYOUT_VERSION) {
     throw new Error(
-      `Pack ${integrity.id} uses format ${integrity.formatVersion}; this host supports format ${PACK_LAYOUT_VERSION}. Update apack or rebuild the pack.`,
+      `Pack ${integrity.id} is in format ${integrity.formatVersion}, and this version of apack reads format ${PACK_LAYOUT_VERSION}. Update apack, or build the pack again.`,
     );
   }
   const problems: string[] = [];
@@ -169,7 +169,7 @@ export function readVerifiedPackFiles(
   if (!manifestBytes) throw new Error(`Pack is missing ${PACK_LAYOUT.manifest}`);
   const manifest = JSON.parse(manifestBytes.toString('utf8'));
   if (integrity.id !== manifest?.id || integrity.version !== manifest?.version) {
-    throw new Error('integrity.json identity does not match its manifest; rebuild and install the complete pack');
+    throw new Error("The ID or the version in integrity.json isn't the one in the pack's manifest. Build the pack again, then install it.");
   }
   return { integrity, files };
 }

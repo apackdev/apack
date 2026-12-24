@@ -8,6 +8,6 @@ export const PROVIDERS: readonly AgentProvider[] = [claudeCode, codexAgent];
 /** The agent of that id. One a thread or a setting names and the app does not have is refused by name */
 export function providerOf(id: string): AgentProvider {
   const provider = PROVIDERS.find((each) => each.id === id);
-  if (!provider) throw new Error(`There is no agent "${id}"`);
+  if (!provider) throw new Error(`There's no agent "${id}"`);
   return provider;
 }

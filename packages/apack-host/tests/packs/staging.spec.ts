@@ -395,7 +395,7 @@ describe('a refused placement', () => {
             throw new Error('acceptance refused');
           },
         }),
-      ).rejects.toThrow('rollback failed');
+      ).rejects.toThrow("failed and couldn't be undone");
     } finally {
       fs.chmodSync(recordsDir, 0o755);
     }

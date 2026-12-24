@@ -61,7 +61,7 @@ export function createPackFrontends(io: PackFrontendIO, packs: FePackRegistry): 
       console.error(`[pack-loader] Failed to load FE entry ${url}:`, error);
       throw error;
     });
-    if (!module.default) throw new Error(`${url} has no pack's frontend for its default export. Build the pack again`);
+    if (!module.default) throw new Error(`The default export of ${url} isn't a pack's frontend. Build the pack again.`);
     return module.default as PackFrontend;
   }
 
@@ -71,7 +71,7 @@ export function createPackFrontends(io: PackFrontendIO, packs: FePackRegistry): 
       const attempt = {};
       attempts.set(id, attempt);
       const checkCurrent = () => {
-        if (signal?.aborted || attempts.get(id) !== attempt) throw new Error(`Pack "${id}" frontend load was cancelled`);
+        if (signal?.aborted || attempts.get(id) !== attempt) throw new Error(`Pack "${id}" frontend load was canceled`);
       };
 
       // The build is in the URL's folder, so that what the entry imports by a relative path is of the same one

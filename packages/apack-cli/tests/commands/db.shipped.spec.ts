@@ -1463,7 +1463,7 @@ describe('apack db import', () => {
 
     const refused = await run(['import', backup, '--force', '--data-dir', dir]);
 
-    expect(refused.error?.message).toMatch(/is a database, but not a run history/);
+    expect(refused.error?.message).toMatch(/is a database, but not a flow run history/);
     // Nothing was put in place: the import says so for each database it replaces
     expect(refused.err).not.toContain('Imported ');
     expect((await ok(['query', "return getRow('Document-a')?.title", '--data-dir', dir])).out).toBe('Alpha');

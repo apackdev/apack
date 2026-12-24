@@ -62,6 +62,8 @@ export class FakeModel {
     for (const listener of this.changed) listener();
   }
   onDidChangeContent = (listener: () => void) => this.changed.add(listener);
+  /** Nothing here has colors, so none change */
+  onDidChangeTokens = () => ({ dispose() {} });
   onWillDispose = (listener: () => void) => this.disposing.add(listener);
   dispose() {
     for (const listener of this.disposing) listener();

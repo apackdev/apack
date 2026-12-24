@@ -1,6 +1,6 @@
 // Flows and Scripts in a window, over the backend they have in the app: what a page shows is what its views answer, and a
 // button does what its command does. For a spec in jsdom, which imports this before anything of the backend's.
-import './backend-in-page.ts';
+import '../setup.ts';
 import { pageSurface } from '@apackdev/sdk/fe';
 import { resolveName } from '@apackdev/sdk/ids';
 import { byRole, fakePrompts, mount, settle } from '@apackdev/sdk/testing/fe';

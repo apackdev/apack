@@ -70,7 +70,7 @@ export function loadSingleExternalPack(
     return { registration, manifest, dir, build: { revision, files: integrity.files } };
   } catch (error) {
     logger.error(`Failed to load ${id} runtime (${PACK_LAYOUT.runtimeEntry}): ${errorMessage(error)}`, error as Error);
-    return { problem: `its runtime (${PACK_LAYOUT.runtimeEntry}) threw: ${errorMessage(error)}` };
+    return { problem: `its code (${PACK_LAYOUT.runtimeEntry}) failed: ${errorMessage(error)}` };
   }
 }
 
@@ -79,7 +79,7 @@ function loadRuntime({ manifest }: PackBuild, dir: string): PackRegistration {
   clearPackRequireCache(dir);
   return withHostResolution(() => {
     const { default: pack } = esmRequire(path.join(dir, PACK_LAYOUT.runtimeEntry)) as { default?: Pack };
-    if (!pack?.definition) throw new Error('it has no pack for its default export');
+    if (!pack?.definition) throw new Error("its default export isn't a pack");
     return bindPack(manifest, pack);
   });
 }
@@ -130,7 +130,7 @@ export function registerExternalPacks(registry: PackRegistry, packs: readonly Lo
       return true;
     } catch (error) {
       logger.error(`${packLoadFailed(id)}:`, error as Error);
-      registry.recordLoadProblem(id, `its registration was refused: ${errorMessage(error)}`);
+      registry.recordLoadProblem(id, `it couldn't be registered: ${errorMessage(error)}`);
       return false;
     }
   });

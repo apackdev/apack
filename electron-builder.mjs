@@ -145,9 +145,9 @@ export default /** @type import('electron-builder').Configuration */
     entitlementsInherit: 'build/resources/entitlements.mac.plist',
     extendInfo: {
       NSMicrophoneUsageDescription: 'apack needs microphone access for voice input.',
-      NSSpeechRecognitionUsageDescription: 'apack uses speech recognition to convert voice to text.',
-      NSDesktopFolderUsageDescription: 'apack may need access to your Desktop when selecting files.',
-      NSNetworkVolumesUsageDescription: 'apack may need to access network volumes to locate development tools.',
+      NSSpeechRecognitionUsageDescription: 'apack uses speech recognition to turn what you say into text.',
+      NSDesktopFolderUsageDescription: 'apack needs access to open files and folders on your Desktop.',
+      NSNetworkVolumesUsageDescription: 'apack needs access to open files and run tools on network volumes.',
       CFBundleURLTypes: [
         {
           CFBundleURLName: `${productName} Protocol`,

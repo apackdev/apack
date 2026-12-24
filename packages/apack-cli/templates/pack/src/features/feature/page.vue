@@ -2,6 +2,7 @@
 import { ref } from 'vue';
 import Button from '@apackdev/ui/design/Button';
 import EmptyState from '@apackdev/ui/design/EmptyState';
+import LoadState from '@apackdev/ui/design/LoadState';
 import TextField from '@apackdev/ui/design/TextField';
 import { useFeature } from '#generated/fe.ts';
 
@@ -24,6 +25,7 @@ async function add() {
       <TextField v-model="title" class="flex-1" label="Title" hide-label placeholder="Title" :error="problem" />
       <Button type="submit">Add</Button>
     </form>
+    <LoadState :of="all" what="the list" inset />
     <EmptyState v-if="all.data?.length === 0" title="Nothing here yet" text="Add the first one above." />
     <ul class="flex flex-col gap-2">
       <li v-for="item in all.data" :key="item.id" class="rounded-md border border-line p-3">

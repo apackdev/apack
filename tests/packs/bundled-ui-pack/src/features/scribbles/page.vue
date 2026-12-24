@@ -7,6 +7,7 @@ import TiptapEditor from '@apackdev/ui/components/tiptap/TiptapEditor';
 import Button from '@apackdev/ui/design/Button';
 import EmptyState from '@apackdev/ui/design/EmptyState';
 import IconButton from '@apackdev/ui/design/IconButton';
+import LoadState from '@apackdev/ui/design/LoadState';
 import RowButton from '@apackdev/ui/design/RowButton';
 import TextField from '@apackdev/ui/design/TextField';
 import { useFeature } from '#generated/fe.ts';
@@ -37,6 +38,7 @@ async function remove() {
   <div class="flex h-full text-base text-fg">
     <nav aria-label="Scribbles" class="flex w-56 flex-col gap-1 border-r border-line p-2">
       <Button :icon="Plus" @click="add">New scribble</Button>
+      <LoadState :of="all" what="the scribbles" inset />
       <RowButton
         v-for="{ id, title } in all.data"
         :key="id"
@@ -47,14 +49,17 @@ async function remove() {
         {{ title }}
       </RowButton>
     </nav>
-    <form v-if="form.fields" class="flex min-w-0 flex-1 flex-col gap-3 p-3" @submit.prevent="save">
-      <TextField v-model="form.fields.title" label="Title" :error="form.failure?.message" />
-      <TiptapEditor v-model="form.fields.body" label="Text" mode="editor" class="min-h-0 flex-1" />
-      <div class="flex items-center gap-2">
-        <Button type="submit" variant="solid" tone="accent" :disabled="!form.dirty" :loading="form.saving">Save</Button>
-        <IconButton :icon="Trash2" label="Delete" tone="danger" @click="remove" />
-      </div>
-    </form>
+    <section v-if="place.at('Scribble') && open.data !== null" class="flex min-w-0 flex-1 flex-col">
+      <LoadState :of="open" what="the scribble" />
+      <form v-if="form.fields" class="flex min-h-0 flex-1 flex-col gap-3 p-3" @submit.prevent="save">
+        <TextField v-model="form.fields.title" label="Title" :error="form.failure?.message" />
+        <TiptapEditor v-model="form.fields.body" label="Text" mode="editor" class="min-h-0 flex-1" />
+        <div class="flex items-center gap-2">
+          <Button type="submit" variant="solid" tone="accent" :disabled="!form.dirty" :loading="form.saving">Save</Button>
+          <IconButton :icon="Trash2" label="Delete" tone="danger" @click="remove" />
+        </div>
+      </form>
+    </section>
     <EmptyState v-else class="flex-1" :icon="PenLine" title="No scribble is open" text="Pick one, or write a new one." />
   </div>
 </template>

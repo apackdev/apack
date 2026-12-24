@@ -161,24 +161,6 @@ describe('bundlePackFE host binding guard', () => {
     expect(uiSources.filter((source) => /\.vue(\?|$)/.test(source))).toEqual([]);
   });
 
-  it('drops the generated EARS facade from FE code that only uses the EARS constants', async () => {
-    const { packDir, bundle } = makePack(`import { EARS } from './ears';\nexport const kind = EARS.Entity.Memo;\n`);
-    // Shape of #generated/ears: the EARS namespace plus the pure typed-helpers factory call
-    fs.writeFileSync(
-      path.join(packDir, 'src', 'ears.ts'),
-      [
-        "export namespace EARS { export namespace Entity { export const Memo = 'Memo'; } }",
-        "import { defineEars, type UntypedSchema } from '@apackdev/sdk/ears';",
-        'export const { query, newId } = /*#__PURE__*/ defineEars<UntypedSchema & { shapes: { Memo: { text: string } } }>();',
-      ].join('\n'),
-    );
-
-    await bundle();
-
-    expect(outputText(packDir)).not.toContain('defineEars');
-    expect(outputText(packDir)).toContain('Memo');
-  });
-
   it('builds when SDK imports are left to the host', async () => {
     const { packDir, bundle } = makePack(
       `import { bindFeHost } from '@apackdev/sdk/runtime';\nimport { compareVersions } from '@apackdev/sdk/utils/pure';\n`

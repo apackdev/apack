@@ -7,9 +7,11 @@ interface HelpView {
 }
 
 export interface HelpContext extends HelpView {
-  catalog: HelpCatalog;
+  /** The guides of every pack, once they were read */
+  catalog?: HelpCatalog;
+  /** Why they could not be read, or not again */
+  problem?: string;
   history: HelpView[];
-  loading: boolean;
 }
 
 export type HelpEvent =
@@ -19,7 +21,7 @@ export type HelpEvent =
   | { type: 'HELP.SEARCH'; query: string };
 
 export function createHelpContext(): HelpContext {
-  return { catalog: { articles: [] }, target: {}, query: '', history: [], loading: true };
+  return { target: {}, query: '', history: [] };
 }
 
 /** Help navigation stays with Settings; the catalog remains independent of persisted settings. */

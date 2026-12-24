@@ -103,7 +103,7 @@ describe('pack CLI: install', () => {
 
     writeBuild(path.join(source, 'dist'), SEALED);
     fs.writeFileSync(path.join(source, 'dist/apack.json'), JSON.stringify({ ...SEALED, id: 'INVALID_ID' }));
-    await expect(install([source])).rejects.toThrow(/apack\.json is no manifest of a pack: The pack "INVALID_ID" has to be named/);
+    await expect(install([source])).rejects.toThrow(/apack\.json isn't a pack's manifest: The pack "INVALID_ID" has to be named/);
   });
 
   it('refuses symlinks in built output before replacing the installed copy', async () => {
