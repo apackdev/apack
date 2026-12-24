@@ -358,12 +358,12 @@ describe('what a window reads', () => {
     one.say('run make it then say done');
     await one.asked();
     const other = chatWith(work, codex.provider);
-    other.say('ask Which colour? red, blue');
+    other.say('ask Which colour, 1\\. or 2\\.? red, blue');
     await other.asked();
     await settles(() =>
       expect(waiting()).toMatchObject([
         { threadId: one.thread, topic: 'A chat', agent: claude.provider.id, kind: 'permission', title: expect.stringMatching(/./) },
-        { threadId: other.thread, agent: codex.provider.id, kind: 'question', title: 'Which colour?' },
+        { threadId: other.thread, agent: codex.provider.id, kind: 'question', title: 'Which colour, 1. or 2.?' },
       ]),
     );
     const [first, second] = waiting();
@@ -371,7 +371,7 @@ describe('what a window reads', () => {
     await settles(() =>
       expect(attention(), 'and the list of what needs them has it').toMatchObject([
         { id: first!.blockId, reason: 'permission', title: 'A chat', detail: first!.title, since: first!.since, ...to(first!) },
-        { id: second!.blockId, reason: 'question', title: 'A chat', detail: 'Which colour?', ...to(second!) },
+        { id: second!.blockId, reason: 'question', title: 'A chat', detail: second!.title, ...to(second!) },
       ]),
     );
     one.stop();
