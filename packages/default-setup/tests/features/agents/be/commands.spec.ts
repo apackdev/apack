@@ -343,5 +343,10 @@ describe('what a window reads', () => {
     one.stop();
     other.stop();
     await settles(() => expect([...waiting(), ...attention()]).toEqual([]));
+
+    one.say('plan # A house then say built', { plan: true });
+    await one.asked();
+    await settles(() => expect(attention(), 'a plan waits for a yes, as an action does').toMatchObject([{ reason: 'permission' }]));
+    one.stop();
   });
 });
