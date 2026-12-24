@@ -50,16 +50,25 @@
     <NamesToRemove label="Trusted folders" :names="trusted" class="w-full" @remove="trusted = trusted.filter((name) => name !== $event)" />
   </Example>
   <Example of="ReorderHandle"><ReorderHandle name="Water the garden" :index="0" :count="1" /></Example>
+  <Example of="ScrollToBottomFob" stacked>
+    <div class="relative rounded-md border border-line">
+      <div ref="lines" class="h-28 overflow-y-auto p-2 font-mono text-xs text-fg-muted" @scroll="look">
+        <p v-for="line in 30" :key="line">{{ line }} of 30 passed</p>
+      </div>
+      <ScrollToBottomFob :visible="!isAtEnd" @click="lines?.scrollTo({ top: lines.scrollHeight, behavior: 'smooth' })" />
+    </div>
+  </Example>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, useTemplateRef } from 'vue';
 import { FileText, Pencil, Terminal, Trash2 } from 'lucide-vue-next';
 import Badge from '@apackdev/ui/design/Badge';
 import type { MenuItem } from '@apackdev/ui/design/Menu';
 import NamesToRemove from '@apackdev/ui/design/NamesToRemove';
 import ReorderHandle from '@apackdev/ui/design/ReorderHandle';
 import ReorderList from '@apackdev/ui/design/ReorderList';
+import ScrollToBottomFob from '@apackdev/ui/design/ScrollToBottomFob';
 import SearchBox from '@apackdev/ui/design/SearchBox';
 import TabStrip, { moveTab, type StripGroup, type StripTab } from '@apackdev/ui/design/TabStrip';
 import Tree, { type TreeNode } from '@apackdev/ui/design/Tree';
@@ -126,4 +135,11 @@ function changeGroup(id: string, to: Partial<StripGroup>) {
 
 const trusted = ref<readonly string[]>(['/Users/ada/work/engine', '/Users/ada/work/notes']);
 const steps = ref<readonly { name: string }[]>([{ name: 'Install' }, { name: 'Build' }, { name: 'Test' }]);
+
+const lines = useTemplateRef('lines');
+const isAtEnd = ref(false);
+const look = () => {
+  const { scrollHeight, scrollTop, clientHeight } = lines.value!;
+  isAtEnd.value = scrollHeight - scrollTop - clientHeight < 1;
+};
 </script>
