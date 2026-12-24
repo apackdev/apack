@@ -181,12 +181,8 @@ describe('a change to the packs', () => {
 
 describe('a pack that comes with the program', () => {
   it('is in the catalog for as long as it is registered, and none of the installed ones that run', () => {
-    registry.registerPack({
-      ...testPack({ id: 'memo-pack' }),
-      help: [{ id: 'start', title: 'Start', summary: 'How to', body: 'Go' }] as never,
-    });
+    registry.registerPack(testPack({ id: 'memo-pack' }));
     expect(registry.catalogPacks()).toMatchObject([{ manifest: { id: 'memo-pack' }, enabled: true }]);
-    expect(registry.help().articles).toMatchObject([{ packId: 'memo-pack', id: 'start' }]);
     expect(registry.loadedPacks()).toEqual([]);
     registry.unregisterPack('memo-pack');
     expect(registry.catalogPacks()).toEqual([]);

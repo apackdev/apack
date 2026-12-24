@@ -27,7 +27,8 @@ const ARTICLE_ID = /^[a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*$/;
 /** Compiles the articles in `folder`, which is from the pack's root */
 export function compileHelp(root: string, folder: string, pack: { readonly id: string; readonly features: object }): CompiledHelp {
   const dir = path.join(root, folder);
-  const files = [...filesIn(dir)];
+  // One that isn't there has nothing in it to be wrong: that it has to be is said of every path of a definition
+  const files = fs.existsSync(dir) ? [...filesIn(dir)] : [];
   const problems: string[] = [];
   const named = (file: string, from = root) => path.relative(from, file).split(path.sep).join('/');
 
