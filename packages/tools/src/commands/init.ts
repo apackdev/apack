@@ -4,7 +4,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as readline from 'node:readline';
 import { spawnSync } from 'node:child_process';
-import { PACK_FILE } from '@apackdev/host/pack-format';
+import { PACK_FILE } from '@apackdev/pack-format';
 import { renderTemplate } from '../templates.ts';
 import { checkoutFor } from '../build/checkout-packages.ts';
 import { cliVersion, findPackRootOrNone, sdkVersion } from '../utils.ts';

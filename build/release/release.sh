@@ -161,8 +161,8 @@ echo ""
 # Step 4: Generate changelog
 echo -e "${BLUE}[4/5]${NC} Generating changelog..."
 
-# Find the most recent tag (any channel)
-LAST_TAG=$(git describe --tags --abbrev=0 2>/dev/null || echo "")
+# Find the most recent tag of the app (any channel), and none of a package that is released from this repository
+LAST_TAG=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || echo "")
 if [ -n "$LAST_TAG" ]; then
   RANGE="$LAST_TAG..HEAD"
 else

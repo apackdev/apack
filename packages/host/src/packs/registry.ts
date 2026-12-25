@@ -4,7 +4,7 @@
 import { randomUUID } from 'node:crypto';
 import * as path from 'node:path';
 import type { RankDeclaration, RelationRules, RowRules } from '@elmdb/ears';
-import { PACK_LAYOUT } from '../pack-format/index.ts';
+import { PACK_LAYOUT } from '@apackdev/pack-format';
 import { HOST_SYSTEM_EVENT_TYPES } from '@apackdev/sdk/events';
 import {
   systemAnswers,

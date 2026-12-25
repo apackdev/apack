@@ -25,8 +25,10 @@ native/speech/macos/SpeechHelper
 build/prod/logs/
 
 # Where a build assembles its output before renaming it into place (`scripts/build-package.ts`,
-# `build/build-metadata.ts`)
+# `build/build-metadata.ts`), and the output it takes the place of, which lies beside that until it is deleted
+# (`packages/host/src/replace-dir.ts`)
 .temp/
+.dist.*/
 
 # A config a bundler compiled to load it (`bundle-require`, through tsup), written beside the config for the
 # length of a build. Ignored so a walk over the repository that honours this file (oxlint's) cannot list one and then

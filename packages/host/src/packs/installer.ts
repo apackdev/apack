@@ -10,12 +10,11 @@ import { isDeepStrictEqual } from 'node:util';
 import { DOWNLOAD_TIMEOUT_MS, fetchReleaseAsset, githubFetch, type GitHubReleaseAsset } from './github.ts';
 import { resolveAppEnvironment } from '@apackdev/sdk/utils';
 import { PACK_ID_PATTERN } from '@apackdev/sdk/define';
-import { isHostCompatible, PACK_FILE } from '../pack-format/index.ts';
+import { checksumIn, isHostCompatible, PACK_FILE, RELEASE_ENDINGS } from '@apackdev/pack-format';
 import type { PackManifest } from '@apackdev/sdk/framework';
 import { createLogger } from '@apackdev/sdk/events';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 
-export { isHostCompatible } from '../pack-format/index.ts';
 import {
   PACK_LAYOUT,
   assertChecksum,
@@ -472,8 +471,12 @@ export async function installPackFromGitHub(slug: string, targetPacksDir?: strin
 
   const release = (await (await githubFetch(apiUrl)).json()) as { assets: GitHubReleaseAsset[] };
   const asked = `${tag ? `Release ${tag}` : 'The latest release'} of ${owner}/${repo}`;
-  const tgzAsset = release.assets.find((a) => a.name.endsWith('.tgz'));
+  const [tgzAsset, ...others] = release.assets.filter((a) => a.name.endsWith(RELEASE_ENDINGS.archive));
   if (!tgzAsset) throw new Error(`${asked} has no .tgz file`);
+  if (others.length > 0) {
+    const names = [tgzAsset, ...others].map(({ name }) => name).join(', ');
+    throw new Error(`${asked} has more than one .tgz file, and nothing says which of them is the pack: ${names}`);
+  }
 
   // A release carries <archive>.sha256 beside its archive; without one, nothing says what was downloaded is the release
   let sha256 = options.sha256;
@@ -484,10 +487,8 @@ export async function installPackFromGitHub(slug: string, targetPacksDir?: strin
         `${asked} has no ${tgzAsset.name}.sha256, so the download can't be verified. Attach one to the release, or install the pack with a checksum you know.`,
       );
     }
-    sha256 = (await (await fetchReleaseAsset(checksumAsset)).text()).trim().split(/\s+/)[0];
-    if (!/^[0-9a-f]{64}$/i.test(sha256)) {
-      throw new Error(`${checksumAsset.name} in ${owner}/${repo} doesn't contain a SHA-256 checksum`);
-    }
+    sha256 = checksumIn(await (await fetchReleaseAsset(checksumAsset)).text());
+    if (!sha256) throw new Error(`${checksumAsset.name} in ${owner}/${repo} doesn't contain a SHA-256 checksum`);
   }
 
   // Downloaded through GitHub's API when authenticated, so private repositories install too

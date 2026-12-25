@@ -1,7 +1,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { createRequire } from 'node:module';
-import { PACK_FILE } from '@apackdev/host/pack-format';
+import { PACK_FILE } from '@apackdev/pack-format';
 import { cliDirs } from './app/pack-host.ts';
 import { resolveStoredProfile } from './app/profiles.ts';
 import { APP_ENVS, parseAppEnv, resolveAppEnvironment, type AppEnv, type AppChannel } from '@apackdev/sdk/utils';

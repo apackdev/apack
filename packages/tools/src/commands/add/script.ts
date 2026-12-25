@@ -1,5 +1,5 @@
 // `apack pack add action` and `apack pack add prompt`: a script the pack ships, listed in `pack.ts`.
-import { PACK_FILE } from '@apackdev/host/pack-format';
+import { PACK_FILE } from '@apackdev/pack-format';
 import { listPack } from '../../pack-build/index.ts';
 import { renderTemplate } from '../../templates.ts';
 import { openDefinition } from './definition.ts';

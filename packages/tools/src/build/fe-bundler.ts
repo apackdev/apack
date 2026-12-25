@@ -6,7 +6,7 @@ import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import type { Config as TailwindConfig } from 'tailwindcss';
 import type { InlineConfig, Plugin as VitePlugin, ViteDevServer } from 'vite';
-import { FRONTEND_ENTRY, PACK_LAYOUT } from '@apackdev/host/pack-format';
+import { FRONTEND_ENTRY, PACK_LAYOUT } from '@apackdev/pack-format';
 import type { PackBuildSettings } from '@apackdev/sdk/define';
 import {
   getSharedFeDeps,

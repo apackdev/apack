@@ -19,7 +19,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { PACK_ID_PATTERN } from '@apackdev/sdk/define';
-import { PACK_SNAPSHOT_FORMAT } from '../pack-format/index.ts';
+import { PACK_SNAPSHOT_FORMAT } from '@apackdev/pack-format';
 import { isPackRecord, readInstalledPacks, writeInstalledPacks, type PackRecord } from './installed.ts';
 import { recordHostCompatibility } from './host-info.ts';
 import { lockIsHeld, recordIsStale, sameWriter, type WriterRecord } from '../process-liveness.ts';

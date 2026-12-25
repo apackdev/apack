@@ -131,6 +131,8 @@ rm "$SCRATCH/advisory"
 
 # --- What the changelog calls each commit
 
+# A package was released from here since, which is no release of the app
+git tag pack-format-0000000
 git commit --quiet --allow-empty -m "fix(browser): keep the tab (again)"
 git commit --quiet --allow-empty -m "fix: a plain one"
 git commit --quiet --allow-empty -m "feat(ui)!: a new look"
@@ -153,6 +155,8 @@ rm .git/hooks/pre-push "$ORIGIN/reject-master"
 expect "  a scope leads its entry, a commit type doesn't, and a body is not a subject" \
   "### Features|- ui: a new look|- a scratch app|### Fixes|- a plain one|- browser: keep the tab (again)|- landed meanwhile|### Refactors|- a/b: move it|### Other|- Fixed by hand|" \
   "$(tr '\n' '|' < "$SCRATCH/entry")"
+expect "  and has what is older than the tag of a package" "- a scratch app" "$(grep -x -- '- a scratch app' "$SCRATCH/entry")"
+git tag -d pack-format-0000000 > /dev/null
 
 # --- The push is all or nothing
 

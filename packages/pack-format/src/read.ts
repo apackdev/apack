@@ -1,7 +1,9 @@
 // What a built pack says of itself, checked before anything believes it: none of the pack's code is needed for that.
 import { _manifestProblems, type HelpDocument, type PackManifest } from '@apackdev/sdk/framework';
+import { isPlainObject } from '@apackdev/sdk/utils/pure';
 import { valid, validRange } from 'semver';
 import { z } from 'zod';
+import { byName, listOf } from './collections.ts';
 import { PACK_LAYOUT } from './layout.ts';
 import { ManifestSchema } from './manifest-schema.ts';
 import { _namingRefusedValue } from './refused-value.ts';
@@ -26,22 +28,20 @@ const text = z.string();
 const SnapshotSchema: z.ZodType<PackSnapshot> = z.strictObject({
   format: z.number(),
   sdkVersion: text.optional(),
-  help: z
-    .array(
-      z.strictObject({
-        // A path under the pack's help folder, without its extension
-        id: text.regex(/^[a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*$/),
-        title: text.min(1),
-        body: text,
-        features: z.array(text).optional(),
-        order: z.number().optional(),
-      }),
-    )
-    .optional(),
-  dslDefinitions: z.record(text, text).optional(),
+  help: listOf(
+    z.strictObject({
+      // A path under the pack's help folder, without its extension
+      id: text.regex(/^[a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*$/),
+      title: text.min(1),
+      body: text,
+      features: listOf(text).optional(),
+      order: z.number().optional(),
+    }),
+  ).optional(),
+  dslDefinitions: byName(text).optional(),
 });
 
-/** The manifest in `raw`. Throws, with everything that is wrong with it, where that isn't one */
+/** The manifest in `raw`. Throws, with what is wrong with it, where that isn't one */
 export function parseManifest(raw: unknown): PackManifest {
   const manifest = shaped(ManifestSchema, raw, PACK_LAYOUT.manifest);
   const { version, hostVersion } = manifest;
@@ -56,18 +56,16 @@ export function parseManifest(raw: unknown): PackManifest {
   return manifest;
 }
 
-/** The snapshot in `raw`, which comes with this manifest. Throws, with everything that is wrong with it, where that isn't one */
+/** The snapshot in `raw`, which comes with this manifest. Throws, with what is wrong with it, where that isn't one */
 export function parseSnapshot(raw: unknown, manifest: PackManifest): PackSnapshot {
   const snapshot = shaped(SnapshotSchema, raw, PACK_LAYOUT.snapshot);
   const { help, dslDefinitions = {} } = snapshot;
-  const languages = Object.keys(manifest.dsl ?? {});
+  const { dsl: languages = {} } = manifest;
   refuse([
     ...(!!manifest.help === !!help ? [] : [help ? 'It has help articles its manifest says nothing of' : 'Its help articles are missing']),
-    ...helpProblems(help ?? [], Object.keys(manifest.features)),
-    ...languages.filter((name) => !Object.hasOwn(dslDefinitions, name)).map((name) => `The types of the language "${name}" are missing`),
-    ...Object.keys(dslDefinitions)
-      .filter((name) => !languages.includes(name))
-      .map((name) => `It has the types of a language "${name}" its manifest says nothing of`),
+    ...helpProblems(help ?? [], manifest),
+    ...namesNotIn(dslDefinitions, languages).map((name) => `The types of the language "${name}" are missing`),
+    ...namesNotIn(languages, dslDefinitions).map((name) => `It has the types of a language "${name}" its manifest says nothing of`),
   ]);
   return snapshot;
 }
@@ -85,37 +83,34 @@ function refuse(problems: readonly string[]): void {
   if (problems.length > 0) throw new Error(problems.join('; '));
 }
 
-function helpProblems(help: readonly HelpDocument[], features: readonly string[]): string[] {
-  const ids = help.map(({ id }) => id);
-  return [
-    ...ids.filter((id, at) => ids.indexOf(id) !== at).map((id) => `It has two help articles "${id}"`),
-    ...help.flatMap(({ id, features: about = [] }) =>
-      about
-        .filter((feature) => !features.includes(feature))
+/** What `named` has a name for and `known` hasn't */
+const namesNotIn = (known: object, named: object): string[] => Object.keys(named).filter((name) => !Object.hasOwn(known, name));
+
+function helpProblems(help: readonly HelpDocument[], { features }: PackManifest): string[] {
+  const ids = new Set<string>();
+  return help.flatMap(({ id, features: about = [] }) => {
+    const isTwice = ids.has(id);
+    ids.add(id);
+    return [
+      ...(isTwice ? [`It has two help articles "${id}"`] : []),
+      ...about
+        .filter((feature) => !Object.hasOwn(features, feature))
         .map((feature) => `Help article "${id}" is about "${feature}", which is no feature of the pack`),
-    ),
-  ];
+    ];
+  });
 }
 
-/** Why a snapshot is one that this apack can't read, or `readerFormat`'s, when it is of another format */
-export interface SnapshotFormatMismatch {
-  /** Written by a newer apack than reads it: then an older build of the same pack may still do */
-  newer: boolean;
-  /** `it was built with a newer version of apack (format 2, SDK 0.4.0)` */
-  problem: string;
-}
-
-/** Asked before anything else is read of a build: what the rest means is for the apack of its format to say */
-export function _snapshotFormatMismatch(
-  snapshot: unknown,
-  readerFormat: number = PACK_SNAPSHOT_FORMAT,
-): SnapshotFormatMismatch | undefined {
-  const { format, sdkVersion } = (typeof snapshot === 'object' && snapshot !== null ? snapshot : {}) as Record<string, unknown>;
+/**
+ * Why an apack that reads `readerFormat` can't read the build this snapshot is of, and what to do then, where it is of another
+ * format. Asked before anything else is read of a build: what the rest means is for the apack of its format to say
+ */
+export function snapshotFormatProblem(snapshot: unknown, readerFormat: number = PACK_SNAPSHOT_FORMAT): string | undefined {
+  const { format, sdkVersion } = isPlainObject(snapshot) ? snapshot : {};
   if (format === readerFormat) return undefined;
-  const newer = typeof format === 'number' && format > readerFormat;
-  const sdk = typeof sdkVersion === 'string' && sdkVersion ? `, SDK ${sdkVersion}` : '';
-  return {
-    newer,
-    problem: `it was built with ${newer ? 'a newer' : 'an older'} version of apack (${typeof format === 'number' ? `format ${format}` : 'no format'}${sdk})`,
-  };
+  const written = [typeof format === 'number' ? `format ${format}` : 'no format', ...(sdkVersion ? [`SDK ${String(sdkVersion)}`] : [])];
+  const [age, remedy] =
+    typeof format === 'number' && format > readerFormat
+      ? ['a newer', 'Update apack to use it.']
+      : ['an older', 'Install a newer version of the pack, or build it again.'];
+  return `it was built with ${age} version of apack (${written.join(', ')}), and this version reads format ${readerFormat}. ${remedy}`;
 }

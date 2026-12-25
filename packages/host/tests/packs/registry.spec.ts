@@ -5,7 +5,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { testPack } from '@apackdev/host/testing';
 import { blockRegistry, getDesignated, hasDesignation } from '@apackdev/sdk';
-import { CONTENT_INDEX_FILE } from '@apackdev/sdk/content';
+import { CONTENT_INDEX_FILE } from '@apackdev/sdk/framework';
 import { choice, defineAction, defineFlow, defineStep, entity, object, relation, text, type AnyFeature } from '@apackdev/sdk/define';
 import {
   getFlowEvents,

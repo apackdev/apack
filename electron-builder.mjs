@@ -268,7 +268,7 @@ export default /** @type import('electron-builder').Configuration */
     // The app's own workspaces, which run from `packages`. The root's manifest names them, so they would be there twice
     '!**/node_modules/@app/**',
     // Our packages, which the app's builds and the command have inside. Of the SDK the command reads the manifest: its version
-    '!**/node_modules/@apackdev/{host,tools,ui}/**',
+    '!**/node_modules/@apackdev/{host,pack-format,tools,ui}/**',
     '!**/node_modules/@apackdev/sdk/dist/**',
     // esbuild's command line, which is a second copy of the binary that its API starts
     '!**/node_modules/esbuild/bin/**',

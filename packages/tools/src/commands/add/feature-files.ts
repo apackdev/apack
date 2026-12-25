@@ -1,7 +1,7 @@
 // Writing a feature: its files, and its line in `pack.ts`. `apack pack add feature` adds one to a pack, and `apack pack init`
 // writes the first.
 import { Script } from 'node:vm';
-import { PACK_FILE } from '@apackdev/host/pack-format';
+import { PACK_FILE } from '@apackdev/pack-format';
 import { renderTemplate } from '../../templates.ts';
 import { openDefinition, quoted } from './definition.ts';
 import { toLabel, writeNew } from './write.ts';

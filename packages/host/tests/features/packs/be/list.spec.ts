@@ -1,7 +1,7 @@
 // The packs as Settings lists them: what each declares, whether it runs, and what is wrong with one that doesn't.
 import fs from 'node:fs';
 import * as path from 'node:path';
-import { PACK_SNAPSHOT_FORMAT } from '../../../../src/pack-format/index.ts';
+import { PACK_SNAPSHOT_FORMAT } from '@apackdev/pack-format';
 import { resolveAppEnvironment } from '@apackdev/sdk/utils';
 import { describe, expect, it, vi } from 'vitest';
 import { savePackEnabled } from '../../../../src/packs/installed.ts';

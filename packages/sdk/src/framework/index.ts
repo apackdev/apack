@@ -43,6 +43,13 @@ export { _settingsJsonProblems } from './settings-json.ts';
 export { getSettingsCatalog, type SettingsCatalog } from './pack-settings.ts';
 export { getPackHelp, type HelpDocument, type HelpArticle, type HelpCatalog, type HelpTarget } from './pack-help.ts';
 export type { PackContentPreview, PackContentPreviewItem } from './preview-types.ts';
+export {
+  _parseContentIndex,
+  CONTENT_INDEX_FILE,
+  contentFile,
+  type ContentIndex,
+  type ContentIndexEntry,
+} from '../content/content-index.ts';
 
 // The code of a pack that is on
 export { _packEARS, registrationOf } from './registration.ts';

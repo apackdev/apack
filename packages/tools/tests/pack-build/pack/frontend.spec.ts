@@ -10,7 +10,7 @@ import { defineBlocks, defineFeature, definePack, defineStep } from '@apackdev/s
 import { frontendRegistrationOf, type PackFrontend } from '@apackdev/sdk/fe';
 import { describePack, frontendModulesOf } from '@apackdev/sdk/framework';
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import { FRONTEND_ENTRY } from '@apackdev/host/pack-format';
+import { FRONTEND_ENTRY } from '@apackdev/pack-format';
 import { frontendModules } from '../../../src/pack-build/pack/frontend.ts';
 
 const pack = definePack({

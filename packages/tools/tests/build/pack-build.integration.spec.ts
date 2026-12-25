@@ -9,13 +9,13 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest';
-import { FRONTEND_ENTRY } from '@apackdev/host/pack-format';
+import { FRONTEND_ENTRY } from '@apackdev/pack-format';
 import { packFixture } from '@apackdev/sdk/testing/pack-fixture';
 import { settles } from '@apackdev/sdk/testing/waiting';
 import { discoverDevPackFrontends } from '@apackdev/host/build/discover';
 import { PACK_BUILD_STAGING_DIR } from '@apackdev/host/build/pack-workdir';
 import { packagesBuiltOrRefuse, REPO_ROOT } from '@apackdev/host/build/packages-built';
-import { PACK_RECEIPT_FILE, readPackReceipt } from '@apackdev/host/build/pack-receipt';
+import { readPackReceipt } from '@apackdev/host/build/pack-receipt';
 import { readPackBuild } from '@apackdev/host/packs';
 import { buildHeld, HELD_COMPILER, HELD_MODULE, letBuildGo } from '../_support/held-build.ts';
 import { bundleDslDefs } from '../../src/build/dsl-defs.ts';
@@ -181,7 +181,7 @@ it('writes every part of the pack, sealed, and a receipt that says nothing of th
     options: [],
     revision: revision(whole),
   });
-  expect(Object.keys(JSON.parse(built(PACK_RECEIPT_FILE)))).toEqual(['inputs', 'options', 'revision']);
+  expect(Object.keys(JSON.parse(built('build-receipt.json')))).toEqual(['inputs', 'options', 'revision']);
 });
 
 it('does nothing when nothing changed, wherever the pack is, and makes the same again when forced', async () => {

@@ -25,6 +25,9 @@ of the packaged app (one copy of what must be shared, the notices).
 
 `git show <commit>^:<path>` prints any of it as it was.
 
+One package is handed out all the same, for reading packs and not for writing them:
+[the pack format](packs-are-listed-by-their-releases.md), as a file on a GitHub release.
+
 ## What it gives up
 
 - A change of the packages' public API is not shown as a difference in a review.

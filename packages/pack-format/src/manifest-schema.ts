@@ -4,14 +4,14 @@ import type { ParamSchema, ParamsSchema } from '@apackdev/sdk/define';
 import { parseShortcut, type Shortcut } from '@apackdev/sdk/utils/pure';
 import type { FieldType } from '@elmdb/ears';
 import { z } from 'zod';
+import { byName, listOf } from './collections.ts';
 
-const byName = <T extends z.ZodType>(value: T) => z.record(z.string(), value);
 const text = z.string();
-const names = z.array(text);
+const names = listOf(text);
 const yes = z.literal(true).optional();
 const flag = z.boolean().optional();
 /** Plain data that whoever reads it checks: a default, a JSON Schema */
-const data = byName(z.unknown());
+const data = z.record(text, z.unknown());
 const event = z.looseObject({ type: text });
 const shortcut = z.custom<Shortcut>(
   (keys) => typeof keys === 'string' && parseShortcut(keys) === keys,
@@ -20,30 +20,32 @@ const shortcut = z.custom<Shortcut>(
 
 /** One value a script takes or a flow event carries. A JSON Schema may say more of it than its form reads */
 const param: z.ZodType<ParamSchema> = z.lazy(() =>
-  z.looseObject({
-    type: z.union([text, names]).optional(),
-    title: text.optional(),
-    description: text.optional(),
-    // Not `z.unknown()` alone, which has the key be there
-    default: z.unknown().optional(),
-    enum: z.array(z.unknown()).optional(),
-    examples: names.optional(),
-    properties: byName(param).optional(),
-    required: names.optional(),
-    items: param.optional(),
-    additionalProperties: z.union([z.boolean(), param]).optional(),
-    anyOf: z.array(param).optional(),
-    minimum: z.number().optional(),
-    maximum: z.number().optional(),
-    multipleOf: z.number().optional(),
-    'x-control': text.optional(),
-    'x-labels': byName(text).optional(),
-    'x-unit': text.optional(),
-    'x-placeholder': text.optional(),
-    'x-entity': names.optional(),
-  }),
+  z.looseObject({ type: z.union([text, names]).optional(), properties: byName(param).optional(), ...ofParams() }),
 );
-const params: z.ZodType<ParamsSchema> = param.and(z.looseObject({ type: z.literal('object'), properties: byName(param) }));
+/** All that a script takes */
+const params: z.ZodType<ParamsSchema> = z.lazy(() =>
+  z.looseObject({ type: z.literal('object'), properties: byName(param), ...ofParams() }),
+);
+const ofParams = () => ({
+  title: text.optional(),
+  description: text.optional(),
+  // Not `z.unknown()` alone, which has the key be there
+  default: z.unknown().optional(),
+  enum: z.array(z.unknown()).optional(),
+  examples: names.optional(),
+  required: names.optional(),
+  items: param.optional(),
+  additionalProperties: z.union([z.boolean(), param]).optional(),
+  anyOf: listOf(param).optional(),
+  minimum: z.number().optional(),
+  maximum: z.number().optional(),
+  multipleOf: z.number().optional(),
+  'x-control': text.optional(),
+  'x-labels': byName(text).optional(),
+  'x-unit': text.optional(),
+  'x-placeholder': text.optional(),
+  'x-entity': names.optional(),
+});
 
 const fieldType: z.ZodType<FieldType> = z.lazy(() =>
   z.union([
@@ -81,14 +83,12 @@ const settings = z.strictObject({
   schema: data,
   defaults: data,
   title: text,
-  layout: z
-    .array(
-      z.union([
-        z.strictObject({ title: text.optional(), fields: names }),
-        z.strictObject({ title: text.optional(), component: text, fields: names.optional() }),
-      ]),
-    )
-    .optional(),
+  layout: listOf(
+    z.union([
+      z.strictObject({ title: text.optional(), fields: names }),
+      z.strictObject({ title: text.optional(), component: text, fields: names.optional() }),
+    ]),
+  ).optional(),
   form: yes,
   icon: text.optional(),
 });
@@ -99,20 +99,18 @@ const surface = z.strictObject({
   default: yes,
   defaultVisible: flag,
   isPinned: flag,
-  palette: z
-    .array(
-      z.strictObject({
-        id: text,
-        title: text,
-        shortcut: shortcut.optional(),
-        everywhere: yes,
-        when: text.optional(),
-        event,
-        released: event.optional(),
-        repeats: yes,
-      }),
-    )
-    .optional(),
+  palette: listOf(
+    z.strictObject({
+      id: text,
+      title: text,
+      shortcut: shortcut.optional(),
+      everywhere: yes,
+      when: text.optional(),
+      event,
+      released: event.optional(),
+      repeats: yes,
+    }),
+  ).optional(),
   options: z.strictObject({ headerClass: text.optional() }).optional(),
   page: yes,
   canvas: z.union([z.literal(true), names]).optional(),
@@ -127,7 +125,7 @@ const references = z.strictObject({
     z.strictObject({
       category: text,
       icon: text,
-      svgElements: z.array(
+      svgElements: listOf(
         z.union([z.tuple([z.literal('path'), z.strictObject({ d: text })]), z.tuple([z.enum(['rect', 'circle']), byName(text)])]),
       ),
     }),
@@ -172,19 +170,17 @@ export const ManifestSchema = z.strictObject({
   hostVersion: text.optional(),
   features: byName(feature),
   settings: byName(settings).optional(),
-  scripts: z
-    .array(
-      z.strictObject({
-        ...described,
-        kind: z.enum(['action', 'prompt']),
-        category: text,
-        params,
-        output: param.optional(),
-        code: text,
-      }),
-    )
-    .optional(),
-  flows: z.array(z.strictObject(described)).optional(),
+  scripts: listOf(
+    z.strictObject({
+      ...described,
+      kind: z.enum(['action', 'prompt']),
+      category: text,
+      params,
+      output: param.optional(),
+      code: text,
+    }),
+  ).optional(),
+  flows: listOf(z.strictObject(described)).optional(),
   content: byName(
     z.strictObject({
       entities: names,

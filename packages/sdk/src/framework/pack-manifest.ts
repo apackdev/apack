@@ -1,17 +1,14 @@
 // What a built pack says about itself: `dist/apack.json`. The app lists, draws and checks a pack from this before any of
 // its code runs, and then takes the code from the pack's bundles by the names in here.
 //
-// It is the pack's definition (`@apackdev/sdk/define`) as data, part for part: `describePack` makes it.
+// It is the pack's definition (`@apackdev/sdk/define`) as data, with `true` where that names code: `describePack` makes it.
+// What is in the file is written out here and cut from no definition, because programs read it that know nothing of how a
+// pack is written: a definition can change without the file, and whoever changes the file does it here.
 import type { RankDeclaration, RelationRules, RowRules } from '@elmdb/ears';
-import type { BlockParts, MachineSurface, References } from '../define/feature.ts';
-import type { FlowDefinition } from '../define/flow.ts';
-import type { EditorLanguage } from '../define/pack.ts';
-import type { ParamSchema, ParamsSchema, ScriptDefinition } from '../define/script.ts';
-import type { StepDefinition } from '../define/step.ts';
+import type { ReferenceSvgElement } from '../define/feature.ts';
+import type { PaletteEntry } from '../define/offers.ts';
+import type { ParamSchema, ParamsSchema } from '../define/script.ts';
 import type { SettingsDefinition } from './settings-definition.ts';
-
-/** A part of a definition as data: everything it holds, and `true` where it holds code */
-export type AsData<T> = T extends (...args: never) => unknown ? true : T extends object ? { readonly [K in keyof T]: AsData<T[K]> } : T;
 
 /** What the database holds an entity's rows to, and what a new one starts with */
 export interface EntityManifest extends RowRules {
@@ -24,8 +21,18 @@ export interface Drawn {
 }
 
 /** A surface: what the menu shows, and which modules the frontend has for it */
-export interface SurfaceManifest
-  extends Drawn, AsData<Pick<MachineSurface, 'label' | 'default' | 'defaultVisible' | 'isPinned' | 'palette' | 'options'>> {
+export interface SurfaceManifest extends Drawn {
+  /** Its name in the menu and at the top of its page */
+  readonly label: string;
+  /** It opens when the app starts */
+  readonly default?: true;
+  /** Listed until the user hides it, unless `false`: then only once they show it */
+  readonly defaultVisible?: boolean;
+  /** Among the icons at the bottom of the menu */
+  readonly isPinned?: boolean;
+  /** What the command palette lists for it */
+  readonly palette?: readonly PaletteEntry[];
+  readonly options?: { readonly headerClass?: string };
   /** One component is all it is. Every other surface has a machine */
   readonly page?: true;
   /** One component, or one for each of these states */
@@ -37,13 +44,16 @@ export interface SurfaceManifest
   readonly opens?: readonly string[];
 }
 
+/** What the text editor's `@` menu offers of a feature, and how a link to one is drawn */
 export interface ReferencesManifest {
-  readonly types: Readonly<Record<string, Omit<References['types'][string], 'icon'> & Drawn>>;
-  readonly categories: Readonly<Record<string, Omit<References['categories'][string], 'icon' | 'useItems'> & Drawn>>;
+  readonly types: Readonly<Record<string, Drawn & { readonly category: string; readonly svgElements: readonly ReferenceSvgElement[] }>>;
+  readonly categories: Readonly<Record<string, Drawn & { readonly label: string }>>;
 }
 
 /** A kind of step it adds to flows: the list of steps and the form of one are drawn from this */
-export interface StepManifest extends Pick<StepDefinition, 'label' | 'description'>, Drawn {
+export interface StepManifest extends Drawn {
+  readonly label: string;
+  readonly description?: string;
   readonly params: ParamsSchema;
   readonly output?: ParamSchema;
 }
@@ -71,7 +81,10 @@ export interface FeatureManifest {
   readonly references?: ReferencesManifest;
   readonly steps?: Readonly<Record<string, StepManifest>>;
   readonly artifacts?: Readonly<Record<string, Drawn & { readonly fe?: true }>>;
-  readonly blocks?: Readonly<Record<string, AsData<Omit<BlockParts, 'fe'>> & { readonly fe?: true }>>;
+  /** Each asks the user something (`input`) or doesn't, and may have a component and a text for the aside */
+  readonly blocks?: Readonly<
+    Record<string, { readonly kind?: 'display' | 'input'; readonly generateAsideText?: true; readonly fe?: true }>
+  >;
 }
 
 /** One kind of content the pack ships compiled, and what the app does with each item of it */
@@ -90,7 +103,13 @@ export interface ContentManifest {
  * An action or a prompt it ships, whole: the app's lists and forms are drawn from this, and `code` is what the app runs, so
  * a user who edits one starts from what it did
  */
-export interface ScriptManifest extends Pick<ScriptDefinition, 'id' | 'kind' | 'label' | 'description'> {
+export interface ScriptManifest {
+  /** What the pack knows it by. Everywhere else it is `<pack>/<id>` */
+  readonly id: string;
+  readonly kind: 'action' | 'prompt';
+  readonly label: string;
+  readonly description?: string;
+  /** What the list of scripts groups it under */
   readonly category: string;
   readonly params: ParamsSchema;
   readonly output?: ParamSchema;
@@ -111,7 +130,8 @@ export interface PackManifest {
   /** Settings no feature owns, by group */
   readonly settings?: Readonly<Record<string, SettingsDefinition>>;
   readonly scripts?: readonly ScriptManifest[];
-  readonly flows?: ReadonlyArray<Pick<FlowDefinition, 'id' | 'label' | 'description'>>;
+  /** What the flows it ships are listed by. Their steps are in its code */
+  readonly flows?: readonly { readonly id: string; readonly label: string; readonly description?: string }[];
   readonly content?: Readonly<Record<string, ContentManifest>>;
   /** What each migration changes, by version */
   readonly migrations?: { readonly pack?: Readonly<Record<string, string>>; readonly app?: Readonly<Record<string, string>> };
@@ -119,8 +139,8 @@ export interface PackManifest {
   readonly documents?: true;
   /** It has help articles, which its snapshot holds */
   readonly help?: true;
-  /** Languages of script editors, whose types its snapshot holds */
-  readonly dsl?: Readonly<Record<string, Omit<EditorLanguage, 'entry' | 'inline'>>>;
+  /** Languages of script editors, whose types its snapshot holds, each with the names a script has without importing them */
+  readonly dsl?: Readonly<Record<string, { readonly globals?: Readonly<Record<string, string>> }>>;
   readonly textEditor?: Readonly<
     Record<string, { readonly extensions?: readonly string[]; readonly popups?: readonly string[]; readonly isSuggestionActive?: true }>
   >;

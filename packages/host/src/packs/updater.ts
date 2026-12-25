@@ -3,7 +3,7 @@ import { recordUpdateCheck, type PackRecord } from './installed.ts';
 import { installedPacks } from './discovery.ts';
 import * as semver from 'semver';
 import { resolveAppEnvironment } from '@apackdev/sdk/utils';
-import { isHostCompatible } from './installer.ts';
+import { isHostCompatible, RELEASE_ENDINGS } from '@apackdev/pack-format';
 import { fetchReleaseAsset, githubFetch, type GitHubReleaseAsset } from './github.ts';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 
@@ -65,7 +65,7 @@ export async function findLatestRelease(
 
   /** The release's hostVersion range, or why it couldn't be read */
   const hostRange = async (release: GitHubRelease): Promise<{ range?: string; unread?: string }> => {
-    const asset = release.assets?.find((a) => a.name.endsWith('.integrity.json'));
+    const asset = release.assets?.find((a) => a.name.endsWith(RELEASE_ENDINGS.integrity));
     if (!asset) return { unread: 'the release has no .integrity.json beside its archive' };
     try {
       const { hostVersion } = (await (await fetchReleaseAsset(asset)).json()) as { hostVersion?: unknown };

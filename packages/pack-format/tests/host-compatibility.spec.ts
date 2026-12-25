@@ -2,7 +2,7 @@
 // counts as the release it precedes, so the beta of 0.4.0 installs the packs that ask for 0.4.0 —
 // the same rule the migrations runner states, where 0.4.0-beta.2 runs the 0.4.0 migrations.
 import { describe, expect, it } from 'vitest';
-import { isHostCompatible } from '../../src/packs/installer.ts';
+import { isHostCompatible } from '../src/index.ts';
 
 describe("a pack's hostVersion against the running app", () => {
   it('takes any app when the pack names no range', () => {

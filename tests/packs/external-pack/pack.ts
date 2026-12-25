@@ -11,6 +11,7 @@ import { assistant } from './src/settings.ts';
 export default definePack({
   id: 'e2e-fixture',
   name: 'E2E Fixture',
+  description: 'Something of nearly everything a pack can have.',
   hostVersion: '>=0.3.0',
   features: { memos, pages, faults },
   settings: {

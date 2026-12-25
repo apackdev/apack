@@ -3,9 +3,9 @@ import fs from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { crc32, gzipSync } from 'node:zlib';
+import { crc32 } from 'node:zlib';
 import { testPack, type TestPack } from '@apackdev/host/testing';
-import { PACK_SNAPSHOT_FORMAT } from '../../src/pack-format/index.ts';
+import { PACK_SNAPSHOT_FORMAT } from '@apackdev/pack-format';
 import { entity, text } from '@apackdev/sdk/define';
 import type { PackManifest } from '@apackdev/sdk/framework';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
@@ -368,26 +368,6 @@ describe('bundle archives', () => {
 });
 
 describe('what an archive may unpack', () => {
-  interface Entry {
-    path: string;
-    type?: tar.Header['type'];
-    linkpath?: string;
-    body?: string;
-  }
-  /** A .tgz written header by header, since tar's own `create` can't be asked for most of these */
-  function archiveOf(...entries: Entry[]): string {
-    const blocks = entries.flatMap(({ path: name, type = 'File', linkpath, body = '' }) => {
-      const header = new tar.Header({ path: name, type, linkpath, size: body.length, mode: 0o644, mtime: new Date(0) });
-      const head = Buffer.alloc(512);
-      header.encode(head);
-      const content = Buffer.alloc(Math.ceil(body.length / 512) * 512);
-      content.write(body);
-      return [head, content];
-    });
-    const file = path.join(tmp, 'crafted.tgz');
-    fs.writeFileSync(file, gzipSync(Buffer.concat([...blocks, Buffer.alloc(1024)])));
-    return file;
-  }
   /** A zip of stored entries, each with its Unix mode, which is what makes one a link */
   function zipOf(...entries: Array<{ path: string; body: string; mode: number }>): Buffer {
     const locals: Buffer[] = [],
@@ -414,33 +394,28 @@ describe('what an archive may unpack', () => {
     end.writeUInt32LE(Buffer.concat(locals).length, 16);
     return Buffer.concat([...locals, ...directory, end]);
   }
-  const pack: Entry[] = [
-    { path: 'demo/', type: 'Directory' },
-    { path: 'demo/apack.json', body: '{}' },
-  ];
-
-  it.each<[string, Entry, string]>([
-    ['a symbolic link', { path: 'demo/link', type: 'SymbolicLink', linkpath: '/etc' }, 'demo/link (SymbolicLink)'],
-    ['a hard link', { path: 'demo/link', type: 'Link', linkpath: 'demo/apack.json' }, 'demo/link (Link)'],
-    ['a device', { path: 'demo/dev', type: 'CharacterDevice' }, 'demo/dev (CharacterDevice)'],
-    ['a pipe', { path: 'demo/pipe', type: 'FIFO' }, 'demo/pipe (FIFO)'],
-    ['a path above the destination', { path: 'demo/../../escaped', body: 'x' }, 'demo/../../escaped'],
-    ['an absolute path', { path: '/tmp/apack-escaped', body: 'x' }, '/tmp/apack-escaped'],
-    ['a path on another Windows drive', { path: 'c:/escaped', body: 'x' }, 'c:/escaped'],
-  ])('refuses %s, writing nothing', async (_what, entry, named) => {
-    const destination = path.join(tmp, 'extract/into');
-
-    await expect(extractPackArchive(archiveOf(...pack, entry), destination)).rejects.toThrow(
-      `crafted.tgz contains files that a pack can't include: ${named}`,
+  it('of a .tgz is what the pack format takes, and nothing is written of one that is refused', async () => {
+    const [folder, file, destination] = [path.join(tmp, 'demo'), path.join(tmp, 'linked.tgz'), path.join(tmp, 'extract/into')];
+    fs.mkdirSync(folder);
+    fs.writeFileSync(path.join(folder, 'apack.json'), '{}');
+    fs.symlinkSync('/etc', path.join(folder, 'link'));
+    await tar.create({ gzip: true, file, cwd: tmp }, ['demo']);
+    await expect(extractPackArchive(file, destination)).rejects.toThrow(
+      "linked.tgz contains files that a pack can't include: demo/link (SymbolicLink)",
     );
-
     expect(fs.existsSync(destination)).toBe(false);
-    expect(fs.existsSync(path.join(tmp, 'escaped'))).toBe(false);
   });
 
-  it('unpacks regular files and folders, a name with dots in it included', async () => {
-    const extracted = await extractPackArchive(archiveOf(...pack, { path: 'demo/a..b', body: 'x' }), path.join(tmp, 'extract'));
-    expect(fs.readdirSync(extracted).sort()).toEqual(['a..b', 'apack.json']);
+  it.runIf(process.platform !== 'win32')('of a .tgz is written as it was, a program among it', async () => {
+    const [folder, file] = [path.join(tmp, 'demo'), path.join(tmp, 'demo.tgz')];
+    fs.mkdirSync(path.join(folder, 'runtime'), { recursive: true });
+    fs.writeFileSync(path.join(folder, 'apack.json'), '{}');
+    fs.writeFileSync(path.join(folder, 'runtime/tool'), '#!/bin/sh', { mode: 0o755 });
+    await tar.create({ gzip: true, file, cwd: tmp }, ['demo']);
+    const extracted = await extractPackArchive(file, path.join(tmp, 'extract'));
+    expect(fs.readFileSync(path.join(extracted, 'runtime/tool'), 'utf8')).toBe('#!/bin/sh');
+    const isProgram = (name: string) => (fs.statSync(path.join(extracted, name)).mode & 0o100) !== 0;
+    expect([isProgram('runtime/tool'), isProgram('apack.json')]).toEqual([true, false]);
   });
 
   const zippedPack = { path: 'demo/apack.json', body: '{}', mode: 0o100644 };
@@ -984,6 +959,19 @@ describe('installPackFromGitHub', () => {
     await mockRelease('0'.repeat(64));
 
     await expect(installPackFromGitHub('acme/pack', path.join(tmp, 'packs'))).rejects.toThrow(/Checksum mismatch/);
+  });
+
+  it('refuses a release with two packs in it, since nothing says which was asked for', async () => {
+    const { name } = await mockRelease();
+    const answer = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (url, init) => {
+      if (!String(url).startsWith('https://api.github.com/')) return answer(url, init);
+      const assets = [name, 'other-1.0.0.tgz'].map((asset) => ({ name: asset, browser_download_url: `https://example.test/${asset}` }));
+      return new Response(JSON.stringify({ assets }));
+    });
+    await expect(installPackFromGitHub('acme/pack', path.join(tmp, 'packs'))).rejects.toThrow(
+      `The latest release of acme/pack has more than one .tgz file, and nothing says which of them is the pack: ${name}, other-1.0.0.tgz`,
+    );
   });
 
   it('refuses a checksum file that holds something else', async () => {

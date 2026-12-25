@@ -1,8 +1,9 @@
 // Builds the workspace package that runs as a bundle (@apackdev/tools: the command, which the packaged app carries, and
 // the harness, which a pack's tests load) into <package>/dist/package. The shared-instance packages
-// (SHARED_INSTANCE_PACKAGES), what they take from another repository's release (EARS) and @apackdev/host are inlined,
-// the host and the SDK from source and EARS from its built `dist`, so the bundle can use host-only modules; every
-// other package stays external and becomes a dependency at the version the workspace uses.
+// (SHARED_INSTANCE_PACKAGES), what they take from another repository's release (EARS) and the packages no registry holds
+// (@apackdev/host, @apackdev/pack-format) are inlined, our own from source and EARS from its built `dist`, so the bundle
+// can use what only the app has; every other package stays external and becomes a dependency at the version the workspace
+// uses.
 //
 //   tsx scripts/bundle-package.ts packages/tools
 import * as fs from 'node:fs';
@@ -150,11 +151,14 @@ const FROM_RELEASES = [
   ]),
 ];
 const inlinedPkgs = [...SHARED_INSTANCE_PACKAGES, ...FROM_RELEASES].map((name) => ({ name, manifest: workspaceManifest(name) }));
-/** Private to the app and in no registry, so it is inlined from source */
-const HOST = '@apackdev/host';
-const hostManifest = JSON.parse(fs.readFileSync(path.join(repoRoot, 'packages/host/package.json'), 'utf-8'));
+/** In no registry, so each is inlined from source, by the folder it is in */
+const PRIVATE = { '@apackdev/host': 'host', '@apackdev/pack-format': 'pack-format' } as const;
+const privateManifests = Object.values(PRIVATE).map((dir) =>
+  JSON.parse(fs.readFileSync(path.join(repoRoot, 'packages', dir, 'package.json'), 'utf-8')),
+);
+const isPrivate = (specifier: string) => Object.hasOwn(PRIVATE, packageName(specifier));
 const SHARED = new Set<string>(SHARED_INSTANCE_PACKAGES);
-const INLINED = new Set([...SHARED, ...FROM_RELEASES, HOST]);
+const INLINED = new Set([...SHARED, ...FROM_RELEASES, ...Object.keys(PRIVATE)]);
 
 const builtins = new Set([...builtinModules, ...builtinModules.map((m) => `node:${m}`)]);
 
@@ -169,24 +173,24 @@ const externalizeAllButInlined: Plugin = {
 };
 
 function versionOf(name: string): string {
-  // The package's own ranges win; what is inlined of the shared-instance packages and of the host brings theirs
+  // The package's own ranges win; what is inlined of the shared-instance packages and of the private ones brings theirs
   const sources: Array<Record<string, string> | undefined> = [
     pkg.dependencies,
     pkg.peerDependencies,
     ...inlinedPkgs.flatMap(({ manifest }) => [manifest.dependencies, manifest.peerDependencies]),
-    hostManifest.dependencies,
+    ...privateManifests.map(({ dependencies }) => dependencies),
   ];
   for (const source of sources) {
     if (source?.[name]) return source[name];
   }
-  throw new Error(`${pkg.name} bundle imports ${name}, which neither ${pkg.name}, the inlined packages nor the host declare`);
+  throw new Error(`${pkg.name} bundle imports ${name}, which neither ${pkg.name} nor an inlined package declares`);
 }
 
-const externalizeAllButHost: Plugin = {
-  name: 'externalize-all-but-host',
+const externalizeAllButPrivate: Plugin = {
+  name: 'externalize-all-but-private',
   setup(b) {
     b.onResolve({ filter: /^[^./]/ }, (args) => {
-      if (args.kind === 'entry-point' || packageName(args.path) === HOST) return undefined;
+      if (args.kind === 'entry-point' || isPrivate(args.path)) return undefined;
       return { path: args.path, external: true };
     });
   },
@@ -221,7 +225,7 @@ async function main(): Promise<void> {
   for (const { into = '', entries, sharedExternalEntries } of config.bundles) {
     const outdir = path.join(stagedDir, 'dist', into);
     if (sharedExternalEntries) {
-      const options = { entryPoints: entryPoints(sharedExternalEntries), outdir, plugins: [externalizeAllButHost] };
+      const options = { entryPoints: entryPoints(sharedExternalEntries), outdir, plugins: [externalizeAllButPrivate] };
       metafiles.push((await build({ ...sharedOptions, ...options })).metafile);
     }
     const options = { entryPoints: entryPoints(entries), outdir, splitting: true, plugins: [externalizeAllButInlined] };
@@ -254,9 +258,8 @@ async function main(): Promise<void> {
       dependencies[shared.name] = shared.version;
     }
   }
-  // The host and what the SDK takes from a release are inlined, never installed
-  delete dependencies[HOST];
-  for (const name of FROM_RELEASES) delete dependencies[name];
+  // The private packages and what the SDK takes from a release are inlined, never installed
+  for (const name of [...Object.keys(PRIVATE), ...FROM_RELEASES]) delete dependencies[name];
 
   for (const file of config.copy ?? []) {
     const from = path.join(pkgDir, file);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { _parseContentIndex } from '../../src/content/index.ts';
+import { _parseContentIndex } from '../../src/content/content-index.ts';
 
 const entry = { key: 'memos', identity: ['title'], count: 3, items: [{ key: 'memo-one', description: 'A memo', childCount: 2 }] };
 const index = { version: 1, packId: 'fixture-pack', entries: [entry, { key: 'notes', count: 0, items: [] }] };

@@ -18,7 +18,6 @@ Folders are given from `packages/host`, and modules from its `src/`.
 | `src/database/`, `src/app-state/`, `src/migrations/`, `src/backup/` | The data: opening it, in the app or beside it; what the app keeps about itself; [migrations](src/migrations/CLAUDE.md); backups |
 | `src/transport/` | The socket for tools on this machine, and what every client of the backend has in common |
 | `src/fe/` | What a window has that is no feature's: the frontends it loaded, what the packs declare, the settings as it holds them, and the ports the renderer fills |
-| `src/pack-format/` | What a built pack is: its manifest, its files, which app it fits |
 | `src/build/` | What a build or a tool has to know of this app: which packages it shares with packs, and whether packages and packs are built |
 | `src/testing/` | A registry of packs and a served app, for the specs of other packages |
 | `src/*.ts` | Writing a file that survives a crash or is private, holding a lock, asking whether a process still runs, keeping a log from filling the disk |
@@ -28,9 +27,9 @@ Folders are given from `packages/host`, and modules from its `src/`.
 - **It runs without a server.** It imports no server framework, no `virtual:*` module and nothing of `packages/server`;
   its frontend half imports neither `vue` nor the renderer, and touches no `window`. What differs between the app, a
   tool and a test is handed in. `tests/boundaries.spec.ts` holds these.
-- **Of this repository's packages it imports the SDK alone**, and its own modules by their relative path. Any other
-  package it takes goes into the server's bundle, or, where it can't, into the server's manifest as well
-  ([the bundle](../server/CLAUDE.md#the-bundle)).
+- **Of this repository's packages it imports the SDK and the [pack format](../pack-format/CLAUDE.md)**, and its own
+  modules by their relative path. Any other package it takes goes into the server's bundle, or, where it can't, into the
+  server's manifest as well ([the bundle](../server/CLAUDE.md#the-bundle)).
 - `packs/index.ts`, which the command line imports, and the bus never reach `packs/runtime/`: neither may load the code
   that runs packs. The same spec holds this.
 - **A folder is named for what is in it, never for a layer**: no `core/`, `shared/`, `lib/` or `utils/`, at any depth.
@@ -92,8 +91,9 @@ is. One check lets a build in, whichever way it comes (`assertFits`, `packs/cata
 settings take what the person chose before.
 
 - **Versions are never substituted**: the manifest has to agree with the build.
-- An archive that holds a link, a device or a path that leads out of it is refused before anything is unpacked, and a
-  GitHub release without a checksum beside it is refused.
+- An archive that holds a link, a device or a path that leads out of it is refused before anything of it is written, and so
+  is a GitHub release without a checksum beside its archive, or with two archives. What an archive, a release and a build
+  have to be is said [once for everybody who reads one](../pack-format/CLAUDE.md).
 - **A copy the person installed is never replaced by the app's**, even with identical bytes: what the app may refresh is
   the row's `updatesWith: 'app'`. Nor does an ordinary install take the place of a pack the app ships: that is asked for
   by `replace`. A shipped pack that was removed stays away until it is restored.
@@ -214,14 +214,5 @@ up to date, and the commands that need it run that first. A Node program that lo
 `node scripts/with-source.mjs`; the server and the command line stop with that advice when they are started without it
 (`assertSourceResolution`). A package's own `scripts/` import that package's `src/` and what it depends on, never the
 repository's `scripts/`, so that `npm run spec` finds the specs of what they use.
-
-## The pack format
-
-`src/pack-format/` has to run on Cloudflare Workers as well as here. So it takes no Node module and no Ajv
-(`tests/pack-format/workers-safe.spec.ts`), and whoever checks settings hands Ajv in.
-
-A manifest is checked by one schema in code (`manifest-schema.ts`), which the type checker holds to the SDK's
-`PackManifest`, part for part. Only a build writes one, so what the schema refuses was damaged, changed by hand or built
-by another version. What a pack may not say of itself is the SDK's to know (`_manifestProblems`).
 
 `npm run typecheck:host` checks the types, and `npm run spec -- packages/host/src/<file>` runs the specs a file reaches.

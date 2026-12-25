@@ -2,7 +2,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { REPO_ROOT } from '@apackdev/host/build/packages-built';
-import { PACK_FILE, PACK_LAYOUT } from '@apackdev/host/pack-format';
+import { PACK_FILE, PACK_LAYOUT } from '@apackdev/pack-format';
 import { callsHelper, declaresKey } from './_support/config-code.ts';
 import { repoFiles } from './_support/repo-files.ts';
 

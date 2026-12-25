@@ -1,0 +1,28 @@
+{
+  "name": "@apackdev/pack-format",
+  "version": "0.1.0",
+  "private": true,
+  "description": "What a built apack pack is, and how to read one: its manifest, its files and which app it fits",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./layout": "./src/layout.ts"
+  },
+  "dependencies": {
+    "@apackdev/sdk": "*",
+    "@elmdb/ears": "0.1.0",
+    "semver": "^7.8.6",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/semver": "^7.8.0",
+    "esbuild": "^0.25.0",
+    "tar": "^8.1.12"
+  }
+}

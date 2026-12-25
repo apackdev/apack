@@ -10,7 +10,7 @@ import { readInstalledPacks, writeInstalledPacks, type PackRecord } from '../../
 import { installPackFromLocal } from '../../src/packs/installer.ts';
 import { verifyPack } from '../../src/packs/assets.ts';
 import { readHostCompatibility } from '../../src/packs/host-info.ts';
-import { PACK_SNAPSHOT_FORMAT } from '../../src/pack-format/index.ts';
+import { PACK_SNAPSHOT_FORMAT } from '@apackdev/pack-format';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import { startTestRuntime } from '@apackdev/sdk/testing';
 import { writeBuild } from '../../src/testing/builds.ts';

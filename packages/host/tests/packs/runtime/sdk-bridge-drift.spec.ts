@@ -88,7 +88,6 @@ const UNBRIDGED_BY_POLICY = new Map<string, string>([
   ['@apackdev/host/testing/builds', 'test fixture: the build of a pack, written without building one'],
   // The pack runtime itself: the app loads packs with it; pack code never requires it
   ['@apackdev/host/packs/runtime', 'the pack loader and lifecycle, run by the app'],
-  ['@apackdev/host/pack-format', 'the formats of a pack and of its archive, read and written by the app and the tools'],
   // Pack discovery, registration, install and bundles: the app and the CLI use them; packs never require them
   ['@apackdev/host/packs', 'installed packs, installer and pack layout, used by the app and the CLI'],
   // The app's database opened outside the app: the API's composition and apack db use it; packs get the engine the app installs

@@ -1,7 +1,7 @@
 // The two generated modules of a pack's frontend: `fe.ts`, the door its window's code goes through, and the entry of its
 // bundle. Both need the paths its definition names, so they are written once that has been read.
 import * as path from 'node:path';
-import { FRONTEND_ENTRY } from '@apackdev/host/pack-format';
+import { FRONTEND_ENTRY } from '@apackdev/pack-format';
 import { hasFrontend, iconsOf, type FrontendModule, type PackManifest } from '@apackdev/sdk/framework';
 import { HEADER, generatedFile, quoted } from './doors.ts';
 import { moduleFile } from './paths.ts';

@@ -12,7 +12,7 @@ import { forwardSecretsChanges } from '@apackdev/host/secrets';
 import { createHostRuntime } from '@apackdev/host/services';
 import { compileSettingsCatalog, tellFeaturesTheirSettings } from '@apackdev/host/settings';
 import { createViewHost, type ViewHost } from '@apackdev/host/views';
-import { PACK_SNAPSHOT_FORMAT } from '@apackdev/host/pack-format';
+import { PACK_SNAPSHOT_FORMAT } from '@apackdev/pack-format';
 import { resolveAppEnvironment, _getLmdbPath, _getRunHistoryPath } from '@apackdev/sdk/utils';
 import { createLogger, reportError } from '@apackdev/sdk/events';
 import { bindHost, type HostRuntimeServices } from '@apackdev/sdk/runtime';

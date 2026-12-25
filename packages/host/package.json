@@ -51,8 +51,7 @@
     "./transport/sign-in": "./src/transport/sign-in.ts",
     "./transport/tool-client": "./src/transport/tool-client.ts",
     "./transport/tool-socket": "./src/transport/tool-socket.ts",
-    "./views": "./src/views/index.ts",
-    "./pack-format": "./src/pack-format/index.ts"
+    "./views": "./src/views/index.ts"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.53",
@@ -62,6 +61,7 @@
     "@ai-sdk/mistral": "^4.0.43",
     "@ai-sdk/openai": "^4.0.66",
     "@apackdev/link": "0.1.0",
+    "@apackdev/pack-format": "*",
     "@apackdev/sdk": "*",
     "@apackdev/state": "0.1.0",
     "@apackdev/terminal": "0.2.0",
@@ -71,13 +71,11 @@
     "ai": "^7.0.100",
     "ajv": "^8.20.0",
     "semver": "^7.8.6",
-    "tar": "^8.1.12",
-    "zod": "^4.6.7"
+    "tar": "^8.1.12"
   },
   "devDependencies": {
     "@apackdev/clock": "0.1.0",
     "@apackdev/orderings": "0.1.0",
-    "@types/semver": "^7.8.0",
-    "esbuild": "^0.25.0"
+    "@types/semver": "^7.8.0"
   }
 }
