@@ -27,7 +27,7 @@ it('runs where there is no Node: neither what it is made of nor what it calls is
 
   // What the web has, and nothing of Node's own such as `Buffer` or `process`
   const web = { TextEncoder, TextDecoder, structuredClone, URL, AbortController, console };
-  const streams = { Blob, Response, ReadableStream, TransformStream, DecompressionStream, crypto };
+  const streams = { Blob, Response, ReadableStream, WritableStream, TransformStream, DecompressionStream, crypto };
   const context = vm.createContext({ ...web, ...streams });
   vm.runInContext(outputFiles[0]!.text, context);
   const { PackFormat } = context as { PackFormat: typeof import('../src/index.ts') };

@@ -22,6 +22,9 @@ ask this package, so that none of them says something else of the same pack. Wha
   and what two programs could read in two ways. node-tar writes ours, so each checks the other (`createPackArchive`
   reads back what it wrote). How much of a release is taken is its reader's to say (`ReleaseLimits`), with nothing to
   fall back on.
+- **What reading a pack costs grows with how much it is, and no faster** (`tests/cost.spec.ts`), since a file of 100 KB may be
+  written to cost gigabytes. Ask a set or an object whether it has a name, never a list, and take many values of one schema
+  with `byName` and `listOf` (`src/collections.ts`), which stop at the first that is wrong.
 - A zip, which the app takes from the disk, is the host's to unpack.
 - A manifest is checked by one schema in code (`src/manifest-schema.ts`), which the type checker holds to the SDK's
   `PackManifest`, part for part. Only a build writes one, so what the schema refuses was damaged, changed by hand or built

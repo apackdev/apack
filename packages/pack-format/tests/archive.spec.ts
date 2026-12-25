@@ -8,7 +8,7 @@ import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import * as tar from 'tar';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { unpackArchive } from '../src/index.ts';
-import { tarOf, tgzOf, type Entry } from './_support/release.ts';
+import { saidBefore, tarOf, tgzOf, type Entry } from './_support/release.ts';
 
 const LIMIT = 8 * 1024 ** 2;
 const unpack = (archive: Uint8Array<ArrayBuffer>, limit = LIMIT) => unpackArchive('demo-1.0.0.tgz', archive, limit);
@@ -81,13 +81,13 @@ describe('an archive that a tar made', () => {
   });
 
   it('of a repository, as `git archive` makes one, says first what it was made of', async () => {
-    const comment = `comment=${'a'.repeat(40)}\n`;
-    const archive = tgzOf({ path: 'pax_global_header', type: 'GlobalExtendedHeader', body: `${comment.length + 3} ${comment}` }, ...pack);
+    const commit = { ...saidBefore(`comment=${'a'.repeat(40)}`), path: 'pax_global_header', type: 'GlobalExtendedHeader' } as const;
+    const archive = tgzOf(commit, ...pack);
     expect(await filesIn(archive)).toEqual({ 'apack.json': '{}' });
   });
 
   it('may say how long a file is before the entry, for one that a header has no number for', async () => {
-    const long = tarOf({ path: 'demo/said', type: 'ExtendedHeader', body: '10 size=5\n' }, { path: 'demo/long', body: 'hello' });
+    const long = tarOf(saidBefore('size=5'), { path: 'demo/long', body: 'hello' });
     change(long.subarray(1024, 1536), (header) => header.write('00000000000\0', 124));
     expect(await filesIn(gzipSync(long))).toEqual({ long: 'hello' });
   });
@@ -110,6 +110,11 @@ describe('an archive that a tar made', () => {
     ]);
   });
 
+  it('may have names that are only much alike', async () => {
+    const alike = ['a/b', 'a-b', 'a.b', 'ab', 'a b/a', 'a/a/b', 'b/a/b', 'a/bb'];
+    expect(Object.keys(await filesIn(tgzOf(...alike.map((file) => ({ path: `demo/${file}`, body: 'x' })))))).toEqual(alike);
+  });
+
   it('leaves out what a file browser left in the folder', async () => {
     const left = ['._demo', 'demo/.DS_Store', 'demo/runtime/._index.cjs', 'demo/Thumbs.db'].map((file) => ({ path: file, body: 'left' }));
     expect(await filesIn(tgzOf(...pack, ...left))).toEqual({ 'apack.json': '{}' });
@@ -127,15 +132,14 @@ describe('an archive is refused', () => {
     ['such a path as Windows writes it', { path: 'demo/..\\..\\escaped', body: 'x' }, 'demo/..\\..\\escaped'],
     ['an absolute path', { path: '/tmp/apack-escaped', body: 'x' }, '/tmp/apack-escaped'],
     ['a path on another Windows drive', { path: 'c:/escaped', body: 'x' }, 'c:/escaped'],
+    ['a type and a path at once', { path: '../link', type: 'SymbolicLink', linkpath: '/etc' }, '../link (SymbolicLink)'],
   ])('for %s', async (_what, entry, named) => {
     await expect(unpack(tgzOf(...pack, entry))).rejects.toThrow(`demo-1.0.0.tgz contains files that a pack can't include: ${named}`);
   });
 
   it('for a path that only the header before an entry says', async () => {
-    const said = (body: string): Entry => ({ path: 'demo/said', type: 'ExtendedHeader', body });
-    for (const path of ['demo/../../escaped', 'demo/ends\0.js']) {
-      const line = `path=${path}\n`;
-      await expect(unpack(tgzOf(...pack, said(`${line.length + 3} ${line}`), { path: 'demo/fine', body: 'x' }))).rejects.toThrow(
+    for (const path of ['demo/../../escaped', 'demo/ends\0.js', `demo/${'longer than macOS takes/'.repeat(50)}`]) {
+      await expect(unpack(tgzOf(...pack, saidBefore(`path=${path}`), { path: 'demo/fine', body: 'x' }))).rejects.toThrow(
         `contains files that a pack can't include: ${path}`,
       );
     }
@@ -148,8 +152,8 @@ describe('an archive is refused', () => {
       '4 x\n15 path=demo/x\n', // such a line before one that does
       '12 size=0x1\n', // a size that is no plain number
     ];
-    for (const records of broken) {
-      await expect(unpack(tgzOf(...pack, said(records), { path: 'demo/fine', body: 'x' })), records).rejects.toThrow(
+    for (const body of broken) {
+      await expect(unpack(tgzOf(...pack, { ...saidBefore(''), body }, { path: 'demo/fine', body: 'x' })), body).rejects.toThrow(
         "isn't a tar archive, or not a whole one",
       );
     }
@@ -163,19 +167,16 @@ describe('an archive is refused', () => {
   it.each<[string, string[], string]>([
     ['there twice', ['runtime/index.cjs'], 'runtime/index.cjs and runtime/index.cjs'],
     ['spelled in other letters', ['Runtime/Index.cjs'], 'runtime/ and Runtime/'],
-    ['the folder of another', ['runtime'], 'runtime/ and runtime'],
+    ['the folder of another', ['runtime'], 'runtime and runtime/'],
     ['written in two ways that look the same', ['\u00fc.md', 'u\u0308.md'], '\u00fc.md and u\u0308.md'],
+    // What comes between the two by any order of their letters is in neither's way
+    ['the folder of one further on', ['a', 'a-b', 'a.js', 'a/c'], 'a and a/'],
+    ['in a folder that another file spells otherwise', ['a/1/x', 'A/2/x', 'a/3/x'], 'a/ and A/'],
+    ['in such a folder further down', ['a/b/1', 'a/b-c/1', 'a/B/2'], 'a/b/ and a/B/'],
   ])('for a file that is %s, since it would be one on a disk', async (_what, files, named) => {
     const entries = ['runtime/index.cjs', ...files].map((file) => ({ path: `demo/${file}`, body: 'x' }));
     // A name that isn't plain is said by a header before the entry
-    const written = entries.flatMap((entry) => {
-      const line = `path=${entry.path}\n`;
-      const length = Buffer.byteLength(line) + 3;
-      return [
-        { path: 'demo/said', type: 'ExtendedHeader' as const, body: `${length} ${line}` },
-        { ...entry, path: 'demo/other' },
-      ];
-    });
+    const written = entries.flatMap(({ path, body }) => [saidBefore(`path=${path}`), { path: 'demo/other', body }]);
     await expect(unpack(tgzOf(...pack, ...written))).rejects.toThrow(`has two entries that would be one on a disk: ${named}`);
   });
 

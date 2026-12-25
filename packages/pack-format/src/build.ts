@@ -49,9 +49,8 @@ export function parseBuild(files: BuildFiles): DescribedBuild {
       throw new Error(`Pack "${manifest.id}" has no ${file}, although its manifest names it: build it again with "apack pack build"`);
     }
   }
-  const kinds = Object.keys(manifest.content ?? {});
-  if (kinds.length === 0) return { manifest, snapshot, integrity };
-  return { manifest, snapshot, integrity, content: contentIndexOf(manifest.id, kinds, jsonIn(files, CONTENT_INDEX)) };
+  if (Object.keys(manifest.content ?? {}).length === 0) return { manifest, snapshot, integrity };
+  return { manifest, snapshot, integrity, content: contentIndexOf(manifest, jsonIn(files, CONTENT_INDEX)) };
 }
 
 /** The files a build has to have for what its manifest says */
@@ -61,13 +60,13 @@ const filesOf = (manifest: PackManifest): string[] => [
   ...Object.keys(manifest.content ?? {}).map((kind) => `${PACK_LAYOUT.contentDir}/${contentFile(kind)}`),
 ];
 
-function contentIndexOf(packId: string, declared: readonly string[], raw: unknown): ContentIndex {
+function contentIndexOf({ id, content = {} }: PackManifest, raw: unknown): ContentIndex {
   const index = _parseContentIndex(raw);
-  if (index.packId !== packId) throw new Error(`Its content belongs to the pack "${index.packId}", not to "${packId}"`);
-  const compiled = index.entries.map(({ key }) => key);
-  const missing = declared.filter((key) => !compiled.includes(key));
+  if (index.packId !== id) throw new Error(`Its content belongs to the pack "${index.packId}", not to "${id}"`);
+  const compiled = new Set(index.entries.map(({ key }) => key));
+  const missing = Object.keys(content).filter((key) => !compiled.has(key));
   if (missing.length > 0) throw new Error(`Its content was compiled without ${missing.join(', ')}: build the pack again`);
-  const extra = compiled.filter((key) => !declared.includes(key));
+  const extra = [...compiled].filter((key) => !Object.hasOwn(content, key));
   if (extra.length > 0) throw new Error(`It has compiled content that isn't in its manifest: ${extra.join(', ')}`);
   return index;
 }

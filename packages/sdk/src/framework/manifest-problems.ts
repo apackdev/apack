@@ -85,10 +85,10 @@ const takenNames = ({ id, features }: PackManifest): string[] => [
 
 function unknownNames(manifest: PackManifest): string[] {
   const { features, content } = manifest;
-  const stored = Object.values(features).flatMap(({ entities }) => namesIn(entities));
+  const stored = new Set(Object.values(features).flatMap(({ entities }) => namesIn(entities)));
   return [
     ...Object.entries(content ?? {}).flatMap(([kind, { entities }]) =>
-      entities.filter((type) => !stored.includes(type)).map((type) => `content.${kind} becomes ${type}, an entity the pack doesn't store`),
+      entities.filter((type) => !stored.has(type)).map((type) => `content.${kind} becomes ${type}, an entity the pack doesn't store`),
     ),
     ...Object.entries(features).flatMap(([id, { references: { types = {}, categories = {} } = {} }]) =>
       Object.entries(types)
@@ -123,10 +123,8 @@ function settingsShown({ features, settings = {} }: PackManifest) {
 // ── A name that two parts share ──────────────────────────────────────────────
 
 function saidTwice(manifest: PackManifest): string[] {
-  const places = new Map<string, string[]>();
-  for (const [said, place] of claims(manifest)) places.set(said, [...(places.get(said) ?? []), place]);
-  return [...places].flatMap(([said, at]) =>
-    at.length > 1 ? [`${said} ${at.length === 2 ? 'twice' : `${at.length} times`}: ${at.join(', ')}`] : [],
+  return [...Map.groupBy(claims(manifest), ([said]) => said)].flatMap(([said, at]) =>
+    at.length > 1 ? [`${said} ${at.length === 2 ? 'twice' : `${at.length} times`}: ${at.map(([, place]) => place).join(', ')}`] : [],
   );
 }
 

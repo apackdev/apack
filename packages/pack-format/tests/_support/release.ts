@@ -24,6 +24,14 @@ export function tarOf(...entries: Entry[]): Buffer {
   return Buffer.concat([...blocks, Buffer.alloc(1024)]);
 }
 
+/** Says something of the entry after it that its own header has no room for: a line that begins with how long it is, that number included */
+export function saidBefore(what: string): Entry {
+  const rest = Buffer.byteLength(` ${what}\n`);
+  let length = rest;
+  while (length !== String(length).length + rest) length = String(length).length + rest;
+  return { path: 'demo/said', type: 'ExtendedHeader', body: `${length} ${what}\n` };
+}
+
 export const tgzOf = (...entries: Entry[]): Buffer<ArrayBuffer> => gzipSync(tarOf(...entries));
 
 export const sha256 = (content: string | Uint8Array): string => createHash('sha256').update(content).digest('hex');

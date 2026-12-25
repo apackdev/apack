@@ -27,31 +27,44 @@ export async function unpackArchive(name: string, archive: Bytes, limit: number)
   _assertArchiveEntries(name, entries);
 
   const folders = new Set<string>();
-  const files = new Map<string, ArchivedFile>();
-  const claimed = new Map<string, string>();
-  /** Holds every path to be one thing on any disk: macOS and Windows take `A` and `a` for the same. A folder's ends with a slash */
-  const claim = (path: string) => {
-    const key = path.normalize('NFC').toLowerCase().replace(/\/$/, '');
-    const before = claimed.get(key);
-    if (before !== undefined && (before !== path || !path.endsWith('/'))) {
-      throw new Error(`${name} has two entries that would be one on a disk: ${before} and ${path}`);
-    }
-    claimed.set(key, path);
-  };
+  const files: Array<[file: string, content: ArchivedFile]> = [];
   for (const { path, content } of entries) {
     const [folder, ...parts] = path.split('/').filter((part) => part !== '' && part !== '.');
     if (folder === undefined || isSystemFile(parts.at(-1) ?? folder)) continue;
     if (content && parts.length === 0) throw new Error(`${name} must contain exactly one folder at its top level, and no file beside it`);
     folders.add(folder);
-    if (!content) continue;
-    for (let depth = 1; depth < parts.length; depth++) claim(`${parts.slice(0, depth).join('/')}/`);
-    const file = parts.join('/');
-    claim(file);
-    files.set(file, content);
+    if (content) files.push([parts.join('/'), content]);
   }
   const [folder, ...others] = folders;
   if (folder === undefined || others.length > 0) throw new Error(`${name} must contain exactly one folder at its top level`);
-  return { folder, files };
+  assertApart(
+    name,
+    files.map(([file]) => file),
+  );
+  return { folder, files: new Map(files) };
+}
+
+/** What a disk may take a name for: `A` and `a` are the same to macOS and Windows, and so are two ways to write `ü` */
+const onDisk = (name: string): string => name.normalize('NFC').toLowerCase();
+
+/** Refuses two files that would be one on a disk, or one of them the other's folder */
+function assertApart(name: string, files: readonly string[]): void {
+  // With what a disk puts in one folder right after one another: where any two of that can't be together, two neighbours can't
+  const sorted = files
+    .map((file) => ({ parts: file.split('/'), key: onDisk(file).replaceAll('/', '\0') }))
+    .sort((one, other) => (one.key < other.key ? -1 : one.key > other.key ? 1 : 0));
+  for (const [at, other] of sorted.entries()) {
+    const one = sorted[at - 1];
+    if (!one) continue;
+    let depth = 0;
+    const areInOneFolder = () => one.parts[depth] === other.parts[depth] && [one, other].every(({ parts }) => depth + 1 < parts.length);
+    while (areInOneFolder()) depth++;
+    if (onDisk(one.parts[depth]!) !== onDisk(other.parts[depth]!)) continue;
+    const [path, otherPath] = [one, other].map(
+      ({ parts }) => `${parts.slice(0, depth + 1).join('/')}${depth + 1 < parts.length ? '/' : ''}`,
+    );
+    throw new Error(`${name} has two entries that would be one on a disk: ${path} and ${otherPath}`);
+  }
 }
 
 /** An archive's entry, with its type named when it is one a pack can't hold */
@@ -66,29 +79,36 @@ export function _assertArchiveEntries(name: string, entries: readonly ArchiveEnt
   if (refused.length > 0) throw new Error(`${name} contains files that a pack can't include: ${refused.join(', ')}`);
 }
 
-/** Whether an entry's path is one inside the folder it is unpacked into, on any platform. None has a zero in it */
-const isInside = (path: string): boolean => !/^(?:[\\/]|[a-z]:)/i.test(path) && !path.split(/[\\/]/).includes('..') && !path.includes('\0');
+/** What macOS takes of a path at most, with the folder it is in */
+const LONGEST_PATH = 1024;
+
+/** Whether an entry's path can be one inside the folder it is unpacked into, on any platform. None has a zero in it */
+const isInside = (path: string): boolean =>
+  path.length < LONGEST_PATH && !/^(?:[\\/]|[a-z]:)/i.test(path) && !path.split(/[\\/]/).includes('..') && !path.includes('\0');
 
 async function gunzip(name: string, archive: Bytes, limit: number): Promise<Bytes> {
+  // A gzip file ends with how many bytes it comes to. So they go where they belong as they come, and are never in memory twice
+  const said = archive.length < 4 ? 0 : new DataView(archive.buffer, archive.byteOffset + archive.length - 4).getUint32(0, true);
+  const unpacked = new Uint8Array(Math.min(said, limit));
   let size = 0;
-  const counted = new TransformStream<Uint8Array<ArrayBuffer>, Uint8Array<ArrayBuffer>>({
-    transform(chunk, controller) {
+  const filling = new WritableStream<Uint8Array>({
+    write(chunk) {
       size += chunk.length;
-      // Ends the unpacking here, whatever the archive says it comes to
-      if (size > limit) throw new Error('No more of it is taken');
-      controller.enqueue(chunk);
+      // Throws where there is no room left, which ends the unpacking here, whatever the archive says it comes to
+      unpacked.set(chunk, size - chunk.length);
     },
   });
-  const unpacked = new Blob([archive]).stream().pipeThrough(new DecompressionStream('gzip')).pipeThrough(counted);
   try {
-    return new Uint8Array(await new Response(unpacked).arrayBuffer());
+    await new Blob([archive]).stream().pipeThrough(new DecompressionStream('gzip')).pipeTo(filling);
+    if (size === said) return unpacked;
   } catch {
-    throw new Error(
-      size > limit
-        ? `${name} comes to more than ${Math.floor(limit / 1024 ** 2)} MB unpacked, and no more is taken`
-        : `${name} isn't a gzip file, or not a whole one`,
-    );
+    // It is told below which of the two it is
   }
+  throw new Error(
+    size > limit
+      ? `${name} comes to more than ${Math.floor(limit / 1024 ** 2)} MB unpacked, and no more is taken`
+      : `${name} isn't a gzip file, or not a whole one`,
+  );
 }
 
 const BLOCK = 512;

@@ -31,7 +31,10 @@ export interface ReleaseFiles {
 export interface ReleaseLimits {
   /** What the archive may come to unpacked */
   readonly unpacked: number;
-  /** What each file may hold that says something of the pack: those are parsed, which takes several times as much */
+  /**
+   * What the files that say something of the pack may come to together. They are parsed, and what comes of that can take ten
+   * times as much memory (2026-12-24, with the short pointers of browsers and Workers)
+   */
   readonly described: number;
 }
 
@@ -51,19 +54,31 @@ export async function parseRelease({ name, archive, checksum, integrity }: Relea
   const sha256 = await sha256Of(archive);
   if (sha256 !== published) throw new Error(`Checksum mismatch for ${name}: expected ${published}, got ${sha256}`);
 
-  const { files } = await unpackArchive(name, archive, limits.unpacked);
-  for (const file of DESCRIBES_THE_PACK) {
-    const size = files.get(file)?.bytes.length ?? 0;
-    if (size > limits.described) throw new Error(`Its ${file} has ${size} bytes, and ${limits.described} is the most that is taken`);
-  }
-  const hashes = new Map<string, string>();
-  for (const [file, { bytes }] of files) hashes.set(file, await sha256Of(bytes));
-  const build = parseBuild({ hashes, read: (file) => files.get(file)?.bytes });
+  const { hashes, described } = await filesIn(name, archive, limits);
+  const build = parseBuild({ hashes, read: (file) => described.get(file) });
   // Asked before a download which apack the pack needs, so it may say nothing else than the pack does
   if ((await sha256Of(integrity)) !== hashes.get(PACK_LAYOUT.integrity)) {
     throw new Error(`${name}.integrity.json isn't the ${PACK_LAYOUT.integrity} in the archive`);
   }
   return { ...build, sha256 };
+}
+
+/** The hash of every file in an archive, and what is in those that say something of the pack. The others are let go of */
+async function filesIn(name: string, archive: Bytes, limits: ReleaseLimits) {
+  const { files } = await unpackArchive(name, archive, limits.unpacked);
+  const hashes = new Map<string, string>();
+  const described = new Map<string, Bytes>();
+  let size = 0;
+  for (const [file, { bytes }] of files) {
+    hashes.set(file, await sha256Of(bytes));
+    if (!DESCRIBES_THE_PACK.has(file)) continue;
+    // A copy, since a part of what was unpacked would keep all of it
+    described.set(file, bytes.slice());
+    size += bytes.length;
+  }
+  if (size > limits.described)
+    throw new Error(`What it says of itself comes to ${size} bytes, and ${limits.described} is the most that is taken`);
+  return { hashes, described };
 }
 
 async function sha256Of(bytes: Bytes): Promise<string> {

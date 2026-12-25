@@ -97,7 +97,15 @@ describe('a release', () => {
     await expect(parse(release)).resolves.toMatchObject({ manifest });
     await expect(parse(release, { ...LIMITS, unpacked: 1024 ** 2 })).rejects.toThrow('comes to more than 1 MB unpacked');
     const talkative = releaseOf({ ...manifest, description: 'x'.repeat(LIMITS.described) });
-    await expect(parse(talkative)).rejects.toThrow(/^Its apack\.json has \d+ bytes, and 65536 is the most that is taken$/);
+    await expect(parse(talkative)).rejects.toThrow(/^What it says of itself comes to \d+ bytes, and 65536 is the most that is taken$/);
+    // Of all the files that say something, and no other
+    const half = 'x'.repeat(LIMITS.described / 2);
+    const help = [{ id: 'long', title: 'Long', body: half }];
+    const snapshot = JSON.stringify({ format: PACK_SNAPSHOT_FORMAT, help });
+    const both = releaseOf({ ...manifest, description: half, help: true }, { files: { 'snapshot.json': snapshot } });
+    await expect(parse(both)).rejects.toThrow('What it says of itself comes to ');
+    const code = releaseOf({ ...manifest, description: half }, { files: { 'runtime/large.cjs': half } });
+    await expect(parse(code)).resolves.toMatchObject({ manifest: { description: half } });
   });
 });
 
