@@ -9,46 +9,8 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import type { Page } from '@playwright/test';
 import { createRequire } from 'node:module';
-import { test, expect } from '@apackdev/testing';
-
-const CODE = 'default-setup/code';
-
-type DrivenWindow = {
-  applicationState: { send(event: Record<string, unknown>): void };
-};
-
-/** The text on a terminal's screen, a row a line, as the view publishes it for whatever reads a page */
-const screen = (appPage: Page, terminalId: string): Promise<string> =>
-  appPage
-    .locator(`[data-apack-terminal="${terminalId}"] [data-terminal-text] > div`)
-    .allTextContents()
-    .then((rows) => rows.join('\n'));
-
-/** Opens a terminal in the panel and answers its id once a view of it is on the page */
-async function openTerminal(appPage: Page): Promise<string> {
-  const drawn = appPage.locator('[data-apack-terminal]');
-  const ids = (): Promise<string[]> => drawn.evaluateAll((all) => all.map((el) => (el as HTMLElement).dataset.apackTerminal!));
-  // The app outlives a test, so a terminal an earlier one opened may still be drawn
-  const before = await ids();
-  await appPage.evaluate((code) => {
-    (window as unknown as DrivenWindow).applicationState.send({
-      type: 'SEND_TO_SURFACE',
-      surface: code,
-      events: [{ type: 'terminal.CREATE' }],
-    });
-  }, CODE);
-  let opened: string | undefined;
-  await expect.poll(async () => (opened = (await ids()).find((id) => !before.includes(id)))).toBeTruthy();
-  // Drawn: the view says which frame it has painted once it has painted one
-  await expect(appPage.locator(`[data-apack-terminal="${opened!}"][data-terminal-drawn]`)).toBeVisible();
-  return opened!;
-}
-
-/** Types into the terminal the way a person does: with the keyboard, into the view */
-async function type(appPage: Page, terminalId: string, text: string): Promise<void> {
-  await appPage.locator(`[data-apack-terminal="${terminalId}"] textarea`).focus();
-  await appPage.keyboard.type(text);
-}
+import { test, expect } from '@apackdev/tools/testing';
+import { CODE, openTerminal, screen, type, type DrivenWindow } from '../terminal.ts';
 
 let workDir: string | undefined;
 test.afterEach(() => {
@@ -58,9 +20,8 @@ test.afterEach(() => {
 
 test.beforeEach(async ({ app }) => {
   workDir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-terminal-view-')));
-  await app.waitForSurface(CODE);
   await app.navigate(CODE);
-  await app.send(CODE, { type: 'SET_BASE_DIRECTORY', path: workDir, fromUserNavigation: false });
+  await app.send(CODE, { type: 'SET_BASE_DIRECTORY', path: workDir });
 });
 
 test('a shell is drawn, and what is typed into it runs', async ({ appPage }) => {
@@ -68,7 +29,7 @@ test('a shell is drawn, and what is typed into it runs', async ({ appPage }) => 
 
   // Arithmetic, so what is waited for is the command's output and not the echo of what was typed
   await type(appPage, terminalId, 'echo vi$((40+2))ew\n');
-  await expect.poll(() => screen(appPage, terminalId), { timeout: 20_000 }).toContain('vi42ew');
+  await expect.poll(() => screen(appPage, terminalId)).toContain('vi42ew');
 });
 
 /**
@@ -86,9 +47,7 @@ test('a program that asks the terminal a question is answered once', async ({ ap
 
   let hex: string | undefined;
   await expect
-    .poll(async () => (hex = /REPLY=\[([0-9a-f]+)\]/.exec((await screen(appPage, terminalId)).replace(/\n/g, ''))?.[1]), {
-      timeout: 20_000,
-    })
+    .poll(async () => (hex = /REPLY=\[([0-9a-f]+)\]/.exec((await screen(appPage, terminalId)).replace(/\n/g, ''))?.[1]))
     .toBeDefined();
   const read = Buffer.from(hex!, 'hex').toString('latin1');
   const reports = read.match(new RegExp(`${String.fromCharCode(27)}\\[\\d+;\\d+R`, 'g')) ?? [];
@@ -117,15 +76,15 @@ test('a paste that could run a command is shown to the person, and runs nothing 
     );
 
   await paste('echo held\x1b[201~\recho IN$((40+2))J\r');
-  const asking = appPage.locator('[data-terminal-paste-confirm]');
+  const asking = appPage.getByRole('alertdialog', { name: 'Paste this text?' });
   await expect(asking).toBeVisible();
   await expect(asking).toContainText('echo held');
-  await asking.locator('[data-terminal-paste-answer="cancel"]').click();
+  await asking.getByRole('button', { name: 'Cancel' }).click();
   await expect(asking).toHaveCount(0);
 
   // Something after it, so there is an end to wait for
   await type(appPage, terminalId, 'echo aft$((2+1))er\n');
-  await expect.poll(() => screen(appPage, terminalId), { timeout: 20_000 }).toContain('aft3er');
+  await expect.poll(() => screen(appPage, terminalId)).toContain('aft3er');
   expect(await screen(appPage, terminalId), 'the refused paste ran').not.toContain('IN42J');
 });
 
@@ -151,14 +110,15 @@ test('what a program asks of the world outside its screen reaches the surface', 
   await type(appPage, terminalId, `printf '\\033]52;c;${Buffer.from('copied-by-a-program').toString('base64')}\\007'\n`);
 
   await expect
-    .poll(() => appPage.evaluate(() => (window as unknown as { __asked?: string[] }).__asked ?? []), { timeout: 20_000 })
+    .poll(() => appPage.evaluate(() => (window as unknown as { __asked?: string[] }).__asked ?? []))
     .toContain('copied-by-a-program');
 });
 
 /** The text a recording being looked back through shows, which is drawn by a view of its own */
 const lookedBackAt = (appPage: Page): Promise<string> =>
   appPage
-    .locator('[data-terminal-rewind] [data-terminal-text] > div')
+    .getByRole('region', { name: /^Recording of / })
+    .locator('[data-terminal-text] > div')
     .allTextContents()
     .then((rows) => rows.join('\n'));
 
@@ -171,20 +131,20 @@ test('the commands a shell runs are marked, and text on its screen is found', as
   const terminalId = await openTerminal(appPage);
   const terminal = appPage.locator(`[data-apack-terminal="${terminalId}"]`);
   await type(appPage, terminalId, 'echo mar$((1+1))ked\n');
-  await expect.poll(() => screen(appPage, terminalId), { timeout: 20_000 }).toContain('mar2ked');
+  await expect.poll(() => screen(appPage, terminalId)).toContain('mar2ked');
 
-  const copyOutput = appPage.locator('[data-terminal-menu="copy-output"]');
+  const copyOutput = appPage.getByRole('menuitem', { name: 'Copy last command output' });
   await expect(async () => {
     await terminal.click({ button: 'right' });
     await expect(copyOutput).toBeVisible();
-    await expect(copyOutput, 'no finished command reached the window').not.toHaveAttribute('data-disabled');
-  }).toPass({ timeout: 20_000 });
+    await expect(copyOutput, 'no finished command reached the window').toBeEnabled();
+  }).toPass();
 
-  await appPage.locator('[data-terminal-menu="find"]').click();
-  const find = appPage.locator('[data-terminal-find]');
-  await find.locator('input').fill('mar2ked');
-  await expect(find.locator('[data-terminal-find-count]')).toHaveText(/^1 of \d+$/);
-  await find.locator('input').press('Escape');
+  await appPage.getByRole('menuitem', { name: 'Find…' }).click();
+  const find = appPage.getByRole('search', { name: 'Find in terminal' });
+  await find.getByRole('searchbox').fill('mar2ked');
+  await expect(find.getByText(/^1 of \d+$/)).toBeVisible();
+  await find.getByRole('searchbox').press('Escape');
   await expect(find).toHaveCount(0);
 });
 
@@ -196,40 +156,33 @@ test('a terminal keeps its screen when its shell is replaced, and can be looked 
   const terminalId = await openTerminal(appPage);
   const terminal = appPage.locator(`[data-apack-terminal="${terminalId}"]`);
   await type(appPage, terminalId, 'echo bef$((1+1))ore\n');
-  await expect.poll(() => screen(appPage, terminalId), { timeout: 20_000 }).toContain('bef2ore');
+  await expect.poll(() => screen(appPage, terminalId)).toContain('bef2ore');
 
   await terminal.click({ button: 'right' });
-  await appPage.locator('[data-terminal-menu="rewind"]').click();
-  const lookingBack = appPage.locator('[data-terminal-rewind]');
+  await appPage.getByRole('menuitem', { name: 'Rewind…' }).click();
+  const lookingBack = appPage.getByRole('region', { name: /^Recording of / });
   await expect(lookingBack).toBeVisible();
-  await expect.poll(() => lookedBackAt(appPage), { timeout: 20_000 }).toContain('bef2ore');
+  await expect.poll(() => lookedBackAt(appPage)).toContain('bef2ore');
   // The first moment the recording holds is before anything was typed
-  await lookingBack.locator('[data-terminal-rewind-moment]').evaluate((moment: HTMLInputElement) => {
-    moment.value = moment.min;
-    moment.dispatchEvent(new Event('input', { bubbles: true }));
-  });
-  await expect.poll(() => lookedBackAt(appPage), { timeout: 20_000 }).not.toContain('bef2ore');
-  await lookingBack.locator('[data-terminal-rewind-close]').click();
+  const moment = lookingBack.getByRole('slider', { name: 'Time in the recording' });
+  await expect(moment).toBeFocused();
+  await moment.press('Home');
+  await expect.poll(() => lookedBackAt(appPage)).not.toContain('bef2ore');
+  await moment.press('End');
+  await expect.poll(() => lookedBackAt(appPage)).toContain('bef2ore');
+  await lookingBack.getByRole('button', { name: 'Back to now' }).click();
   await expect(lookingBack).toHaveCount(0);
+  // Whoever comes back goes on in the terminal
+  await expect(terminal.locator('textarea')).toBeFocused();
 
-  await appPage.evaluate(
-    ({ code, id }) => {
-      (window as unknown as DrivenWindow).applicationState.send({
-        type: 'SEND_TO_SURFACE',
-        surface: code,
-        events: [{ type: 'terminal.RESTART', terminalId: id }],
-      });
-    },
-    { code: CODE, id: terminalId },
-  );
-  await expect(
-    appPage
-      .locator(`[data-apack-terminal="${terminalId}"] ~ [data-terminal-notice="restarted"], [data-terminal-notice="restarted"]`)
-      .first(),
-  ).toBeVisible({ timeout: 20_000 });
+  await terminal.click({ button: 'right' });
+  await appPage.getByRole('menuitem', { name: 'Restart terminal' }).click();
+  const isNew = appPage.getByText(/^New shell \(pid \d+\)\. The previous session ended\./);
+  await expect(isNew).toBeVisible();
   // The new shell is typed at, under what the old one printed
   await type(appPage, terminalId, 'echo aft$((1+2))er\n');
-  await expect.poll(() => screen(appPage, terminalId), { timeout: 20_000 }).toContain('aft3er');
+  await expect(isNew).toHaveCount(0);
+  await expect.poll(() => screen(appPage, terminalId)).toContain('aft3er');
   expect(await screen(appPage, terminalId), 'the shell that replaced it started on an empty screen').toContain('bef2ore');
 });
 
@@ -241,7 +194,7 @@ test('a terminal keeps its screen when its shell is replaced, and can be looked 
 test('a double click selects the word under it, and copying puts it on the clipboard', async ({ appPage, electronApp }) => {
   const terminalId = await openTerminal(appPage);
   await type(appPage, terminalId, 'echo; echo sel$((40+2))ected-word here\n');
-  await expect.poll(() => screen(appPage, terminalId), { timeout: 20_000 }).toContain('sel42ected-word here');
+  await expect.poll(() => screen(appPage, terminalId)).toContain('sel42ected-word here');
 
   // Where the word was printed: its row among the rows on screen, and its column in that row
   const rows = (await screen(appPage, terminalId)).split('\n');
@@ -253,10 +206,44 @@ test('a double click selects the word under it, and copying puts it on the clipb
   const x = box.x + 8 + 30;
   const y = box.y + (row + 0.5) * cellHeight;
 
-  await electronApp.evaluate(({ clipboard }) => clipboard.writeText('nothing copied'));
   await appPage.mouse.dblclick(x, y);
-  await appPage.keyboard.press(process.platform === 'darwin' ? 'Meta+c' : 'Control+Shift+c');
-  await expect.poll(() => electronApp.evaluate(({ clipboard }) => clipboard.readText()), { timeout: 10_000 }).toBe('sel42ected-word');
+  // The word is selected once the broker has said where it ends, which only the canvas shows. A copy made before that is
+  // of the one cell under the pointer, so copying goes on until it is of the word
+  const copied = async () => {
+    await appPage.keyboard.press(process.platform === 'darwin' ? 'Meta+c' : 'Control+Shift+c');
+    return electronApp.evaluate(({ clipboard }) => clipboard.readText());
+  };
+  await expect.poll(copied).toBe('sel42ected-word');
+});
+
+/**
+ * A program that paints colors of its own chooses them by the ground it is told of. The computer's theme is known to main
+ * alone, so this is what shows that it comes as far as a shell.
+ */
+test('a shell is told the theme of the computer where the app follows it', async ({ app, appPage, electronApp }) => {
+  // What the computer would be set to, and `system` gives it back its own say
+  const computerIs = (theme: 'light' | 'dark' | 'system') =>
+    electronApp.evaluate(({ nativeTheme }, source) => void (nativeTheme.themeSource = source), theme);
+  const appearance = async (value: string) =>
+    expect(await app.ask('host/settings', 'update', { target: { kind: 'app' }, path: ['appearance'], value })).toMatchObject({ ok: true });
+  const toldToAShell = async () => {
+    const terminalId = await openTerminal(appPage);
+    await type(appPage, terminalId, 'echo "ground=[$COLORFGBG]"\n');
+    let told: string | undefined;
+    await expect.poll(async () => (told = /ground=\[([\d;]+)\]/.exec(await screen(appPage, terminalId))?.[1])).toBeDefined();
+    return told;
+  };
+  await appearance('system');
+  try {
+    // The theme and what asks for a terminal reach the backend by two ways, and the second may be there first
+    await computerIs('light');
+    await expect.poll(toldToAShell).toBe('0;15');
+    await computerIs('dark');
+    await expect.poll(toldToAShell).toBe('15;0');
+  } finally {
+    await computerIs('system');
+    await appearance('dark');
+  }
 });
 
 /**
@@ -268,33 +255,28 @@ test('a terminal on a target is drawn and typed at like any other', async ({ app
   const broker = (createRequire(import.meta.url)('@apackdev/terminal') as { brokerBinary(): string | undefined }).brokerBinary();
   test.skip(broker === undefined || process.platform === 'win32', 'needs the broker @apackdev/terminal installs');
   const far = path.join(workDir!, 'far.sock');
-  // Named where a person names one: in the code feature's settings
-  await app.navigate('host/settings');
-  await appPage.evaluate((code) => {
-    const app = (window as unknown as { applicationState: { sendToSurface(ref: string, event: Record<string, unknown>): void } })
-      .applicationState;
-    app.sendToSurface('host/settings', { type: 'TAB.SELECT', tab: 'features' });
-    app.sendToSurface('host/settings', { type: 'FEATURE.SELECT', featureId: code });
-  }, CODE);
-  await appPage.getByRole('button', { name: 'Terminal Targets' }).click();
-  await appPage.getByLabel("New target's name").fill('elsewhere');
-  await appPage.getByLabel("New target's command").fill(`"${broker}" proxy "${far}"`);
-  await appPage.getByLabel("New target's command").press('Enter');
-  await expect(appPage.locator('[data-terminal-target-row]')).toHaveCount(1);
+  // Named where a person names one
+  await app.openSettings({ kind: 'feature', featureRef: 'default-setup/terminal' });
+  const target = appPage.getByRole('group', { name: 'Add to Targets' });
+  await target.getByLabel('Name').fill('elsewhere');
+  await target.getByLabel('Command').fill(`"${broker}" proxy --socket "${far}"`);
+  await target.getByLabel('Command').press('Enter');
+  await expect(appPage.getByRole('button', { name: 'Remove elsewhere' })).toBeVisible();
   await app.navigate(CODE);
 
   const drawn = appPage.locator('[data-apack-terminal]');
   const ids = (): Promise<string[]> => drawn.evaluateAll((all) => all.map((el) => (el as HTMLElement).dataset.apackTerminal!));
   const before = await ids();
-  await appPage.locator('button[title="Terminal actions"]').click();
-  await appPage.locator('[data-terminal-target]').click();
+  // The line's own menu is the button after this one: others have a button of its name too
+  await appPage.getByRole('button', { name: 'New terminal', exact: true }).locator('xpath=following-sibling::button').click();
+  await appPage.getByRole('menuitem', { name: 'New terminal on elsewhere' }).click();
   let terminalId: string | undefined;
-  await expect.poll(async () => (terminalId = (await ids()).find((id) => !before.includes(id))), { timeout: 20_000 }).toBeTruthy();
-  await expect(appPage.locator(`[data-apack-terminal="${terminalId!}"][data-terminal-drawn]`)).toBeVisible({ timeout: 20_000 });
-  await expect(appPage.locator('[data-terminal-on]').last()).toHaveText('elsewhere');
+  await expect.poll(async () => (terminalId = (await ids()).find((id) => !before.includes(id)))).toBeTruthy();
+  await expect(appPage.locator(`[data-apack-terminal="${terminalId!}"][data-terminal-drawn]`)).toBeVisible();
+  await expect(appPage.getByRole('tree', { name: 'Terminals' }).getByRole('treeitem').last()).toContainText('elsewhere');
 
   await type(appPage, terminalId!, 'echo fa$((1+1))r\n');
-  await expect.poll(() => screen(appPage, terminalId!), { timeout: 20_000 }).toContain('fa2r');
+  await expect.poll(() => screen(appPage, terminalId!)).toContain('fa2r');
   // The broker the command reached is one of its own, listening where the command said
   expect(fs.existsSync(far), 'no broker was started where the target said').toBe(true);
 });

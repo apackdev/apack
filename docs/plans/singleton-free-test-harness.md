@@ -1,23 +1,26 @@
 # Singleton-free test harness and Vitest `isolate: false`
 
-Status: proposed, 2026-11-23. Target: designed into the rewritten `@apackdev/testing` and `@apackdev/sdk/testing`
-harness during the `@apackdev/state` cutover ([apack-state.md](apack-state.md), step 5), with an optional
-pre-cutover win for already-pure unit suites.
+Status: **open**, proposed 2026-11-23. It was to come with the [move to `@apackdev/state`](../archive/plans/apack-state.md), which
+landed without it: a test's app is still bound in module state (`bindHost`, `startTestRuntime`). The backend itself has become one
+value that is opened and let go as one (`startApp` in [`packages/server/src/runtime/index.ts`](../../packages/server/src/runtime/index.ts)),
+and it binds the packs' code to itself through that same module state. The step before that, letting suites that are pure already
+share their modules, was taken (#648) and taken back (`d03898ef1f`). A process for each file cost
+7% more CPU in the SDK's suite and 16% in the harness's, and a file put on the wrong list failed by the order it ran in.
+So what there is to save is in the suites that need the harness, and the readings below are from before the move: take them
+again first.
 
 ## Why (measured cost)
 
-Every Vitest suite currently runs with `isolate: true`, destroying and re-evaluating the JavaScript module graph
-for every spec file. Measured on a 10-core `npm run test:unit` run across 866 spec files (583 host pool + 283
-pack pool):
+Every Vitest suite runs with `isolate: true`, destroying and re-evaluating the JavaScript module graph for every spec file.
+Measured when this was proposed, on a 10-core `npm run test:unit` run across 866 spec files (583 host pool + 283 pack pool):
 
 - **Host pool (11 suites, 583 files):** 333s CPU in import and setup out of 497s total (~67% module-graph tax).
 - **Pack pool (`@app/default-setup`, 283 files):** 508s CPU in import and setup against 467s of test execution —
   more CPU spent rebuilding module graphs than running assertions.
 
-The root cause is **ambient mutable module state** in the current test harness (`bindHost()`, `startTestRuntime()`,
-`unbindHost()`, `openAppStore()`, `testPacks`, `testRootEvents`, `appPacks`). Because runtime state lives in
-module-level singletons, the only safe isolation boundary between spec files is tearing down and re-importing the
-entire module graph.
+The root cause is **ambient mutable module state** in the test harness (`bindHost()`, `startTestRuntime()`, `unbindHost()`,
+`testPacks`, `testRootEvents`). Because runtime state lives in module-level singletons, the only safe isolation boundary between
+spec files is tearing down and re-importing the entire module graph.
 
 ## Core principle
 
@@ -31,42 +34,31 @@ files. Workers load and transform it once instead of once per file.
 Where pack-facing SDK helpers still require implicit runtime lookup during a call (e.g. `boundHost()`), scope that
 lookup per-execution with Node's `AsyncLocalStorage` bound to the `using` handle rather than a module-level `let`.
 
-## Before vs. after (code)
+## Today and after (code)
 
-**Before** (global singletons force `isolate: true` and manual teardown):
+**Today** (an app bound in module state, reset before each test, forces `isolate: true`). A pack's `tests/setup.ts` has
+the harness bind and reset it, and stop what a test started. The specs of the SDK and the host do so themselves
+(`resetTestData()`), where forgetting one reset leaks across tests:
 
 ```ts
-// Module-level side effect mutates process globals on import
-startTestRuntime();
+it('saves a memo', async () => {
+  const app = await startApp({ systems: ['memos'] });
 
-afterEach(() => {
-  takeSystemErrors();
-  testPacks.designations.clear();
-  unbindHost(); // forgetting one reset leaks across tests
-  vi.restoreAllMocks();
-});
-
-it('saves a note', async () => {
-  const actor = createActor(notesMachine);
-  actor.start();
-  try {
-    actor.send({ type: 'SAVE', text: 'hi' });
-    // asserts against ambient testRootEvents / boundHost
-  } finally {
-    actor.stop();
-  }
+  await app.send('memos', { type: 'SAVE', text: 'hi' });
+  await app.settle();
+  // asserts against the one engine and the one bus the module holds
 });
 ```
 
 **After** (pure modules + `using`-scoped value, safe under `isolate: false` and `--shuffle`):
 
 ```ts
-// Zero top-level side effects. Zero afterEach boilerplate.
-it('saves a note', async () => {
-  using app = createTestApp({ systems: [notesSystem] });
+// Zero top-level side effects. Nothing is bound before the test, and nothing reset after it.
+it('saves a memo', async () => {
+  using app = createTestApp({ systems: ['memos'] });
 
-  await app.tell('notes', { type: 'SAVE', text: 'hi' });
-  expect(app.state('notes').data.count).toBe(1);
+  await app.tell('memos', { type: 'SAVE', text: 'hi' });
+  expect(app.state('memos').data.count).toBe(1);
   // Scope exit deterministically disposes kernel, timers, views, listeners, and temp store
 });
 ```
@@ -76,7 +68,7 @@ it('saves a note', async () => {
 Let $F$ be the number of spec files (866), $W$ the Vitest worker count (10), $M$ the module-graph transform and
 evaluation cost per file, and $T$ the test assertion work.
 
-- **Before (`isolate: true`, ambient singletons):**
+- **Today (`isolate: true`, ambient singletons):**
   $$\text{Total CPU} = O(F \cdot M) + O(T)$$
   Every file pays $M$ (~841s total import/setup CPU across the two pools) plus GC churn from discarding 866 dead
   module graphs.
@@ -86,34 +78,23 @@ evaluation cost per file, and $T$ the test assertion work.
   pool). Per-test isolation becomes an $O(1)$ plain JS object allocation (`createTestApp`), deterministically
   reclaimed at scope exit via `using`.
 
-## Before / after at every level
+## Today and after, at every level
 
-| Level | Before (XState + ambient harness) | After (`@apackdev/state` + `using` + `isolate: false`) |
+| Level | Today (an app bound in module state) | After (`using` + `isolate: false`) |
 |---|---|---|
-| **Modules** | Stateful singletons (`boundHost`, `testPacks`, `rootEvents`, `appPacks`) | Pure immutable definitions (functions, schemas, state specs) |
-| **Test harness** | Global `startTestRuntime()` / `unbindHost()` + manual `afterEach` resets | Value-scoped `using app = createTestApp(...)` (with `AsyncLocalStorage` where ambient lookup is needed) |
-| **Test authoring** | Fragile `beforeEach`/`afterEach` teardown; `try/finally` actor stops | Zero teardown boilerplate; deterministic disposal on thrown assertions; `it.concurrent`-capable |
+| **Modules** | Stateful singletons (`boundHost`, `testPacks`, `testRootEvents`) | Pure immutable definitions (functions, schemas, state specs) |
+| **Test harness** | Global `startTestRuntime()` / `unbindHost()` + resets, the harness's or by hand | Value-scoped `using app = createTestApp(...)` (with `AsyncLocalStorage` where ambient lookup is needed) |
+| **Test authoring** | A `setup.ts` for each suite, and in the SDK and the host hooks that reset | Zero teardown boilerplate; deterministic disposal on thrown assertions; `it.concurrent`-capable |
 | **Vitest worker** | `isolate: true` — rebuilds module graph 866 times ($O(F \cdot M)$) | `isolate: false` — loads module graph once per worker ($O(W \cdot M)$), verified with `--shuffle` |
 | **Suite performance** | ~155–220s wall (~841s CPU spent in import/setup alone) | Import/setup drops an order of magnitude; unit suite approaches pure assertion time; single-spec runs feel near-instant |
-| **Meta-tooling** | Heavy guards to absorb slow imports (`spec-halves`, `@slow:`, timeout budgets) | Flatter per-file cost distribution; fewer slow-tail outliers |
+| **Cost per file** | An outlier is mostly a file whose imports are slow | Flatter; fewer slow-tail outliers |
 
-## Sequencing around the `@apackdev/state` cutover
+## Order
 
-The cutover is **not** strictly required for already-pure specs, but it determines where the bulk of the 841s
-savings live:
-
-1. **Before the cutover (optional, zero conflict with XState):**
-   Add a Vitest 4 `test.projects` entry with `isolate: false` for suites that already touch zero XState and zero
-   `bindHost()` singletons (e.g. pure unit specs in `@apackdev/cli`, `@apackdev/sdk/tests/{utils,build}/`, and
-   pure `@app/internal-repo-checks` / `@apackdev/host` helpers). Do **not** spend effort de-polluting the ~132
-   XState specs that are about to be rewritten.
-2. **During the cutover ([apack-state.md](apack-state.md), step 5):**
-   Design the rewritten `@apackdev/testing` and `@apackdev/sdk/testing` harness to be singleton-free and
-   `using`-disposable from day 1, so every newly ported feature spec is `isolate: false`-compatible by construction.
-3. **After the cutover:**
-   Move the rewritten runtime and feature specs into the `isolate: false` Vitest project, leaving only genuinely
-   process-mutating specs (e.g. `process.env` / global prototype / native-handle tests) in an explicit
-   `isolate: true` project.
+1. **The harness.** Make `@apackdev/tools/testing` and `@apackdev/sdk/testing` hold an app as a value a `using` lets go, so that a
+   feature's spec can share its modules with another's as it is.
+2. **The suites.** Move the runtime's and the features' specs into a Vitest project with `isolate: false`, and leave those that
+   change the process itself (`process.env`, a global prototype, a native handle) in one with `isolate: true`.
 
 ## Safety guardrails & acceptance
 

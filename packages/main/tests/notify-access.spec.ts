@@ -1,14 +1,14 @@
 // What a terminal's bell may show as a system notification: text of a bounded length, and nothing else. The notification
 // is the main process's, so the test reads what was shown rather than whether a call was made.
-import { beforeEach, describe, expect, it } from 'vitest';
-import { ipcMain, notifications, resetElectronStub } from './electron-stub.ts';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { notifications, resetElectronStub } from './electron-stub.ts';
 import {
   MAX_NOTIFICATION_BODY,
   MAX_NOTIFICATION_TAG,
   MAX_NOTIFICATION_TITLE,
   TAG_MEMORY_MS,
+  createNotifier,
   notificationProblem,
-  registerNotifyHandler,
   showNotification,
 } from '../src/modules/notify-access.ts';
 
@@ -50,19 +50,22 @@ describe('what a bell may show as a system notification', () => {
     expect(notifications.shown).toEqual([{ title: full, body: '' }]);
   });
 
-  it('shows nothing where the system cannot show a notification', () => {
-    notifications.supported = false;
-    expect(showNotification('Terminal', 'Rang the bell')).toBe(false);
-    expect(notifications.shown).toEqual([]);
+  it('says in the log why the system refused one', () => {
+    const warned = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    showNotification('Terminal', 'Rang the bell');
+    notifications.left[0]!.emit('failed', {}, 'Not allowed for this app');
+    expect(warned.mock.calls).toEqual([['[notify] The system showed no notification:', 'Not allowed for this app']]);
+    warned.mockRestore();
   });
 
-  it('is what a window reaches when it asks over the registered channel', () => {
-    registerNotifyHandler(ipcMain);
-    const listener = ipcMain.handlers.get('notify:show')!;
-    expect(listener, 'the channel is registered').toBeDefined();
-    expect(listener({}, 'Terminal', 'Rang the bell')).toBe(true);
-    expect(listener({}, 'Terminal', 7)).toBe(false);
-    expect(notifications.shown).toEqual([{ title: 'Terminal', body: 'Rang the bell' }]);
+  it('shows nothing where the system cannot show a notification, or in a run whose windows stay hidden', () => {
+    notifications.supported = false;
+    expect(showNotification('Terminal', 'Rang the bell')).toBe(false);
+    notifications.supported = true;
+    vi.stubEnv('PLAYWRIGHT_TEST', 'true');
+    expect(showNotification('Terminal', 'Rang the bell')).toBe(false);
+    expect(notifications.shown).toEqual([]);
+    vi.unstubAllEnvs();
   });
 
   it('refuses a tag that is not text, or longer than the title may be', () => {
@@ -73,15 +76,16 @@ describe('what a bell may show as a system notification', () => {
   });
 
   describe('one notification for one bell, however many windows heard it', () => {
-    // Every unfocused window asks for the same bell with the bell's id as its tag; the handler is the one place they meet.
+    // Every unfocused window asks for the same bell with the bell's id as its tag; the notifier is the one place they meet.
     let at = 0;
-    const askAt = (time: number, title: unknown, body: unknown, tag?: unknown): unknown => {
+    let notify: ReturnType<typeof createNotifier>;
+    const askAt = (time: number, title: unknown, body: unknown, tag?: unknown): boolean => {
       at = time;
-      return ipcMain.handlers.get('notify:show')!({}, title, body, tag);
+      return notify(title, body, tag);
     };
     beforeEach(() => {
       at = 0;
-      registerNotifyHandler(ipcMain, () => at);
+      notify = createNotifier(() => at);
     });
 
     it('shows the same tag asked from two windows as one notification', () => {

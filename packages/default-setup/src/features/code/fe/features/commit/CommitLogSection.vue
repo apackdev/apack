@@ -1,456 +1,222 @@
 <template>
-  <!-- Commits resize handle -->
-  <PanelResizer
-    v-if="commitLog.length > 0 && isCommitsExpanded"
-    orientation="vertical"
-    subtle
-    label="Resize commits"
-    @resize="onCommitsResize"
-  />
-
-  <!-- Commits Section -->
-  <div v-if="commitLog.length > 0 || history?.data.logPath" class="flex-shrink-0 border-t border-neutral-800">
-    <!-- A click anywhere on the header folds the section, as pressing its title does -->
-    <div
-      role="presentation"
-      class="flex items-center justify-between p-3 px-5 cursor-pointer hover:bg-neutral-800/60 transition-colors"
-      @click="toggleCommitsExpanded"
+  <FoldedSection
+    v-model:open="isOpen"
+    v-model:query="query"
+    :shown="commits.length > 0 || Boolean(path)"
+    label="Commits"
+    search-label="Search commits"
+    :count="commits.length"
+    :found="words ? found.length : undefined"
+  >
+    <template #beside>
+      <IconButton :icon="RefreshCw" label="Refresh commits" size="sm" @click="send({ type: 'READ' })" />
+    </template>
+    <!-- A file's history, followed across its renames, until all of it is asked for again -->
+    <div v-if="path" class="flex items-center gap-2 px-1.5 pb-1 text-xs text-fg-muted" data-testid="file-history">
+      <Tooltip :text="path" side="right" repeats>
+        <span class="min-w-0 flex-1 truncate">History of {{ path }}</span>
+      </Tooltip>
+      <Button size="sm" variant="ghost" @click="send({ type: 'SHOW_ALL' })">Show all commits</Button>
+    </div>
+    <Tree label="Commits" :nodes="found" :row-height="SECTION_ROW" :menu="(node) => (node ? actionsOf(node.data.commit) : [])">
+      <!-- The lanes run between neighbours of the whole history. What a search finds and what changed one file are none -->
+      <template v-if="!words && !path" #icon="{ node }">
+        <HistoryGraph :row="node.data.lanes" :width="lanesDrawn" :height="SECTION_ROW" />
+      </template>
+      <template #name="{ node }">
+        <SectionRow :title="node.data.commit.subject" :about="aboutCommit(node.data.commit)">
+          <Tooltip v-if="node.data.commit.refs.length > 0" :text="node.data.commit.refs.join(', ')" repeats>
+            <Badge tone="info" class="max-w-32">{{ node.data.commit.refs[0]!.replace(/^HEAD -> /, '') }}</Badge>
+          </Tooltip>
+        </SectionRow>
+      </template>
+      <template #after="{ node }"><RowActions :actions="actionsOf(node.data.commit)" /></template>
+      <template #empty><p class="px-1.5 py-1 text-xs text-fg-muted">Nothing matches “{{ query.trim() }}”</p></template>
+    </Tree>
+    <Button v-if="history?.data.nextPage && !words" size="sm" variant="ghost" class="mt-1" @click="send({ type: 'READ_MORE' })"
+      >Show more</Button
     >
-      <button
-        type="button"
-        class="flex items-center gap-1 text-xs font-medium text-neutral-400"
-        :aria-expanded="isCommitsExpanded"
-        @click.stop="toggleCommitsExpanded"
-      >
-        <ChevronRight v-if="!isCommitsExpanded" class="w-3 h-3" />
-        <ChevronDown v-else class="w-3 h-3" />
-        COMMITS ({{ commitSearchQuery.trim() ? `${filteredCommits.length}/` : '' }}{{ commitLog.length }})
-      </button>
-      <div role="presentation" class="flex items-center gap-1" @click.stop>
-        <button
-          type="button"
-          :aria-pressed="showCommitSearch"
-          @click="toggleCommitSearch"
-          class="p-1 hover:bg-neutral-700 rounded transition-colors"
-          :class="showCommitSearch ? 'bg-neutral-700' : ''"
-          title="Search Commits"
-        >
-          <Search class="w-3.5 h-3.5 text-neutral-400" />
-        </button>
-        <button
-          type="button"
-          @click="refreshCommitLog"
-          class="p-1 hover:bg-neutral-700 rounded transition-colors"
-          title="Refresh Commit Log"
-        >
-          <RefreshCw class="w-3.5 h-3.5 text-neutral-400" />
-        </button>
-      </div>
-    </div>
-    <div v-if="isCommitsExpanded" class="overflow-y-auto pb-3" :style="{ maxHeight: commitsHeight + 'px' }">
-      <div v-if="showCommitSearch" class="pl-5 pr-3 mb-1.5">
-        <div class="relative">
-          <Search :size="12" class="absolute left-2 top-1/2 -translate-y-1/2 text-neutral-500 pointer-events-none" />
-          <input
-            ref="commitSearchInput"
-            v-model="commitSearchQuery"
-            type="text"
-            aria-label="Search commits"
-            placeholder="Search commits..."
-            class="w-full pl-7 pr-7 py-1 text-xs bg-neutral-900 border border-neutral-700 rounded text-neutral-100 placeholder-neutral-500 focus:outline-none focus:border-neutral-600"
-            @click.stop
-          />
-          <button
-            v-if="commitSearchQuery"
-            type="button"
-            aria-label="Clear search"
-            @click.stop="commitSearchQuery = ''"
-            class="absolute right-1.5 top-1/2 -translate-y-1/2 p-0.5 hover:bg-neutral-700 rounded"
-          >
-            <X :size="12" class="text-neutral-400" />
-          </button>
-        </div>
-      </div>
-      <!-- A file's history, followed across its renames, until it is cleared -->
-      <div
-        v-if="history?.data.logPath"
-        class="flex items-center gap-2 pl-5 pr-3 mb-1.5 text-[11px] text-neutral-400"
-        data-testid="file-history"
-      >
-        <span class="flex-1 truncate" :title="history.data.logPath">History of {{ history.data.logPath }}</span>
-        <button class="px-1.5 py-0.5 rounded hover:bg-neutral-700" @click="sendHistory({ type: 'CLEAR_FILE_HISTORY' })"
-          >Whole history</button
-        >
-      </div>
-      <div class="space-y-0.5 pl-3">
-        <div
-          v-for="(entry, index) in filteredCommits"
-          :key="entry.hash"
-          class="group px-2 py-1.5 rounded hover:bg-neutral-800/50 transition-colors"
-        >
-          <div class="flex items-center gap-2 min-w-0">
-            <!-- Drawn only over the whole history, which the lanes are of: a search keeps rows that are not neighbours -->
-            <HistoryGraph v-if="!commitSearchQuery.trim()" :row="lanes[index]!" :width="graphWidth" />
-            <div class="flex-1 min-w-0">
-              <div class="flex items-center gap-1.5">
-                <div class="text-xs text-neutral-200 truncate" :title="entry.subject">{{ entry.subject }}</div>
-                <span
-                  v-if="entry.refs.length > 0"
-                  class="flex-shrink-0 px-1.5 py-0.5 text-[10px] font-medium rounded bg-blue-500/20 text-blue-400 whitespace-nowrap"
-                  :title="entry.refs.join(', ')"
-                  >{{ formatRefs(entry.refs) }}</span
-                >
-              </div>
-              <div class="text-[11px] text-neutral-500 truncate"
-                >{{ entry.hash.slice(0, 7) }} · {{ entry.authorName }} · {{ formatCommitDate(entry.date) }}</div
-              >
-            </div>
-            <div
-              class="flex items-center gap-1 opacity-0 group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 transition-opacity flex-shrink-0"
-            >
-              <template v-if="inCheckout.has(entry.hash) && entry.parents.length === 1">
-                <button
-                  data-testid="reword-commit"
-                  @click.stop="startReword(entry.hash, $event)"
-                  class="p-0.5 hover:bg-neutral-700 rounded"
-                  title="Reword this commit"
-                >
-                  <Pencil class="w-3 h-3 text-neutral-400" />
-                </button>
-                <button
-                  data-testid="squash-commit"
-                  @click.stop="sendHistory({ type: 'REWRITE_COMMIT', hash: entry.hash, action: 'squash' })"
-                  class="p-0.5 hover:bg-neutral-700 rounded"
-                  title="Fold this commit into the one before it, keeping that one's message"
-                >
-                  <FoldVertical class="w-3 h-3 text-neutral-400" />
-                </button>
-                <button
-                  data-testid="drop-commit"
-                  @click.stop="sendHistory({ type: 'REWRITE_COMMIT', hash: entry.hash, action: 'drop' })"
-                  class="p-0.5 hover:bg-neutral-700 rounded"
-                  title="Drop this commit, keeping those after it"
-                >
-                  <Trash2 class="w-3 h-3 text-neutral-400" />
-                </button>
-              </template>
-              <button
-                data-testid="tag-commit"
-                @click.stop="startTag(entry.hash, $event)"
-                class="p-0.5 hover:bg-neutral-700 rounded"
-                title="Tag this commit"
-              >
-                <Tag class="w-3 h-3 text-neutral-400" />
-              </button>
-              <button
-                v-if="!inCheckout.has(entry.hash)"
-                data-testid="cherry-pick"
-                @click.stop="sendRemotes({ type: 'START_OPERATION', kind: 'cherry-pick', target: entry.hash })"
-                class="p-0.5 hover:bg-neutral-700 rounded"
-                title="Pick this commit onto what is checked out"
-              >
-                <Cherry class="w-3 h-3 text-neutral-400" />
-              </button>
-              <button @click.stop="openRevertCommitDialog(entry)" class="p-0.5 hover:bg-neutral-700 rounded" title="Revert this commit">
-                <Undo2 class="w-3 h-3 text-neutral-400" />
-              </button>
-              <Loader2
-                v-if="history?.data.resettingTo === entry.hash"
-                data-testid="reset-busy"
-                class="w-3 h-3 animate-spin text-neutral-400"
-              />
-              <button
-                v-else
-                data-testid="reset-to-commit"
-                :disabled="!!history?.data.resettingTo"
-                @click.stop="pendingReset = entry"
-                class="p-0.5 hover:bg-neutral-700 rounded disabled:opacity-40"
-                title="Reset to this commit"
-              >
-                <RotateCw class="w-3 h-3 text-neutral-400" />
-              </button>
-              <button @click.stop="copyCommitHash(entry)" class="p-0.5 hover:bg-neutral-700 rounded" title="Copy commit hash">
-                <Copy class="w-3 h-3 text-neutral-400" />
-              </button>
-            </div>
-          </div>
-          <!-- A tag being made at this commit -->
-          <div v-if="tagging === entry.hash" class="mt-1.5 ml-5 flex items-center gap-1">
-            <input
-              ref="tagInput"
-              v-model="tagName"
-              type="text"
-              data-testid="tag-name"
-              placeholder="Tag name"
-              aria-label="Tag name"
-              @keydown.enter.prevent="createTag(entry.hash)"
-              @keydown.escape="endTag"
-              class="flex-1 min-w-0 px-2 py-0.5 text-xs bg-neutral-900 border border-neutral-700 rounded text-neutral-200"
-            />
-            <button class="px-2 py-0.5 text-[11px] rounded text-neutral-400 hover:bg-neutral-800" @click="endTag">Cancel</button>
-            <button
-              data-testid="tag-save"
-              :disabled="!tagName.trim()"
-              class="px-2 py-0.5 text-[11px] rounded text-neutral-200 bg-neutral-700 hover:bg-neutral-600 disabled:opacity-40"
-              @click="createTag(entry.hash)"
-              >Tag</button
-            >
-          </div>
-          <!-- A reword, over the commit's whole message once it is read -->
-          <div v-if="history?.data.rewording?.hash === entry.hash" class="mt-1.5 ml-5 flex flex-col gap-1">
-            <textarea
-              v-if="history.data.rewording.message !== null"
-              data-testid="reword-message"
-              aria-label="Commit message"
-              :value="history.data.rewording.message"
-              @input="rewordText = ($event.target as HTMLTextAreaElement).value"
-              @keydown.escape="cancelReword"
-              rows="3"
-              class="w-full px-2 py-1 text-xs bg-neutral-900 border border-neutral-700 rounded text-neutral-200 resize-y"
-            />
-            <div v-else class="text-[11px] text-neutral-500">Reading its message…</div>
-            <div class="flex gap-1 justify-end">
-              <button class="px-2 py-0.5 text-[11px] rounded text-neutral-400 hover:bg-neutral-800" @click="cancelReword">Cancel</button>
-              <button
-                data-testid="reword-save"
-                :disabled="history.data.rewording.message === null || !(rewordText ?? history.data.rewording.message).trim()"
-                class="px-2 py-0.5 text-[11px] rounded text-neutral-200 bg-neutral-700 hover:bg-neutral-600 disabled:opacity-40"
-                @click="
-                  sendHistory({
-                    type: 'REWRITE_COMMIT',
-                    hash: entry.hash,
-                    action: 'reword',
-                    message: rewordText ?? history.data.rewording.message!,
-                  })
-                "
-                >Reword</button
-              >
-            </div>
-          </div>
-        </div>
-      </div>
-      <button
-        v-if="history?.data.logCursor && !commitSearchQuery.trim()"
-        data-testid="load-more-log"
-        class="ml-5 mt-1 px-2 py-0.5 text-[11px] rounded text-neutral-400 hover:bg-neutral-800"
-        @click="sendHistory({ type: 'LOAD_MORE_LOG' })"
-        >Load more</button
-      >
-    </div>
-  </div>
+  </FoldedSection>
 
-  <!-- Revert Commit Dialog -->
-  <RevertDialog
-    :show="showRevertCommitDialog"
-    :file="null"
-    :customTitle="'Revert Commit'"
-    :customMessage="`Are you sure you want to revert commit ${pendingCommitShortHash}? This will create a new commit that undoes the changes.`"
-    reversible="Reverting the new commit brings the changes back."
-    @confirm="confirmRevertCommit"
-    @cancel="cancelRevertCommit"
-  />
-
-  <!-- Reset To Commit Dialog -->
-  <RevertDialog
-    :show="!!pendingReset"
-    :file="null"
-    :customTitle="'Reset to Commit'"
-    :customMessage="`Reset the branch to ${pendingReset?.hash.slice(0, 7)}? The commits after it leave the branch, and what they changed stays in the files, unstaged.`"
-    reversible="Undo puts the branch back where it was."
-    @confirm="confirmReset"
-    @cancel="pendingReset = null"
-  />
+  <Dialog
+    :open="rewording !== null"
+    title="Reword commit"
+    action="Reword"
+    :busy="isRewriting"
+    :action-disabled="!newMessage.trim()"
+    @update:open="send({ type: 'CANCEL_REWORD' })"
+    @submit="reword"
+  >
+    <Spinner v-if="rewording?.message === null" label="Loading the message…" />
+    <TextArea v-else v-model="newMessage" label="Commit message" hide-label :rows="5" data-testid="reword-message" />
+    <p v-if="whyNotReworded" role="alert" class="mt-2 whitespace-pre-wrap break-words text-xs text-danger">{{ whyNotReworded }}</p>
+  </Dialog>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, nextTick, watch } from 'vue';
-import type { CommitLogEntry } from '#features/code/fe/features/commit/state.ts';
-import {
-  ChevronDown,
-  ChevronRight,
-  RefreshCw,
-  Undo2,
-  RotateCw,
-  Copy,
-  Search,
-  X,
-  Cherry,
-  Pencil,
-  FoldVertical,
-  Trash2,
-  Tag,
-  Loader2,
-} from 'lucide-vue-next';
-import RevertDialog from '#features/code/fe/features/commit/RevertDialog.vue';
-import PanelResizer from '@apackdev/ui/layout/panel-resizer';
-import HistoryGraph from '#features/code/fe/features/commit/HistoryGraph.vue';
-import { laneRows } from '#features/code/fe/utils/history-lanes.ts';
-import { useState } from '#generated/state-fe.ts';
+import { computed, ref, watch } from 'vue';
+import { Cherry, Copy, FoldVertical, Pencil, RefreshCw, RotateCw, Tag, Trash2, Undo2 } from 'lucide-vue-next';
+import type { HistoryCommit } from '@apackdev/git';
+import type { Read } from '@apackdev/state';
+import { ask, notify } from '@apackdev/sdk/fe';
+import { useNow } from '@apackdev/ui/composables/useNow';
+import Badge from '@apackdev/ui/design/Badge';
+import Button from '@apackdev/ui/design/Button';
+import Dialog from '@apackdev/ui/design/Dialog';
+import IconButton from '@apackdev/ui/design/IconButton';
+import Spinner from '@apackdev/ui/design/Spinner';
+import TextArea from '@apackdev/ui/design/TextArea';
+import Tooltip from '@apackdev/ui/design/Tooltip';
+import Tree, { type TreeNode } from '@apackdev/ui/design/Tree';
+import { formatRelativeTime } from '@apackdev/ui/format';
+import { useState } from '#generated/fe.ts';
+import { laneRows, type LaneRow } from '../../utils/history-lanes.ts';
+import { confirmWrite } from './confirmations.ts';
+import FoldedSection from './FoldedSection.vue';
+import HistoryGraph from './HistoryGraph.vue';
+import RowActions, { type RowAction } from './RowActions.vue';
+import SectionRow, { SECTION_ROW } from './SectionRow.vue';
+import { useCommit } from './useCommit.ts';
 
-const props = defineProps<{
-  toast: { success: (title: string, message: string) => void } | undefined;
-}>();
+/** The commits of what is checked out, or those that changed one file, and what is done to one of them */
+const { commit: open, whenAnswered, part } = useCommit();
+const { state: history, send } = useState(() => part('history'));
+const { send: sendRemotes } = useState(() => part('remotes'));
 
-const { child } = useState('code');
-const { child: commitChild } = useState(() => child('commit'));
-const { state: history, send: sendHistory } = useState(() => commitChild('history'));
-const { send: sendRemotes } = useState(() => commitChild('remotes'));
-const commitLog = computed(() => (history.value?.data.commitLog ?? []) as CommitLogEntry[]);
-/** The commit a tag is being made at, and the name typed for it */
-const tagging = ref<string | null>(null);
-const tagName = ref('');
-const tagInput = ref<HTMLInputElement[] | null>(null);
-/** The button a tag or a reword was started from, which has the focus again once it is over */
-let startedFrom: HTMLElement | null = null;
-const returnFocus = () => nextTick(() => startedFrom?.focus());
-const startTag = (hash: string, event: MouseEvent) => {
-  startedFrom = event.currentTarget as HTMLElement;
-  tagging.value = hash;
-  tagName.value = '';
-  nextTick(() => tagInput.value?.[0]?.focus());
-};
-const createTag = (hash: string) => {
-  const name = tagName.value.trim();
-  if (!name) return;
-  sendRemotes({ type: 'CREATE_TAG', name, commit: hash });
-  endTag();
-};
-const endTag = () => {
-  tagging.value = null;
-  returnFocus();
-};
-const startReword = (hash: string, event: MouseEvent) => {
-  startedFrom = event.currentTarget as HTMLElement;
-  sendHistory({ type: 'START_REWORD', hash });
-};
-const cancelReword = () => {
-  sendHistory({ type: 'CANCEL_REWORD' });
-  returnFocus();
-};
+type Commit = Read<HistoryCommit>;
 
-/** The reword's text as edited, until it is saved or another commit is reworded */
-const rewordText = ref<string | null>(null);
+const commits = computed(() => history.value?.data.commits ?? []);
+/** The file whose history it is, where it is not that of everything */
+const path = computed(() => history.value?.data.path);
+
+const isOpen = ref(false);
+// A file's history is asked for elsewhere, to be seen here
 watch(
-  () => history.value?.data.rewording?.hash,
-  () => {
-    rewordText.value = null;
+  path,
+  (asked) => {
+    if (asked) isOpen.value = true;
   },
+  { immediate: true },
 );
-const lanes = computed(() => laneRows(commitLog.value));
-/** The commits shown that what is checked out already holds, which there is nothing to pick from: children come first */
+
+const query = ref('');
+const words = computed(() => query.value.trim().toLowerCase());
+const lanes = computed(() => laneRows(commits.value));
+/** Past so many lanes there is no room for the words beside them */
+const lanesDrawn = computed(() => Math.min(lanes.value.at(-1)?.width ?? 1, 8));
+const found = computed(() =>
+  commits.value.flatMap((commit, index): TreeNode<{ commit: Commit; lanes: LaneRow }>[] => {
+    const { hash, subject, authorName, refs } = commit;
+    const said = [subject, hash.slice(0, 7), authorName, ...refs].join(' ').toLowerCase();
+    return said.includes(words.value) ? [{ id: hash, name: subject, data: { commit, lanes: lanes.value[index]! } }] : [];
+  }),
+);
+
+const now = useNow();
+const aboutCommit = ({ hash, authorName, date }: Commit) => `${hash.slice(0, 7)} · ${authorName} · ${formatRelativeTime(date, now.value)}`;
+
+/** Those that what is checked out holds. A commit comes before its parents */
 const inCheckout = computed(() => {
   const held = new Set<string>();
-  for (const entry of commitLog.value) {
-    if (entry.refs.some((ref) => ref === 'HEAD' || ref.startsWith('HEAD ->'))) held.add(entry.hash);
-    if (held.has(entry.hash)) for (const parent of entry.parents) held.add(parent);
+  for (const { hash, parents, refs } of commits.value) {
+    if (refs.some((ref) => ref === 'HEAD' || ref.startsWith('HEAD ->'))) held.add(hash);
+    if (held.has(hash)) for (const parent of parents) held.add(parent);
   }
   return held;
 });
-const graphWidth = computed(() => Math.min(lanes.value.at(-1)?.width ?? 1, 8));
 
-// Search state
-const showCommitSearch = ref(false);
-const commitSearchQuery = ref('');
-const commitSearchInput = ref<HTMLInputElement | null>(null);
+function actionsOf({ hash, parents }: Commit): RowAction[] {
+  const isHeld = inCheckout.value.has(hash);
+  const resettingTo = history.value?.data.resettingTo;
+  return [
+    // A merge, or the first commit of all, has no one commit before it to be written upon anew
+    ...(isHeld && parents.length === 1
+      ? [
+          { label: 'Reword this commit…', icon: Pencil, run: () => send({ type: 'START_REWORD', hash }) },
+          {
+            label: 'Squash into previous, keeping its message',
+            icon: FoldVertical,
+            run: () => send({ type: 'REWRITE', hash, action: 'squash' }),
+          },
+          {
+            label: 'Drop this commit',
+            icon: Trash2,
+            run: () => send({ type: 'REWRITE', hash, action: 'drop' }),
+          },
+        ]
+      : []),
+    { label: 'Tag this commit…', icon: Tag, run: () => void tag(hash) },
+    ...(isHeld
+      ? []
+      : [
+          {
+            label: 'Cherry-pick this commit',
+            icon: Cherry,
+            run: () => sendRemotes({ type: 'START_OPERATION', kind: 'cherry-pick', target: hash }),
+          },
+        ]),
+    { label: 'Revert this commit…', icon: Undo2, run: () => void revert(hash) },
+    {
+      label: 'Reset to this commit…',
+      icon: RotateCw,
+      isBusy: resettingTo === hash,
+      disabled: Boolean(resettingTo) && resettingTo !== hash,
+      run: () => void reset(hash),
+    },
+    { label: 'Copy commit hash', icon: Copy, run: () => copyHash(hash) },
+  ];
+}
 
-// Local state
-const isCommitsExpanded = ref(false);
-const MIN_COMMITS_HEIGHT = 80;
-const MAX_COMMITS_HEIGHT = 400;
-const commitsHeight = ref(192);
-const showRevertCommitDialog = ref(false);
-const pendingCommitHash = ref<string | null>(null);
-const pendingCommitShortHash = ref('');
+const tag = (hash: string) =>
+  whenAnswered(ask({ title: 'Tag this commit', label: 'Tag name', action: 'Create tag' }), (name) =>
+    sendRemotes({ type: 'CREATE_TAG', name, commit: hash }),
+  );
 
-const onCommitsResize = (delta: number) => {
-  commitsHeight.value = Math.max(MIN_COMMITS_HEIGHT, Math.min(MAX_COMMITS_HEIGHT, commitsHeight.value - delta));
-};
+const revert = (hash: string) =>
+  whenAnswered(
+    confirmWrite(
+      `Revert commit ${hash.slice(0, 7)}?`,
+      'This creates a new commit that undoes its changes.',
+      'Revert commit',
+      'To bring the changes back, revert the new commit.',
+    ),
+    () => send({ type: 'REVERT', hash }),
+  );
 
-const toggleCommitsExpanded = () => {
-  isCommitsExpanded.value = !isCommitsExpanded.value;
-  if (!isCommitsExpanded.value && showCommitSearch.value) {
-    showCommitSearch.value = false;
-    commitSearchQuery.value = '';
-  }
-};
+const reset = (hash: string) =>
+  whenAnswered(
+    confirmWrite(
+      `Reset the branch to ${hash.slice(0, 7)}?`,
+      'Later commits are removed from the branch. Their changes stay in your files, unstaged.',
+      'Reset branch',
+      'Undo moves the branch back.',
+    ),
+    () => send({ type: 'RESET_TO', hash }),
+  );
 
-const refreshCommitLog = () => {
-  sendHistory({ type: 'LOG_LIST' });
-};
+function copyHash(hash: string) {
+  void window.electronAPI?.clipboard.writeText(hash);
+  notify({ kind: 'success', title: 'Commit hash copied' });
+}
 
-const openRevertCommitDialog = (entry: CommitLogEntry) => {
-  pendingCommitHash.value = entry.hash;
-  pendingCommitShortHash.value = entry.hash.slice(0, 7);
-  showRevertCommitDialog.value = true;
-};
+// The message a commit gets in place of its own, which is there to begin with once it was read. The dialog stays until
+// the commit has it, and says why where git refuses, so that nothing typed is lost
+const rewording = computed(() => history.value?.data.rewording ?? null);
+const newMessage = ref('');
+const isAsked = ref(false);
+watch(
+  () => rewording.value?.message,
+  (message) => {
+    newMessage.value = message ?? '';
+    isAsked.value = false;
+  },
+);
+const isRewriting = computed(() => (history.value?.pending.rewrite ?? 0) > 0);
+const whyNotReworded = computed(() => (isAsked.value && !isRewriting.value ? open.value?.data.failure?.message : undefined));
 
-const confirmRevertCommit = () => {
-  if (pendingCommitHash.value) {
-    sendHistory({ type: 'REVERT_COMMIT', hash: pendingCommitHash.value });
-  }
-  showRevertCommitDialog.value = false;
-  pendingCommitHash.value = null;
-  pendingCommitShortHash.value = '';
-};
-
-const cancelRevertCommit = () => {
-  showRevertCommitDialog.value = false;
-  pendingCommitHash.value = null;
-  pendingCommitShortHash.value = '';
-};
-
-/** The commit a reset waits on the user's yes to go back to */
-const pendingReset = ref<CommitLogEntry | null>(null);
-const confirmReset = () => {
-  const entry = pendingReset.value;
-  pendingReset.value = null;
-  if (entry) sendHistory({ type: 'RESET_TO_COMMIT', hash: entry.hash });
-};
-
-const copyCommitHash = (entry: CommitLogEntry) => {
-  navigator.clipboard.writeText(entry.hash);
-  props.toast?.success('Copied', 'Commit hash copied to clipboard');
-};
-
-const filteredCommits = computed(() => {
-  const query = commitSearchQuery.value.trim();
-  if (!query) return commitLog.value;
-  const lowerQuery = query.toLowerCase();
-  return commitLog.value.filter((entry: CommitLogEntry) => {
-    const text = `${entry.subject} ${entry.hash.slice(0, 7)} ${entry.authorName} ${entry.refs.join(' ')}`.toLowerCase();
-    return text.includes(lowerQuery);
-  });
-});
-
-const toggleCommitSearch = async () => {
-  showCommitSearch.value = !showCommitSearch.value;
-  if (showCommitSearch.value) {
-    await nextTick();
-    commitSearchInput.value?.focus();
-  } else {
-    commitSearchQuery.value = '';
-  }
-};
-
-const formatCommitDate = (dateStr: string) => {
-  try {
-    const date = new Date(dateStr);
-    const now = new Date();
-    const diffMs = now.getTime() - date.getTime();
-    const diffMins = Math.floor(diffMs / 60000);
-    if (diffMins < 1) return 'just now';
-    if (diffMins < 60) return `${diffMins}m ago`;
-    const diffHours = Math.floor(diffMins / 60);
-    if (diffHours < 24) return `${diffHours}h ago`;
-    const diffDays = Math.floor(diffHours / 24);
-    if (diffDays < 30) return `${diffDays}d ago`;
-    const diffMonths = Math.floor(diffDays / 30);
-    if (diffMonths < 12) return `${diffMonths}mo ago`;
-    return `${Math.floor(diffMonths / 12)}y ago`;
-  } catch {
-    return dateStr;
-  }
-};
-
-const formatRefs = (refs: string[]) => (refs[0] ?? '').replace(/^HEAD -> /, '');
+function reword() {
+  if (!rewording.value) return;
+  isAsked.value = true;
+  send({ type: 'REWRITE', hash: rewording.value.hash, action: 'reword', message: newMessage.value });
+}
 </script>

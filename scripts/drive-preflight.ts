@@ -1,45 +1,38 @@
-/** Advisory only: driving an intentionally stale build remains supported. */
+// Says when the build that is about to be driven is older than its source. Only says it: driving an old build is a
+// thing one may want.
 import * as fs from 'node:fs';
 import path from 'node:path';
-import { readPackBuildInputs, assertPackBuildInputsCurrent } from '@apackdev/host/build/pack-build-inputs';
-import { inputFiles, repoRelative, skipsFingerprint, REPO_ROOT } from '@apackdev/host/build/packages-built';
-import { CHAIN_STEPS } from './lib/chain-steps.ts';
-import { unitFor } from './lib/chain-stamps.ts';
+import { assertPackBuildCurrent } from '@apackdev/host/build/pack-receipt';
+import { REPO_ROOT } from '@apackdev/host/build/packages-built';
+import { readsFile, treePaths } from './lib/runner.ts';
+import { PROGRAMS } from './lib/steps.ts';
 
-interface Edge {
-  readonly file: string;
-  readonly at: number;
+/** The file of `files` that was written last, with when */
+function newest(files: readonly string[]): { readonly file: string; readonly at: number } | undefined {
+  const written = files.map((file) => ({ file, at: fs.statSync(path.join(REPO_ROOT, file)).mtimeMs }));
+  return written.reduce<(typeof written)[number] | undefined>((last, each) => (last && last.at >= each.at ? last : each), undefined);
 }
 
-/** Runtime builds retain their separate, best-effort timestamp nudge. */
-function newest(targets: readonly string[], prune = false): Edge | undefined {
-  let found: Edge | undefined;
-  for (const target of targets) {
-    for (const file of inputFiles(target)) {
-      if (prune && skipsFingerprint(file)) continue;
-      const at = fs.statSync(file, { throwIfNoEntry: false })?.mtimeMs;
-      if (at !== undefined && (found === undefined || at > found.at)) found = { file, at };
-    }
-  }
-  return found;
-}
+/** What is in a built directory, which is nothing before its first build */
+const builtIn = (dir: string) =>
+  fs.existsSync(path.join(REPO_ROOT, dir))
+    ? fs.readdirSync(path.join(REPO_ROOT, dir), { recursive: true, encoding: 'utf8' }).map((file) => path.join(dir, file))
+    : [];
 
 export function stalenessWarnings(): string[] {
   const warnings: string[] = [];
-  const root = path.join(REPO_ROOT, 'packages/default-setup');
   try {
-    assertPackBuildInputsCurrent(root, readPackBuildInputs(path.join(root, 'dist')));
+    assertPackBuildCurrent(path.join(REPO_ROOT, 'packages/default-setup'));
   } catch (error) {
-    warnings.push(`the pack the app ships: ${error instanceof Error ? error.message : String(error)} — \`npm run build:default-setup\``);
+    warnings.push(`the pack the app ships: ${error instanceof Error ? error.message : String(error)} (\`npm run build:default-setup\`)`);
   }
-  const runtime = CHAIN_STEPS.find((step) => step.name === 'build:runtime')!;
-  const unit = unitFor(runtime);
-  const source = newest(unit.inputs, true);
-  const built = newest(unit.outputs);
-  if (source && built && source.at > built.at) {
-    warnings.push(
-      `the renderer, main, preload and the API: ${repoRelative(source.file)} is newer than the build — \`npm run build:runtime\``,
-    );
+  const files = treePaths(REPO_ROOT);
+  for (const program of PROGRAMS) {
+    const source = newest(files.filter((file) => readsFile(program, file)));
+    const built = newest(program.outputs!.flatMap(builtIn));
+    if (source && built && source.at > built.at) {
+      warnings.push(`${program.cwd}: ${source.file} is newer than its build (\`npm run build:app\`)`);
+    }
   }
   return warnings;
 }

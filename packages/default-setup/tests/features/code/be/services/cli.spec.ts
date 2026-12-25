@@ -1,43 +1,28 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AppGitRepository } from '#features/code/be/services/app-git-repository.ts';
-import * as githubFeature from '#features/code/be/features/github.ts';
-import { featureSettings } from '#generated/settings.ts';
+import { AppGitRepository } from '#features/sourceControl/be/app-git-repository.ts';
+import * as githubFeature from '#features/pullRequests/be/on-github.ts';
+import { query, write } from '#generated/ears.ts';
+import { settingsOf } from '#generated/settings.ts';
+import { rememberFolder } from '#features/code/be/last-folder.ts';
 import { cliService } from '#features/code/be/services/cli.ts';
 
 describe('cliService repository lifecycle', () => {
-  let baseDirectory: string | null = '/repo-a';
-  let defaultBaseDirectory: string | null = null;
+  const setDefaultFolder = (folder: string | null) => settingsOf('code').set({ path: ['defaultBaseDirectory'], value: folder });
   const opened: AppGitRepository[] = [];
   const closed: AppGitRepository[] = [];
 
   beforeEach(() => {
-    baseDirectory = '/repo-a';
-    defaultBaseDirectory = null;
+    rememberFolder('/repo-a');
     opened.length = 0;
     closed.length = 0;
-
-    const realForFeature = featureSettings.forFeature.bind(featureSettings);
-    vi.spyOn(featureSettings, 'forFeature').mockImplementation(((feature: string) => {
-      if (feature === 'code') {
-        return {
-          ...realForFeature('code'),
-          get: () => ({
-            ...realForFeature('code').get(),
-            baseDirectory,
-            defaultBaseDirectory,
-          }),
-        };
-      }
-      return realForFeature(feature as never);
-    }) as typeof featureSettings.forFeature);
 
     vi.spyOn(AppGitRepository.prototype, 'readCurrentBranch').mockImplementation(async function (this: AppGitRepository) {
       opened.push(this);
       return `main-${this.getWorkingDir()}`;
     });
-    vi.spyOn(AppGitRepository.prototype, 'commit').mockImplementation(async function (this: AppGitRepository) {
+    vi.spyOn(AppGitRepository.prototype, 'readDiff').mockImplementation(async function (this: AppGitRepository) {
       opened.push(this);
-      throw new Error('commit failed');
+      throw new Error('no diff');
     });
     vi.spyOn(AppGitRepository.prototype, 'close').mockImplementation(async function (this: AppGitRepository) {
       closed.push(this);
@@ -50,7 +35,7 @@ describe('cliService repository lifecycle', () => {
 
   it('closes every opened AppGitRepository after each call, including across directory changes', async () => {
     expect(await cliService.git.readCurrentBranch()).toBe('main-/repo-a');
-    baseDirectory = '/repo-b';
+    rememberFolder('/repo-b');
     expect(await cliService.git.readCurrentBranch()).toBe('main-/repo-b');
 
     expect(opened.map((repo) => repo.getWorkingDir())).toEqual(['/repo-a', '/repo-b']);
@@ -58,23 +43,23 @@ describe('cliService repository lifecycle', () => {
   });
 
   it('works in the folder last opened, then in the default one, unless the work names its own', async () => {
-    defaultBaseDirectory = '/default';
+    setDefaultFolder('/default');
     expect(cliService.workingFolder()).toBe('/repo-a');
     expect(await cliService.git.readCurrentBranch()).toBe('main-/repo-a');
     expect(await cliService.git.readCurrentBranch({ cwd: '/named' })).toBe('main-/named');
 
-    baseDirectory = null;
+    for (const id of query('LastFolder').ids()) write(id).destroy();
     expect(cliService.workingFolder()).toBe('/default');
     expect(await cliService.git.readCurrentBranch()).toBe('main-/default');
 
-    defaultBaseDirectory = null;
+    setDefaultFolder(null);
     expect(cliService.workingFolder()).toBeUndefined();
-    await expect(cliService.git.readCurrentBranch()).rejects.toThrow('No project directory configured');
+    await expect(cliService.git.readCurrentBranch()).rejects.toThrow('No folder is open');
   });
 
   it('closes the AppGitRepository even when the git operation throws', async () => {
-    baseDirectory = '/repo-fail';
-    await expect(cliService.git.commit('boom')).rejects.toThrow('commit failed');
+    rememberFolder('/repo-fail');
+    await expect(cliService.git.readDiff()).rejects.toThrow('no diff');
 
     expect(opened.map((repo) => repo.getWorkingDir())).toEqual(['/repo-fail']);
     expect(closed).toEqual(opened);

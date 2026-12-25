@@ -205,7 +205,7 @@ describe('local preview builds', () => {
       mime: ['x-scheme-handler/apack-preview'],
     });
     // The `apack` command line tool is installed under its own name, which no app executable may take
-    const cli = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../apack-cli/package.json'), 'utf8')) as {
+    const cli = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../tools/package.json'), 'utf8')) as {
       bin: Record<string, string>;
     };
     expect(Object.keys(cli.bin)).toContain('apack');

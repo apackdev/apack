@@ -2,7 +2,8 @@
 // window is not focused, and the notification is the main process's: a window cannot show one while it is unfocused,
 // which is the case this exists for. The title and body come from a program, so they are untrusted whatever asked, and
 // their length is the one rule decided here.
-import { Notification, type IpcMain } from 'electron';
+import { Notification } from 'electron';
+import { windowsAppear } from '../app-window.ts';
 
 /** The longest title a notification may carry. Longer text is refused rather than cut, since a cut title is another title. */
 export const MAX_NOTIFICATION_TITLE = 200;
@@ -27,17 +28,28 @@ export function notificationProblem(title: unknown, body: unknown, tag?: unknown
   return undefined;
 }
 
-/** Shows a system notification with `title` and `body`, answering whether it was shown */
+/** Whether one can be shown: a run whose windows stay off the person's screen puts no notification there either */
+export const canNotify = (): boolean => windowsAppear() && Notification.isSupported();
+
+/** Hands the system a notification to show. It may refuse, as where its settings have the app's turned off: the log says so */
+export function notify(title: string, body: string): Notification {
+  const notification = new Notification({ title, body });
+  notification.on('failed', (_event, why) => console.warn('[notify] The system showed no notification:', why));
+  notification.show();
+  return notification;
+}
+
+/** Shows a system notification with `title` and `body`, answering whether it was one to show */
 export function showNotification(title: unknown, body: unknown): boolean {
   if (notificationProblem(title, body) !== undefined) return false;
-  if (!Notification.isSupported()) return false;
-  new Notification({ title: title as string, body: body as string }).show();
+  if (!canNotify()) return false;
+  notify(title as string, body as string);
   return true;
 }
 
 /**
  * How long a shown tag is remembered. Every window showing the code surface receives a terminal's bell, so one bell
- * reaches the handler once per unfocused window, each with the same tag; a tag shown within this window is not shown
+ * is asked for once per unfocused window, each time with the same tag; a tag shown within this time is not shown
  * again. Past it the tag is forgotten, so the set holds only the tags shown in the last minute. The bound is time
  * rather than a count: a bell is a human-scale event, and a program that rings faster than this is not one the
  * person can read anyway.
@@ -45,13 +57,13 @@ export function showNotification(title: unknown, body: unknown): boolean {
 export const TAG_MEMORY_MS = 60_000;
 
 /**
- * Answers the window's `notify:show` request with `showNotification`. An ask carrying a tag is shown once per tag
- * within `TAG_MEMORY_MS`; identity is the tag, so two bells with the same title and body but different tags both
- * show, and an ask with no tag is shown every time. `now` is the clock the tags are measured on.
+ * Shows notifications as windows ask for them, answering whether each was shown. An ask carrying a tag is shown once
+ * per tag within `TAG_MEMORY_MS`; identity is the tag, so two bells with the same title and body but different tags
+ * both show, and an ask with no tag is shown every time. `now` is the clock the tags are measured on.
  */
-export function registerNotifyHandler(ipc: Pick<IpcMain, 'handle'>, now: () => number = Date.now): void {
+export function createNotifier(now: () => number = Date.now): (title: unknown, body: unknown, tag?: unknown) => boolean {
   const shownAt = new Map<string, number>();
-  ipc.handle('notify:show', (_event, title: unknown, body: unknown, tag?: unknown) => {
+  return (title, body, tag) => {
     if (notificationProblem(title, body, tag) !== undefined) return false;
     const at = now();
     for (const [key, when] of shownAt) {
@@ -62,5 +74,5 @@ export function registerNotifyHandler(ipc: Pick<IpcMain, 'handle'>, now: () => n
     const shown = showNotification(title, body);
     if (shown && identity !== undefined) shownAt.set(identity, at);
     return shown;
-  });
+  };
 }

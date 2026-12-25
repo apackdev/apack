@@ -1,8 +1,7 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { chmodSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { tsImport } from 'tsx/esm/api';
 import { primaryWorktree } from './lib/worktrees.mjs';
 
 /** @param {string} root @param {string[]} args */
@@ -71,7 +70,7 @@ export function settleCandidate(root, candidate) {
   try {
     git(root, ['worktree', 'remove', '--force', candidate.dir]);
   } catch {
-    // Git stops at the first file it cannot remove, and a captured compiler's tree is read-only by design
+    // Git stops at the first file it cannot remove, which one read-only folder a step left is enough for
     makeWritable(candidate.dir);
     rmSync(candidate.dir, { recursive: true, force: true });
     git(root, ['worktree', 'prune']);
@@ -86,48 +85,23 @@ function makeWritable(dir) {
   for (const entry of readdirSync(dir)) makeWritable(path.join(dir, entry));
 }
 
-/** How long a whole strict chain may run on the clock, before any wait for another checkout's */
-const CHAIN_WALL_MS = 7_200_000;
-
-/** @param {string} dir @param {string[]} args */
-async function npm(dir, args) {
-  const { boundedSpawn } = await tsImport('./lib/bounded-spawn.ts', import.meta.url);
-  const { BUDGET_MS } = await tsImport('./lib/step-budgets.ts', import.meta.url);
-  const { MACHINE_WAIT_MS } = await tsImport('./lib/machine-lock.ts', import.meta.url);
-  // The full strict chain contains the complete acceptance pools; it is not one install scenario. It may wait for another
-  // checkout's chain on the way, doing nothing for as long, so its own steps' watchdogs are what catch a hang in it
-  const chain = args.includes('chain');
-  // A whole chain is bounded on the clock (`idleMs: false` below), so by a wall time of its own: two hours of steps
-  // and the wait. A class is a budget of CPU, which is what the install below is given
-  const budget = chain ? CHAIN_WALL_MS + MACHINE_WAIT_MS : BUDGET_MS.suite.ms;
-  const result = await boundedSpawn(process.platform === 'win32' ? 'npm.cmd' : 'npm', args, budget, {
-    cwd: dir,
-    stream: true,
-    ...(chain ? { idleMs: false } : {}),
-    shell: process.platform === 'win32',
-    env: { ...process.env, NODE_ENV: 'development' },
-  });
-  if (result.code !== 0) {
-    const why = result.timedOut ? 'timed out' : `failed (exit ${result.code})`;
-    throw new Error(`npm ${args.join(' ')} ${why}. Checkout retained at ${dir}.`);
-  }
+/** Runs npm in a checkout that is kept when it fails. @param {string} dir @param {string[]} args */
+function npm(dir, args) {
+  const { status } = spawnSync('npm', args, { cwd: dir, stdio: 'inherit', shell: process.platform === 'win32' });
+  if (status !== 0) throw new Error(`npm ${args.join(' ')} failed (exit ${status}). Checkout retained at ${dir}.`);
 }
 
-/** A cold checkout needs API declarations and pack codegen before typechecks or a built app launch. @param {string} dir */
-async function setup(dir) {
-  await npm(dir, ['ci', '--no-audit', '--no-fund']);
-  await npm(dir, ['run', 'build:default-setup']);
-  await npm(dir, ['run', 'build:runtime']);
-}
+/** The development dependencies too, whatever NODE_ENV this shell was left with. @param {string} dir */
+const install = (dir) => npm(dir, ['ci', '--include=dev', '--no-audit', '--no-fund']);
 
-async function main() {
+function main() {
   const [operation, ...args] = process.argv.slice(2);
   if (args.includes('--help') || args.includes('-h') || !operation) {
     console.log(`npm run session:new -- <name> [base-ref]
   Creates session/<name> in a separate worktree and installs/builds its own dependencies and app.
 npm run session:check -- <branch> [branch...]
   Combines this checkout's HEAD with committed branches in a separate worktree.
-  Runs the full strict chain. Does not merge, commit or reset your source branches.
+  Runs the whole chain, whatever has passed before. Does not merge, commit or reset your source branches.
   A pass keeps the chain's evidence under .apack/session-check/ and removes the candidate; a failure keeps the
   candidate for inspection, to be removed with git worktree remove.`);
     return;
@@ -136,14 +110,15 @@ npm run session:check -- <branch> [branch...]
   if (operation === 'new' && args.length >= 1 && args.length <= 2) {
     const dir = createSession(root, args[0], args[1]);
     console.log(`Session checkout: ${dir}`);
-    await setup(dir);
+    install(dir);
+    npm(dir, ['run', 'build:app']);
     console.log(
       `Ready. Continue your editing session in ${dir}.\nRun npm run dev there; its app and driver default to this worktree's profile.`,
     );
   } else if (operation === 'check') {
     const candidate = prepareIntegration(root, args);
-    await setup(candidate.dir);
-    await npm(candidate.dir, ['run', 'chain', '--', '--strict', '--all', '--cores', '2']);
+    install(candidate.dir);
+    npm(candidate.dir, ['run', 'chain', '--', '--all', '--cores', '2']);
     if (git(candidate.dir, ['rev-parse', 'HEAD']) !== candidate.commit || git(candidate.dir, ['status', '--porcelain'])) {
       throw new Error(`The candidate changed during validation. Inspect ${candidate.dir} and rerun before merging.`);
     }
@@ -160,8 +135,10 @@ npm run session:check -- <branch> [branch...]
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
-  main().catch((error) => {
+  try {
+    main();
+  } catch (error) {
     console.error(error instanceof Error ? error.message : error);
     process.exitCode = 1;
-  });
+  }
 }

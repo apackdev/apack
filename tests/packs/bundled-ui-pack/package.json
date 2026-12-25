@@ -9,7 +9,7 @@
   "scripts": {
     "build": "apack pack build",
     "validate": "apack pack validate",
-    "typecheck": "tsc --noEmit",
-    "test:e2e": "apack pack test"
+    "typecheck": "vue-tsc --noEmit",
+    "test:app": "apack pack test"
   }
 }

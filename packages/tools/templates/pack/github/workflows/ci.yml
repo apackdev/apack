@@ -1,0 +1,31 @@
+# For when the @apackdev packages are on npm, where they aren't yet: until then `npm ci` finds neither them nor a lockfile
+name: Checks
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24.22.2
+          cache: npm
+      - name: Install pinned npm
+        run: npm install -g npm@11.21.1
+
+      # `prepare` generates src/__generated__, which everything below reads
+      - run: npm ci
+
+      - run: npx apack pack validate
+
+      - run: npm run typecheck
+
+      - run: npm test
+
+      - run: npx apack pack build

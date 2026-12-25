@@ -1,68 +1,31 @@
 <template>
-  <div class="flex-1 flex flex-col items-center pt-16 px-6 text-center overflow-auto">
-    <div class="flex flex-col items-center gap-3">
-      <div class="w-10 h-10 rounded-xl bg-neutral-800/80 flex items-center justify-center">
-        <FolderOpen class="w-5 h-5 text-neutral-500" />
-      </div>
-      <div>
-        <p class="text-sm text-neutral-400">No directory selected</p>
-        <p class="text-xs text-neutral-600 mt-0.5">Browse files or open a project</p>
-      </div>
-      <button
-        @click="handleDirectorySelect"
-        class="px-4 py-1.5 text-xs bg-blue-600 hover:bg-blue-500 text-white rounded-md transition-colors font-medium"
-      >
-        Select a Directory
-      </button>
-    </div>
-
-    <!-- Project quick-open -->
-    <div v-if="allProjects.length > 0" class="mt-6 w-full max-w-[200px]">
-      <div class="flex items-center gap-2 mb-2">
-        <div class="flex-1 h-px bg-neutral-800" />
-        <span class="text-[10px] uppercase tracking-wider text-neutral-600 font-medium">Projects</span>
-        <div class="flex-1 h-px bg-neutral-800" />
-      </div>
-      <div class="flex flex-col gap-0.5">
-        <button
-          v-for="{ project } in allProjects"
-          :key="project.name"
-          @click="handleProjectOpen(project.directories[0])"
-          class="flex items-center gap-2.5 px-3 py-2 text-xs text-neutral-400 hover:text-neutral-200 hover:bg-neutral-800/80 rounded-md transition-colors text-left group"
-        >
-          <div
-            class="w-2 h-2 rounded-full flex-shrink-0 ring-2 ring-transparent group-hover:ring-current/10 transition-all"
-            :style="{ backgroundColor: project.color }"
-          />
-          {{ project.name }}
-        </button>
-      </div>
-    </div>
+  <div class="min-h-0 flex-1 overflow-y-auto">
+    <EmptyState :icon="FolderOpen" title="No folder open" text="Choose a folder to work in, or open a project.">
+      <Button variant="solid" tone="accent" @click="chooseFolder">Choose folder…</Button>
+    </EmptyState>
+    <section v-if="projects.length > 0" class="mx-auto max-w-60 px-3 pb-6" aria-label="Projects">
+      <h3 class="px-2 pb-1 text-xs font-medium text-fg-subtle">Projects</h3>
+      <RowButton v-for="{ name, color, directories } in projects" :key="name" @click="openFolder(directories[0]!)">
+        <template #icon><component :is="dotOf(color)" /></template>
+        {{ name }}
+      </RowButton>
+    </section>
   </div>
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue';
 import { FolderOpen } from 'lucide-vue-next';
-import { useState } from '#generated/state-fe.ts';
-import { useProjectActions } from './explorer/composables/useProjectActions.ts';
+import Button from '@apackdev/ui/design/Button';
+import { dotOf } from '@apackdev/ui/design/dot-of';
+import EmptyState from '@apackdev/ui/design/EmptyState';
+import RowButton from '@apackdev/ui/design/RowButton';
+import { useAppSettings } from '#generated/fe.ts';
+import { useOpenFolder } from './useOpenFolder.ts';
 
-const { child } = useState('code');
-const { send: sendExplorer } = useState(() => child('explorer'));
+/** In place of a panel that is over a folder, while none is open */
+const { chooseFolder, openFolder } = useOpenFolder();
 
-const { allProjects } = useProjectActions();
-
-const handleDirectorySelect = async () => {
-  try {
-    const directoryPath = await window.electronAPI?.fileUtils.selectDirectory();
-    if (directoryPath) {
-      sendExplorer({ type: 'explorer.SET_BASE_DIRECTORY', path: directoryPath });
-    }
-  } catch (error) {
-    console.error('Error selecting directory:', error);
-  }
-};
-
-const handleProjectOpen = (path: string) => {
-  sendExplorer({ type: 'explorer.SET_BASE_DIRECTORY', path });
-};
+const { value: settings } = useAppSettings();
+const projects = computed(() => (settings.value?.projects ?? []).filter(({ directories }) => directories.length > 0));
 </script>

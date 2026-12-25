@@ -1,0 +1,97 @@
+/// <reference lib="dom" />
+import { entityTypeOf, type EARS } from '@elmdb/ears';
+/** Canonical entity wire type, available through the frontend SDK. */
+export { entityTypeOf };
+import type { System } from '@apackdev/state';
+import type { OpenEntity } from '../events/index.ts';
+import { boundFeHost } from '../runtime/fe-host.ts';
+import { getDesignated, hasDesignation } from '../designations/index.ts';
+import type { SurfaceEvent } from './shell.ts';
+import { splitRef } from '../ids/refs.ts';
+import { settingsTargetPath, type SettingsTarget } from '../types/settings.ts';
+import { summarizeUrl, webUrlProblem } from '../utils/web-url.ts';
+import { createLogger } from '../logger/index.ts';
+
+export type { SurfaceEvent } from './shell.ts';
+
+/** The app shell among the surfaces of its window */
+export const HOST_APPLICATION_REF = 'host/application';
+
+function getStateSystem(): System {
+  return boundFeHost().stateSystem;
+}
+
+/**
+ * Opens the surface at `ref` and hands its actor `event`, checking nothing about either: the untyped half of the
+ * `openSurface` a pack's `#generated/fe` builds over this, as `untypedQuery` is of `query`. Pack code naming a surface
+ * itself uses the generated one, which checks the name and the event at compile time; this is for a ref that
+ * arrives as data — a link block's target — and for host code, which has no pack to be typed against.
+ *
+ * The shell does the opening, so a ref whose pack's frontend is still loading opens once it has loaded, and one no
+ * pack provides is reported to the user once loading has settled. Only a string that isn't a ref at all is refused
+ * here.
+ */
+export function untypedOpenSurface(ref: string, event?: SurfaceEvent | SurfaceEvent[]): void {
+  if (!splitRef(ref)) throw new Error(`"${ref}" doesn't name a surface: a surface is named "<packId>/<featureId>"`);
+  const events = event === undefined ? [] : Array.isArray(event) ? event : [event];
+  getStateSystem().send({ ref: HOST_APPLICATION_REF }, { type: 'OPEN_SURFACE', surface: ref, events });
+}
+
+const links = createLogger('links');
+
+/**
+ * Opens a link the way the user chose. The surface playing the `browser` role takes `LINK.OPEN { url }` and decides,
+ * by its own settings (a tab of its own, or the system's browser); with no surface in that role, the system's browser.
+ *
+ * **The scheme is checked here, before either branch.** A URL reaching this function is untrusted text: a page's, a
+ * model's answer's, a pack's. The system's browser is only opened by the same rule (`webUrlProblem`, in main), while a
+ * surface in the `browser` role gets the URL as it is. A refusal is logged without the query, which may carry a token,
+ * and opens nothing: the link is data the app was given, not a caller's mistake to throw at.
+ */
+export function openLink(url: string): void {
+  const problem = webUrlProblem(url);
+  if (problem) {
+    links.warn(`Refused to open "${summarizeUrl(url)}": ${problem}`);
+    return;
+  }
+  const ref = hasDesignation('browser') ? getDesignated('browser') : undefined;
+  const sys = ref ? getStateSystem() : undefined;
+  // Reaching the running surface directly rather than asking the shell, because the lookup *is* the decision: a shell
+  // request for a surface that isn't here waits and then tells the user, where this has somewhere better to go.
+  if (sys && ref && sys.read({ ref })) sys.send({ ref }, { type: 'LINK.OPEN', url });
+  else window.electronAPI?.shell?.openExternal(url);
+}
+
+/** The app's own pages of Settings */
+export type AppSettingsPage = 'application' | 'shortcuts' | 'providers' | 'projects' | 'personal' | 'data' | 'json' | 'help' | 'packs';
+
+/** A page of Settings: one of the app's own, or that of a feature's settings or of a pack's group of them */
+export type SettingsPageTarget = AppSettingsPage | Exclude<SettingsTarget, { kind: 'app' }>;
+
+/** Open a page of Settings. */
+export function openSettings(page: SettingsPageTarget): void {
+  untypedOpenSurface('host/settings', { type: 'PAGE.OPEN', page: typeof page === 'string' ? page : settingsTargetPath(page).join('/') });
+}
+
+/** Open Settings → Help at the index, a feature's articles, or one pack-qualified article. */
+export function openHelp(target: import('../framework/pack-help.ts').HelpTarget = {}): void {
+  if (target.articleId && !target.packId) throw new Error('Opening an article requires its packId.');
+  if (target.featureId && !target.packId) throw new Error('Filtering help by feature requires its packId.');
+  untypedOpenSurface('host/settings', { type: 'HELP.OPEN', target });
+}
+
+/** Open the declared destination for an entity in this window. */
+export function openEntity(id: EARS.EntityId): void {
+  getStateSystem().send({ ref: HOST_APPLICATION_REF }, { type: 'OPEN_ENTITY', id });
+}
+
+/** A destination guard; bind E to the surface contract's `opens` union. */
+export function entityIs<E extends string>({ event }: { event: { type: string; id?: unknown } }, params: { entity: E }): boolean {
+  return (
+    event.type === 'OPEN_ENTITY'
+    && 'id' in event
+    && typeof event.id === 'string'
+    && event.id.includes('-')
+    && entityTypeOf(event.id as OpenEntity['id']) === params.entity
+  );
+}

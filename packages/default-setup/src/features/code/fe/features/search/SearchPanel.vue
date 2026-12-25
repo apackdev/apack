@@ -1,394 +1,223 @@
 <template>
-  <div class="flex flex-col h-full">
-    <!-- Header -->
-    <CodePanelHeader :icon="Search" title="Search"> </CodePanelHeader>
+  <div class="flex h-full min-w-0 flex-col overflow-hidden">
+    <CodePanelHeader :icon="Search" title="Search" />
 
-    <!-- Show only error if no directory selected -->
-    <NoDirectoryState v-if="!baseDirectory" />
-
-    <!-- Show normal UI only when directory is selected -->
-    <template v-else>
-      <!-- Search Input Section -->
-      <div class="p-4 border-b border-neutral-800 bg-neutral-800/50">
-        <!-- Search Input with Inline Filters -->
-        <div class="flex items-stretch mb-3 overflow-hidden border rounded bg-neutral-900 border-neutral-700 focus-within:border-blue-500">
-          <input
-            ref="searchInput"
-            v-model="searchQuery"
-            @keyup.enter="performSearch"
-            @input="performSearch"
-            type="text"
-            aria-label="Search in files"
-            :placeholder="searchPlaceholder"
-            class="flex-1 px-3 py-1.5 text-sm bg-transparent border-none outline-none text-neutral-100 placeholder-neutral-500"
+    <NoDirectoryState v-if="!folder" />
+    <template v-else-if="search">
+      <div class="flex shrink-0 flex-col gap-2 border-b border-line p-2">
+        <div class="flex items-center gap-0.5">
+          <SearchBox
+            ref="box"
+            label="Search in files"
+            :placeholder="`Search in ${lastNameOf(folder)}`"
+            :model-value="search.data.query"
+            @update:model-value="send({ type: 'search.TYPE', query: $event })"
+            @keydown.enter="!$event.isComposing && send({ type: 'search.START' })"
           />
-          <div class="flex items-stretch">
-            <button
-              type="button"
-              :aria-pressed="search?.data.searchOptions.caseSensitive ?? false"
-              @click="toggleOption('caseSensitive')"
-              :class="[
-                'px-2 py-1.5 text-xs transition-colors border-r border-l border-neutral-700',
-                search?.data.searchOptions.caseSensitive ? 'bg-blue-600 text-white' : 'text-neutral-400 hover:bg-neutral-700',
-              ]"
-              title="Match Case"
-              aria-label="Match Case"
-            >
-              Aa
-            </button>
-            <button
-              type="button"
-              :aria-pressed="search?.data.searchOptions.wholeWord ?? false"
-              @click="toggleOption('wholeWord')"
-              :class="[
-                'px-2 py-1.5 text-xs transition-colors border-r border-neutral-700',
-                search?.data.searchOptions.wholeWord ? 'bg-blue-600 text-white' : 'text-neutral-400 hover:bg-neutral-700',
-              ]"
-              title="Match Whole Word"
-              aria-label="Match Whole Word"
-            >
-              ab
-            </button>
-            <button
-              type="button"
-              :aria-pressed="search?.data.searchOptions.useRegex ?? false"
-              @click="toggleOption('useRegex')"
-              :class="[
-                'px-2 py-1.5 text-xs transition-colors',
-                search?.data.searchOptions.useRegex ? 'bg-blue-600 text-white' : 'text-neutral-400 hover:bg-neutral-700',
-              ]"
-              title="Use Regular Expression"
-              aria-label="Use Regular Expression"
-            >
-              .*
-            </button>
-          </div>
+          <IconButton
+            v-for="{ option, label, icon } in SWITCHES"
+            :key="option"
+            size="sm"
+            :icon="icon"
+            :label="label"
+            :pressed="options[option]"
+            @click="set({ [option]: !options[option] })"
+          />
         </div>
-
-        <!-- Include/Exclude Patterns -->
-        <div class="space-y-2">
-          <div class="flex items-center gap-2">
-            <label :for="includeId" class="w-20 text-xs text-neutral-400">Include:</label>
-            <input
-              :id="includeId"
-              v-model="includePattern"
-              @change="performSearch"
-              type="text"
-              placeholder="e.g., *.ts, *.vue"
-              class="flex-1 px-2 py-1 text-xs border rounded bg-neutral-900 border-neutral-700 text-neutral-100 placeholder-neutral-500 focus:outline-none focus:border-blue-500"
+        <div class="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1.5">
+          <template v-for="{ option, label, example } in PATTERNS" :key="option">
+            <label :for="`${id}-${option}`" class="text-xs text-fg-muted">{{ label }}</label>
+            <TextField
+              :id="`${id}-${option}`"
+              size="sm"
+              :label="label"
+              hide-label
+              :placeholder="example"
+              :model-value="options[option]"
+              @update:model-value="set({ [option]: $event })"
             />
-          </div>
-          <div class="flex items-center gap-2">
-            <label :for="excludeId" class="w-20 text-xs text-neutral-400">Exclude:</label>
-            <input
-              :id="excludeId"
-              v-model="excludePattern"
-              @change="performSearch"
-              type="text"
-              placeholder="e.g., node_modules, *.test.js"
-              class="flex-1 px-2 py-1 text-xs border rounded bg-neutral-900 border-neutral-700 text-neutral-100 placeholder-neutral-500 focus:outline-none focus:border-blue-500"
-            />
-          </div>
+          </template>
         </div>
       </div>
 
-      <!-- Search Results Section -->
-      <div class="flex-1 overflow-auto">
-        <!-- Results summary -->
-        <div
-          v-if="searchResults.length > 0"
-          class="flex items-center justify-center px-3 py-1.5 text-xs text-neutral-500 border-b border-neutral-800 shrink-0"
-        >
-          <span class="flex-1 text-center">{{ totalMatches }} results in {{ searchResults.length }} files</span>
-          <button
-            @click="collapseAll"
-            class="p-0.5 rounded text-neutral-500 hover:text-neutral-300 hover:bg-neutral-700/50 transition-colors"
-            title="Collapse All"
-          >
-            <ChevronsDownUp class="w-3.5 h-3.5" />
-          </button>
-        </div>
+      <Banner v-if="failure?.kind === 'search'" tone="danger">{{ failure.message }}</Banner>
+      <Banner v-else-if="failure" tone="danger">
+        Couldn't search: {{ failure.message }}
+        <template #actions>
+          <Button size="sm" @click="send({ type: 'search.START' })">Try again</Button>
+        </template>
+      </Banner>
+      <Banner v-if="!search.data.isComplete" tone="warning">
+        Too many results to show them all. Narrow your search to see the rest.
+      </Banner>
 
-        <!-- Progress -->
-        <div v-if="search?.data.searchProgress" class="p-4 text-sm text-neutral-400">
-          <div class="mb-1">Searching... {{ search.data.searchProgress.filesSearched }} files</div>
-          <div v-if="search.data.searchProgress.currentFile" class="text-xs truncate text-neutral-500">
-            {{ search.data.searchProgress.currentFile }}
-          </div>
-        </div>
-
-        <!-- Error -->
-        <div v-else-if="search?.data.searchError" class="p-4">
-          <div class="text-sm text-red-400">{{ search.data.searchError }}</div>
-        </div>
-
-        <!-- Results -->
-        <div v-else-if="searchResults.length > 0" class="py-0.5">
-          <div v-for="result in visibleResults" :key="result.path" class="mb-0.5">
-            <!-- File header -->
-            <button
-              type="button"
-              :aria-expanded="expandedResults.has(result.path)"
-              @click="toggleResultExpanded(result.path)"
-              class="flex items-center w-full text-left gap-1.5 px-3 py-[5px] hover:bg-neutral-800/60"
-            >
-              <ChevronRight
-                :class="[
-                  'w-3 h-3 shrink-0 text-neutral-500 transition-transform duration-150',
-                  expandedResults.has(result.path) && 'rotate-90',
-                ]"
-              />
-              <span class="text-[13px] truncate text-neutral-200 font-medium">{{ getFileName(result.path) }}</span>
-              <span class="shrink-0 text-[11px] tabular-nums text-neutral-500 bg-neutral-700/40 px-1.5 py-0.5 rounded-full leading-none">{{
-                result.matches.length
-              }}</span>
-              <span class="text-xs truncate text-neutral-600 ml-auto">{{ getFileDirectory(result.path) }}</span>
-            </button>
-
-            <!-- Match lines -->
-            <div v-if="expandedResults.has(result.path)" class="ml-5 mr-3 mb-1 border-l-2 border-neutral-700/60">
-              <button
-                v-for="(match, index) in result.matches"
-                :key="`${result.path}-${index}`"
-                type="button"
-                @click="openMatch(result, match)"
-                class="flex items-baseline w-full text-left gap-0 py-[3px] pl-2.5 pr-2 hover:bg-neutral-700/30 rounded-r-sm"
-              >
-                <span class="text-[11px] tabular-nums text-neutral-600 min-w-[3em] text-right shrink-0 select-none pr-3">{{
-                  match.line
-                }}</span>
-                <span class="overflow-hidden font-mono text-[12px] text-neutral-400 whitespace-nowrap text-ellipsis">
-                  <span>{{ match.lineText.substring(0, match.matchStart) }}</span>
-                  <span class="text-yellow-200 bg-yellow-500/25 rounded-sm px-[2px]">{{
-                    match.lineText.substring(match.matchStart, match.matchEnd)
-                  }}</span>
-                  <span>{{ match.lineText.substring(match.matchEnd) }}</span>
-                </span>
-              </button>
-            </div>
-          </div>
-
-          <!-- Infinite scroll sentinel -->
-          <div v-if="visibleFileCount < searchResults.length" ref="scrollSentinel" class="py-3 text-center text-[11px] text-neutral-600">
-            Showing {{ visibleFileCount }} of {{ searchResults.length }} files
-          </div>
-        </div>
-
-        <!-- No Results -->
-        <EmptyState
-          v-else-if="searchQuery && search?.at !== 'searching'"
-          :icon="Search"
-          title="No results found"
-          subtitle="Try a different search term"
+      <div v-if="said" class="flex h-7 shrink-0 items-center gap-1 pl-3 pr-2 text-xs text-fg-subtle">
+        <span role="status" class="min-w-0 flex-1 truncate">{{ said }}</span>
+        <IconButton
+          v-if="results.length > 0"
+          size="sm"
+          :icon="ChevronsDownUp"
+          label="Collapse all"
+          @click="fold(results.map(({ path }) => path))"
         />
-
-        <!-- Initial State -->
-        <EmptyState v-else :icon="Search" title="Search files" subtitle="Enter a search term to find in files" />
+      </div>
+      <div ref="list" class="min-h-0 flex-1 overflow-y-auto p-1" @scroll.passive="onScroll">
+        <Tree
+          v-if="rows.length > 0"
+          label="Results"
+          :nodes="rows"
+          :expanded="expanded"
+          :row-height="24"
+          :indent="0"
+          @update:expanded="setExpanded"
+          @open="open"
+          @keep="keep"
+        >
+          <template #icon="{ node: { data } }">
+            <component
+              :is="iconOfFile(data.path)"
+              v-if="data.kind === 'file'"
+              :size="14"
+              class="shrink-0 text-fg-subtle"
+              aria-hidden="true"
+            />
+            <span v-else class="min-w-6 shrink-0 text-right text-xs tabular-nums text-fg-subtle">{{ data.match.line }}</span>
+          </template>
+          <template #name="{ node: { name, data } }">
+            <span v-if="data.kind === 'file'" class="flex min-w-0 flex-1 items-baseline gap-1.5" :title="data.path">
+              <span class="truncate text-fg">{{ name }}</span>
+              <!-- Cut at its start, its last names being what tells it from another -->
+              <span dir="rtl" class="min-w-0 shrink-[9999] truncate text-xs text-fg-subtle"
+                ><span dir="ltr">{{ pathFrom(folder, parentOf(data.path)) }}</span></span
+              >
+            </span>
+            <Highlight
+              v-else
+              :text="name"
+              :ranges="data.ranges"
+              class="min-w-0 flex-1 truncate font-mono text-xs"
+              :title="data.match.lineText"
+            />
+          </template>
+          <template #after="{ node: { data } }">
+            <span v-if="data.kind === 'file'" class="shrink-0 text-xs tabular-nums text-fg-subtle">{{ data.count }}</span>
+          </template>
+        </Tree>
+        <EmptyState v-else-if="!search.data.query" :icon="Search" title="Search in files" text="Find text in the files of this folder." />
+        <EmptyState v-else-if="search.at === 'idle' && !failure" :icon="Search" :title="`Nothing matches “${search.data.query}”`" />
       </div>
     </template>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch, onMounted, onUnmounted, nextTick, useId } from 'vue';
-import { useState } from '#generated/state-fe.ts';
-import { ChevronRight, ChevronsDownUp, Search } from 'lucide-vue-next';
-import CodePanelHeader from '#features/code/fe/features/CodePanelHeader.vue';
-import NoDirectoryState from '#features/code/fe/features/NoDirectoryState.vue';
-import EmptyState from '#features/code/fe/features/EmptyState.vue';
+import { computed, nextTick, onMounted, ref, useId, useTemplateRef, watch, type Component } from 'vue';
+import { CaseSensitive, ChevronsDownUp, Regex, Search, WholeWord } from 'lucide-vue-next';
+import { useInfiniteScroll } from '@apackdev/ui/composables/useInfiniteScroll';
+import Banner from '@apackdev/ui/design/Banner';
+import Button from '@apackdev/ui/design/Button';
+import EmptyState from '@apackdev/ui/design/EmptyState';
+import Highlight from '@apackdev/ui/design/Highlight';
+import IconButton from '@apackdev/ui/design/IconButton';
+import SearchBox from '@apackdev/ui/design/SearchBox';
+import TextField from '@apackdev/ui/design/TextField';
+import Tree from '@apackdev/ui/design/Tree';
+import { formatCount } from '@apackdev/ui/format';
+import { useState } from '#generated/fe.ts';
+import { useOpenFile } from '../../composables/useOpenFile.ts';
+import { iconOfFile } from '../../utils/file-icons.ts';
+import { lastNameOf, parentOf, pathFrom } from '../../utils/file-paths.ts';
+import CodePanelHeader from '../CodePanelHeader.vue';
+import NoDirectoryState from '../NoDirectoryState.vue';
+import { countOf, createRows, type FoundNode } from './rows.ts';
+import type { SearchOptions } from './state.ts';
 
-// State selectors
-const searchQuery = ref('');
+/** Finds a text in the files of the folder that is open */
 const { state: code, send: sendCode, child } = useState('code');
 const { state: search, send } = useState(() => child('search'));
-const { send: sendExplorer } = useState(() => child('explorer'));
-const searchResults = computed(() => search.value?.data.searchResults ?? []);
-const baseDirectory = computed(() => code.value.data.baseDirectory);
+const openFile = useOpenFile();
+const id = useId();
 
-const searchInput = ref<HTMLInputElement | null>(null);
-const includeId = useId();
-const excludeId = useId();
+const SWITCHES: readonly { option: 'caseSensitive' | 'wholeWord' | 'useRegex'; label: string; icon: Component }[] = [
+  { option: 'caseSensitive', label: 'Match case', icon: CaseSensitive },
+  { option: 'wholeWord', label: 'Match whole word', icon: WholeWord },
+  { option: 'useRegex', label: 'Use regular expression', icon: Regex },
+];
+const PATTERNS = [
+  { option: 'includePattern', label: 'Include', example: '*.ts, src' },
+  { option: 'excludePattern', label: 'Exclude', example: '*.test.ts, dist' },
+] as const;
 
-onMounted(() => {
-  nextTick(() => {
-    if (code.value.data.searchPrefillText) {
-      searchQuery.value = code.value.data.searchPrefillText;
-      performSearch();
-    }
-    searchInput.value?.focus();
-    searchInput.value?.select();
-  });
+const folder = computed(() => code.value.data.baseDirectory);
+const options = computed(() => search.value!.data.options);
+const set = (changed: Partial<SearchOptions>) => send({ type: 'search.UPDATE_OPTIONS', options: changed });
+
+const failure = computed(() => search.value?.data.failure);
+const results = computed(() => search.value?.data.results ?? []);
+/** How far the search is, or what it has found */
+const said = computed(() => {
+  if (!search.value) return '';
+  const files = formatCount(results.value.length, 'file');
+  if (search.value.at === 'searching' && search.value.data.hasFound) return `Searching… ${files}`;
+  if (search.value.at !== 'idle') return 'Searching…';
+  return results.value.length > 0
+    ? `${formatCount(
+        results.value.reduce((sum, result) => sum + countOf(result), 0),
+        'result',
+      )} in ${files}`
+    : '';
 });
 
-// Re-focus input (and optionally prefill) when Cmd+Shift+F is pressed while already on this panel
+/** How many rows are drawn at first, and how many more each time the last of them comes into view */
+const PAGE = 300;
+const most = ref(PAGE);
+const rowsOf = createRows();
+const folded = computed(() => new Set(search.value?.data.foldedPaths));
+const rows = computed(() => rowsOf(results.value, folded.value, most.value));
+const { onScroll } = useInfiniteScroll({
+  hasMore: () => results.value.reduce((sum, { path, matches }) => sum + 1 + (folded.value.has(path) ? 0 : matches.length), 0) > most.value,
+  loading: () => false,
+  onLoadMore: () => {
+    most.value += PAGE;
+  },
+});
+const list = useTemplateRef('list');
+// What another search has found is looked at from its start
 watch(
-  () => code.value.data.searchFocusTrigger,
+  () => results.value[0],
   () => {
-    if (code.value.data.searchPrefillText) {
-      searchQuery.value = code.value.data.searchPrefillText;
-      nextTick(() => performSearch());
-    }
-    nextTick(() => {
-      searchInput.value?.focus();
-      searchInput.value?.select();
-    });
+    most.value = PAGE;
+    if (list.value) list.value.scrollTop = 0;
   },
 );
 
-// Local state
-const FILE_PAGE_SIZE = 50;
-const includePattern = ref(search.value?.data.searchOptions.includePattern ?? '');
-const excludePattern = ref(search.value?.data.searchOptions.excludePattern ?? '');
-const expandedResults = ref(new Set<string>());
-const visibleFileCount = ref(FILE_PAGE_SIZE);
-const scrollSentinel = ref<HTMLElement | null>(null);
+const expanded = computed(() => rows.value.filter(({ id: path }) => !folded.value.has(path)).map(({ id: path }) => path));
+const fold = (paths: string[]) => send({ type: 'search.SET_FOLDED', paths });
+/** The tree knows of the files it shows alone */
+function setExpanded(open: readonly string[]) {
+  const shown = new Set(rows.value.map(({ id: path }) => path));
+  fold(results.value.map(({ path }) => path).filter((path) => (shown.has(path) ? !open.includes(path) : folded.value.has(path))));
+}
 
-const visibleResults = computed(() => searchResults.value.slice(0, visibleFileCount.value));
+function open({ data }: FoundNode) {
+  if (data.kind !== 'line') return;
+  const { line, column, lineText } = data.match;
+  openFile(data.path, { at: { line, column, text: lineText } });
+}
+/** Keeps the tab of a file that was opened as a preview */
+function keep({ data }: FoundNode) {
+  const tab = code.value.data.tabs.tabs.find((one) => one.kind === 'file' && one.path === data.path);
+  if (tab && data.kind === 'line') sendCode({ type: 'KEEP_TAB', id: tab.id });
+}
 
-// Infinite scroll observer
-let observer: IntersectionObserver | null = null;
-
-const setupObserver = () => {
-  observer?.disconnect();
-  observer = new IntersectionObserver(
-    (entries) => {
-      if (entries[0]?.isIntersecting && visibleFileCount.value < searchResults.value.length) {
-        visibleFileCount.value = Math.min(visibleFileCount.value + FILE_PAGE_SIZE, searchResults.value.length);
-      }
-    },
-    { threshold: 0.1 },
-  );
-};
-
-watch(scrollSentinel, (el) => {
-  observer?.disconnect();
-  if (el) {
-    if (!observer) setupObserver();
-    observer!.observe(el);
-  }
-});
-
-onUnmounted(() => observer?.disconnect());
-
-// Computed
-const totalMatches = computed(() => {
-  return searchResults.value.reduce((sum, result) => sum + result.matches.length, 0);
-});
-
-const searchPlaceholder = computed(() => {
-  return baseDirectory.value ? `Search in ~/${baseDirectory.value.split('/').pop()}` : 'Search in project';
-});
-
-// Methods
-let searchTimeout: ReturnType<typeof setTimeout> | null = null;
-
-const performSearch = () => {
-  if (searchTimeout) clearTimeout(searchTimeout);
-
-  // Always sync current pattern values to state before searching
-  updateOptions();
-
-  if (!searchQuery.value) {
-    send({ type: 'search.CANCEL' });
-    send({ type: 'search.CLEAR' });
-    expandedResults.value.clear();
-    visibleFileCount.value = FILE_PAGE_SIZE;
-    return;
-  }
-
-  searchTimeout = setTimeout(() => {
-    expandedResults.value.clear();
-    visibleFileCount.value = FILE_PAGE_SIZE;
-    send({ type: 'search.START', query: searchQuery.value });
-  }, 300);
-};
-
-const toggleOption = (option: 'caseSensitive' | 'wholeWord' | 'useRegex') => {
-  send({
-    type: 'search.UPDATE_OPTIONS',
-    options: {
-      [option]: !(search.value?.data.searchOptions[option] ?? false),
-    },
-  });
-  // Re-run search with updated option if there's an active query
-  if (searchQuery.value) {
-    nextTick(() => performSearch());
-  }
-};
-
-const updateOptions = () => {
-  send({
-    type: 'search.UPDATE_OPTIONS',
-    options: {
-      includePattern: includePattern.value,
-      excludePattern: excludePattern.value,
-    },
-  });
-};
-
-const collapseAll = () => {
-  expandedResults.value.clear();
-};
-
-const toggleResultExpanded = (path: string) => {
-  if (expandedResults.value.has(path)) {
-    expandedResults.value.delete(path);
-  } else {
-    expandedResults.value.add(path);
-  }
-};
-
-const openMatch = (result: (typeof searchResults.value)[0], match: (typeof result.matches)[0]) => {
-  // Open file through explorer
-  sendExplorer({
-    type: 'explorer.OPEN_FILE',
-    path: result.path,
-  });
-
-  // Tell the code surface to scroll to this line once the file is active
-  sendCode({
-    type: 'REVEAL_LINE',
-    filePath: result.path,
-    line: match.line,
-    column: match.column,
-    lineText: match.lineText,
-  });
-};
-
-const getRelativePath = (path: string) => {
-  if (baseDirectory.value && path.startsWith(baseDirectory.value)) {
-    return path.slice(baseDirectory.value.length + 1);
-  }
-  return path;
-};
-
-const getFileName = (path: string) => {
-  const rel = getRelativePath(path);
-  return rel.split('/').pop() || rel;
-};
-
-const getFileDirectory = (path: string) => {
-  const rel = getRelativePath(path);
-  const parts = rel.split('/');
-  if (parts.length <= 1) return '';
-  return parts.slice(0, -1).join('/');
-};
-
-// Watch for option changes from state
-watch(
-  () => search.value?.data.searchOptions,
-  (newOptions) => {
-    if (!newOptions) return;
-    includePattern.value = newOptions.includePattern;
-    excludePattern.value = newOptions.excludePattern;
-  },
-);
-
-// Auto-expand newly added results
-watch(searchResults, (results, oldResults) => {
-  const startIdx = oldResults?.length ?? 0;
-  for (let i = startIdx; i < results.length; i++) {
-    expandedResults.value.add(results[i].path);
-  }
-});
+const box = useTemplateRef('box');
+/** To write in it, over what it has */
+async function write() {
+  await nextTick();
+  box.value?.focus();
+  box.value?.select();
+}
+onMounted(write);
+// The keys for it were pressed while it was shown already
+watch(() => code.value.data.searchFocusTrigger, write);
 </script>

@@ -1,4 +1,4 @@
-import { within, type Read, type Value } from '@apackdev/state';
+import type { EventScope, Read } from '@apackdev/state';
 import type { OpenEntity } from '@apackdev/sdk/events';
 import {
   canGoBack,
@@ -7,38 +7,20 @@ import {
   entityIs,
   goBack,
   goForward,
-  processHotkeys,
   pushNavHistory,
-  type HotkeyEvent,
-  type HotkeysMap,
   type NavHistory,
-  type SurfaceChrome,
   type SurfaceLifecycleEvent,
   type TrailClickEvent,
 } from '@apackdev/sdk/fe';
-import type { EARS } from '@apackdev/sdk';
-import { Archive, Copy, Pin, Trash2 } from 'lucide-vue-next';
-import { state } from '#generated/state.ts';
-import type { AgentSettings, ChatStart, Tab, ThreadCreateData, ThreadEditFields, ThreadsSettings } from '#generated/types.ts';
+import { state, type PackNet } from '#generated/fe.ts';
+import type { ChatStart, ThreadsSettings } from '../be/types.ts';
+import type { ThreadRow } from '#features/threads/be/thread-list.ts';
 import type { OutgoingThreadsEvents } from '#features/threads/be/types.ts';
-import type { Contract, ThreadListItem, ThreadsContext, ThreadsInboxEvent } from './contract.ts';
-import {
-  defaultThread,
-  extractChatSettings,
-  getInitialView,
-  loadGroups,
-  loadTabsFromStorage,
-  persistDashboardView,
-  persistKanbanView,
-  persistListView,
-} from './state/shared.ts';
-import { threadsCatalogState, type ThreadsCatalogReport } from './state/catalog.ts';
-import { threadsActiveChatState, type ActiveChatReport } from './state/active-chat.ts';
-import { threadsTabBarState, type ThreadsTabBarReport } from './state/tab-bar.ts';
-import { threadsDetailState, type DetailHeader, type DetailReport } from './state/detail.ts';
-
-export { threadsFromStore } from './state/shared.ts';
-export type { ThreadListItem };
+import type { ThreadsContext, ThreadsInboxEvent } from './contract.ts';
+import { getInitialView, persistDashboardView, persistKanbanView, persistListView } from './state/shared.ts';
+import { threadsCatalogState } from './state/catalog.ts';
+import { threadsActiveChatState, type ActiveChatEvent, type ActiveChatReport, type OpenedBy } from './state/active-chat.ts';
+import { keptTabs, threadsTabBarState, type ThreadsTabBarReport } from './state/tab-bar.ts';
 
 // Pointer position tracked while this surface runs.
 let mouseX = 0;
@@ -48,15 +30,23 @@ let mouseY = 0;
 
 interface ThreadsRootData extends ThreadsContext {
   navHistory: NavHistory<string>;
-  hotkeys: HotkeysMap;
+  /** The thread whose tab is up, if any is */
+  openId: ThreadRow['id'] | undefined;
+  /** The one the dashboard shows as it was read last, for its breadcrumb: the thread before it until this one is read */
+  opened: ThreadRow | undefined;
+  /** Whether the chat and its tabs are drawn in this window, which they aren't in a popout */
+  hasChat: boolean;
 }
 
 interface ThreadsCreateStateData {
-  create: ThreadCreateData & { parentThreadId?: string };
+  /** The thread the new one is to stand under */
+  parentThreadId: ThreadRow['id'] | undefined;
 }
 
 interface ThreadsViewStateData {
-  viewHeader: DetailHeader;
+  viewedId: ThreadRow['id'];
+  /** Nothing until it is read */
+  viewed: ThreadRow | undefined;
 }
 
 type ThreadsRouteEvent =
@@ -70,36 +60,44 @@ type ThreadsRouteEvent =
   | { type: 'VIEW_DASHBOARD' }
   | { type: 'NAVIGATE_BACK' }
   | { type: 'NAVIGATE_FORWARD' }
-  | { type: 'CREATE_THREAD' }
-  | { type: 'CANCEL_CREATE' }
-  | { type: 'UPDATE_THREAD_FIELD'; key: keyof ThreadEditFields; value: ThreadEditFields[keyof ThreadEditFields] }
-  | { type: 'OPEN_THREAD_CHAT'; threadId: string; restore?: boolean }
-  | { type: 'THREAD_ACTION'; action: 'pin' | 'unpin' | 'archive' | 'unarchive' | 'delete'; threadId: string };
+  | {
+      type: 'OPEN_THREAD_CHAT';
+      threadId: string;
+      /** The user, where nothing else is said */
+      by?: OpenedBy;
+    };
+
+/** What the window's commands have the chat do (`palette` of the feature) */
+type ThreadsCommandEvent =
+  | { type: 'DICTATE' }
+  | { type: 'DICTATION_ENDED' }
+  | { type: 'TOGGLE_QUICK_PROMPTS' }
+  | { type: 'TOGGLE_THREADS' }
+  | { type: 'TOGGLE_RECENT_THREADS' }
+  | { type: 'CLOSE_ACTIVE_TAB' };
 
 type ThreadsEvents =
   | OutgoingThreadsEvents
   | ThreadsInboxEvent
   | ThreadsRouteEvent
-  | ThreadsCatalogReport
+  | ThreadsCommandEvent
   | ActiveChatReport
   | ThreadsTabBarReport
-  | DetailReport
   | OpenEntity
   | { type: 'FEATURE_SETTINGS_UPDATED'; settings: ThreadsSettings }
   | Extract<SurfaceLifecycleEvent, { type: 'SURFACE_STARTED' }>
-  | HotkeyEvent
   | TrailClickEvent;
 
-type ThreadsShape = {
+export type ThreadsShape = {
   data: ThreadsRootData;
   calls: {
-    chatStart: { readonly single: void };
+    /** With the thread that was up when the window was last open */
+    chatStart: { readonly single: { readonly wasUp: string | undefined } };
   };
   starts: {
     catalog: typeof threadsCatalogState;
     activeChat: typeof threadsActiveChatState;
     tabBar: typeof threadsTabBarState;
-    detail: typeof threadsDetailState;
   };
   states: {
     dashboard: {};
@@ -116,24 +114,22 @@ type ThreadsShape = {
 
 // ---- Helpers ----
 
-function createStart(parentThreadId?: string): ThreadsCreateStateData {
-  return {
-    create: {
-      ...defaultThread,
-      ...(parentThreadId ? { parentThreadId } : {}),
-    },
-  };
+type ThreadsScope = EventScope<ThreadsShape, '', ThreadsEvents, PackNet>;
+
+/** Hands on what is the chat's to hear */
+function toChat(event: ActiveChatEvent, { tell, child }: ThreadsScope): void {
+  tell(child('activeChat'), event);
 }
 
-function viewHeaderStart(threadId: string): DetailHeader {
-  return { id: threadId, topic: '', pinned: false, archived: false };
-}
+const createStart = (parentThreadId?: string): ThreadsCreateStateData => ({
+  parentThreadId: parentThreadId as ThreadRow['id'] | undefined,
+});
+const viewStart = (viewedId: string): ThreadsViewStateData => ({ viewedId: viewedId as ThreadRow['id'], viewed: undefined });
 
 function navigateHistory(
   data: Read<ThreadsRootData>,
   direction: 'back' | 'forward',
   tell: (to: 'threads', event: { type: 'VIEW_THREAD'; threadId: string }) => void,
-  openDetail: (threadId: string) => void,
 ) {
   const canMove = direction === 'back' ? canGoBack(data.navHistory) : canGoForward(data.navHistory);
   if (!canMove) return undefined;
@@ -143,14 +139,7 @@ function navigateHistory(
   if (result.entry.startsWith('view:')) {
     const threadId = result.entry.replace('view:', '');
     tell('threads', { type: 'VIEW_THREAD', threadId });
-    openDetail(threadId);
-    return {
-      at: 'view' as const,
-      data: {
-        navHistory: result.history,
-        viewHeader: viewHeaderStart(threadId),
-      },
-    };
+    return { at: 'view' as const, data: { navHistory: result.history, ...viewStart(threadId) } };
   }
   const entry = result.entry;
   if (entry === 'list') return { at: 'list' as const, data: { navHistory: result.history } };
@@ -160,95 +149,15 @@ function navigateHistory(
   return undefined;
 }
 
-// ---- Declarative Chrome ----
-
-export const threadsChrome: SurfaceChrome<Value<ThreadsShape>> = {
-  default: { label: 'Threads', target: 'list' },
-  states: {
-    list: {
-      breadcrumb: { label: 'Threads', target: 'list' },
-    },
-    dashboard: {
-      breadcrumb: { label: 'Dashboard', target: 'dashboard' },
-    },
-    kanban: {
-      breadcrumb: { label: 'Board', target: 'kanban' },
-    },
-    create: {
-      breadcrumb: { label: 'New Thread', target: 'create' },
-    },
-    view: {
-      breadcrumb: (snap) => ({
-        label: (within(snap, 'view') ? snap.data.viewHeader.topic : '') || 'Untitled Thread',
-        target: 'view',
-      }),
-      menu: (snap) => {
-        if (!within(snap, 'view') || !snap.data.viewHeader.id) return [];
-        const { viewHeader } = snap.data;
-        return [
-          ...(viewHeader.pinned
-            ? [
-                {
-                  label: 'Unpin Thread',
-                  icon: Pin,
-                  event: { type: 'THREAD_ACTION' as const, action: 'unpin' as const, threadId: viewHeader.id },
-                },
-              ]
-            : [
-                {
-                  label: 'Pin Thread',
-                  icon: Pin,
-                  event: { type: 'THREAD_ACTION' as const, action: 'pin' as const, threadId: viewHeader.id },
-                },
-              ]),
-          ...(viewHeader.archived
-            ? [
-                {
-                  label: 'Unarchive Thread',
-                  icon: Archive,
-                  event: { type: 'THREAD_ACTION' as const, action: 'unarchive' as const, threadId: viewHeader.id },
-                },
-              ]
-            : !viewHeader.pinned
-              ? [
-                  {
-                    label: 'Archive Thread',
-                    icon: Archive,
-                    event: { type: 'THREAD_ACTION' as const, action: 'archive' as const, threadId: viewHeader.id },
-                    confirm: `Archive thread "${viewHeader.topic || 'Untitled'}"? It will be hidden from all lists.`,
-                  },
-                ]
-              : []),
-          ...(!viewHeader.pinned
-            ? [
-                {
-                  label: 'Delete Thread',
-                  icon: Trash2,
-                  event: { type: 'THREAD_ACTION' as const, action: 'delete' as const, threadId: viewHeader.id },
-                  iconColor: 'text-red-400',
-                  confirm: `Are you sure you want to delete thread "${viewHeader.topic || 'Untitled'}"? This will permanently delete all messages and other data associated.`,
-                },
-              ]
-            : []),
-          {
-            label: 'Copy Id',
-            icon: Copy,
-            event: { type: 'APP_COPY_TO_CLIPBOARD' as const, text: viewHeader.id },
-            separator: true,
-          },
-        ];
-      },
-    },
-  },
-};
-
 // ---- State Machine ----
 
 const threadsState = state<ThreadsShape, ThreadsEvents>()({
   initial: 'list',
   data: {
     navHistory: createNavHistory('list'),
-    hotkeys: {},
+    openId: undefined,
+    opened: undefined,
+    hasChat: true,
   },
   run: () => {
     const initial = getInitialView();
@@ -274,111 +183,55 @@ const threadsState = state<ThreadsShape, ThreadsEvents>()({
     catalog: threadsCatalogState,
     activeChat: threadsActiveChatState,
     tabBar: threadsTabBarState,
-    detail: threadsDetailState,
   }),
   calls: ({ single }) => ({
     chatStart: single('threads', 'GET_CHAT_START', {
       args: () => ({}),
-      done: (outcome, { tell, child, raise }) => {
+      done: (outcome, { tell, child, raise, input: { wasUp } }) => {
         if (!outcome.ok) return;
         const start: ChatStart = outcome.value;
-        const extracted = extractChatSettings(start.settings?.chat || { modes: [], hotkeys: {} });
-
-        const backendTabs: Tab[] = start.tabs.map((tab) => ({
-          id: tab.id,
-          label: tab.label,
-          artifacts: [],
-          ...(tab.pinned && { pinned: true }),
-        }));
-        const stored = loadTabsFromStorage();
-        const tabs: Tab[] = [...backendTabs];
-        for (const storedTab of stored?.tabs ?? []) {
-          const backend = tabs.find((t) => t.id === storedTab.id);
-          if (backend) {
-            if (storedTab.groupId && !backend.groupId) backend.groupId = storedTab.groupId;
-          } else {
-            tabs.push({
-              id: storedTab.id,
-              label: storedTab.label || 'Thread',
-              artifacts: [],
-              ...(storedTab.groupId && { groupId: storedTab.groupId }),
-            });
-          }
-        }
-        const activeTabId =
-          stored?.activeTabId && tabs.some((t) => t.id === stored.activeTabId)
-            ? stored.activeTabId
-            : (start.currentThreadId ?? tabs[0]?.id ?? '');
 
         tell(child('catalog'), { type: 'SETTINGS_UPDATED', settings: start.settings });
-        tell(child('activeChat'), { type: 'SETTINGS_UPDATED', settings: start.settings, initial: true });
-        tell(child('tabBar'), { type: 'RESTORE_TABS', tabs, activeTabId, tabGroups: loadGroups() });
 
-        const threadToLoad = activeTabId || start.currentThreadId;
-        if (threadToLoad) raise({ type: 'OPEN_THREAD_CHAT', threadId: threadToLoad, restore: true });
-
-        return { data: { hotkeys: extracted.hotkeys } };
+        const threadToLoad = wasUp ?? start.currentThreadId;
+        if (threadToLoad) raise({ type: 'OPEN_THREAD_CHAT', threadId: threadToLoad, by: 'window' });
       },
     }),
   }),
   on: {
-    SURFACE_STARTED: (_event, { call, tell, child }) => {
-      call('chatStart');
-      tell(child('catalog'), { type: 'START' });
+    SURFACE_STARTED: ({ ownsAppLayout }, { call, tell, child }) => {
+      // Read now: the tabs of the pinned threads, which come before the answer, are kept as they come
+      call('chatStart', { wasUp: keptTabs().active });
+      if (ownsAppLayout) tell(child('tabBar'), { type: 'KEEP_TABS' });
+      return { data: { hasChat: ownsAppLayout } };
     },
     FEATURE_SETTINGS_UPDATED: (event, { tell, child }) => {
       tell(child('catalog'), { type: 'SETTINGS_UPDATED', settings: event.settings });
-      tell(child('activeChat'), { type: 'SETTINGS_UPDATED', settings: event.settings });
-      const chat = (event.settings as unknown as { chat?: AgentSettings })?.chat;
-      if (chat) {
-        return { data: { hotkeys: extractChatSettings(chat).hotkeys } };
-      }
     },
-    OPEN_ENTITY: (event, { data, tell, child }) => {
-      if (!entityIs<Contract['opens']>({ event }, { entity: 'Thread' })) return;
-      tell('threads', { type: 'VIEW_THREAD', threadId: event.id });
-      tell(child('detail'), { type: 'OPEN_DETAIL', threadId: event.id });
-      return {
-        at: 'view',
-        data: {
-          viewHeader: viewHeaderStart(event.id),
-          navHistory: pushNavHistory(data.navHistory, `view:${event.id}`),
-        },
-      };
+    OPEN_ENTITY: (event, { raise }) => {
+      if (entityIs<'Thread'>({ event }, { entity: 'Thread' })) raise({ type: 'SELECT_THREAD', id: event.id });
     },
-    SELECT_THREAD: (event, { data, tell, child }) => {
+    SELECT_THREAD: (event, { data, tell }) => {
       tell('threads', { type: 'VIEW_THREAD', threadId: event.id });
-      tell(child('detail'), { type: 'OPEN_DETAIL', threadId: event.id });
-      return {
-        at: 'view',
-        data: {
-          viewHeader: viewHeaderStart(event.id),
-          navHistory: pushNavHistory(data.navHistory, `view:${event.id}`),
-        },
-      };
+      return { at: 'view', data: { ...viewStart(event.id), navHistory: pushNavHistory(data.navHistory, `view:${event.id}`) } };
     },
     VIEW_THREAD: (event, { raise }) => {
       raise({ type: 'SELECT_THREAD', id: event.threadId });
     },
-    SHOW_THREAD: (event, { data, tell, child }) => {
-      tell(child('tabBar'), { type: 'ENSURE_TAB', threadId: event.threadId });
-      tell(child('activeChat'), { type: 'OPEN_CHAT', threadId: event.threadId, restore: event.restore, askBackend: false });
-      return {
-        at: 'dashboard',
-        data: { navHistory: pushNavHistory(data.navHistory, 'dashboard') },
-      };
+    SHOW_THREAD: ({ threadId }, { raise }) => {
+      raise({ type: 'OPEN_THREAD_CHAT', threadId, by: 'flow' });
     },
     OPEN_THREAD_CHAT: (event, { data, tell, child }) => {
+      const by = ('by' in event && event.by) || 'user';
       tell(child('tabBar'), { type: 'ENSURE_TAB', threadId: event.threadId });
-      tell(child('activeChat'), {
-        type: 'OPEN_CHAT',
-        threadId: event.threadId,
-        restore: 'restore' in event ? event.restore : undefined,
-        askBackend: true,
-      });
+      tell(child('activeChat'), { type: 'OPEN_CHAT', threadId: event.threadId, by });
+      const openId = event.threadId as ThreadRow['id'];
+      // The chat a window opens with stands beside the page it was left on
+      if (by === 'window') return { data: { openId } };
+      if (data.hasChat && by === 'user') tell({ surface: 'host/application' }, { type: 'SHOW_CHAT' });
       return {
         at: 'dashboard',
-        data: { navHistory: pushNavHistory(data.navHistory, 'dashboard') },
+        data: { openId, navHistory: pushNavHistory(data.navHistory, 'dashboard') },
       };
     },
     SHOW_CREATE_FORM: (_event, { data }) => ({
@@ -407,10 +260,8 @@ const threadsState = state<ThreadsShape, ThreadsEvents>()({
       at: 'dashboard',
       data: { navHistory: pushNavHistory(data.navHistory, 'dashboard') },
     }),
-    NAVIGATE_BACK: (_event, { data, tell, child }) =>
-      navigateHistory(data, 'back', tell, (threadId) => tell(child('detail'), { type: 'OPEN_DETAIL', threadId })),
-    NAVIGATE_FORWARD: (_event, { data, tell, child }) =>
-      navigateHistory(data, 'forward', tell, (threadId) => tell(child('detail'), { type: 'OPEN_DETAIL', threadId })),
+    NAVIGATE_BACK: (_event, { data, tell }) => navigateHistory(data, 'back', tell),
+    NAVIGATE_FORWARD: (_event, { data, tell }) => navigateHistory(data, 'forward', tell),
     TRAIL_CLICK: (event, { data }) => {
       if (event.target === 'list') return { at: 'list', data: { navHistory: pushNavHistory(data.navHistory, 'list') } };
       if (event.target === 'kanban') return { at: 'kanban', data: { navHistory: pushNavHistory(data.navHistory, 'kanban') } };
@@ -419,162 +270,60 @@ const threadsState = state<ThreadsShape, ThreadsEvents>()({
       if (event.target === 'view') return;
       if (event.target === 'dashboard') return { at: 'dashboard', data: { navHistory: pushNavHistory(data.navHistory, 'dashboard') } };
     },
-    HOTKEY_PRESSED: (event, { data, tell, child }) => {
-      const actionType = processHotkeys(event, data.hotkeys, {
-        quickPrompts: 'TOGGLE_QUICK_PROMPTS',
-        closeTab: 'CLOSE_ACTIVE_TAB',
-      });
-      if (actionType === 'TOGGLE_QUICK_PROMPTS') {
-        tell(child('activeChat'), { type: 'TOGGLE_QUICK_PROMPTS', cursor: { x: mouseX, y: mouseY } });
-      } else if (actionType === 'CLOSE_ACTIVE_TAB') {
-        tell(child('tabBar'), { type: 'CLOSE_ACTIVE_TAB' });
-      }
+    DICTATE: toChat,
+    DICTATION_ENDED: toChat,
+    TOGGLE_QUICK_PROMPTS: (event, scope) => toChat({ ...event, cursor: { x: mouseX, y: mouseY } }, scope),
+    TOGGLE_THREADS: toChat,
+    TOGGLE_RECENT_THREADS: toChat,
+    CLOSE_ACTIVE_TAB: (event, { tell, child }) => {
+      tell(child('tabBar'), event);
     },
     // External broadcasts & inbox events fanned out to owning orthogonal children
-    FLASH_CHAT_STATE: (event, { tell, child }) => {
-      tell(child('catalog'), event);
-    },
     SELECT_ARTIFACT: (event, { tell, child }) => {
       tell(child('tabBar'), event);
     },
-    SET_MODE: (event, { tell, child }) => {
-      tell(child('activeChat'), event);
-    },
-    SET_PHASE: (event, { tell, child }) => {
-      tell(child('activeChat'), event);
-    },
-    MESSAGE_TEXT_APPENDED: (ev, { tell, child }) => {
-      tell(child('activeChat'), ev);
-      tell(child('detail'), ev);
-    },
-    MESSAGE_BLOCK_TEXT_APPENDED: (ev, { tell, child }) => {
-      tell(child('activeChat'), ev);
-      tell(child('detail'), ev);
-    },
+    MESSAGE_TEXT_APPENDED: toChat,
+    OPEN_MESSAGE: toChat,
     // Child-to-root coordination reports
-    CATALOG_WRITES_LOCKED: ({ locked, refused }, { tell, child }) => {
-      tell(child('tabBar'), { type: 'SET_WRITES_LOCKED', locked, refused });
-      tell(child('activeChat'), { type: 'SET_WRITES_LOCKED', locked, refused });
-      tell(child('detail'), { type: 'SET_WRITES_LOCKED', locked, refused });
-    },
     THREAD_DROP_TAB: ({ threadId }, { tell, child }) => {
       tell(child('tabBar'), { type: 'DROP_TAB', threadId });
     },
-    CATALOG_THREAD_FIELD_OPTIMISTIC: ({ threadId, key, value }, { tell, child }) => {
-      tell(child('tabBar'), { type: 'OPTIMISTIC_FIELD', threadId, key, value });
-      tell(child('activeChat'), { type: 'OPTIMISTIC_FIELD', threadId, key, value });
-      tell(child('detail'), { type: 'OPTIMISTIC_FIELD', threadId, key, value });
-    },
-    CATALOG_SHOW_LIST: () => ({ at: 'list' as const }),
-    CATALOG_LINK_SETTLED: ({ key, ok, error }, { tell, child }) => {
-      tell(child('detail'), { type: 'LINK_SETTLED', key, ok, error });
-    },
-    CHAT_SHOW_THREAD: ({ threadId }, { raise }) => {
-      raise({ type: 'SHOW_THREAD', threadId: threadId as EARS.EntityId });
-    },
-    CHAT_OPEN_THREAD: ({ threadId, restore }, { raise }) => {
-      raise({ type: 'OPEN_THREAD_CHAT', threadId, restore });
-    },
-    CHAT_STATE_OBSERVED: ({ threadId, chatState }, { tell, child }) => {
-      tell(child('catalog'), { type: 'CHAT_STATE_OBSERVED', threadId, chatState });
-    },
-    TAB_OPEN_CHAT: ({ threadId }, { raise }) => {
+    CHAT_OPEN_THREAD: ({ threadId }, { raise }) => {
       raise({ type: 'OPEN_THREAD_CHAT', threadId });
     },
-    TAB_DROPPED: ({ threadId, wasActive, nextActiveTabId }, { tell, child }) => {
-      if (wasActive && nextActiveTabId) {
-        // Switch activeChat in place without changing root page state (`list`/`kanban` stays where the user is).
-        tell(child('activeChat'), { type: 'OPEN_CHAT', threadId: nextActiveTabId, askBackend: true });
-      } else if (wasActive) {
-        tell(child('activeChat'), { type: 'CLOSE_IF_MATCHING', threadId });
-      }
+    TAB_DROPPED: ({ threadId, next }, { tell, child }) => {
+      // Switch activeChat in place without changing root page state (`list`/`kanban` stays where the user is).
+      tell(child('activeChat'), next ? { type: 'OPEN_CHAT', threadId: next, by: 'closing' } : { type: 'CLOSE_CHAT', threadId });
+      return { data: { openId: next as ThreadRow['id'] | undefined } };
     },
   },
   states: {
     dashboard: {
-      run: ({ tell, child }) => {
-        persistDashboardView();
-        tell(child('detail'), { type: 'CLOSE_DETAIL' });
-      },
+      run: () => persistDashboardView(),
+      follows: (follow) => ({
+        opened: follow('threads', 'threads', {
+          from: ['openId'],
+          args: ({ openId }) => openId !== undefined && { filter: { ids: [openId] } },
+          updated: (update) => (update.ok ? { data: { opened: update.value.threads[0] } } : undefined),
+        }),
+      }),
     },
-    list: {
-      run: ({ tell, child }) => {
-        persistListView();
-        tell(child('detail'), { type: 'CLOSE_DETAIL' });
-      },
-    },
-    kanban: {
-      run: ({ tell, child }) => {
-        persistKanbanView();
-        tell(child('detail'), { type: 'CLOSE_DETAIL' });
-      },
-    },
-    create: {
-      data: createStart(),
-      run: ({ tell, child }) => {
-        tell(child('detail'), { type: 'CLOSE_DETAIL' });
-      },
-      on: {
-        CREATE_THREAD: (_event, { data, tell, child }) => {
-          tell(child('catalog'), {
-            type: 'CREATE_THREAD_SUBMIT',
-            args: {
-              ...data.create,
-              parentThreadId: data.create.parentThreadId,
-            },
-          });
-          return { at: 'list' };
-        },
-        CANCEL_CREATE: () => ({ at: 'list' }),
-        UPDATE_THREAD_FIELD: (event, { data }) => ({
-          data: {
-            create: {
-              ...data.create,
-              [event.key]: event.value,
-            },
+    list: { run: () => persistListView() },
+    kanban: { run: () => persistKanbanView() },
+    create: { data: createStart() },
+    view: {
+      data: viewStart(''),
+      follows: (follow) => ({
+        viewed: follow('threads', 'threads', {
+          from: ['viewedId'],
+          args: ({ viewedId }) => ({ filter: { ids: [viewedId] } }),
+          updated: (update) => {
+            if (!update.ok) return;
+            const [viewed] = update.value.threads;
+            return viewed ? { data: { viewed } } : { at: 'list' as const };
           },
         }),
-      },
-    },
-    view: {
-      data: {
-        viewHeader: viewHeaderStart(''),
-      },
-      on: {
-        DETAIL_GONE: () => ({ at: 'list' as const }),
-        DETAIL_HEADER_UPDATED: ({ header }) => ({ data: { viewHeader: header } }),
-        DETAIL_FIELD_WRITE: ({ writeKey, threadId, key, value }, { data, tell, child }) => {
-          tell(child('catalog'), {
-            type: 'VIEW_FIELD_WRITE',
-            writeKey,
-            threadId,
-            key,
-            value,
-          });
-          if (key === 'topic' && typeof value === 'string') {
-            return { data: { viewHeader: { ...data.viewHeader, topic: value } } };
-          }
-        },
-        THREAD_ACTION: ({ action, threadId }, { tell, child }) => {
-          switch (action) {
-            case 'pin':
-              tell(child('catalog'), { type: 'PIN_THREAD', threadId });
-              break;
-            case 'unpin':
-              tell(child('catalog'), { type: 'UNPIN_THREAD', threadId });
-              break;
-            case 'archive':
-              tell(child('catalog'), { type: 'ARCHIVE_THREAD', threadId });
-              break;
-            case 'unarchive':
-              tell(child('catalog'), { type: 'UNARCHIVE_THREAD', threadId });
-              break;
-            case 'delete':
-              tell(child('catalog'), { type: 'DELETE_THREAD', threadId });
-              break;
-          }
-        },
-      },
+      }),
     },
   },
 });

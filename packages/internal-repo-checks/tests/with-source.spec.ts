@@ -4,7 +4,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import { describe, expect, it } from 'vitest';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
-import { _whenSatisfied } from '@apackdev/sdk/testing/waiting';
+import { settles } from '@apackdev/sdk/testing/waiting';
 import { REPO_ROOT } from '@apackdev/host/build/packages-built';
 
 /** scripts/with-source.mjs gives a command's Node processes the @apackdev/source condition */
@@ -75,8 +75,7 @@ describe('with-source', () => {
    * **Resolved on `close`, not `exit`, because the process being watched is not the one that writes.** The
    * wrapper spawns with `stdio: 'inherit'`, so the command's output reaches this pipe through an inherited
    * fd; `exit` fires on the wrapper's own SIGCHLD and claims nothing about whether those bytes arrived,
-   * where `close` fires only once every stdio stream has ended. `bounded-spawn.ts` resolves on `close` for
-   * this reason.
+   * where `close` fires only once every stdio stream has ended.
    *
    * **`stderr` and `signal` come back whether a case asserts on them or not.** The wrapper reports a spawn
    * failure on stderr, and a command killed by a signal is only visible in `signal` — a run that read
@@ -105,16 +104,7 @@ describe('with-source', () => {
       child.on('close', (code, signal) => resolve({ code, signal }));
     });
 
-    // Awaited rather than assumed: a command that never announces itself fails naming that, where a bare
-    // `data` listener would hang to the suite's own timeout and say only that the test took too long
-    await _whenSatisfied(
-      (notify) => {
-        child.stdout.on('data', notify);
-        return () => child.stdout.off('data', notify);
-      },
-      () => out.includes('ready') || undefined,
-      'the wrapped command to print ready',
-    );
+    await settles(() => expect(out).toContain('ready'));
     send(child);
     return { ...(await finished), out, err };
   }

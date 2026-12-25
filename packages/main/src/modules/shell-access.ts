@@ -1,20 +1,22 @@
-// What this process hands to the OS on a window's word: a URL for the user's browser, a file for its default app.
-// A window renders what the user wrote, what a model answered and what a pack's frontend built, so a request arriving
-// here is untrusted whatever asked for it, and these two rules are where that is decided — not a list of approved
+// What this process hands to the OS on a window's word: a URL for the user's browser, a file for its default app or for
+// the trash. A window renders what the user wrote, what a model answered and what a pack's frontend built, so a request
+// arriving here is untrusted whatever asked for it, and these rules are where that is decided — not a list of approved
 // sites, which would either block the links people actually open or grow until it approves everything.
 //
 // @see https://www.electronjs.org/docs/latest/tutorial/security#14-do-not-use-openexternal-with-untrusted-content
 import { shell } from 'electron';
 import * as fs from 'node:fs/promises';
+import * as os from 'node:os';
 import * as path from 'node:path';
 import { URL } from 'node:url';
 import { summarizeUrl, webUrlProblem } from '@apackdev/sdk/utils/pure';
+import { getAppEnvironment } from '../app-environment.ts';
 
 /**
  * Why `url` isn't a link to open in the user's browser, or undefined when it is.
  *
  * The scheme and credential rules are shared with the in-app tab (`webUrlProblem`), because the same
- * untrusted text reaches both doors and a rule written twice is a rule one door loses (S4). What is this
+ * untrusted text reaches both doors and a rule written twice is a rule one door loses. What is this
  * door's alone is the help host, which addresses an article inside the app and not a site.
  */
 export function externalUrlProblem(url: string): string | undefined {
@@ -128,6 +130,35 @@ export async function openablePathProblem(filePath: string): Promise<string | un
   return undefined;
 }
 
+/**
+ * Why `filePath` isn't one to put in the trash, or undefined when it is. Which folders the person chose is the window's
+ * to know, so what is refused is what no window has a reason for: a path that names another file wherever the app was
+ * started, a folder that holds everything the person has, and what the app keeps. A link is judged by where it stands,
+ * since the trash takes it and leaves what it leads to.
+ */
+async function trashablePathProblem(filePath: string): Promise<string | undefined> {
+  if (!path.isAbsolute(filePath)) return 'it is not a full path';
+  const file = await placeOf(path.resolve(filePath)).catch(() => undefined);
+  if (file === undefined) return 'there is no such file';
+  const real = (folder: string) => fs.realpath(folder).catch(() => folder);
+  if (isIn(await real(os.homedir()), file)) return 'the home folder is in it';
+  const kept = await real(getAppEnvironment().appDir);
+  if (isIn(kept, file) || isIn(file, kept)) return 'the app keeps its data there';
+  return undefined;
+}
+
+/** Where a file stands, spelled as its disk does. For a link that is not where it leads */
+async function placeOf(file: string): Promise<string> {
+  const isLink = (await fs.lstat(file)).isSymbolicLink();
+  return isLink ? path.join(await fs.realpath(path.dirname(file)), path.basename(file)) : fs.realpath(file);
+}
+
+/** Whether a file is this folder, or in it. The way to another drive of Windows is a full path */
+function isIn(file: string, folder: string): boolean {
+  const way = path.relative(folder, file);
+  return way !== '..' && !way.startsWith(`..${path.sep}`) && !path.isAbsolute(way);
+}
+
 /** Opens `url` in the user's browser, or refuses it, saying which host was asked for and why it was refused */
 export async function openExternalUrl(url: string): Promise<void> {
   const problem = externalUrlProblem(url);
@@ -148,3 +179,20 @@ export async function openFilePath(filePath: string): Promise<void> {
   const failure = await shell.openPath(filePath);
   if (failure) throw new Error(failure);
 }
+
+/**
+ * Moves a file or a folder to the system's trash, where the person can take it back from, and answers whether it did. One
+ * that may not go there, or is on a disk without a trash, stays: nothing is deleted for good because a window asked.
+ */
+export async function trashFile(filePath: string): Promise<boolean> {
+  const problem = (await trashablePathProblem(filePath)) ?? (await trashingProblem(path.resolve(filePath)));
+  if (problem === undefined) return true;
+  console.warn(`[shell] Refused to put "${filePath}" in the trash: ${problem}`);
+  return false;
+}
+
+const trashingProblem = (file: string): Promise<string | undefined> =>
+  shell.trashItem(file).then(
+    () => undefined,
+    (error: Error) => error.message,
+  );

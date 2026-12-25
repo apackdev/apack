@@ -2,13 +2,13 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test, expect } from '@playwright/test';
-import { launchApp, waitForAppReady, type LaunchedApp } from '@apackdev/testing';
+import { launchApp, waitForAppReady, removeDataDir, type LaunchedApp } from '@apackdev/tools/testing';
 import { readSettingsOverrides } from '@apackdev/host/database';
 import { installPackFromLocal } from '@apackdev/host/packs';
-import { resolveAppEnvironment } from '@apackdev/sdk/env';
+import { resolveAppEnvironment } from '@apackdev/sdk/utils';
 import { type EARS } from '@elmdb/ears';
 import { untypedCreate } from '@apackdev/sdk/ears';
-import { writeData } from '../../../packages/apack-host/tests/database/fixtures.ts';
+import { writeData } from '../../../packages/host/tests/database/fixtures.ts';
 
 const root = path.resolve(import.meta.dirname, '../../..');
 
@@ -36,8 +36,8 @@ test('repairs invalid persisted settings in the app and starts packs only after 
     const page = await launch();
     await expect(page.getByRole('heading', { name: 'Settings need attention' })).toBeVisible();
     await expect(page.getByText('features/default-setup/code', { exact: true }).first()).toBeVisible();
-    await page.getByRole('button', { name: 'Reset selected groups' }).click();
-    await page.getByRole('button', { name: 'Confirm reset' }).click();
+    await page.getByRole('button', { name: 'Reset selected settings…' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Reset', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Settings repaired' })).toBeVisible();
     // A fresh window runtime must retain the restart requirement, rather than try to run a host-only shell.
     await page.reload();
@@ -55,6 +55,6 @@ test('repairs invalid persisted settings in the app and starts packs only after 
       .toBeTruthy();
   } finally {
     await app?.close({ keepProfile: false });
-    fs.rmSync(userDataDir, { recursive: true, force: true });
+    await removeDataDir(userDataDir);
   }
 });

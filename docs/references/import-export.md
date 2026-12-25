@@ -1,200 +1,76 @@
-# Import/Export — Technical Reference
+# Import and export
 
-How library docs, notes, actions, prompts, and flows move between the filesystem and the database.
+What a person takes out of the app as files and brings in, and how what a pack ships reaches the app. The files here are
+in `packages/default-setup/src/features/` unless a path says otherwise. A backup of everything is another thing:
+[the host's guide](../../packages/host/CLAUDE.md).
 
-## Two export formats
+## Pages
 
-**JSON** — full-fidelity. Preserves all typed content sections, nested structure, and media references. Single `.json` file + `media/` directory.
-
-**Markdown** — human-readable. Each document becomes a `.md` file with YAML frontmatter. Collections become directories. Media flattened to a single `media/` folder.
-
-## Library
-
-### Markdown export (`export-markdown.ts`)
+Pages are a folder of Markdown files, and that folder has one form (`pages/folder.ts`, `pages/codec.ts`) for an export,
+an import and what a pack ships.
 
 ```
-library-YYYYMMDD-HHMMSS/
-├── _meta.md                  # collection metadata (if root is a collection)
-├── document-name.md          # document files
-├── collection-name/          # collection directories
-│   ├── _meta.md              # name + description preserved here
-│   └── child-doc.md
-└── media/
-    └── flat-filename.png     # all media flattened
-```
-
-**Document `.md` format:**
-```markdown
----
-name: "Original Document Name"
-tags: [tag1, tag2]
----
-
-<!-- section:field -->
-**key1**: value1
-**key2**: value2
-
-<!-- section:markdown -->
-Regular markdown content here.
-
-<!-- section:code:python -->
-```python
-print("hello")
-```
-```
-
-Key details:
-- Filenames are slugified (`toSlug`): lowercased, non-alphanumeric → dashes
-- Original name preserved in frontmatter `name` field (survives slug roundtrip)
-- Tags preserved in frontmatter `tags` field
-- Content sections use `<!-- section:TYPE -->` HTML comment markers to preserve type semantics (field, list, code, text, markdown)
-- `_meta.md` in collection directories stores `name` and optional `description`
-- Media references rewritten from `media://entityId/filename` → `media/flat-filename`
-
-### Markdown import (`import-library.ts`)
-
-Detection logic:
-1. Check for `exported-library.json` → JSON import
-2. Check for `.md` files or subdirectories (excluding `media/`) → markdown import
-3. Otherwise → error
-
-Processing:
-- Directories → collections. Reads `_meta.md` for name/description if present, otherwise `toDisplayName(dirname)`
-- `.md` files → documents. Reads frontmatter for name/tags, otherwise `toDisplayName(basename)`
-- `_meta.md` files → skipped (reserved for collection metadata)
-- `media/` directory → skipped during traversal, media refs restored per-document
-- Frontmatter is stripped before parsing body into `ContentSection[]` via `parseDocumentSections()` (`@apackdev/sdk/content`)
-- Backward compatible: files without frontmatter or section markers import as a single markdown section
-
-### JSON export (`export-library.ts`)
-
-Writes `exported-library.json` with full `ExportedLibrary` structure:
-```json
-{
-  "version": 1,
-  "items": [
-    { "type": "document", "name": "...", "content": [...], "tags": [...] },
-    { "type": "collection", "name": "...", "description": "...", "children": [...] },
-    { "type": "symlink", "name": "...", "symlinkPath": "..." }
-  ]
-}
-```
-
-Media copied to `media/{entityId}/{filename}` preserving entity structure.
-
-### JSON import
-
-Reads `exported-library.json`, recursively creates collections/documents via `processItems()`. Media refs restored from `media/{entityId}/{filename}`.
-
-## Notes
-
-### Markdown export (`export-notes.ts`)
-
-```
-notes-YYYYMMDD-HHMMSS/
-├── note-title.md             # leaf notes
-├── parent-note/              # notes with children
-│   ├── index.md              # parent's own content + metadata
-│   ├── child-note.md
-│   └── nested-parent/
-│       ├── index.md
-│       └── grandchild.md
+Pages 2026-12-23/
+├── Shopping.md
+├── Plans/                  a page with others under it
+│   ├── index.md            its own text
+│   ├── Garden.md
+│   └── media/              the pictures of the pages beside it
 └── media/
 ```
 
-**Note frontmatter:**
-```markdown
----
-title: "Original Note Title"
-type: document
-icon: "bookmark"
-favorite: true
----
-```
+A file is the page's text after a front matter with the rest: `id`, `title`, `type`, `icon`, `description`, `tags`,
+`favorite`, `completed`, `hideCompleted`, `path` and `order`. What is as it is for most pages is left out.
 
-Key details:
-- Notes with children → subdirectory with `index.md` for parent content
-- Leaf notes → standalone `.md` files
-- `index.md` is pre-reserved in `childUsedNames` — a child named "index" exports as `index-2.md`
-- `title` in frontmatter preserves original name through slug roundtrip
+- **An export** makes a new folder and never writes into one that is there. It holds the chosen pages, each with all
+  under it, or every page.
+- **An import** reads any folder of Markdown or text files, one of another app too. A page is the one its `id` says, and
+  otherwise goes by where its file is, so the same folder taken in twice adds none. It changes only what the file says,
+  brings a page back from the trash, and answers how many it added, changed and left. All of it is one unit.
+- What can't be read is named by its file, and the rest is taken in. A front matter that can't be read stays in the
+  text, where it can be put right.
+- Pictures go along. In the app one is `media://<entity>/<file>`, in a folder `media/<file>` beside the page. An import
+  takes only pictures that are inside the folder.
 
-### Markdown import (`import-notes.ts`)
+**A folder on disk among the pages is no import**: its files stay where they are and have no rows (`pages/disk.ts`,
+`pages/files.ts`). Nothing there is written over: a new file takes a name that is free, a name that is taken is refused,
+and so is saving a file that something else has changed meanwhile.
 
-- Directories → notes with children. Reads `index.md` for parent metadata/content
-- `.md` files (except `index.md`) → leaf notes
-- Frontmatter `title` preferred over `toDisplayName(filename)`
-- `index.md` skipped when processing directory children (treated as parent content)
+## Scripts and flows
 
-## Actions & Prompts
+Each is a JSON file of its own, named after it and whole, from the menus of the pages Scripts and Flows.
+`scripts/files.ts` does both; `scripts/model/transfer.ts` and `flows/model/transfer.ts` read and write one.
 
-Actions and prompts only support JSON import/export.
+- **A file goes back to where it came from, by its id.** One that is here already is changed, a shipped one becomes the
+  person's own version of it, and any other is new. A new flow is off.
+- **An import takes in all of the files or none.** A file that isn't one is refused with what is wrong in it and where,
+  and a script given to Flows is told where it belongs. When something here would be changed, it asks first, by name.
+- An export writes over the file the same thing was exported to before, and beside any other of that name.
 
-### Import
+## What packs ship
 
-Each feature settings page has a "Select JSON File..." button. The JSON is an array:
+**Scripts and flows are code of the pack** (`scripts` and `flows` in `pack.ts`) and have no rows until a person changes
+one, or turns a flow on. The row then keeps what it was made from, and the person's own version goes on beside the
+pack's ([what a pack ships](adr/what-a-pack-ships.md)).
 
-**Actions:**
-```json
-[{ "label": "...", "actionFn": "...", "input": {...}, "description": "...", "category": "...", "output": {...} }]
-```
+**Pages follow their pack until the person changes one** (`pages/shipped.ts`; `documents` in `pack.ts`). Of each the app
+keeps a hash of what it wrote last. A page that still has it is updated, and goes when the pack ships it no more; any
+other is the person's. One they deleted stays deleted, and can be asked back.
 
-**Prompts:**
-```json
-[{ "label": "...", "templateFn": "...", "inputs": {...}, "description": "...", "category": "...", "outputSchema": {...} }]
-```
+**Rows of a pack's own kinds** (`content` in `pack.ts`) are compiled into the pack and applied as it starts
+(`applyPacks`, `packages/host/src/packs/runtime/apply.ts`). The shipped pack has none.
 
-Import uses upsert logic: existing items (matched by label) are updated, new items are created.
-
-## Flows
-
-Flows import via a compiled DSL JSON file. The DSL is validated against available action/prompt labels before import. Invalid references cause the flow to be skipped.
-
-## Import Pack Content
-
-Settings → General → "Import Pack Content" imports a pack's compiled content from a directory (any pack's `runtime/content/` — `dist/runtime/content/` in a workspace pack after `npm run build:default-setup`). The settings system previews it with `previewPackContent(dir)` (`@apackdev/sdk/content`), then calls `importCompiledContent({ compiledDir, include, mode })` (`@apackdev/sdk/utils`), which runs the pack's registered applier for each `<key>.content.json` listed in `content.json` (actions, prompts, flows, documents, commands, notes, …), with media from `media/`.
-
-## Content pipeline
-
-At boot, the host content every pack's compiled content (`applyPacks`, `@apackdev/host/packs/runtime`) from its
-`runtime/content` directory, in dependency order so a pack's content can reference what the packs it depends on
-written. A SHA-256 hash of those files is recorded per pack as its applied content's revision
-(`appliedContent`, `@apackdev/host/app-state`). If it matches on the next startup, writing is skipped; changed
-data triggers a re-apply. A pack whose last content failed is retried when a pack it depends on has written since
-(`AppState.failedAgainst` holds what that attempt faced). Beside the revision, that record holds one entry per
-row the pack has written — a hash per part of what was written — which is what makes a boot apply a three-way
-merge: it tells a later run that a row it cannot find was deleted by the user rather than never imported,
-which parts of a row the user has since changed, and which rows the pack has stopped shipping.
-Every key a pack declares is imported: there is no policy saying otherwise, because `content.sources` holds only
-entries that import rows, and what a run leaves alone it decides from that merge.
-
-**The hash is over content alone** — the bytes and the file names holding them. File times are not in them: a pack's files are replaced wholesale by every install (`placePack` renames a fresh directory into place), so hashing their mtimes made a reinstall of the identical pack read as changed data, and a `touch` re-apply. Putting a pack's data back on purpose is `IMPORT_PACK_CONTENT`, which the Settings view drives with a preview, a per-key selection and a collision mode.
-
-## Media handling
-
-Two media URL formats:
-- **Internal**: `media://entityId/filename` — used in the database, references entity-specific media directory
-- **Relative**: `media/filename` — used in markdown exports, flat structure
-
-On export: internal → relative (with deduplication via `uniqueFilename`)
-On import: relative → internal (copies files to new entity directory, rewrites URLs)
-
-JSON exports preserve the entity-based structure: `media/{entityId}/{filename}`.
-
-## Reserved filenames
-
-- `_meta.md` — collection metadata marker in library exports. Skipped during import. Safe from collision because `toSlug` strips leading underscores.
-- `index.md` — parent note content in notes exports. Pre-reserved during export to prevent child note collisions. Skipped during child import.
-
-## Key functions
-
-| Function | Location | Purpose |
-|---|---|---|
-| `toSlug(name)` | `@apackdev/sdk/utils` (`utils/export.ts`) | Name → filesystem-safe slug (lowercase, dashes) |
-| `toDisplayName(str)` | `@apackdev/sdk/utils` (`utils/shared.ts`) | Slug → display name (replace dashes with spaces) |
-| `uniqueFilename(name, used)` | `@apackdev/sdk/utils` (`utils/export.ts`) | Dedup filenames (`foo.md` → `foo-2.md`) |
-| `buildFrontmatter(tags, name?)` | `library/be/utils.ts` | Build YAML frontmatter string |
-| `parseFrontmatter(content)` | `library/be/utils.ts` | Extract `{ tags, name?, description?, body }` |
-| `parseDocumentSections(body)` | `@apackdev/sdk/content` | Parse `<!-- section:TYPE -->` markers into `ContentSection[]` |
-| `serializeDocumentSections(sections)` | `@apackdev/sdk/content` | `ContentSection[]` → markdown with section markers |
-| `importCompiledContent(options)` | `@apackdev/sdk/utils` (`utils/apply.ts`) | Run the registered appliers over a compiled content directory |
-| `contentRevision(contentDir)` | `@apackdev/host/packs/runtime` (`apply.ts`, internal) | Hash of a pack's compiled content files, by name and bytes |
+- One hash over the files' names and bytes says whether anything changed; if nothing did, nothing is written. File times
+  are not in it, since an install replaces every file.
+- What was written is recorded for each row, a hash for each field (`appliedContent`,
+  `packages/host/src/app-state/applied-content.ts`). That record tells a row the person deleted, which stays
+  deleted, from one that never was, and a field they changed from one the pack did.
+- **A row of which they changed any field is theirs from then on, the whole of it**, whether the pack ships another
+  version of it or none any more. Nothing tells them of another version, which they get by importing it.
+- One that failed would fail again with the same files, so it is applied again once the pack ships others.
+- **Bringing them in on purpose** is "Import pack content", under Settings → Application. It reads the folder a
+  pack's content was built into (`runtime/content/` of an installed pack, `dist/runtime/content/` of one built from
+  source), shows what is in it, and imports what is chosen. A row that was deleted is there again. For one that is still
+  there, in the trash or not, *Keep* leaves it as it is. *Replace* writes the pack's version over it, whatever the
+  person changed in it, over a row of their own that has its name too, and takes it out of the trash. *Delete all first*
+  deletes every row of the kinds that are imported, the person's own too.

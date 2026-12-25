@@ -1,0 +1,471 @@
+#!/usr/bin/env node
+// Stands in for the Codex CLI: its app server, which holds every thread's conversation for as long as the app runs, and
+// its one-shot `exec`. A turn acts out the script in the message it is sent (`script.mjs`). It starts nothing, runs
+// nothing and reaches no network.
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { randomUUID } from 'node:crypto';
+import {
+  emit,
+  fileIn,
+  HOME,
+  note,
+  oneShotAnswer,
+  questionIn,
+  readLines,
+  released,
+  scriptIn,
+  sightOf,
+  stepsIn,
+  wordsOf,
+  writeFile,
+} from './script.mjs';
+
+const args = process.argv.slice(2);
+const print = (text, code = 0) => process.stdout.write(`${text}\n`, () => process.exit(code));
+
+note({ agent: 'codex', args, cwd: process.cwd(), env: { CODEX_HOME: process.env.CODEX_HOME } });
+
+const codexHome = process.env.CODEX_HOME;
+if (!codexHome) throw new Error('The fake Codex keeps its threads in CODEX_HOME, which is not set');
+
+if (args[0] === '--version') print('codex-cli 0.150.0');
+else if (args[0] === 'exec') print(await oneShotAnswer());
+else if (args[0] === 'app-server') serve();
+else print(`The fake Codex does not answer ${args.join(' ')}`, 2);
+
+/** What a thread's sandbox is as a turn is told it */
+const POLICIES = { 'read-only': 'readOnly', 'workspace-write': 'workspaceWrite', 'danger-full-access': 'dangerFullAccess' };
+
+const textOf = (input) =>
+  input
+    .filter((part) => part.type === 'text')
+    .map((part) => part.text)
+    .join('\n');
+
+function serve() {
+  // ─── Threads, kept between runs of the server as Codex keeps them ──────────
+  const file = path.join(codexHome, 'threads.json');
+  const threads = new Map(fs.existsSync(file) ? Object.entries(JSON.parse(fs.readFileSync(file, 'utf8'))) : []);
+  const keep = () => {
+    fs.mkdirSync(codexHome, { recursive: true });
+    fs.writeFileSync(file, JSON.stringify(Object.fromEntries(threads)));
+  };
+  const known = (id) => {
+    const thread = threads.get(id);
+    if (!thread) throw new Error(`no rollout found for thread id ${id}`);
+    return thread;
+  };
+  /** The threads this run of the server has open. A turn is taken, or dropped, in one of these alone */
+  const loaded = new Set();
+  const live = (id) => {
+    if (!loaded.has(id)) throw new Error(`thread not found: ${id}`);
+    return known(id);
+  };
+  const open = (thread, { cwd, model, sandbox, approvalsReviewer, config, developerInstructions }) => {
+    // One that is open keeps what it was opened with, whatever it is resumed with
+    if (loaded.has(thread.id)) return opened(thread);
+    loaded.add(thread.id);
+    const settings = { cwd, model, sandbox, approvalsReviewer, config, developerInstructions };
+    for (const [name, value] of Object.entries(settings)) if (value !== undefined) thread[name] = value;
+    threads.set(thread.id, thread);
+    keep();
+    return opened(thread);
+  };
+  const opened = (thread) => ({
+    thread: described(thread),
+    model: thread.model ?? 'fake-codex',
+    reasoningEffort: 'medium',
+    cwd: thread.cwd,
+  });
+  const described = ({ id, name, cwd, updatedAt, turns }, withTurns = false) => ({
+    id,
+    name,
+    cwd,
+    updatedAt,
+    preview: turns[0] ? textOf(turns[0].items[0].content) : '',
+    turns: withTurns ? turns : [],
+  });
+  const newThread = (from = {}) => ({
+    name: null,
+    compacted: 0,
+    tokens: 0,
+    turns: [],
+    ...from,
+    id: randomUUID(),
+    updatedAt: Math.floor(Date.now() / 1000),
+  });
+
+  // ─── The user's configuration, in the file it is asked and told of by key ──
+  const configFile = path.join(codexHome, 'config.json');
+  const readConfig = () => (fs.existsSync(configFile) ? JSON.parse(fs.readFileSync(configFile, 'utf8')) : { model: 'fake-codex' });
+  const writeConfig = (keyPath, value) => {
+    const config = readConfig();
+    const names = keyPath.split('.');
+    const last = names.pop();
+    names.reduce((within, name) => (within[name] ??= {}), config)[last] = value;
+    fs.mkdirSync(codexHome, { recursive: true });
+    fs.writeFileSync(configFile, JSON.stringify(config));
+  };
+
+  // ─── What the app asks of it ───────────────────────────────────────────────
+  /** The turns going on, by thread: how to stop each */
+  const going = new Map();
+  const answers = {
+    'initialize': async () => {
+      if (fs.existsSync(path.join(HOME, 'slow-start'))) await released('start', new AbortController().signal);
+      return { userAgent: 'fake-codex', codexHome };
+    },
+    'thread/start': (params) => open(newThread(), params),
+    'thread/resume': ({ threadId, ...params }) => open(known(threadId), params),
+    'thread/read': ({ threadId, includeTurns }) => ({ thread: described(known(threadId), includeTurns) }),
+    'thread/fork': ({ threadId, ...params }) => open(newThread(structuredClone(known(threadId))), params),
+    'thread/rollback': ({ threadId, numTurns }) => {
+      const thread = live(threadId);
+      thread.turns = thread.turns.slice(0, Math.max(0, thread.turns.length - numTurns));
+      thread.compacted = Math.min(thread.compacted, thread.turns.length);
+      keep();
+      return { thread: described(thread, true) };
+    },
+    'thread/compact/start': ({ threadId }) => {
+      begin(live(threadId), compact);
+      return {};
+    },
+    'thread/list': ({ cwd, searchTerm }) => ({
+      data: [...threads.values()]
+        .filter((thread) => !cwd || [cwd].flat().includes(thread.cwd))
+        .map((thread) => described(thread))
+        .filter((thread) => !searchTerm || `${thread.name} ${thread.preview}`.includes(searchTerm))
+        .sort((a, b) => b.updatedAt - a.updatedAt),
+      nextCursor: null,
+    }),
+    'thread/name/set': ({ threadId, name }) => {
+      known(threadId).name = name;
+      keep();
+      return {};
+    },
+    'turn/start': ({ threadId, ...params }) => {
+      const thread = live(threadId);
+      if (going.has(threadId)) throw new Error('a turn is already going on');
+      return { turn: { id: begin(thread, (turn) => act(turn, params)) } };
+    },
+    'turn/interrupt': ({ threadId }) => {
+      going.get(threadId)?.abort();
+      return {};
+    },
+    'config/read': () => ({ config: readConfig(), origins: {}, layers: null }),
+    'config/value/write': ({ keyPath, value }) => {
+      writeConfig(keyPath, value);
+      return { status: 'ok' };
+    },
+    'model/list': () => ({
+      data: [
+        { id: 'fake-codex', model: 'fake-codex', displayName: 'Fake Codex', isDefault: true, hidden: false },
+        { id: 'fake-codex-mini', model: 'fake-codex-mini', displayName: 'Fake Codex Mini', isDefault: false, hidden: false },
+      ],
+      nextCursor: null,
+    }),
+    'account/read': () => ({
+      account: fs.existsSync(path.join(HOME, 'signed-out')) ? null : { type: 'chatgpt', email: 'user@example.com', planType: 'plus' },
+      requiresOpenaiAuth: true,
+    }),
+    'skills/list': () => ({ data: [{ cwd: process.cwd(), skills: [{ name: 'a-skill', path: '/skills/a-skill' }], errors: [] }] }),
+    'mcpServerStatus/list': () => ({ data: [], nextCursor: null }),
+  };
+
+  /** What it asks of the app, by the request's id, and what each answer does */
+  const asked = new Map();
+  let requests = 0;
+
+  readLines(
+    async ({ id, method, params = {}, result }) => {
+      if (method === undefined) {
+        asked.get(id)?.(result);
+        return;
+      }
+      if (id === undefined) return;
+      try {
+        if (!answers[method]) throw new Error(`the fake Codex does not answer ${method}`);
+        emit({ id, result: await answers[method](params) });
+      } catch (error) {
+        emit({ id, error: { code: -32600, message: error.message } });
+      }
+    },
+    () => process.exit(0),
+  );
+
+  // ─── A turn ────────────────────────────────────────────────────────────────
+  class TurnFailed extends Error {}
+
+  /** Starts a turn of a thread, once its caller has been told the turn's id, and says when it is over and how */
+  function begin(thread, run) {
+    const id = randomUUID();
+    const stop = new AbortController();
+    going.set(thread.id, stop);
+    const say = (method, params) => emit({ method, params: { threadId: thread.id, turnId: id, ...params } });
+    const over = (status, error = null) => {
+      going.delete(thread.id);
+      thread.updatedAt = Math.floor(Date.now() / 1000);
+      keep();
+      say('turn/completed', { turn: { id, status, error } });
+    };
+    setImmediate(async () => {
+      say('turn/started', { turn: { id, status: 'inProgress' } });
+      try {
+        await run({ id, thread, say, signal: stop.signal });
+        over(stop.signal.aborted ? 'interrupted' : 'completed');
+      } catch (error) {
+        if (!(error instanceof TurnFailed)) throw error;
+        say('error', { error: { message: error.message }, willRetry: false });
+        over('failed', { message: error.message });
+      }
+    });
+    return id;
+  }
+
+  /** Has the thread be its summary from here on. It is a turn as any other, but for having no message */
+  async function compact({ id, thread, say }) {
+    const item = { type: 'contextCompaction', id: randomUUID() };
+    say('item/started', { item });
+    thread.turns.push({ id, status: 'completed', items: [item] });
+    thread.compacted = thread.turns.length;
+    say('item/completed', { item });
+  }
+
+  async function act({ id, thread, say, signal }, { input, collaborationMode, model, approvalsReviewer, sandboxPolicy }) {
+    if (model) thread.model = model;
+    if (approvalsReviewer) thread.approvalsReviewer = approvalsReviewer;
+    if (sandboxPolicy) thread.sandboxPolicy = sandboxPolicy;
+    const items = [];
+    thread.turns.push({ id, status: 'completed', items });
+    // Kept as it goes, so that a server that is ended meanwhile leaves what there is of it
+    const add = (item) => {
+      items.push(item);
+      keep();
+      say('item/completed', { item });
+    };
+    add({ type: 'userMessage', id: randomUUID(), content: input });
+
+    /** The words it thought since it last said what it used */
+    let thought = 0;
+    const used = (words) => {
+      const outputTokens = words + thought;
+      const last = {
+        totalTokens: 120 + outputTokens,
+        inputTokens: 120,
+        cachedInputTokens: 20,
+        outputTokens,
+        reasoningOutputTokens: thought,
+      };
+      thought = 0;
+      const total = thread.total ?? { totalTokens: 0, inputTokens: 0, cachedInputTokens: 0, outputTokens: 0, reasoningOutputTokens: 0 };
+      thread.total = Object.fromEntries(Object.entries(last).map(([name, count]) => [name, total[name] + count]));
+      say('thread/tokenUsage/updated', { tokenUsage: { total: thread.total, last, modelContextWindow: 200_000 } });
+    };
+    async function write(type, words) {
+      const item = { type, id: randomUUID(), text: '' };
+      say('item/started', { item: { ...item } });
+      for await (const word of wordsOf(words, signal)) {
+        item.text += word;
+        say(`item/${type}/delta`, { itemId: item.id, delta: word });
+      }
+      add(item);
+      used(words.split(' ').length);
+    }
+    async function think(words) {
+      const item = { type: 'reasoning', id: randomUUID(), summary: [], content: [] };
+      say('item/started', { item });
+      say('item/reasoning/summaryPartAdded', { itemId: item.id, summaryIndex: 0 });
+      for await (const word of wordsOf(words, signal))
+        say('item/reasoning/summaryTextDelta', { itemId: item.id, delta: word, summaryIndex: 0 });
+      add({ ...item, summary: [words] });
+      thought += words.split(' ').length;
+    }
+    /** Asks the app for something, until it answers, the turn is stopped or `takenBack` aborts, and says it waits no more */
+    function ask(method, params, takenBack) {
+      const requestId = ++requests;
+      emit({ id: requestId, method, params: { threadId: thread.id, turnId: id, ...params } });
+      return new Promise((resolve) => {
+        const answered = (result) => {
+          asked.delete(requestId);
+          say('serverRequest/resolved', { requestId });
+          resolve(result);
+        };
+        asked.set(requestId, answered);
+        const waits = AbortSignal.any([signal, ...(takenBack ? [takenBack] : [])]);
+        waits.addEventListener('abort', () => asked.has(requestId) && answered(undefined));
+      });
+    }
+    /** Uses a tool: asks first where it has to, and says how it went */
+    async function use(item, { asks, request, act: run }) {
+      say('item/started', { item: { ...item, status: 'inProgress' } });
+      let decision = 'accept';
+      if (asks && thread.approvalsReviewer === 'auto_review') {
+        say('item/autoApprovalReview/completed', { targetItemId: item.id, review: { status: 'approved' } });
+      } else if (asks) {
+        decision = (await ask(request.method, { itemId: item.id, reason: null, ...request.params }))?.decision ?? 'cancel';
+      }
+      if (decision === 'acceptForSession') thread.accepted = [...(thread.accepted ?? []), request.key];
+      if (decision !== 'accept' && decision !== 'acceptForSession') add({ ...item, status: 'declined' });
+      else add({ ...item, status: 'completed', ...run() });
+    }
+
+    const text = textOf(input);
+    // An approved plan is carried out in a turn of its own, whose message says no more than that it was approved
+    const planned = scriptIn(text) === undefined ? thread.planned : undefined;
+    thread.planned = undefined;
+    const steps = planned ?? stepsIn(text);
+    const sandbox = thread.sandboxPolicy?.type ?? POLICIES[thread.sandbox];
+    for (const [index, { verb, words }] of steps.entries()) {
+      if (signal.aborted) break;
+      switch (verb) {
+        case 'say':
+          await write('agentMessage', words);
+          break;
+        case 'think':
+          await think(words);
+          break;
+        case 'read':
+          await use(
+            {
+              type: 'commandExecution',
+              id: randomUUID(),
+              command: `cat ${words}`,
+              cwd: thread.cwd,
+              commandActions: [{ type: 'read', command: `cat ${words}`, name: words, path: words }],
+            },
+            { asks: false, act: () => ({ exitCode: 0, aggregatedOutput: `the contents of ${words}` }) },
+          );
+          break;
+        case 'run':
+          await Promise.all(
+            words.split(' & ').map((command) =>
+              use(
+                { type: 'commandExecution', id: randomUUID(), command, cwd: thread.cwd },
+                {
+                  asks: sandbox !== 'dangerFullAccess' && !thread.accepted?.includes(command),
+                  request: { method: 'item/commandExecution/requestApproval', key: command, params: { command, cwd: thread.cwd } },
+                  act: () => ({ exitCode: 0, aggregatedOutput: `ran ${command}` }),
+                },
+              ),
+            ),
+          );
+          break;
+        case 'write': {
+          const change = fileIn(words, thread.cwd);
+          const kind = fs.existsSync(change.file) ? { type: 'update', move_path: null } : { type: 'add' };
+          await use(
+            { type: 'fileChange', id: randomUUID(), changes: [{ path: change.file, kind, diff: '' }] },
+            {
+              asks: sandbox === 'readOnly' && !thread.accepted?.includes(change.file),
+              request: { method: 'item/fileChange/requestApproval', key: change.file, params: { grantRoot: null } },
+              act: () => {
+                writeFile(change);
+                return {};
+              },
+            },
+          );
+          break;
+        }
+        case 'make': {
+          const made = fileIn(words, thread.cwd);
+          await use(
+            { type: 'commandExecution', id: randomUUID(), command: `echo ${made.content.trim()}`, cwd: thread.cwd },
+            {
+              asks: false,
+              act: () => {
+                writeFile(made);
+                return { exitCode: 0, aggregatedOutput: '' };
+              },
+            },
+          );
+          break;
+        }
+        case 'ask': {
+          const given = await ask('item/tool/requestUserInput', questionsOf(words));
+          const chosen = given?.answers?.choice?.answers;
+          if (chosen?.length) await write('agentMessage', `You chose ${chosen.join(', ')}.`);
+          break;
+        }
+        case 'wonder': {
+          const takenBack = new AbortController();
+          void released('wonder', signal).then(() => takenBack.abort());
+          await ask('item/tool/requestUserInput', questionsOf(words), takenBack.signal);
+          break;
+        }
+        case 'confide': {
+          const given = await ask('item/tool/requestUserInput', confidenceOf(words));
+          const names = Object.entries(given?.answers ?? {}).flatMap(([name, { answers }]) => (answers.length > 0 ? [name] : []));
+          await write('agentMessage', `I was given: ${names.join(', ') || 'nothing'}`);
+          break;
+        }
+        case 'plan':
+          if (collaborationMode?.mode !== 'plan') throw new TurnFailed('The fake Codex plans in plan mode alone');
+          await write('plan', words);
+          thread.planned = steps.slice(index + 1);
+          return;
+        case 'wait':
+          await released(words, signal);
+          break;
+        case 'recall':
+          await write('agentMessage', `I was told: ${told(thread).join(' | ')}`);
+          break;
+        case 'look':
+          await write('agentMessage', sightOf(imagesIn(input)));
+          break;
+        case 'rules':
+          await write('agentMessage', `My rules: ${thread.developerInstructions ?? 'none'}`);
+          break;
+        case 'mumble':
+          emit(null);
+          say('item/started');
+          await ask('item/tool/requestUserInput');
+          break;
+        case 'fail':
+          throw new TurnFailed(words);
+        case 'die':
+          keep();
+          process.stderr.write('fake-codex: gone\n');
+          process.exit(3);
+      }
+    }
+  }
+}
+
+/** The images of a message that came with all of them in their address */
+const imagesIn = (input) =>
+  input.flatMap(({ type, url = '' }) => {
+    const [, mimeType, data] = (type === 'image' && /^data:([^;]+);base64,(.*)$/s.exec(url)) || [];
+    return data === undefined ? [] : [{ mimeType, data }];
+  });
+
+/** What it asks the app to ask the user, for what a step says */
+function questionsOf(words) {
+  const { question, options } = questionIn(words);
+  const choices = options.map((label) => ({ label, description: `Take ${label}` }));
+  return {
+    itemId: randomUUID(),
+    questions: [{ id: 'choice', header: 'A choice', question, isOther: true, isSecret: false, options: choices }],
+  };
+}
+
+function confidenceOf(secret) {
+  const where = ['The north', 'The south'].map((label) => ({ label, description: '' }));
+  return {
+    itemId: randomUUID(),
+    questions: [
+      { id: 'secret', header: '', question: secret, isOther: false, isSecret: true, options: null },
+      { id: 'where', header: '', question: 'Where is it for?', isOther: false, isSecret: false, options: where },
+    ],
+  };
+}
+
+/** The messages of the user's a thread holds, what it compacted aside */
+function told({ turns, compacted }) {
+  const messages = turns.map(({ items: [{ type, content }] }) => (type === 'userMessage' ? textOf(content) : undefined));
+  const summedUp = messages.slice(0, compacted).filter((text) => text !== undefined);
+  return [
+    ...(compacted > 0 ? [`A summary of ${summedUp.length} messages`] : []),
+    ...messages.slice(compacted).map((text) => scriptIn(text) ?? text.trim().split('\n').at(-1)),
+  ];
+}

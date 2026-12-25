@@ -1,10 +1,9 @@
 // What reaches the running app from outside it, through the real main process: the app launched again, a link another
 // program opened, and a site in the in-app browser asking for the clipboard. Each crosses from Electron's own events or
 // Chromium's permission checks into a window, which no unit test holds together.
-import * as http from 'node:http';
-import type { AddressInfo } from 'node:net';
 import type { ElectronApplication } from '@playwright/test';
-import { test, expect } from '@apackdev/testing';
+import { test, expect } from '@apackdev/tools/testing';
+import { openSite } from '../site-in-browser.ts';
 
 const LINK = 'apack://install?pack=acme%2Fmemos%40v1.0.0';
 
@@ -19,7 +18,7 @@ test('the app launched again brings back the window it has', async ({ appPage, e
   await electronApp.evaluate(({ app }, link) => {
     app.emit('second-instance', {}, ['apack', link], '');
   }, LINK);
-  const question = appPage.getByRole('dialog', { name: 'Install memos?' });
+  const question = appPage.getByRole('alertdialog', { name: 'Install memos?' });
   await expect(question).toBeVisible();
 
   expect(await windowCount(electronApp)).toBe(before);
@@ -27,30 +26,25 @@ test('the app launched again brings back the window it has', async ({ appPage, e
   await expect(question).toBeHidden();
 });
 
-test('an install link asks before anything is fetched or installed', async ({ appPage, electronApp }) => {
+test('an install link asks before anything is fetched or installed', async ({ app, appPage, electronApp }) => {
   await electronApp.evaluate(({ app: electron }, link) => {
     electron.emit('open-url', { preventDefault() {} }, link);
   }, LINK);
 
-  const question = appPage.getByRole('dialog', { name: 'Install memos?' });
+  const question = appPage.getByRole('alertdialog', { name: 'Install memos?' });
   await expect(question).toContainText('github.com/acme/memos');
   await expect(question).toContainText('v1.0.0');
-  expect(await appPage.evaluate(() => (window as any).applicationState.system.read({ ref: 'host/packs' }).data.installing)).toBeNull();
 
   await question.getByRole('button', { name: 'Cancel' }).click();
   await expect(question).toBeHidden();
+  // An install would be listed here while it goes on, and say in a notice how it ended
+  await app.openSettings('packs');
+  await expect(appPage.getByRole('group', { name: 'Default Setup', exact: true })).toBeVisible();
+  await expect(appPage.getByText(/acme\/memos|install memos/)).toHaveCount(0);
 });
 
-test("a site in the in-app browser can't read the clipboard", async ({ electronApp, appPage }) => {
-  const site = http.createServer((_request, response) => {
-    response.setHeader('content-type', 'text/html');
-    response.end('<p>a site</p>');
-  });
-  await new Promise<void>((resolve) => {
-    site.listen(0, '127.0.0.1', resolve);
-  });
-  const url = `http://127.0.0.1:${(site.address() as AddressInfo).port}/`;
-  const tab = await appPage.evaluate((address) => (window as any).electronAPI.browser.createTab(address), url);
+test("a site in the in-app browser can't read the clipboard", async ({ app, appPage, electronApp }) => {
+  const { url, close } = await openSite(app, appPage, '<p>a site</p>');
   try {
     const ask = () =>
       electronApp.evaluate(async ({ webContents }, address) => {
@@ -59,10 +53,6 @@ test("a site in the in-app browser can't read the clipboard", async ({ electronA
       }, url);
     await expect.poll(ask).toBe('denied');
   } finally {
-    await appPage.evaluate((id) => (window as any).electronAPI.browser.closeTab(id), tab.id);
-    await new Promise((resolve) => {
-      site.close(resolve);
-      site.closeAllConnections();
-    });
+    await close();
   }
 });

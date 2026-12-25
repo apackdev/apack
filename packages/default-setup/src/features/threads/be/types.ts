@@ -1,14 +1,11 @@
-export type * from './export-types.ts';
-import { type BaseEntity, EARS, type PackShapes, type ShortCodeOf } from '#generated/ears.ts';
-type Simplify<T> = { [K in keyof T]: T[K] } & {};
-import type { PermissionMode } from '#features/code/be/services/claude-code/types.ts';
+import type { PackShapes } from '#generated/ears.ts';
+import type { IdOf, Held } from '@apackdev/sdk/define';
+import type { Turn } from '#features/agents/entities.ts';
 
-import type { ArtifactItem } from '@apackdev/sdk/artifacts';
-import type { ButtonGroupResponse } from '@apackdev/sdk/blocks';
+import type { Message, ToolKind } from '../entities.ts';
+import type { settings } from '../settings.ts';
 
-// Block-based interaction system (composable architecture)
-export type BlockType = string;
-
+/** A block of a message as it is made: its kind, by which the window knows what draws it, and what that is given */
 export interface BlockConfig {
   type: string;
   props: Record<string, unknown>;
@@ -17,159 +14,32 @@ export interface BlockConfig {
 /**
  * A block as a read hands it back: what it holds, and **which block it is**.
  *
- * A message may hold two blocks of one type, so a type does not address one. Everything that acts on a
- * block someone else is also writing needs the row — the button-group toggle writes back the block that
- * holds the button, and a window splices a streamed run into the block the feed names — and both got the
- * first block of the type before this field existed.
+ * A message may hold two blocks of one type, so a type does not address one. A window splicing a streamed
+ * run into a block another writer also writes needs the row, which the feed names.
  *
  * It is not on `BlockConfig`, which is what a caller passes to *create* a block and has no row yet.
  */
 export interface StoredBlock extends BlockConfig {
-  id: EARS.EntityId;
+  id: IdOf;
 }
 
-/**
- * One of a message's blocks, as a row of its own.
- *
- * **A block is a record two writers mutate independently, so it is a row and not a field.** It was a field —
- * `Message.blocks`, the whole array — and an attribute is written whole, so a write to any block carried every
- * other block's bytes. With a thinking block growing through a turn and a tool-activity block written every
- * 250ms, what reached storage was the accumulated thinking text once per tool event: measured at 170x what the
- * turn left behind. The two writers also had to carry each other's block to avoid deleting it, which is the
- * coordination that no longer exists.
- *
- * The position is on the edge rather than here (`has_block`'s `info.index`), being a fact about the membership
- * and not about the block.
- *
- * **Five things in this feature are called a block, and only three are this one.** `BlockConfig` is this
- * row's `type` and `props` as a caller passes them to create one, `StoredBlock` is the same with the row's
- * id as every read hands it back, and `Block` and `has_block` are this entity and its edge. The `BLOCKS`
- * relation kind is unrelated — one *thread* blocking
- * another — and `blockResponse` is what the user sent back from an interactive block. Nothing may be
- * find-and-replaced across them.
- */
-export interface BlockEntity {
-  type: string;
-  props: Record<string, unknown>;
-}
-
-/**
- * The next characters of a growing block's text, from the offset they start at.
- *
- * **The store's half of the shape the feed already sends.** A streamed block's text goes to the windows as
- * `(at, text)` and used to be *stored* whole, so every durable write re-wrote all of it and what reached
- * storage grew with the turn — 47.9x what the turn left behind, after a block became a row. A segment is
- * written once and never rewritten, so the text costs what the text is.
- *
- * `at` is absolute, so a segment is read by the same rule the window splices by: the text so far wins up to
- * `at` and the segment continues from there. The block's own `props.content` is the compacted prefix, and a
- * read is that followed by its segments in offset order.
- *
- * Segments are a turn's working state, not the record: `compactBlockText` folds them into `props.content`
- * when there are enough of them to read and again when the block finishes, so a finished block is exactly
- * what it was before this existed and costs nothing extra to read.
- */
-export interface BlockTextEntity {
-  at: number;
-  text: string;
-}
-
-/**
- * The next characters of a message's own text, from the offset they start at.
- *
- * **The last growing thing in a turn that was stored whole.** A message's `text` is one attribute, so
- * every durable commit rewrote the whole reply and the cost grew with the turn — the shape `BlockText`
- * removed for a block's text and `ToolEntry` for its tool calls. This is the same move for the message,
- * and it is what lets the row's commit rate join the blocks' instead of being eight times slower to
- * afford the rewrite.
- *
- * `Message.text` stays the authoritative field — it is the one the text index reads — holding the
- * compacted prefix, with these carrying the tail. So `.search` is behind by at most one fold for a message
- * still streaming, where it used to be behind by one commit; a finished message is indexed whole.
- */
-export interface MessageTextEntity {
-  at: number;
-  text: string;
-}
-
-/**
- * One tool call as the activity block lists it, as a row of its own.
- *
- * **An entry is patched, not appended to** — `running` to `ok`, `denied` or `error`, with its output
- * filled in when the tool answers — so it is an independently-mutating record, which is a row for the
- * same reason a block is one. It was a member of the block's `props.entries`, and an attribute is written
- * whole, so every later flush rewrote every entry: `details.output` holds the untruncated tool result, so
- * one read of a large file was written again once per subsequent tool event.
- *
- * `entryId` is the CLI's `tool_use_id`, which is what a patch arrives by and what the writer de-dupes on;
- * `id` is the engine's. The position is on the edge (`has_entry`'s `info.index`), as a block's is.
- *
- * The block keeps what is about the block — its label, state and artifact — and a read assembles these
- * into the `entries` its component draws.
- */
-export interface ToolEntryEntity {
-  entryId: string;
-  tool: string;
-  summary: string;
-  status: 'running' | 'ok' | 'denied' | 'error';
-  durationMs?: number;
-  outputSummary?: string;
-  details?: { input?: unknown; output?: string; error?: string };
-}
-
-// Tool-activity block — collapsible group of Claude Code tool calls within one turn.
-// Replaces the prior per-tool `> 🔧 name` blockquote spam with a single compact
-// group that shows a live status label while streaming and freezes to a summary
-// line once the turn ends. See design doc in `.claude/plans/` for full rationale.
+/** A tool an agent used, as the reply shows it */
 export interface ToolActivityEntry {
-  /** Stable id. Usually the CLI's `tool_use_id`. */
+  /** What the agent calls this use of it */
   id: string;
-  /** Tool name as reported by the CLI: Read, Write, Edit, Glob, Grep, Bash, … */
+  /** The tool, as the agent calls it, and what it does, where that is one of the things most do */
   tool: string;
-  /** One-line human summary of the input (e.g. a truncated file path). */
+  kind?: ToolKind;
+  /** What it was given, in a line: a file's path, a command */
   summary: string;
-  /** Row status drives the per-row icon and label. */
   status: 'running' | 'ok' | 'denied' | 'error';
-  /** Wall-clock duration once the tool has reported progress/completion. */
+  /** How long it took, or has taken so far, where the agent says so */
   durationMs?: number;
-  /** One-line output summary if the tool reported one (e.g. "3 matches"). */
+  /** What came of it, in a line, where the agent says so: "3 matches" */
   outputSummary?: string;
-  /** Optional full details revealed when the row is expanded. */
+  /** All it was given and gave back, which is read once somebody opens it */
   details?: { input?: unknown; output?: string; error?: string };
 }
-
-export interface ToolActivityBlockProps {
-  /** Tool entries in arrival order. Append-only during the turn. */
-  entries: ToolActivityEntry[];
-  /**
-   * Live status label shown when collapsed (e.g. "Reading 3 files…").
-   *
-   * **Derived, so nothing writes it.** It is `computeLabel(entries, state, phase)`, which the block that
-   * shows it computes; storing it made every tool event a write of the block's row. Optional because a
-   * block written before that was true may still carry one.
-   */
-  label?: string;
-  /** Group state — drives spinner visibility and label tense. */
-  state: 'streaming' | 'done' | 'error';
-  /** Initial open/closed state. User toggles win after first interaction. */
-  defaultOpen?: boolean;
-  /** Optional pointer to a promoted artifact (Phase C). */
-  artifactRef?: { artifactId: string; label: string };
-}
-
-// Thinking block — collapsible display of extended thinking content from Claude.
-export interface ThinkingBlockProps {
-  /** Accumulated thinking text. */
-  content: string;
-  /** Collapsed header label (e.g. "Thinking…" or "Thought for 3s"). */
-  label: string;
-  /** Block state — drives spinner visibility. */
-  state: 'streaming' | 'done';
-  /** Initial open/closed state. Collapsed by default. */
-  defaultOpen?: boolean;
-}
-
-// Button-group block types — canonical definitions live in the SDK
 
 export interface FileReference {
   name: string;
@@ -184,10 +54,9 @@ export interface ImageReference {
   name: string;
 }
 
-export type ContextReferenceType = 'thread' | 'document' | 'note' | 'task' | 'tasklist' | 'folder';
-
 export interface ContextReference {
-  refType: ContextReferenceType;
+  /** What it is: a `thread`, a `page`, or what another pack calls a thing of its own */
+  refType: string;
   refId: string;
   shortCode: string;
   label: string;
@@ -200,43 +69,21 @@ export interface MessageReferences {
 }
 
 /**
- * Shapes a block can emit back to the backend when the user interacts
- * with it. Non-discriminated on purpose — text and choice blocks emit
- * raw primitives on submit (TextInput.vue:207, ChoiceInput.vue:225),
- * while approval and cancel blocks emit tagged objects
- * (InteractionContainer.vue:156-167). Wrapping the primitives into
- * `{ type: 'text', value: string }` etc. would be a wire-shape break,
- * so we encode the reality instead: a union of every observed shape
- * with no synthetic discriminator.
- *
- * Consumers MUST narrow before using the value, and each narrows where it
- * reads it rather than through a shared parser. Approval is the worked
- * example: `CC: Route Response` (content/actions/claude-code/route-response.ts)
- * counts a response as a deny only when it says so —
- * `approved === false || cancelled === true` — having already established
- * that it answers the pending control request it is routing.
- *
- * When adding a new block type, extend this union first and narrow at the
- * site that reads it.
- *
- * `blockResponse?: unknown` at the storage boundary is more defensive than
- * assuming the union is exhaustive; the event-level and field-level types use
- * the union, because every emit matches one of its arms.
+ * What a block that asks for something is answered with, as it gives it: it holds no more than what was given, and no
+ * name of its shape. Who reads one asks which it is, and a block of a new kind adds its own here.
  */
 export type BlockResponse =
-  /** Approval buttons: ApprovalButtons `handleApprove`/`handleDeny`, and `handleOption`, whose options add what they mean. */
-  | { approved: boolean; reason?: string; decision?: string; autoAccept?: boolean; clearContext?: boolean }
-  /** Cancel path: InteractionContainer `handleCancel`. */
+  /** A yes or a no, or one of the options that were given, which add what they mean */
+  | { approved: boolean; reason?: string; decision?: string }
+  /** It was not answered, and is not to be */
   | { cancelled: true }
-  /** Text input (single or multiline) and single-select choice emit a raw string. */
+  /** A text, or the one choice of a list */
   | string
-  /** Multi-select choice emits a raw string array (of choice ids). */
+  /** The choices of a list that takes several, by their ids */
   | string[]
-  /** A folder or file picker shown with toggles: InteractionContainer `handleSubmitFrom`, naming the block answered. */
+  /** A folder or a file that stood beside toggles, and by which type of block it was given */
   | { path: string | string[]; toggles: Record<string, boolean>; _source?: string }
-  /** A button of a button group, and the state it was in when pressed: ButtonGroupInput `handleButtonPress`. */
-  | ButtonGroupResponse
-  /** What a question block asked: QuestionInput, each answer by its question's id. */
+  /** The answers to questions, by the id of each */
   | { answers: Record<string, QuestionAnswer> };
 
 /** A question of a question block, and what it can be answered with */
@@ -258,121 +105,8 @@ export interface QuestionAnswer {
   words?: string;
 }
 
-export interface MessageEntity extends BaseEntity {
-  entityType: EARS.Entity.Message;
-  /**
-   * What the message says, and **the field both of its indexes read**: the text index `searchMessages`
-   * ranks on (`search`), and the trigram index `containing` and `matching` answer from (`substrings`).
-   *
-   * **The trigram index has no caller in this repo, and is declared on purpose.** It was deleted once for
-   * exactly that reason, which cost a measurement to undo, so the reason it is here is here: it is the
-   * capability the Database console offers over a message's text, and what a reader would need before it
-   * could be written. Keeping it is a decision rather than an oversight
-   * (`docs/archive/plans/decisions.md`).
-   *
-   * It is affordable because a streamed reply is **appended** rather than rewritten: this field is written
-   * on folds and when the turn finishes, about eight times a turn instead of thirty, so maintaining both
-   * indexes costs ~9ms of a minute-long turn. Under the whole-field writes it replaced, the trigram index
-   * alone was ~61% of a turn's write time — so if this field ever goes back to being written whole, that
-   * is the figure to re-measure before assuming it is still cheap.
-   *
-   * A streaming message holds the compacted prefix here and the rest in `MessageText` children, so both
-   * indexes are behind by at most one fold until the turn ends.
-   */
-  text: string;
-  sender: 'user' | 'assistant' | 'system' | 'marker';
-  timestamp: number;
-  // Block-based interaction system
-  responseTimestamp?: number; // Timestamp when the message was responded to
-  blocks?: StoredBlock[];
-  /**
-   * Response data for block-based interactions. See the `BlockResponse`
-   * union above for the full set of observed shapes. Always narrow
-   * before use via a parse helper — the raw field is stored as the
-   * exact value the frontend emitted, which may be a primitive
-   * (string / string[]) or a tagged object.
-   */
-  blockResponse?: BlockResponse;
-  forkable?: boolean;
-  references?: MessageReferences;
-  isCommand?: boolean;
-  command?: string;
-  /** Ephemeral UI state (e.g. 'queued' while waiting behind an active turn). */
-  status?: 'queued' | 'cancelled' | null;
-  /** Free-form per-message metadata. Feature-namespaced (e.g. `{ cliUuid: '...' }`). */
-  context?: Record<string, unknown>;
-  /** When true, collapse to a compact aside after the user responds. */
-  autoHide?: boolean;
-  /** When true, the collapsed aside aligns to the user (right) side. */
-  asUser?: boolean;
-  /** Backend-computed summary text shown when collapsed (e.g. "✓ Approved"). */
-  asideText?: string;
-  /** Caller-supplied context label for the collapsed aside (overrides auto-derived context). */
-  asideContext?: string;
-  /** When true, message is hidden because a marker message compacted it. */
-  compacted?: boolean;
-}
-
-/**
- * Free-form per-thread scratchpad for features that need to persist small
- * amounts of state alongside a thread. Keys are namespaced by feature name
- * (e.g. `claudeCode`) so multiple features don't collide. Anything goes
- * under a feature key — this is intentionally untyped at the container
- * level so new contributors don't need to edit this file.
- */
-export interface ThreadContext {
-  claudeCode?: {
-    sessionId?: string;
-    lastTurnAt?: number;
-    cwd?: string;
-    // Persistent session data (single source of truth — artifact is derived)
-    model?: string;
-    startedAt?: number;
-    turns?: number;
-    totalCostUsd?: number;
-    chatState?: string;
-    toolCallCount?: number;
-    permissionMode?: string;
-    useWorktree?: boolean;
-    sessionError?: string;
-    [key: string]: unknown;
-  };
-  [featureKey: string]: unknown;
-}
-
-/**
- * The fields a thread declares, which apack.json names as Thread's shape. Its short code is not one of them: the
- * engine numbers it from the prefix Thread's entry declares, and the generated facade adds it to the row
- */
-export interface ThreadShape extends BaseEntity {
-  entityType: EARS.Entity.Thread;
-  topic: string;
-  instructions: string;
-  sideTopics?: string[];
-  timestamp: number;
-  lastMessageTimestamp?: number;
-  lastVisitedTimestamp?: number;
-  status: string; // Dynamic statuses from settings
-  tags?: string[]; // Tag names from settings
-  forcedMode?: string; // Forced mode name for this thread
-  pinned?: boolean; // Thread tab should stay pinned in the UI
-  archived?: boolean; // Thread is archived and hidden from lists
-  chatState?: string; // Chat state indicator (idle, working, paused, error, success)
-  context?: ThreadContext; // Free-form per-feature state (e.g. claudeCode.sessionId)
-}
-
-export interface ArtifactEntity extends BaseEntity {
-  /** Optional display colour, set when the artifact is created. */
-  color?: string;
-  entityType: EARS.Entity.Artifact;
-  title?: string;
-  /** What its viewer draws, in the shape its `artifactType` names */
-  content: unknown;
-  artifactType: ArtifactType;
-}
-
 /** The kinds a thread links to another thread with */
-export const ThreadRelations = [EARS.RelKind.PARENT_OF, EARS.RelKind.BLOCKS, EARS.RelKind.DUPLICATES] as const;
+export const ThreadRelations = ['parent_of', 'blocks', 'duplicates'] as const;
 export type ThreadRelation = (typeof ThreadRelations)[number];
 /**
  * A link as the link form names it, from the thread it is on: a kind it links out with, or `blocked by`, the other
@@ -380,175 +114,82 @@ export type ThreadRelation = (typeof ThreadRelations)[number];
  */
 export type ThreadLinkRelation = ThreadRelation | 'blocked by';
 
-export type ThreadLinkItem = Pick<ThreadEntity, 'id' | 'status' | 'timestamp' | 'topic'> & {
-  shortCode: ThreadTypeShortCode;
+/** A thread to link to, and how */
+export interface ThreadLink {
   relation: ThreadLinkRelation;
-};
+  id: IdOf;
+}
 
-export type ThreadEditFields = Simplify<
-  Pick<ThreadEntity, 'topic' | 'instructions'> & { status?: ThreadEntity['status'] } & { tags?: string[] } & {
-    // Just tag names
-    context?: ThreadContext;
-  } & ThreadLinkedFields // Free-form per-feature state (see ThreadContext)
->;
-export type ThreadLinkedFields = {
-  linkedThreads?: ThreadLinkItem[];
-};
+/** A thread that another one links to, as a list of them shows it */
+export type LinkedThread = { relation: ThreadLinkRelation } & Pick<ThreadEntity, 'id' | 'shortCode' | 'topic' | 'status' | 'timestamp'>;
 
-export type ThreadCreateData = Simplify<
-  ThreadEditFields & {
-    role?: EARS.RoleKind; // Optional role to grant (e.g., for special threads like birth)
-    forcedMode?: string; // Optional forced mode name for special threads
-    pinned?: boolean; // Pin the thread tab in the UI
-  }
->;
-export type ThreadViewData = Simplify<
-  ThreadCreateData & {
-    id: ThreadEntity['id'];
-    /** `''` while the view holds a thread not yet created */
-    shortCode: ThreadTypeShortCode | '';
-    status: ThreadEntity['status'];
-    timestamp: ThreadEntity['timestamp'];
-    archived?: ThreadEntity['archived'];
-    lastMessageTimestamp?: ThreadEntity['lastMessageTimestamp'];
-    messages?: ThreadExtendedData['messages'];
-  }
->;
-
-export type ThreadExtended = Simplify<ThreadEntity & ThreadExtendedData & { parentId?: string }>;
-export type ThreadExtendedData = ThreadLinkedFields & {
-  messages?: Partial<MessageEntity>[];
-  tags?: string[]; // Tag names from thread entity
-  // Core fields included so SET_VIEW_DATA can populate the view even when
-  // the thread isn't in the frontend's context.threads list.
-  topic?: string;
-  instructions?: string;
-  status?: string;
-  pinned?: boolean;
-  archived?: boolean;
-  shortCode?: ThreadTypeShortCode;
-  timestamp?: number;
-  lastMessageTimestamp?: number;
-};
+/** What a thread is made of. Without a status it gets the first there is */
+export type ThreadCreateData = Pick<ThreadEntity, 'topic' | 'instructions'>
+  & Partial<Pick<ThreadEntity, 'status' | 'tags' | 'pinned'>> & { linkedThreads?: readonly ThreadLink[] };
 
 /** A thread as a read gives it back: its declared fields and its short code */
 export type ThreadEntity = PackShapes['Thread'];
 
-/** A thread's short code, `THR-<n>`: the engine numbers it with the prefix Thread's apack.json entry declares */
-export type ThreadTypeShortCode = ShortCodeOf<'Thread'>;
+/** What goes on in a thread, by the ids the settings give a name and a colour to (`chatStates`) */
+export type ChatState = 'idle' | 'working' | 'paused' | 'error' | 'success';
 
-// ---- Chat/Agent types (merged from agent system) ----
+/** What the chat shows of the turn its agent takes, or took last */
+export type ChatTurn = Pick<Turn, 'id' | 'state' | 'reply' | 'compacts' | 'compactsFrom'>;
 
+/** A message as it is shown */
+export type ShownMessage = Message & {
+  /** What its turn took, where it is the last of one that is over */
+  took?: Pick<Turn, 'usage' | 'cost' | 'startedAt' | 'endedAt'>;
+  /** Of a summary: whether the messages it stands for are shown as well */
+  isOpen?: boolean;
+};
+
+/** A thread as the chat shows it, but for its messages */
 export type AgentThreadData = {
   id?: ThreadEntity['id'];
-  shortCode?: ThreadTypeShortCode;
+  shortCode?: ThreadEntity['shortCode'];
   topic: ThreadEntity['topic'];
   instructions: ThreadEntity['instructions'];
   status: ThreadEntity['status'];
   timestamp: ThreadEntity['timestamp'];
-  messages: ThreadExtendedData['messages'];
-  artifacts: ArtifactItem[];
-  forcedMode?: ThreadEntity['forcedMode'];
   pinned?: boolean;
-  chatState?: string;
-  context?: ThreadContext;
+  chatState: ChatState;
+  /** The agent its messages go to, and whether that one plans first; absent while no message was sent */
+  agent?: string;
+  plan?: boolean;
+  turn?: ChatTurn;
+  /** The folder its agent works in, once it does */
+  cwd?: string;
 };
 
 /**
- * A thread as the chat shows it, without its messages: the \`chat\` view. The page of messages it lists is ids in
- * display order (queued last); each message's content is its own \`message\` view, so streaming text into one re-runs
- * that view alone and leaves the page, which reads no message's content, where it is.
+ * The `chat` view: a thread and which messages the page has, in the order they are shown, the queued ones last. What
+ * each says is a `message` view of its own, so that text streaming into one runs that view again and not this one.
  */
-export type ChatPage = Omit<AgentThreadData, 'id' | 'messages' | 'artifacts'> & {
+export type ChatPage = AgentThreadData & {
   id: ThreadEntity['id'];
-  messageIds: EARS.EntityId[];
+  messageIds: IdOf[];
   /** Whether messages older than the page's first exist */
   hasMore: boolean;
 };
 
-/** A thread as its detail page shows it: its fields, its links, and its messages' ids (the \`detail\` view) */
-export type ThreadDetailView = Omit<ThreadExtendedData, 'messages'> & {
-  id: ThreadEntity['id'];
-  messageIds: EARS.EntityId[];
+/** A thread as its own page shows it: what it says of itself, its links, and the ids of its messages (the `detail` view) */
+export type ThreadDetailView = Pick<
+  ThreadEntity,
+  'id' | 'topic' | 'instructions' | 'status' | 'tags' | 'pinned' | 'archived' | 'shortCode' | 'timestamp' | 'lastMessageTimestamp'
+> & {
+  linkedThreads: LinkedThread[];
+  messageIds: IdOf[];
 };
 
-/** An open tab's thread: its label, whether it is pinned, and its artifacts (the \`tab\` view) */
-export type ThreadTabView = {
-  topic: string;
-  pinned?: boolean;
-  artifacts: ArtifactItem[];
-};
-
-/** What a window's chat starts from: the thread to open, the tabs every window opens, and the settings */
+/** What a window's chat starts from: the thread to open where the window has none of its own, and the settings */
 export type ChatStart = {
   currentThreadId: ThreadEntity['id'] | null;
-  tabs: Array<{ id: ThreadEntity['id']; label: string; pinned?: boolean }>;
-  /** The threads feature's settings now; each change after reaches the surface as \`FEATURE_SETTINGS_UPDATED\` */
+  /** The threads feature's settings now; each change after reaches the surface as `FEATURE_SETTINGS_UPDATED` */
   settings: ThreadsSettings;
 };
 
-export interface Tab {
-  id: string;
-  label: string;
-  artifacts: ArtifactItem[];
-  selectedArtifactId?: string;
-  pinned?: boolean;
-  groupId?: string;
-}
-
 export type ArtifactType = string;
-
-// ─── Claude Code artifact content shapes ─────────────────────────────────────
-// Documentation types — `ArtifactEntity.content` is `unknown` at the storage
-// layer, these shapes just describe the expected payload for each artifact
-// so renderers can be written against a known structure.
-
-export interface ClaudeSessionArtifactContent {
-  /** Claude CLI session id (empty string until the first system/init event). */
-  sessionId: string;
-  /** Model name reported by the CLI ("claude-sonnet-4-6" etc.). */
-  model: string;
-  /** Working directory the CLI is running in. */
-  cwd: string;
-  /** Epoch ms when the session artifact was created. */
-  startedAt: number;
-  /** Epoch ms of the most recent turn. */
-  lastTurnAt: number;
-  /** Number of turns executed in this session. */
-  turns: number;
-  /** Running cost total in USD across all turns. */
-  totalCostUsd: number;
-  /** High-level chat state. Drives the status indicator and pause button. */
-  chatState: 'idle' | 'working' | 'paused';
-  /** Total tool calls across all turns in this session. */
-  toolCallCount: number;
-  /** Last 3 tools executed (rolling window, most recent last). */
-  recentTools?: Array<{ name: string; summary: string; at: number }>;
-  /**
-   * Permission policy for the next turn. Mutated by the user via the
-   * session artifact's segmented control in the right panel and read by
-   * `chat.ts` at action entry. The three useful values are:
-   *   - `'default'` — CLI emits `can_use_tool` per Edit/Write/Bash (Ask mode)
-   *   - `'acceptEdits'` — CLI auto-approves Edit/Write (Auto mode); Bash still prompts
-   *   - `'plan'` — read-only; CLI produces a plan, makes no file changes
-   * Other `PermissionMode` variants are allowed by the type but not
-   * surfaced in the UI. Optional for backwards compat with artifacts
-   * persisted before this field existed; readers coalesce to `'default'`.
-   */
-  permissionMode?: PermissionMode;
-  /** Threshold percentages that have already fired an alert (avoids re-alerting). */
-  alertedThresholds?: number[];
-  /** Full context usage breakdown from CLI `/context` query (populated after each turn). */
-  contextUsage?: {
-    model: string;
-    totalTokens: number;
-    maxTokens: number;
-    percentage: number;
-    categories: Array<{ name: string; tokens: number; percentage: number }>;
-    memoryFiles?: Array<{ type: string; path: string; tokens: number }>;
-    skills?: Array<{ name: string; source: string; tokens: number }>;
-  };
-}
 
 /** What an agent's turn changed, and what taking it back needs */
 export interface AgentTurnChanges {
@@ -569,238 +210,98 @@ export interface AgentTurnChanges {
   ended?: { checkpoint: string; notKept: string[] };
 }
 
+/** What came of asking to take a turn back: that it is, which files the user is asked about first, or why it could not be */
+export type TurnTakenBack =
+  | { outcome: 'done' }
+  /** They may hold the user's own work: they were changed again `since` the turn ended, or by others `during` it */
+  | { outcome: 'asked'; since: string[]; during: string[] }
+  | { outcome: 'failed'; why: string };
+
+/** What a diff's artifact holds */
 export interface DiffArtifactContent {
   files: Array<{
     path: string;
-    /** Unified diff text for this file. */
+    /** What changed in it, as a unified diff */
     patch: string;
     added: number;
     removed: number;
     changeType: 'added' | 'modified' | 'deleted' | 'renamed';
   }>;
-  /** Aggregate summary e.g. "12 files, +420 -87". */
+  /** All of them in a line: "12 files, +420 -87" */
   summary: string;
-  /** For an agent's turn, what it changed, and what came of asking to take it back (`Take Back Turn`) */
-  turn?: AgentTurnChanges & {
-    /** The files are as they were before the turn */
-    takenBack?: boolean;
-    /** Nothing was put back yet: these files were changed again since the turn, and the user is asked about them */
-    changedSince?: string[];
-    /** Asked about with those, or alone: the ones of `maybeYours` that were not changed again since */
-    changedDuring?: string[];
-    /** Why the turn could not be taken back */
-    notTakenBack?: string;
-  };
+  /** For an agent's turn, what it changed, and what came of asking to take it back last */
+  turn?: AgentTurnChanges & { taken?: TurnTakenBack };
 }
 
-/** A plan artifact's status: the plan-approval block moves it from draft */
+/** What became of a plan: a draft until the user has answered it */
 export type PlanStatus = 'draft' | 'approved' | 'in-progress' | 'completed' | 'rejected';
 
-/** A plan artifact's content, as the plan action helper writes it and the plan viewer reads it */
+/** What a plan's artifact holds */
 export interface PlanArtifactContent {
-  /** Raw markdown notes body. Phase D-min uses this as the only content field. */
+  /** The plan, as Markdown */
   notes: string;
-  /** Overall plan status. Approve/Reject buttons mutate this. */
   status: PlanStatus;
-  /** Structured steps. Phase D-min leaves this empty; full Phase D will parse from notes. */
-  steps: Array<{
-    id: string;
-    title: string;
-    description?: string;
-    status: 'pending' | 'in-progress' | 'done' | 'skipped';
-  }>;
-  /** Git branch the plan was created on. */
+  /** The branch that was checked out as it was made, and the number of that one's pull request */
   branch?: string;
-  /** PR number associated with this plan. */
   prNumber?: string;
 }
 
-// ── This feature's settings ───────────────────────────────────────────────
-// Its own shape, which the app stores without knowing: the app owns the document, each feature its slice.
-export interface AgentPhase {
-  id: string;
-  name: string;
-  description: string;
-  color?: string; // optional hex (e.g. '#3B82F6') — tints the chat phase selector
-}
-
-export interface AgentMode {
-  id: string;
-  name: string;
-  description: string;
-  phases?: AgentPhase[];
-  hidden?: boolean;
-  disabled?: boolean;
-}
-
-export interface QuickPrompt {
-  id: string;
-  text: string;
-}
-
-// ── Settings types ────────────────────────────────────────────────────────
-
-export interface ThreadStatusOption {
-  label: string;
-  color: string; // Hex color value
-}
-
-export interface ThreadTagOption {
-  name: string;
-  color?: string; // Optional hex color value
-}
-
-export interface ChatStateConfig {
-  id: string;
-  label: string;
-  color: string;
-  busy: boolean;
-}
-
-export type ThreadsSettings = import('#generated/settings.ts').SettingsOf<'threads'>;
-
-export type AgentSettings = ThreadsSettings['chat'];
-
-// System-private entity type
+export type ThreadsSettings = Held<typeof settings>;
+export type QuickPrompt = ThreadsSettings['chat']['quickPrompts'][number];
+export type ThreadStatusOption = ThreadsSettings['statuses'][number];
+export type ThreadTagOption = ThreadsSettings['tags'][number];
+/** The name and the colour of what goes on in a thread */
+export type ChatStateConfig = ThreadsSettings['chatStates'][number];
 
 /**
- * A message a search of the threads matched: where it is, and a window of its text around the first match, with each
- * match's place in the window, start and end in UTF-16 units, as a string's indexes count them
+ * A message a search of the threads matched: where it is, and a window of what it says, in one line, around the first
+ * match, with each match's place in the window, start and end in UTF-16 units, as a string's indexes count them
  */
 export interface MessageSearchResult {
   messageId: string;
   threadId: string;
   topic: string;
-  sender: MessageEntity['sender'];
+  sender: Message['sender'];
   timestamp: number;
   snippet: string;
   marks: Array<[start: number, end: number]>;
-  /** Whether the window starts after the text does, or ends before it */
+  /** Whether the window starts after the line does, or ends before it */
   clippedStart: boolean;
   clippedEnd: boolean;
 }
 
 export type IncomingThreadsEvents =
-  | { type: 'VIEW_THREAD'; threadId: string }
-  | { type: 'PAUSE_TURN'; threadId: string }
+  /** A window shows it, in place of the one that was `left`, which was looked at until now */
+  | { type: 'VIEW_THREAD'; threadId: string; left?: string }
   | { type: 'INTERACTIVE_MSG_RESPONSE'; messageId: string; threadId: string; response: BlockResponse }
-  | { type: 'REVERT_THREAD'; messageId: string; threadId: string; restoreFiles?: boolean; userCliUuid?: string }
-  | { type: 'SUMMARIZE_THREAD'; messageId: string; threadId: string }
   | { type: 'TOGGLE_COMPACTED'; markerId: string; compacted: boolean }
-  | { type: 'DELETE_MESSAGE'; messageId: string }
-  | { type: 'FORWARD_BRAIN_EVENT'; eventType: string; payload?: unknown }
-  | { type: 'CLIENT_CONNECTED' }
-  | { type: 'THREAD_DELETED'; threadId: string };
-
-/** A message a user sends in the chat, to a thread or to start one */
-export type UserMessage = {
-  text: string;
-  mode?: string;
-  phase?: string;
-  threadId?: string;
-  references?: {
-    images?: { url: string; name: string }[];
-    files?: { name: string; path: string; typeLabel: string; isImage: boolean }[];
-    context?: {
-      refType: 'thread' | 'document' | 'note' | 'task' | 'tasklist' | 'folder';
-      refId: string;
-      shortCode: string;
-      label: string;
-    }[];
-  };
-  cwdOverride?: string;
-  forceDirectoryPicker?: boolean;
-};
-
-/** A slash command a user runs in the chat, in a thread or to start one */
-export type UserCommand = {
-  command: string;
-  text: string;
-  mode?: string;
-  phase?: string;
-  threadId?: string;
-  references?: {
-    images?: { url: string; name: string }[];
-    files?: { name: string; path: string; typeLabel: string; isImage: boolean }[];
-    context?: {
-      refType: 'thread' | 'document' | 'note' | 'task' | 'tasklist' | 'folder';
-      refId: string;
-      shortCode: string;
-      label: string;
-    }[];
-  };
-  cwdOverride?: string;
-};
-
-/** Where a message or a command went: the thread, and whether sending it started that thread */
-export type MessageSent = { threadId: EARS.EntityId; started: boolean };
+  | { type: 'DELETE_MESSAGE'; messageId: string };
 
 /**
- * What the threads system answers. What it stores is its views (\`be/views.ts\`); a window's writes and commands are
+ * What the threads system answers. What it stores is its views (`be/views.ts`); a window's writes and commands are
  * asks, answered to the window that made them.
  */
 export type ThreadsAsks = {
-  CREATE_THREAD: {
-    args: {
-      topic: string;
-      tags?: string[];
-      instructions: string;
-      linkedThreads?: { id: string; relation: ThreadLinkRelation }[];
-      parentThreadId?: string;
-    };
-    answer: { id: EARS.EntityId };
-  };
-  UPDATE_THREAD_STATUS: { args: { threadId: string; status: string } };
-  UPDATE_THREAD_FIELD: { args: { threadId: string; key: string; value: unknown } };
-  DELETE_THREAD: { args: { threadId: string } };
-  SET_THREAD_PARENT: { args: { childIds: string[]; parentId: string } };
-  EXPORT_THREADS: { args: { directory: string }; answer: { filePath: string; threadCount: number } };
-  /** Imported with what could not be, unless nothing could, which fails */
-  IMPORT_THREADS: { args: { directory: string }; answer: { count: number; errors?: string[] }; refuses: { invalid: {} } };
-  /** A thread opened in the chat, and marked visited; one that is gone fails, naming it */
-  OPEN_THREAD_CHAT: { args: { threadId: string; restore?: boolean }; refuses: { 'not-found': { threadId: string } } };
-  USER_MSG: { args: UserMessage; answer: MessageSent };
-  USER_COMMAND: { args: UserCommand; answer: MessageSent };
-  /** A thread forked from a message, which every window is told to show */
-  FORK_THREAD: {
-    args: { messageId: string; threadId?: string; threadTopic?: string };
-    answer: { threadId: EARS.EntityId };
-    refuses: { invalid: {}; 'not-created': {} };
-  };
   /** What a window's chat starts from */
   GET_CHAT_START: { answer: ChatStart };
 };
 
 /**
- * What the threads system sends every window: a thread to show (one a flow opened, a first message started, or a
- * fork), the streamed reply's feed, and the few notifications a flow sends a window, none of which carries a row.
+ * The next characters of a message, or of the block of it that `blockId` names. A window puts them after the text the
+ * row had when it was read last, from `at` on: the row itself is written less often than text comes in. The last ones
+ * come with `done`, after the row was written with all of it.
  */
+export interface StreamedText {
+  messageId: IdOf;
+  blockId?: IdOf;
+  at: number;
+  text: string;
+  done?: true;
+}
+
+/** What the threads system sends every window. What it stores they read by its views */
 export type OutgoingThreadsEvents =
-  /** Open this thread in the chat, in every window: one a flow opened, a first message or command started, or a fork */
-  | { type: 'SHOW_THREAD'; threadId: EARS.EntityId; restore?: boolean }
-  /**
-   * The next characters of a streamed reply, for every window showing that message.
-   *
-   * **The feed, not the row** (G1). A streamed reply used to reach a window by writing the whole accumulated
-   * text to EARS every 80 ms, which is `flushes x final size / 2` bytes — 15 MB for a 40 KB reply over a
-   * minute, measured, and quadratic in reply length. The row is still written, on a slower clock and at the
-   * end, so a crash loses seconds rather than the reply; what arrives every 80 ms is this, the delta.
-   *
-   * `at` is the offset the delta starts at, so a window can splice it onto whatever the message's view last
-   * gave it and a window that opened mid-stream can tell it has no run to append to — it shows the row until
-   * the next durable write catches it up. `done` is the last one: the row is written before it is sent.
-   */
-  | { type: 'MESSAGE_TEXT_APPENDED'; messageId: EARS.EntityId; at: number; text: string; done?: true }
-  /**
-   * The next characters of a growing block, the same feed for the field that grows rather than changes.
-   *
-   * `block` names which of the message's blocks the run belongs to, since a message holds several. A
-   * block's label, state and re-projected lists are rewrites and travel on the row; this carries growth.
-   */
-  | { type: 'MESSAGE_BLOCK_TEXT_APPENDED'; messageId: EARS.EntityId; blockId: EARS.EntityId; at: number; text: string; done?: true }
-  // A flow's notifications to every window: what the chat's input offers, and a state flashed beside a thread
-  | { type: 'SET_MODE'; mode: string }
-  | { type: 'SET_PHASE'; phase: string }
-  | { type: 'FLASH_CHAT_STATE'; threadId: string; stateId: string; durationMs?: number };
+  /** Shows a thread in the chat that nobody asked for in a window: one that a flow opened or started */
+  { type: 'SHOW_THREAD'; threadId: IdOf } | ({ type: 'MESSAGE_TEXT_APPENDED' } & StreamedText);
 
 export interface ThreadsContext {}

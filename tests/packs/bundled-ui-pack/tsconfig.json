@@ -13,5 +13,5 @@
       "#generated/*": ["./src/__generated__/*"]
     }
   },
-  "include": ["src/**/*.ts", "tests/**/*.ts"]
+  "include": ["pack.ts", "src/**/*.ts", "src/**/*.vue", "tests/**/*.ts"]
 }

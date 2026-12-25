@@ -1,12 +1,10 @@
 // An agent child is spawned from the API process's environment, so what the app set on itself is inherited
-// by that child and by everything its Bash tool runs — unless it is stripped (G2).
+// by that child and by everything its Bash tool runs — unless it is stripped.
 //
-// **The terminal's half is not here any more.** It was, written for the `spawn` this pack used to do, and
-// the broker taking that over left it with no caller at all: a shell inherited all ten variables again for
-// the length of that change. It lives where the spawn does now (`@apackdev/host`'s `brokerEnvironment`),
-// and what is left here is the one spawn this pack still makes.
+// A terminal's shell is started by the broker, so its environment is made in the host: `brokerEnvironment`, whose spec
+// is `packages/host/tests/services/broker-environment.spec.ts`.
 import { describe, expect, it } from 'vitest';
-import { APP_PROCESS_ENV_VARS } from '@apackdev/sdk/env';
+import { APP_PROCESS_ENV_VARS } from '@apackdev/sdk/utils';
 import { agentChildEnvironment } from '#features/code/be/services/shell-environment.ts';
 
 describe('the environment an agent child is spawned with', () => {

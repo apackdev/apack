@@ -1,16 +1,19 @@
 // The harness registers the pack in a registry of its own, one per test file, which the SDK's lookups read
 import { describe, expect, it } from 'vitest';
-import { registerPack, startApp, unregisterPack } from '@apackdev/testing/harness';
-import { getDesignated } from '@apackdev/sdk/designations';
+import { registerPack, startApp, unregisterPack } from '@apackdev/tools/testing/harness';
+import { defineFeature, definePack, entity, text } from '@apackdev/sdk/define';
+import { getDesignated } from '@apackdev/sdk';
+import { untypedCreate, untypedQuery } from '@apackdev/sdk/ears';
 
 describe("the test file's registry", () => {
   it('takes other packs, which the lookups then see', () => {
-    registerPack({
-      id: 'journal-pack',
-      features: { journal: { designation: 'journal', system: { machine: {} as never, receives: [] } } },
-    });
+    const journal = defineFeature({ description: 'A journal', designation: 'journal', entities: { Entry: entity({ text: text() }) } });
+    registerPack(definePack({ id: 'journal-pack', name: 'Journal', features: { journal } }));
     try {
       expect(getDesignated('journal')).toBe('journal-pack/journal');
+      // What it stores is taken by the test's database too
+      const id = untypedCreate('Entry', { text: 'Rain' }).id();
+      expect(untypedQuery.ids(id).pickOne()).toMatchObject({ text: 'Rain' });
     } finally {
       unregisterPack('journal-pack');
     }

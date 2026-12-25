@@ -7,9 +7,8 @@ import {
   onReferenceBindingsChanged,
   onReferenceDeclarationsChanged,
   type ReferenceItem,
-} from '@apackdev/sdk/fe/references';
+} from '@apackdev/sdk/fe';
 
-export type ReferenceCategory = string;
 export type { ReferenceItem };
 
 export function useReferenceItems(category: Ref<string | null>, query: Ref<string>, active: Ref<boolean>) {

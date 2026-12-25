@@ -17,7 +17,7 @@ export interface LaneRow {
   width: number;
 }
 
-export function laneRows(commits: { hash: string; parents: string[] }[]): LaneRow[] {
+export function laneRows(commits: readonly { hash: string; parents: string[] }[]): LaneRow[] {
   const lanes: (string | null)[] = [];
   let width = 0;
   const take = (hash: string): number => {

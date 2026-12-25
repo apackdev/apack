@@ -2,19 +2,20 @@
 // any pack loads — the write lock gates the store opening, and `prepareHostDataDirs` runs just after — and
 // both are answered by a pid, which is why each carries a record of the boot it was written in.
 //
-// The unit tests for these live in @apackdev/host. This one boots the real composition, because what both
-// regressions broke was the lifecycle: one refused to start at all, the other deleted a pack on the way up.
+// The unit tests for these live in @apackdev/host. This one boots the real composition, where a wrong answer shows: with a
+// lock taken for held the app doesn't start, and with a pack's only copy taken for an update's leftovers it starts without
+// the pack.
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { _appDirOf } from '@apackdev/sdk/env';
+import { _appDirOf } from '@apackdev/sdk/utils';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { startApp, type App } from '../../src/runtime/index.ts';
+import { useDataDir } from '../_support/data-dir.ts';
 
-const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'api-boot-recovery-'));
-process.env.APACK_ENV = 'test';
-process.env.APACK_USER_DATA_DIR = dataDir;
-const backend = await import('../../src/runtime/index.ts');
+const dataDir = useDataDir('boot-recovery');
+let app: App | undefined;
 
 /** A process id no process has any more */
 async function exitedPid(): Promise<number> {
@@ -65,13 +66,10 @@ beforeAll(async () => {
     }),
   );
 
-  await backend.setupBackend();
+  app = await startApp();
 });
 
-afterAll(() => {
-  backend.backendActor?.stop();
-  fs.rmSync(dataDir, { recursive: true, force: true });
-});
+afterAll(() => app?.stop());
 
 describe('the API boot, on what a killed process left behind', () => {
   it('starts on a lock whose holder is gone, instead of refusing until someone deletes the file', () => {

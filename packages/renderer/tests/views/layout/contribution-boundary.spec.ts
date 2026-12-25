@@ -16,7 +16,7 @@ vi.mock('@/runtime/packs', () => ({
 }));
 vi.mock('@/runtime/catalog', () => ({
   windowCatalog: {
-    getSnapshot: () => ({ native: [{ id: 'fixture' }], packs: [] }),
+    packs: () => ['fixture', 'host'].map((id) => ({ manifest: { id }, enabled: true })),
     status: () => 'ready',
     subscribe: () => () => {},
   },
@@ -78,7 +78,7 @@ function render(area: string, packId = 'fixture') {
 it.each(['canvas', 'panel', 'chat', 'settings form'])('contains a throwing %s and preserves neighboring host controls', async (area) => {
   const f = render(area);
   await nextTick();
-  expect(f.el.querySelector('[role="alert"]')?.textContent).toContain(`fixture/view: ${area}`);
+  expect(f.el.querySelector('[role="alert"]')?.textContent).toContain('Something went wrong here');
   f.el.querySelector<HTMLButtonElement>('#settings')!.click();
   f.el.querySelector<HTMLButtonElement>('#other-pane')!.click();
   expect(f.healthy).toHaveBeenCalledTimes(2);
@@ -95,6 +95,18 @@ it.each(['canvas', 'panel', 'chat', 'settings form'])('contains a throwing %s an
   await nextTick();
   expect(f.el.textContent).toContain('Recovered');
   expect(f.attempts).toHaveBeenCalledTimes(2);
+});
+
+it('offers the window loaded again, for one whose files could not be loaded', async () => {
+  const reload = vi.fn();
+  (window as unknown as { electronAPI: object }).electronAPI = { rendererLog: { write }, apiStatus: { reload } };
+  const f = render('canvas');
+  await nextTick();
+  const button = Array.from(f.el.querySelectorAll<HTMLButtonElement>('[role="alert"] button')).find(
+    (each) => each.textContent === 'Reload window',
+  );
+  button!.click();
+  expect(reload).toHaveBeenCalledOnce();
 });
 
 it('rejects retry after retirement even before Vue receives the registry notification', async () => {

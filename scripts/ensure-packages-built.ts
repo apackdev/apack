@@ -1,32 +1,27 @@
 #!/usr/bin/env node
-/**
- * Builds the publishable packages when their build output no longer matches the sources it was built
- * from, and is the repo's entry to that rule for everything that is not a package:
- *
- *   tsx scripts/ensure-packages-built.ts        (npm run packages:ensure, @apackdev/cli's pretest)
- *
- * The rule itself lives in `@apackdev/host/build/packages-built`, which everything that needs it imports
- * by that name: a relative import of this file would put the repo root into `@apackdev/testing`'s
- * declaration emit and move every declaration its bundle publishes.
- */
-import * as fs from 'node:fs';
-import { pathToFileURL } from 'node:url';
-import { PackagesBuildFailed, PackagesWentStale, ensurePackagesBuilt } from '@apackdev/host/build/packages-built';
+// `npm run packages:ensure`: builds each published package that is not built from the source that is there now, and
+// says nothing when every one is. With `--check` it builds none, and fails naming them.
+//
+// Whoever is about to load those builds asks first: a suite before its specs, `apack pack build` in a checkout.
+import { PACKAGES_PREBUILT_ENV } from '@apackdev/host/build/packages-built';
+import { allPassed, forgetCaller, holdCheckout, openRunner, Refusal, runCommand, runSteps } from './lib/run-steps.ts';
+import { STEPS, stepsNamed } from './lib/steps.ts';
 
-if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) {
-  try {
-    ensurePackagesBuilt();
-  } catch (err) {
-    // The packages moved under a run that had already built them: report it as itself, not as a stack
-    if (err instanceof PackagesWentStale) {
-      fs.writeSync(2, `${err.message}\n`);
-      process.exitCode = 1;
-      // The build printed its own error; exit with its status rather than a stack trace over it
-    } else if (err instanceof PackagesBuildFailed) {
-      fs.writeSync(2, `${err.message} — the packages are not built.\n`);
-      process.exitCode = err.status;
-    } else {
-      throw err;
-    }
-  }
-}
+await runCommand(async () => {
+  if (process.env[PACKAGES_PREBUILT_ENV] === '1') return 0;
+  // A test says which app it is in, and a watcher which one it serves
+  forgetCaller();
+  const packages = stepsNamed('package:*');
+  const runner = openRunner(STEPS);
+  const stale = packages.flatMap((step) => {
+    const why = runner.whyStale(step);
+    return why ? [`  ${step.cwd}: ${why}`] : [];
+  });
+  if (stale.length === 0) return 0;
+  const said = `These packages are not built from what is there now:\n${stale.join('\n')}`;
+  if (process.argv.includes('--check')) throw new Refusal(`${said}\nTo build them: npm run packages:ensure`);
+  console.log(said);
+  using _lock = await holdCheckout('npm run packages:ensure');
+  // Looked at again, since whoever held it may have built them
+  return allPassed(await runSteps(openRunner(STEPS), packages, {})) ? 0 : 1;
+});

@@ -1,15 +1,15 @@
-import { windowPerformance, startStartupRecording } from './runtime/performance.ts';
-import { hostDeclaration, installFromProtocol, provideHostState, runWindowStorageMigrations, type ShellRuntime } from '@apackdev/host/fe';
+import { provideHostState, runWindowStorageMigrations, type ShellRuntime } from '@apackdev/host/fe';
 import { createApp } from 'vue';
 import App from './views/App.vue';
+import '@apackdev/ui/tokens.css';
 import './style.css';
-import './boot/monaco';
-// highlight.js's stylesheet is global (.hljs, pre code.hljs), so the app owns it: imported from
-// @apackdev/ui it would ship again inside every build.bundleUi pack and restyle code everywhere.
-import 'highlight.js/styles/github-dark.css';
-import { hostFrontend } from '@/views/packs/surface';
+import { startAppearance } from './boot/appearance.ts';
+import { closeOnItsKey } from './boot/close-key.ts';
+import { loadMonacoWhenIdle } from './boot/monaco.ts';
+import { installFromLink } from '@/runtime/install-link';
+import { settingsPort } from '@/runtime/settings';
+import { hostFrontend } from '@/views/host-frontend';
 import { createAppShell } from '@/runtime/shell';
-import 'virtual:host-shared-modules';
 import { bindRendererHost, onRendererDispose } from '@/runtime';
 import { fePacks } from '@/runtime/packs';
 import { handleVueError, installGlobalErrorHandling, reportRendererError } from '@/boot/errors';
@@ -23,25 +23,17 @@ declare global {
     __disableOnboardingUI?: () => void;
     /** The E2E suite's sends and asks to the backend's systems (`transport/e2e-door.ts`) */
     __e2eSystems?: E2eSystems;
-    /** Developer/test recording; the authenticated backend refuses production admission. */
-    __performance: typeof windowPerformance;
     appVersion: string;
   }
 }
 
 installGlobalErrorHandling();
+startAppearance(settingsPort);
 
 const query = new URLSearchParams(window.location.search);
-if (query.has('performanceStartup')) {
-  try {
-    await startStartupRecording(query.get('performanceStartup'));
-  } catch (error) {
-    console.warn('[performance] Startup recording failed; continuing boot without it:', error);
-    reportRendererError('startup-performance', error, undefined, false);
-  }
-}
 const isSurfacePopout = query.get('popout') === 'surface';
 const initialSurfaceId = isSurfacePopout ? (query.get('surfaceId') ?? undefined) : undefined;
+if (isSurfacePopout) closeOnItsKey();
 
 // --- Pre-actor initialization ---
 window.appVersion = __APP_VERSION__;
@@ -50,9 +42,9 @@ runWindowStorageMigrations(localStorage, __APP_VERSION__);
 
 // The only frontend registered before the shell starts. Every *pack's* frontend — the one the app ships
 // among them — is loaded by the shell once the bus says which packs are running, through one path.
-fePacks.registerPackFE({ kind: 'native', declaration: hostDeclaration }, hostFrontend);
+fePacks.registerPackFE(hostFrontend);
 
-// The SDK's frontend code (lookups, navigation, sends, the secrets client) reaches this window's app from here on:
+// The SDK's frontend code (lookups, navigation, sends) reaches this window's app from here on:
 // bound before the application actor is created, since creating it builds its surfaces' state, and before any
 // external pack frontend loads
 // Read by the binding above before it is assigned below, so `const` would not compile: a const needs its
@@ -76,7 +68,7 @@ export const applicationState = createAppShell(
 );
 
 createdApplication = applicationState;
-windowPerformance.withinStartup(() => applicationState.start());
+applicationState.start();
 onRendererDispose(() => applicationState.stop());
 
 window.applicationState = applicationState;
@@ -86,12 +78,12 @@ window.__disableOnboardingUI = () => {
   console.log('Onboarding UI hiding disabled');
 };
 
+// oxlint-disable-next-line apack/reserved -- where the door is
 window.__e2eSystems = e2eSystems;
-window.__performance = windowPerformance;
 
 // Listen for deep link protocol actions (apack://install?pack=...)
 window.electronAPI?.protocolAction?.onAction(({ action, params }) => {
-  if (action === 'install') installFromProtocol(params);
+  if (action === 'install') void installFromLink(params);
 });
 
 const app = createApp(App);
@@ -105,6 +97,4 @@ app.mount('#app');
 onRendererDispose(() => app.unmount());
 
 window.electronAPI?.rendererReady?.();
-
-// External pack FE extensions load from the application actor, each time this window's bus
-// subscription is established: a failed query is retried on the next connection.
+loadMonacoWhenIdle();

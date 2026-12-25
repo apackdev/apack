@@ -1,0 +1,386 @@
+// What a window asks of the agents and reads of them, by the way it has to: the app's asks and its live views.
+import { describe, expect, it } from 'vitest';
+import type { AttentionItem } from '@apackdev/sdk/define';
+import { untypedAsk } from '@apackdev/sdk/events';
+import { settles, testRootEvents } from '@apackdev/sdk/testing';
+import { startApp } from '@apackdev/tools/testing/harness';
+import { PROVIDERS } from '#features/agents/be/providers/index.ts';
+import { fork } from '#features/agents/be/fork.ts';
+import { addSession, changeSession, changeTurn, removeThreadRows, sessionsOf, turnsOf } from '#features/agents/be/repository.ts';
+import type { AgentInfo, SessionInfo, UsageReport, WaitingRequest } from '#features/agents/be/views.ts';
+import { transact } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
+import { threadQueries, threadCommands, chatCommands } from '#features/threads/be/repository/index.ts';
+import { settingsOf } from '#generated/settings.ts';
+import { agentsAtWork } from './_support/agents-at-work.ts';
+import { AGENTS, chatWith, quietIn, scope, toldToFlows } from './_support/chats.ts';
+
+const work = agentsAtWork();
+const [claude, codex] = AGENTS;
+
+/** The connection of the window that asks */
+const window = { client: 'c-main' };
+
+async function openApp() {
+  const app = await startApp({ systems: ['threads'] });
+  await app.connect();
+  return {
+    ...app,
+    asked: (type: string, args: object, from: { client?: string } = window) => app.ask('agents', type, args, from),
+    /** The threads all windows were told to show */
+    shown: () => app.emitted('threads').flatMap((event) => (event.type === 'SHOW_THREAD' ? [event.threadId] : [])),
+  };
+}
+
+const settings = () => settingsOf('agents');
+const thread = (threadId: unknown) => threadQueries.byId(threadId as IdOf)!;
+
+describe('what is said', () => {
+  it('starts a thread, which the window opens that said it, and every window where none did', async () => {
+    const app = await openApp();
+    const said = await app.asked('send', { text: 'say hello', folder: work.folder });
+    expect(said).toMatchObject({ ok: true, value: { started: true, threadId: expect.any(String), messageId: expect.any(String) } });
+    await app.settle();
+    expect(app.shown()).toEqual([]);
+
+    const unasked = await app.asked('send', { text: 'say hello', folder: work.folder }, {});
+    if (!said.ok || !unasked.ok) throw new Error('It was not said');
+    const [first, second] = [said.value, unasked.value] as Array<{ threadId: IdOf }>;
+    await app.settle();
+    expect(app.shown()).toEqual([second.threadId]);
+    for (const { threadId } of [first, second]) expect(await quietIn(threadId)).toMatchObject({ state: 'done' });
+  });
+
+  it('names the thread it starts after its words, without the address of what it refers to', async () => {
+    const app = await openApp();
+    const said = await app.asked('send', { text: 'say I read [Bread](apack-ref://page/Document-bread) first', folder: work.folder });
+    const { threadId } = (said as { value: { threadId: IdOf } }).value;
+    await quietIn(threadId);
+    expect(thread(threadId).topic).toBe('say I read Bread first');
+  });
+
+  it('goes to the agent the thread is set to, which plans where it is set to', async () => {
+    const app = await openApp();
+    const one = chatWith(work, claude.provider);
+    expect(await app.asked('choose', { threadId: one.thread, agent: codex.provider.id, plan: true })).toMatchObject({ ok: true });
+    transact(() => addSession({ thread: one.thread, provider: codex.provider.id, cwd: work.folder }));
+    await app.asked('send', { threadId: one.thread, text: 'say hello' });
+    await one.quiet();
+    expect(one.turns()).toMatchObject([{ plan: true }]);
+    expect(sessionsOf(one.thread).find(({ id }) => id === one.turns()[0].session)).toMatchObject({ provider: codex.provider.id });
+    // A list of threads can be narrowed down to those of an agent
+    expect(thread(one.thread).tags).toEqual([claude.provider.id, codex.provider.id]);
+  });
+
+  it('goes to the agent of new threads in a new one, or to the one that was talked to last', async () => {
+    const app = await openApp();
+    const startedWith = async () => {
+      const said = await app.asked('send', { text: 'say hello', folder: work.folder });
+      const { threadId } = (said as { value: { threadId: IdOf } }).value;
+      await quietIn(threadId);
+      const { agent, plan } = thread(threadId);
+      return [agent, plan];
+    };
+    expect(await startedWith()).toEqual([PROVIDERS[0].id, true]);
+    chatWith(work, codex.provider).say('say hello');
+    expect(await startedWith()).toEqual([codex.provider.id, true]);
+    settings().set({ path: ['defaultAgent'], value: claude.provider.id });
+    settings().set({ path: ['plansFirst'], value: false });
+    expect(await startedWith()).toEqual([claude.provider.id, false]);
+    settings().set({ path: ['agents', claude.provider.id], value: { off: true } });
+    expect(await startedWith()).toEqual([codex.provider.id, false]);
+  });
+
+  it('is refused in a thread that was deleted, and to an agent the app has no more', async () => {
+    const app = await openApp();
+    const one = chatWith(work, claude.provider);
+    expect(await app.asked('send', { threadId: one.thread, text: 'say hello', agent: 'gone' })).toMatchObject({
+      ok: false,
+      failure: { kind: 'no-agent', message: expect.stringContaining('"gone"') },
+    });
+    transact(() => threadCommands.delete(one.thread));
+    for (const type of ['send', 'choose']) {
+      expect(await app.asked(type, { threadId: one.thread, text: 'say hello' })).toMatchObject({ ok: false, failure: { kind: 'gone' } });
+    }
+  });
+
+  it('is told to the flows where the user said it, and not where a flow did', async () => {
+    const app = await openApp();
+    const one = chatWith(work, claude.provider);
+    const said = { threadId: one.thread, text: 'say hello', plan: false };
+    const messages = (told: Awaited<ReturnType<typeof toldToFlows>>) => told.filter(({ name }) => name === 'user.message');
+    const byUser = await toldToFlows(async () => {
+      await app.asked('send', said);
+      await one.quiet();
+    });
+    expect(messages(byUser)).toMatchObject([
+      { payload: { threadId: one.thread, messageId: one.turns()[0].message, text: 'say hello', agent: claude.provider.id, plan: false } },
+    ]);
+    const byFlow = await toldToFlows(async () => {
+      await app.asked('send', said, {});
+      await one.quiet();
+    });
+    expect(messages(byFlow)).toEqual([]);
+  });
+});
+
+describe('a slash command', () => {
+  it('is carried out where it is typed, or in a thread it starts', async () => {
+    const app = await openApp();
+    const one = chatWith(work, claude.provider);
+    expect(await app.asked('slash', { threadId: one.thread, name: 'model', text: 'fake-large' })).toMatchObject({
+      ok: true,
+      value: { threadId: one.thread, started: false },
+    });
+    await settles(() => expect(one.shown()).toHaveLength(2));
+    expect(one.session().settings).toEqual({ model: 'fake-large' });
+
+    const started = await app.asked('slash', { name: 'model', text: '', folder: work.folder });
+    expect(started).toMatchObject({ ok: true, value: { started: true } });
+    await app.settle();
+    expect(app.shown()).toEqual([]);
+    transact(() => threadCommands.delete(one.thread));
+    expect(await app.asked('slash', { threadId: one.thread, name: 'model', text: '' })).toMatchObject({
+      ok: false,
+      failure: { kind: 'gone' },
+    });
+  });
+
+  it('opens the thread it goes on in, in the window it was typed in alone', async () => {
+    const app = await openApp();
+    const one = chatWith(work, claude.provider);
+    one.say('say hello');
+    await one.quiet();
+    const sent: Array<{ client?: string; event: { type: string } }> = [];
+    const stopListening = testRootEvents.onSurfaceSend(({ event }, client) => sent.push({ client, event }));
+    await app.asked('slash', { threadId: one.thread, name: 'fork', text: '' });
+    await settles(() => expect(one.shown().at(-1)).toMatch(/^assistant: Continues in/));
+    stopListening();
+    expect(sent.filter(({ event }) => ['OPEN_THREAD_CHAT', 'SHOW_THREAD'].includes(event.type))).toMatchObject([
+      { client: window.client, event: { type: 'OPEN_THREAD_CHAT' } },
+    ]);
+  });
+});
+
+it('answers, stops and takes back what is under way, and says so where there is nothing to', async () => {
+  const app = await openApp();
+  const one = chatWith(work, claude.provider, claude.strict);
+  one.say('run make it then say done');
+  const { open, request } = await one.asked();
+  if (request.kind !== 'permission') throw new Error(`It asks for ${request.kind}`);
+  const answer = { messageId: open.messageId, blockId: open.blockId, response: { kind: 'permission', choice: 'no-such-choice' } };
+  expect(await app.asked('answer', answer)).toMatchObject({ ok: false, failure: { kind: 'invalid' } });
+  await app.asked('stop', { threadId: one.thread });
+  expect(await one.quiet()).toMatchObject({ state: 'stopped' });
+  expect(await app.asked('answer', answer)).toMatchObject({ ok: false, failure: { kind: 'gone' } });
+
+  one.say('say one then wait go');
+  const { messageId } = one.say('say two');
+  expect(await app.asked('unqueue', { messageId })).toMatchObject({ ok: true });
+  work.fakes.release('go');
+  await one.quiet();
+  expect(one.shown()).toContain('user: (cancelled) say two');
+
+  const [first] = threadQueries.messages(one.thread);
+  const copied = await app.asked('fork', { threadId: one.thread, messageId: first.id });
+  expect(copied).toMatchObject({ ok: true, value: { threadId: expect.any(String) } });
+  for (const type of ['revert', 'summarize', 'fork']) {
+    expect(await app.asked(type, { threadId: one.thread, messageId: 'Message-gone' })).toMatchObject({
+      ok: false,
+      failure: { kind: 'gone' },
+    });
+  }
+  expect(await app.asked('revert', { threadId: one.thread, messageId: first.id })).toMatchObject({ ok: true });
+  expect(one.shown()).toEqual([]);
+  const unanswered = transact(() => chatCommands.addMessage({ threadId: one.thread, text: 'Hello', sender: 'user' }));
+  expect(await app.asked('summarize', { threadId: one.thread, messageId: unanswered.id })).toMatchObject({
+    ok: false,
+    failure: { kind: 'nothing' },
+  });
+  const change = { threadId: one.thread, agent: claude.provider.id, change: { nonsense: true } };
+  expect(await app.asked('changeSettings', change)).toMatchObject({ ok: false, failure: { kind: 'invalid' } });
+});
+
+describe('a short answer', () => {
+  const nameIt = () => untypedAsk({ role: 'agents' }, 'ask', { system: 'Name it in a word', text: 'Apples and pears' });
+
+  it('comes from the agent chosen for them, to whatever asks the role', async () => {
+    await openApp();
+    work.fakes.answerOneShotsWith('Fruit\n');
+    for (const { provider } of AGENTS) {
+      settings().set({ path: ['oneOffAgent'], value: provider.id });
+      expect(await nameIt()).toMatchObject({ ok: true, value: 'Fruit' });
+    }
+    const asked = work.fakes.journal().flatMap(({ agent }) => agent ?? []);
+    expect(asked).toEqual(AGENTS.map(({ provider }) => provider.id));
+  });
+
+  it('that can not be had says why', async () => {
+    await openApp();
+    settings().set({ path: ['agents', PROVIDERS[0].id], value: { program: '/no/such/program' } });
+    expect(await nameIt()).toMatchObject({
+      ok: false,
+      failure: { kind: 'no-answer', message: expect.stringContaining('/no/such/program') },
+    });
+  });
+});
+
+describe('what a window reads', () => {
+  it('is every agent there is, as plain data', async () => {
+    const app = await openApp();
+    const update = await app.watchView<AgentInfo[]>('agents', 'agents').next();
+    if (!update.ok) throw new Error(update.error);
+    expect(update.value.map(({ id, name }) => [id, name])).toEqual(PROVIDERS.map(({ id, name }) => [id, name]));
+    expect(JSON.parse(JSON.stringify(update.value))).toEqual(update.value);
+    for (const { commands } of update.value) {
+      expect(commands).toContainEqual({ name: 'recap', description: expect.stringMatching(/./) });
+      expect(commands).toContainEqual({ name: 'model', description: expect.any(String), usage: '[model | default]' });
+    }
+  });
+
+  it('is the sessions of a thread, with what the next turn goes by and what the turns took', async () => {
+    const app = await openApp();
+    const one = chatWith(work, claude.provider, claude.free);
+    const view = app.watchView<SessionInfo[]>('agents', 'sessions', { threadId: one.thread });
+    const read = () => {
+      const update = view.updates.at(-1);
+      return update?.ok ? update.value : [];
+    };
+    for (const [text, took] of [['say one', 2000] as const, ['say two', 500] as const]) {
+      one.say(text);
+      const { id, startedAt } = await one.quiet();
+      transact(() => changeTurn(id, { endedAt: startedAt! + took }));
+    }
+    one.say('say three', { agent: codex.provider.id });
+    await one.quiet();
+    await settles(() =>
+      expect(read()).toMatchObject([
+        {
+          agent: claude.provider.id,
+          cwd: work.folder,
+          settings: claude.free,
+          plan: false,
+          fixed: [],
+          turns: 2,
+          usage: { input: 200, output: 2, cacheRead: 40, cacheWrite: 10 },
+          cost: expect.closeTo(0.02),
+          took: 2500,
+          terminal: `claude --resume ${one.session().ref}`,
+        },
+        { agent: codex.provider.id, turns: 1, usage: { input: 100, cacheWrite: 0 } },
+      ]),
+    );
+    expect(read()[1]).not.toHaveProperty('cost');
+
+    one.say('fail out of credit', { agent: claude.provider.id });
+    await settles(() => expect(read()[0].error).toContain('out of credit'));
+    expect(read()[1]).not.toHaveProperty('error');
+    one.say('say four', { agent: codex.provider.id });
+    await settles(() => expect(read()[1]).toMatchObject({ turns: 2 }));
+    expect(read()[0]).not.toHaveProperty('error');
+    await one.quiet();
+
+    await app.asked('choose', { threadId: one.thread, plan: true });
+    await settles(() => expect(read()).toMatchObject([{ plan: true }, { plan: true }]));
+
+    transact(() => changeSession(one.session().id, { settings: claude.strict, goal: { text: 'All of it', state: 'active', turns: 1 } }));
+    const held = claude.provider.towardsGoal!;
+    await settles(() => expect(read()).toMatchObject([{ settings: held, plan: false, fixed: Object.keys(held) }, { plan: true }]));
+  });
+
+  it('is whether the next turn plans as new threads do, for a thread where nothing was said yet of it', async () => {
+    const app = await openApp();
+    const one = chatWith(work, claude.provider);
+    const view = app.watchView<SessionInfo[]>('agents', 'sessions', { threadId: one.thread });
+    const plans = () => {
+      const update = view.updates.at(-1);
+      return update?.ok ? update.value.map(({ plan }) => plan) : [];
+    };
+    await settles(() => expect(plans()).toEqual([true]));
+    settings().set({ path: ['plansFirst'], value: false });
+    await settles(() => expect(plans()).toEqual([false]));
+    settings().set({ path: ['plansFirst'], value: true });
+    await settles(() => expect(plans()).toEqual([true]));
+
+    await app.asked('send', { threadId: one.thread, text: 'say hello' });
+    expect(await one.quiet()).toMatchObject({ plan: true });
+  });
+
+  it('is what every agent took over the last days, once where a thread goes on from another', async () => {
+    const app = await openApp();
+    const view = app.watchView<UsageReport>('agents', 'usage', { today: Date.now() });
+    const read = () => {
+      const update = view.updates.at(-1);
+      if (!update?.ok) throw new Error(update?.error ?? 'Nothing was read yet');
+      return update.value;
+    };
+    const one = chatWith(work, claude.provider, claude.free);
+    one.say('say one');
+    await one.quiet();
+    one.say('say two', { agent: codex.provider.id });
+    await one.quiet();
+    const taken = {
+      total: { turns: 2, costed: 1, cost: expect.closeTo(0.01) },
+      agents: [
+        { agent: claude.provider.id, turns: 1, read: 125, cached: 20, written: 1, costed: 1 },
+        { agent: codex.provider.id, turns: 1, costed: 0 },
+      ],
+      threads: [{ thread: one.thread, topic: 'A chat', shortCode: expect.stringMatching(/^THR-\d+$/), turns: 2 }],
+    };
+    await settles(() => expect(read()).toMatchObject(taken));
+
+    const messageId = threadQueries.messages(one.thread).at(-1)!.id;
+    const other = fork({ threadId: one.thread, messageId }, scope).threadId;
+    await quietIn(other);
+    expect(turnsOf(other)).toHaveLength(2);
+    // Asked for anew: what is followed says the same for as long as it has not read the copies
+    const anew = await app.watchView<UsageReport>('agents', 'usage', { today: Date.now() }).next();
+    expect(anew).toMatchObject({ ok: true, value: taken });
+    transact(() => {
+      removeThreadRows(one.thread);
+      threadCommands.delete(one.thread);
+    });
+    await settles(() => expect(read()).toMatchObject({ total: { turns: 2 }, threads: [{ thread: other, turns: 2 }] }));
+  });
+
+  it('is what waits for the user in every thread, until it is answered', async () => {
+    const app = await openApp();
+    const following = <Row>(view: string) => {
+      const { updates } = app.watchView<Row[]>('agents', view);
+      return () => {
+        const update = updates.at(-1);
+        return update?.ok ? update.value : [];
+      };
+    };
+    const waiting = following<WaitingRequest>('waiting');
+    const attention = following<AttentionItem>('attention');
+    const one = chatWith(work, claude.provider, claude.strict);
+    one.say('run make it then say done');
+    await one.asked();
+    const other = chatWith(work, codex.provider);
+    other.say('ask Which colour, 1\\. or 2\\.? red, blue');
+    await other.asked();
+    await settles(() =>
+      expect(waiting()).toMatchObject([
+        { threadId: one.thread, topic: 'A chat', agent: claude.provider.id, kind: 'permission', title: expect.stringMatching(/./) },
+        { threadId: other.thread, agent: codex.provider.id, kind: 'question', title: 'Which colour, 1. or 2.?' },
+      ]),
+    );
+    const [first, second] = waiting();
+    const to = ({ messageId, threadId }: WaitingRequest) => ({ surface: 'threads', open: { type: 'OPEN_MESSAGE', threadId, messageId } });
+    await settles(() =>
+      expect(attention(), 'and the list of what needs them has it').toMatchObject([
+        { id: first!.blockId, reason: 'permission', title: 'A chat', detail: first!.title, since: first!.since, ...to(first!) },
+        { id: second!.blockId, reason: 'question', title: 'A chat', detail: second!.title, ...to(second!) },
+      ]),
+    );
+    one.stop();
+    other.stop();
+    await settles(() => expect([...waiting(), ...attention()]).toEqual([]));
+
+    one.say('plan # A house then say built', { plan: true });
+    await one.asked();
+    await settles(() => expect(attention(), 'a plan waits for a yes, as an action does').toMatchObject([{ reason: 'permission' }]));
+    one.stop();
+  });
+});

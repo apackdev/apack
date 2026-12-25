@@ -1,18 +1,21 @@
 // The threads views, and what a streamed reply costs them.
 //
-// **The characters do not reach a view at all** (G1): a reply streams to the windows as a feed and the row is written
-// on a slower clock, so a flush re-runs nothing and a durable write re-runs the one view that reads the message's
-// content — its own. The chat page and the detail page list messages by id and read no message's text, so the rest of
-// what a window shows (the list, the recent threads, the open tab) hears nothing until the turn ends.
-import { describe, expect, it } from 'vitest';
-import { startApp, type TestApp, type TestView } from '@apackdev/testing/harness';
-import { takeSystemErrors, testCalls } from '@apackdev/sdk/testing';
-import { repository } from '#generated/repository.ts';
-import { transact, write, type EARS } from '#generated/ears.ts';
-import type { ChatPage, ChatStart, MessageEntity, ThreadTabView } from '#generated/types.ts';
-import { chatService } from '#features/threads/be/services/chat.ts';
+// The characters reach no view: a reply is fed to the windows as it comes and its row is written on a slower clock, so
+// what is fed re-runs nothing, and a write of the row re-runs the one view that reads what the message says, its own.
+// The page of the chat and that of the thread list messages by their ids and read no text, so the rest of what a window
+// shows (its lists of threads, what was made in the open one) hears nothing until the turn ends.
+import { describe, expect, it, vi } from 'vitest';
+import { startApp, type TestApp, type TestView } from '@apackdev/tools/testing/harness';
+import { testCalls, testRootEvents } from '@apackdev/sdk/testing';
+import { createReply } from '#features/agents/be/reply.ts';
+import { addSession, addTurn, turnById } from '#features/agents/be/repository.ts';
+import { threadCommands, chatCommands } from '#features/threads/be/repository/index.ts';
+import { transact, write } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
+import type { ChatPage, ChatStart } from '#features/threads/be/types.ts';
+import type { Message } from '#features/threads/entities.ts';
+import type { ArtifactRow } from '#features/threads/be/artifacts.ts';
 import { artifactService } from '#features/threads/be/services/artifact.ts';
-import { createStreamWriter } from '../../../../src/content/actions/claude-code/_helpers/stream-writer.ts';
 
 /** The connection a window asks on */
 const window = { client: 'c-main' };
@@ -24,57 +27,75 @@ async function untilGone(view: TestView<unknown>) {
     if (update.ok && update.value === null) return update;
   }
 }
-const thread = (topic: string) => repository.threadCommands.create({ topic, instructions: '' }).id as EARS.EntityId;
-const say = (threadId: EARS.EntityId, text: string, sender: 'user' | 'assistant' = 'user') =>
-  repository.chatCommands.addMessage({ threadId, text, sender }).id as EARS.EntityId;
+const thread = (topic: string) => threadCommands.create({ topic, instructions: '' }).id as IdOf;
+const say = (threadId: IdOf, text: string, sender: 'user' | 'assistant' = 'user') =>
+  chatCommands.addMessage({ threadId, text, sender }).id as IdOf;
 
 describe('a streamed reply', () => {
-  /**
-   * **This case used to read "once per flush", and that was the defect** (G1). The flush rate was the write rate, so
-   * the engine stored the whole accumulated message every 80 ms — `flushes x final size / 2`, 15 MB for a 40 KB reply
-   * over a minute. The flushes now carry the characters to the windows and touch no row, which is what this asserts:
-   * sixteen of them re-run nothing at all.
-   */
   it('re-runs no view while it streams, and only its own message when the row is written', async () => {
     const id = thread('Streaming');
     say(id, 'Question');
-    const reply = say(id, '', 'assistant');
+    const turn = transact(() =>
+      addTurn({ thread: id, session: addSession({ thread: id, provider: 'codex' }), state: 'running', requests: [] }),
+    );
     const app = await startApp({ systems: ['threads'] });
+    // The clocks of the reply, neither of which is to run while the views are waited for
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    const reply = createReply(turnById(turn)!);
+    reply.say('x', 'words');
+    vi.advanceTimersByTime(300);
+    vi.useRealTimers();
+    const messageId = turnById(turn)!.reply!;
     const views = {
-      message: app.watchView<MessageEntity | null>('threads', 'message', { id: reply }),
+      message: app.watchView<Message | null>('threads', 'message', { id: messageId }),
       chat: app.watchView<ChatPage | null>('threads', 'chat', { threadId: id, limit: 50 }),
       detail: app.watchView('threads', 'detail', { id }),
-      list: app.watchView('threads', 'list'),
-      recent: app.watchView('threads', 'recent', { limit: 7, sortOrder: 'message' }),
-      tab: app.watchView('threads', 'tab', { threadId: id }),
+      threads: app.watchView('threads', 'threads', { order: 'used', limit: 20 }),
+      open: app.watchView('threads', 'threads', { filter: { ids: [id] } }),
+      tags: app.watchView('threads', 'tags'),
+      artifacts: app.watchView('threads', 'artifacts', { threadId: id }),
     };
     for (const view of Object.values(views)) await view.next();
 
-    // A durable clock long enough that no tick lands inside the loop: what is under test is that the characters
-    // themselves write nothing, so the row must be written by `finalize` alone
-    const writer = createStreamWriter({ chat: chatService } as never, reply, { intervalMs: 80, durableMs: 600_000 });
-    const FLUSHES = 16;
-    for (let flush = 0; flush < FLUSHES; flush++) writer.pushImmediate('x');
+    const fed = vi.fn();
+    const stopListening = testRootEvents.onSurfaceSend(({ event }) => event.type === 'MESSAGE_TEXT_APPENDED' && fed());
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    for (let ms = 0; ms < 240; ms += 40) {
+      reply.say('x', 'words');
+      vi.advanceTimersByTime(40);
+    }
+    vi.useRealTimers();
+    stopListening();
+    expect(fed.mock.calls.length).toBeGreaterThan(1);
     await app.settle();
 
     const streaming = Object.fromEntries(Object.entries(views).map(([name, view]) => [name, view.updates.length - 1]));
-    expect(streaming, 'a flush carries characters, not a row').toEqual({ message: 0, chat: 0, detail: 0, list: 0, recent: 0, tab: 0 });
+    expect(streaming, 'what is fed is written nowhere').toEqual({
+      message: 0,
+      chat: 0,
+      detail: 0,
+      threads: 0,
+      open: 0,
+      tags: 0,
+      artifacts: 0,
+    });
 
-    writer.finalize();
+    reply.end({ outcome: 'done' });
     await views.message.next();
     await app.settle();
 
     const reruns = Object.fromEntries(Object.entries(views).map(([name, view]) => [name, view.updates.length - 1]));
-    expect(reruns, 'the row reaches the one view that reads a message s content').toEqual({
+    expect(reruns, 'the row reaches the one view that reads what the message says').toEqual({
       message: 1,
       chat: 0,
       detail: 0,
-      list: 0,
-      recent: 0,
-      tab: 0,
+      threads: 0,
+      open: 0,
+      tags: 0,
+      artifacts: 0,
     });
     const last = views.message.updates.at(-1)!;
-    expect(last.ok && last.value?.text).toBe('x'.repeat(FLUSHES));
+    expect(last.ok && last.value?.text).toBe('xxxxxxx');
   });
 });
 
@@ -82,7 +103,7 @@ describe('the threads views', () => {
   it('page the chat by its last messages, queued ones last, and say whether older ones exist', async () => {
     const id = thread('Paged');
     const ids = ['one', 'two', 'three'].map((text) => say(id, text));
-    repository.chatCommands.updateMessageState({ messageId: ids[0], updates: { status: 'queued' } });
+    chatCommands.updateMessageState({ messageId: ids[0], updates: { status: 'queued' } });
     const app = await startApp({ systems: ['threads'] });
 
     const page = await app.watchView<ChatPage | null>('threads', 'chat', { threadId: id, limit: 1 }).next();
@@ -91,20 +112,46 @@ describe('the threads views', () => {
     expect(whole.ok && whole.value).toMatchObject({ messageIds: [ids[1], ids[2], ids[0]], hasMore: false });
   });
 
-  it("give a new message to the open thread's page, and end a deleted thread's page, tab and detail with null", async () => {
+  it('say what was made in a thread, the latest first and without what is in it, and give one of them whole', async () => {
+    const id = thread('Maker');
+    const app = await startApp({ systems: ['threads'] });
+    const made = app.watchView<ArtifactRow[]>('threads', 'artifacts', { threadId: id });
+    expect(await made.next()).toMatchObject({ ok: true, value: [] });
+
+    vi.useFakeTimers({ now: Date.UTC(2026, 9, 1), toFake: ['Date'] });
+    const { artifactId: plan } = artifactService.create({ artifactType: 'markdown', title: 'Plan', content: '# One', threadId: id });
+    const listed = await made.next();
+    expect(listed.ok && listed.value).toEqual([{ id: plan, type: 'markdown', title: 'Plan' }]);
+    vi.setSystemTime(Date.UTC(2026, 9, 2));
+    artifactService.create({ artifactType: 'code', title: 'Script', content: 'run', color: 'blue', threadId: id });
+    vi.useRealTimers();
+    const both = await made.next();
+    expect(both.ok && both.value.map(({ title, color }) => [title, color])).toEqual([
+      ['Script', 'blue'],
+      ['Plan', undefined],
+    ]);
+
+    const whole = app.watchView('threads', 'artifact', { id: plan });
+    expect(await whole.next()).toMatchObject({ ok: true, value: { id: plan, title: 'Plan', content: '# One' } });
+    write(plan).destroy();
+    await untilGone(whole);
+  });
+
+  it("give a new message to the open thread's page, and end a deleted thread's page and detail with null", async () => {
     const id = thread('Doomed');
     const app = await startApp({ systems: ['threads'] });
+    await app.connect();
     const chat = app.watchView<ChatPage | null>('threads', 'chat', { threadId: id, limit: 50 });
-    const tab = app.watchView<ThreadTabView | null>('threads', 'tab', { threadId: id });
+    const made = app.watchView<ArtifactRow[]>('threads', 'artifacts', { threadId: id });
     const detail = app.watchView('threads', 'detail', { id });
     await chat.next();
-    await tab.next();
+    await made.next();
     await detail.next();
 
     testCalls().start();
     thread('Unrelated');
-    transact(() => artifactService.create({ artifactType: 'todo', title: 'Tasks', content: {}, threadId: id }));
-    expect(await tab.next()).toMatchObject({ ok: true, value: { artifacts: [expect.objectContaining({ title: 'Tasks' })] } });
+    transact(() => artifactService.create({ artifactType: 'markdown', title: 'Tasks', content: '', threadId: id }));
+    expect(await made.next()).toMatchObject({ ok: true, value: [{ title: 'Tasks' }] });
     const { watches } = testCalls().stop();
     expect(watches.length).toBeGreaterThan(0);
     expect(
@@ -115,8 +162,8 @@ describe('the threads views', () => {
     const message = say(id, 'Hello');
     expect(await chat.next()).toMatchObject({ ok: true, value: { messageIds: [message] } });
 
-    await app.send('threads', { type: 'DELETE_THREAD', threadId: id });
-    for (const view of [chat, tab, detail]) await untilGone(view as TestView<unknown>);
+    expect(await app.ask('threads', 'delete', { ids: [id] }, window)).toMatchObject({ ok: true });
+    for (const view of [chat, detail]) await untilGone(view as TestView<unknown>);
   });
 });
 
@@ -127,78 +174,16 @@ describe('what a window asks the threads system', () => {
     return app;
   }
 
-  it('answers what its chat starts from: the thread to open, the tabs every window opens, the settings', async () => {
-    const pinned = thread('Pinned');
-    write(pinned).set('pinned', true);
+  it('answers what its chat starts from: the thread to open, the settings', async () => {
+    const [visited, last] = [thread('Visited last'), thread('Made last')];
+    write(last).set('timestamp', Date.now() - 1000);
+    threadCommands.markAsVisited(visited);
     const app = await connected();
 
-    const started = await app.ask('threads', { type: 'GET_CHAT_START' }, window);
+    const started = await app.ask('threads', 'GET_CHAT_START', {}, window);
     if (!started.ok) throw new Error(started.failure.message);
     const data = started.value as ChatStart;
-    expect(data.currentThreadId).toBe(pinned);
-    expect(data.tabs).toEqual([{ id: pinned, label: 'Pinned', pinned: true }]);
+    expect(data.currentThreadId).toBe(visited);
     expect(data.settings).toHaveProperty('chat');
-  });
-
-  it('answers each write, the thread it made, a landed one and a refused one, and runs one nobody asked for', async () => {
-    const app = await connected();
-
-    const created = await app.ask('threads', { type: 'CREATE_THREAD', topic: 'Made', instructions: '' }, window);
-    if (!created.ok) throw new Error(created.failure.message);
-    const { id } = created.value as { id: EARS.EntityId };
-    expect(repository.threadQueries.byId(id)?.topic).toBe('Made');
-
-    expect(await app.ask('threads', { type: 'UPDATE_THREAD_FIELD', threadId: id, key: 'topic', value: 'Renamed' }, window)).toEqual({
-      ok: true,
-      value: undefined,
-    });
-    expect(
-      await app.ask('threads', { type: 'UPDATE_THREAD_FIELD', threadId: 'Thread-missing', key: 'topic', value: 'Nothing' }, window),
-    ).toMatchObject({ ok: false, failure: { kind: 'failed', message: expect.stringContaining('Thread-missing') } });
-    expect(takeSystemErrors(), 'and reported, as every thread operation that fails is').toHaveLength(1);
-
-    await app.send('threads', { type: 'UPDATE_THREAD_FIELD', threadId: id, key: 'topic', value: 'Renamed by nobody' });
-    expect(repository.threadQueries.byId(id)?.topic).toBe('Renamed by nobody');
-  });
-
-  it('answers a link closing a loop to the form alone, and makes no child whose links loop with its parent', async () => {
-    const app = await connected();
-    const [a, b] = [thread('A'), thread('B')];
-    repository.threadCommands.update(a, { linkedThreads: [{ relation: 'blocks', id: b }] });
-
-    expect(
-      await app.ask(
-        'threads',
-        {
-          type: 'UPDATE_THREAD_FIELD',
-          threadId: b,
-          key: 'linkedThreads',
-          value: [
-            { relation: 'blocked by', id: a },
-            { relation: 'blocks', id: a },
-          ],
-        },
-        window,
-      ),
-    ).toMatchObject({ ok: false, failure: { message: expect.stringContaining('already blocks') } });
-    expect(takeSystemErrors(), 'the form shows it, so nothing reports it').toHaveLength(0);
-
-    // A child made the parent of its own parent: the thread goes with the refused link
-    const before = repository.threadQueries.listed().length;
-    expect(
-      await app.ask(
-        'threads',
-        {
-          type: 'CREATE_THREAD',
-          topic: 'Child',
-          instructions: '',
-          parentThreadId: a,
-          linkedThreads: [{ relation: 'parent_of', id: a }],
-        },
-        window,
-      ),
-    ).toMatchObject({ ok: false, failure: { message: expect.stringContaining('already the parent') } });
-    expect(repository.threadQueries.listed()).toHaveLength(before);
-    takeSystemErrors();
   });
 });

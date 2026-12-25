@@ -1,6 +1,6 @@
 // Who owns the pointer listener this surface needs, and when it is taken back.
 //
-// A hotkey carries no coordinates, so the quick prompt opens where the pointer was last seen. The listener
+// A command carries no coordinates, so by its keys the quick prompts open where the pointer was last seen. The listener
 // that knows is owned by the surface's root `listen` — never installed at module scope — so importing this
 // module touches nothing on `window`, starting the surface attaches one listener without blocking `sys.idle()`,
 // and stopping the surface removes it cleanly.

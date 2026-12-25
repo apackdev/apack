@@ -1,15 +1,7 @@
 import { Plugin } from '@tiptap/pm/state';
 
-/**
- * Image-URL paste (e.g. from notes) inside ProseMirror's pipeline.
- *
- * A factory rather than an `Extension`, because what it does with a pasted URL belongs to whichever
- * editor registered it: the chat input adds an attachment. `editor.registerPlugin()` is tiptap's own
- * route for a plugin bound to a component's lifetime, so there is no extension for this one to be
- * private to — the module is the boundary instead.
- */
 /** Extract image URLs from clipboard — tries HTML `<img>` tags, then markdown `![](url)`. */
-export function extractImageSrcsFromClipboard(clipboardData: DataTransfer): string[] {
+function extractImageSrcsFromClipboard(clipboardData: DataTransfer): string[] {
   const html = clipboardData.getData('text/html');
   if (html) {
     try {
@@ -31,6 +23,14 @@ export function extractImageSrcsFromClipboard(clipboardData: DataTransfer): stri
   return [];
 }
 
+/**
+ * Image-URL paste (e.g. from a page) inside ProseMirror's pipeline.
+ *
+ * A factory rather than an `Extension`, because what it does with a pasted URL belongs to whichever
+ * editor registered it: the chat input adds an attachment. `editor.registerPlugin()` is tiptap's own
+ * route for a plugin bound to a component's lifetime, so there is no extension for this one to be
+ * private to — the module is the boundary instead.
+ */
 export function imagePaste(addImageFromUrl: (src: string) => void): Plugin {
   return new Plugin({
     props: {

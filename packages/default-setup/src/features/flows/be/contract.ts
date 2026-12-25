@@ -1,9 +1,18 @@
-// The flows system's contract: what it receives, what its own children send it, what it sends its surface,
-// and its context. Its own module, not the feature's types barrel: `#generated/types` star-exports that,
-// and one `Contract` per feature would collide there. Codegen reads this without running anything.
-import type { FlowsAsks, OutgoingFlowsEvents } from './types.ts';
+import type { FlowDefinition } from '@apackdev/sdk/define';
+import type { FlowEventSent } from '@apackdev/sdk/events';
 
 export type Contract = {
-  outgoing: OutgoingFlowsEvents;
-  asks: FlowsAsks;
+  incoming:
+    /** Something happened: starts the flows that are on and wait for it, or only `flow` */
+    | (FlowEventSent & { flow?: string })
+    /** Something to tell the person, by a step of a run or by a script that is in none */
+    | { type: 'NOTICE'; title: string; text: string; run?: string };
+  asks: {
+    /** Runs one trigger of a flow as it is on the screen, saved or not, as if this had just happened. Answers the run's id */
+    runNow: { args: { flow: FlowDefinition; trigger: string; payload: unknown }; answer: string; refuses: { 'not-found': {} } };
+    /** Ends a run where it is. Answers whether it was still going on */
+    stop: { args: { run: string }; answer: boolean };
+    /** The person looked at a run or, with none named, at the list of them: what came from it needs them no longer */
+    seen: { args: { run?: string }; answer: null };
+  };
 };

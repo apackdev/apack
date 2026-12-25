@@ -1,110 +1,119 @@
 <template>
-  <FileTreeSkeleton v-if="isLoading && files.length === 0" />
-
-  <EmptyState
-    v-else-if="files.length === 0"
-    :icon="GitBranch"
-    title="No changes found"
-    :subtitle="`Comparing with ${baseBranch || 'base branch'}`"
-  />
-
-  <div v-else class="flex flex-col flex-1 overflow-hidden">
-    <div class="flex items-center gap-2 pl-4 pr-3 py-2 border-b border-neutral-800">
-      <div class="flex items-center gap-1.5 min-w-0" :title="`${currentBranch} → ${baseBranch}`">
-        <GitBranch class="w-3 h-3 text-neutral-500 shrink-0" />
-        <span class="text-xs text-neutral-300 truncate">{{ currentBranch }}</span>
-        <ArrowRight class="w-2.5 h-2.5 text-neutral-600 shrink-0" />
-        <span class="text-xs text-neutral-500 truncate">{{ baseBranch }}</span>
-      </div>
-      <div class="ml-auto">
-        <ContextMenuRoot>
-          <ContextMenuTrigger as-child>
-            <button
-              @click="toggleFolders()"
-              class="p-1 transition-colors rounded text-neutral-400 hover:text-neutral-200 hover:bg-neutral-800"
-              :title="isExpanded ? 'Collapse all folders' : 'Expand all folders'"
-            >
-              <ChevronsDownUp v-if="isExpanded" :size="14" />
-              <ChevronsUpDown v-else :size="14" />
-            </button>
-          </ContextMenuTrigger>
-          <ContextMenuPortal>
-            <ContextMenuContent class="min-w-[160px] bg-neutral-900 border border-neutral-700 rounded-md shadow-lg py-1 z-50">
-              <ContextMenuItem
-                @select="expandAll()"
-                class="flex items-center gap-2 px-3 py-1.5 text-xs text-neutral-200 rounded cursor-pointer hover:bg-neutral-700 outline-none mx-1"
-              >
-                <ChevronsUpDown :size="12" />
-                Expand all
-              </ContextMenuItem>
-              <ContextMenuItem
-                @select="collapseAll()"
-                class="flex items-center gap-2 px-3 py-1.5 text-xs text-neutral-200 rounded cursor-pointer hover:bg-neutral-700 outline-none mx-1"
-              >
-                <ChevronsDownUp :size="12" />
-                Collapse all
-              </ContextMenuItem>
-            </ContextMenuContent>
-          </ContextMenuPortal>
-        </ContextMenuRoot>
-      </div>
+  <EmptyState v-if="files.length === 0" :icon="GitBranch" title="No changes" :text="`Compared with ${comparison.input.baseBranch}`" />
+  <template v-else>
+    <div class="flex h-9 shrink-0 items-center gap-2 border-b border-line pl-3 pr-2">
+      <div class="min-w-0 flex-1"><PRBranches :head="pr?.headRefName ?? (branch || 'HEAD')" :base="comparison.input.baseBranch" /></div>
+      <IconButton
+        v-if="folders.length > 0"
+        :icon="expanded.length > 0 ? ChevronsDownUp : ChevronsUpDown"
+        :label="expanded.length > 0 ? COLLAPSE : EXPAND"
+        size="sm"
+        @click="folded = expanded.length > 0 ? folders : []"
+      />
     </div>
-
-    <FileTree
-      :files="files"
-      :all-collapsed="allCollapsed"
-      :all-expanded="allExpanded"
-      :base-directory="baseDirectory"
-      @select-file="$emit('select-file', $event)"
-      @open-file="$emit('open-file', $event)"
-    />
-  </div>
+    <div class="min-h-0 flex-1 overflow-y-auto px-1.5 py-1">
+      <Tree
+        label="Changed files"
+        :nodes="nodes"
+        :expanded="expanded"
+        :selection="[code.data.tabs.active ?? '']"
+        :menu="menuOf"
+        file-names
+        @open="view($event.data)"
+        @update:expanded="folded = folders.filter((id) => !$event.includes(id))"
+      >
+        <template #icon="{ node }">
+          <component :is="isFile(node.data) ? FileCode : Folder" :size="14" class="shrink-0 text-fg-subtle" aria-hidden="true" />
+        </template>
+        <template #name="{ node }">
+          <Tooltip :text="isFile(node.data) ? wholeName(node.data.file) : node.data.path" side="right" repeats>
+            <span class="min-w-0 flex-1 truncate text-fg">{{ node.name }}</span>
+          </Tooltip>
+        </template>
+        <template #after="{ node }">
+          <template v-if="isFile(node.data)">
+            <ChangeLetter :status="node.data.file.status" />
+            <RowActions :actions="opening(node.data)" always />
+          </template>
+          <span v-else class="shrink-0 text-xs text-fg-subtle">{{ formatCount(node.data.count) }}</span>
+        </template>
+      </Tree>
+    </div>
+  </template>
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
-import { GitBranch, ArrowRight, ChevronsUpDown, ChevronsDownUp } from 'lucide-vue-next';
-import { ContextMenuRoot, ContextMenuTrigger, ContextMenuContent, ContextMenuItem, ContextMenuPortal } from 'reka-ui';
-import EmptyState from '#features/code/fe/features/EmptyState.vue';
-import FileTreeSkeleton from '#features/code/fe/features/pull-request/FileTreeSkeleton.vue';
-import FileTree from '#features/code/fe/features/pull-request/FileTree.vue';
-import type { GitStatusFile } from '#features/code/fe/features/commit/state.ts';
-import type { TreeNode } from './types.ts';
+import { computed, ref } from 'vue';
+import { ChevronsDownUp, ChevronsUpDown, Copy, File, FileCode, Folder, GitBranch } from 'lucide-vue-next';
+import type { GitStatusFile } from '@apackdev/git';
+import { useShell } from '@apackdev/sdk/fe';
+import type { Read } from '@apackdev/state';
+import EmptyState from '@apackdev/ui/design/EmptyState';
+import IconButton from '@apackdev/ui/design/IconButton';
+import type { MenuItem } from '@apackdev/ui/design/Menu';
+import Tooltip from '@apackdev/ui/design/Tooltip';
+import Tree, { type TreeNode } from '@apackdev/ui/design/Tree';
+import { formatCount } from '@apackdev/ui/format';
+import { useCopyGitPath } from '../../composables/useCopyGitPath.ts';
+import { pullRequestTab } from '../../tabs/tabs.ts';
+import { wholeName } from '../../utils/file-paths.ts';
+import ChangeLetter from '../ChangeLetter.vue';
+import RowActions, { type RowAction } from '../commit/RowActions.vue';
+import type { Comparison } from './comparison.ts';
+import { fileNodes, foldersOf, isFile, type Changed } from './file-nodes.ts';
+import PRBranches from './PRBranches.vue';
+import { usePullRequest } from './usePullRequest.ts';
 
-defineProps<{
-  files: GitStatusFile[];
-  baseBranch: string;
-  currentBranch?: string;
-  isLoading: boolean;
-  baseDirectory?: string;
-}>();
+/** The files the pull request changes, or the branch would with one. The one whose change is in the tab in front is selected */
+const { comparison, files } = defineProps<{ comparison: Comparison; files: readonly Read<GitStatusFile>[] }>();
 
-defineEmits<{
-  'select-file': [file: TreeNode];
-  'open-file': [file: TreeNode];
-}>();
+const { code, open, pr, branch, isCheckedOut, send } = usePullRequest();
+const { copyPath, copyRelativePath } = useCopyGitPath();
+const shell = useShell();
 
-const allCollapsed = ref(false);
-const allExpanded = ref(false);
-const isExpanded = ref(true);
+const nodes = computed(() => {
+  const folder = open.value?.data.directory ?? '';
+  return fileNodes(files, (path) => pullRequestTab({ folder, path, ...comparison.input }).id);
+});
 
-const expandAll = () => {
-  allExpanded.value = true;
-  setTimeout(() => (allExpanded.value = false), 100);
-  isExpanded.value = true;
-};
+const folders = computed(() => foldersOf(nodes.value));
+/** Those that were closed: one that comes to be is open, as all of them are at first */
+const folded = ref<string[]>([]);
+const expanded = computed(() => folders.value.filter((id) => !folded.value.includes(id)));
 
-const collapseAll = () => {
-  allCollapsed.value = true;
-  setTimeout(() => (allCollapsed.value = false), 100);
-  isExpanded.value = false;
-};
+const COLLAPSE = 'Collapse all folders';
+const EXPAND = 'Expand all folders';
 
-const toggleFolders = () => {
-  if (isExpanded.value) {
-    collapseAll();
-  } else {
-    expandAll();
+// The canvas may be put away for the chat, and what is opened there is to be seen
+function view(changed: Changed) {
+  if (!isFile(changed)) return;
+  shell.restoreChat();
+  send({ type: 'pr.VIEW_DIFF', path: changed.path, originalPath: changed.file.originalPath });
+}
+
+/** The way to the file itself, which is not there where what is checked out has it deleted */
+function opening({ path, file }: Extract<Changed, { file: unknown }>): RowAction[] {
+  if (file.status === 'deleted' && (!pr.value || isCheckedOut.value)) return [];
+  const run = () => {
+    shell.restoreChat();
+    send({ type: 'pr.OPEN_FILE', path });
+  };
+  return [{ label: 'Open file', icon: File, run }];
+}
+
+function menuOf(node: TreeNode<Changed> | undefined): MenuItem[] {
+  if (node && isFile(node.data)) {
+    const { path } = node.data;
+    return [
+      ...opening(node.data),
+      { label: 'Copy path', icon: Copy, run: () => copyPath(path) },
+      { label: 'Copy relative path', icon: Copy, run: () => void copyRelativePath(path) },
+    ];
   }
-};
+  if (folders.value.length === 0) return [];
+  return [
+    { label: EXPAND, icon: ChevronsUpDown, run: () => (folded.value = []) },
+    { label: COLLAPSE, icon: ChevronsDownUp, run: () => (folded.value = folders.value) },
+  ];
+}
 </script>

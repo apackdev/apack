@@ -11,15 +11,14 @@ handle.
 
 ## Context
 
-`surfaceStorage(ref)` / `useSurfaceStorage()` (`@apackdev/sdk/fe`) prefix every name a surface stores
-with its own ref, so a key is `default-setup/code:open-tabs` rather than a string someone typed. The
-`window-storage` pack rule refuses raw `localStorage`/`sessionStorage` in pack source, so the prefix
-cannot be bypassed.
+`surfaceStorage(ref)` (`@apackdev/sdk/fe`) prefixes every name a surface stores with its own ref, so a key is
+`default-setup/code:open-tabs` rather than a string someone typed. The `window-storage` pack rule refuses raw
+`localStorage`/`sessionStorage` in pack source, so the prefix cannot be bypassed.
 
 What moves window storage forward today is host-only: `runWindowStorageMigrations`
-(`packages/apack-host/src/fe/window-storage/`), one versioned file per app release, run from
-`renderer/src/main.ts:50` before the shell and recorded under `apack-window-storage-version`. A pack
-cannot contribute to it.
+(`packages/host/src/fe/window-storage/`), one versioned file per app release, run by
+`packages/renderer/src/main.ts` before the shell and recorded under `apack-window-storage-version`. A pack cannot
+contribute to it.
 
 ## What is actually missing
 
@@ -36,13 +35,13 @@ the pack's own intent, and there is no mechanism. This is the gap this plan is a
 
 ## The design, when it is wanted
 
-**Run at registration, not at boot.** The binding rule is not "all window migrations before the shell";
-it is *a key's migration must precede the first read of that key*. The host's keys are read by the shell
-as it starts, which is why its runner is at `main.ts:50`. A pack's keys are read by the pack's own
-frontend, which runs only after its module has loaded and registered — so registration is both late
-enough to have the pack's code and early enough to precede any of its components.
+**Run at registration, not at boot.** The binding rule is not "all window migrations before the shell"; it is *a key's
+migration must precede the first read of that key*. The host's keys are read by the shell as it starts, which is why
+`main.ts` runs its migrations first. A pack's keys are read by the pack's own frontend, which runs only after its module
+has loaded and registered — so registration is both late enough to have the pack's code and early enough to precede any
+of its components.
 
-A pack declares them in its frontend registration, keyed by its own version:
+A pack lists them in its `pack.ts`, beside `migrations: { pack, app }`, keyed by its own version:
 
 ```ts
 windowStorage: {
@@ -53,8 +52,8 @@ windowStorage: {
 and the host runs them where a pack's frontend registers, before anything of that pack mounts:
 
 ```ts
-function registerPackFE(pack, frontend) {
-  runPackWindowStorageMigrations(pack.id, frontend.windowStorage, surfaceStorage(refOf(pack)));
+registerPackFE(registration, identity) {
+  runPackWindowStorageMigrations(registration.id, registration.windowStorage, surfaceStorage(…));
   // records apack-window-storage-version:<packId>
   …existing registration…
 }
@@ -70,8 +69,8 @@ Two properties worth keeping:
 
 ## Cost, and why that argues for waiting
 
-The per-pack mechanism is roughly eighty lines plus a registration key, a schema entry and its specs.
-The generic ref-prefix case is twenty lines in a file that already exists. Neither has a caller today.
+The per-pack mechanism is roughly eighty lines plus a field of `pack.ts`, its place in the generated frontend entry and
+its specs. The generic ref-prefix case is twenty lines in a file that already exists. Neither has a caller today.
 
 ## Two corrections this plan exists to record
 

@@ -3,6 +3,11 @@
 A handoff. It holds what is proven, what is merged or open, the code involved, and a plan that the user rejected,
 with the reasons it is weak. The next owner should propose a better path, not continue that plan.
 
+**On 2026-12-23** a save reaches the pack's watcher and both dev servers though file events stall: each has a watch on
+every file it builds from or has served. A new file waits for its event everywhere ([open items](#open-items)). Linux has no
+such stall, but the dev servers and the pack's watcher lost files there in ways of their own
+([what was seen](#on-linux)), which are repaired as well.
+
 ## The problem
 
 Under `npm run dev`, a saved source file has to reach a rebuild and then the running app. On macOS some saves never
@@ -55,6 +60,59 @@ ones that matter here.
   - The bystander's `fs.watch` saw every save within 125 ms, and a chokidar 3 witness set up like Vite's within 713 ms.
   - FSEvents never stalled in any soak run, so no soak has shown a rescue by kqueue directly. The rescue rests on the recorder.
 
+**What Vite's own two options are worth** (`useFsEvents: false, usePolling: false`), measured on 2026-12-23 with the
+renderer's dev server alone, all 717 modules of the window and of the shipped pack loaded (darwin arm64, Node 24.16.0):
+
+| | `fs.watch` on files | On folders | Files open in the process |
+|---|---|---|---|
+| Vite as it comes (FSEvents) | 0 | 0 | 30 |
+| With the two options | 1,468 | 37 | 1,501 |
+| With a watch on each file served (what there is now) | 1,488 | 0 | 1,518 |
+
+The last row was counted later the same day, when the window and the pack had grown to 1,204 modules.
+
+- **The number is no obstacle.** Node raises its own limit to 1,048,576 open files. macOS gives a process 122,880 and all of
+  them together 245,760, of which 9,933 were in use.
+- **The options lose a file that a save replaces**, as git, agents and some editors save. chokidar 3 opens its watch on the
+  new file on Linux alone (`_handleFile`), so on macOS it goes on watching the one that is gone.
+- **How the two ways hold under saves**, at load 250 to 310. A round is a burst of one to five saves that write over the file,
+  replace it, or delete it and write it anew, then one save more. A file inside the server's root and one outside it, as
+  every package and the shipped pack are, take turns.
+
+  | | Old text served after a burst | The save after it lost |
+  |---|---|---|
+  | The two options, no folder event arriving | 24 of 24 | 24 of 24 |
+  | The two options, folder events arriving, file outside the root | 12 of 12 | 12 of 12 |
+  | The two options, folder events arriving, file inside the root | 1 of 12 | 0 of 12 |
+  | A watch on each file served, folder events arriving or not | 0 of 144 | 0 of 144, and the window told once of each |
+
+### On Linux
+
+**A dev server lost a file that a save deleted and wrote anew**, as git saves. Seen on GitHub's `ubuntu-24.04` with Node 24.22.2
+(2026-12-23, `pack-build.yml` at `9399e14e25`), where Vite's own watcher was all there was. Five saves went to a file inside
+the server's root and to one outside it, as every package and the shipped pack are: written over, replaced, replaced, deleted
+and written anew, written over. The window was told of all ten but the last. On Windows it was told of all ten.
+
+- **Why, as chokidar 3 reads** (`_handleFile`; not seen at work): outside the root it watches the file and not its folder. That
+  watch ends with the file. chokidar opens another when the new file has another inode number, and ext4 often gives a deleted
+  file's number to the next one made. The new file then looks like the old, and nothing watches it.
+- **A folder's watch has no such end.** inotify reports whatever happens to an entry of a watched folder, by its name. So on
+  Linux both dev servers now watch the folder of every file they served, by the same plugin. The files that the window and the
+  shipped pack load are in about 240 folders.
+- **A file that is gone:** chokidar doesn't tell of a deletion either once it has lost the file (seen the same day at
+  `73625e1d9b`), so the plugin tells the window at once, on both systems. A save that deletes a file and writes it anew is
+  told as two if the plugin looks in between. On macOS nothing reports the new file then while file events stall: the window,
+  told that the old one is gone, asks for it again, and that has it looked at. If the file isn't back by then, neither it nor
+  a later save of it is noticed until the window asks once more, as it does when the page is loaded again. Seen with a file
+  that was away for 200 ms, in all of six tries, and in none of six while folder events arrived.
+
+**The pack's watcher lost a file that a save replaced, with a Node before 24.22.** Linux has no watch over a tree, so Node makes
+one: until 24.22 out of a watch on every file and folder. It opens none on the file that replaces another, and says nothing
+about a known file when the folder's own watch reports it (`lib/internal/fs/recursive_watch.js`, v24.16.0). So the replacing
+save is reported and none after it, until something else asks for a pass. Seen with that code run on macOS: of six saves of one
+file, the second of which replaced it, the first two were reported. From 24.22 on Node goes by its folder watches there. The
+repository asks for Node 24.12 or later, so on Linux the watcher holds the folder of each file it knows as well.
+
 ## Merged work
 
 | PR | What | State |
@@ -62,7 +120,7 @@ ones that matter here.
 | #338 | ears API watch | merged |
 | #340 | dev-loop freshness: package builds, early cutoff | merged `3df2840a2b` |
 | #342 | `createInputSubscriptions` keeps watches open; one recheck pass when the held set moves | merged `0c9207dbc7` |
-| #345 | `npm run soak:watch`, and a macOS native case in `compiler-macos.yml` | merged |
+| #345 | `npm run soak:watch`, and a macOS native case in the compiler workflow | merged |
 | #408 | kqueue watch on each known input file of the pack watcher, darwin only | merged `149c8786d7` |
 
 #408 is four commits:
@@ -71,27 +129,38 @@ ones that matter here.
 3. `34287ae9b4`: `soak:watch --files-only`, backed by `WatchOptions.directoryWatches`, plus the route witnesses.
 4. `7f34c331e8`: evidence doc.
 
-Its strict chain (42747373337) and macOS case (42750262764) passed on `34287ae9b4`. The results comments are on the PR.
-Its worktree is `../monorepo-worktrees.noindex/watch-kqueue`, on the branch `session/watch-kqueue`.
+Its strict chain (42747373337) and macOS case (42750262764) passed on `34287ae9b4`.
+
+**The pack build was written anew on 2026-12-23** (`dcc25001a4`, `5fe4a35cbd`), and the watcher with it. It keeps #342's
+and #408's watches. What changed: it compares what its files hold with what the last build read; one watcher makes every
+build of `npm run dev`; the separate frontend watcher is gone, since a dev server serves the frontend from its source. Both
+dev servers got a watch on each file they serve the same day.
 
 ## Code map
 
-Everything below is on master.
-
-- **`packages/apack-cli/src/build/watch.ts`:** the pack watcher, run by `startPackBuildWatcher`.
-  - `refreshInputs` holds the directory subscriptions: the pack root, authored targets and compiler targets.
-  - `fileWatches` holds `packInputFiles(root)` plus the `file` entries of `packageInputWatchPaths`.
+- **`packages/tools/src/build/watch.ts`:** the pack watcher, `startPackBuildWatcher`. `apack pack build --watch`, which
+  `npm run dev` starts for the shipped pack, and `apack pack dev` run it.
+  - `watchedFiles` is the one list of the files a build starts from: the pack's own, npm's record of what is installed, the
+    sources of the checkout's packages, and what is built of any other linked package.
+  - `readWatchedInputs` hashes them. A pass builds when they are not what the last build read, so events are hints and the
+    inputs are the truth. It lists them anew each time, so whatever asks for a pass also finds a new file.
+  - `watchedDirectories` holds the folders, and `createFileWatches` each file, on macOS and Linux.
   - `coalescingRunner` debounces and coalesces requests for a pass.
-  - Each pass compares input signatures, so events are hints and the inputs are the truth.
-- **`packages/apack-cli/src/build/input-subscriptions.ts`:** `createInputSubscriptions` (directory watches, held open) and `createFileWatches`, which handles kqueue arming, inode keys and replace-on-close.
-- **`packages/apack-cli/src/build/compiler-watch.ts`:** `packageInputWatchPaths`, which lists package input files from disk via `inputFiles`, so untracked files are included.
-- **`packages/apack-cli/src/build/frontend-watch.ts`:** the frontend watcher. It uses chokidar 3 with default options, so on macOS its events come from FSEvents. Its guard watches go through `createInputSubscriptions`.
-- **`packages/apack-cli/src/build/frontend-process.ts:115`:** a directory `fs.watch`, so FSEvents.
-- **`packages/dev-mode.js`:** `npm run dev`. One process runs Vite's renderer dev server (`createServer`). It spawns:
-  - the default-setup pack build and watcher, `build:dev -w @app/default-setup`;
-  - the API's `tsup --watch` (`build:dev:watch` in `packages/server/package.json`).
-  - So **three processes** each watch on their own.
-- **`packages/main/src/modules/api-server/dev-reloader.ts:90`:** `fs.watch` on the API bundle file, so kqueue.
+- **`packages/tools/src/build/input-subscriptions.ts`:** `createInputSubscriptions` (directory watches, held open) and
+  `createFileWatches`, the watches for known files. On macOS it handles kqueue arming, inode keys and replace-on-close; on Linux
+  it is a watch on each file's folder.
+- **`packages/host/src/build/served-file-watches.ts`:** `servedFileWatchesPlugin`, a Vite plugin that both dev servers
+  have: the renderer's (`packages/renderer/vite.config.ts`) and `apack pack dev`'s (`packDevServerConfig` in
+  `packages/tools/src/build/fe-bundler.ts`).
+  - On macOS it opens an `fs.watch` on each file the server has read, which is kqueue, and on Linux one on each folder of
+    those (`folder-watches.ts` beside it). Vite's own watcher stays as it comes, and is what notices a new file and a folder.
+  - A watch's event only asks for a look. The file's inode, time and size say whether it was saved, or that it is gone, and a
+    save that both watchers report reaches the window once.
+- **`packages/dev-mode.js`:** `npm run dev`. **Three processes** each watch on their own:
+  - the pack's watcher, `apack pack build --watch`;
+  - this one, with the renderer's Vite server, which serves the window and the shipped pack's frontend from their sources;
+  - the server's `tsup --watch` (`build:dev:watch` in `packages/server/package.json`).
+- **`packages/main/src/modules/api-server/dev-reloader.ts`:** `fs.watch` on the server's bundle, so kqueue.
 - **`apack-git`'s `src/watcher.ts` (the git engine, in a repository of its own):** watches the *user's* repositories. This is a product feature, not the dev loop, and a separate question.
   - It watches the working tree and the git directories through its `src/directory-watch.ts`: Node's recursive `fs.watch` on macOS and Windows, so FSEvents on macOS, and one plain `fs.watch` per directory on Linux, which has no watch over a tree. No native watcher library is loaded on any platform.
   - **The Linux watcher, run** (2026-11-11, Linux test container: linux arm64, Node 24.22.2, two CPUs): through real inotify it reported an edit three directories down, watched a directory that appeared to its depth, reported nothing from an ignored directory, let go of deleted directories' watches, and said so when the watched directory itself was deleted. Closing a watch as its directory, or a directory under it, was deleted, 300 rounds in one process: no close refused and no inotify watch left with the process, where `@parcel/watcher` left 8, 15 and 8 of 31 (below).
@@ -140,62 +209,59 @@ Everything below is on master.
     - **Asked about one path, git says less than a whole status does in four ways**, each seen on that git. A staged rename comes back as an addition. A file added without its content, beside a deleted one, comes back as a deletion where the whole status pairs them as a rename. A path inside a submodule or a nested repository comes back as nothing, where the whole status has one entry at its directory. A name spelled in another case comes back as nothing where git ignores case, unless the path is marked `icase`. The first two read the whole status; the last two ask differently.
     - The engine's `tests/noted-paths.spec.ts` holds each of these to what a whole status says. Nine edits that each remove one rule were tried on a copy of `git.ts`, and each failed at least one case.
   - What no event reported is found by reading again when a window gains focus, a terminal command finishes or an agent's turn ends (`CHECK_FOR_EXTERNAL_CHANGES`).
-  - `services/open-file-watcher.ts` beside it watches each file open in an editor with chokidar's per-file `fs.watch` mode (`useFsEvents: false, usePolling: false`), so kqueue.
-- **Soak:** `packages/apack-cli/scripts/soak-watch.ts`, `soak-bystander.mjs`, `soak-rounds.ts`, with `tests/build/soak-rounds.spec.ts`.
-- **Tests:**
-  - `tests/build/input-subscriptions.spec.ts` and `tests/build/watch-retry.spec.ts`: unit tests, with `fs.watch` faked.
-  - `tests/build/input-subscriptions.native.spec.ts`: macOS only, run by `compiler-macos.yml`.
+- **`packages/default-setup/src/features/code/be/open-files.ts`:** watches each file that is open in an editor by
+  itself, with chokidar's `useFsEvents: false`, so kqueue. An event asks for a look there too: the file's inode, time
+  and size say whether it is another version.
+- **Soak:** `packages/tools/scripts/soak-watch.ts`, `soak-bystander.mjs`, `soak-rounds.ts`, with `tests/build/soak-rounds.spec.ts`.
+- **Tests**, in `packages/tools/tests/build/`:
+  - `watcher.spec.ts`: the watcher's rules, one event at a time. `watch.integration.spec.ts`: the real process and real watches.
+  - `input-subscriptions.spec.ts`: the watches, with `fs.watch` faked. `input-subscriptions-live.integration.spec.ts`: with
+    real saves, on macOS, and the watches for known files on Linux too.
+  - `fe-bundler-dev-server.integration.spec.ts`: what a pack's dev server watches, and that its window has each save, however
+    the file was saved. On macOS no folder reports anything there. `packages/renderer/tests/dev-pack-hmr.integration.spec.ts`
+    asks the same of the window's own server, and `packages/host/tests/build/served-file-watches.spec.ts` of the plugin
+    alone, with `fs.watch` faked, for macOS and Linux on whichever system it runs.
 
 **Library versions in this tree:**
-- Vite 7.3.7 bundles chokidar 3.6.0, which uses the `fsevents` package on macOS.
-- tsup 9.0.0 depends on chokidar ^5, which has no `fsevents`. **Unverified:** chokidar 4 and 5 watch each file with `fs.watch`, which would be kqueue. If so, the API's `tsup --watch` may already be on kqueue for existing files.
-- The frontend watcher uses chokidar 3.6.0.
+- Vite 7.3.8 bundles chokidar 3.6.0, which uses the `fsevents` package on macOS unless told otherwise. Told otherwise, it
+  loses a file that a save replaces ([measured](#evidence)).
+- tsup 9.0.0 depends on chokidar 5.0.0, which has no `fsevents`. It opens an `fs.watch` on each file and on each folder
+  (`_handleFile` and `_handleDir` in its `handler.js`), so on macOS a save of a file it knows comes by kqueue. It opens the
+  watch anew when a save replaced the file. **Read in its source, not measured.**
 
 ## Open items
 
-1. **Hot reload.**
-   - **What's covered:** with #408, a save reaches the pack watcher.
-   - **What isn't:** the renderer's Vite server, the API's `tsup --watch` and the frontend watcher each learn of it on their own. Any of them can serve or run code older than what was saved.
-   - **Not measured:** how often this happens in real use.
-2. **New files that nothing imports.**
-   - **Why it matters:** default-setup's content sources are picked up by folder (`apack.json` `content.sources`). A new prompt or action file is therefore a real case, not only a code file waiting for its import.
-   - **What we have:** Node has no kqueue watch on a directory, so new files still arrive only through FSEvents, and that is subject to the same stalls.
-3. **Window-focus check.** Not built.
-4. **Linux and Windows.** Not examined. The stall has not been observed there.
+1. **New files that nothing imports.**
+   - **Why it matters:** default-setup's pages and help articles are picked up by folder (`documents` and `help` in its `pack.ts`). A new one is therefore a real case, not only a code file waiting for its import.
+   - **What we have:** Node has no kqueue watch on a directory, so a new file arrives through FSEvents, which is subject to the same stalls, or with the next pass that anything else asks for.
+2. **Window-focus check.** Not built.
+3. **Linux and Windows.** The stall has not been observed there. `pack-build.yml` runs the watcher's specs and the pack dev
+   server's on both.
+   - **On Windows the dev servers have Vite's own watcher alone.** A watch on a file is one on its folder there, and outlives
+     the file. Two things it leaves: of two saves within 50 ms it tells of the first alone, and a file that was gone for a
+     moment is watched again only some time after a window asked for it.
 
 ## The rejected plan, and why it is weak
 
-Proposed:
-1. A "dev-session file-change hub" in `@apackdev/host/build` owning every kqueue watch.
-2. A Vite plugin registering module-graph files with it and calling `server.watcher.emit('change')`, deduped by file identity.
-3. Replacing `tsup --watch` with a script on tsup's build API, driven by the hub.
-4. Moving the frontend watcher onto the hub.
-5. For new files, re-scanning input folders on pass, window focus and git events.
+Proposed: one "dev-session file-change hub" in `@apackdev/host/build` owning every kqueue watch, a Vite plugin fed by it, a
+script on tsup's build API in place of `tsup --watch`, and for new files a re-scan on each pass, on window focus and on git
+events. About four days.
 
-Estimate: about 3 days for the hub and its consumers, plus about 1 day for the re-scan.
-
-**Why it is weak:**
-- **It builds infrastructure before checking configuration.** chokidar has a non-FSEvents mode that watches each file with `fs.watch`, which is kqueue.
-  - In chokidar 3, `useFsEvents: false` alone switches macOS to *polling*: `usePolling` defaults to `isMacos` when `useFsEvents` is false. `usePolling: false` must be set too.
-  - Vite exposes chokidar options as `server.watch`.
-  - So Vite and the frontend watcher may get kqueue per file from two options. tsup 9 (chokidar 5) may already have it.
-  - None of this was tested before proposing a new subsystem.
+- **It builds infrastructure before checking configuration.** Checked since: Vite's own two options are not enough on macOS
+  ([measured](#evidence)), and one plugin of about 200 lines of code is.
 - **The "hub" spans three processes** (`dev-mode.js`, the pack build, `tsup`). "One owner" then means an IPC channel and a lifecycle that does not exist today, which is a bigger change than it sounds.
 - **It hand-rolls a second watcher inside Vite** by reaching into `server.watcher`. That is version-coupled, and duplicating events is the main risk.
+  The plugin there is now does emit on `server.watcher`. That and everything else it uses is in Vite's documented interface,
+  and it tells an event reported twice by what the file is.
 - **It treats "events are hints" as solved only for the pack watcher.** It doesn't ask whether the dev session could assert freshness end to end, so that a missed event is detected wherever it happened. An example would be the app or each server reporting the identity of the inputs it built from, compared on focus against disk.
 - **The new-file re-scan triggers were chosen by hand** (focus, git) rather than derived from what actually adds files.
 - **There was no plan to measure first.** The recorder is gone, and nothing in the dev session counts stale serves today.
 
 ## Leads for a better path (each a hypothesis to verify)
 
-- **Configuration first.**
-  - Set Vite's `server.watch` to `{ useFsEvents: false, usePolling: false }`, and the same for the frontend watcher's chokidar. Then confirm with the existing soak witnesses, or a native case, that file events now arrive by kqueue.
-  - Measure the fd count, since chokidar's node-fs mode opens one watch per file and per directory.
-  - Check chokidar's handling of replaced files in that mode; it has an `atomic` option.
-  - Verify whether tsup 9's chokidar 5 already watches files one by one.
-- **New files under chokidar's node-fs mode:** directories are still watched with `fs.watch`, which is FSEvents, so new files remain on FSEvents. This item still needs its own answer.
+- **New files are on FSEvents in every process**, since Node has no other watch on a folder. This item still needs its own answer.
 - **End-to-end freshness, if per-route fixes are not enough.**
-  - Each producer (the pack build, the API bundle, Vite's served modules) records the identities of the inputs it last built from.
+  - Each producer (the pack build, the API bundle, Vite's served modules) records the identities of the inputs it last built from. The pack build does, in its receipt (`packages/host/src/build/pack-receipt.ts`).
   - The dev session checks them against disk on a meaningful trigger and rebuilds what is stale.
   - This is the Bazel and Buck stance ("events are hints, verify with content"), and it covers new files and every route at once. The cost is defining the identity per producer.
 - **Measure before building.**
@@ -204,22 +270,12 @@ Estimate: about 3 days for the hub and its consumers, plus about 1 day for the r
 
 ## Constraints from the user (standing)
 
-- No attribution lines in commits or PRs. Never `git stash`. Never kill processes by pattern, only by a captured PID.
-- Never launch the app without an isolated `APACK_USER_DATA_DIR`.
-  - Never read or write `~/Library/Application Support/apack` or `~/Library/Logs/abuddy`.
-  - Never touch `main.jsonl`.
-- Don't edit version or release metadata. Don't merge unless asked. No draft PRs. Remote branch deletes need an explicit ask.
-- No mutation testing of process-control code on this machine.
+Those that hold for every session are in the root [CLAUDE.md](../../CLAUDE.md): "Parallel editing sessions" and "Rules that
+pay for themselves" above all. For this work there are also these:
+
+- Of the app the user works in, never touch `main.jsonl`, nor what it left under its earlier name in
+  `~/Library/Application Support` and `~/Library/Logs`.
 - Use Node 24.12 or later (`$HOME/.nvm/versions/node/v24.16.0/bin`); the shell defaults to 23.11.1.
-- New tests add no wall-clock deadline (`spec-waits.spec.ts`). Use `settles()` from `@apackdev/sdk/testing/waiting`.
-- No polling or timer-driven workarounds; prefer event-driven designs.
-  - The user wants options with real trade-offs, not an elaborate refactor by default.
-  - The user wants plain, succinct writing.
-- Native and watcher cases go in `*.native.spec.ts`.
-  - macOS-only cases run in CI: `gh workflow run ci.yml --ref <branch> -f compiler_macos=true -f compiler_macos_test='<test-name regex>'`. This takes test names, not file names.
-  - Strict acceptance: `-f strict_chain=true`.
+- A test that waits uses `settles()` from `@apackdev/sdk/testing`. A case with real watches goes in
+  `*.integration.spec.ts`, and one that only macOS shows says so (`it.runIf`). Strict acceptance runs on macOS.
 - Prove timing work under load: `npm run stress -- --runs 1 --busy 10 <command>`, with the command unquoted.
-
-## Remaining housekeeping
-
-- #408 is merged. Its remote branch `session/watch-kqueue` and its worktree `../monorepo-worktrees.noindex/watch-kqueue` still exist, waiting on the user to delete them.

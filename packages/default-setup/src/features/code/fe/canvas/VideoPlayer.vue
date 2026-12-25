@@ -1,17 +1,23 @@
 <template>
   <media-player
     ref="playerRef"
-    class="w-full max-h-full video-player"
-    :title="fileName"
+    class="max-h-full w-full"
+    :title="lastNameOf(filePath)"
     :src="source"
     playsinline
     load="eager"
     @can-play="restoreSavedTime"
   >
     <media-provider />
-    <media-video-layout color-scheme="dark" />
+    <!-- Its other layout, for a small player, is made for touch: its menu comes up at the foot of the window -->
+    <media-video-layout color-scheme="dark" small-when="never" />
   </media-player>
 </template>
+
+<script lang="ts">
+/** Where each video was left, by its path: a player goes with its tab, and is another one when the tab is shown again */
+const savedTimes = new Map<string, number>();
+</script>
 
 <script setup lang="ts">
 import 'vidstack/player/styles/default/theme.css';
@@ -21,11 +27,10 @@ import 'vidstack/player/layouts/default';
 import 'vidstack/player/ui';
 import { computed, ref, onBeforeUnmount } from 'vue';
 import type { MediaPlayerElement } from 'vidstack/elements';
+import { lastNameOf } from '../utils/file-paths.ts';
 
 const props = defineProps<{ filePath: string }>();
 
-// Preserve seek position across tab switches (component destroy/recreate cycles)
-const savedTimes = new Map<string, number>();
 const playerRef = ref<MediaPlayerElement | null>(null);
 
 function restoreSavedTime() {
@@ -39,7 +44,6 @@ onBeforeUnmount(() => {
   if (at) savedTimes.set(props.filePath, at);
 });
 
-// Mirrors MIME_TYPES in packages/main/src/modules/media-protocol/MediaProtocol.ts.
 // The local-file:// URL carries the path in a query param, so Vidstack cannot
 // infer the media type from the URL extension — it must be set explicitly.
 const MIME_TYPES: Record<string, string> = {
@@ -51,8 +55,6 @@ const MIME_TYPES: Record<string, string> = {
   ogg: 'video/ogg',
 };
 
-const fileName = computed(() => props.filePath.split('/').pop() ?? '');
-
 const source = computed(() => ({
   src: `local-file://file?path=${encodeURIComponent(props.filePath)}`,
   type: MIME_TYPES[props.filePath.split('.').pop()?.toLowerCase() ?? ''] ?? 'video/mp4',
@@ -60,9 +62,8 @@ const source = computed(() => ({
 </script>
 
 <style scoped>
-.video-player {
-  --media-brand: #f5f5f5;
-  background: #0a0a0a;
-  border-radius: 0;
+/* Casting needs a script from Google, and the window loads none but the app's own */
+:deep(.vds-google-cast-button) {
+  display: none;
 }
 </style>

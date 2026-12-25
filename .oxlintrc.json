@@ -1,0 +1,45 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "categories": { "correctness": "error" },
+  // Each linter has its own directives: eslint, which reads what this can't (`eslint.config.ts`), keeps `eslint-disable`
+  "options": { "reportUnusedDisableDirectives": "error", "respectEslintDisableDirectives": false },
+  // A scaffold names every parameter there is, used or not, for whoever opens their first action
+  "ignorePatterns": ["docs/**", "packages/tools/templates/**"],
+  // The repository's own rules. Where one doesn't hold for a line, the line says why: `-- <reason>` after the directive
+  "jsPlugins": ["./scripts/lint/index.ts"],
+  "rules": {
+    "apack/imports": "error",
+    "apack/file-names": "error",
+    "apack/reason": "error",
+    "apack/reserved": "error",
+    "apack/terminal-view": "error",
+    "apack/environment": "error",
+    "apack/clock": "error"
+  },
+  "overrides": [
+    // It draws nothing: what speaks to the broker is in the same package as what draws a terminal
+    { "files": ["packages/host/**"], "rules": { "apack/terminal-view": "off" } },
+    // Run by hand, by whoever looks at what it shows: nothing fails by a wait that was too short
+    { "files": ["drive/**"], "rules": { "apack/clock": "off" } },
+    { "files": ["packages/*/tests/**"], "rules": { "apack/test-waits": "error" } },
+    // Programs that stand in for the agents' own, and no tests
+    { "files": ["packages/default-setup/tests/_support/fake-agents/**"], "rules": { "apack/test-waits": "off" } },
+    // A test says itself which app it is in
+    { "files": ["**/tests/**"], "rules": { "apack/environment": "off" } },
+    // What everyone else asks, and what tells it: the variable is how a process hands its answer to the next
+    {
+      "files": ["packages/sdk/src/env/**", "packages/main/src/app-environment.ts", "packages/main/vite.config.js"],
+      "rules": { "apack/environment": "off" }
+    },
+    {
+      "files": ["packages/sdk/src/{services,repositories}/**", "packages/host/src/{services,database}/**"],
+      "rules": { "apack/injected-clock": "error" }
+    },
+    { "files": ["packages/tools/src/build/**"], "rules": { "apack/input-watch": "error" } },
+    {
+      "files": ["packages/tools/src/build/*-bundler.ts", "packages/host/src/packs/**", "scripts/bundle-package.ts"],
+      "rules": { "apack/shared-packages": "error" }
+    },
+    { "files": ["packages/internal-repo-checks/**"], "rules": { "apack/repo-files": "error" } }
+  ]
+}

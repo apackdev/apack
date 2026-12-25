@@ -36,10 +36,10 @@ initApp({
     process.env.MODE === 'development' && !!process.env.VITE_DEV_SERVER_URL
       ? new URL(process.env.VITE_DEV_SERVER_URL)
       : {
-          path: fileURLToPath(new URL('./renderer/dist/index.html', import.meta.url)),
+          directory: fileURLToPath(new URL('./renderer/dist/', import.meta.url)),
         },
 
   preload: {
-    path: fileURLToPath(new URL('./preload/dist/exposed.mjs', import.meta.url)),
+    path: fileURLToPath(new URL('./preload/dist/index.cjs', import.meta.url)),
   },
 });

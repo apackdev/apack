@@ -1,0 +1,99 @@
+// The tools a turn uses, read from the lines of its conversation: each as a row of the reply, and the files they change.
+import type { ToolKind } from '#features/threads/entities.ts';
+import type { ToolUse, TurnSink } from '../../provider.ts';
+import type { ToolProgressLine, ToolSummaryLine, ToolUseBlock, UserLine } from './protocol.ts';
+
+/** What its own tools do. The others have been given to it, or do nothing that a person would count */
+const KINDS: ReadonlyMap<string, ToolKind> = new Map([
+  ['Read', 'read'],
+  ['Write', 'write'],
+  ['Edit', 'edit'],
+  ['NotebookEdit', 'edit'],
+  ['Glob', 'search'],
+  ['Grep', 'search'],
+  ['WebSearch', 'search'],
+  ['WebFetch', 'fetch'],
+  ['Bash', 'run'],
+  ['Agent', 'delegate'],
+  ['Task', 'delegate'],
+]);
+
+/** Those that are given a file have it in one of these fields */
+const FILE_FIELDS = ['file_path', 'notebook_path', 'path'];
+
+/** What says most of a tool's call, the first of them it has */
+const TELLING_FIELDS = [...FILE_FIELDS, 'command', 'pattern', 'url', 'query', 'description', 'skill'];
+
+/** The tools by which it asks the user something: what they ask is shown, and not that a tool was used for it */
+const QUESTIONS = new Set(['ExitPlanMode', 'AskUserQuestion']);
+
+/** Whether it changes a file */
+export function isEdit(tool: string): boolean {
+  const kind = KINDS.get(tool);
+  return kind === 'write' || kind === 'edit';
+}
+
+export const asksTheUser = (tool: string) => QUESTIONS.has(tool);
+
+export function createToolReader(sink: Pick<TurnSink, 'tool' | 'changed'>) {
+  /** The tools that are running, each with the file it was told to change where it is one that does */
+  const running = new Map<string, string | undefined>();
+  const shown = new Set<string>();
+
+  const show = (id: string | undefined, use: Partial<ToolUse>) => {
+    if (id !== undefined && shown.has(id)) sink.tool(id, use);
+  };
+
+  return {
+    called({ id, name, input = {} }: ToolUseBlock): void {
+      if (!id || asksTheUser(name)) return;
+      const file = FILE_FIELDS.map((field) => input[field]).find((value) => typeof value === 'string');
+      running.set(id, isEdit(name) ? (file as string | undefined) : undefined);
+      shown.add(id);
+      const kind = KINDS.get(name);
+      sink.tool(id, { tool: name, ...(kind && { kind }), summary: summaryOf(input), status: 'running', details: { input } });
+    },
+
+    progressed({ tool_use_id: id, elapsed_time_seconds: seconds }: ToolProgressLine): void {
+      if (seconds !== undefined) show(id, { durationMs: Math.round(seconds * 1000) });
+    },
+
+    /** What the tools answered, which comes on a line of the user's */
+    answered({ message }: UserLine): void {
+      if (!Array.isArray(message?.content)) return;
+      for (const block of message.content) {
+        if (block?.type !== 'tool_result' || !block.tool_use_id) continue;
+        const file = running.get(block.tool_use_id);
+        running.delete(block.tool_use_id);
+        const said = textOf(block.content);
+        if (block.is_error) show(block.tool_use_id, { status: 'error', details: { error: withoutEnvelope(said) } });
+        else show(block.tool_use_id, { status: 'ok', details: { output: said } });
+        if (file && !block.is_error) sink.changed([file]);
+      }
+    },
+
+    summarised({ summary, preceding_tool_use_ids: ids = [] }: ToolSummaryLine): void {
+      if (summary) for (const id of ids) show(id, { outputSummary: summary });
+    },
+  };
+}
+
+/** What a tool is called with, in a line, or else the names of its fields */
+export function summaryOf(input: Record<string, unknown>): string {
+  const telling = TELLING_FIELDS.map((field) => input[field]).find((value) => typeof value === 'string' && value);
+  return (telling as string | undefined) ?? Object.keys(input).slice(0, 3).join(', ');
+}
+
+/** The text in a message's content, or in what a tool answered; its other blocks have none */
+export function textOf(content: unknown): string {
+  if (typeof content === 'string') return content;
+  if (!Array.isArray(content)) return '';
+  return (content as Array<{ type?: string; text?: string } | null>)
+    .flatMap((block) => (block?.type === 'text' && block.text ? [block.text] : []))
+    .join('\n');
+}
+
+/** A tool's failure without the tag the CLI puts around it for the model */
+function withoutEnvelope(text: string): string {
+  return (/^\s*<tool_use_error>([\s\S]*)<\/tool_use_error>\s*$/.exec(text)?.[1] ?? text).trim();
+}

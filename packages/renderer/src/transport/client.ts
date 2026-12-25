@@ -1,178 +1,83 @@
-import { _withPerformanceCarrier } from '@apackdev/sdk/runtime';
-import { createViewTransportObservation } from '@/runtime/performance-transport';
-// The window's client to the API: the SDK's sends, views, and shell subscription over the brokered
-// `MessagePort` (`muxTransport` → `@apackdev/link` + Control Lane) and Electron main's API status events.
-import type { ShellClient, ShellFailure } from '@apackdev/host/fe';
-import type { _ApiStatusEvent, ViewUpdate } from '@apackdev/sdk/fe';
-import { windowTransport } from '@/transport';
-import { globalToast } from '@/adapters/toast';
-import { windowSettings, connectWindowSettings, disconnectWindowSettings } from '@/runtime/settings';
-import { windowCatalog } from '@/runtime/catalog';
+// The app shell's client to the backend, over this window's connection.
+import { HOST, type ShellClient } from '@apackdev/host/fe';
+import { _askOver } from '@apackdev/sdk/events';
+import type { ViewUpdate } from '@apackdev/sdk/framework';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
+import { windowCatalog } from '@/runtime/catalog';
+import { windowSettings } from '@/runtime/settings';
+import { windowTransport } from '@/transport';
 
-/** Why the API process stopped or failed: its message and stack apart, which the error page lays out */
-function failureOf(event: Extract<_ApiStatusEvent, { type: 'api:fatal' | 'api:stopped' | 'api:error' }>): ShellFailure {
-  if (event.type === 'api:fatal') return { message: `[${event.source ?? 'api'}] ${event.message}`, stack: event.stack };
-  const { message, stack } = typeof event.error === 'string' ? { message: event.error } : event.error;
-  return { message: message || 'The backend process stopped unexpectedly.', stack };
+/** What an ask was answered; throws why it was not */
+async function ask(...asking: [to: string, name: string, args: object, options?: { signal: AbortSignal }]): Promise<unknown> {
+  const outcome = await _askOver(windowTransport, ...asking);
+  if (!outcome.ok) throw new Error(outcome.failure.message);
+  return outcome.value;
 }
 
-/**
- * The views this window is subscribed to. A backend restart or reload delivers a fresh `MessagePort`
- * generation: every active view re-subscribes on the new link automatically.
- */
-const views = new Set<{ subscribe(): void; unsubscribe(): void }>();
-
 export const feClient: ShellClient = {
-  send: (message, refused) => {
-    windowTransport.linkSend(message).catch((error: unknown) => {
-      const report = `Couldn't send ${message.event.type} to ${message.to}: ${errorMessage(error)}`;
-      console.error(`[fe-client] ${report}`);
-      window.electronAPI?.rendererLog?.write({ level: 'error', source: 'fe-client', message: report }).catch(() => {});
-      if (!message.answering) globalToast.error(report);
-      refused?.();
-    });
-  },
+  tell: windowTransport.tell,
+  ask: windowTransport.ask,
 
   subscribe: (connection) => {
-    let stopped = false;
-    let subscriptionEpoch = 0;
-    let hasConnectedOnce = false;
-
-    // The backend may have failed for good before this window started listening
-    window.electronAPI?.apiStatus?.getStatus().then((status) => {
-      if (stopped) return;
-      if (status.error && !status.running && status.restartAttempts >= 3) connection.onFailed(status.error);
-    });
-
-    const stopTransport = windowTransport.subscribe({
-      onConnected: () => {
-        if (stopped) return;
-        const epoch = ++subscriptionEpoch;
-        const current = () => !stopped && epoch === subscriptionEpoch;
-        if (hasConnectedOnce) {
-          for (const view of views) view.subscribe();
-        }
-        hasConnectedOnce = true;
-        windowCatalog.connect();
-        void connectWindowSettings()
-          .then((ready) => {
-            if (current() && ready) connection.onConnected();
-          })
-          .catch((error) => {
-            if (current()) {
-              connection.onDisconnected();
-              connection.onFailed(String(error));
-            }
-          });
-      },
-      onDisconnected: () => {
-        if (stopped) return;
-        subscriptionEpoch++;
-        disconnectWindowSettings();
-        windowCatalog.disconnect();
-        connection.onDisconnected();
-      },
-      onMessage: (message) => {
-        if (stopped) return;
-        _withPerformanceCarrier(message.diagnostics, () => {
-          if (!windowSettings.receive(message)) connection.onMessage(message);
-        });
-      },
-    });
-
-    // The main process tells this window at once when the API stops or fails fatally
-    const stopStatus = window.electronAPI?.apiStatus?.onEvent((event) => {
-      if (stopped) return;
-      if (event.type === 'api:stopped' && event.restarting) return;
-      if (event.type === 'api:started') return;
-      if (event.type === 'api:fatal' || event.type === 'api:stopped' || event.type === 'api:error') {
-        subscriptionEpoch++;
-        disconnectWindowSettings();
-        windowCatalog.disconnect();
-        connection.onDisconnected();
-        connection.onFailed(failureOf(event));
-      }
-    });
-
-    return () => {
-      stopped = true;
-      subscriptionEpoch++;
-      stopTransport();
-      disconnectWindowSettings();
+    /** The connection the packs and the settings are being waited for over */
+    let latest = 0;
+    const lose = () => {
+      latest++;
+      windowSettings.disconnect();
       windowCatalog.disconnect();
-      stopStatus?.();
     };
-  },
-
-  watchView: (request, observer) => {
-    const observation = createViewTransportObservation(request);
-    let active = true;
-    let generation = 0;
-    let subscription: { stop(): void } | undefined;
-    const view = {
-      subscribe: () => {
-        if (!active) return;
-        const epoch = ++generation;
-        const delivery = observation.subscribe(epoch);
-        subscription?.stop();
-        const { ref, view: viewName, args } = delivery.request;
-        const diagnostics = 'diagnostics' in delivery.request ? delivery.request.diagnostics : undefined;
-        subscription = windowTransport.linkFollow(
-          ref,
-          viewName,
-          args,
-          {
-            onUpdate: (update) => {
-              if (!active || generation !== epoch) return;
-              delivery.receive(update as ViewUpdate, observer);
-            },
-            onError: (error) => {
-              if (!active || generation !== epoch) return;
-              delivery.error(() => observer({ ok: false, error: errorMessage(error), commit: 0 }));
-            },
+    const unsubscribe = windowTransport.subscribe({
+      onConnected: () => {
+        const mine = ++latest;
+        // The shell starts from both: it loads the frontends of the packs that run, and each reads its settings
+        Promise.all([windowCatalog.connect(), windowSettings.connect()]).then(
+          () => {
+            if (mine === latest) connection.onConnected();
           },
-          diagnostics,
+          (error: unknown) => {
+            if (mine === latest) connection.onFailed(errorMessage(error));
+          },
         );
       },
-      unsubscribe: () => {
-        active = false;
-        generation++;
-        subscription?.stop();
+      onDisconnected: () => {
+        lose();
+        connection.onDisconnected();
       },
-    };
-    views.add(view);
-    view.subscribe();
+      onFailed: connection.onFailed,
+      onMessage: connection.onMessage,
+    });
     return () => {
-      views.delete(view);
-      view.unsubscribe();
+      unsubscribe();
+      lose();
     };
   },
 
-  packClientReady: (packId, registrationId) => windowTransport.controlCall('packs.clientReady', { packId, registrationId }),
-
-  loadedPacks: () => windowTransport.controlCall('packs.loaded'),
-
-  entityExists: async (id, signal) => {
-    const outcome = await windowTransport.linkAsk('host/application', 'ENTITY_EXISTS', { id }, { signal });
-    if (!outcome.ok) {
-      throw new Error(outcome.failure.message);
-    }
-    return Boolean((outcome.value as { exists?: unknown } | undefined)?.exists);
+  watchView: ({ ref, view, args }, observer) => {
+    const following = windowTransport.follow(
+      ref,
+      view,
+      args,
+      (update) => observer(update as ViewUpdate),
+      ({ message }) => observer({ ok: false, error: message, commit: 0 }),
+    );
+    return () => following.stop();
   },
+
+  packClientReady: async (packId, registrationId) => {
+    await ask(HOST.packs, 'clientReady', { packId, registrationId });
+  },
+
+  entityExists: async (id, signal) => (await ask(HOST.application, 'entityExists', { id }, { signal })) as boolean,
 
   describeConnection: () =>
     window.electronAPI?.apiStatus
       ?.getStatus()
       .then((status) =>
         [
-          'The backend did not respond within 30 seconds.',
-          '',
           `Startup ID: ${status.startupId || window.electronAPI?.startupId || 'unknown'}`,
-          `API running: ${status.running ? 'yes' : 'no'}`,
+          `Backend running: ${status.running ? 'yes' : 'no'}`,
           `Restart attempts: ${status.restartAttempts}`,
           status.error ? `Last backend error: ${typeof status.error === 'string' ? status.error : status.error.message}` : undefined,
-          '',
           `Main log: ${status.logPath}`,
           `Renderer log: ${status.rendererLogPath}`,
           `App events log: ${status.appEventsLogPath}`,
@@ -180,6 +85,5 @@ export const feClient: ShellClient = {
           .filter(Boolean)
           .join('\n'),
       )
-      .catch(() => 'The backend did not respond within 30 seconds and API status could not be read.')
-    ?? Promise.resolve('The backend did not respond within 30 seconds, and this window has no API status to read.'),
+      .catch(() => '') ?? Promise.resolve(''),
 };

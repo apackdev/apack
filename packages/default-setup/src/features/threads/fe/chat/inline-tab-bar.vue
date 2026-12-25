@@ -1,52 +1,15 @@
 <template>
-  <div v-if="visible" class="shrink-0 bg-neutral-900" :class="$style.wrapper">
-    <div class="flex items-center">
-      <TabBar
-        v-if="tabBar"
-        class="flex-1 min-w-0"
-        :tabs="tabBar.data.tabs"
-        :activeTabId="tabBar.data.activeTabId"
-        :tabGroups="tabBar.data.tabGroups"
-      />
-      <div class="shrink-0 relative flex items-center self-stretch" :class="$style.closeContainer">
-        <div class="absolute top-0 bottom-0 right-full w-16 bg-gradient-to-l from-neutral-900 to-transparent pointer-events-none z-10" />
-        <button
-          type="button"
-          class="flex items-center justify-center w-7 h-7 mx-1.5 rounded-md text-neutral-500 hover:text-neutral-200 hover:bg-neutral-700/60 transition-colors"
-          title="Close tab bar (⌘+click title)"
-          @click="$emit('close')"
-        >
-          <X :size="16" />
-        </button>
-      </div>
-    </div>
-  </div>
+  <ThreadTabs v-if="visible" class="shrink-0">
+    <template #end><IconButton :icon="X" label="Hide tabs" size="sm" @click="emit('close')" /></template>
+  </ThreadTabs>
 </template>
 
 <script setup lang="ts">
 import { X } from 'lucide-vue-next';
-import { useState } from '#generated/state-fe.ts';
-import TabBar from '#features/threads/fe/canvas/agent/tabs/tab-bar.vue';
+import IconButton from '@apackdev/ui/design/IconButton';
+import ThreadTabs from '../components/ThreadTabs.vue';
 
-defineProps<{
-  visible: boolean;
-}>();
-
-defineEmits<{
-  close: [];
-}>();
-
-const { child } = useState('threads');
-const { state: tabBar } = useState(() => child('tabBar'));
+/** The tabs over the chat, for as long as they are asked for there */
+defineProps<{ visible: boolean }>();
+const emit = defineEmits<{ close: [] }>();
 </script>
-
-<style module>
-.wrapper {
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
-  border-bottom: 1px solid rgb(38, 38, 38);
-}
-
-.closeContainer {
-  background: rgb(23, 23, 23);
-}
-</style>

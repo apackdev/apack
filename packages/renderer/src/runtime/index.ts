@@ -1,25 +1,18 @@
-import { windowPerformance } from './performance.ts';
 import { createRendererClockLifecycle, type RendererClockLifecycle } from './clock.ts';
-// The renderer's side of the SDK's frontend port (bindFeHost): the app shell, the secrets client, the app's
-// settings, the window's client to the API, the window's registered pack frontends, its shared clock, and
-// its connection to the terminal broker
+// The renderer's side of the SDK's frontend port (bindFeHost): the app shell, the app's settings, what the window tells
+// and asks, its client to the API, its registered pack frontends, its shared clock, and its connection to the terminal
+// broker
 import type { System } from '@apackdev/state';
 import { bindFeHost } from '@apackdev/sdk/runtime';
 import type { _HostBridge } from '@apackdev/sdk/fe';
-import type { ClockController } from '@apackdev/clock';
 import { feClient } from '@/transport/client';
 import { fePacks } from '@/runtime/packs';
-import { secretsClient } from '@/transport/secrets';
+import { windowPrompts } from '@/runtime/prompts';
 import { windowCatalog } from '@/runtime/catalog';
 import { settingsPort } from '@/runtime/settings';
 
 let activeLifecycle: RendererClockLifecycle | undefined;
 let detachPagehide: (() => void) | undefined;
-
-/** The window's shared clock controller, owned by the active renderer runtime binding. */
-export function rendererClock(): ClockController | undefined {
-  return activeLifecycle?.controller;
-}
 
 /** Registers a cleanup hook to run before the renderer closes its shared clock. */
 export function onRendererDispose(listener: () => void): () => void {
@@ -28,7 +21,7 @@ export function onRendererDispose(listener: () => void): () => void {
 
 /**
  * Tears down the renderer's shared runtime: detaches window lifecycle listeners, runs every registered cleanup
- * hook (disposing open terminal views and other clock consumers), and then closes the shared `ClockController`.
+ * hook (disposing open terminal views and other clock consumers), and then closes the shared clock.
  * Idempotent.
  */
 export function disposeRendererRuntime(): void {
@@ -45,22 +38,20 @@ export function disposeRendererRuntime(): void {
  */
 export function bindRendererHost(stateSystem: () => System | undefined): void {
   const lifecycle = createRendererClockLifecycle();
+  lifecycle.onDispose(windowPrompts.close);
   try {
     bindFeHost({
-      catalog: windowCatalog.catalog,
-      get diagnostics() {
-        return windowPerformance.execution;
-      },
+      catalog: windowCatalog,
       get stateSystem() {
         const sys = stateSystem();
         if (!sys) throw new Error("The frontend state system isn't created yet: SDK code reached it while the renderer was starting");
         return sys;
       },
-      secrets: secretsClient,
       settings: settingsPort,
+      prompts: windowPrompts,
       client: feClient,
       packs: fePacks,
-      clock: lifecycle.controller.clock,
+      clock: lifecycle.clock,
       onDispose: (listener) => lifecycle.onDispose(listener),
       terminalViews: (target) => {
         const bridge = (window as { electronAPI?: _HostBridge }).electronAPI;

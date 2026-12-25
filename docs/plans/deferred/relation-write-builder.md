@@ -16,10 +16,11 @@ A relation is not an entity (step 9), and it has its own operations, held by one
 | remove | `removeRelation(relId)`, refusing an id no relation has (`NO_SUCH_RELATION`) |
 | relation id type | `EARS.RelationId`, which `write` refuses at compile time (`WriteTarget`) |
 
-The engine, `@apackdev/sdk/ears` and the Database console all expose the four operations.
+The engine has the four operations. `@apackdev/sdk/ears` and the console of Developer's Data page have all but
+`updateRelation`, which nothing in the app calls.
 
-So relations and entities are two families with the same shape: entities have `query` / `getRow` / `write`, and
-relations have `findRelations` / `getRelation` / `updateRelation` / `removeRelation`.
+So in the engine, relations and entities are two families with the same shape: entities have `query` / `getRow` /
+`write`, and relations have `findRelations` / `getRelation` / `updateRelation` / `removeRelation`.
 
 ## The alternative
 
@@ -47,8 +48,8 @@ The alternative routes relations back through the id-addressed pipe:
 - **Routing.** `write` and `getRow` return by the id's type:
   `<E>(id: WriteTarget<E> | EARS.RelationId) => …`, giving a `RelationId` the relation builder and the relation row.
   At runtime both dispatch on the `Relation-` prefix, so an untyped caller lands on the right builder too.
-- **One pipe for changes.** `updateRelation`, `removeRelation` and `getRelation` would go from the engine, the SDK
-  and the console, leaving `findRelations` as the relation entry point (as `g.E()` is Gremlin's).
+- **One pipe for changes.** `removeRelation` and `getRelation` would go from the engine, the SDK and the console, and
+  `updateRelation` from the engine, leaving `findRelations` as the relation entry point (as `g.E()` is Gremlin's).
   `admin.updateRelation` stays: it is the unchecked loader.
 - **Unchanged either way:** a relation is not an entity. `query` never reaches one; it holds no attributes, roles or
   trash; and storage stays the relations module's.
@@ -71,24 +72,25 @@ it then refused. They differ on whether relations share the entity pipe or sit b
 2. **Build `RelationWriteBuilder`** over the relations module (`relations.update` and `relations.remove` already do
    the work). Keep a runtime refusal naming the relation operations for an entity member called on a relation.
 3. **Retire the separate operations.**
-   - Remove `getRelation`, `updateRelation` and `removeRelation` from the engine, the SDK and the console.
-   - Migrate `flow-repository.ts`: its edge moves become `reconnect` / `setInfo`, and its removals become
-     `destroy()`.
+   - Remove `getRelation` and `removeRelation` from the engine, the SDK and the console, and `updateRelation` from the
+     engine.
+   - Migrate what uses them: the console's own list (`packages/default-setup/src/defs/database.ts`) and what a model is
+     told of it (`packages/host/src/features/developer/be/write-code.ts`), where a removal becomes `destroy()`.
 4. **Record it.**
    - Engine specs for the builder.
    - The vocabulary spec over both builders.
-   - The ears and root `CLAUDE.md`, and `docs/public-facing/services-and-data.md` and `cli.md`.
-   - `api:update` for ears and the SDK.
+   - The ears and root `CLAUDE.md`, and the docs for pack authors.
 
 **The open decision: may a relation's ends move?** Neo4j and Gremlin don't allow it; moving an edge there is a
-delete and a create. The flow editor moves edges and keeps their ids, which the canvas is keyed by.
+delete and a create. Nothing in the repo moves one: what did was the flow editor's canvas, and a flow is a column of
+steps now, without edges.
 
-- **Keep it, as `reconnect`:** the canvas keeps its edge ids.
-- **Follow the precedent:** the flow repository unlinks and links on a drag, and the canvas copes with a changed id.
+- **Keep it, as `reconnect`:** whoever moves an end keeps the relation's id, and what it holds in `info`.
+- **Follow the precedent:** an end is moved by unlinking and linking, which gives another id.
 
 **Risks:**
 - **The typed contract.** The conditional returns sit in change-controlled files, and
-  `packages/apack-sdk/TYPED-EARS.md` records a conditional type that compiled and broke editor completions. Its
+  `packages/sdk/TYPED-EARS.md` records a conditional type that compiled and broke editor completions. Its
   checklist and the facade completion spec have to pass, and `write(id).` must still complete entity members for a
   typed entity id.
 - **A cold chain.** The change is in the bottom layer.

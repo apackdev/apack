@@ -1,7 +1,7 @@
 // Says the person is looking at a terminal for as long as a component showing it is mounted: when something
 // its programs finished or failed at arrives while the window has the focus, and when the window gets it.
 import { computed, onBeforeUnmount, onMounted, watch } from 'vue';
-import { useState } from '#generated/state-fe.ts';
+import { useState } from '#generated/fe.ts';
 import { needsLooking } from './status.ts';
 
 /**
@@ -16,7 +16,7 @@ export function useStatusSeen(terminalId: () => string | undefined): void {
   const { state: terminal, send } = useState(() => child('terminal'));
   const unseen = computed(() => {
     const id = terminalId();
-    return id !== undefined && needsLooking(terminal.value?.data.terminals.find((t) => t.id === id)?.statuses);
+    return id !== undefined && needsLooking(terminal.value?.data.terminals[id]?.statuses);
   });
   const look = () => {
     const id = terminalId();

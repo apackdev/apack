@@ -99,7 +99,7 @@ echo ""
 echo -e "${BLUE}[4/7]${NC} Building packages..."
 npm run build:runtime
 # The CLI the app bundles (Resources/cli/apack runs it)
-npm run build:package -w @apackdev/cli
+npm run build:package -w @apackdev/tools
 echo -e "${GREEN}✓${NC} Packages built"
 echo ""
 
@@ -183,7 +183,5 @@ else
   echo "  • Deb: dist/${APP_NAME// /-}-*.deb"
 fi
 echo ""
-echo "📦 Next steps:"
-echo "  1. Copy dev data: npm run copy-dev-data"
-echo "  2. Test the app: npm run start:packaged -- --channel $APACK_ENV"
+echo "📦 Try it: npm run start:packaged -- --channel $APACK_ENV"
 echo ""

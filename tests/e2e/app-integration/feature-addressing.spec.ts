@@ -1,17 +1,8 @@
-// Pack code names a feature (`'code'`, `'default-setup/logs'`) and the app addresses it (`default-setup/code`).
-// Each case here is a path where a name had to become an address and, when it didn't, the app went on running
-// with the click or the setting silently lost. Nothing below the running app catches that: these are the tests.
+// Pack code names a feature (`'code'`, `'default-setup/pages'`) and the app addresses it (`default-setup/code`).
+// Each case here is a path where a name has to become an address. Where one doesn't, the app goes on running with the
+// click or the setting silently lost, and nothing below the running app catches that: these are the tests.
 import type { Page } from '@playwright/test';
-import { test, expect } from '@apackdev/testing';
-
-/** Selects a declared feature form through the host Settings surface. */
-async function selectFeature(page: Page, featureId: string): Promise<void> {
-  await page.evaluate((id) => {
-    const app = (window as any).applicationState;
-    app.sendToSurface('host/settings', { type: 'TAB.SELECT', tab: 'features' });
-    app.sendToSurface('host/settings', { type: 'FEATURE.SELECT', featureId: id });
-  }, featureId);
-}
+import { test, expect } from '@apackdev/tools/testing';
 
 /** Records the event types a surface receives from here on */
 async function recordEvents(page: Page, surfaceId: string): Promise<() => Promise<string[]>> {
@@ -28,65 +19,46 @@ async function recordEvents(page: Page, surfaceId: string): Promise<() => Promis
 // The settings system tells the feature's system and surface; the harness specs see the system half
 test("a surface setting changed in Settings reaches the feature's surface, once", async ({ app, appPage }) => {
   await app.waitForSurface('default-setup/code');
-  await app.navigate('host/settings');
-  await selectFeature(appPage, 'default-setup/code');
-  await expect(appPage.locator('#md-editor-default')).toBeChecked();
+  await app.openSettings({ kind: 'feature', featureRef: 'default-setup/code' });
+  const richMarkdown = appPage.getByRole('switch', { name: 'Use the rich text editor for Markdown files' });
+  await expect(richMarkdown).toBeChecked();
   const events = await recordEvents(appPage, 'default-setup/code');
-  await appPage.locator('#md-editor-default').uncheck();
+  await richMarkdown.uncheck();
   await expect.poll(async () => (await events()).filter((type) => type === 'FEATURE_SETTINGS_UPDATED').length).toBe(1);
   await appPage.waitForTimeout(300);
   expect((await events()).filter((type) => type === 'FEATURE_SETTINGS_UPDATED')).toHaveLength(1);
 });
 
-// Settings → Secrets shows the code surface's CLI path overrides, read from the settings by the surface's name
-test('a surface setting changed in Settings is what its canvas reads', async ({ app, appPage }) => {
-  const override = `/e2e/addressing/${Date.now()}/claude`;
+// The terminals have no surface of their own: Code, which draws them, follows their settings
+test('a setting of a feature without a surface is what the surface that follows it reads', async ({ app, appPage }) => {
   await app.waitForSurface('default-setup/code');
-  await app.navigate('host/settings');
-  await appPage.evaluate(() => {
-    const app = (window as any).applicationState;
-    app.sendToSurface('host/settings', { type: 'TAB.SELECT', tab: 'general' });
-    app.sendToSurface('host/settings', { type: 'GENERAL_NAV.SELECT', item: 'secrets' });
-  });
-
-  const inputs = appPage.getByPlaceholder('Path override (auto-detected if empty)');
-  const claude = appPage
-    .locator('div')
-    .filter({ has: appPage.getByText('Claude Code CLI', { exact: true }) })
-    .filter({ has: inputs })
-    .last()
-    .getByPlaceholder('Path override (auto-detected if empty)');
-  await claude.fill(override);
-  // CLI Providers owns its save feedback; observe the accepted value at the receiving feature.
-  await expect
-    .poll(() =>
-      appPage.evaluate(() => (window as any).applicationState.readSurface('default-setup/code').data.settings.cliPaths?.['claude-code']),
-    )
-    .toBe(override);
+  await app.openSettings({ kind: 'feature', featureRef: 'default-setup/terminal' });
+  const terminals = appPage.getByLabel('Maximum number of terminals', { exact: true });
+  const before = await terminals.inputValue();
+  await terminals.fill('7');
+  await terminals.press('Enter');
+  // The accepted value, as the state that follows it has it
+  const stored = () =>
+    appPage.evaluate(() => {
+      const { system } = (window as any).applicationState;
+      return system.read(system.child({ ref: 'default-setup/code' }, 'terminal')).data.settings.max;
+    });
+  await expect.poll(stored).toBe(7);
   await app.navigate('default-setup/code');
   await app.navigate('host/settings');
-  await expect(claude).toHaveValue(override);
+  await expect(terminals).toHaveValue('7');
+  await terminals.fill(before);
+  await terminals.press('Enter');
+  await expect.poll(stored).toBe(Number(before));
 });
 
-// default-setup's link-navigation unit spec covers the navigation itself on the harness's shell; this case keeps what
-// only the running app shows: the Logs canvas renders the link once a source is excluded, and clicking it navigates
-test('a link to another surface opens it and hands it the events', async ({ app, appPage }) => {
-  // The Logs toolbar shows the link once a source is excluded; it opens Settings on the Logs surface
-  await app.waitForSurface('default-setup/logs');
-  await app.navigate('host/settings');
-  await selectFeature(appPage, 'default-setup/logs');
-  const pattern = appPage.getByPlaceholder('Add pattern, e.g. debug.*');
-  await pattern.fill('e2e-excluded');
-  await pattern.press('Enter');
-  await expect(appPage.getByText('Settings saved', { exact: true })).toBeVisible();
-  await app.navigate('default-setup/logs');
-  await appPage.getByTitle('Click to manage excluded sources').click();
+// Opening a surface by the name a pack's code gives it is a case of the fixture pack's own specs (memos' `shell.spec.ts`).
+// This keeps what only the running app shows: a menu of the toolbar opens Settings and has it show that feature's page
+test("a feature's settings open from its place in the toolbar", async ({ app, appPage }) => {
+  await app.navigate('default-setup/pages');
+  await appPage.getByRole('navigation').getByRole('button', { name: 'Code', exact: true }).click({ button: 'right' });
+  await appPage.getByRole('menuitem', { name: 'Code settings', exact: true }).click();
 
   await expect.poll(() => appPage.evaluate(() => (window as any).applicationState.read().data.activeSurfaceId)).toBe('host/settings');
-  const settings = () =>
-    appPage.evaluate(() => {
-      const { activeTab, selectedFeatureId } = (window as any).applicationState.readSurface('host/settings').data;
-      return { activeTab, selectedFeatureId };
-    });
-  await expect.poll(settings).toEqual({ activeTab: 'features', selectedFeatureId: 'default-setup/logs' });
+  await expect(appPage.locator('[data-settings-page="features/default-setup/code"]')).toBeVisible();
 });

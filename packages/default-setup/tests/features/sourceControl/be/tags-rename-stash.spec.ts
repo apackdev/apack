@@ -1,0 +1,92 @@
+// Tags made, listed, pushed and deleted, a branch renamed, and one file's changes stashed, asked for by the window
+// and each held to what git reports afterwards. The repositories are real ones, a bare one standing for the
+// remote, driven through source control's commands as a window drives them.
+import { afterEach, expect, it } from 'vitest';
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import { execFileWhileWorking } from '@apackdev/sdk/progress';
+import { resetTestData, startApp } from '@apackdev/tools/testing/harness';
+import { answered } from '../../../_support/asks.ts';
+
+const dirs: string[] = [];
+/** The repository each case is over */
+let directory = '';
+let app: Awaited<ReturnType<typeof startApp>> | undefined;
+afterEach(async () => {
+  await app?.stop();
+  app = undefined;
+  resetTestData();
+  for (const dir of dirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
+});
+
+const asWindow = { client: 'c-main' };
+const git = async (cwd: string, ...args: string[]) =>
+  (await execFileWhileWorking('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', ...args], { cwd })).stdout.trim();
+
+/** Source control over two commits on `main`, with a bare repository as its `origin` */
+async function sourceControlOverARepository() {
+  directory = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'code-tags-')));
+  const remote = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'code-tags-remote-')));
+  dirs.push(directory, remote);
+  await git(remote, 'init', '--quiet', '--bare');
+  await git(directory, 'init', '--quiet', '--initial-branch=main');
+  await git(directory, 'config', 'user.name', 'Test');
+  await git(directory, 'config', 'user.email', 'test@example.com');
+  for (const name of ['a', 'b']) {
+    fs.writeFileSync(path.join(directory, `${name}.txt`), `${name}\n`);
+    await git(directory, 'add', '.');
+    await git(directory, 'commit', '--quiet', '-m', name);
+  }
+  await git(directory, 'remote', 'add', 'origin', remote);
+  app = await startApp({ systems: ['sourceControl'] });
+  await app.connect();
+  await app.send('sourceControl', { type: 'FOLDER_SHOWN', directory });
+  await app.settle();
+  return { remote };
+}
+
+/** What the window's ask is answered with */
+async function ask<T>(name: string, args?: object): Promise<T> {
+  return (await answered(app!.ask('sourceControl', name, { directory, ...args }, asWindow))) as T;
+}
+
+it('makes a tag at a commit, lists it, pushes it and deletes it here', async () => {
+  const { remote } = await sourceControlOverARepository();
+  const first = await git(directory, 'rev-parse', 'HEAD~1');
+
+  await ask('createTag', { name: 'v1', commit: first, message: 'The first' });
+  expect(await git(directory, 'rev-parse', 'v1^{commit}')).toBe(first);
+  expect(await git(directory, 'cat-file', '-t', 'v1'), 'annotated, having a message').toBe('tag');
+  expect((await ask<{ tags?: { name: string; commit: string }[] }>('readBranches')).tags).toEqual([{ name: 'v1', commit: first }]);
+
+  await ask('pushTag', { name: 'v1' });
+  expect(await git(remote, 'rev-parse', 'v1^{commit}')).toBe(first);
+
+  await ask('deleteTag', { name: 'v1' });
+  expect(await git(directory, 'tag', '--list')).toBe('');
+  expect(await git(remote, 'tag', '--list'), 'and the remote keeps what was pushed').toBe('v1');
+});
+
+it('renames the branch checked out, which stays checked out', async () => {
+  await sourceControlOverARepository();
+  const head = await git(directory, 'rev-parse', 'HEAD');
+
+  await ask('renameBranch', { name: 'main', to: 'trunk' });
+
+  expect(await git(directory, 'branch', '--show-current')).toBe('trunk');
+  expect(await git(directory, 'rev-parse', 'trunk')).toBe(head);
+  expect(await git(directory, 'branch', '--list', 'main')).toBe('');
+});
+
+it("stashes one file's changes and leaves the others as they are", async () => {
+  await sourceControlOverARepository();
+  fs.writeFileSync(path.join(directory, 'a.txt'), 'a changed\n');
+  fs.writeFileSync(path.join(directory, 'b.txt'), 'b changed\n');
+
+  await ask('stash', { message: 'a.txt', paths: ['a.txt'] });
+
+  expect(await git(directory, 'status', '--porcelain')).toBe('M b.txt');
+  expect(await git(directory, 'stash', 'show', '--name-only', 'stash@{0}')).toBe('a.txt');
+  expect(fs.readFileSync(path.join(directory, 'a.txt'), 'utf8')).toBe('a\n');
+});

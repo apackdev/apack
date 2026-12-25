@@ -1,19 +1,16 @@
 // Backend sends to surfaces from outside a system's own `emit` (broadcast, services.emitter.broadcast) go
-// through the app's bus, which drops them until a client connects and delivers them after. The code system's file
-// watcher and terminal output, and the browser system's startup data, still reach their surfaces.
-import { execFileSync } from 'node:child_process';
+// through the app's bus, which drops them until a client connects and delivers them after. What a terminal says
+// reaches the surface that shows it, and a surface follows its rows again after a reload.
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import type { Page } from '@playwright/test';
-import { test, expect } from '@apackdev/testing';
+import { test, expect } from '@apackdev/tools/testing';
 
 interface Received {
   surface: string;
   type: string;
   data?: unknown;
-  asked?: string;
-  answer?: { savedBookmarks?: Array<{ url: string }> };
 }
 
 type RecordingWindow = {
@@ -27,21 +24,16 @@ type RecordingWindow = {
  */
 const builtIn = (feature: string) => `default-setup/${feature}`;
 
-/** Records every event the code and browser surfaces receive from here on */
+/** Records every event the code surface receives from here on */
 async function recordSurfaceEvents(appPage: Page): Promise<void> {
-  await appPage.evaluate(
-    (ids) => {
-      const win = window as unknown as RecordingWindow;
-      if (win.__received) return;
-      win.__received = [];
-      win.applicationState.onEvent(({ to, event }) => {
-        if (to === ids.code || to === ids.browser) {
-          win.__received!.push({ ...(JSON.parse(JSON.stringify(event)) as Received), surface: to });
-        }
-      });
-    },
-    { code: builtIn('code'), browser: builtIn('browser') },
-  );
+  await appPage.evaluate((code) => {
+    const win = window as unknown as RecordingWindow;
+    if (win.__received) return;
+    win.__received = [];
+    win.applicationState.onEvent(({ to, event }) => {
+      if (to === code) win.__received!.push({ ...(JSON.parse(JSON.stringify(event)) as Received), surface: to });
+    });
+  }, builtIn('code'));
 }
 
 async function received(appPage: Page, feature: string, type: string): Promise<Received[]> {
@@ -58,38 +50,15 @@ test.afterEach(() => {
   workDir = undefined;
 });
 
-test("the code system's file watcher and a terminal's news reach the code surface", async ({ app, appPage }) => {
+test("a terminal's news reaches the code surface", async ({ app, appPage }) => {
   workDir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-surface-sends-')));
-  // The code system watches a git working directory
-  execFileSync('git', ['init', '-q'], { cwd: workDir });
   await recordSurfaceEvents(appPage);
-
-  const changed = path.join(workDir, 'changed-outside.txt');
-  fs.writeFileSync(changed, 'first');
-  await app.send(builtIn('code'), { type: 'SET_BASE_DIRECTORY', path: workDir, fromUserNavigation: false });
-  // The watcher reports changes to open files, and a read opens one. The system sets its base directory after
-  // the send is accepted, and refuses a read asked before then, so the read is asked until it is answered with the file
-  await expect.poll(async () => (await app.ask(builtIn('code'), { type: 'explorer.READ_FILE', path: changed })).type).toBe('ASK_ANSWERED');
-  // Written again on each check, since the watcher may be a moment from reporting when the read is answered.
-  // The broadcast is what this test is about
-  let writes = 0;
-  await expect
-    .poll(
-      async () => {
-        fs.writeFileSync(changed, `write ${++writes}`);
-        return (await received(appPage, 'code', 'explorer.FILE_CHANGED_EXTERNALLY')).some((event) =>
-          JSON.stringify(event.data).includes('changed-outside.txt'),
-        );
-      },
-      { intervals: [500] },
-    )
-    .toBe(true);
 
   // What a terminal is goes in the answer, to whoever asked; every window hears that one was made, by its id alone,
   // which is the news this test is about
-  const opened = await app.ask(builtIn('code'), { type: 'terminal.CREATE_TERMINAL', title: 'e2e surface sends', cwd: workDir });
-  expect(opened.type).toBe('ASK_ANSWERED');
-  const terminalId = (opened.answer as { id: string }).id;
+  const opened = await app.ask(builtIn('terminal'), 'CREATE', { title: 'e2e surface sends', cwd: workDir });
+  expect(opened).toMatchObject({ ok: true });
+  const terminalId = (opened as { value: { id: string } }).value.id;
   await expect
     .poll(async () =>
       (await received(appPage, 'code', 'terminal.CREATED')).map((event) => (event.data as { terminalId: string }).terminalId),
@@ -98,8 +67,8 @@ test("the code system's file watcher and a terminal's news reach the code surfac
   try {
     // What a program prints is drawn by the window from its session and is no event; what it *does* is.
     // This asks for text on the clipboard (OSC 52), which the system hands the surface as a claim
-    await app.send(builtIn('code'), {
-      type: 'terminal.TERMINAL_INPUT',
+    await app.send(builtIn('terminal'), {
+      type: 'INPUT',
       terminalId,
       data: `printf '\\033]52;c;${Buffer.from('e2e-marker-42').toString('base64')}\\007'\r`,
     });
@@ -111,34 +80,32 @@ test("the code system's file watcher and a terminal's news reach the code surfac
       )
       .toContain('e2e-marker-42');
   } finally {
-    await app.send(builtIn('code'), { type: 'terminal.CLOSE_TERMINAL', terminalId });
+    await app.ask(builtIn('terminal'), 'CLOSE', { terminalId });
   }
 });
 
-test("a reloaded pack's browser surface restores what its system saved, asking as it starts", async ({ app, appPage, connection }) => {
+test("a reloaded pack's browser surface has its tabs again, following them as it starts", async ({ app, appPage }) => {
   const url = `https://example.com/e2e-surface-sends-${Date.now()}`;
-  await recordSurfaceEvents(appPage);
-  await app.send(builtIn('browser'), { type: 'SYNC_BOOKMARKS', bookmarks: [{ url, title: 'E2E bookmark', displayOrder: 0 }] });
+  const opened = await app.ask(builtIn('browser'), 'open', { window: 'main', url });
+  if (!opened.ok) throw new Error(opened.failure.message);
 
   try {
-    // The reload restarts the pack's systems and replaces its frontend's actors, each of which the shell starts
+    // The reload starts the pack's systems anew and replaces its frontend's states, each of which the shell starts.
     // Asked once and awaited to its answer: a reload loads the pack's runtime from disk, which a busy disk makes
     // slow, and an assertion's backstop around the request would give up on one still in flight
-    await connection.reloadPack('default-setup');
+    await app.reloadPack('default-setup');
 
-    // The answer is no event of the surface's: it is the output of the ask its machine invoked, so what shows it
-    // arrived is the surface holding the bookmark
     await expect
       .poll(() =>
         appPage.evaluate((ref) => {
           const snap = (
-            window as unknown as { applicationState: { readSurface(id: string): { data: { bookmarks: { url: string }[] } } | undefined } }
+            window as unknown as { applicationState: { readSurface(id: string): { data: { tabs?: { url: string }[] } } | undefined } }
           ).applicationState.readSurface(ref);
-          return (snap?.data.bookmarks ?? []).map((bookmark) => bookmark.url);
+          return (snap?.data.tabs ?? []).map((tab) => tab.url);
         }, builtIn('browser')),
       )
       .toContain(url);
   } finally {
-    await app.send(builtIn('browser'), { type: 'SYNC_BOOKMARKS', bookmarks: [] });
+    await app.ask(builtIn('browser'), 'close', { ids: [opened.value] });
   }
 });

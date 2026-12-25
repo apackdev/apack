@@ -7,6 +7,9 @@
 // `apack-claude-*` / `cc-child-*` scratch directories in the system temp dirs (`os.tmpdir()` and `/tmp`).
 // Nothing else is in reach — not Docker volumes, whose data may be another session's evidence
 // (docs/references/guides/docker-storage.md), not UID-scoped session directories, and not logs.
+//
+// Of what it takes from the system temp dirs, the first are the Rust checkouts' mutation runs'. The others come from work in
+// older branches of this repository: their kinds go from here once no worktree of one is left on the machine.
 
 const GB = 1024 ** 3;
 const HOUR = 3_600_000;

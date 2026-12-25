@@ -1,5 +1,5 @@
-import { test, expect } from '@apackdev/testing';
-import { frontendUnloaded } from './_support/pack-frontend.ts';
+import { test, expect } from '@apackdev/tools/testing';
+import { frontendUnloaded, togglePack } from './_support/pack-frontend.ts';
 
 test('installed pack help remains navigable without its runtime', async ({ app, appPage, electronApp }) => {
   await electronApp.evaluate(({ shell }) => {
@@ -23,10 +23,7 @@ test('installed pack help remains navigable without its runtime', async ({ app, 
     await expect(appPage.getByTestId('help-article-title')).toHaveText('Next fixture guide');
     await appPage.getByRole('button', { name: 'Back', exact: true }).click();
     await expect(appPage.getByTestId('help-article-title')).toHaveText('Fixture guide');
-    const toggle = () =>
-      appPage.evaluate(() =>
-        (window as any).applicationState.sendToSurface('host/packs', { type: 'UI.TOGGLE_ENABLED', packId: 'e2e-fixture' }),
-      );
+    const toggle = () => togglePack(app, 'e2e-fixture');
     const surfaceIds = () => appPage.evaluate(() => [...(window as any).applicationState.read().data.surfaceIds] as string[]);
     await toggle();
     try {

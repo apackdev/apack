@@ -1,0 +1,69 @@
+<template>
+  <ContextMenu :items="sections" label="Sections" :disabled="code.data.selectedPanel !== 'commit'">
+    <Disclosure class="px-1.5 py-1" label="Terminal" heading :open="isOpen" @update:open="fold">
+      <template #beside>
+        <RunScriptPopover
+          :scripts="settings?.scripts ?? []"
+          :save="(value) => set({ path: ['scripts'], value })"
+          @run="run"
+          @run-new="runInNew"
+        />
+        <IconButton
+          :icon="Square"
+          label="Stop"
+          shortcut="ctrl+c"
+          size="sm"
+          :disabled="!shown || shown.exited !== undefined"
+          @click="shown && send({ type: 'terminal.INPUT', terminalId: shown.id, data: '\x03' })"
+        />
+        <IconButton :icon="Plus" label="New terminal" size="sm" @click="send({ type: 'terminal.CREATE' })" />
+        <Menu :items="actions" align="end"><IconButton :icon="Ellipsis" label="More actions" size="sm" /></Menu>
+      </template>
+    </Disclosure>
+  </ContextMenu>
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue';
+import { Ellipsis, Plus, Server, Square } from 'lucide-vue-next';
+import ContextMenu from '@apackdev/ui/design/ContextMenu';
+import Disclosure from '@apackdev/ui/design/Disclosure';
+import IconButton from '@apackdev/ui/design/IconButton';
+import Menu, { type MenuItem } from '@apackdev/ui/design/Menu';
+import type { TerminalScript } from '#features/terminal/be/types.ts';
+import { useSettings, useState } from '#generated/fe.ts';
+import { useSectionsMenu } from '../../composables/useSectionsMenu.ts';
+import RunScriptPopover from './RunScriptPopover.vue';
+import { useClosing } from './useClosing.ts';
+
+/** The line over the terminals, under every panel of Code: it folds them, runs scripts in them and makes new ones */
+const { state: code, send: sendCode, child } = useState('code');
+const { state: terminal, send } = useState(() => child('terminal'));
+const { value: settings, set } = useSettings('terminal');
+const isOpen = computed(() => code.value.data.panelTerminal.isExpanded);
+const terminals = computed(() => terminal.value?.data.terminals ?? {});
+const shown = computed(() => terminals.value[code.value.data.panelTerminal.id ?? '']);
+
+/** The parts of source control, which end here: while it is the panel above, this line says too which of them are shown */
+const sections = useSectionsMenu();
+
+const fold = () => sendCode({ type: 'TOGGLE_PANEL_TERMINAL' });
+
+/** In the terminal that is shown, if there is one. The keys stay where they are: who starts a server goes on writing */
+function run(script: TerminalScript) {
+  if (!shown.value) return runInNew(script);
+  send({ type: 'terminal.RUN', terminalId: shown.value.id, command: script.command });
+  if (!isOpen.value) fold();
+}
+const runInNew = ({ label, command }: TerminalScript) => send({ type: 'terminal.CREATE', title: label, command });
+
+const { closingAll } = useClosing();
+const actions = computed((): MenuItem[] => [
+  ...(settings.value?.targets ?? []).map(({ id, label }) => ({
+    label: `New terminal on ${label}`,
+    icon: Server,
+    run: () => send({ type: 'terminal.CREATE', on: id }),
+  })),
+  { ...closingAll(), disabled: Object.keys(terminals.value).length === 0 },
+]);
+</script>

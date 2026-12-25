@@ -2,8 +2,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawn } from 'node:child_process';
+import { hash } from 'node:crypto';
 import { readBuildManifest, resolveBuildIdentity } from '../../build/build-metadata.ts';
-import { resolveAppEnvironment } from '../../packages/apack-sdk/src/env/index.ts';
+import { resolveAppEnvironment } from '../../packages/sdk/src/env/index.ts';
 
 export const REPO_ROOT = path.resolve(import.meta.dirname, '../..');
 export type Channel = 'production' | 'beta' | 'preview';
@@ -141,10 +142,48 @@ export async function startPackagedApp(app: PackagedApp, logFile: string): Promi
   });
 }
 
+/** Keeps in `out` what tells how `app` ran: its logs, which build it is, the processes there are and its newest crash reports */
+export function collectDiagnostics(app: PackagedApp, out: string): void {
+  fs.mkdirSync(out, { recursive: true });
+  if (fs.existsSync(app.logsDir)) fs.cpSync(app.logsDir, path.join(out, 'logs'), { recursive: true });
+  fs.copyFileSync(path.join(app.appPath, 'Contents/Info.plist'), path.join(out, 'Info.plist'));
+  fs.copyFileSync(path.join(app.appDir, 'build-manifest.json'), path.join(out, 'build-manifest.json'));
+  const server = path.join(app.appDir, 'packages/server/dist/server.js');
+  const summary = {
+    appPath: app.appPath,
+    metadata: app.metadata,
+    userDataDir: app.context.userDataDir,
+    logsDir: app.logsDir,
+    apiSha256: hash('sha256', fs.readFileSync(server), 'hex'),
+  };
+  fs.writeFileSync(path.join(out, 'summary.json'), JSON.stringify(summary, null, 2));
+  for (const [name, command, argv] of [
+    ['processes.txt', 'ps', ['-axo', 'pid,ppid,stat,lstart,command']],
+    ['git-status.txt', 'git', ['status', '--short']],
+  ] as const) {
+    try {
+      // oxlint-disable-next-line apack/clock -- evidence of a failure that was found already, and better missing than waited for
+      fs.writeFileSync(path.join(out, name), execFileSync(command, [...argv], { cwd: REPO_ROOT, timeout: 10000 }));
+    } catch (error) {
+      fs.writeFileSync(path.join(out, name), String(error));
+    }
+  }
+  const reports = path.join(os.homedir(), 'Library/Logs/DiagnosticReports');
+  if (!fs.existsSync(reports)) return;
+  const recent = fs
+    .readdirSync(reports)
+    .filter((name) => name.startsWith(app.metadata.productName + '-') || name.startsWith(app.metadata.productName + '_'))
+    .map((name) => ({ name, time: fs.statSync(path.join(reports, name)).mtimeMs }))
+    .sort((a, b) => b.time - a.time)
+    .slice(0, 10);
+  for (const report of recent) fs.copyFileSync(path.join(reports, report.name), path.join(out, report.name));
+}
+
 /** Run every assessment and retain failures rather than letting a later success hide them. */
 export function verifyPackagedSigning(
   app: PackagedApp,
   run: (command: string, args: string[]) => void = (command, args) => {
+    // oxlint-disable-next-line apack/clock -- it asks Apple's servers
     execFileSync(command, args, { stdio: 'inherit', timeout: 30000 });
   },
 ): string[] {

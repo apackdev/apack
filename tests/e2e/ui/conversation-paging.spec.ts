@@ -2,8 +2,8 @@ import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { Page, TestInfo } from '@playwright/test';
-import { test, expect, type AppDriver } from '@apackdev/testing';
-import { richThreadFixture } from '../../_support/conversations.ts';
+import { test, expect, type AppDriver } from '@apackdev/tools/testing';
+
 interface PagingWindow {
   applicationState: {
     system: {
@@ -14,25 +14,43 @@ interface PagingWindow {
   };
 }
 
+/** Two threads of a hundred messages, two pages each. A message holds every kind of block, and says which it is and where it ends */
+function richThreads(name: string) {
+  const start = 1_700_000_000_000;
+  return Array.from({ length: 2 }, (_, thread) => ({
+    id: `Thread-paging-${name}-${thread}`,
+    topic: `Fixture ${thread}`,
+    instructions: '',
+    status: 'Backlog',
+    tags: [],
+    shortCode: '',
+    timestamp: start + thread * 1_000_000,
+    linkedThreads: [],
+    artifacts: [],
+    messages: Array.from({ length: 100 }, (_, message) => ({
+      sender: message % 2 === 0 ? 'user' : 'assistant',
+      timestamp: start + thread * 1_000_000 + message * 1_000,
+      text:
+        (message % 4 === 0 ? '/plan\n\n' : '')
+        + `Fixture thread ${thread} message ${message}. ${'Synthetic representative message body. '.repeat(50).trimEnd()}`
+        + `\n\n## Rich heading\n\n**bold** and *emphasis*\n\n> quoted content\n\n- first\n- second\n\n1. numbered\n2. next`
+        + `\n\n| Name | Value |\n| --- | --- |\n| alpha | beta |\n\n\`\`\`js\nconst value = "safe <text>"\n\`\`\``
+        + `\n\n[Related thread](apack-ref://thread/Thread-paging-${name}-${thread})\n\nRich end ${thread}/${message}.`,
+    })),
+  }));
+}
+
 const rows = (page: Page) => page.locator('[data-message-id]');
 const older = (page: Page) => page.getByRole('button', { name: 'Load older messages', exact: true });
 
-async function prepare(app: AppDriver, page: Page, name: string) {
-  const fixture = richThreadFixture().data;
-  const threads = fixture.threads.map((thread, index) => ({ ...thread, id: `Thread-paging-${name}-${index}` }));
+async function prepare(app: AppDriver, name: string) {
+  const threads = richThreads(name);
   const directory = mkdtempSync(path.join(tmpdir(), 'apack-paging-'));
   try {
-    writeFileSync(path.join(directory, 'exported-threads.json'), JSON.stringify({ ...fixture, threads }));
-    await app.waitForSurface('default-setup/threads');
+    writeFileSync(path.join(directory, 'exported-threads.json'), JSON.stringify({ version: 2, threads }));
     await app.navigate('default-setup/threads');
-    await app.send('default-setup/threads', { type: 'IMPORT_THREADS', directory });
-    await page.waitForFunction((id) => {
-      const sys = (window as unknown as PagingWindow).applicationState.system;
-      const catalog = sys.read(sys.child({ ref: 'default-setup/threads' }, 'catalog'))?.data as
-        | { threadMap?: Record<string, unknown> }
-        | undefined;
-      return !!catalog?.threadMap?.[id];
-    }, threads[1].id);
+    const imported = await app.ask('default-setup/threads', 'import', { directory });
+    expect(imported).toEqual({ ok: true, value: { count: threads.length, errors: [] } });
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
@@ -133,7 +151,7 @@ test.afterEach(async ({ appPage }, info) => {
     const sys = (window as unknown as PagingWindow).applicationState.system;
     const context = (sys.read(sys.child({ ref: 'default-setup/threads' }, 'activeChat'))?.data ?? {}) as {
       currentThread?: { id: string };
-      chatMessageIds?: string[];
+      messageIds?: string[];
       chatLimit?: number;
       messagePagination?: unknown;
       focusMessage?: unknown;
@@ -142,7 +160,7 @@ test.afterEach(async ({ appPage }, info) => {
     const container = row?.closest<HTMLElement>('.overflow-y-auto');
     return {
       thread: context.currentThread?.id,
-      ids: context.chatMessageIds,
+      ids: context.messageIds,
       limit: context.chatLimit,
       pagination: context.messagePagination,
       focus: context.focusMessage,
@@ -155,7 +173,7 @@ test.afterEach(async ({ appPage }, info) => {
 });
 
 test('manual paging prepends complete rows without moving the reading position', async ({ app, appPage }, info) => {
-  const [thread] = await prepare(app, appPage, 'manual');
+  const [thread] = await prepare(app, 'manual');
   await open(app, appPage, thread);
   await expect(older(appPage)).toHaveCount(1);
   const anchor = await rows(appPage).last().evaluate(measureAnchor, false);
@@ -167,7 +185,7 @@ test('manual paging prepends complete rows without moving the reading position',
 });
 
 test('scrolling to the top automatically prepends one page and preserves its anchor', async ({ app, appPage }, info) => {
-  const [thread] = await prepare(app, appPage, 'automatic');
+  const [thread] = await prepare(app, 'automatic');
   await open(app, appPage, thread);
   const anchor = await rows(appPage).first().evaluate(measureAnchor, true);
   await expectRows(appPage, 0, 100);
@@ -175,8 +193,26 @@ test('scrolling to the top automatically prepends one page and preserves its anc
   await expect(older(appPage)).toHaveCount(0);
 });
 
+test('a conversation read at its end stays there when another surface takes room from the chat', async ({ app, appPage }) => {
+  const [thread] = await prepare(app, 'smaller');
+  await open(app, appPage, thread);
+  const box = () =>
+    rows(appPage)
+      .last()
+      .evaluate((row) => {
+        const { clientHeight, scrollHeight, scrollTop } = row.closest<HTMLElement>('.overflow-y-auto')!;
+        return { height: clientHeight, below: scrollHeight - scrollTop - clientHeight };
+      });
+  await app.sendEvent({ type: 'MAXIMIZE_CHAT' });
+  await expect.poll(async () => (await box()).height).toBeGreaterThan(400);
+  const { height } = await box();
+  await app.navigate('default-setup/pages');
+  await expect.poll(async () => (await box()).height).toBeLessThan(height - 100);
+  await expect.poll(async () => (await box()).below).toBeLessThan(2);
+});
+
 test('cross-thread search focus survives paging for loaded and older targets', async ({ app, appPage }) => {
-  const [thread, other] = await prepare(app, appPage, 'focus');
+  const [thread, other] = await prepare(app, 'focus');
   await open(app, appPage, thread);
   const loadedId = await rows(appPage).first().getAttribute('data-message-id');
   await older(appPage).evaluate((button: HTMLButtonElement) => button.click());

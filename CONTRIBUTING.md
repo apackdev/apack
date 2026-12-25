@@ -1,7 +1,7 @@
 # Contributing
 
-This repository holds the apack desktop app, the packages packs are built on, and the pack the app ships. To
-build a pack of your own instead, start with [pack authoring](docs/public-facing/getting-started.md).
+This repository holds the apack desktop app, the packages packs are built on, and the pack the app ships.
+[Build a pack](README.md#build-a-pack) says where to start with one of your own.
 
 ## Set up
 
@@ -20,22 +20,23 @@ ways to run it.
 
 ```sh
 npm run spec     # while working: the specs your uncommitted changes affect
+npm run check    # before a commit: those specs, and the types, lint and format of what changed
 npm run chain    # when done: every check, in dependency order; a step whose inputs have not changed is skipped
 ```
 
-`npm run chain -- --dry` says what would run and why. On a Mac the chain's native step runs in a Linux container and
-needs Docker; `npm run chain -- --no-native` leaves it out, for a change that does not touch the pack compiler.
+`npm run chain -- --dry` says what would run and why.
 
-Some changes need a recorded file regenerated and committed with them: a public export of the SDK or the UI package,
-the shipped pack's facade, and its content. [What to run after a change](CLAUDE.md#what-to-run-after-a-change) lists the
-commands.
+A module added to the UI package, or taken out of it, needs the package's list of entries written again:
+`npm run exports:update -w @apackdev/ui`, committed with the change.
+[What to run after a change](CLAUDE.md#what-to-run-after-a-change) says more.
 
 ## Read before changing code
 
 - [CLAUDE.md](CLAUDE.md): the architecture, the naming rules, and what to run. It is written for coding agents and
   holds the rules people follow too.
 - A package's own `CLAUDE.md`, beside its `package.json`, for how that package works.
-- [docs/README.md](docs/README.md): the map of the rest, from pack authoring to references and plans.
+- [docs/authoring-packs.md](docs/authoring-packs.md): how a feature is written, which the shipped pack's are too.
+- [docs/README.md](docs/README.md): the map of the rest: references, goals and plans.
 
 ## Open a pull request
 

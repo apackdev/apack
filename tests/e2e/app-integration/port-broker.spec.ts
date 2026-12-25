@@ -3,7 +3,7 @@
 // disconnect when the API UtilityProcess crashes (SIGKILL), automatically reconnects on a fresh generation
 // when main restarts it, and cleanly re-acquires a fresh port after a soft page reload.
 import type { ElectronApplication, Page } from '@playwright/test';
-import { test, expect } from '@apackdev/testing';
+import { test, expect } from '@apackdev/tools/testing';
 
 const API_SERVICE_NAME = 'apack API Server';
 
@@ -52,6 +52,9 @@ test('brokers a direct MessagePort that closes on API crash, re-delivers on rest
   appPage,
   electronApp,
 }) => {
+  /** Whether the API answers what the window asks it */
+  const answered = async () => (await app.ask('host/application', 'entityExists', { id: 'Note-none' })).ok;
+
   // The renderer transport owns the window's single backendPort subscriber
   const duplicateError = await appPage.evaluate(() => {
     const bridge = (
@@ -69,7 +72,7 @@ test('brokers a direct MessagePort that closes on API crash, re-delivers on rest
   expect(duplicateError).toContain('already has an active subscriber');
 
   // Verify live traffic flows over the brokered MessagePort before crashing the API process
-  expect((await app.ask('host/settings', { type: 'GET_SETTINGS' })).type).toBe('ASK_ANSWERED');
+  expect(await answered()).toBe(true);
   await attachShellProbe(appPage);
 
   // Killing the API UtilityProcess notifies the window immediately and main re-brokers a fresh generation on restart
@@ -79,7 +82,7 @@ test('brokers a direct MessagePort that closes on API crash, re-delivers on rest
   await expect.poll(() => readShellProbe(appPage)).toEqual(['BUS_CONNECTION_LOST', 'BUS_SUBSCRIBED']);
   await expect.poll(() => apiPid(electronApp)).not.toBe(firstPid);
   await expect.poll(async () => await app.getState()).toBe('running.connected');
-  expect((await app.ask('host/settings', { type: 'GET_SETTINGS' })).type).toBe('ASK_ANSWERED');
+  expect(await answered()).toBe(true);
 
   // Soft-reloading the document triggers pagehide cleanup and lets the new document acquire a fresh port
   await appPage.reload({ waitUntil: 'domcontentloaded' });
@@ -96,5 +99,5 @@ test('brokers a direct MessagePort that closes on API crash, re-delivers on rest
       }),
     )
     .toBe(true);
-  expect((await app.ask('host/settings', { type: 'GET_SETTINGS' })).type).toBe('ASK_ANSWERED');
+  expect(await answered()).toBe(true);
 });

@@ -1,25 +1,31 @@
-// Service mocks last one test: the harness restores services after each, and inference fails until a test mocks it.
+// Service mocks last one test, for what a script is handed too: the harness restores services after each, and inference fails until a test mocks it.
 // A test app's waits and calls end when it stops, and its systems get events before a client connects, while their sends to surfaces wait for one.
-import { describe, expect, it, vi } from 'vitest';
-import { mockInference, mockService, startApp } from '@apackdev/testing/harness';
-import { services } from '#generated/services.ts';
+import { describe, expect, it } from 'vitest';
+import { mockInference, mockService, startApp } from '@apackdev/tools/testing/harness';
+import { scriptServices, services } from '@apackdev/sdk/services';
 import { tell } from '#generated/events.ts';
-
-const scripted = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+import { memoStamp } from '../src/features/memos/be/stamp-service.ts';
 
 describe('harness isolation between tests', () => {
   it('mocks a service and inference for this test', async () => {
-    mockService('logger', scripted);
+    mockService('onboarding', { isComplete: () => true });
     mockInference('scripted');
-    services.logger.info('scripted logger');
-    expect(scripted.info).toHaveBeenCalledWith('scripted logger');
+    expect(services.onboarding.isComplete()).toBe(true);
     expect((await services.inference.generateText({ model: 'openai:gpt-5', prompt: 'hi' })).text).toBe('scripted');
   });
 
-  it('has the real logger, and inference that fails naming the fix, in the next test', async () => {
-    const before = scripted.info.mock.calls.length;
-    services.logger.info('real logger');
-    expect(scripted.info.mock.calls.length).toBe(before);
+  it('hands a script the mock of a service of the pack, and of what it logs with, for this test', () => {
+    const mocks = { memoStamp: { write: () => 'mocked' }, logger: { info: () => {} } };
+    for (const [name, mock] of Object.entries(mocks)) mockService(name, mock);
+    expect(scriptServices({ from: 'external-pack', via: 'script:stamp' })).toMatchObject(mocks);
+  });
+
+  it('hands a script the pack’s own service in the next test', () => {
+    expect(scriptServices({ from: 'external-pack', via: 'script:stamp' }).memoStamp).toBe(memoStamp);
+  });
+
+  it('has the real service, and inference that fails naming the fix, in the next test', async () => {
+    expect(services.onboarding.isComplete()).toBe(false);
     await expect(services.inference.generateText({ model: 'openai:gpt-5', prompt: 'hi' })).rejects.toThrow(
       'mock inference with mockInference(reply)',
     );
@@ -51,7 +57,7 @@ describe('a stopped test app', () => {
     await expect(app.connect()).rejects.toThrow('The test app stopped');
     await expect(app.send('memos', { type: 'ADD_MEMO', text: 'too late' })).rejects.toThrow('The test app stopped');
     await expect(app.settle()).rejects.toThrow('The test app stopped');
-    await expect(app.runFlow('Memo Flow')).rejects.toThrow('The test app stopped');
+    await expect(app.runFlow('stamp')).rejects.toThrow('The test app stopped');
     expect(() => app.system('memos')).toThrow('The test app stopped');
   });
 });
@@ -80,17 +86,13 @@ describe('events sent before a client connects', () => {
   });
 });
 
-/**
- * `client` is the field `reply` routes on, and the harness is the one place it is written by hand rather than
- * stamped from a socket — so it is the one place an empty string can be passed. It is refused rather than
- * documented because the failure it causes is silent: `reply` reads the field as present and answers that
- * connection, while the app delivers only to the connection whose id matches and none is ever named `''`.
- */
+// The app names each connection itself, where a test says the name: an empty one would reach a system as a connection that
+// `sendToWindow` can't answer
 describe('a client that names no connection', () => {
-  it('is refused, rather than producing an answer addressed to nobody', async () => {
+  it('is refused', async () => {
     const app = await startApp({ systems: ['memos'] });
 
-    await expect(app.send('memos', { type: 'ADD_MEMO', text: 'x' }, { sender: 'memos', client: '' })).rejects.toThrow('names none');
+    await expect(app.send('memos', { type: 'ADD_MEMO', text: 'x' }, { client: '' })).rejects.toThrow('names no connection');
 
     app.stop();
   });

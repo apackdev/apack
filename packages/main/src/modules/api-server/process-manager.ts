@@ -1,7 +1,6 @@
 import type { EventEmitter } from 'node:events';
-import { BrowserWindow, app, type MessagePortMain } from 'electron';
-import type { _ApiStatusEvent } from '@apackdev/sdk/fe';
-import { API_EVENTS } from './config.ts';
+import type { MessagePortMain } from 'electron';
+import { tellWindows } from '../../ipc.ts';
 import { logInfo, logError, logWarn } from './logger.ts';
 
 /**
@@ -18,21 +17,28 @@ export interface ManagedProcess extends EventEmitter {
 
 export interface ProcessHandlers {
   onReady?: (socket?: string) => void;
-  onExit?: (code: number | null, signal: NodeJS.Signals | null) => void;
+  onExit?: (code: number) => void;
   onError?: (error: Error) => void;
-  onStdout?: (data: string) => void;
-  onStderr?: (data: string) => void;
   /** Override for hard-killing a process by PID on POSIX; defaults to `process.kill(pid, 'SIGKILL')`. */
   forceKillPid?: (pid: number) => void;
 }
+
+/** What the API is told of the machine, which it can't see for itself: each by the `type` of its message */
+interface MachineState {
+  power: 'active' | 'suspended';
+  /** The theme that the machine is set to, whatever the app's own is */
+  theme: 'dark' | 'light';
+}
+
+/** What an API process takes to be so until it is told (`boot/lifecycle.ts` of the server) */
+const UNTOLD: Readonly<MachineState> = { power: 'active', theme: 'dark' };
 
 export class ProcessManager {
   private process?: ManagedProcess;
   private handlers: ProcessHandlers;
   private serverReady = false;
-  private toolSocket?: string;
   private exited = false;
-  private powerState: 'active' | 'suspended' = 'active';
+  private readonly machine: MachineState = { ...UNTOLD };
   private stopping?: Promise<void>;
   private lastStderr = '';
   private stderrBuffer = '';
@@ -45,28 +51,26 @@ export class ProcessManager {
   setProcess(process: ManagedProcess): void {
     this.process = process;
     this.serverReady = false;
-    this.toolSocket = undefined;
     this.exited = false;
     this.lastStderr = '';
     this.stderrBuffer = '';
     this.fatalErrors = [];
     this.attachHandlers();
-    if (this.powerState === 'suspended') {
-      try {
-        process.postMessage({ type: 'power', state: 'suspended' });
-      } catch {
-        /* child exited before taking the message */
-      }
+    for (const type of Object.keys(UNTOLD) as Array<keyof MachineState>) {
+      if (this.machine[type] !== UNTOLD[type]) this.tellMachineState(type);
     }
   }
 
-  /** Tracks OS suspend/resume as level-triggered state and forwards changes to the running API process. */
-  setPowerState(state: 'active' | 'suspended'): void {
-    if (this.powerState === state) return;
-    this.powerState = state;
-    if (!this.process || !this.isRunning()) return;
+  /** Tracks what the machine is at as level-triggered state and forwards changes to the running API process. */
+  setMachineState<Type extends keyof MachineState>(type: Type, state: MachineState[Type]): void {
+    if (this.machine[type] === state) return;
+    this.machine[type] = state;
+    if (this.isRunning()) this.tellMachineState(type);
+  }
+
+  private tellMachineState(type: keyof MachineState): void {
     try {
-      this.process.postMessage({ type: 'power', state });
+      this.process?.postMessage({ type, state: this.machine[type] });
     } catch {
       /* child exited before taking the message */
     }
@@ -75,7 +79,6 @@ export class ProcessManager {
   private markReady(socket?: string): void {
     if (this.serverReady) return;
     this.serverReady = true;
-    this.toolSocket = socket;
     this.handlers.onReady?.(socket);
   }
 
@@ -87,7 +90,7 @@ export class ProcessManager {
       if (parsed.__fatal) {
         const entry = { message: parsed.message, stack: parsed.stack, source: parsed.source };
         this.fatalErrors.push(entry);
-        broadcastEvent({ type: API_EVENTS.FATAL, ...entry });
+        tellWindows('api:status', { type: 'api:fatal', ...entry });
       }
     } catch {
       /* not valid JSON, ignore */
@@ -117,28 +120,8 @@ export class ProcessManager {
     // Stdout handling
     if (this.process.stdout) {
       this.process.stdout.on('data', (data) => {
-        const message = data.toString();
-        const isDev = !app.isPackaged;
-
-        // Log all API stdout in production so backend lifecycle context is not lost.
-        if (app.isPackaged && message.trim()) {
-          logInfo(`[API Server stdout]: ${message.trim()}`);
-        }
-
-        // Log and broadcast stdout in development mode.
-        if (isDev) {
-          logInfo(`[API Server]: ${message.trim()}`);
-
-          // Broadcast stdout to renderer in dev mode
-          broadcastEvent({
-            type: API_EVENTS.LOG,
-            stream: 'stdout',
-            message,
-            timestamp: new Date().toISOString(),
-          });
-        }
-
-        this.handlers.onStdout?.(message);
+        const message = data.toString().trim();
+        if (message) logInfo(`[API Server]: ${message}`);
       });
 
       this.process.stdout.on('error', (error) => {
@@ -150,7 +133,6 @@ export class ProcessManager {
     if (this.process.stderr) {
       this.process.stderr.on('data', (data) => {
         const message = data.toString();
-        const isDev = !app.isPackaged;
         this.lastStderr = message.trim();
 
         // Line-buffered parse for structured fatal error JSON lines so long stacks split across pipe chunks are kept intact
@@ -161,20 +143,7 @@ export class ProcessManager {
           this.parseFatalLine(line);
         }
 
-        // Always log errors in production for debugging
         logError(`[API Server Error]: ${message.trim()}`);
-
-        // Broadcast stderr to renderer in dev mode
-        if (isDev) {
-          broadcastEvent({
-            type: API_EVENTS.LOG,
-            stream: 'stderr',
-            message,
-            timestamp: new Date().toISOString(),
-          });
-        }
-
-        this.handlers.onStderr?.(message);
       });
 
       this.process.stderr.on('end', () => {
@@ -191,7 +160,7 @@ export class ProcessManager {
       this.flushStderrBuffer();
       this.exited = true;
       console.log(`Process exited with code ${code}`);
-      this.handlers.onExit?.(code, null);
+      this.handlers.onExit?.(code);
     });
 
     // Process error handling (`UtilityProcess` emits `(type, location, report)` on non-continuable V8 fatal errors)
@@ -203,7 +172,7 @@ export class ProcessManager {
     });
   }
 
-  cleanup(): void {
+  private cleanup(): void {
     this.stderrBuffer = '';
     if (!this.process) return;
 
@@ -311,10 +280,6 @@ export class ProcessManager {
     return this.isRunning() ? this.process : undefined;
   }
 
-  getSocket(): string | undefined {
-    return this.isRunning() ? this.toolSocket : undefined;
-  }
-
   getLastStderr(): string {
     return this.lastStderr;
   }
@@ -322,17 +287,4 @@ export class ProcessManager {
   getFatalErrors(): { message: string; stack?: string; source?: string }[] {
     return this.fatalErrors;
   }
-}
-
-/** What main tells every window about the API: what preload hands on, and two events it does not */
-export type ApiBroadcast =
-  | _ApiStatusEvent
-  | { type: 'api:starting' }
-  | { type: 'api:log'; stream: 'stdout' | 'stderr'; message: string; timestamp: string };
-
-/** Sends an event to every window, on the channel its `type` names */
-export function broadcastEvent(event: ApiBroadcast): void {
-  BrowserWindow.getAllWindows().forEach((window) => {
-    window.webContents.send(event.type, event);
-  });
 }

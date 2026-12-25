@@ -1,143 +1,116 @@
-import { state } from '#generated/state.ts';
+// The search's part of the Code surface: what is in its box, the search for it, and what was found.
+import { given, type Read } from '@apackdev/state';
+import { state } from '#generated/fe.ts';
+import type { SearchResult } from '#features/code/be/types.ts';
 
-// Search types
-export interface SearchMatch {
-  line: number;
-  column: number;
-  lineText: string;
-  matchStart: number;
-  matchEnd: number;
-}
-
-export interface SearchResult {
-  path: string;
-  matches: SearchMatch[];
-  fileSize?: number;
-}
-
-export interface SearchProgress {
-  filesSearched: number;
-  totalFiles: number;
-  currentFile?: string;
+export interface SearchOptions {
+  includePattern: string;
+  excludePattern: string;
+  caseSensitive: boolean;
+  wholeWord: boolean;
+  useRegex: boolean;
 }
 
 export interface CodeSearchData {
   baseDirectory: string;
-  searchQuery: string;
-  searchResults: SearchResult[];
-  searchError: string | null;
-  searchProgress: SearchProgress | null;
-  searchOptions: {
-    includePattern: string;
-    excludePattern: string;
-    caseSensitive: boolean;
-    wholeWord: boolean;
-    useRegex: boolean;
-  };
+  query: string;
+  options: SearchOptions;
+  /** What was found. That of the last search is there until the next has found something, or has ended */
+  results: SearchResult[];
+  /** Whether `results` is all there is to find: a search stops once it has found the most it may */
+  isComplete: boolean;
+  /** Why the last search ended before its end. One of the kind `search` can't be made, however often it is tried */
+  failure: { kind: string; message: string } | null;
+  /** The files whose lines are folded away */
+  foldedPaths: string[];
 }
 
 export type CodeSearchEvent =
-  | { type: 'search.START'; query: string }
-  | { type: 'search.CANCEL' }
-  | { type: 'search.CLEAR' }
-  | { type: 'search.UPDATE_OPTIONS'; options: Partial<CodeSearchData['searchOptions']> }
-  | { type: 'search.CLEAR_ERROR' }
+  /** Something was typed in the box, which is searched for once nothing more is */
+  | { type: 'search.TYPE'; query: string }
+  /** Searches at once: for what is in the box, or for a text from elsewhere, which is in the box then */
+  | { type: 'search.START'; query?: string }
+  | { type: 'search.UPDATE_OPTIONS'; options: Partial<SearchOptions> }
+  | { type: 'search.SET_FOLDED'; paths: string[] }
   | { type: 'search.DIRECTORY_CHANGED'; baseDirectory: string }
-  | { type: 'CODE_STARTED'; baseDirectory?: string };
+  | { type: 'CODE_STARTED'; baseDirectory: string };
+
+/** How long nothing more is typed before a search begins, in milliseconds */
+const TYPING_PAUSE = 300;
 
 type CodeSearchShape = {
   data: CodeSearchData;
   states: {
     idle: {};
+    /** What is to be searched for has changed, and may change more */
+    due: { arms: { typed: 'single' } };
     searching: {
-      calls: {
-        searchFiles: 'single';
-      };
+      /** Whether this search has found something. Until then what the one before it found is still there */
+      data: { hasFound: boolean };
+      calls: { searchFiles: 'single' };
     };
   };
 };
+
+const NOTHING_FOUND = { results: [], isComplete: true, failure: null, foldedPaths: [] } satisfies Partial<CodeSearchData>;
+
+/** Searches in the folder for what is in the box. With nothing in it, or with no folder, there is nothing to search */
+const search = ({ baseDirectory, query }: Pick<Read<CodeSearchData>, 'baseDirectory' | 'query'>, changed: Partial<CodeSearchData> = {}) =>
+  baseDirectory && query
+    ? { at: 'searching' as const, data: { ...changed, query, hasFound: false } }
+    : { at: 'idle' as const, data: { ...changed, query, ...NOTHING_FOUND } };
+
+/**
+ * What was found is of the folder it was found in. Of the same one again, as when the window is back after it was cut off, it
+ * stays, and a search that ended with that is made again
+ */
+function searchIn(baseDirectory: string, { baseDirectory: before, query, failure }: Read<CodeSearchData>) {
+  if (baseDirectory !== before) return search({ baseDirectory, query }, { ...NOTHING_FOUND, baseDirectory });
+  if (failure && failure.kind !== 'search') return search({ baseDirectory, query });
+}
 
 export const searchState = state<CodeSearchShape, CodeSearchEvent>()({
   initial: 'idle',
   data: {
     baseDirectory: '',
-    searchQuery: '',
-    searchResults: [],
-    searchError: null,
-    searchProgress: null,
-    searchOptions: {
-      includePattern: '',
-      excludePattern: '',
-      caseSensitive: false,
-      wholeWord: false,
-      useRegex: false,
-    },
+    query: '',
+    options: { includePattern: '', excludePattern: '', caseSensitive: false, wholeWord: false, useRegex: false },
+    ...NOTHING_FOUND,
   },
   on: {
-    // Entering `searching` again stops the search under way and starts this one
-    'search.START': ({ query }) => ({
-      at: 'searching',
-      data: {
-        searchQuery: query,
-        searchError: null,
-        searchResults: [],
-        searchProgress: null,
-      },
-    }),
-    'search.CANCEL': (_event, { snapshot }) => (snapshot.at === 'searching' ? { at: 'idle', data: { searchProgress: null } } : undefined),
-    'search.CLEAR': (_event, { snapshot }) =>
-      snapshot.at === 'searching'
-        ? { at: 'idle', data: { searchQuery: '', searchResults: [], searchError: null, searchProgress: null } }
-        : { data: { searchQuery: '', searchResults: [], searchError: null, searchProgress: null } },
-    'search.UPDATE_OPTIONS': ({ options }, { data }) => ({
-      data: { searchOptions: { ...data.searchOptions, ...options } },
-    }),
-    'search.CLEAR_ERROR': () => ({ data: { searchError: null } }),
-    'search.DIRECTORY_CHANGED': ({ baseDirectory }, { data }) => ({
-      data: {
-        baseDirectory,
-        // Clear the "No directory selected" error when a directory is selected
-        ...(data.searchError?.includes('No directory selected') && baseDirectory ? { searchError: null } : {}),
-      },
-    }),
-    // Nothing to search on start: a search with no directory says so when it is asked for
-    CODE_STARTED: ({ baseDirectory }) => (baseDirectory !== undefined ? { data: { baseDirectory } } : undefined),
+    'search.TYPE': ({ query }, { data }) => (query ? { at: 'due', data: { query } } : search({ ...data, query })),
+    'search.START': ({ query }, { data }) => search({ baseDirectory: data.baseDirectory, query: query ?? data.query }),
+    'search.UPDATE_OPTIONS': ({ options }, { data }) => {
+      const changed = { options: { ...data.options, ...options } };
+      return data.query ? { at: 'due', data: changed } : { data: changed };
+    },
+    'search.SET_FOLDED': ({ paths }) => ({ data: { foldedPaths: paths } }),
+    'search.DIRECTORY_CHANGED': ({ baseDirectory }, { data }) => searchIn(baseDirectory, data),
+    CODE_STARTED: ({ baseDirectory }, { data }) => searchIn(baseDirectory, data),
   },
   states: {
     idle: {},
-    // A search is under way for exactly as long as this state is: leaving it stops the search on the backend
+    due: {
+      arms: ({ single }) => ({ typed: single({ after: TYPING_PAUSE, expired: ({ data }) => search(data) }) }),
+      run: ({ arm }) => {
+        arm('typed');
+      },
+    },
+    // A search is under way for exactly as long as this state is: leaving it, or entering it again, stops the search on the backend
     searching: {
+      data: { hasFound: given },
       calls: ({ single }) => ({
-        searchFiles: single('code', 'search.SEARCH_FILES', {
-          args: (data) => ({
-            query: data.searchQuery,
-            path: data.baseDirectory,
-            includePattern: data.searchOptions.includePattern || undefined,
-            excludePattern: data.searchOptions.excludePattern || undefined,
-            caseSensitive: data.searchOptions.caseSensitive,
-            wholeWord: data.searchOptions.wholeWord,
-            useRegex: data.searchOptions.useRegex,
+        searchFiles: single('code', 'searchFiles', {
+          args: ({ baseDirectory, query, options }) => ({ folder: baseDirectory, query, ...options }),
+          progress: (found, { data: { hasFound, results } }) => ({
+            data: hasFound ? { results: [...results, ...found] } : { ...NOTHING_FOUND, results: found, hasFound: true },
           }),
-          progress: (updates, { data }) => {
-            const added: SearchResult[] = [];
-            let nextProgress: SearchProgress | undefined;
-            for (const update of updates) {
-              if ('result' in update) added.push(update.result);
-              else nextProgress = update.progress;
-            }
-            if (added.length === 0 && nextProgress === undefined) return;
-            return {
-              data: {
-                ...(added.length > 0 ? { searchResults: [...data.searchResults, ...added] } : {}),
-                ...(nextProgress !== undefined ? { searchProgress: nextProgress } : {}),
-              },
-            };
-          },
-          done: (outcome) => ({
+          done: (outcome, { data: { hasFound } }) => ({
             at: 'idle',
             data: {
-              searchProgress: null,
-              searchError: outcome.ok ? null : outcome.failure.message,
+              ...(!hasFound && NOTHING_FOUND),
+              isComplete: outcome.ok ? outcome.value.complete : true,
+              failure: outcome.ok ? null : { kind: outcome.failure.kind, message: outcome.failure.message },
             },
           }),
         }),

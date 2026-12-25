@@ -2,11 +2,10 @@
 // an activated pack's systems, except to external packs with frontend code: a client loads it after
 // connecting (or after the activation) and asks for each pack once it tried, whatever that loaded. A
 // reloaded pack's restarted systems get it too.
-import * as fs from 'node:fs';
-import * as os from 'node:os';
-import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { state } from '@apackdev/state';
+import { createPackRegistry, PACK_LAYOUT, type LoadedPack } from '@apackdev/host/packs';
+import { testPack } from '@apackdev/host/testing';
+import { state, type AnyState } from '@apackdev/state';
 import type { Message } from '@apackdev/sdk/events';
 import { _openTestRunHistory } from '@apackdev/sdk/testing';
 
@@ -15,14 +14,13 @@ vi.mock('@apackdev/host/app-state', async (importOriginal) => ({
   appState: { get: () => ({ hasOnboarded: true }) },
 }));
 
-const { createNativePackTestRegistry } = await import('@apackdev/host/testing');
-const registry = createNativePackTestRegistry();
+const registry = createPackRegistry();
 const { registerPack, unregisterPack } = registry;
 const { createAppBus, createBus } = await import('@apackdev/host/bus');
 type BackendBus = import('@apackdev/host/bus').BackendBus;
 const { rootEvents } = await import('../../src/transport/emitter.ts');
 
-// The app's bus on the api's transport, as setup/backend.ts binds it (the services reach the store only when called)
+// The app's bus on the api's transport, as src/runtime/index.ts binds it (the services reach the store only when called)
 const { bindHost } = await import('@apackdev/sdk/runtime');
 const { createHostRuntime } = await import('@apackdev/host/services');
 const { _createTestEngine } = await import('@apackdev/sdk/testing');
@@ -36,6 +34,7 @@ bindHost(
     transport: { rootEvents },
     appVersion: '1.0.0',
     packs: registry,
+    stopPack: async () => {},
   }),
 );
 
@@ -55,42 +54,21 @@ function recorder(label: string) {
   });
 }
 
-function pack(id: string, label = id) {
-  return { id, features: { feature: { system: { machine: recorder(label), receives: ['CLIENT_CONNECTED'] } } } };
-}
+/** A pack that comes with the program, whose frontend a window has from the start */
+const packOf = (id: string, systems: Record<string, AnyState>) =>
+  testPack({ id, features: Object.fromEntries(Object.entries(systems).map(([feature, system]) => [feature, { system }])) });
+const pack = (id: string, label = id) => packOf(id, { feature: recorder(label) });
 
-const packDirs: string[] = [];
-
-/** An installed pack's origin, with the frontend files `files` names (runtime/fe.js, runtime/fe.css) on disk */
-function loaded(
-  id: string,
-  files: string[],
-  features: Record<string, { description: string; system: { entry: string } }> = {
-    feature: { description: 'Record client connections.', system: { entry: 'system.ts' } },
-  },
-) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), `bus-client-connected-${id}-`));
-  packDirs.push(dir);
-  for (const file of files) {
-    fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
-    fs.writeFileSync(path.join(dir, file), '');
-  }
-  return {
-    eventContracts: Object.fromEntries(Object.keys(features).map((id) => [id, { system: { incoming: [], outgoing: [] } }])),
-    declarationRevision: 'fixture-revision',
-    buildRevision: 'a'.repeat(64),
-    buildFiles: Object.fromEntries(files.map((file) => [file, 'b'.repeat(64)])),
-    id,
-    name: id,
-    version: '1.0.0',
-    dir,
-    manifest: { id, name: id, version: '1.0.0', features },
-  };
-}
-
-const withFrontend = ['runtime/fe.js'];
+/** The pack as one that is installed: `file` is what its build has beside its backend */
+const installed = (loaded: LoadedPack, file: string = PACK_LAYOUT.feEntry): LoadedPack => ({
+  ...loaded,
+  dir: `packs/${loaded.manifest.id}`,
+  build: { revision: 'a'.repeat(64), files: { [file]: 'b'.repeat(64) } },
+});
 
 let bus: BackendBus;
+/** A window has loaded the pack's frontend, which the packs feature tells the bus */
+const clientReady = (packId: string) => bus.send({ type: 'PACK_CLIENT_CONNECTED', packId });
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 beforeEach(() => {
@@ -108,22 +86,21 @@ afterEach(() => {
       /* not registered */
     }
   }
-  for (const dir of packDirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
 });
 
 describe('CLIENT_CONNECTED on the bus', () => {
   it("reaches only a pack's systems when a client has loaded that pack's frontend", async () => {
     rootEvents.emitConnected();
-    registerPack(pack('second-pack'), loaded('second-pack', withFrontend));
+    registerPack(installed(pack('second-pack')));
     bus.send({ type: 'ACTIVATE_PACK', packId: 'second-pack', systemIds: ['second-pack/feature'] });
     await flush();
     received.length = 0;
 
-    rootEvents.emitPackClientConnected('second-pack');
+    clientReady('second-pack');
     await flush();
     expect(received).toEqual(['second-pack']);
 
-    rootEvents.emitPackClientConnected('first-pack');
+    clientReady('first-pack');
     await flush();
     expect(received).toEqual(['second-pack', 'first-pack']);
   });
@@ -132,12 +109,12 @@ describe('CLIENT_CONNECTED on the bus', () => {
     rootEvents.emitConnected();
     await flush();
     received.length = 0;
-    registerPack(pack('second-pack'), loaded('second-pack', withFrontend));
+    registerPack(installed(pack('second-pack')));
     bus.send({ type: 'ACTIVATE_PACK', packId: 'second-pack', systemIds: ['second-pack/feature'] });
     await flush();
     expect(received).toEqual([]);
 
-    rootEvents.emitPackClientConnected('second-pack');
+    clientReady('second-pack');
     await flush();
     expect(received).toEqual(['second-pack']);
   });
@@ -146,7 +123,7 @@ describe('CLIENT_CONNECTED on the bus', () => {
     rootEvents.emitConnected();
     await flush();
     received.length = 0;
-    registerPack(pack('second-pack'), loaded('second-pack', ['runtime/fe.css']));
+    registerPack(installed(pack('second-pack'), PACK_LAYOUT.feStyles));
     bus.send({ type: 'ACTIVATE_PACK', packId: 'second-pack', systemIds: ['second-pack/feature'] });
     await flush();
     expect(received).toEqual(['second-pack']);
@@ -154,20 +131,8 @@ describe('CLIENT_CONNECTED on the bus', () => {
 
   it('holds back every system of a pack with frontend code until a client tried loading it', async () => {
     bus.stop();
-    registerPack(
-      {
-        id: 'external-pack',
-        features: {
-          feature: { system: { machine: recorder('with surface'), receives: ['CLIENT_CONNECTED'] } },
-          background: { system: { machine: recorder('without surface'), receives: ['CLIENT_CONNECTED'] } },
-        },
-      },
-      loaded('external-pack', withFrontend, {
-        feature: { description: 'Publish client state.', system: { entry: 'system.ts' } },
-        background: { description: 'Run background work.', system: { entry: 'background.ts' } },
-      }),
-    );
-    registerPack(pack('second-pack'), loaded('second-pack', withFrontend));
+    registerPack(installed(packOf('external-pack', { feature: recorder('with surface'), background: recorder('without surface') })));
+    registerPack(installed(pack('second-pack')));
     bus = createAppBus(registry).start();
 
     rootEvents.emitConnected();
@@ -175,8 +140,8 @@ describe('CLIENT_CONNECTED on the bus', () => {
     expect(received).toEqual(['first-pack']);
 
     // A client announces a pack whatever its frontend load added: surfaces, none, or nothing as it failed
-    rootEvents.emitPackClientConnected('external-pack');
-    rootEvents.emitPackClientConnected('second-pack');
+    clientReady('external-pack');
+    clientReady('second-pack');
     await flush();
     expect(received).toEqual(['first-pack', 'with surface', 'without surface', 'second-pack']);
   });
@@ -194,13 +159,7 @@ describe('CLIENT_CONNECTED on the bus', () => {
 
   it('reaches only the running systems of a reloaded pack that dropped a feature', async () => {
     unregisterPack('first-pack');
-    registerPack({
-      id: 'first-pack',
-      features: {
-        feature: { system: { machine: recorder('feature'), receives: ['CLIENT_CONNECTED'] } },
-        dropped: { system: { machine: recorder('dropped'), receives: ['CLIENT_CONNECTED'] } },
-      },
-    });
+    registerPack(packOf('first-pack', { feature: recorder('feature'), dropped: recorder('dropped') }));
     bus.stop();
     bus = createAppBus(registry).start();
     rootEvents.emitConnected();
@@ -223,10 +182,9 @@ describe('CLIENT_CONNECTED on the bus', () => {
 // untypedBroadcast goes through the bus, as a system's emit does: nothing reaches a client before one connects
 describe('untypedBroadcast on the bus', () => {
   beforeEach(() => {
-    registerPack({
-      id: 'notes-pack',
-      features: { notes: { surface: { receives: ['BEFORE_CONNECT', 'AFTER_CONNECT'] } } },
-    });
+    registerPack(
+      testPack({ id: 'notes-pack', features: { notes: { surface: { label: 'Notes', icon: 'Notebook', page: './page.vue' } } } }),
+    );
   });
 
   it('reaches clients only once one has connected', async () => {
@@ -244,7 +202,7 @@ describe('untypedBroadcast on the bus', () => {
       untypedBroadcast('notes-pack/notes', { type: 'AFTER_CONNECT' });
       await flush();
       expect(outgoing.filter(({ event }) => event.type !== 'CLIENT_CONNECTED' && event.type !== 'SYSTEM_ERROR')).toEqual([
-        { to: 'notes-pack/notes', call: expect.any(String), event: { type: 'AFTER_CONNECT' } },
+        { to: 'notes-pack/notes', event: { type: 'AFTER_CONNECT' } },
       ]);
     } finally {
       stop();
@@ -258,20 +216,14 @@ describe('a bus given a subset of the registered systems', () => {
   let packConnect: (packId: string) => void;
 
   beforeEach(() => {
-    registerPack({
-      id: 'second-pack',
-      features: {
-        feature: { system: { machine: recorder('second-pack'), receives: ['CLIENT_CONNECTED'] } },
-        outside: { system: { machine: recorder('outside'), receives: ['CLIENT_CONNECTED'] } },
-      },
-    });
+    registerPack(packOf('second-pack', { feature: recorder('second-pack'), outside: recorder('outside') }));
     const subset = new Map([['second-pack/feature', recorder('second-pack')]]);
     bus.stop();
     subsetBus = createBus({
       registry,
       systems: () => subset,
       onOutgoing: () => {},
-      listen: (send) => {
+      listen: ({ send }) => {
         connect = () => send({ type: 'CLIENT_CONNECTED' });
         packConnect = (packId) => send({ type: 'PACK_CLIENT_CONNECTED', packId });
         return () => {};
@@ -306,8 +258,8 @@ describe('a bus given a subset of the registered systems', () => {
   });
 });
 
-// A pack installed, updated or rebuilt while the app runs content its data then; systems already running
-// read what it written (the chat's slash commands, say), so the bus tells them all
+// A pack installed, updated or rebuilt while the app runs writes its content then; systems already running may have read
+// what it changes, so the bus tells them all
 describe('PACK_CHANGED on the bus', () => {
   it('reaches every running system, whichever pack changed', async () => {
     registerPack(pack('second-pack'));
@@ -384,49 +336,41 @@ describe('pack lifecycle before a client connects', () => {
 });
 
 it('waits for frontend readiness before requesting state from a reloaded frontend-bearing pack', async () => {
-  const publishing = (label: string) => ({
-    id: 'first-pack',
-    features: {
-      feature: {
-        system: {
-          machine: state<{}, { type: 'CLIENT_CONNECTED' } | { type: 'SEND_STATE' } | { type: 'PACK_CHANGED' }>()({
-            on: {
-              CLIENT_CONNECTED: () => {
-                received.push(`${label}: connected`);
-              },
-              SEND_STATE: () => {
-                received.push(`${label}: state`);
-              },
-              PACK_CHANGED: () => {
-                received.push(`${label}: changed`);
-              },
-            },
-          }),
-          receives: ['CLIENT_CONNECTED'],
+  const publishing = (label: string) => {
+    const system = state<{}, { type: 'CLIENT_CONNECTED' } | { type: 'SEND_STATE' } | { type: 'PACK_CHANGED' }>()({
+      on: {
+        CLIENT_CONNECTED: () => {
+          received.push(`${label}: connected`);
+        },
+        SEND_STATE: () => {
+          received.push(`${label}: state`);
+        },
+        PACK_CHANGED: () => {
+          received.push(`${label}: changed`);
         },
       },
-    },
-  });
+    });
+    return installed(packOf('first-pack', { feature: system }));
+  };
   unregisterPack('first-pack');
-  const origin = loaded('first-pack', withFrontend);
-  registerPack(publishing('initial'), origin);
+  registerPack(publishing('initial'));
   bus.stop();
   bus = createAppBus(registry).start();
   rootEvents.emitConnected();
   await flush();
   expect(received).toEqual([]);
-  rootEvents.emitPackClientConnected('first-pack');
+  clientReady('first-pack');
   await flush();
   expect(received).toEqual(['initial: connected', 'initial: state']);
   received.length = 0;
   unregisterPack('first-pack');
-  registerPack(publishing('replacement'), origin);
+  registerPack(publishing('replacement'));
   bus.send({ type: 'RELOAD_PACK', packId: 'first-pack', systemIds: ['first-pack/feature'] });
   bus.send({ type: 'PACK_CHANGED', packId: 'first-pack' });
   bus.send({ type: 'DATA_REPLACED' });
   await flush();
   expect(received).toEqual(['replacement: changed']);
-  rootEvents.emitPackClientConnected('first-pack');
+  clientReady('first-pack');
   await flush();
   expect(received).toEqual(['replacement: changed', 'replacement: connected', 'replacement: state']);
 });

@@ -1,0 +1,168 @@
+// What an agent is told that was said in a thread without it.
+import { describe, expect, it } from 'vitest';
+import { addSession, addTurn, sessionById, turnById } from '#features/agents/be/repository.ts';
+import { toldBefore } from '#features/agents/be/said.ts';
+import { createSummary } from '#features/agents/be/summary.ts';
+import type { Turn } from '#features/agents/entities.ts';
+import { transact } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
+import { threadCommands, chatCommands } from '#features/threads/be/repository/index.ts';
+import { agentsAtWork } from './_support/agents-at-work.ts';
+import { AGENTS, chatWith, quietIn, shownIn } from './_support/chats.ts';
+
+const work = agentsAtWork();
+
+/** A thread two agents have a session of */
+function thread() {
+  const id = transact(() => threadCommands.create({ topic: 'A chat', instructions: '' }).id);
+  const [one, other] = transact(() => ['claude-code', 'codex'].map((provider) => addSession({ thread: id, provider, ref: 'a session' })));
+  const add = (session: IdOf, over: Partial<Turn> = {}) =>
+    addTurn({ thread: id, session, state: 'done', requests: [], ref: 'a turn', endedAt: 1, ...over });
+  const say = (sender: 'user' | 'assistant' | 'system', text: string, over = {}) =>
+    chatCommands.addMessage({ threadId: id, text, sender, ...over });
+  return {
+    one,
+    other,
+    say: (...message: Parameters<typeof say>) => transact(() => say(...message)),
+    /** What the user told an agent, which is answered, and what it answered */
+    turn: (session: IdOf, text: string, over: Partial<Turn> = {}): IdOf =>
+      transact(() => {
+        const turn = add(session, over);
+        const { id: message } = say('user', text, { turn });
+        say('assistant', `${text}!`, { turn });
+        return message;
+      }),
+    /** What an agent shortened its session to, or what was said from a message on */
+    summary(session: IdOf, text: string, compactsFrom?: IdOf): void {
+      const turn = transact(() => add(session, { ref: undefined, compacts: true, compactsFrom }));
+      const summary = createSummary(turnById(turn)!, 'An agent');
+      summary.say(text, 'all of it');
+      summary.end({ outcome: 'done' });
+    },
+    /** What an agent is told above what the user says to it next */
+    told(session: IdOf, over: { ref?: undefined } = {}) {
+      const next = turnById(transact(() => add(session, { state: 'queued', ref: undefined, endedAt: undefined })))!;
+      const { history, unheard } = toldBefore(next, { ...sessionById(session)!, ...over });
+      return { history: linesOf(history), unheard: linesOf(unheard) };
+    },
+  };
+}
+
+const linesOf = (told: string | undefined) =>
+  told
+  && [...told.matchAll(/^(?:User|Assistant):\n(\(A summary of what was said here\)\n)?(.+)$/gm)].map(([, summary, line]) =>
+    summary ? `= ${line}` : line,
+  );
+
+it('is nothing where nothing was said', () => {
+  const { one, told } = thread();
+  expect(told(one)).toEqual({});
+});
+
+it('is all of it for a session that is new', () => {
+  const { one, other, turn, told } = thread();
+  turn(one, 'apples');
+  turn(other, 'pears');
+  expect(told(other, { ref: undefined })).toEqual({ history: ['apples', 'apples!', 'pears', 'pears!'] });
+});
+
+it('is what was said since it last spoke, and nothing where that is nothing', () => {
+  const { one, other, turn, told } = thread();
+  const all = ['apples', 'apples!', 'pears', 'pears!', 'plums', 'plums!'];
+  turn(one, 'apples');
+  turn(other, 'pears');
+  turn(one, 'plums');
+  expect(told(one)).toEqual({ history: all });
+  expect(told(other)).toEqual({ history: all, unheard: ['plums', 'plums!'] });
+});
+
+it('is what the user said to it, where that never got to it', () => {
+  const { one, turn, told } = thread();
+  turn(one, 'apples');
+  turn(one, 'pears', { state: 'failed', ref: undefined });
+  expect(told(one).unheard).toEqual(['pears', 'pears!']);
+});
+
+it('leaves out what was not said to an agent, or by one', () => {
+  const { one, other, say, turn, told } = thread();
+  turn(other, 'apples');
+  say('user', '/status', { isCommand: true, command: 'status' });
+  say('assistant', 'Shall it?', { autoHide: true });
+  say('system', 'Context window is 26% full');
+  say('user', 'never mind', { status: 'cancelled' });
+  say('user', 'look', { references: { files: [{ path: '/work/a.txt', name: 'a.txt' }] } });
+  expect(told(one).unheard).toEqual(['apples', 'apples!', 'look']);
+});
+
+it('says how much of a long conversation is left out', () => {
+  const { one, other, turn } = thread();
+  for (let count = 0; count < 30; count++) turn(other, `apples ${count}`);
+  const { thread: id } = sessionById(one)!;
+  const next = turnById(transact(() => addTurn({ thread: id, session: one, state: 'queued', requests: [] })))!;
+  expect(toldBefore(next, sessionById(one)!).unheard).toContain('[20 earlier messages omitted]');
+});
+
+describe('a summary', () => {
+  it('takes the place of what its agent had heard, and of nothing else', () => {
+    const { one, other, turn, summary, told } = thread();
+    turn(one, 'apples');
+    turn(other, 'pears');
+    turn(one, 'plums');
+    turn(other, 'cherries');
+    summary(one, 'We spoke of apples, pears and plums');
+    expect(told(one)).toEqual({
+      history: ['cherries', 'cherries!', '= We spoke of apples, pears and plums'],
+      unheard: ['cherries', 'cherries!'],
+    });
+    expect(told(other).unheard).toEqual(['= We spoke of apples, pears and plums']);
+  });
+
+  it('takes the place of an earlier one, and is told with what is said after it', () => {
+    const { one, other, turn, summary, told } = thread();
+    turn(one, 'apples');
+    summary(one, 'We spoke of apples');
+    turn(one, 'pears');
+    summary(one, 'We spoke of apples and pears');
+    turn(one, 'plums');
+    expect(told(one).unheard).toBeUndefined();
+    expect(told(other).unheard).toEqual(['= We spoke of apples and pears', 'plums', 'plums!']);
+  });
+
+  it('of what was said from a message on takes the place of that alone, and is told to every agent', () => {
+    const { one, other, turn, summary, told } = thread();
+    turn(one, 'apples');
+    const from = turn(one, 'pears');
+    turn(other, 'plums');
+    summary(one, 'We spoke of pears and plums', from);
+    expect(told(one).unheard).toEqual(['= We spoke of pears and plums']);
+    expect(told(other).unheard).toEqual(['apples', 'apples!', '= We spoke of pears and plums']);
+    turn(one, 'cherries');
+    expect(told(one).unheard).toBeUndefined();
+    expect(told(other).history).toEqual(['apples', 'apples!', '= We spoke of pears and plums', 'cherries', 'cherries!']);
+  });
+});
+
+it('is told by the app to agents that take turns', async () => {
+  const [one, other] = AGENTS.map(({ provider }) => provider);
+  const { thread: id, say } = chatWith(work, one);
+  for (const [agent, text] of [
+    [one, 'say apples'],
+    [other, 'say pears'],
+    [one, 'say plums'],
+    [other, 'say cherries'],
+  ] as const) {
+    say(text, { agent: agent.id });
+    await quietIn(id);
+  }
+  const told = (since: string) =>
+    work.fakes
+      .journal()
+      .map(({ told: line }) => JSON.stringify(line ?? ''))
+      .find((line) => line.includes(`${since}"`));
+  expect(told('say pears')).toMatch(/say apples.*Assistant:\\+n+apples/);
+  expect(told('say plums')).toMatch(/say pears.*Assistant:\\+n+pears/);
+  expect(told('say plums')).not.toContain('say apples');
+  expect(told('say cherries')).toMatch(/say plums.*Assistant:\\+n+plums/);
+  expect(told('say cherries')).not.toMatch(/say apples|say pears/);
+  expect(shownIn(id)).toHaveLength(8);
+});

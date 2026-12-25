@@ -1,0 +1,232 @@
+// What the Codex app server is asked, asks and says: JSON-RPC without its `jsonrpc` field, a line of JSON each. Only what
+// is used here is typed. All of it is `codex-rs/app-server-protocol` in openai/codex.
+
+// ─── What it is asked ────────────────────────────────────────────────────────
+
+/** Each request by its method: what it takes, and what it answers */
+export interface CodexMethods {
+  'initialize': { takes: { clientInfo: { name: string; version: string }; capabilities: { experimentalApi: boolean } }; answers: unknown };
+  'thread/start': { takes: ThreadOptions & { cwd: string }; answers: ThreadOpened };
+  'thread/resume': { takes: ThreadOptions & { threadId: string }; answers: ThreadOpened };
+  'thread/fork': { takes: ThreadOptions & { threadId: string; cwd: string }; answers: ThreadOpened };
+  'thread/read': { takes: { threadId: string; includeTurns: boolean }; answers: { thread: CodexThread } };
+  /** Drops the last turns of a thread it has open, by how many. The files they changed stay as they are */
+  'thread/rollback': { takes: { threadId: string; numTurns: number }; answers: unknown };
+  /** A turn of the thread by itself, which is over once the thread is its summary */
+  'thread/compact/start': { takes: { threadId: string }; answers: unknown };
+  'thread/list': { takes: ThreadQuery; answers: { data: CodexThread[]; nextCursor?: string | null } };
+  'thread/name/set': { takes: { threadId: string; name: string }; answers: unknown };
+  'turn/start': { takes: TurnOptions & { threadId: string; input: UserInput[] }; answers: unknown };
+  /** Answers once the turn is stopped, which `turn/completed` says as well */
+  'turn/interrupt': { takes: { threadId: string; turnId: string }; answers: unknown };
+  'account/read': {
+    takes: { refreshToken: boolean };
+    answers: { account?: { type?: string; email?: string } | null; requiresOpenaiAuth?: boolean };
+  };
+  /** The configuration as it holds in a folder, every layer of it put together */
+  'config/read': { takes: { includeLayers: boolean; cwd?: string }; answers: { config?: Record<string, unknown> } };
+  'config/value/write': { takes: { keyPath: string; value: unknown; mergeStrategy: 'replace' }; answers: unknown };
+  'model/list': { takes: { limit: number; includeHidden: boolean }; answers: { data: CodexModel[] } };
+  /** For each of the folders, the skills it finds there */
+  'skills/list': { takes: { cwds?: string[]; forceReload: boolean }; answers: { data: Array<{ skills?: CodexSkill[] }> } };
+  'mcpServerStatus/list': { takes: { limit: number; detail: 'toolsAndAuthOnly' }; answers: { data: McpServer[] } };
+}
+
+interface CodexModel {
+  id: string;
+  displayName?: string;
+  isDefault?: boolean;
+  hidden?: boolean;
+}
+
+interface CodexSkill {
+  name: string;
+  path?: string;
+}
+
+interface McpServer {
+  name: string;
+  tools?: Record<string, unknown>;
+  authStatus?: string;
+}
+
+/** What a thread is opened on. A thread the server has open already keeps what it was opened with */
+export interface ThreadOptions {
+  model?: string;
+  sandbox: string;
+  approvalsReviewer: string;
+  /** Over the user's own configuration, by its keys */
+  config: Record<string, unknown>;
+  developerInstructions?: string;
+}
+
+export interface ThreadOpened {
+  thread: CodexThread;
+  model?: string;
+  reasoningEffort?: string | null;
+  cwd?: string;
+}
+
+interface ThreadQuery {
+  limit: number;
+  cursor?: string;
+  cwd?: string;
+  sortKey: 'updated_at';
+  sortDirection: 'desc';
+  /** Where the threads were started; it lists the terminal's alone where this is not given */
+  sourceKinds: string[];
+  archived: boolean;
+}
+
+/** What a turn runs on, and those after it until told otherwise */
+export interface TurnOptions {
+  cwd: string;
+  model?: string;
+  effort?: string;
+  approvalsReviewer: string;
+  sandboxPolicy: SandboxPolicy;
+  /** A mode names the model and effort it runs on, over the turn's own */
+  collaborationMode?: {
+    mode: 'plan' | 'default';
+    settings: { model: string; reasoning_effort: string | null; developer_instructions: null };
+  };
+}
+
+export type SandboxPolicy =
+  | { type: 'readOnly' }
+  | { type: 'workspaceWrite'; writableRoots: string[]; networkAccess: boolean }
+  | { type: 'dangerFullAccess' };
+
+/** What a turn is told: text, or an image by its address, which may hold all of it (`data:`) */
+export type UserInput = { type: 'text'; text: string } | { type: 'image'; url: string };
+
+/** A session, as Codex calls it */
+export interface CodexThread {
+  id: string;
+  name?: string | null;
+  /** The start of what the user said first */
+  preview?: string | null;
+  cwd?: string;
+  /** In seconds since the epoch */
+  updatedAt?: number;
+  /** Oldest first, where they were asked for */
+  turns?: CodexTurn[];
+}
+
+export interface CodexTurn {
+  id: string;
+  /** In seconds since the epoch */
+  startedAt?: number | null;
+  /** What was said and done in it: the user's words are in `content`, the agent's and its plans in `text` */
+  items?: Array<{ type: string; text?: string; content?: Array<{ type?: string; text?: string }> }>;
+}
+
+// ─── What it says of a turn ──────────────────────────────────────────────────
+
+/** Its notifications, by method. Each has the `threadId` it is of */
+interface Notifications {
+  'turn/started': { turn: { id: string } };
+  'turn/completed': { turn: { id: string; status: 'completed' | 'interrupted' | 'failed'; error?: { message: string } | null } };
+  'item/started': { item: CodexItem };
+  'item/completed': { item: CodexItem };
+  'item/agentMessage/delta': { itemId: string; delta: string };
+  'item/reasoning/summaryTextDelta': { itemId: string; summaryIndex: number; delta: string };
+  'item/reasoning/textDelta': { itemId: string; delta: string };
+  /** Sent as each of the model's answers is in, and again with the same counts: `last` is what the last one used */
+  'thread/tokenUsage/updated': {
+    turnId: string;
+    tokenUsage: { total: TokenCounts; last: TokenCounts; modelContextWindow?: number | null };
+  };
+  /** One of its requests waits for no answer any more: it had one, or the turn that asked is over */
+  'serverRequest/resolved': { requestId: number };
+  /** With `willRetry` it tries again by itself; otherwise the turn is about to end as failed */
+  'error': { error: { message: string }; willRetry?: boolean };
+}
+
+export type CodexNotification = { [Method in keyof Notifications]: { method: Method; params: Notifications[Method] } }[keyof Notifications];
+
+export interface TokenCounts {
+  /** `cachedInputTokens` of them from the cache */
+  inputTokens: number;
+  cachedInputTokens?: number;
+  /** `reasoningOutputTokens` of them thought, and not said */
+  outputTokens: number;
+  reasoningOutputTokens?: number;
+}
+
+/** What a turn says or does. Others there are, which nothing here reads: the user's message, a train of thought */
+export type CodexItem = MessageItem | ToolItem;
+
+interface MessageItem {
+  type: 'agentMessage' | 'plan';
+  id: string;
+  text: string;
+}
+
+export type ToolItem = {
+  id: string;
+  status: 'inProgress' | 'completed' | 'failed' | 'declined';
+  durationMs?: number | null;
+} & (
+  | {
+      type: 'commandExecution';
+      command: string;
+      cwd: string;
+      commandActions?: CommandAction[];
+      aggregatedOutput?: string | null;
+      exitCode?: number | null;
+    }
+  | { type: 'fileChange'; changes: FileChange[] }
+  | { type: 'mcpToolCall'; server: string; tool: string; arguments?: unknown; error?: { message: string } | null }
+);
+
+/** Something a command does, as far as it can tell: it reads files and looks through them by commands alone */
+export interface CommandAction {
+  type: 'read' | 'listFiles' | 'search' | 'unknown';
+}
+
+/** A file that was changed. One that was moved is an update of where it was, which says where it went */
+export interface FileChange {
+  path: string;
+  kind: { type: 'add' } | { type: 'delete' } | { type: 'update'; move_path?: string | null };
+}
+
+// ─── What it asks ────────────────────────────────────────────────────────────
+
+/** What it waits for the user to answer, by method. Each has the `threadId` it is of */
+interface Requests {
+  /** With no command, it is for the network, which a command that runs already reaches for */
+  'item/commandExecution/requestApproval': {
+    itemId: string;
+    command?: string | null;
+    cwd?: string | null;
+    reason?: string | null;
+    networkApprovalContext?: { host: string } | null;
+  };
+  /** What it would change is on the item, which was started before this is asked */
+  'item/fileChange/requestApproval': { itemId: string; reason?: string | null; grantRoot?: string | null };
+  /** Its model's own questions, and those of a tool it was given */
+  'item/tool/requestUserInput': { itemId: string; questions: CodexQuestion[] };
+}
+
+export type CodexRequest = { [Method in keyof Requests]: { method: Method; id: number; params: Requests[Method] } }[keyof Requests];
+
+/** What each is told where nobody is there to answer it. Codex waits on one that has no answer */
+export const UNANSWERED: { readonly [Method in keyof Requests]: object } = {
+  'item/commandExecution/requestApproval': { decision: 'decline' },
+  'item/fileChange/requestApproval': { decision: 'decline' },
+  'item/tool/requestUserInput': { answers: {} },
+};
+
+export interface CodexQuestion {
+  id: string;
+  /** What it is about, in a word or two */
+  header: string;
+  question: string;
+  /** Whether the user may answer in words of their own */
+  isOther: boolean;
+  /** Whether the answer is not to be shown or kept */
+  isSecret: boolean;
+  /** None where only the user's own words will do */
+  options: Array<{ label: string; description: string }> | null;
+}

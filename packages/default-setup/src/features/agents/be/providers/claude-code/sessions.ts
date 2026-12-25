@@ -1,0 +1,185 @@
+// Claude Code's sessions, read from where it keeps them: a file of JSON lines each, in a folder named after the one the
+// session was started in. The CLI has no command that lists them, or says what is in one.
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { decodeNdjson } from '#features/code/be/utils/ndjson.ts';
+import { eachAtMost } from '../../at-most.ts';
+import type { SessionAt, SessionSummary, SessionTranscript } from '../../provider.ts';
+import { nameFrom } from '../../session-name.ts';
+import { configFolder } from './program.ts';
+import { textOf } from './tools.ts';
+
+/** A line of a session's file, as far as it is read here. The CLI writes more kinds, and more on each */
+interface SessionLine {
+  type?: string;
+  subtype?: string;
+  uuid?: string;
+  cwd?: string;
+  timestamp?: string;
+  message?: { role?: string; content?: unknown };
+  /** Said by an agent that the session's own started */
+  isSidechain?: boolean;
+  /** Written by the CLI for the model, and nothing the user said */
+  isMeta?: boolean;
+  isCompactSummary?: boolean;
+}
+
+/** How much of a file's start and end is looked through for its title, which the CLI writes again as it goes */
+const TITLE_BYTES = 4096;
+
+/** What a session is found by */
+type SessionPlace = Pick<SessionAt, 'ref' | 'cwd'>;
+
+/** Whether the CLI still has the session, which it finds by the folder it is started in */
+export async function hasSession({ ref, cwd }: SessionPlace): Promise<boolean> {
+  return (await fileAt(path.join(await folderFor(cwd), `${ref}.jsonl`))) !== undefined;
+}
+
+/** Whether the session still loads the reply: what was said before it was compacted, it no longer does */
+export async function hasReply({ ref, cwd }: SessionPlace, uuid: string): Promise<boolean> {
+  let has = false;
+  try {
+    for await (const line of linesOf(path.join(await folderFor(cwd), `${ref}.jsonl`))) {
+      if (line.subtype === 'compact_boundary') has = false;
+      else if (line.type === 'assistant' && line.uuid === uuid) has = true;
+    }
+  } catch {
+    return false;
+  }
+  return has;
+}
+
+export async function listSessions({ cwd, limit }: { cwd?: string; limit: number }): Promise<SessionSummary[]> {
+  const folders = cwd === undefined ? await subfolders() : [await folderFor(cwd)];
+  const files = (await Promise.all(folders.map(sessionFiles))).flat().sort((a, b) => b.updatedAt - a.updatedAt);
+  return eachAtMost(8, files.slice(0, limit), summaryOf);
+}
+
+export async function readSession(ref: string): Promise<SessionTranscript | undefined> {
+  const file = await findFile(ref);
+  if (!file) return undefined;
+  const turns: SessionTranscript['turns'] = [];
+  for await (const { type, uuid = '', message, timestamp, ...line } of linesOf(file.path)) {
+    if (line.isSidechain || line.isMeta || line.isCompactSummary) continue;
+    const text = textOf(message?.content);
+    // What a tool answered is a line of the user's as well, with no text on it
+    if (type === 'user' && text && !text.startsWith('[Request interrupted by user')) {
+      turns.push({ ref: `${uuid}/`, user: text, reply: '', ...(timestamp && { at: Date.parse(timestamp) }) });
+    }
+    const turn = turns.at(-1);
+    if (type !== 'assistant' || !turn) continue;
+    turn.ref = `${turn.ref.split('/')[0]}/${uuid}`;
+    if (text) turn.reply = turn.reply ? `${turn.reply}\n\n${text}` : text;
+  }
+  return { ...(await summaryOf(file)), turns };
+}
+
+export async function renameSession(ref: string, title: string): Promise<void> {
+  const file = await findFile(ref);
+  if (!file) throw new Error('Claude Code no longer has this session');
+  const line = { type: 'metadata', customTitle: title, updatedAt: new Date().toISOString() };
+  await fs.promises.appendFile(file.path, `${JSON.stringify(line)}\n`);
+}
+
+// ─── Where they are ──────────────────────────────────────────────────────────
+
+interface SessionFile {
+  ref: string;
+  path: string;
+  size: number;
+  updatedAt: number;
+}
+
+const projectsFolder = () => path.join(configFolder(), 'projects');
+
+/** How much of a path the CLI keeps in the name of its folder */
+const NAME_LENGTH = 200;
+
+/**
+ * The folder the CLI keeps the sessions of `cwd` in, there or not: its path as a name. A longer one is cut and ends in a
+ * hash the CLI's documentation says nothing of, so that folder is found by where its sessions say they were started.
+ */
+async function folderFor(cwd: string): Promise<string> {
+  const name = cwd.replace(/[^a-zA-Z0-9]/g, '-');
+  const kept = name.slice(0, NAME_LENGTH);
+  if (kept !== name) {
+    for (const folder of await subfolders()) {
+      if (path.basename(folder).startsWith(`${kept}-`) && (await startFolderIn(folder)) === cwd) return folder;
+    }
+  }
+  return path.join(projectsFolder(), kept);
+}
+
+/** Where the sessions of a folder were started, by the first of them that says it */
+async function startFolderIn(folder: string): Promise<string | undefined> {
+  for (const file of await sessionFiles(folder)) {
+    const { cwd } = await summaryOf(file);
+    if (cwd) return cwd;
+  }
+  return undefined;
+}
+
+async function subfolders(): Promise<string[]> {
+  const entries = await fs.promises.readdir(projectsFolder(), { withFileTypes: true }).catch(orNone);
+  return entries.filter((entry) => entry.isDirectory()).map((entry) => path.join(projectsFolder(), entry.name));
+}
+
+async function sessionFiles(folder: string): Promise<SessionFile[]> {
+  const names = await fs.promises.readdir(folder).catch(orNone);
+  const files = names.filter((name) => name.endsWith('.jsonl')).map((name) => fileAt(path.join(folder, name)));
+  return (await Promise.all(files)).filter((file) => file !== undefined);
+}
+
+/** The session's file, whichever folder it is in */
+async function findFile(ref: string): Promise<SessionFile | undefined> {
+  // It becomes part of a path, and may have been typed
+  if (!/^[\w-]+$/.test(ref)) return undefined;
+  const files = await Promise.all((await subfolders()).map((folder) => fileAt(path.join(folder, `${ref}.jsonl`))));
+  return files.find((file) => file !== undefined);
+}
+
+async function fileAt(file: string): Promise<SessionFile | undefined> {
+  const stat = await fs.promises.stat(file).catch(() => undefined);
+  return stat && { ref: path.basename(file, '.jsonl'), path: file, size: stat.size, updatedAt: stat.mtimeMs };
+}
+
+function orNone(error: NodeJS.ErrnoException): never[] {
+  if (error.code === 'ENOENT') return [];
+  throw error;
+}
+
+// ─── What is in them ─────────────────────────────────────────────────────────
+
+/** A session's lines. One that is no JSON is the one the CLI was writing as it was ended */
+async function* linesOf(file: string): AsyncGenerator<SessionLine> {
+  for await (const line of decodeNdjson(fs.createReadStream(file))) if (line.ok) yield line.value as SessionLine;
+}
+
+/** What a list says of a session. Its folder is on its lines: the name of the one it is in can't be read back to it */
+async function summaryOf({ ref, path: file, size, updatedAt }: SessionFile): Promise<SessionSummary> {
+  let cwd: string | undefined;
+  let title = await titleIn(file, size);
+  for await (const line of linesOf(file)) {
+    cwd ??= line.cwd;
+    if (line.type === 'user' && !line.isMeta) title ||= nameFrom(textOf(line.message?.content));
+    if (cwd && title) break;
+  }
+  return { ref, title: title || `Session ${ref.slice(0, 8)}`, cwd, updatedAt };
+}
+
+/** The title the user gave it, or else the one the CLI made up: the last of each that the file's end or start has */
+async function titleIn(file: string, size: number): Promise<string | undefined> {
+  await using handle = await fs.promises.open(file, 'r');
+  const read = async (from: number) => {
+    const { buffer, bytesRead } = await handle.read(Buffer.alloc(TITLE_BYTES), 0, TITLE_BYTES, from);
+    return buffer.toString('utf8', 0, bytesRead);
+  };
+  const [start, end] = await Promise.all([read(0), read(Math.max(0, size - TITLE_BYTES))]);
+  return lastValue(end, 'customTitle') ?? lastValue(start, 'customTitle') ?? lastValue(end, 'aiTitle') ?? lastValue(start, 'aiTitle');
+}
+
+/** The last string a piece of JSON lines gives `field`, which need not have whole lines at its ends */
+function lastValue(text: string, field: string): string | undefined {
+  const last = [...text.matchAll(new RegExp(`"${field}":\\s*("(?:[^"\\\\]|\\\\.)*")`, 'g'))].at(-1);
+  return last && (JSON.parse(last[1]) as string);
+}

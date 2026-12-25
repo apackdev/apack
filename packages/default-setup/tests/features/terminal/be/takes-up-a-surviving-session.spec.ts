@@ -1,0 +1,104 @@
+// A session that outlived this process is taken up again, not replaced.
+//
+// **Two different things are called restoring, and only one of them loses anything.** Electron main holds
+// the broker's sessions for the life of the app, so a restart of the *API* — a dev reload, a crash-restart —
+// leaves every shell running with its output intact. A restart of the *app* ends them with the hold, and
+// what comes back there is the record: a new shell in the old one's directory.
+//
+// Without the first of those, the surviving shells are worse than lost. They keep running with no listener
+// and no handle in the process that would have to kill them, a fresh shell is spawned beside each, and both
+// accumulate on every restart until the app quits. The row carries the session's id for exactly this, and
+// the id is a name rather than a handle: a stale one is offered to the broker and refused, which is how a
+// session that survived is told from one that did not.
+import { describe, expect, it } from 'vitest';
+import { resetTestData, startApp } from '@apackdev/tools/testing/harness';
+import { recordingBroker } from './_support/recording-broker.ts';
+import { answered } from '../../../_support/asks.ts';
+import { terminalCommands, terminalQueries } from '#features/terminal/be/repository/index.ts';
+import { services } from '@apackdev/sdk/services';
+import { newId } from '#generated/ears.ts';
+import { defaultShell } from '#features/terminal/be/known-shells.ts';
+import type { TerminalInfo } from '#features/terminal/be/types.ts';
+
+/** A row naming a session, as the run before this one would have left it */
+function aRowNaming(session: string | undefined) {
+  const id = newId('Terminal');
+  terminalCommands.create({
+    id,
+    title: 'survivor',
+    shell: defaultShell(),
+    cwd: '/tmp',
+    ...(session && { session }),
+  });
+  return id;
+}
+
+describe('restoring a terminal whose session is still running', () => {
+  it('takes up the session rather than spawning beside it', async () => {
+    const broker = recordingBroker({ pidBase: 7000 });
+    // A session alive in the broker that this instance knows nothing about, which is exactly what an API
+    // restart leaves behind: opened through the service's own door, then orphaned by the restart
+    const survivor = await services.terminal.open({ cols: 80, rows: 24 }, { onExit() {} });
+    const id = aRowNaming(survivor.id);
+
+    const app = await startApp({ systems: ['terminal'] });
+    await app.connect();
+    const listed = await answered<TerminalInfo[]>(app.ask('terminal', 'LIST'));
+
+    expect(broker.adopted, 'the stored session was never offered to the broker').toEqual([survivor.id]);
+    expect(broker.opened, 'a second shell was started for a terminal that already had one').toHaveLength(1);
+    expect(
+      listed.filter((one) => one.id === id),
+      'the terminal is there, over the shell that survived',
+    ).toHaveLength(1);
+    await app.stop();
+    resetTestData();
+  });
+
+  it('names the same session and shell as before, so no window reads a boundary that is not there', async () => {
+    const broker = recordingBroker({ pidBase: 7100 });
+    const survivor = await services.terminal.open({ cols: 80, rows: 24 }, { onExit() {} });
+    const id = aRowNaming(survivor.id);
+
+    const app = await startApp({ systems: ['terminal'] });
+    await app.connect();
+    const listed = await answered<TerminalInfo[]>(app.ask('terminal', 'LIST'));
+
+    // A window tells one shell from the next by its session, and says so where it changes
+    expect(listed.find((one) => one.id === id)).toMatchObject({ session: survivor.id, pid: survivor.pid, active: true });
+    expect(broker.opened).toHaveLength(1);
+    await app.stop();
+    resetTestData();
+  });
+
+  it('starts exactly one shell when the session is gone', async () => {
+    const broker = recordingBroker({ pidBase: 7200 });
+    // What every row looks like after a full app restart: the hold closed, so the broker ended them all
+    const id = aRowNaming('broker-from-a-run-that-ended');
+
+    const app = await startApp({ systems: ['terminal'] });
+    await app.connect();
+    const listed = await answered<TerminalInfo[]>(app.ask('terminal', 'LIST'));
+
+    expect(broker.adopted, 'the id was not offered, so the refusal never happened').toEqual(['broker-from-a-run-that-ended']);
+    expect(broker.opened, 'a refused adoption has to fall back to one shell, and only one').toHaveLength(1);
+    const restored = listed.find((one) => one.id === id);
+    expect(restored?.pid, 'a shell this process started answers a pid').toBe(7201);
+    await app.stop();
+    resetTestData();
+  });
+
+  it('records the session of every shell it starts, so the next restart can take it up', async () => {
+    recordingBroker({ pidBase: 7300 });
+    const app = await startApp({ systems: ['terminal'] });
+    await app.connect();
+
+    const info = await answered<TerminalInfo>(app.ask('terminal', 'CREATE', {}));
+
+    // Unrecorded, this whole mechanism is inert: every row would fall through to a fresh shell for ever
+    const row = terminalQueries.byId(info.id);
+    expect(row?.session, 'the row names no session, so nothing could ever be taken up').toBeDefined();
+    await app.stop();
+    resetTestData();
+  });
+});

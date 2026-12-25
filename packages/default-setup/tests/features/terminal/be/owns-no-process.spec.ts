@@ -1,0 +1,120 @@
+// The guards for what the broker owning the process makes impossible. Each one fails if that is undone. What went wrong
+// without each is in `docs/archive/goals/goal-terminal-ownership.md`.
+import { describe, expect, it } from 'vitest';
+import { resetTestData, startApp } from '@apackdev/tools/testing/harness';
+import { recordingBroker } from './_support/recording-broker.ts';
+import { settingsOf } from '#generated/settings.ts';
+import { terminalQueries } from '#features/terminal/be/repository/index.ts';
+import { answered } from '../../../_support/asks.ts';
+import type { TerminalInfo } from '#features/terminal/be/types.ts';
+
+const WINDOW = 'c-main';
+
+async function openATerminal(app: Awaited<ReturnType<typeof startApp>>) {
+  const opened = await answered<TerminalInfo>(app.ask('terminal', 'CREATE', { title: 'one' }, { client: WINDOW }));
+  return opened.id;
+}
+
+describe('what the broker owning the process removes', () => {
+  it('declares no pid on a Terminal row, so nothing persisted can be killed by one', async () => {
+    const broker = recordingBroker({ pidBase: 4242 });
+    const app = await startApp({ systems: ['terminal'] });
+    await app.connect();
+    const id = await openATerminal(app);
+
+    const row = terminalQueries.byId(id as never);
+    expect(row, 'the terminal was written').toBeDefined();
+    // Not "the field is undefined": the attribute must not be *on the row at all*. A pid that is stored may name
+    // another process after a restart, so whoever reached for one there would end a stranger's
+    expect(Object.keys(row as object)).not.toContain('pid');
+    expect(broker.opened).toHaveLength(1);
+    await app.stop();
+  });
+
+  it('hears a shell from the moment it opens it, so what it does first cannot be dropped', async () => {
+    const broker = recordingBroker({ pidBase: 4242 });
+    const app = await startApp({ systems: ['terminal'] });
+    await app.connect();
+    await openATerminal(app);
+
+    // What a program does immediately reaches the surface, with no registration step in between
+    broker.happens('broker-1', { kind: 'clipboard', data: 'copied at once' });
+    expect(await app.nextEmit('code', 'terminal.CLIPBOARD')).toMatchObject({ data: { text: 'copied at once' } });
+    await app.stop();
+  });
+
+  it("sends a program's clipboard write to no window when the person has not allowed it", async () => {
+    const broker = recordingBroker({ pidBase: 4242 });
+    const app = await startApp({ systems: ['terminal'] });
+    await app.connect();
+    await openATerminal(app);
+
+    settingsOf('terminal').set({ path: ['clipboardWrite'], value: false });
+    try {
+      broker.happens('broker-1', { kind: 'clipboard', data: 'not allowed' });
+      await app.settle();
+      expect(app.emitted('code').filter((event) => event.type === 'terminal.CLIPBOARD')).toEqual([]);
+    } finally {
+      settingsOf('terminal').set({ path: ['clipboardWrite'], value: true });
+      await app.stop();
+    }
+  });
+
+  it('tells a window which session to draw, which it gets from the broker itself', async () => {
+    const broker = recordingBroker({ pidBase: 4242 });
+    const app = await startApp({ systems: ['terminal'] });
+    await app.connect();
+    await openATerminal(app);
+
+    const listed = await answered<TerminalInfo[]>(app.ask('terminal', 'LIST', {}, { client: WINDOW }));
+    expect(listed.at(-1)?.session).toBe(broker.opened[0]!.id);
+    await app.stop();
+  });
+
+  /**
+   * **Nothing in this process may end a session when it stops.** A session outlives the API on purpose, so
+   * the app's hold on the broker closing is what ends one — and that hold is Electron main's, not this
+   * process's. The broker's own suite proves a session survives a client leaving; this is the half above it,
+   * that the app does not ask for the kill anyway.
+   *
+   * **What it reaches is `onShutdown`**, which is what the harness and the API both run on the way out, and
+   * a `kill` there fails this case. Stopping the system ends its running subscriptions without killing broker
+   * sessions, which live in the broker process.
+   */
+  it('ends no session when the systems stop, which is what an API restart does', async () => {
+    const broker = recordingBroker({ pidBase: 4242 });
+    const app = await startApp({ systems: ['terminal'] });
+    await app.connect();
+    const id = await openATerminal(app);
+    expect(broker.opened).toHaveLength(1);
+
+    // What the API does to its systems as it ends, and what a pack reload does to the pack's
+    await app.stop();
+
+    expect(broker.terminated, 'stopping the systems ended a user s shell').toEqual([]);
+    expect(
+      terminalQueries.all().map((row) => row.id),
+      'the row stays, so the next boot restores it',
+    ).toEqual([id]);
+    resetTestData();
+  });
+
+  it('leaves no row behind when every terminal is closed', async () => {
+    recordingBroker({ pidBase: 4242 });
+    const app = await startApp({ systems: ['terminal'] });
+    await app.connect();
+    await openATerminal(app);
+    expect(terminalQueries.all()).toHaveLength(1);
+
+    const listed = await answered<TerminalInfo[]>(app.ask('terminal', 'LIST', {}, { client: WINDOW }));
+    for (const terminal of listed) {
+      await answered(app.ask('terminal', 'CLOSE', { terminalId: terminal.id }, { client: WINDOW }));
+    }
+
+    // The next boot restores every row there is, so one that is left opens a terminal that nobody has open. And nothing
+    // else removes one, so they would pile up, a row for every terminal that was ever opened
+    expect(terminalQueries.all(), 'a closed terminal leaves no row').toEqual([]);
+    await app.stop();
+    resetTestData();
+  });
+});

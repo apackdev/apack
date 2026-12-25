@@ -5,10 +5,8 @@ import * as path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { REPO_ROOT } from '@apackdev/host/build/packages-built';
-import { population } from '@apackdev/sdk/testing';
 import {
   ADAPTED,
-  ADAPTED_FIRST_PARTY,
   EXTRAS,
   OVERRIDES,
   appSbom,
@@ -22,14 +20,11 @@ import {
   packBundledPackages,
   renderNotices,
   sbomIdentity,
-  shippedSource,
   staleExtras,
-  uncreditedAdaptations,
   writeAppNotices,
   type NoticePackage,
   type Override,
 } from '../../../scripts/lib/third-party-notices.ts';
-import { repoFiles } from './_support/repo-files.ts';
 
 /**
  * The app's third-party notices (`scripts/lib/third-party-notices.ts`), written by `afterPack` into the packaged app:
@@ -430,16 +425,15 @@ describe('the notices written into the app', () => {
       ...extra,
     });
 
-  it('writes each text with the packages it covers', () => {
+  it('writes each text with the packages it covers, and that of a file adapted from elsewhere', () => {
     const setup = packaged();
-    const problems = write(setup, 'preview');
+    add(setup.licenses, { 'up-LICENSE': 'up license\r\nof two lines\r\n' });
+    const problems = write(setup, 'preview', {
+      adapted: [{ file: 'packages/a/src/ported.ts', upstream: 'up', license: 'MIT', files: ['up-LICENSE'] }],
+    });
     const text = fs.readFileSync(path.join(setup.app, 'THIRD-PARTY-NOTICES.txt'), 'utf8');
     expect(text).toContain('  ws 1.0.0, MIT, shipped\n\nws license');
-    // Each adapted file, with its texts, which the fixture's licenses directory holds as their own names
-    for (const { file, files } of ADAPTED) {
-      expect(text).toContain(`Adapted into apack's own code:\n  ${file}, from `);
-      expect(text).toContain(files.join('\n\n'));
-    }
+    expect(text).toContain("Adapted into apack's own code:\n  packages/a/src/ported.ts, from up, MIT\n\nup license\nof two lines\n");
     // Every override names a package this fixture does not carry
     expect(problems).toEqual(Object.keys(OVERRIDES).map((name) => expect.stringContaining(`OVERRIDES names ${name}`)));
   });
@@ -547,46 +541,6 @@ describe('the notices written into the app', () => {
 
 describe("third-party code adapted into the app's own files", () => {
   const credit = { file: 'packages/a/src/ported.ts', upstream: 'up', license: 'MIT', files: ['up-LICENSE'] };
-
-  it('reports a shipped source that says it was adapted, ported or copied from elsewhere and is not credited', () => {
-    const sources = ['Adapted from x', 'ported from y', 'Copied from z'].map((text, i) => ({
-      file: `packages/a/src/f${i}.ts`,
-      text: `// ${text}`,
-    }));
-    expect(uncreditedAdaptations(sources, [], {})).toEqual(
-      sources.map(({ file }) =>
-        expect.stringContaining(`${file} says its code was adapted from elsewhere, and ADAPTED does not credit it`),
-      ),
-    );
-  });
-
-  it('passes a credited file or an excused one, and source the app does not ship', () => {
-    const sources = [
-      { file: credit.file, text: '// Ported from up' },
-      { file: 'native/speech/helper.swift', text: '// adapted from our own helper' },
-      { file: 'packages/a/tests/a.spec.ts', text: '// copied from upstream' },
-      { file: 'packages/a/src/CLAUDE.md', text: 'ported from somewhere' },
-      { file: 'packages/a/src/plain.ts', text: '// imported from a module' },
-    ];
-    expect(uncreditedAdaptations(sources, [credit], { 'native/speech/helper.swift': 'first-party' })).toEqual([]);
-  });
-
-  it('reports an entry naming a file that no longer says it was adapted, or is gone', () => {
-    expect(uncreditedAdaptations([{ file: credit.file, text: '// all ours now' }], [credit], { 'native/x.sh': 'why' })).toEqual([
-      expect.stringContaining(`${credit.file} is named in ADAPTED or ADAPTED_FIRST_PARTY, and no shipped source by that name says`),
-      expect.stringContaining('native/x.sh is named in ADAPTED or ADAPTED_FIRST_PARTY'),
-    ]);
-  });
-
-  it('credits every shipped source in the tree that says it was adapted, each with its texts committed', () => {
-    const sources = population('shipped source files', repoFiles('packages', 'native').filter(shippedSource), { atLeast: 500 }).map(
-      (file) => ({ file, text: fs.readFileSync(path.join(REPO_ROOT, file), 'utf8') }),
-    );
-    expect(uncreditedAdaptations(sources)).toEqual([]);
-    expect(ADAPTED.length + Object.keys(ADAPTED_FIRST_PARTY).length).toBeGreaterThan(0);
-    const named = ADAPTED.flatMap(({ files }) => files);
-    expect(named.filter((file) => !fs.existsSync(path.join(REPO_ROOT, 'build', 'licenses', file)))).toEqual([]);
-  });
 
   it('ends the notices with each adapted file, where it is from, its license and its texts', () => {
     const text = renderNotices([], [], [{ ...credit, text: 'up license' }]);

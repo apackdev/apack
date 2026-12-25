@@ -1,0 +1,23 @@
+// What a script calls as `services` beside the app's own: what this pack's features give, for its shipped scripts and for the
+// editor that the user's are written in. Written out by the service rather than taken from the features, whose types hold all
+// of the pack: the editor's declarations are made of this. `tests/features/scripts/services.spec.ts` holds the two together.
+import type { agents } from '#features/agents/services.ts';
+import type { cliService } from '#features/code/be/services/cli.ts';
+import type { flows } from '#features/flows/services.ts';
+import type { pagesService } from '#features/pages/service.ts';
+import type { githubService } from '#features/pullRequests/be/github.ts';
+import type { data, scripts } from '#features/scripts/services.ts';
+import type { artifactService } from '#features/threads/be/services/artifact.ts';
+import type { chatService } from '#features/threads/be/services/chat.ts';
+
+export interface PackServices {
+  agents: typeof agents;
+  artifact: typeof artifactService;
+  chat: typeof chatService;
+  cli: typeof cliService;
+  data: typeof data;
+  flows: typeof flows;
+  github: typeof githubService;
+  pages: typeof pagesService;
+  scripts: typeof scripts;
+}

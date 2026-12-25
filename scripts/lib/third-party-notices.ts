@@ -7,14 +7,14 @@
  * **What the app carries, three ways.**
  *
  *   - As files: every package under a `node_modules` of the packaged app. Each also keeps its own license files there
- *     (`packaged-app-files.spec.ts`); this lists it again so the notices are whole in one place.
+ *     (`packaged-app-files.tree.spec.ts`); this lists it again so the notices are whole in one place.
  *   - Inlined into the app's own bundles: what the renderer, main, preload and server builds each recorded
  *     (`@apackdev/host/build/bundled-packages`, `recordBundledPackages`), from the staging build root.
  *   - Inlined into a built-in pack's bundles: what each bundle's source map, or esbuild's module comments in a bundle
  *     without one, names (`packBundledPackages`), with the bundlers' own injected code and the pack's CSS tooling. A
  *     pack's declared dependencies would not do: a pack can import a package hoisted into the repository's
- *     `node_modules` by another workspace, as the built-in pack does vidstack. Type declarations a pack rolls up into
- *     its `defs/` name the packages they come from only in their text, and are not read.
+ *     `node_modules` by another workspace. Type declarations a pack rolls up into its `defs/` name the packages they
+ *     come from only in their text, and are not read.
  *
  * **Where a package's text comes from**, first that applies: its own license, licence, notice and copying files, in
  * any case and with any extension; for a platform binary package, which ships none, its parent's (`PLATFORM_PARENTS`);
@@ -34,7 +34,7 @@
  * **Third-party code adapted into the app's own files** is credited at the end (`ADAPTED`): each file, where it is from,
  * and its license's texts, committed under `build/licenses/`. Every shipped source file that says it was adapted,
  * ported or copied from somewhere is named there or in `ADAPTED_FIRST_PARTY` (`uncreditedAdaptations`, which
- * `third-party-notices.spec.ts` runs over the tree).
+ * `adapted-code.tree.spec.ts` runs over the tree).
  *
  * Native code carries notices of its own, which this points to rather than repeats: Electron's and Chromium's
  * (`scripts/lib/electron-notices.ts`), elmdb's binding's and the terminal broker's, each shipped beside its binary.
@@ -96,7 +96,6 @@ export const PLATFORM_PARENTS: readonly (readonly [pattern: RegExp, parent: stri
   [/^@rollup\/rollup-/, 'rollup'],
   [/^@napi-rs\/keyring-/, '@napi-rs/keyring'],
   [/^@msgpackr-extract\/msgpackr-extract-/, 'msgpackr-extract'],
-  [/^@parcel\/watcher-/, '@parcel/watcher'],
 ];
 
 /** Texts a package adds to its own, or a platform binary package to its parent's, for what its binary is built from */
@@ -188,21 +187,7 @@ export interface Adaptation {
 }
 
 /** The app's own files adapted from third-party code */
-export const ADAPTED: readonly Adaptation[] = [
-  {
-    file: 'packages/default-setup/src/content/actions/codex/_helpers/goal-prompts.ts',
-    upstream: "OpenAI Codex's goal templates, https://github.com/openai/codex, codex-rs/ext/goal/templates/goals",
-    license: 'Apache-2.0',
-    // Apache-2.0 asks a derivative work to carry the license and the upstream's NOTICE
-    files: ['codex-LICENSE', 'codex-NOTICE'],
-  },
-  {
-    file: 'packages/apack-host/src/features/application/fe/input.ts',
-    upstream: "VueUse's useMagicKeys, https://github.com/vueuse/vueuse, packages/core/useMagicKeys",
-    license: 'MIT',
-    files: ['vueuse-LICENSE'],
-  },
-];
+export const ADAPTED: readonly Adaptation[] = [];
 
 /** What a source file says when its code came from elsewhere */
 export const SAYS_ADAPTED = /\b(adapted|ported|copied) from\b/i;
@@ -630,8 +615,8 @@ export function renderNotices(
     '',
     'apack is built from its own code and from third-party packages, each under its own license. This file holds the',
     'license and notices of each package the app carries, as files under its node_modules or inlined into its',
-    'bundles; a package carried as files also keeps its own license files beside it. It ends with the licenses of',
-    "third-party code adapted into apack's own files. Native code carries its own notices beside it:",
+    "bundles, and at its end those of any third-party code adapted into apack's own files. A package carried as files",
+    'also keeps its own license files beside it. Native code carries its own notices beside it:',
     '',
     ...pointers.map((pointer) => `  - ${pointer}`),
     '',
@@ -904,6 +889,8 @@ export function writeAppNotices(options: {
   native: readonly { pointer: string; files?: readonly string[] | null; problem?: string }[];
   /** What the packages' own files don't say: `OVERRIDES`, unless given */
   overrides?: Readonly<Record<string, Override>>;
+  /** The app's own files that hold code from elsewhere: `ADAPTED`, unless given */
+  adapted?: readonly Adaptation[];
   /** Where to write the app's CycloneDX SBOM (`appSbom`), with what it names beside the packages and the binaries their installs downloaded */
   sbom?: { file: string; app: { name: string; version: string }; identity: SbomIdentity; others: readonly SbomComponent[] };
 }): string[] {
@@ -956,7 +943,7 @@ export function writeAppNotices(options: {
       if (!fs.existsSync(file)) problems.push(`${file} is missing, so its binary would ship without its notices`);
     }
   }
-  const adapted = ADAPTED.map((entry) => ({
+  const adapted = (options.adapted ?? ADAPTED).map((entry) => ({
     ...entry,
     text: entry.files
       .map((file) => fs.readFileSync(path.join(options.licensesDir, file), 'utf8').replace(/\r\n/g, '\n').trim())

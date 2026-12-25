@@ -1,31 +1,25 @@
-// The API's composition binds the app the SDK reaches: its root event bus, its version, the engine, the
-// registered packs and the host services over the store openAppStore opened
+// The app's start binds the app the SDK reaches: its root event bus, its version, the engine, the registered packs and
+// the host services over the databases it opened
 import * as fs from 'node:fs';
-import * as os from 'node:os';
 import * as path from 'node:path';
+import { testPack } from '@apackdev/host/testing';
+import { boundEars } from '@apackdev/sdk/ears';
+import { getAppVersion } from '@apackdev/sdk/utils';
+import { untypedTell } from '@apackdev/sdk/events';
+import { boundHost } from '@apackdev/sdk/runtime/internals';
+import { createActionEmitter } from '@apackdev/sdk/services';
+import { state } from '@apackdev/state';
 import { afterAll, describe, expect, it } from 'vitest';
+import { startApp } from '../../src/runtime/index.ts';
+import { rootEvents } from '../../src/transport/emitter.ts';
+import { useDataDir } from '../_support/data-dir.ts';
 
-const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'api-bound-runtime-'));
-process.env.APACK_ENV = 'test';
-process.env.APACK_USER_DATA_DIR = dataDir;
-const { openAppStore } = await import('../../src/runtime/index.ts');
-const { database: store, engine, packs } = openAppStore();
-const { boundHost } = await import('@apackdev/sdk/runtime/internals');
-const { getAppVersion } = await import('@apackdev/sdk/env');
-const { createActionEmitter } = await import('@apackdev/sdk/services');
-const { services } = boundHost();
-const { untypedTell } = await import('@apackdev/sdk/events');
-const { boundEars } = await import('@apackdev/sdk/ears');
-const { repository } = await import('@apackdev/sdk/services');
-const { registerPack, unregisterPack } = packs;
-const { rootEvents } = await import('../../src/transport/emitter.ts');
-/** The app version the composition binds: the root package.json's */
+const dataDir = useDataDir('bound-runtime');
+const app = await startApp();
+afterAll(() => app.stop());
+const { engine, packs, services } = app;
+/** The app version the start binds: the root package.json's */
 const APP_VERSION: string = JSON.parse(fs.readFileSync(path.resolve(__dirname, '..', '..', '..', '..', 'package.json'), 'utf8')).version;
-
-afterAll(() => {
-  store.close();
-  fs.rmSync(dataDir, { recursive: true, force: true });
-});
 
 describe('the bound app', () => {
   it("is the API's bus and version, and the engine it created, bound", () => {
@@ -33,9 +27,8 @@ describe('the bound app', () => {
     expect(getAppVersion()).toBe(APP_VERSION);
     expect(boundHost().ears).toBe(engine);
     expect(boundHost().packs).toBe(packs);
+    expect(boundHost().services).toBe(services);
     expect(boundEars()).toBe(engine);
-    // The repositories are the registered packs': none is registered here, so a read names the one asked for
-    expect(() => repository.boundQueries).toThrow('"boundQueries" is not registered');
   });
 
   it('has the host services over the opened store', async () => {
@@ -47,23 +40,11 @@ describe('the bound app', () => {
   });
 
   it("reads the registered packs' services and systems", () => {
-    packs.catalog.setNative([
-      ...packs.catalog.getSnapshot().native,
-      {
-        id: 'bound-pack',
-        eventContracts: { memos: { system: { incoming: ['PING'], outgoing: [] } } },
-        services: { memoService: 'fixtures/services.ts#memoService' },
-        features: { memos: { description: 'Feature declaration fixture.' } },
-      },
-    ]);
     const memoService = { ping: () => 'pong' };
-    registerPack({
-      id: 'bound-pack',
-      features: { memos: { system: { machine: {} as never, receives: ['PING'] } } },
-      services: { memoService },
-    });
+    const system = state<{}, { type: 'PING' }>()({ on: { PING: () => {} } });
+    packs.registerPack(testPack({ id: 'bound-pack', features: { memos: { system, services: { memoService } } } }));
     const incoming: unknown[] = [];
-    const stop = rootEvents.onIncoming((event) => {
+    const stop = rootEvents.onSystemSend((event) => {
       incoming.push(event);
     });
     try {
@@ -72,11 +53,38 @@ describe('the bound app', () => {
       untypedTell('bound-pack/memos', { type: 'PING' });
     } finally {
       stop();
-      unregisterPack('bound-pack');
+      packs.unregisterPack('bound-pack');
     }
     expect(incoming).toEqual([
-      { to: 'bound-pack/memos', call: expect.any(String), event: { type: 'PING' } },
-      { to: 'bound-pack/memos', call: expect.any(String), event: { type: 'PING' } },
+      { to: 'bound-pack/memos', event: { type: 'PING' } },
+      { to: 'bound-pack/memos', event: { type: 'PING' } },
     ]);
+  });
+
+  it('tells what needs the person from the systems of the bus it runs', async () => {
+    const system = state<{ data: { rings: number } }, { type: 'RING' }>()({
+      data: { rings: 0 },
+      on: { RING: (_event, { data }) => ({ data: { rings: data.rings + 1 } }) },
+    });
+    const attention = ({ data }: { data: { rings: number } }) => data.rings;
+    packs.registerPack(testPack({ id: 'door-pack', features: { bell: { system, attention: attention as never } } }));
+    const systemIds = packs.getRegisteredPackSystemIds('door-pack');
+    app.bus.send({ type: 'ACTIVATE_PACK', packId: 'door-pack', systemIds });
+    const heard: unknown[] = [];
+    const settled = async () => {
+      await engine.admin.watchesSettled();
+      await new Promise((resolve) => setImmediate(resolve));
+    };
+    const following = app.views.watch({ ref: 'door-pack/bell', view: 'attention' }, (update) => heard.push(update.ok && update.value));
+    try {
+      await settled();
+      app.bus.getSystem('door-pack/bell')!.send({ type: 'RING' });
+      await settled();
+      expect(heard).toEqual([0, 1]);
+    } finally {
+      following.stop();
+      app.bus.send({ type: 'TEARDOWN_PACK', packId: 'door-pack', systemIds });
+      packs.unregisterPack('door-pack');
+    }
   });
 });

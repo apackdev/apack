@@ -1,29 +1,25 @@
-import { _declarationRevision } from '@apackdev/pack-format';
-// The API's boot and a tool opening the data dir (openAppDatabase, which apack db uses) read the same entities,
+// The running app and a tool opening its data dir (openAppDatabase, which apack db uses) read the same entities,
 // relations and roles: both open the store through @apackdev/host/database, and the tool reads the installed packs'
-// manifests where the API registers their code. Runs the built-in packs' built runtimes (npm run build:default-setup).
-import * as fs from 'node:fs';
-import * as os from 'node:os';
-import * as path from 'node:path';
-import { afterAll, describe, expect, it } from 'vitest';
+// manifests where the app registers their code. Runs the shipped pack's built runtime (npm run build:default-setup).
+import { openAppDatabase } from '@apackdev/host/database';
+import { transact, untypedCreate } from '@apackdev/sdk/ears';
 import type { Ears } from '@elmdb/ears';
-import { PACK_SNAPSHOT_FORMAT } from '@apackdev/pack-format';
-import { PACK_LAYOUT, sealPackBuild } from '@apackdev/host/packs';
+import { describe, expect, it } from 'vitest';
+import { startApp } from '../../src/runtime/index.ts';
+import { useDataDir } from '../_support/data-dir.ts';
+import { installPack } from '../_support/installed-pack.ts';
 
-const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'api-database-parity-'));
-process.env.APACK_ENV = 'test';
-process.env.APACK_USER_DATA_DIR = dataDir;
-const { openAppStore } = await import('../../src/runtime/index.ts');
-const { loadAppPacks, startPacks } = await import('@apackdev/host/packs/runtime');
-const { installPackFromLocal, installShippedPacks } = await import('@apackdev/host/packs');
-const { openAppDatabase } = await import('@apackdev/host/database');
-const { resolveAppEnvironment } = await import('@apackdev/sdk/env');
-const { unbindHost } = await import('@apackdev/sdk/runtime/internals');
-const { transact, untypedCreate } = await import('@apackdev/sdk/ears');
+const dataDir = useDataDir('database-parity', { shipping: true });
 
-const PACKAGES_DIR = path.resolve(__dirname, '..', '..', '..');
-
-afterAll(() => fs.rmSync(dataDir, { recursive: true, force: true }));
+/** Installs a pack that declares a role. The shipped one declares none */
+const installJournal = () =>
+  installPack({
+    definition: `{
+      id: 'journal',
+      name: 'Journal',
+      features: { journal: defineFeature({ description: 'Keeps a journal', roles: ['daily'] }) },
+    }`,
+  });
 
 /** Every entity with its attributes and roles, and every relation, in a stable order */
 function snapshot(ears: Ears) {
@@ -38,160 +34,79 @@ function snapshot(ears: Ears) {
   };
 }
 
-/**
- * The API's boot up to loading the packs (`setupBackend`): the packs the app ships installed into the data dir,
- * then every installed pack loaded. The caller closes the store.
- */
-async function bootApi() {
-  const app = openAppStore();
-  await installShippedPacks(PACKAGES_DIR, resolveAppEnvironment().packsDir, {
-    installedPacksFile: resolveAppEnvironment().installedPacksFile,
-  });
-  loadAppPacks(app.packs);
-  return app;
-}
-
-function closeApi(app: Awaited<ReturnType<typeof bootApi>>) {
-  app.packs.runShutdownHooks();
-  for (const pack of app.packs.loadedPacks()) app.packs.unregisterPack(pack.id);
-  app.database.close();
-  app.runHistory.database.close();
-  unbindHost();
-}
-
-/**
- * Installs an external pack declaring its own entity type, as `apack pack install` leaves one: the API registers its
- * runtime, the tool reads the manifest beside it
- */
-async function installExternalPack(id: string, entityType: string): Promise<void> {
-  const source = fs.mkdtempSync(path.join(os.tmpdir(), `${id}-`));
-  const ears = { entities: { [entityType]: entityType }, relKinds: {}, roles: {} };
-  fs.writeFileSync(
-    path.join(source, 'apack.json'),
-    JSON.stringify({ id, name: id, version: '1.0.0', data: { entities: { [entityType]: {} }, relations: {} } }),
-  );
-  fs.mkdirSync(path.join(source, 'dist', 'runtime'), { recursive: true });
-  fs.mkdirSync(path.join(source, 'dist', 'types'), { recursive: true });
-  fs.writeFileSync(
-    path.join(source, 'dist', PACK_LAYOUT.snapshot),
-    JSON.stringify({
-      declarationRevision: _declarationRevision(JSON.parse(fs.readFileSync(path.join(source, 'apack.json'), 'utf-8'))),
-      format: PACK_SNAPSHOT_FORMAT,
-      manifest: JSON.parse(fs.readFileSync(path.join(source, 'apack.json'), 'utf-8')),
-      types: { entities: {}, relKinds: {}, roles: {} },
-      entityDestinations: {},
-      facades: {},
-    }),
-  );
-  fs.writeFileSync(
-    path.join(source, 'dist', 'runtime', 'index.cjs'),
-    `module.exports = { registration: { id: ${JSON.stringify(id)}, ears: ${JSON.stringify(ears)} } };`
-      + `
-if (module.exports.registration) module.exports.registration.declarationRevision = '${_declarationRevision(JSON.parse(fs.readFileSync(path.join(source, 'apack.json'), 'utf-8')))}';`,
-  );
-  sealPackBuild(path.join(source, 'dist'), JSON.parse(fs.readFileSync(path.join(source, 'apack.json'), 'utf8')));
-  await installPackFromLocal(source, resolveAppEnvironment().packsDir);
-  fs.rmSync(source, { recursive: true, force: true });
-}
-
-describe('a data dir opened by the API and by openAppDatabase', () => {
+describe('a data dir opened by the app and by openAppDatabase', () => {
   it('reads the same entities, relations and roles', async () => {
-    // A first run applies the app's content; the user adds a note with a role and a relation
-    const first = await bootApi();
-    try {
-      startPacks(first.packs);
-      transact(() => {
-        untypedCreate('Note', {
-          id: 'Note-child',
-          title: 'child',
-          content: '',
-          icon: null,
-          noteType: 'document',
-          completed: false,
-          hideCompletedChildren: false,
-          displayOrder: 0,
-          lastSeen: 0,
-        });
-        untypedCreate('Note', {
-          id: 'Note-parity',
-          title: 'mine',
-          content: '',
-          icon: null,
-          noteType: 'document',
-          completed: false,
-          hideCompletedChildren: false,
-          displayOrder: 0,
-          lastSeen: 0,
-        })
-          .grant('assistant_birth')
-          .link('parent_of', 'Note-child');
-      });
-    } finally {
-      closeApi(first);
-    }
+    await installJournal();
+    // A first run brings the shipped pack's pages once they are read; the user adds a page with a role and a relation
+    const first = await startApp();
+    await expect.poll(() => first.engine.query('Document').count()).toBeGreaterThan(0);
+    transact(() => {
+      untypedCreate('Document', { id: 'Document-child', title: 'child' });
+      untypedCreate('Document', { id: 'Document-parity', title: 'mine' }).grant('daily').link('has_page', 'Document-child');
+    });
+    await first.stop();
 
-    const api = await bootApi();
-    const fromApi = snapshot(api.engine);
-    const types = api.packs.getRegisteredEntityTypes();
-    closeApi(api);
+    const app = await startApp();
+    const fromApp = snapshot(app.engine);
+    const types = app.packs.getRegisteredEntityTypes();
+    await app.stop();
 
     const db = await openAppDatabase({ env: 'test', userDataDir: dataDir, readOnly: true });
     const fromTool = snapshot(db.ears);
     db.close();
 
-    expect(fromApi.entities.length).toBeGreaterThan(10);
-    expect(fromApi.relations.length).toBeGreaterThan(0);
-    expect(fromApi.entities.some(({ roles }) => roles.length > 0)).toBe(true);
-    expect(fromApi.entities.find(({ id }) => id === 'Note-parity')).toMatchObject({ roles: ['assistant_birth'] });
-    expect(fromTool).toEqual(fromApi);
-    // The tool knows the built-in pack's entity types
+    const compared = new Set(fromApp.entities.map(({ attributes }) => attributes?.entityType));
+    expect([...compared]).toEqual(expect.arrayContaining(['AppState', 'Document', 'PageTree']));
+    expect(fromApp.relations.length).toBeGreaterThan(0);
+    expect(fromApp.entities.some(({ roles }) => roles.length > 0)).toBe(true);
+    expect(fromApp.entities.find(({ id }) => id === 'Document-parity')).toMatchObject({ roles: ['daily'] });
+    expect(fromTool).toEqual(fromApp);
+    // The tool knows the shipped pack's entity types
     expect(db.schema.getRegisteredEntityTypes()).toEqual(types);
   });
 });
 
-// The tool writes through the schema the app declared, so a row it creates is held to the rules the API's packs hold
-// theirs to, and lands where the API reads it
+// The tool writes through the schema the app declared, and starts a row with what the packs' manifests say of it, so what it
+// creates is the row the app would have made
 describe('what the tool writes', () => {
-  it('lands where the API reads it', async () => {
-    const booted = await bootApi();
-    closeApi(booted);
+  it('lands where the app reads it, as the row the app would have made', async () => {
+    await installJournal();
+    await (await startApp()).stop();
+    // With its times, or each would have the ones it was made at
+    const page = { createdAt: 1, updatedAt: 1, title: 'the same' };
 
     const db = await openAppDatabase({ env: 'test', userDataDir: dataDir });
-    // Every field a Note holds, as the app's schema requires
-    expect(() => untypedCreate('Note', { id: 'Note-bare' })).toThrow(expect.objectContaining({ code: 'REQUIRED_FIELD' }));
-    untypedCreate('Note', {
-      id: 'Note-tool',
-      title: 'from the tool',
-      content: '',
-      icon: null,
-      noteType: 'document',
-      completed: false,
-      hideCompletedChildren: false,
-      displayOrder: 0,
-      lastSeen: 0,
-    }).grant('assistant_birth');
+    untypedCreate('Document', { id: 'Document-tool', ...page }).grant('daily');
     db.close();
 
-    const api = await bootApi();
-    try {
-      // The note is in the data the API reads, with its role
-      expect(api.engine.getRow('Note-tool')?.title).toBe('from the tool');
-      expect([...api.engine.getRoles('Note-tool')]).toEqual(['assistant_birth']);
-    } finally {
-      closeApi(api);
-    }
+    await using app = await startApp();
+    transact(() => {
+      untypedCreate('Document', { id: 'Document-app', ...page }).grant('daily');
+    });
+    /** All of it but what is its own: its id, and its number */
+    const rowOf = (id: `Document-${string}`) => ({ ...app.engine.getRow(id), id: undefined, shortCode: undefined });
+    expect(rowOf('Document-tool')).toEqual(rowOf('Document-app'));
+    expect(rowOf('Document-tool')).toMatchObject({ title: 'the same', content: '', tags: [], favorite: false });
+    expect(app.engine.getRow('Document-tool')?.shortCode).toMatch(/^DOC-\d+$/);
+    expect([...app.engine.getRoles('Document-tool')]).toEqual(['daily']);
   });
 });
 
-// The tool takes the entity types of every installed pack, not only the built-in ones: an external pack's rows are
+// The tool takes the entity types of every installed pack, not only the shipped ones: an external pack's rows are
 // its user's data like any other
 describe('an installed external pack', () => {
-  it("is in the entity types the tool reconstructs, as it is in the API's registry", async () => {
-    await installExternalPack('memo-pack', 'Memo');
+  it("is in the entity types the tool reconstructs, as it is in the app's registry", async () => {
+    await installPack({
+      definition: `{
+        id: 'memo-pack',
+        name: 'Memos',
+        features: { memos: defineFeature({ description: 'Keeps memos', entities: { Memo: entity({ title: text() }) } }) },
+      }`,
+    });
 
-    const api = await bootApi();
-    const types = [...api.packs.getRegisteredEntityTypes()];
-    closeApi(api);
+    const app = await startApp();
+    const types = [...app.packs.getRegisteredEntityTypes()];
+    await app.stop();
 
     const db = await openAppDatabase({ env: 'test', userDataDir: dataDir, readOnly: true });
     try {

@@ -1,23 +1,16 @@
 /**
- * Minimal localStorage for FE code under test.
- *
- * Deliberately not jsdom: the only browser API these tests touch is
- * localStorage, and jsdom installs a TextEncoder whose Uint8Array comes from
- * another realm, which trips esbuild's `encode("") instanceof Uint8Array`
- * invariant during transform and fails collection. That happens before
- * setupFiles run, so it cannot be patched from here.
+ * What code for a window finds where there is none: a `localStorage`, and a `window` that can be listened on. The specs of
+ * the backend touch nothing else of a browser, and jsdom would make a whole page for each of their files. A spec that
+ * draws is a `*.frontend.spec.ts`, which has one.
  */
 if (typeof globalThis.localStorage === 'undefined') {
   const store = new Map<string, string>();
-  // FE code guards browser-only paths with `typeof window === 'undefined'`
-  // (e.g. terminalEventBus.prunePersistedOutputs), so window must exist or
-  // those paths silently no-op.
-  globalThis.window ??= globalThis as unknown as Window & typeof globalThis;
-  // And a surface may *listen* on it: the threads surface follows the pointer for as long as it runs, in a
-  // child actor. Node's global is not an EventTarget, so without these the invoke throws as the surface
-  // starts and every other child of it is lost with the actor — which is how four specs failed at once.
+  // FE code leaves out what only a browser has where there is no window, or none that can be listened on (the
+  // threads surface follows the pointer for as long as it runs), so without these such a path would do nothing
+  // here and no spec would say so. Node's global is not an EventTarget.
   // Recording nothing: a spec that cares about the listeners spies on them (or runs in jsdom, where this
   // branch is not taken at all).
+  globalThis.window ??= globalThis as unknown as Window & typeof globalThis;
   const events = new EventTarget();
   globalThis.window.addEventListener ??= events.addEventListener.bind(events);
   globalThis.window.removeEventListener ??= events.removeEventListener.bind(events);
@@ -40,13 +33,7 @@ if (typeof globalThis.localStorage === 'undefined') {
   } as Storage;
 }
 // The pack's runtime on the harness: in-memory EARS, systems, services and steps, no app host
-import * as path from 'path';
-import { setupPackTests } from '@apackdev/testing/harness';
-import { contentRuntime } from '../src/__generated__/content-runtime.ts';
-import { registration } from '../src/__generated__/pack-entry.ts';
-import { setCompiledDir } from '../src/__generated__/appliers.ts';
+import { setupPackTests } from '@apackdev/tools/testing/harness';
+import pack from '../pack.ts';
 
-// Where `apack pack build` writes this pack's compiled content, as the app points the pack module at them. Spelled
-// out rather than taken from `PACK_LAYOUT`, which is `@apackdev/host`'s and no pack may import
-setCompiledDir(path.resolve(__dirname, '..', 'dist', 'runtime', 'content'));
-await setupPackTests({ contentRuntime, registration });
+await setupPackTests({ pack });

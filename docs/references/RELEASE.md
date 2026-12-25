@@ -76,8 +76,9 @@ may not start until run with `--no-sandbox` (not yet tried on a desktop, 2026-11
 The release script (`build/release/release.sh`) runs these steps:
 
 1. Checks for a clean git working tree, on `master`, at the commit `origin/master` is at
-2. Runs `npm run typecheck` and `npm run check:advisories` — aborts on a failure, on a known advisory in a package
-   the app ships, and when npm gives no answer about them, as offline
+2. Runs `npm run typecheck` and `npm run check:advisories`, and stops on a failure, on a known advisory in any
+   package the lockfile pins, and when npm gives no answer about them, as offline. An advisory with no fixed version is
+   accepted by name, with why (`ACCEPTED_ADVISORIES`, `scripts/lib/advisories.ts`)
 3. Bumps the version in `package.json`, and refuses a version whose tag exists
 4. Generates a changelog entry grouped by commit type
 5. Commits, tags, and pushes to origin
@@ -96,7 +97,10 @@ commit in the branch's history that still has its tag. A `v<version>-beta.0` on 
 release and is left alone. `packages/internal-repo-checks/tests/release-scripts.test.sh` runs both scripts against a scratch
 repository and origin.
 
-Run `npm run chain` before releasing to validate changes, including migration tests. Settings-default changes do not automatically require a migration; stored-data changes are covered by upgrade tests. The release script does not infer migration requirements from changed files.
+Run `npm run chain` before releasing: what the script runs, `npm run typecheck`, is the types, lint, format and the
+guards over the repository's files, and no package's suite. Nor does it notice that a
+[migration](../../packages/host/src/migrations/CLAUDE.md) is missing, which a change to how data is stored needs once
+there are people whose data it is. A setting whose default changes needs none.
 
 ## Production Build Pipeline
 
@@ -106,8 +110,8 @@ Run `npm run chain` before releasing to validate changes, including migration te
 |------|-------------|
 | 1. Prepare | Selects the production or beta build environment |
 | 2. Install | `npm install` (skipped when `APACK_DEPENDENCIES_INSTALLED` is set, as the release workflows do after their own `npm ci`), then create a fresh staging directory |
-| 3. Compile DSL | `npm run build:default-setup` (skip with `SKIP_DEFAULT_SETUP_BUILD=1`) |
-| 4. Build packages | API (tsc + tsup), main/preload (Vite), renderer (Vite); outputs go to the staging directory |
+| 3. Build the pack the app ships | `npm run build:default-setup` (skip with `SKIP_DEFAULT_SETUP_BUILD=1`) |
+| 4. Build the app | Its four programs (`npm run build:runtime`), into the staging directory, and the command line tool it carries |
 | 5. Native helpers | macOS speech recognition binary (macOS only) |
 | 6. Package | electron-builder → on macOS `.app`, `.dmg`, `.zip`; on Windows `.exe`; on Linux `.AppImage`, `.deb`; each with its SBOM, in `dist/` |
 | 7. Verify signing | Validates code signature + notarization (skipped if unsigned) |
@@ -127,6 +131,28 @@ On Windows, `dist/apack-*.exe`; on Linux, `dist/apack-*.AppImage` and `dist/apac
   each platform's CI workflow builds its own
 - Requires the Node version `package.json`'s `engines` names (^24.12.0 on 2026-11-19), and on macOS the Xcode
   Command Line Tools
+
+## Third-party notices and the SBOM
+
+`afterPack` writes `THIRD-PARTY-NOTICES.txt` into the app: the license and notices of every package it carries, as files
+or inside a bundle ([`third-party-notices.ts`](../../scripts/lib/third-party-notices.ts)). What a bundle inlined it knows only
+from the bundle: each of the app's own builds records it (`recordBundledPackages`), and a built-in pack's say it in their
+source maps or in esbuild's module comments. A bundler that stops doing so stops the build.
+
+A production or beta build fails on anything missing, and names it; a preview prints it and goes on. What to do:
+
+| Refused | Do |
+|---|---|
+| a license that isn't in `ACCEPTED` | Read the license first. **Never widen `ACCEPTED` without reading the license.** Where only the manifest is unreadable, give the license its text names in the package's `OVERRIDES` entry, with why |
+| a package without a license text | Add the text under `build/licenses/` and to `OVERRIDES`, with why |
+| an `OVERRIDES` entry nothing needs any more | Remove it, and its text |
+| a binary of our own without its notices | Move its pin to a release that ships them |
+| a binary that a package's install downloads, at another release than its texts were read for (`EXTRAS`) | Read them again at that release |
+| another Electron than the one FFmpeg's source was read for | Read that Electron's `DEPS`, as the message says, and update `READ_FOR_ELECTRON` |
+
+Beside the release files stands a CycloneDX SBOM, `<release prefix>-<version>-<os>-<arch>.cdx.json`, which the release
+workflows upload by `*.cdx.json`: a release file and those globs are renamed together. What neither of the two covers yet
+is in [the deferred plan](../plans/deferred/third-party-notices-gaps.md).
 
 ## Production Debugging
 
@@ -174,7 +200,7 @@ Machine-readable sidecars are also written for timeline tooling:
 tail -f ~/Library/Logs/apack/app-events.log
 ```
 
-This is a JSONL sidecar for backend/in-app log events emitted through the app event bus. It survives renderer crashes and is useful when the in-app Logs surface is unavailable.
+What the server and the packs logged, one JSON object to a line. The Logs page of Developer shows this file and the two above; when no window opens, read them here.
 
 For a terminal-captured production run, use:
 
@@ -190,21 +216,12 @@ To collect a production diagnostics bundle:
 npm run diagnostics:packaged
 ```
 
-The command creates `diagnostics/production/<timestamp>/` with production logs, recent crash reports, process state, selected app metadata, bundled API hash, and git status.
+The command creates `diagnostics/production/<timestamp>/` with the logs, the last ten crash reports, what is known of
+the app and a hash of its server, the checkout's `git status`, and every process of this Mac with its arguments. Look
+through that last file before you send the folder to anybody.
 
-If the UI disappears or Force Quit does not show the app, check for orphaned API child processes:
-
-```bash
-ps -axo pid,ppid,stat,lstart,command | rg 'apack|packages/server/dist/server.js'
-```
-
-An orphaned API child looks like `apack .../packages/server/dist/server.js` with parent PID `1`. Kill it before relaunching:
-
-```bash
-kill -9 <pid>
-```
-
-The app also performs this orphan cleanup automatically before spawning a new packaged API child.
+After a crash nothing of the app is left to end by hand: the server is a utility process, which ends itself once the app that
+started it is gone, and the terminals' sessions end with the main process, which holds them open.
 
 ## Versioning & Changelog
 
@@ -230,6 +247,11 @@ Controlled by environment variables. Without them, builds are unsigned (fine for
 | `CSC_KEY_PASSWORD` | CI only: password for the `.p12` file |
 
 For local signed builds, create `.env.signing` (gitignored) from `.env.signing.example`, then run `npm run build:production:signed`.
+
+**To look at in the next signed build:** a notification of something that needs the person, and how many wait, on the
+app's icon. macOS refuses notifications to the Electron that a checkout runs, and draws the number only for an app that
+may send them, so nobody has seen either on a desktop yet (2026-12-23). A terminal whose program asks for something
+while another app is in front brings up both.
 
 ## CI Workflow
 

@@ -1,14 +1,14 @@
 // The claim the attach design rests on: a page that arrived over CDP answers a verb the same as a page a
 // launch handed back, so one `SessionPage` serves both and `drive` stops needing to own the app it drives.
 //
-// It earns a place here on the two counts this directory asks for (root `CLAUDE.md`, "E2E visual testing"):
+// It earns a place here on the two counts this directory asks for (`tests/e2e/CLAUDE.md`):
 // it needs the real process boundary — two Playwright connections to one Electron over a real debug port,
 // which no harness has — and a future change could break it, since the whole of `drive` moves onto the
 // attached path.
 //
 // **Which window the attach path picks is not asserted here**, and cannot usefully be: `pages()[0]` is the
 // right one in this app today, so this spec passes with the predicate replaced by "take the first" —
-// measured, by doing that. The choice among targets is held by `apack-testing`'s `cdp-page.spec.ts`
+// measured, by doing that. The choice among targets is held by `@apackdev/tools/testing`'s `cdp-page.spec.ts`
 // against a fake that presents several on purpose.
 //
 // **It launches its own app rather than using the fixture, and must.** A fixture-launched app resolves the `test`
@@ -18,15 +18,22 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { createAppDriver, attachToApp, launchApp, waitForAppReady, type AttachedApp, type LaunchedApp } from '@apackdev/testing';
+import {
+  createAppDriver,
+  attachToApp,
+  launchApp,
+  waitForAppReady,
+  removeDataDir,
+  type AttachedApp,
+  type LaunchedApp,
+} from '@apackdev/tools/testing';
 
 /**
  * The port Chromium picked, read here rather than imported.
  *
  * `--remote-debugging-port=0` means it chooses, and it writes the number into `DevToolsActivePort` in the
- * data dir. Six lines inline, because the production reader belongs to the CLI (`app/session-file.ts`) and
- * its one caller is the command that publishes a session — a test reading a file it just caused to be
- * written needs nothing from that module.
+ * data dir. Six lines inline: what the host's reader does more (`dev-session.ts`) is tell a file an earlier browser left
+ * from this one's, and this data dir is new.
  */
 async function devToolsPort(dataDir: string, timeoutMs = 15_000): Promise<number> {
   const deadline = Date.now() + timeoutMs;
@@ -52,10 +59,9 @@ test.describe('a connected page and a launched one', () => {
     app = await launchApp({ userDataDir: dataDir, environment: 'development', args: ['--remote-debugging-port=0'] });
     launched = app.page;
     await waitForAppReady(launched);
-    // Attached once the splash has gone. The app closes it after the main window shows, and a connection made while
+    // Attached once the splash has gone. The app closes it after the main window opens, and a connection made while
     // it is being destroyed fails: Playwright's runner sets up every page of a new CDP context, and that one closes
-    // under it ("Target page, context or browser has been closed"), which a busy machine makes likely. Only a launch
-    // under Playwright hides the splash, and this app is launched as development, so it is shown
+    // under it ("Target page, context or browser has been closed"), which a busy machine makes likely
     await Promise.all(
       app.app
         .windows()
@@ -74,7 +80,7 @@ test.describe('a connected page and a launched one', () => {
     test.setTimeout(0);
     await attached?.detach();
     await app?.close({ keepProfile: false });
-    fs.rmSync(dataDir, { recursive: true, force: true });
+    await removeDataDir(dataDir);
   });
 
   test('answer the same verb identically', async () => {

@@ -1,32 +1,32 @@
 <template>
-  <div class="flex flex-col h-screen bg-neutral-950 text-neutral-100">
-    <ToastNotification ref="toast" />
-
+  <div class="flex h-screen flex-col bg-base text-fg">
     <div class="flex flex-1 min-h-0 overflow-hidden">
-      <div
-        class="flex min-w-0 flex-1 flex-col overflow-hidden border-b border-neutral-800 bg-neutral-900"
+      <main
+        :aria-label="activeSurface.label"
+        class="flex min-w-0 flex-1 flex-col overflow-hidden border-b border-line bg-surface"
         :style="{
           width:
             canShowPanel && shell.data.panelSizes.inspectionWidth > 0 ? `calc(100% - ${shell.data.panelSizes.inspectionWidth}px)` : '100%',
         }"
       >
-        <PopoutTitlebar
-          :breadcrumbs="trail.crumbs"
-          :menu-items="allMenuItems"
+        <SurfaceHeader
+          :breadcrumbs="isAwaited ? [] : trail.crumbs"
+          :menu-items="isAwaited ? [] : allMenuItems"
           :header-class="activeSurface.options?.headerClass"
           @crumb-click="(target: string, info?: unknown) => send({ type: 'TRAIL_CLICK', target, info })"
           @menu-action="handleMenuAction"
-        />
+        >
+          <div class="mr-3 flex h-full items-center border-r border-line pr-3"><WindowControls /></div>
+        </SurfaceHeader>
         <div class="min-h-0 flex-1 overflow-y-auto">
-          <SurfacePane :surface="activeSurface" area="canvas" :target="trail.target ?? ''" />
+          <SurfacePane v-if="!isAwaited" :surface="activeSurface" area="canvas" :target="trail.target ?? ''" />
         </div>
-      </div>
+      </main>
 
       <PanelResizer
         v-if="canShowPanel"
         orientation="horizontal"
-        label="Resize inspection panel"
-        :collapsed="!isPanelOpen"
+        label="Resize side panel"
         @resize="handleInspectionResize"
         @click="send({ type: 'TOGGLE_INSPECTION_PANEL' })"
       />
@@ -34,7 +34,7 @@
       <InspectionPanel
         v-if="canShowPanel && shell.data.panelSizes.inspectionWidth > 0"
         :style="{ width: `${shell.data.panelSizes.inspectionWidth}px` }"
-        :label="`${activeSurface.label} Inspection`"
+        :label="`${activeSurface.label} side panel`"
       >
         <SurfacePane :surface="activeSurface" area="panel" />
       </InspectionPanel>
@@ -43,24 +43,20 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { computed, watchEffect } from 'vue';
 import { PanelRight } from 'lucide-vue-next';
 import { applicationState } from '@/main';
 import InspectionPanel from '@/views/layout/InspectionPanel.vue';
-import PanelResizer from '@apackdev/ui/layout/panel-resizer';
-import PopoutTitlebar from '@/views/layout/PopoutTitlebar.vue';
+import PanelResizer from '@apackdev/ui/design/PanelResizer';
+import SurfaceHeader, { type HeaderMenuItem } from '@/views/layout/SurfaceHeader.vue';
 import SurfacePane from '@/views/layout/SurfacePane.vue';
+import WindowControls from '@/views/layout/WindowControls.vue';
+import { useSurfaceAwaited } from '@/views/layout/useSurfaceAwaited';
 import { useSurfaceTrail } from '@/views/layout/useSurfaceTrail';
-import ToastNotification from '@apackdev/ui/design/ToastNotification';
-import { registerGlobalToast } from '@/adapters/toast';
 import type { ContextMenuItem } from '@apackdev/sdk/fe';
-import { notifySurfaceActor, useHostState } from '@apackdev/host/fe';
+import { SIDE_PANEL_COMMAND, useHostState } from '@apackdev/host/fe';
 
 const send = applicationState.send;
-const toast = ref<InstanceType<typeof ToastNotification> | null>(null);
-
-onMounted(() => registerGlobalToast(toast.value));
-onUnmounted(() => registerGlobalToast(null));
 
 const { state: shell } = useHostState('application');
 const activeSurface = computed(() => {
@@ -68,17 +64,24 @@ const activeSurface = computed(() => {
   return applicationState.surface(shell.value.data.activeSurfaceId)!;
 });
 const trail = useSurfaceTrail(activeSurface);
+const isAwaited = useSurfaceAwaited();
+
+// What the system lists the window by, in the app's Window menu for one
+watchEffect(() => {
+  if (!isAwaited.value) document.title = `${activeSurface.value.label} — apack`;
+});
 
 const canShowPanel = computed(() => !!activeSurface.value.panel);
 const isPanelOpen = computed(() => shell.value.data.panelSizes.inspectionWidth > 0);
 
-const allMenuItems = computed<ContextMenuItem[]>(() => [
+const allMenuItems = computed<HeaderMenuItem[]>(() => [
   ...trail.value.menuItems,
   ...(canShowPanel.value
     ? [
         {
-          label: 'Context Panel',
+          label: 'Side panel',
           icon: PanelRight,
+          shortcut: shell.value.data.windowCommands.find(({ key }) => key === SIDE_PANEL_COMMAND)?.shortcut,
           event: { type: 'APP_TOGGLE_INSPECTION_PANEL' },
           isActive: isPanelOpen.value,
           separator: trail.value.menuItems.length > 0,
@@ -105,11 +108,6 @@ const handleMenuAction = (event: ContextMenuItem['event']) => {
     return;
   }
 
-  // Through the funnel, as the main window's does. The lookup stays guarded here rather than inside it:
-  // whether a missing surface is a bug or a race is the call site's to know.
-  const surfaceId = shell.value.data.activeSurfaceId;
-  if (applicationState.readSurface(surfaceId)) {
-    notifySurfaceActor({ send: (ev) => applicationState.sendToSurface(surfaceId, ev) }, surfaceId, event);
-  }
+  applicationState.sendToSurface(shell.value.data.activeSurfaceId, event);
 };
 </script>

@@ -6,8 +6,8 @@ while it lived. Read it before adding a recorded file, or when you are about to 
 sample is worth it after all.
 
 The archived goals hold the same ground from the other direction:
-[`goal-placement-without-a-clock.md`](../goals/goal-placement-without-a-clock.md) is the attempt that
-ended the sample, and [`goal-measured-placement.md`](../goals/goal-measured-placement.md) is the one
+`goal-placement-without-a-clock.md` is the attempt that
+ended the sample, and `goal-measured-placement.md` is the one
 that built it.
 
 **Current facade check (2026-10-18):** the root chain now uses explicit `--from-build`. Its producer

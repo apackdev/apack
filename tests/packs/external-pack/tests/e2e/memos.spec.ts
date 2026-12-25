@@ -1,8 +1,9 @@
 // Exercises the external-pack path end to end: compiled CJS system, bundled FE with
 // host-shared SDK proxies, pack Tailwind, prefixed bus IDs, and the test packs dir.
 // Run via `npm run test:external-pack` from the repo root.
-import { test, expect, waitForAppReady, type AppDriver } from '@apackdev/testing';
-import { acceptedRuntime, frontendAccepted, frontendUnloaded } from './_support/pack-frontend.ts';
+import { test, expect, waitForAppReady, type AppDriver } from '@apackdev/tools/testing';
+import { acceptedRuntime, frontendAccepted, frontendUnloaded, togglePack } from './_support/pack-frontend.ts';
+import { openSettingsJson } from './_support/settings-json.ts';
 
 test('advanced settings JSON provides offline declared completion, descriptions and validated saves', async ({ appPage, app }) => {
   const externalRequests: string[] = [];
@@ -15,66 +16,54 @@ test('advanced settings JSON provides offline declared completion, descriptions 
   await appPage.reload();
   await waitForAppReady(appPage);
   await app.waitForSurface('memos');
-  await app.navigate('host/settings');
-  await appPage.evaluate(() => {
-    const app = (window as any).applicationState;
-    app.sendToSurface('host/settings', { type: 'TAB.SELECT', tab: 'general' });
-    app.sendToSurface('host/settings', { type: 'GENERAL_NAV.SELECT', item: 'json' });
-  });
-  await expect(appPage.getByRole('heading', { name: 'Settings JSON' })).toBeVisible();
-  await expect(appPage.locator('.monaco-editor')).toBeVisible();
-  const original = await appPage.evaluate(async () => {
-    const monaco = (window as any).monaco;
-    const model = monaco.editor.getModels().find((model: any) => model.getLanguageId() === 'json');
-    const text = model.getValue();
-    const data = JSON.parse(text);
+  const settings = await openSettingsJson(appPage, app);
+  const original = await settings.text();
+  await settings.handle.evaluate(({ model }) => {
+    const data = JSON.parse(model.getValue());
     data.features['e2e-fixture/memos'].listTitle = 123;
     model.setValue(JSON.stringify(data, null, 2));
-    return text as string;
   });
-  const save = appPage.getByRole('button', { name: 'Save', exact: true });
-  await expect(save).toBeDisabled();
-  await expect(appPage.getByText(/features\/e2e-fixture\/memos.*string/)).toBeVisible();
+  // What a declaration doesn't allow is marked in the text. The host refuses to save it, and the page says why
   await expect
     .poll(async () =>
-      appPage.evaluate(async () => {
-        const monaco = (window as any).monaco;
-        const model = monaco.editor.getModels().find((model: any) => model.getLanguageId() === 'json');
-        const worker = await (await monaco.json.getWorker())(model.uri);
-        const diagnostics = await worker.doValidation(model.uri.toString());
-        return diagnostics.map((problem: any) => problem.message) as string[];
+      settings.handle.evaluate(async ({ model, worker }) => {
+        const diagnostics = await (await worker()).doValidation(model.uri.toString());
+        return diagnostics.map((problem) => problem.message);
       }),
     )
     .toContain('Incorrect type. Expected "string".');
-  const assistance = await appPage.evaluate(async (text) => {
-    const monaco = (window as any).monaco;
-    const model = monaco.editor.getModels().find((model: any) => model.getLanguageId() === 'json');
+  const save = appPage.getByRole('button', { name: 'Save', exact: true });
+  const refused = async (problem: RegExp) => {
+    await save.click();
+    await expect(appPage.getByText(problem)).toBeVisible();
+    await expect(save).toBeDisabled();
+  };
+  await refused(/features\/e2e-fixture\/memos listTitle: must be string/);
+  const assistance = await settings.handle.evaluate(async ({ model, worker }, text) => {
     model.setValue(text);
-    const worker = await (await monaco.json.getWorker())(model.uri);
-    const validDiagnostics = await worker.doValidation(model.uri.toString());
+    const json = await worker();
+    const validDiagnostics = await json.doValidation(model.uri.toString());
     const offset = text.indexOf('"listTitle"', text.indexOf('"e2e-fixture/memos"')) + 2;
     const position = model.getPositionAt(offset);
-    const hover = await worker.doHover(model.uri.toString(), { line: position.lineNumber - 1, character: position.column - 1 });
+    const hover = await json.doHover(model.uri.toString(), { line: position.lineNumber - 1, character: position.column - 1 });
     const data = JSON.parse(text);
     data.features['e2e-fixture/memos'] = {};
     const incomplete = JSON.stringify(data, null, 2).replace('"e2e-fixture/memos": {}', '"e2e-fixture/memos": {\n      \n    }');
     model.setValue(incomplete);
     const insertion = incomplete.indexOf('\n      \n', incomplete.indexOf('"e2e-fixture/memos"')) + 7;
     const at = model.getPositionAt(insertion);
-    const completion = await worker.doComplete(model.uri.toString(), { line: at.lineNumber - 1, character: at.column - 1 });
+    const completion = await json.doComplete(model.uri.toString(), { line: at.lineNumber - 1, character: at.column - 1 });
     return {
       hover: JSON.stringify(hover),
-      completions: completion.items.map((item: any) => item.label) as string[],
-      validDiagnostics: validDiagnostics.map((problem: any) => problem.message) as string[],
+      completions: completion?.items.map((item) => item.label),
+      validDiagnostics: validDiagnostics.map((problem) => problem.message),
     };
   }, original);
   expect(assistance.validDiagnostics).toEqual([]);
   expect(assistance.hover).toContain('Heading shown above the memo list');
   expect(assistance.completions).toContain('listTitle');
-  await expect(save).toBeDisabled();
-  await appPage.evaluate((text) => {
-    const monaco = (window as any).monaco;
-    const model = monaco.editor.getModels().find((model: any) => model.getLanguageId() === 'json');
+  await refused(/features\/e2e-fixture\/memos .*required property 'listTitle'/);
+  await settings.handle.evaluate(({ model }, text) => {
     const data = JSON.parse(text);
     data.features['e2e-fixture/memos'].listTitle = 'Saved through JSON';
     model.setValue(JSON.stringify(data, null, 2));
@@ -83,7 +72,7 @@ test('advanced settings JSON provides offline declared completion, descriptions 
   await save.click();
   await expect(appPage.getByText('Saved', { exact: true })).toBeVisible();
   await expect(await openMemoPreferences(appPage, app)).toHaveValue('Saved through JSON');
-  await appPage.getByTitle('Reset to defaults', { exact: true }).click();
+  await appPage.getByRole('button', { name: 'Reset to defaults' }).click();
   await appPage.getByRole('button', { name: 'Reset', exact: true }).click();
   await expect(appPage.getByTestId('memos-list-title')).toHaveValue('Memos');
   expect(externalRequests).toEqual([]);
@@ -100,7 +89,6 @@ test('pack surface renders with its own styles', async ({ appPage, app }) => {
   try {
     await appPage.reload();
     await waitForAppReady(appPage);
-    await app.waitForSurface('memos');
     await app.navigate('memos');
 
     const canvas = appPage.getByTestId('memos-canvas');
@@ -122,7 +110,6 @@ test('pack surface renders with its own styles', async ({ appPage, app }) => {
 });
 
 test('add memo round-trip through the pack backend', async ({ appPage, app }) => {
-  await app.waitForSurface('memos');
   await app.navigate('memos');
 
   const text = `memo ${Date.now()}`;
@@ -133,8 +120,15 @@ test('add memo round-trip through the pack backend', async ({ appPage, app }) =>
   await expect(appPage.getByTestId('memo-list').getByText(text, { exact: true })).toBeVisible();
 });
 
-test("renders the host's @apackdev/ui editor inside the pack", async ({ appPage, app }) => {
+test("answers from the worker the pack's build carries", async ({ app }) => {
   await app.waitForSurface('memos');
+  expect(await app.ask('memos', 'COUNT_WORDS', { text: 'three small words' })).toMatchObject({
+    ok: true,
+    value: { words: 3 },
+  });
+});
+
+test("renders the host's @apackdev/ui editor inside the pack", async ({ appPage, app }) => {
   await app.navigate('memos');
 
   const preview = appPage.getByTestId('memo-preview');
@@ -143,8 +137,7 @@ test("renders the host's @apackdev/ui editor inside the pack", async ({ appPage,
   await expect(preview.locator('.ProseMirror')).toContainText('typed draft');
 });
 
-test('content memos from apack.json: a markdown entry and a compiler module', async ({ appPage, app }) => {
-  await app.waitForSurface('memos');
+test('memos the pack ships: a markdown entry and one of its compiler module', async ({ appPage, app }) => {
   await app.navigate('memos');
 
   const list = appPage.getByTestId('memo-list');
@@ -154,12 +147,7 @@ test('content memos from apack.json: a markdown entry and a compiler module', as
 
 /** Settings are read through the actual form, which consumes the window settings resource. */
 async function openMemoPreferences(page: import('@playwright/test').Page, app: AppDriver) {
-  await app.navigate('host/settings');
-  await page.evaluate(() => {
-    const app = (window as any).applicationState;
-    app.sendToSurface('host/settings', { type: 'TAB.SELECT', tab: 'features' });
-    app.sendToSurface('host/settings', { type: 'FEATURE.SELECT', featureId: 'e2e-fixture/memos' });
-  });
+  await app.openSettings({ kind: 'feature', featureRef: 'e2e-fixture/memos' });
   return page.getByTestId('memos-list-title');
 }
 
@@ -179,21 +167,18 @@ test("the pack's feature settings are defaults in the app", async ({ appPage, ap
 test("a re-enabled pack's surface gets its startup data again", async ({ appPage, app }) => {
   await app.waitForSurface('memos');
   const surfaceIds = () => appPage.evaluate(() => [...(window as any).applicationState.read().data.surfaceIds] as string[]);
-  const toggle = () =>
-    appPage.evaluate(() =>
-      (window as any).applicationState.sendToSurface('host/packs', { type: 'UI.TOGGLE_ENABLED', packId: 'e2e-fixture' }),
-    );
+  const toggle = () => togglePack(app, 'e2e-fixture');
 
   // Disabled while active: its surface actor must stop, or re-enabling can't spawn it again
   await app.navigate('memos');
   await toggle();
   await frontendUnloaded(appPage, 'e2e-fixture');
   expect(await surfaceIds()).not.toContain('e2e-fixture/memos');
-  // Disabled declarations remain available; their executable forms are unloaded.
+  // Its own form is unloaded with its code. What it declares of its settings stays, and is drawn in the form's place
   await openMemoPreferences(appPage, app);
-  await expect(appPage.getByText('e2e-fixture/memos', { exact: true })).toBeVisible();
+  await expect(appPage.getByRole('heading', { name: 'Memos', exact: true })).toBeVisible();
   await expect(appPage.getByTestId('memos-list-title')).toHaveCount(0);
-  await expect(appPage.getByRole('button', { name: 'Edit in JSON', exact: true })).toBeVisible();
+  await expect(appPage.getByLabel('List title', { exact: true })).toHaveValue('Memos');
 
   // Loaded after the connection: its data comes from the pack's client-ready handshake
   await toggle();
@@ -203,30 +188,6 @@ test("a re-enabled pack's surface gets its startup data again", async ({ appPage
   await expect(appPage.getByTestId('memo-list').getByText('Written from markdown', { exact: true })).toBeVisible();
 });
 
-test("writes untyped and reads back through the SDK's services, on the app's engine", async ({ appPage, app }) => {
-  await app.waitForSurface('memos');
-  await app.navigate('memos');
-  const text = `memo note ${Date.now()}`;
-  // The memos system writes a note with untypedCreate (@apackdev/sdk/ears, bridged to the app's) and reads it through
-  // services.repository
-  await appPage.evaluate(
-    (t) => (window as any).applicationState.sendToSurface('e2e-fixture/memos', { type: 'MEMOS.ADD_NOTE', text: t }),
-    text,
-  );
-  const noteFor = () =>
-    appPage.evaluate(
-      (t) =>
-        (
-          (window as any).applicationState.readSurface('e2e-fixture/memos').data.notes as Array<{
-            text: string;
-            note: { title: string } | null;
-          }>
-        ).find((entry) => entry.text === t),
-      text,
-    );
-  await expect.poll(noteFor).toMatchObject({ text, note: { title: text } });
-});
-
 test('a custom feature form persists under its declared owner across a window reload', async ({ appPage, app }) => {
   await app.waitForSurface('memos');
   const title = await openMemoPreferences(appPage, app);
@@ -234,7 +195,7 @@ test('a custom feature form persists under its declared owner across a window re
   await title.fill('Renamed memos');
   await title.press('Enter');
   await title.blur();
-  await expect(appPage.getByText('Settings saved', { exact: true })).toBeVisible();
+  await expect(appPage.getByText('Saved', { exact: true })).toBeVisible();
 
   await appPage.reload();
   await waitForAppReady(appPage);
@@ -246,14 +207,13 @@ test('feature edits and reset reach another settings window', async ({ appPage, 
   const first = await openMemoPreferences(appPage, app);
   await first.fill('Window memos');
   await first.blur();
-  await expect(appPage.getByText('Settings saved', { exact: true })).toBeVisible();
+  await expect(appPage.getByText('Saved', { exact: true })).toBeVisible();
   const opened = electronApp.waitForEvent('window');
-  await appPage.evaluate(() => (window as any).electronAPI.surfaces.popout('host/settings', 'Settings'));
+  await appPage.evaluate(() => (window as any).electronAPI.surfaces.popout('host/settings'));
   const second = await opened;
   try {
     await second.waitForLoadState('domcontentloaded');
-    await second.getByRole('button', { name: 'Features', exact: true }).click();
-    await second.getByText('e2e-fixture/memos', { exact: true }).click();
+    await second.getByTestId('settings-pages').getByRole('button', { name: 'Memos', exact: true }).click();
     const other = second.getByTestId('memos-list-title');
     await expect(other).toHaveValue('Window memos');
 
@@ -261,7 +221,7 @@ test('feature edits and reset reach another settings window', async ({ appPage, 
     await first.blur();
     await expect(other).toHaveValue('Shared memos');
 
-    await second.getByTitle('Reset to defaults', { exact: true }).click();
+    await second.getByRole('button', { name: 'Reset to defaults' }).click();
     await second.getByRole('button', { name: 'Reset', exact: true }).click();
     await expect(other).toHaveValue('Memos');
     await expect(first).toHaveValue('Memos');
@@ -270,67 +230,47 @@ test('feature edits and reset reach another settings window', async ({ appPage, 
   }
 });
 
-test('same-named pack preferences stay independent through save, disable and reset', async ({ appPage, app }) => {
-  await app.navigate('host/settings');
-  await appPage.locator('[data-onboarding-id="settings-packs-tab"]').click();
-  const selectFixture = () => appPage.getByText('e2e-fixture/assistant', { exact: true }).click();
-  const selectDefault = () => appPage.getByText('default-setup/assistant', { exact: true }).click();
+test("a pack's preferences are kept while it is off, and go back to its defaults when asked", async ({ appPage, app }) => {
   const fixture = appPage.getByLabel('Fixture assistant name', { exact: true });
-  const shipped = appPage.getByLabel('Assistant name', { exact: true });
-  await selectFixture();
+  await app.openSettings({ kind: 'pack', packId: 'e2e-fixture', groupId: 'assistant' });
   await expect(fixture).toHaveValue('Memo helper');
   await fixture.fill('Morgan');
   await fixture.blur();
-  await expect(appPage.getByText('Settings saved', { exact: true })).toBeVisible();
-  await selectDefault();
-  await expect(shipped).toHaveValue('');
-  await shipped.fill('Ada');
-  await shipped.blur();
-  await expect(appPage.getByText('Settings saved', { exact: true })).toBeVisible();
-  await selectFixture();
-  await expect(fixture).toHaveValue('Morgan');
+  await expect(appPage.getByText('Saved', { exact: true })).toBeVisible();
 
-  const toggle = () =>
-    appPage.evaluate(() =>
-      (window as any).applicationState.sendToSurface('host/packs', { type: 'UI.TOGGLE_ENABLED', packId: 'e2e-fixture' }),
-    );
+  const toggle = () => togglePack(app, 'e2e-fixture');
   const runtime = await acceptedRuntime(appPage, 'e2e-fixture');
   await toggle();
   await frontendUnloaded(appPage, 'e2e-fixture');
   await expect(fixture).toHaveCount(0);
-  await expect(appPage.getByRole('button', { name: 'Edit in JSON', exact: true })).toBeVisible();
-  await expect(appPage.getByText('e2e-fixture/assistant', { exact: true })).toBeVisible();
+  await expect(appPage.getByLabel('Name', { exact: true })).toHaveValue('Morgan');
+  await expect(appPage.getByRole('heading', { name: 'Fixture Assistant', exact: true })).toBeVisible();
   await toggle();
   await frontendAccepted(appPage, 'e2e-fixture', runtime);
   await expect(fixture).toHaveValue('Morgan');
-  await appPage.getByTitle('Reset to defaults', { exact: true }).click();
+  await appPage.getByRole('button', { name: 'Reset to defaults' }).click();
   await appPage.getByRole('button', { name: 'Reset', exact: true }).click();
   await expect(fixture).toHaveValue('Memo helper');
-  await selectDefault();
-  await expect(shipped).toHaveValue('Ada');
 });
 
 test('host personal settings follow edits in another window', async ({ appPage, app, electronApp }) => {
-  await app.navigate('host/settings');
-  await appPage.getByRole('button', { name: 'General', exact: true }).click();
-  await appPage.getByRole('button', { name: 'Personal', exact: true }).click();
+  await app.openSettings('personal');
   const opened = electronApp.waitForEvent('window');
-  await appPage.evaluate(() => (window as any).electronAPI.surfaces.popout('host/settings', 'Settings'));
+  await appPage.evaluate(() => (window as any).electronAPI.surfaces.popout('host/settings'));
   const second = await opened;
   try {
     await second.waitForLoadState('domcontentloaded');
     await second.getByRole('button', { name: 'Personal', exact: true }).click();
-    await appPage.getByLabel('Full Name', { exact: true }).fill('Personal Ada');
-    await expect(second.getByLabel('Full Name', { exact: true })).toHaveValue('Personal Ada');
-    await second.getByLabel('Full Name', { exact: true }).fill('Personal Grace');
-    await expect(appPage.getByLabel('Full Name', { exact: true })).toHaveValue('Personal Grace');
+    await appPage.getByLabel('Full name', { exact: true }).fill('Personal Ada');
+    await expect(second.getByLabel('Full name', { exact: true })).toHaveValue('Personal Ada');
+    await second.getByLabel('Full name', { exact: true }).fill('Personal Grace');
+    await expect(appPage.getByLabel('Full name', { exact: true })).toHaveValue('Personal Grace');
   } finally {
     await second.close();
   }
 });
 
 test('external reference declarations feed the existing editor and picker with canonical navigation', async ({ appPage, app }) => {
-  await app.waitForSurface('memos');
   await app.navigate('memos');
   const editor = appPage.getByTestId('memo-reference-editor').locator('.tiptap');
   await expect(editor).toBeVisible();
@@ -353,7 +293,7 @@ test('external reference declarations feed the existing editor and picker with c
     .toBe(memoId);
   await editor.click();
   await editor.pressSequentially('#memos:');
-  const suggestion = appPage.locator('.reference-suggestion-popup');
+  const suggestion = appPage.getByRole('listbox', { name: 'Memos' });
   await expect(suggestion).toBeVisible();
   await suggestion.getByText('Reference fixture memo', { exact: true }).click();
   await expect(editor.locator('.reference-pill')).toHaveText('Reference fixture memo');

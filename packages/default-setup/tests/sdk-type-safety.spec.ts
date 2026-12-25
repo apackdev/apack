@@ -10,19 +10,21 @@
  * correctly on the harness's in-memory engine.
  */
 import { expectTypeOf, describe, it, expect, beforeEach } from 'vitest';
-import { type QueryBuilder, type WriteBuilder } from '@apackdev/sdk/ears';
-import { untypedCreate } from '@apackdev/sdk/ears';
-import { query, create, upsert, newId, write, type EntityShape } from '#generated/ears.ts';
-import { repository, type Repositories } from '#generated/repository.ts';
+import { untypedCreate, type QueryBuilder, type ShapeOf, type WriteBuilder } from '@apackdev/sdk/ears';
+import { query, create, upsert, newId, write, type PackSchema, type PackShapes } from '#generated/ears.ts';
+import type { Thread, Message } from '#features/threads/entities.ts';
 import { resetTestData } from '@apackdev/sdk/testing';
-import { createLogger, type Logger } from '@apackdev/sdk/logger';
-import { loadJSON, detectChanges, toIdentifierSet, type ApplyResult, type DiffResult, type ChangeBlock } from '@apackdev/sdk/utils';
-import { breadcrumb, breadcrumbWithParams, breadcrumbList, contextMenuFn, type ContextMenuItem } from '@apackdev/sdk/fe';
-import { services, type Services } from '#generated/services.ts';
-import type { HostServices } from '@apackdev/sdk/services';
-import type { flowRepository } from '@apackdev/sdk/repositories';
-import type { promptService } from '#features/prompts/be/services/prompt.ts';
-import { EARS, type ShortCodeOf } from '#generated/ears.ts';
+import { createLogger, type Logger } from '@apackdev/sdk/events';
+import { loadJSON, type ApplyResult } from '@apackdev/sdk/utils';
+import type { IdOf } from '@apackdev/sdk/define';
+
+/** What every script needs beside its label */
+const script = {
+  kind: 'action' as const,
+  category: 'Mine',
+  params: { type: 'object' as const, properties: {} },
+  code: 'return 1',
+};
 
 // ─── Compile-time type assertions ──────────────────────────────────────
 // Checked by `vue-tsc` (npm run typecheck:pack). Each assertion pins the exact type with
@@ -31,11 +33,11 @@ import { EARS, type ShortCodeOf } from '#generated/ears.ts';
 
 describe('Type inference — EARS runtime', () => {
   it('create() returns a WriteBuilder of the type it was given', () => {
-    expectTypeOf(untypedCreate<'Action'>).returns.toEqualTypeOf<WriteBuilder<'Action'>>();
+    expectTypeOf(untypedCreate<'Script'>).returns.toEqualTypeOf<WriteBuilder<'Script'>>();
   });
 
   it('newId() brands the id with a declared entity type', () => {
-    expectTypeOf(newId(EARS.Entity.Action)).toEqualTypeOf<EARS.EntityId<'Action'>>();
+    expectTypeOf(newId('Script')).toEqualTypeOf<IdOf<'Script'>>();
   });
 
   it('QueryBuilder.map() is generic over its return type', () => {
@@ -52,158 +54,134 @@ describe('Type inference — EARS runtime', () => {
 });
 
 describe('Type inference — typed EARS helpers', () => {
-  const actionId = 'Action-1' as EARS.EntityId<'Action'>;
+  const scriptId = 'Script-1' as IdOf<'Script'>;
 
   it('the row with a branded id reads the declared shape', () => {
-    expectTypeOf(() => query.ids(actionId).pickOne()!.actionFn).returns.toEqualTypeOf<string>();
+    expectTypeOf(() => query.ids(scriptId).pickOne()!.code).returns.toEqualTypeOf<string>();
   });
 
   it('a query by type, and by a field, reads the declared shape', () => {
     // Wrapped in functions: only their types are checked
-    expectTypeOf(() => query(EARS.Entity.Prompt).pickAll()[0].templateFn).returns.toEqualTypeOf<string>();
-    expectTypeOf(() => query(EARS.Entity.Thread).where('status', 'active').pickAll()[0].topic).returns.toEqualTypeOf<string>();
+    expectTypeOf(() => query('Flow').pickAll()[0].label).returns.toEqualTypeOf<string>();
+    expectTypeOf(() => query('Thread').where('status', 'active').pickAll()[0].topic).returns.toEqualTypeOf<string>();
     const check = () => {
       // @ts-expect-error not a field of Thread
-      query(EARS.Entity.Thread).where('statsu', 'active').pickAll();
+      query('Thread').where('statsu', 'active').pickAll();
       // @ts-expect-error a field's value is checked as where checks it
-      query(EARS.Entity.Thread).where('topic', 42).pickAll();
+      query('Thread').where('topic', 42).pickAll();
     };
     expectTypeOf(check).toBeFunction();
   });
 
   it("create may leave out the short code a shape numbers, which reads back as its type's", () => {
-    const action = create(EARS.Entity.Action, { label: 'test', input: {}, actionFn: 'fn()' }).row();
-    expectTypeOf(action.shortCode).toEqualTypeOf<`ACT-${number}`>();
-    expect(action.shortCode).toMatch(/^ACT-\d+$/);
+    const written = create('Script', { ...script, label: 'test' }).row();
+    expectTypeOf(written.shortCode).toEqualTypeOf<`SCR-${number}`>();
+    expect(written.shortCode).toMatch(/^SCR-\d+$/);
     // Type-level only: the engine refuses these rows at runtime too
     const check = () => {
-      create(EARS.Entity.Action, { label: 'test', input: {}, actionFn: 'fn()', shortCode: 'ACT-40' });
-      // @ts-expect-error a short code is its type's, ACT-<n>
-      create(EARS.Entity.Action, { label: 'test', input: {}, actionFn: 'fn()', shortCode: 'X-1' });
+      create('Script', { ...script, label: 'test', shortCode: 'SCR-40' });
+      // @ts-expect-error a short code is its type's, SCR-<n>
+      create('Script', { ...script, label: 'test', shortCode: 'X-1' });
       // @ts-expect-error a field the shape requires, and doesn't number, is still required
-      create(EARS.Entity.Action, { input: {}, actionFn: 'fn()' });
-      // @ts-expect-error not a field of Action
-      create(EARS.Entity.Action, { label: 'test', input: {}, actionFn: 'fn()', notAField: 1 });
+      create('Script', { ...script });
+      // @ts-expect-error not a field of Script
+      create('Script', { ...script, label: 'test', notAField: 1 });
     };
     expectTypeOf(check).toBeFunction();
   });
 
-  it("ShortCodeOf types a numbered entity's code from its manifest entry, a pack's and the SDK's alike", () => {
-    expectTypeOf<ShortCodeOf<'Thread'>>().toEqualTypeOf<`THR-${number}`>();
-    expectTypeOf<ShortCodeOf<'Document'>>().toEqualTypeOf<`DOC-${number}`>();
-    expectTypeOf<ShortCodeOf<'Message'>>().toBeNever();
-    // A thread's row holds it, though ThreadEntity declares none: the generated shapes add it
-    expectTypeOf<EntityShape<'Thread'>['shortCode']>().toEqualTypeOf<`THR-${number}`>();
+  it("a numbered entity's code is typed by its prefix, a pack's and the SDK's alike", () => {
+    expectTypeOf<Thread['shortCode']>().toEqualTypeOf<`THR-${number}`>();
+    expectTypeOf<PackShapes['Document']['shortCode']>().toEqualTypeOf<`DOC-${number}`>();
+    expectTypeOf<Message>().not.toHaveProperty('shortCode');
     const check = () => {
-      create(EARS.Entity.Thread, { topic: 't', instructions: '', status: 'Open', timestamp: 0, shortCode: 'THR-40' });
+      create('Thread', { topic: 't', instructions: '', status: 'Open', timestamp: 0, shortCode: 'THR-40' });
       // @ts-expect-error a thread's code is THR-<n>
-      create(EARS.Entity.Thread, { topic: 't', instructions: '', status: 'Open', timestamp: 0, shortCode: 'DOC-40' });
+      create('Thread', { topic: 't', instructions: '', status: 'Open', timestamp: 0, shortCode: 'DOC-40' });
     };
     expectTypeOf(check).toBeFunction();
   });
 
   it('creates a row with every field its shape requires, and its identity in the same object', () => {
     // Type-level only: never called
-    const check = (givenId: EARS.EntityId<'Action'>) => {
-      create(EARS.Entity.Action, { label: 'a', input: {}, actionFn: 'fn()' });
-      create(EARS.Entity.Action, { id: givenId, createdAt: 1, label: 'a', input: {}, actionFn: 'fn()', category: 'c' });
-      upsert(EARS.Entity.Action, { id: givenId, label: 'a', input: {}, actionFn: 'fn()' });
-      // @ts-expect-error actionFn is required
-      create(EARS.Entity.Action, { label: 'a', input: {} });
+    const check = (givenId: IdOf<'Script'>) => {
+      create('Script', { ...script, label: 'a' });
+      create('Script', { id: givenId, createdAt: 1, ...script, label: 'a', category: 'c' });
+      upsert('Script', { id: givenId, ...script, label: 'a' });
+      // @ts-expect-error code is required
+      create('Script', { label: 'a', kind: 'action', category: 'c', params: script.params });
       // @ts-expect-error a row is required where the shape requires fields
-      create(EARS.Entity.Action);
-      // @ts-expect-error not a field of Action
-      create(EARS.Entity.Action, { label: 'a', input: {}, actionFn: 'fn()', labl: 'x' });
+      create('Script');
+      // @ts-expect-error not a field of Script
+      create('Script', { ...script, label: 'a', labl: 'x' });
       // @ts-expect-error the type argument is the row's entity type; a row never carries its own
-      create(EARS.Entity.Action, { label: 'a', input: {}, actionFn: 'fn()', entityType: 'Action' });
+      create('Script', { ...script, label: 'a', entityType: 'Script' });
       // @ts-expect-error upsert may create, so it is held to the same row
-      upsert(EARS.Entity.Action, { id: givenId, label: 'a' });
+      upsert('Script', { id: givenId, label: 'a' });
       // @ts-expect-error upsert's row always names the id it is written under
-      upsert(EARS.Entity.Action, { label: 'a', input: {}, actionFn: 'fn()' });
+      upsert('Script', { ...script, label: 'a' });
     };
     expectTypeOf(check).toBeFunction();
   });
 
   it('names only declared relation kinds, in a link and in a read or walk over links', () => {
     // Type-level only: never called
-    const check = (noteId: EARS.EntityId<'Note'>, otherId: EARS.EntityId, fromData: string) => {
-      write(noteId).link(EARS.RelKind.REFERENCES, otherId).unlink('references', otherId);
-      query.ids(noteId).out(EARS.RelKind.CONTAINS, EARS.Entity.Message);
-      expectTypeOf(query.ids(noteId).outEdges(['references', 'contains'])[0].kind).toEqualTypeOf<'references' | 'contains'>();
+    const check = (pageId: IdOf<'Document'>, otherId: IdOf, fromData: string) => {
+      write(pageId).link('relates_to', otherId).unlink('relates_to', otherId);
+      query.ids(pageId).out('contains', 'Message');
+      expectTypeOf(query.ids(pageId).outEdges(['relates_to', 'contains'])[0].kind).toEqualTypeOf<'relates_to' | 'contains'>();
       // @ts-expect-error not a declared relation kind
-      write(noteId).link('refrences', otherId);
+      write(pageId).link('relates_t', otherId);
       // @ts-expect-error in a walk too
-      query.ids(noteId).out('contians');
+      query.ids(pageId).out('contians');
       // @ts-expect-error and in a filter
-      query(EARS.Entity.Note).linkedTo('refrences', otherId);
+      query('Document').linkedTo('relates_t', otherId);
       // @ts-expect-error and in the graph walks
-      query.ids(noteId).both('contians');
+      query.ids(pageId).both('contians');
       // @ts-expect-error a path's kinds too
-      query.ids(noteId).pathTo(otherId, 'refrences');
+      query.ids(pageId).pathTo(otherId, 'relates_t');
       // @ts-expect-error and a count of edges
-      query.ids(noteId).degrees('refrences');
+      query.ids(pageId).degrees('relates_t');
       // @ts-expect-error a direction is out, in or both
-      query.ids(noteId).pathTo(otherId, 'references', { direction: 'up' });
+      query.ids(pageId).pathTo(otherId, 'relates_to', { direction: 'up' });
       // @ts-expect-error a rank's kinds too
-      query(EARS.Entity.Note).rank('refrences');
+      query('Document').rank('relates_t');
       // @ts-expect-error and the weak components'
-      query(EARS.Entity.Note).weakComponents('refrences');
+      query('Document').weakComponents('relates_t');
       // @ts-expect-error a rank's seeds are ids
-      query(EARS.Entity.Note).rank('references', { seeds: [42] });
+      query('Document').rank('relates_to', { seeds: [42] });
       // A seed may carry a weight, and a rank may leave weights out
-      query(EARS.Entity.Note).rank('references', { seeds: [noteId, { id: noteId, weight: 2 }], weights: false });
-      // @ts-expect-error a weight is a weighted kind's, and this pack declares none
-      write(noteId).link('references', otherId, { weight: 2 });
-      expectTypeOf<EARS.WeightedKind>().toEqualTypeOf<never>();
+      query('Document').rank('relates_to', { seeds: [pageId, { id: pageId, weight: 2 }], weights: false });
+      write(pageId).link('has_page', otherId, { weight: 2 });
+      // @ts-expect-error a weight is a weighted kind's
+      write(pageId).link('relates_to', otherId, { weight: 2 });
+      expectTypeOf<PackSchema['weightedKinds']>().toEqualTypeOf<'has_page'>();
       // @ts-expect-error a rank index is one a pack declares, and this pack declares none
-      query(EARS.Entity.Note).ranked('noteRank');
-      expectTypeOf<EARS.RankIndex>().toEqualTypeOf<never>();
+      query('Document').ranked('pageRank');
+      expectTypeOf<PackSchema['rankIndexes']>().toEqualTypeOf<never>();
       expectTypeOf(
-        query(EARS.Entity.Note)
-          .rank('references', { seeds: [noteId] })
+        query('Document')
+          .rank('relates_to', { seeds: [pageId] })
           .ids(),
-      ).toEqualTypeOf<EARS.EntityId<'Note'>[]>();
-      expectTypeOf(query(EARS.Entity.Note).weakComponents('references')).toEqualTypeOf<EARS.EntityId<'Note'>[][]>();
+      ).toEqualTypeOf<IdOf<'Document'>[]>();
+      expectTypeOf(query('Document').weakComponents('relates_to')).toEqualTypeOf<IdOf<'Document'>[][]>();
       // @ts-expect-error and the strong components'
-      query(EARS.Entity.Note).strongComponents('refrences');
-      expectTypeOf(query(EARS.Entity.Note).strongComponents('references')).toEqualTypeOf<EARS.EntityId<'Note'>[][]>();
+      query('Document').strongComponents('relates_t');
+      expectTypeOf(query('Document').strongComponents('relates_to')).toEqualTypeOf<IdOf<'Document'>[][]>();
       // @ts-expect-error and the communities'
-      query(EARS.Entity.Note).communities('refrences');
-      expectTypeOf(query(EARS.Entity.Note).communities('references', { resolution: 0.5 })).toEqualTypeOf<EARS.EntityId<'Note'>[][]>();
+      query('Document').communities('relates_t');
+      expectTypeOf(query('Document').communities('relates_to', { resolution: 0.5 })).toEqualTypeOf<IdOf<'Document'>[][]>();
       // @ts-expect-error a topological order's kinds too
-      query(EARS.Entity.Note).topological('refrences');
-      expectTypeOf(query(EARS.Entity.Note).topological('references').ids()).toEqualTypeOf<EARS.EntityId<'Note'>[]>();
+      query('Document').topological('relates_t');
+      expectTypeOf(query('Document').topological('relates_to').ids()).toEqualTypeOf<IdOf<'Document'>[]>();
       // @ts-expect-error a similar's kinds too
-      query(EARS.Entity.Note).similar(noteId, 'refrences');
-      expectTypeOf(query(EARS.Entity.Note).similar(noteId, 'references').ids()).toEqualTypeOf<EARS.EntityId<'Note'>[]>();
-      expectTypeOf(query.ids(noteId).both(EARS.RelKind.CONTAINS, EARS.Entity.Message).ids()).toEqualTypeOf<EARS.EntityId<'Message'>[]>();
-      expectTypeOf(query.ids(noteId).descendants('contains', EARS.Entity.Note, { depth: 2 }).ids()).toEqualTypeOf<
-        EARS.EntityId<'Note'>[]
-      >();
-      expectTypeOf(query.ids(noteId).degrees('references')).toEqualTypeOf<Map<EARS.EntityId<'Note'>, number>>();
-      // @ts-expect-error a kind that arrives as data is narrowed first
-      write(noteId).link(fromData, otherId);
-      if (EARS.isRelKind(fromData)) write(noteId).link(fromData, otherId);
-      // @ts-expect-error no escape from the pack's facade: an undeclared kind is declared in apack.json
-      EARS.RelKind.Custom('anything');
-    };
-    expectTypeOf(check).toBeFunction();
-  });
-
-  it('names only declared roles, in a role write and a query by role', () => {
-    // Type-level only: never called
-    const check = (flowId: EARS.EntityId<'Flow'>, fromData: string) => {
-      write(flowId).grant(EARS.RoleKind.ROOT_FLOW).revoke('entry_event');
-      query.all().withRole(EARS.RoleKind.ASSISTANT_BIRTH);
-      // @ts-expect-error not a declared role
-      write(flowId).grant('root_flw');
-      // @ts-expect-error in a query by role too
-      query.all().withRole('pinned');
-      // @ts-expect-error a role that arrives as data is narrowed first
-      write(flowId).grantExclusive(fromData, []);
-      if (EARS.isRole(fromData)) write(flowId).grantExclusive(fromData, []);
-      // @ts-expect-error no escape from the pack's facade: an undeclared role is declared in apack.json
-      EARS.RoleKind.Custom('anything');
+      query('Document').similar(pageId, 'relates_t');
+      expectTypeOf(query('Document').similar(pageId, 'relates_to').ids()).toEqualTypeOf<IdOf<'Document'>[]>();
+      expectTypeOf(query.ids(pageId).both('contains', 'Message').ids()).toEqualTypeOf<IdOf<'Message'>[]>();
+      expectTypeOf(query.ids(pageId).descendants('contains', 'Document', { depth: 2 }).ids()).toEqualTypeOf<IdOf<'Document'>[]>();
+      expectTypeOf(query.ids(pageId).degrees('relates_to')).toEqualTypeOf<Map<IdOf<'Document'>, number>>();
+      // @ts-expect-error a kind that arrives as data may be none of them
+      write(pageId).link(fromData, otherId);
     };
     expectTypeOf(check).toBeFunction();
   });
@@ -211,41 +189,41 @@ describe('Type inference — typed EARS helpers', () => {
   it('write names only declared fields, checks their values, and takes an options argument', () => {
     // Type-level only: never called, since no entity has this id
     const check = () => {
-      write(actionId, { touch: false }).setMany({ label: 'renamed' });
-      write(actionId).set('label', 'renamed').delete('description');
+      write(scriptId, { touch: false }).setMany({ label: 'renamed' });
+      write(scriptId).set('label', 'renamed').delete('description');
       // @ts-expect-error wrong type for a declared field
-      write(actionId).setMany({ label: 42 });
-      // @ts-expect-error not a field of Action
-      write(actionId).setMany({ labl: 'renamed' });
-      // @ts-expect-error not a field of Action
-      write(actionId).set('labl', 'renamed');
-      // @ts-expect-error not a field of Action
-      write(actionId).delete('labl');
+      write(scriptId).setMany({ label: 42 });
+      // @ts-expect-error not a field of Script
+      write(scriptId).setMany({ labl: 'renamed' });
+      // @ts-expect-error not a field of Script
+      write(scriptId).set('labl', 'renamed');
+      // @ts-expect-error not a field of Script
+      write(scriptId).delete('labl');
       // @ts-expect-error a required field is replaced with set, never removed
-      write(actionId).delete('label');
+      write(scriptId).delete('label');
       // @ts-expect-error the engine writes updatedAt
-      write(actionId).set('updatedAt', 1);
+      write(scriptId).set('updatedAt', 1);
       // A plain id names no entity type, so its writes are unchecked
-      write('Action-x' as EARS.EntityId).set('anything', 1);
+      write('Script-x' as IdOf).set('anything', 1);
     };
     expectTypeOf(check).toBeFunction();
   });
 
   it('a field picked by a branded id is typed by its shape, and none answers undefined', () => {
-    expectTypeOf(query.ids(actionId).pickOne(['actionFn'])?.actionFn).toEqualTypeOf<string | undefined>();
+    expectTypeOf(query.ids(scriptId).pickOne(['code'])?.code).toEqualTypeOf<string | undefined>();
   });
 
   it('pick picks the requested fields', () => {
-    expectTypeOf(query(EARS.Entity.Action).pick(['label', 'actionFn'])[0]).toEqualTypeOf<
-      { id: EARS.EntityId<'Action'> } & Pick<EntityShape<'Action'>, 'label' | 'actionFn'>
+    expectTypeOf(query('Script').pick(['label', 'code'])[0]).toEqualTypeOf<
+      { id: IdOf<'Script'> } & Pick<PackShapes['Script'], 'label' | 'code'>
     >();
-    // @ts-expect-error not a field of Action
-    query(EARS.Entity.Action).pick(['notAField']);
+    // @ts-expect-error not a field of Script
+    query('Script').pick(['notAField']);
   });
 
   it('where takes an element of a declared list field', () => {
     // Type-level only
-    const check = () => query(EARS.Entity.Note).where('linkTargets', 'Note-x');
+    const check = () => query('Document').where('links', 'Document-x');
     expectTypeOf(check).toBeFunction();
   });
 });
@@ -260,70 +238,8 @@ describe('Type inference — Logger and utilities', () => {
     expectTypeOf(loadJSON<Config>).returns.toEqualTypeOf<Config | null>();
   });
 
-  it('detectChanges<T> returns DiffResult<T>', () => {
-    type Item = { name: string; slug: string };
-    expectTypeOf<ReturnType<typeof detectChanges<Item>>>().toEqualTypeOf<DiffResult<Item>>();
-  });
-
-  it('toIdentifierSet<T> returns Set<string>', () => {
-    type Tag = { name: string; slug: string };
-    expectTypeOf(toIdentifierSet<Tag>).returns.toEqualTypeOf<Set<string>>();
-  });
-
-  it('ChangeBlock<T> is generic', () => {
-    type Action = { name: string };
-    expectTypeOf<ChangeBlock<Action>['removed']>().toEqualTypeOf<Array<Action | string> | undefined>();
-  });
-
   it('ApplyResult fields are numbers', () => {
     expectTypeOf<ApplyResult['created']>().toEqualTypeOf<number>();
-  });
-});
-
-describe('Type inference — FE delegate generics', () => {
-  it('breadcrumb helpers return typed configs', () => {
-    type Crumb = { label: string; target: string; info?: unknown };
-    expectTypeOf(breadcrumb).returns.toEqualTypeOf<{ breadcrumb: { label: string; target: string; default: boolean } }>();
-    expectTypeOf(breadcrumbWithParams<{ selectedId: string }>).returns.toEqualTypeOf<{
-      readonly breadcrumb: (ctx: { selectedId: string }) => { label: string; target: string };
-    }>();
-    expectTypeOf(breadcrumbList<{ items: string[] }>).returns.toEqualTypeOf<{
-      readonly breadcrumb: (ctx: { items: string[] }) => Crumb[];
-    }>();
-    expectTypeOf(contextMenuFn<{ selectedAction: string }>).returns.toEqualTypeOf<{
-      readonly contextMenu: (ctx: { selectedAction: string }) => ContextMenuItem[];
-    }>();
-  });
-});
-
-// ─── Generated facades ───────────────────────────────────────────────
-
-describe('Generated services', () => {
-  it('types feature, host and repository services, never any', () => {
-    expectTypeOf(services).toEqualTypeOf<Services>();
-    // Each member is pinned against its source of truth: the host's contract for `inference`,
-    // the feature's own module for a pack service and a repository.
-    expectTypeOf(services.inference.generateText).toEqualTypeOf<HostServices['inference']['generateText']>();
-    expectTypeOf(services.prompt.usePrompt).toEqualTypeOf<typeof promptService.usePrompt>();
-    expectTypeOf(services.logger).toEqualTypeOf<Logger>();
-    expectTypeOf<Services['repository']>().toEqualTypeOf<Repositories>();
-  });
-
-  it('rejects a service that is not registered', () => {
-    expect(() => {
-      // @ts-expect-error not a service of this pack, its dependencies or the host
-      void services.notAService;
-    }).toThrow('Pack "default-setup" has not selected service "notAService"; declare its reference in consumes.services');
-  });
-});
-
-describe('Generated repository', () => {
-  it('types each declared repository', () => {
-    // flowsCommands exposes the SDK repository's method by reference, so the facade must carry
-    // exactly that signature (see default-setup/CLAUDE.md, "never a wrapper re-declaring it").
-    expectTypeOf(() => repository.flowsCommands.createFlow).returns.toEqualTypeOf<typeof flowRepository.createFlow>();
-    // @ts-expect-error not a declared repository
-    expectTypeOf(() => repository.notARepository).returns.toBeUnknown();
   });
 });
 
@@ -334,67 +250,67 @@ describe('Generic flow — runtime verification', () => {
   beforeEach(() => resetTestData());
 
   it("create's row() and pickOne() read the entity back typed by its id, with no shape to name", () => {
-    const entity = create(EARS.Entity.Action, { input: {}, label: 'TypedAction', actionFn: 'fn()', category: 'test' }).row();
-    expectTypeOf(entity.actionFn).toEqualTypeOf<string>();
+    const entity = create('Script', { ...script, label: 'TypedAction', category: 'test' }).row();
+    expectTypeOf(entity.code).toEqualTypeOf<string>();
 
     const found = query.ids(entity.id).pickOne();
-    expectTypeOf(found).toEqualTypeOf<EntityShape<'Action'> | undefined>();
+    expectTypeOf(found).toEqualTypeOf<ShapeOf<PackShapes, 'Script'> | undefined>();
     expect(found).toEqual(entity);
     // An id with no type in it is narrowed by ofType, which checks the entity's type rather than asserting it
-    const plain: EARS.EntityId = entity.id;
-    expect(query.ids(plain).ofType(EARS.Entity.Action).pickOne()?.label).toBe('TypedAction');
-    expect(query.ids(plain).ofType(EARS.Entity.Prompt).pickOne()).toBeUndefined();
+    const plain: IdOf = entity.id;
+    expect(query.ids(plain).ofType('Script').pickOne()?.label).toBe('TypedAction');
+    expect(query.ids(plain).ofType('Flow').pickOne()).toBeUndefined();
   });
 
   it('a query by type returns every row of it', () => {
-    create(EARS.Entity.Action, { input: {}, label: 'A1', actionFn: 'fn1()' });
-    create(EARS.Entity.Action, { input: {}, label: 'A2', actionFn: 'fn2()' });
+    create('Script', { ...script, label: 'A1' });
+    create('Script', { ...script, label: 'A2' });
 
-    const all = query(EARS.Entity.Action).pickAll();
+    const all = query('Script').pickAll();
     expect(all).toHaveLength(2);
     expect(all[0].label).toBeDefined();
-    expect(all[0].actionFn).toBeDefined();
+    expect(all[0].code).toBeDefined();
   });
 
   it('a query by a field returns the declared shape', () => {
-    create(EARS.Entity.Action, { input: {}, label: 'CatA', actionFn: 'fn()', category: 'alpha' });
-    create(EARS.Entity.Action, { input: {}, label: 'CatB', actionFn: 'fn()', category: 'beta' });
+    create('Script', { ...script, label: 'CatA', category: 'alpha' });
+    create('Script', { ...script, label: 'CatB', category: 'beta' });
 
-    const results = query(EARS.Entity.Action).where('category', 'alpha').pickAll();
+    const results = query('Script').where('category', 'alpha').pickAll();
     expect(results).toHaveLength(1);
     expect(results[0].label).toBe('CatA');
     expect(results[0].category).toBe('alpha');
   });
 
   it('query() fluent chain produces typed results', () => {
-    create(EARS.Entity.Action, { input: {}, label: 'Chain', actionFn: 'fn()' });
+    create('Script', { ...script, label: 'Chain' });
 
-    const ids = query(EARS.Entity.Action as any).ids();
+    const ids = query('Script').ids();
     expect(Array.isArray(ids)).toBe(true);
     expect(ids.length).toBe(1);
 
-    const count = query(EARS.Entity.Action as any).count();
+    const count = query('Script').count();
     expect(typeof count).toBe('number');
     expect(count).toBe(1);
 
-    const exists = query(EARS.Entity.Action as any).exists();
+    const exists = query('Script').exists();
     expect(typeof exists).toBe('boolean');
     expect(exists).toBe(true);
   });
 
   it('query().map() returns correctly typed array', () => {
     // The row map() then walks
-    create(EARS.Entity.Action, { input: {}, label: 'MapTest', actionFn: 'fn()' });
+    create('Script', { ...script, label: 'MapTest' });
 
-    const labels = query(EARS.Entity.Action as any).map((entityId) => `prefix-${entityId}`);
+    const labels = query('Script').map((entityId) => `prefix-${entityId}`);
     expect(labels).toHaveLength(1);
-    expect(labels[0]).toContain('prefix-Action-');
+    expect(labels[0]).toContain('prefix-Script-');
   });
 
   it('create() fluent chain writes the entity it created', () => {
-    const id = untypedCreate(EARS.Entity.Action, { label: 'TxChain', input: {}, actionFn: 'return 1', status: 'active' }).id();
+    const id = untypedCreate('Script', { ...script, label: 'TxChain', status: 'active' }).id();
 
-    expect(id).toMatch(/^Action-/);
+    expect(id).toMatch(/^Script-/);
     const label = query.ids(id).pickOne(['label'] as const);
     expect(label).toMatchObject({ label: 'TxChain' });
   });

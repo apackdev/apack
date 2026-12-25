@@ -1,78 +1,58 @@
-// The file tree used from the keyboard, over the explorer's own state
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fakeSettings, startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
-import { bindSettings } from '#generated/settings-fe.ts';
-import { provide } from '#generated/state-fe.ts';
-import codeState from '#features/code/fe/state.ts';
-import ExplorerPanel from '#features/code/fe/features/explorer/ExplorerPanel.vue';
-import { announced, mount, press, pressMenuKey, unmountAll } from '../../../../../_support/page.ts';
-import { startMachine } from '../../_support/asks.ts';
+// The explorer used from the keyboard, over its own state
+import { beforeEach, describe, expect, it } from 'vitest';
+import { settle } from '@apackdev/sdk/testing/fe';
+import { announced, press, pressMenuKey } from '../../../../../_support/page.ts';
+import { offered } from '../../../../../_support/pointer.ts';
+import { names, openExplorer, selected, tree, type Explorer } from './_support/explorer.ts';
 
-const selected = () => [...document.querySelectorAll('[role="treeitem"][aria-selected="true"]')].map((item) => item.textContent);
-const started = () => startMachine(codeState, { id: 'default-setup/code' });
-let h: ReturnType<typeof started>;
-let settings: ReturnType<typeof bindSettings>;
-const tree = () => document.querySelector<HTMLElement>('[role="tree"]')!;
-/** The item the tree says the keys are on, by the name it shows */
+const FILES = ['src/a.ts', 'a.ts', 'b.ts', 'c.ts'];
+let h: Explorer;
+/** The row the tree says the keys are on, by the name it shows */
 const current = () => document.getElementById(tree().getAttribute('aria-activedescendant') ?? '')?.textContent?.trim();
 
 beforeEach(async () => {
-  startFeTestRuntime();
-  settings = bindSettings(fakeSettings());
-  settings.activate();
-  // What a browser has and jsdom does not
-  vi.stubGlobal('CSS', { escape: (text: string) => text });
-  Element.prototype.scrollIntoView = () => {};
-  h = started();
-  h.send({ type: 'SURFACE_STARTED', ownsAppLayout: true });
-  await h.latestAsk('GET_CODE_START').answer({ baseDirectory: '/work' });
-  await h.latestAsk('explorer.LIST_FILES').answer({
-    path: '/work',
-    files: [
-      { name: 'src', path: '/work/src', type: 'directory' },
-      ...['a.ts', 'b.ts', 'c.ts'].map((name) => ({ name, path: `/work/${name}`, type: 'file' })),
-    ],
-  });
-  await mount(ExplorerPanel, {}, (app) => provide(app, h.sys));
+  h = await openExplorer({ files: FILES });
   tree().focus();
 });
-afterEach(() => {
-  unmountAll();
-  h.stop();
-  settings.dispose();
-  stopFeTestRuntime();
-  vi.unstubAllGlobals();
-});
 
-it('says which item the arrows are on, and opens a file with Space', async () => {
+it('says which row the keys are on, from the first one, and opens a file with Space', async () => {
+  expect([current(), selected()], 'nothing is selected by going to the tree').toEqual(['src', []]);
   await press('ArrowDown');
-  expect(current()).toBe('src');
-  await press('ArrowDown');
-  expect(current()).toBe('a.ts');
+  expect([current(), selected()]).toEqual(['a.ts', ['a.ts']]);
   await press(' ');
-  expect(h.asksOf('explorer.READ_FILE').map((ask) => ask.event.path)).toEqual(['/work/a.ts']);
+  expect(h.asksOf('readFile').map((ask) => ask.event.path)).toEqual(['/work/a.ts']);
 });
 
 it('clears the selection on Escape, and leaves Escape to the rest of the window when nothing is selected', async () => {
   await press('ArrowDown');
   expect(await press('Escape')).toBe(true);
-  expect(document.querySelector('[role="treeitem"][aria-selected="true"]')).toBeNull();
+  expect(selected()).toEqual([]);
   expect(await press('Escape')).toBe(false);
 });
 
-it('unfolds and folds a folder with Space', async () => {
-  const unfolded = () =>
-    document.getElementById(tree().getAttribute('aria-activedescendant')!)?.closest('[aria-expanded]')?.getAttribute('aria-expanded');
-  await press('ArrowDown');
+it('unfolds and folds a folder with Space, and with the arrows', async () => {
   await press(' ');
-  await h.latestAsk('explorer.LIST_FILES').answer({ path: '/work/src', files: [] });
-  await vi.waitFor(() => expect(unfolded()).toBe('true'));
+  await h.read(FILES);
+  expect(names()).toEqual(['src', '  a.ts', 'a.ts', 'b.ts', 'c.ts']);
   await press(' ');
-  expect(unfolded()).toBe('false');
+  expect(names()).toEqual(FILES.with(0, 'src'));
+  await press('ArrowRight');
+  expect(names(), 'at once: what is in it is known').toContain('  a.ts');
+  await press('ArrowLeft');
+  expect(names()).toEqual(FILES.with(0, 'src'));
 });
 
-it('selects several with Shift and with Cmd, and moves them into a folder from its menu', async () => {
+it('edits a name with Enter, and with F2', async () => {
   await press('ArrowDown');
+  await press('Enter');
+  expect(document.activeElement).toBe(tree().querySelector('input[aria-label="Name of a.ts"]'));
+  await press('Escape');
+  expect([document.activeElement, tree().querySelector('input')]).toEqual([tree(), null]);
+  await press('F2');
+  expect(tree().querySelector('input')).not.toBeNull();
+});
+
+it('selects several with Shift and with Cmd, and moves them into a folder from their menu', async () => {
   await press('ArrowDown');
   await press('ArrowDown', { shiftKey: true });
   await press('ArrowDown', { shiftKey: true });
@@ -84,95 +64,71 @@ it('selects several with Shift and with Cmd, and moves them into a folder from i
   await press('Enter', { metaKey: true });
   expect([selected(), current()], 'taken out, with the keys still on it').toEqual([['b.ts'], 'a.ts']);
   await press('Enter', { metaKey: true });
-  await press('ArrowUp', { metaKey: true });
-  expect([selected(), current()]).toEqual([['a.ts', 'b.ts'], 'src']);
+  expect([selected(), current()]).toEqual([['a.ts', 'b.ts'], 'a.ts']);
 
   await pressMenuKey();
-  await vi.waitFor(() => expect(document.querySelector('[role="menu"]')).not.toBeNull());
-  const move = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
-    (item) => item.textContent?.trim() === 'Move 2 Selected to src',
-  )!;
-  move.focus();
+  await expect.poll(offered).toContain('Move to');
+  expect(document.activeElement?.textContent?.trim()).toBe('Move to');
+  await press('ArrowRight');
+  await expect.poll(() => document.activeElement?.textContent?.trim()).toBe('src');
   await press('Enter');
-  expect(h.latestAsk('explorer.MOVE_FILES').event).toMatchObject({ sourcePaths: ['/work/a.ts', '/work/b.ts'], targetDir: '/work/src' });
+  await settle();
+  expect(h.latestAsk('moveFiles').event).toMatchObject({ paths: ['/work/a.ts', '/work/b.ts'], folder: '/work/src' });
 });
 
-it('takes an item in or out once, however long Cmd and Enter are held', async () => {
-  await press('ArrowDown');
-  await press('ArrowDown', { metaKey: true });
-  await press('Enter', { metaKey: true });
-  await press('Enter', { metaKey: true, repeat: true });
-  expect(selected()).toEqual(['src', 'a.ts']);
-});
-
-it('starts a range at what is selected, not at the item last taken out or a selection since cleared', async () => {
-  for (const _ of ['src', 'a.ts', 'b.ts', 'c.ts']) await press('ArrowDown');
-  await press('ArrowUp', { metaKey: true });
-  await press('ArrowUp', { metaKey: true });
-  await press('Enter', { metaKey: true });
-  // c.ts and a.ts, and then c.ts alone
-  await press('Enter', { metaKey: true });
-  await press('ArrowDown', { shiftKey: true });
-  expect(selected()).toEqual(['b.ts', 'c.ts']);
-});
-
-it('asks about deleting the item the keys are on, whatever else is selected', async () => {
-  /** What the question names, which Escape then answers with no */
-  const askedAbout = async () => {
-    await vi.waitFor(() => expect(document.querySelector('[role="dialog"], [role="alertdialog"]')).not.toBeNull());
-    const text = document.querySelector('[role="dialog"], [role="alertdialog"]')!.textContent!;
-    await press('Escape');
-    await vi.waitFor(() => expect(document.querySelector('[role="dialog"], [role="alertdialog"]')).toBeNull());
-    tree().focus();
-    return ['a.ts', 'b.ts', 'c.ts'].filter((name) => text.includes(name));
+describe('Delete', () => {
+  const question = () => {
+    const { title, text, danger } = h.prompts.confirmations.at(-1)!;
+    expect(danger).toBe(true);
+    return `${title} ${text}`;
   };
-  await press('ArrowDown');
-  await press('ArrowDown');
-  await press('ArrowDown', { shiftKey: true });
-  expect([selected(), current()]).toEqual([['a.ts', 'b.ts'], 'b.ts']);
-  await press('Delete');
-  expect(await askedAbout()).toEqual(['b.ts']);
+  const deleted = () => h.asksOf('deleteFile').map(({ event }) => event.path);
 
-  await press('ArrowDown', { metaKey: true });
-  expect([selected(), current()]).toEqual([['a.ts', 'b.ts'], 'c.ts']);
-  await press('Backspace');
-  expect(await askedAbout()).toEqual(['c.ts']);
-});
-
-describe('deleting', () => {
-  /** Opens files and types into the ones in `edited` */
-  async function open(paths: string[], edited: string[]) {
-    for (const path of paths) {
-      h.sys.send(h.childHandle('explorer') as never, { type: 'explorer.OPEN_FILE', path } as never);
-      await h.latestAsk('explorer.READ_FILE').answer({ path, content: 'saved', encoding: 'utf-8', size: 5 });
-      h.send({ type: 'PROMOTE_PREVIEW_TAB', path });
-    }
-    for (const path of edited) h.send({ type: 'UPDATE_TAB_CONTENT', path, content: 'typed' });
-  }
-  const asked = async () => {
+  it('asks about the row the keys are on, or about all that is selected with it, and does nothing when it is refused', async () => {
+    await press('ArrowDown');
     await press('Delete');
-    return (await vi.waitFor(() => document.querySelector<HTMLElement>('[role="dialog"]')!.textContent))!;
-  };
+    expect(question()).toBe("Delete file? “a.ts” will be permanently deleted. This can't be undone.");
 
-  it('a folder names the files in it that are open with text nobody saved', async () => {
+    await press('ArrowDown', { shiftKey: true });
+    await press('Backspace');
+    expect(question()).toBe("Delete 2 items? “a.ts” and “b.ts” will be permanently deleted. This can't be undone.");
+
+    // Beside what is selected
+    await press('ArrowDown', { metaKey: true });
+    expect([selected(), current()]).toEqual([['a.ts', 'b.ts'], 'c.ts']);
+    await press('Delete');
+    expect(question()).toContain('Delete file? “c.ts”');
+    expect(deleted()).toEqual([]);
+  });
+
+  /** Opens files and types into the ones in `edited`, and then goes to the first row: the tree shows each file as it is opened */
+  async function open(paths: string[], edited: string[]) {
+    for (const path of paths) await h.open(path);
+    for (const path of edited) h.type(path, 'typed');
+    tree().focus();
+    await press('Home');
+  }
+
+  it('names the files of a folder that are open with text nobody saved', async () => {
     await open(
       ['/work/src/a.ts', '/work/src/deep/a.ts', '/work/src/b.ts', '/work/srcs.ts'],
       ['/work/src/a.ts', '/work/src/deep/a.ts', '/work/srcs.ts'],
     );
-    tree().focus();
-    await press('ArrowDown');
-
-    const question = await asked();
-
-    expect(question).toContain("delete 'src'");
-    expect(question).toContain('2 files are open with changes that are not saved, and they are lost with them: a.ts, deep/a.ts.');
+    await press('Delete');
+    expect(question()).toBe(
+      "Delete folder? “src” and everything in it will be permanently deleted. This can't be undone. "
+        + '2 files are open with unsaved changes, which will be lost too: src/a.ts and src/deep/a.ts.',
+    );
   });
 
-  it('says nothing of tabs when every one is saved', async () => {
-    await open(['/work/src/a.ts'], []);
-    tree().focus();
+  it('says nothing of tabs when every one is saved, and names the one that isn’t', async () => {
+    await open(['/work/a.ts', '/work/b.ts'], ['/work/b.ts']);
     await press('ArrowDown');
-
-    expect(await asked()).not.toContain('not saved');
+    await press('Delete');
+    expect(question()).toContain('“a.ts”');
+    expect(question()).not.toContain('unsaved');
+    await press('ArrowDown');
+    await press('Delete');
+    expect(question()).toContain('“b.ts” is open with unsaved changes, which will be lost too.');
   });
 });

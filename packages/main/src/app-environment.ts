@@ -1,7 +1,7 @@
 import { app } from 'electron';
 import * as path from 'node:path';
 import { readFileSync } from 'node:fs';
-import { _inferElectronAppEnv, resolveAppEnvironment, type AppEnvironment } from '@apackdev/sdk/env';
+import { _inferElectronAppEnv, resolveAppEnvironment, type AppEnvironment } from '@apackdev/sdk/utils';
 
 /** The app's environment and paths, plus the log directory only this process can resolve. */
 export interface MainAppEnvironment extends AppEnvironment {
@@ -21,8 +21,8 @@ let environment: MainAppEnvironment | null = null;
  *
  * Initialised on first use rather than by a call that has to come first. `logger.ts` imports this module
  * and asks for the environment while it configures electron-log, so the module graph is what puts this before
- * any log write — an ordering a comment asks for is an ordering the next import silently breaks. It once
- * did: electron-log fixed its directory at import and every run's logs went to the same place.
+ * any log write. An ordering that only a comment asks for is one the next import breaks without a word, and then
+ * a run with a data dir of its own would log into the platform's folder with every other.
  */
 function initialise(): MainAppEnvironment {
   const channel = app.isPackaged ? JSON.parse(readFileSync(path.join(app.getAppPath(), 'build-manifest.json'), 'utf8')).channel : '';
@@ -49,18 +49,6 @@ function initialise(): MainAppEnvironment {
   process.env.APACK_ENV = resolved.env;
   process.env.APACK_USER_DATA_DIR = resolved.userDataDir;
   return { ...resolved, logsDir };
-}
-
-/**
- * The directory the app's own packs ship in: `resources/app/packages` packaged, the checkout's `packages/`
- * from source.
- *
- * One declaration, because two processes need the same answer: the API installs the packs it finds here at
- * first boot (`SHIPPED_PACKS_DIR`), and the `pack://` handler serves a pack's frontend from here until it
- * is installed. A disagreement would be a pack whose backend runs and whose frontend 404s.
- */
-export function shippedPacksDir(): string {
-  return app.isPackaged ? path.join(process.resourcesPath, 'app', 'packages') : path.join(app.getAppPath(), 'packages');
 }
 
 /** Decides the app environment if it hasn't been decided yet. Idempotent; `getAppEnvironment()` does the same. */

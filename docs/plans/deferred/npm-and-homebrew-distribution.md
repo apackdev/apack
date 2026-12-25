@@ -4,9 +4,13 @@ Status: npm publication and Homebrew activation are deferred as of 2026-10-11. T
 repository is scaffolded. Resume publication when the public APIs have settled enough to support external
 consumers; revisit in a few weeks, rather than treating elapsed time as permission to publish.
 
+What this plan starts from left the tree on 2026-12-23: the publisher and its workflow, the staged `publish/` trees, the
+Changesets configuration, the consumer tests and `build/homebrew/apack.rb`. Git holds them. Resuming starts by bringing
+them back or by writing their replacements.
+
 ## Outcome
 
-Publish the five public packages under `@apackdev`, then distribute the `apack` CLI through a public
+Publish the public packages under `@apackdev`, then distribute the `apack` CLI through a public
 GitHub repository named `homebrew-apack`. The application and executable remain named `apack`.
 
 Expected installation, assuming the tap remains under `spankyed`:
@@ -34,11 +38,11 @@ An upstream tap provides an installation path under our account. It does not res
 
 These checks establish the current baseline; rerun them against the code and toolchain at resumption.
 
-The [external-pack release readiness plan](external-pack-release-readiness.md) owns the pack author's
-release commands, scaffolded GitHub workflow, upload/recovery behavior and external release smoke check.
-Coordinate its public package/host prerequisites with this plan; local tarball consumer tests do not
-establish registry availability. Neither public workstream blocks the settings/contracts goal's
-required local packaged-authoring and isolated app/runtime acceptance.
+What a pack's author needs beside the packages is in the
+[external-pack release readiness plan](../../archive/plans/external-pack-release-readiness.md): a release command, a workflow in a
+new pack, an upload that can be taken up again, and a check of a real release. It is in the archive since those commands were
+[taken out](../../references/adr/outside-authoring-set-aside.md). It comes after this plan, because a pack's workflow installs the
+packages from the registry.
 
 ## Conditions for resuming
 
@@ -46,28 +50,26 @@ required local packaged-authoring and isolated app/runtime acceptance.
    before creating external consumers; choose and document the first supported package version.
 2. Establish a versioning and compatibility policy for published packages. Revisit the root
    `CLAUDE.md` assumption that there are no external consumers before the first npm publication.
-3. Verify control of the `@apackdev` npm organization and publishing rights for all five packages.
+3. Verify control of the `@apackdev` npm organization and publishing rights for each of the packages.
 4. Obtain an explicit decision to publish. This plan records deferred work, not authorization to publish
    later automatically.
-5. Publish `elmdb` and `@elmdb/ears` first, from elmdb's repository. `@apackdev/sdk` depends on EARS as `0.1.0`,
-   which the root's `overrides` take from a tarball on elmdb's GitHub release, and no registry holds either: a
-   published `@elmdb/ears` would name a dependency no consumer can install. Once both are on the registry, the
-   overrides for them go and the version alone resolves.
+5. Publish what `@apackdev/sdk` asks for first, each from its own repository: `elmdb` and `@elmdb/ears`, and
+   apack-state's `@apackdev/state`. The SDK names them as `0.1.0`, which the root's `overrides` take from a tarball on a
+   GitHub release, and no registry holds any of them, so nobody could install a published SDK. Once they are on the
+   registry, their overrides go and the version alone resolves.
 
 ## 1. Prepare and verify npm publication
 
-Publish these packages through the existing package publisher:
+Publish these packages through the restored package publisher:
 
-| Package | Staging directory | Purpose |
-|---|---|---|
-| `@apackdev/sdk` | `packages/apack-sdk/publish` | Pack API; depends on ears |
-| `@apackdev/ui` | `packages/apack-ui/publish` | Pack UI components |
-| `@apackdev/testing` | `packages/apack-testing/dist/package` | Pack test harness and fixtures |
-| `@apackdev/cli` | `packages/apack-cli/dist/package` | The `apack` executable |
+| Package | Purpose |
+|---|---|
+| `@apackdev/sdk` | Pack API; depends on ears |
+| `@apackdev/ui` | Pack UI components |
+| `@apackdev/tools` | The `apack` executable, and the harness and fixtures a pack is tested with |
 
-Review [the package workflow](../../../.github/workflows/publish-packages.yml),
-[the publisher](../../../scripts/publish-packages.ts), and
-[the Changesets configuration](../../../.changeset/config.json) against the current toolchain.
+Review the restored package workflow, publisher and Changesets configuration against the current
+toolchain.
 
 - Confirm supported Node/npm versions and package versions are consistent.
 - Configure publishing credentials. Prefer trusted publishing once configured; verify the first-publish
@@ -80,7 +82,7 @@ Review [the package workflow](../../../.github/workflows/publish-packages.yml),
 - Verify installation outside this repository: `apack --help`, `apack --version`, scaffold a pack,
   install its dependencies, build it, and run its generated tests. Verify project-local CLI handoff.
 
-After the publication decision, publish the five packages and repeat the consumer checks using npm
+After the publication decision, publish the packages and repeat the consumer checks using npm
 registry packages rather than local tarballs. Record the published versions and corresponding source
 revision. Do not publish the private host or application workspaces.
 
@@ -122,17 +124,16 @@ Use the tap's `ACTIVATION.md` as the detailed checklist. After npm publication:
 6. Verify installation from the hosted tap and an upgrade/uninstall cycle. Add other platforms only
    after their checks pass.
 
-The activated formula must install a specific published `@apackdev/cli` version into Homebrew's private `libexec`,
+The activated formula must install a specific published `@apackdev/tools` version into Homebrew's private `libexec`,
 declares its Node runtime dependency, and exposes only `apack` on PATH. Keep CLI source and package
 building in this repository; the tap contains the formula and its validation.
 
-Before activating the formula, check Homebrew's current Node packaging guidance. Pin the release
-archive and SHA-256, and use a reproducible dependency installation procedure. Pinning only the top-level
-CLI version is insufficient when its transitive dependency ranges can resolve differently later.
-Determine how the formula records the dependency lock and handles native dependencies such as `lmdb`
-and `esbuild` on the platforms we support. Prefer an upstream `npm-shrinkwrap.json` shipped in the CLI
-tarball; otherwise design and verify a checksummed dependency-lock resource. Review any lifecycle
-scripts required by native dependencies before enabling them, and declare required build tools.
+Before activating the formula, check Homebrew's current Node packaging guidance. Pin the release archive and SHA-256,
+and use a reproducible dependency installation procedure. Pinning only the top-level CLI version is insufficient when
+its transitive dependency ranges can resolve differently later. Determine how the formula records the dependency lock
+and handles native dependencies such as `elmdb` and `esbuild` on the platforms we support. Prefer an upstream
+`npm-shrinkwrap.json` shipped in the CLI tarball; otherwise design and verify a checksummed dependency-lock resource.
+Review any lifecycle scripts required by native dependencies before enabling them, and declare required build tools.
 
 The template currently tests version/help output and scaffolding with the correct dependency names.
 Add a functional check that exercises native-backed behavior before declaring Node/runtime compatibility.
@@ -156,7 +157,7 @@ Homebrew catalog submission outside this first delivery.
 
 ## Completion criteria
 
-- All five public packages install from npm at the intended version.
+- All the public packages install from npm at the intended version.
 - A fresh external project can scaffold, build and test using those packages.
 - `brew install spankyed/apack/apack` works on documented platforms and exposes the intended version.
 - A subsequent verified CLI version can be distributed through a formula update.

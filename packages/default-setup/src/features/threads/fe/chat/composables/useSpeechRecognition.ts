@@ -1,134 +1,79 @@
-import { ref, onMounted, onUnmounted } from 'vue';
+import { onMounted, onUnmounted, ref } from 'vue';
 
-interface SpeechRecognitionOptions {
-  lang?: string;
-  onResult?: (transcript: string) => void;
-  onError?: (error: string) => void;
-  /**
-   * Maximum duration of a single listening session in milliseconds.
-   * Accepts a number or a getter so callers can source the value reactively.
-   * When the timer elapses, the session is stopped via api.stop().
-   */
-  maxDurationMs?: number | (() => number | undefined);
+interface Dictation {
+  onResult(heard: string): void;
+  /** Told why it doesn't listen while it is wanted to, and whether it had begun */
+  onError(why: string, hadBegun: boolean): void;
+  /** How long it may listen at a time */
+  maxDurationMs(): number | undefined;
 }
 
-export function useSpeechRecognition(options: SpeechRecognitionOptions = {}) {
+/** Speech to text, by the system's own recogniser */
+export function useSpeechRecognition({ onResult, onError, maxDurationMs }: Dictation) {
   const isSupported = ref(false);
   const isListening = ref(false);
-  const pending = ref(false);
-  let removeListener: (() => void) | null = null;
-  let durationTimeoutId: ReturnType<typeof setTimeout> | null = null;
-
+  /** Whether what it was asked last was to listen, of which it says a moment later that it does */
+  let isAsked = false;
+  let limit: ReturnType<typeof setTimeout> | undefined;
+  let removeListener: (() => void) | undefined;
   const api = window.electronAPI?.speechRecognition;
 
-  function handleError(err: unknown, fallback: string) {
+  function began() {
+    isListening.value = true;
+    clearTimeout(limit);
+    const longest = maxDurationMs();
+    if (longest) limit = setTimeout(() => void stop(), longest);
+  }
+
+  /** Stopped with nothing said, a Mac gives that as an error too, which nobody has to hear of */
+  function ended(why?: string) {
+    const hadBegun = isListening.value;
     isListening.value = false;
-    clearDurationTimer();
-    options.onError?.(err instanceof Error ? err.message : fallback);
-  }
-
-  function clearDurationTimer() {
-    if (durationTimeoutId !== null) {
-      clearTimeout(durationTimeoutId);
-      durationTimeoutId = null;
-    }
-  }
-
-  function scheduleDurationTimer() {
-    clearDurationTimer();
-    const raw = typeof options.maxDurationMs === 'function' ? options.maxDurationMs() : options.maxDurationMs;
-    if (typeof raw !== 'number' || !Number.isFinite(raw) || raw <= 0) return;
-    durationTimeoutId = setTimeout(() => {
-      durationTimeoutId = null;
-      if (api && isListening.value) {
-        api.stop().catch(() => {});
-      }
-    }, raw);
+    clearTimeout(limit);
+    if (why && isAsked) onError(why, hadBegun);
   }
 
   onMounted(async () => {
     if (!api) return;
-    try {
-      const result = await api.isAvailable();
-      isSupported.value = result.available;
-
-      if (result.available) {
-        removeListener = api.onEvent((event) => {
-          switch (event.event) {
-            case 'final':
-              if (event.text) options.onResult?.(event.text);
-              break;
-            case 'started':
-              isListening.value = true;
-              pending.value = false;
-              scheduleDurationTimer();
-              break;
-            case 'stopped':
-              isListening.value = false;
-              pending.value = false;
-              clearDurationTimer();
-              break;
-            case 'error':
-              options.onError?.(event.message || event.code || 'Unknown error');
-              isListening.value = false;
-              pending.value = false;
-              clearDurationTimer();
-              break;
-            case 'ready':
-            case 'partial':
-              break;
-            default: {
-              event satisfies never;
-              break;
-            }
-          }
-        });
+    removeListener = api.onEvent((event) => {
+      switch (event.event) {
+        case 'started':
+          return began();
+        // On a Mac it says so as it starts too, of what was before
+        case 'stopped':
+          return ended();
+        case 'error':
+          return ended(event.message);
+        case 'final':
+          return onResult(event.text);
+        case 'ready':
+        case 'partial':
+          return;
+        default:
+          event satisfies never;
       }
-    } catch (err) {
-      handleError(err, 'Speech recognition unavailable');
-    }
+    });
+    isSupported.value = (await api.isAvailable()).available;
   });
 
-  async function toggle() {
-    if (!api || !isSupported.value) return;
-    try {
-      if (isListening.value) {
-        await api.stop();
-      } else {
-        pending.value = true;
-        await api.start(options.lang || 'en-US');
-      }
-    } catch (err) {
-      pending.value = false;
-      handleError(err, 'Speech recognition error');
-    }
-  }
-
   async function start() {
-    if (!api || !isSupported.value || isListening.value || pending.value) return;
-    try {
-      pending.value = true;
-      await api.start(options.lang || 'en-US');
-    } catch (err) {
-      pending.value = false;
-      handleError(err, 'Speech recognition error');
-    }
+    if (!api || !isSupported.value || (isAsked && isListening.value)) return;
+    isAsked = true;
+    await api.start('en-US');
   }
 
+  /** Also before it began to listen */
   async function stop() {
-    if (!api || !isListening.value) return;
-    try {
-      await api.stop();
-    } catch (err) {
-      handleError(err, 'Failed to stop speech recognition');
-    }
+    if (!api || !isAsked) return;
+    isAsked = false;
+    await api.stop();
   }
+
+  const toggle = () => (isListening.value ? stop() : start());
 
   onUnmounted(() => {
-    clearDurationTimer();
-    if (api && (isListening.value || pending.value)) {
-      api.stop().catch(() => {});
-    }
+    void stop();
+    clearTimeout(limit);
     removeListener?.();
   });
 

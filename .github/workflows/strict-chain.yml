@@ -11,18 +11,15 @@ concurrency:
   group: strict-chain-${{ github.ref }}
   cancel-in-progress: false
 
-# The strict chain as parallel jobs. `npm run chain -- --job <name>` derives each job's steps from the chain
-# graph (`scripts/lib/chain-only.ts`): `producers` runs what the expensive pools read, then the integration
-# and native shards, and the app half with the remaining checks, run beside each other on its outputs. Each consumer
-# refuses unless the producers' outputs and stamps it downloaded are current, so no job can pass over
-# missing preparation.
+# Every step of `npm run chain` on machines that have run none, in parallel jobs. A job names the steps it runs
+# (`--only`), and `npm run chain -- --dry --only` with that says which those are. `builds` hands on what it built with
+# the chain's record of it, and the others run on that; a build that did not arrive whole is made again by the job that
+# needs it, so none passes over missing preparation.
 jobs:
-  producers:
+  builds:
     runs-on: macos-26
-    # The cold shipped-pack build, fixture contracts and the typecheck legs
+    # A bound on a hung runner, not a speed check
     timeout-minutes: 45
-    env:
-      APACK_CHAIN_CORES: 2
     defaults:
       run:
         shell: bash
@@ -53,57 +50,50 @@ jobs:
       - name: Install dependencies
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        # **Every strict job installs identically, and that is not a preference.** A pack records its package
-        # graph in `dist/build-inputs.json`, and `tests/packs/external-pack`'s graph includes
-        # `node_modules/electron` — so `readPackageInputs` hashes that package's files. `producers` builds the
-        # pack and the consumers unpack and test it, which means an install that differs between them changes
-        # the hash and every case refuses with *"Pack build package inputs changed; rebuild the complete
-        # pack"*. Skipping the download here did exactly that on 2026-11-08 (run 42472092232, app-and-rest).
-        # `ELECTRON_SKIP_BINARY_DOWNLOAD` is therefore only safe where one job builds and consumes its own
-        # pack, which is `ci.yml`'s `check`.
+        # Every job installs identically: a pack's build is current only beside the install it was built with
+        # (`node_modules/.package-lock.json`)
         run: npm ci
-      - name: Producers
-        run: npm run chain -- --strict --all --cores 2 --job producers | tee "$RUNNER_TEMP/strict-chain.log"
-      # A tarball keeps file modes and symlinks, which the stamps and the CLI bundle depend on. Times need not
-      # survive: a build records a file's content where a compiler read its modification time
-      - name: Package producer outputs
+      - name: Builds
+        run: npm run chain -- --cores 2 --only 'package:*,build:*,test:external-pack:contract' | tee "$RUNNER_TEMP/strict-chain.log"
+      # Everything git ignores but what is installed, and the chain's record of what it built. A tarball
+      # keeps file modes and links; times need not survive, since whether a build is current is asked of contents alone
+      - name: Package what was built
         run: |
-          node scripts/with-source.mjs npx tsx scripts/strict-job-artifact.ts > "$RUNNER_TEMP/producers.list"
-          tar -czf "$RUNNER_TEMP/producers.tgz" -T "$RUNNER_TEMP/producers.list"
-      - name: Hand producer outputs on
+          git ls-files --others --ignored --exclude-standard --directory | grep -v node_modules > "$RUNNER_TEMP/builds.list"
+          echo node_modules/.cache/apack-chain/last >> "$RUNNER_TEMP/builds.list"
+          tar -czf "$RUNNER_TEMP/builds.tgz" -T "$RUNNER_TEMP/builds.list"
+      - name: Hand on what was built
         uses: actions/upload-artifact@v6
         with:
-          name: strict-producers-${{ github.sha }}
-          path: ${{ runner.temp }}/producers.tgz
+          name: strict-builds-${{ github.sha }}
+          path: ${{ runner.temp }}/builds.tgz
           retention-days: 1
       - name: Retain validation evidence
         if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: strict-chain-${{ github.sha }}-producers
+          name: strict-chain-${{ github.sha }}-builds
           include-hidden-files: true
           path: |
             ${{ runner.temp }}/strict-chain.log
             node_modules/.cache/apack-chain/runs/
 
-  consumers:
-    needs: producers
+  checks:
+    needs: builds
     runs-on: macos-26
     strategy:
       fail-fast: false
       matrix:
         include:
-          # Five, because a free account runs at most five macOS jobs at once: a sixth waits for one of these
-          # to finish and pays its own setup on top, so more shards lengthen the gate rather than shorten it
-          - { job: integration, shard: '1/2', name: integration-1 }
-          - { job: integration, shard: '2/2', name: integration-2 }
-          - { job: native, shard: '1/2', name: native-1 }
-          - { job: native, shard: '2/2', name: native-2 }
-          - { job: 'app,rest', shard: '', name: app-and-rest }
+          # At most five, which is how many macOS jobs a free account runs at once: a sixth waits for one of these
+          # to finish and pays its own setup on top. The last has every step the others leave, so a new one runs too
+          - { name: integration, steps: 'test:integration:*' }
+          - { name: shipped-pack, steps: 'test:unit:default-setup:*' }
+          - { name: app, steps: 'test:e2e,test:external-pack:app' }
+          - { name: rest, steps: '!test:integration:*,!test:unit:default-setup:*,!test:e2e,!test:external-pack:app' }
     name: ${{ matrix.name }}
+    # A bound on a hung runner, not a speed check
     timeout-minutes: 60
-    env:
-      APACK_CHAIN_CORES: 2
     defaults:
       run:
         shell: bash
@@ -131,31 +121,20 @@ jobs:
       - name: Install dependencies
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        # **Every strict job installs identically, and that is not a preference.** A pack records its package
-        # graph in `dist/build-inputs.json`, and `tests/packs/external-pack`'s graph includes
-        # `node_modules/electron` — so `readPackageInputs` hashes that package's files. `producers` builds the
-        # pack and the consumers unpack and test it, which means an install that differs between them changes
-        # the hash and every case refuses with *"Pack build package inputs changed; rebuild the complete
-        # pack"*. Skipping the download here did exactly that on 2026-11-08 (run 42472092232, app-and-rest).
-        # `ELECTRON_SKIP_BINARY_DOWNLOAD` is therefore only safe where one job builds and consumes its own
-        # pack, which is `ci.yml`'s `check`.
+        # Every job installs identically: a pack's build is current only beside the install it was built with
+        # (`node_modules/.package-lock.json`)
         run: npm ci
-      - name: Receive producer outputs
+      - name: Receive what was built
         uses: actions/download-artifact@v7
         with:
-          name: strict-producers-${{ github.sha }}
+          name: strict-builds-${{ github.sha }}
           path: ${{ runner.temp }}
-      - name: Unpack producer outputs
-        run: tar -xzf "$RUNNER_TEMP/producers.tgz"
+      - name: Unpack what was built
+        run: tar -xzf "$RUNNER_TEMP/builds.tgz"
       - name: ${{ matrix.name }}
         env:
-          APACK_STRICT_JOB: ${{ matrix.job }}
-          APACK_STRICT_SHARD: ${{ matrix.shard }}
-          SPEC_DURATIONS_PROGRESS_FILE: ${{ runner.temp }}/strict-spec-progress
-        run: |
-          args=(--strict --all --cores 2 --job "$APACK_STRICT_JOB")
-          if [[ -n "$APACK_STRICT_SHARD" ]]; then args+=(--shard "$APACK_STRICT_SHARD"); fi
-          npm run chain -- "${args[@]}" | tee "$RUNNER_TEMP/strict-chain.log"
+          STEPS: ${{ matrix.steps }}
+        run: npm run chain -- --cores 2 --keep-going --only "$STEPS" | tee "$RUNNER_TEMP/strict-chain.log"
       - name: Retain validation evidence
         if: always()
         uses: actions/upload-artifact@v6
@@ -164,5 +143,4 @@ jobs:
           include-hidden-files: true
           path: |
             ${{ runner.temp }}/strict-chain.log
-            ${{ runner.temp }}/strict-spec-progress.*.jsonl
             node_modules/.cache/apack-chain/runs/

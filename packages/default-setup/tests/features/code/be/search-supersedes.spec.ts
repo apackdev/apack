@@ -1,49 +1,39 @@
 // A search runs for as long as whoever asked for it waits: stopping the ask stops the search, and what the search
-// finds on the way reaches its asker and nobody else. The search is asked of the code system, which answers it over
-// the search's folder.
-import * as fs from 'node:fs';
-import * as os from 'node:os';
-import * as path from 'node:path';
-import { startApp } from '@apackdev/testing/harness';
-import { FileSystemRepository } from '#features/code/be/services/filesystem.ts';
+// finds on the way reaches its asker and nobody else.
+import { startApp } from '@apackdev/tools/testing/harness';
+import * as fileSearch from '#features/code/be/file-search.ts';
 import type { SearchResult } from '#features/code/be/types.ts';
 
-/** A search under way: the signal the repository was handed for it, how it reports, and how to end it */
+/** A search under way: the signal it was handed, how it says what it found, and how to end it */
 interface Running {
-  signal: AbortSignal | undefined;
+  signal: AbortSignal;
   found(result: SearchResult): void;
   finish(): void;
 }
 
-const dirs: string[] = [];
 let app: Awaited<ReturnType<typeof startApp>> | undefined;
 
-/** The code system over a folder whose searches run until the spec ends them */
+/** The app, whose searches run until the spec ends them */
 async function searching() {
   const running: Running[] = [];
-  vi.spyOn(FileSystemRepository.prototype, 'searchFiles').mockImplementation(
-    (_options, _onProgress, onResult, signal?: AbortSignal) =>
-      new Promise<SearchResult[]>((resolve) => {
-        running.push({ signal, found: (result) => onResult?.(result), finish: () => resolve([]) });
+  vi.spyOn(fileSearch, 'searchFiles').mockImplementation(
+    (_search, found, signal) =>
+      new Promise((resolve) => {
+        running.push({ signal, found, finish: () => resolve({ complete: true }) });
       }),
   );
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'code-search-'));
-  dirs.push(dir);
-  app = await startApp({ systems: ['code'] });
-  await app.connect();
-  await app.send('code', { type: 'SET_BASE_DIRECTORY', path: dir });
-  await app.settle();
-  const started = app;
+  const started = await startApp({ systems: [] });
+  app = started;
+  await started.connect();
   const search = (query: string, options: { signal?: AbortSignal; heard?: (update: unknown) => void } = {}) =>
-    started.ask('code', { type: 'search.SEARCH_FILES', query, path: dir }, { client: 'c-main', ...options });
-  return { running, app: started, search };
+    started.ask('code', 'searchFiles', { query, folder: '/work' }, { client: 'c-main', ...options });
+  return { running, search };
 }
 
 afterEach(async () => {
-  vi.restoreAllMocks();
   await app?.stop();
   app = undefined;
-  for (const dir of dirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
+  vi.restoreAllMocks();
 });
 
 describe('the search', () => {
@@ -52,11 +42,11 @@ describe('the search', () => {
     const stopping = new AbortController();
     const asked = search('only', { signal: stopping.signal });
     await vi.waitFor(() => expect(running).toHaveLength(1));
-    expect(running[0].signal?.aborted).toBe(false);
+    expect(running[0].signal.aborted).toBe(false);
 
     stopping.abort(new Error('the panel moved on'));
     await expect(asked).rejects.toThrow('the panel moved on');
-    await vi.waitFor(() => expect(running[0].signal?.aborted).toBe(true));
+    await vi.waitFor(() => expect(running[0].signal.aborted).toBe(true));
   });
 
   it('leaves another search running when one is stopped', async () => {
@@ -67,10 +57,10 @@ describe('the search', () => {
     await vi.waitFor(() => expect(running).toHaveLength(2));
 
     stopping.abort();
-    await vi.waitFor(() => expect(running[0].signal?.aborted).toBe(true));
-    expect(running[1].signal?.aborted).toBe(false);
+    await vi.waitFor(() => expect(running[0].signal.aborted).toBe(true));
+    expect(running[1].signal.aborted).toBe(false);
     running[1].finish();
-    expect(await second).toEqual({ ok: true, value: { results: [], totalMatches: 0 } });
+    expect(await second).toEqual({ ok: true, value: { complete: true } });
   });
 
   it("tells whoever asked each file's matches as they are found, before the answer", async () => {
@@ -83,10 +73,10 @@ describe('the search', () => {
     });
     await vi.waitFor(() => expect(running).toHaveLength(1));
 
-    const result: SearchResult = { path: 'a.ts', matches: [{ line: 1, column: 1, lineText: 'needle', matchStart: 0, matchEnd: 6 }] };
+    const result: SearchResult = { path: 'a.ts', matches: [{ line: 1, column: 1, lineText: 'needle', ranges: [{ start: 0, end: 6 }] }] };
     running[0].found(result);
-    await vi.waitFor(() => expect(heard).toEqual([{ result }]));
+    await vi.waitFor(() => expect(heard).toEqual([result]));
     running[0].finish();
-    expect(await asked).toEqual({ ok: true, value: { results: [], totalMatches: 1 } });
+    expect(await asked).toEqual({ ok: true, value: { complete: true } });
   });
 });

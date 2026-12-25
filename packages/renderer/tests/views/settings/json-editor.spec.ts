@@ -1,34 +1,39 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { createApp, defineComponent, h, nextTick, onMounted, readonly, shallowRef, type App } from 'vue';
-import type { SettingsSnapshot } from '@apackdev/sdk/types';
-import type * as Monaco from 'monaco-editor';
+import { createApp, defineComponent, h, nextTick, readonly, shallowRef, type App } from 'vue';
+import type { SettingsSnapshot, SettingsWriteResult } from '@apackdev/sdk';
+import type { JsonDefaults } from '@/views/settings/schema';
 
-const { replaceAll } = vi.hoisted(() => ({ replaceAll: vi.fn(async () => ({ status: 'saved' })) }));
+const { replaceAll, monaco } = vi.hoisted(() => ({
+  replaceAll: vi.fn<() => Promise<SettingsWriteResult>>(async () => ({ status: 'saved' })),
+  monaco: { json: { jsonDefaults: undefined as unknown } },
+}));
 vi.mock('@/runtime/settings', () => ({ useWindowSettingsSnapshot: () => readonly(snapshot), windowSettings: { replaceAll } }));
-vi.mock('@apackdev/ui/components/SimpleMonacoEditor', () => ({
+vi.mock('@apackdev/ui/monaco/load', () => ({ loadMonaco: async () => monaco }));
+vi.mock('@apackdev/ui/design/CodeEditor', () => ({
   default: defineComponent({
-    props: ['modelValue'],
-    emits: ['update:modelValue', 'mount'],
-    setup(props, { emit }) {
-      onMounted(() => emit('mount', { getModel: () => ({ uri: { toString: () => 'inmemory://settings/test' } }) }));
+    props: ['value'],
+    emits: ['update:value', 'save'],
+    setup(props, { emit, expose }) {
+      expose({ editor: { getModel: () => ({ uri: { toString: () => 'inmemory://settings/test' } }) } });
       return () =>
         h('textarea', {
-          value: props.modelValue,
-          onInput: (event: Event) => emit('update:modelValue', (event.target as HTMLTextAreaElement).value),
+          value: props.value,
+          onInput: (event: Event) => emit('update:value', (event.target as HTMLTextAreaElement).value),
+          onKeydown: () => emit('save'),
         });
     },
   }),
 }));
-import SettingsJsonEditor from '@/views/settings/canvas/components/GeneralSettings/SettingsJsonEditor.vue';
+import SettingsJson from '@/views/settings/pages/SettingsJson.vue';
 
 const group = {
+  title: 'Assistant',
   schema: { type: 'object', properties: { name: { type: 'string' } }, required: ['name'], additionalProperties: false },
   defaults: { name: '' },
 };
 const snapshot = shallowRef<SettingsSnapshot>();
 let app: App | undefined;
-let options: Monaco.json.DiagnosticsOptions;
-const originalMonaco = Object.getOwnPropertyDescriptor(window, 'monaco');
+let options: JsonDefaults['diagnosticsOptions'];
 beforeEach(() => {
   snapshot.value = {
     runId: 'editor-run',
@@ -36,44 +41,40 @@ beforeEach(() => {
     status: 'ready',
     catalog: {
       revision: 0,
-      app: { schema: { type: 'object' }, defaults: {} },
+      app: { title: 'App', schema: { type: 'object' }, defaults: {} },
       packs: { fixture: { assistant: group } },
       features: {},
-      dependencies: {},
     },
     values: {
-      app: { hotkeys: {}, personal: {}, projects: [] },
+      app: {
+        appearance: 'dark',
+        attention: { notifications: true, dockBadge: true },
+        shortcuts: {},
+        personal: { address: {} },
+        projects: [],
+      },
       packs: { fixture: { assistant: { name: '' } }, absent: { assistant: { name: 'Keep' } } },
       features: {},
     },
   };
   options = { validate: true, enableSchemaRequest: false, schemas: [] };
-  Object.defineProperty(window, 'monaco', {
-    configurable: true,
-    value: {
-      json: {
-        jsonDefaults: {
-          get diagnosticsOptions() {
-            return options;
-          },
-          setDiagnosticsOptions(value: Monaco.json.DiagnosticsOptions) {
-            options = value;
-          },
-        },
-      },
+  monaco.json.jsonDefaults = {
+    get diagnosticsOptions() {
+      return options;
     },
-  });
+    setDiagnosticsOptions(value: typeof options) {
+      options = value;
+    },
+  };
 });
 afterEach(() => {
   app?.unmount();
   app = undefined;
   vi.clearAllMocks();
-  if (originalMonaco) Object.defineProperty(window, 'monaco', originalMonaco);
-  else Reflect.deleteProperty(window, 'monaco');
 });
 function render() {
   const el = document.createElement('div');
-  app = createApp(SettingsJsonEditor);
+  app = createApp(SettingsJson, { title: 'JSON' });
   app.mount(el);
   return el;
 }
@@ -85,21 +86,33 @@ async function edit(el: HTMLElement, value: unknown) {
 }
 const saveButton = (el: HTMLElement) => [...el.querySelectorAll('button')].find((button) => button.textContent?.trim() === 'Save')!;
 
-it('refuses malformed values, missing required fields and unavailable-owner edits before sending', async () => {
+it('refuses what is not settings before sending', async () => {
   const el = render();
-  for (const assistant of [{ name: 1 }, {}]) {
-    const next = structuredClone(snapshot.value!.values);
-    next.packs.fixture.assistant = assistant;
+  for (const [next, said] of [
+    ['settings', 'must be a JSON object'],
+    [{ ...snapshot.value!.values, general: {} }, '"general" isn\'t allowed here'],
+    [{ ...snapshot.value!.values, features: { notARef: {} } }, '"notARef" doesn\'t name a feature'],
+  ] as const) {
     await edit(el, next);
     expect(saveButton(el).disabled).toBe(true);
-    expect(el.textContent).toContain('packs/fixture/assistant');
+    expect(el.textContent).toContain(said);
   }
-  const next = structuredClone(snapshot.value!.values);
-  next.packs.absent.assistant = { name: 'Changed' };
-  await edit(el, next);
-  expect(saveButton(el).disabled).toBe(true);
-  expect(el.textContent).toContain('Unavailable settings owner');
   expect(replaceAll).not.toHaveBeenCalled();
+});
+
+it('shows what the host refuses, and keeps the draft to be put right', async () => {
+  const el = render();
+  const next = structuredClone(snapshot.value!.values);
+  next.packs.fixture.assistant = { name: 1 };
+  replaceAll.mockResolvedValueOnce({ status: 'refused', problems: ['packs/fixture/assistant name: must be string'] });
+  await edit(el, next);
+  saveButton(el).click();
+  await vi.waitFor(() => expect(el.textContent).toContain('packs/fixture/assistant name: must be string'));
+  expect(JSON.parse(el.querySelector('textarea')!.value)).toEqual(next);
+  expect(saveButton(el).disabled).toBe(true);
+  next.packs.fixture.assistant = { name: 'Ada' };
+  await edit(el, next);
+  expect(saveButton(el).disabled).toBe(false);
 });
 
 it('saves a complete document with retained orphans and the original draft comparison', async () => {
@@ -114,8 +127,18 @@ it('saves a complete document with retained orphans and the original draft compa
   expect(replaceAll).toHaveBeenCalledWith(next, { runId: 'editor-run', expected: { exists: true, value: original } });
 });
 
-it('revalidates a dirty draft on catalog changes and removes schemas on disposal', async () => {
+it('saves from the text by the save key', async () => {
   const el = render();
+  const next = structuredClone(snapshot.value!.values);
+  next.packs.fixture.assistant = { name: 'Ada' };
+  await edit(el, next);
+  el.querySelector('textarea')!.dispatchEvent(new KeyboardEvent('keydown', { key: 's' }));
+  expect(replaceAll).toHaveBeenCalledOnce();
+});
+
+it('keeps a dirty draft on catalog changes, marks it from the new schemas and removes them on disposal', async () => {
+  const el = render();
+  await vi.waitFor(() => expect(options.schemas).not.toEqual([]));
   const next = structuredClone(snapshot.value!.values);
   next.packs.fixture.assistant = { name: 'Ada' };
   await edit(el, next);
@@ -138,8 +161,7 @@ it('revalidates a dirty draft on catalog changes and removes schemas on disposal
   };
   await nextTick();
   expect(el.querySelector('textarea')!.value).toBe(text);
-  expect(saveButton(el).disabled).toBe(true);
-  expect(options.schemas?.every((resource) => resource.uri.includes('/1/'))).toBe(true);
+  expect(JSON.stringify(options.schemas)).toContain('"enum":[""]');
   app?.unmount();
   app = undefined;
   expect(options.schemas).toEqual([]);

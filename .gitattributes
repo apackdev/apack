@@ -1,2 +1,3 @@
-# Committed license texts the app's notices copy, compared byte for byte across machines
-build/licenses/* text eol=lf
+# The same bytes in every checkout, whatever git is told on the machine: the chain compares what files hold, and the
+# license texts are what the app's notices copy
+* text=auto eol=lf

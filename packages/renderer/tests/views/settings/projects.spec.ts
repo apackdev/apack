@@ -1,174 +1,164 @@
-import { afterEach, expect, it, vi } from 'vitest';
-import { createApp, defineComponent, h, nextTick, shallowRef, type App } from 'vue';
-import type { AppProject } from '@apackdev/sdk/types';
-import type { SettingUpdate } from '@apackdev/sdk/fe';
-import type { Message } from '@apackdev/sdk/events';
-import type { SettingsSnapshot } from '@apackdev/sdk/types';
-const { send } = vi.hoisted(() => ({ send: vi.fn(async (_message: Message) => {}) }));
-const { controlCall } = vi.hoisted(() => ({
-  controlCall: (method: string) => (method === 'settings.openHost' ? Promise.resolve({ credential: 'host-access' }) : Promise.resolve()),
-}));
-vi.mock('@/transport', () => ({
-  windowTransport: {
-    linkSend: send,
-    controlCall,
-    tryControlCall: controlCall,
-  },
-}));
-import { windowSettings, connectWindowSettings, disconnectWindowSettings } from '@/runtime/settings';
-import Projects from '@/views/settings/canvas/components/GeneralSettings/Projects.vue';
+// The projects a person keeps: each change is saved as it is made, over what is stored by then
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { AppProject } from '@apackdev/sdk';
+import { byRole, fakePrompts, fakeSettings, mount, press, settle, startFeTestRuntime, unmountAll } from '@apackdev/sdk/testing/fe';
 
-// The actual form, inputs and settings runtime run over a mocked transport and drag adapter.
-vi.mock('vue-arrange', () => ({
-  ArrangeableList: defineComponent({
-    inheritAttrs: false,
-    props: ['list'],
-    setup(props, { slots }) {
-      // A row is its object's, as vue-arrange has it when it is given no key
-      const keys = new WeakMap<AppProject, symbol>();
-      const keyOf = (item: AppProject) => keys.get(item) ?? keys.set(item, Symbol()).get(item)!;
-      return () =>
-        h(
-          'div',
-          (props.list as AppProject[]).map((item) => h('div', { key: keyOf(item) }, slots.default?.({ item }))),
-        );
-    },
-  }),
-}));
+let settings: ReturnType<typeof fakeSettings>;
+vi.mock('@/runtime/settings', () => ({ settingsPort: new Proxy({}, { get: (_target, member) => Reflect.get(settings, member) }) }));
+
+import Projects from '@/views/settings/pages/Projects.vue';
+
+const project = (name: string, ...directories: string[]): AppProject => ({ name, directories, color: '#3b82f6' });
 
 const originalElectron = Object.getOwnPropertyDescriptor(window, 'electronAPI');
-let app: App | undefined;
-afterEach(async () => {
-  app?.unmount();
-  app = undefined;
-  disconnectWindowSettings();
-  await Promise.resolve();
-  send.mockClear();
+let agrees: boolean;
+let prompts: ReturnType<typeof fakePrompts>;
+let stopHost: () => void;
+/** The directory the system's dialog answers */
+let directory: string | null;
+
+beforeEach(() => {
+  agrees = true;
+  prompts = fakePrompts({ confirm: () => agrees });
+  settings = fakeSettings({ app: { projects: [] } });
+  stopHost = startFeTestRuntime({ settings, prompts });
+  Object.defineProperty(window, 'electronAPI', {
+    configurable: true,
+    value: { fileUtils: { selectDirectory: async () => directory } },
+  });
+});
+afterEach(() => {
+  unmountAll();
+  stopHost();
   vi.useRealTimers();
   if (originalElectron) Object.defineProperty(window, 'electronAPI', originalElectron);
   else Reflect.deleteProperty(window, 'electronAPI');
 });
-async function render(settings: AppProject[], save = vi.fn()) {
-  const data: SettingsSnapshot = {
-    runId: 'project-run',
-    revision: 0,
-    status: 'ready',
-    values: { app: { projects: settings, hotkeys: {}, personal: {} }, packs: {}, features: {} },
-    catalog: { revision: 0, app: { schema: { type: 'object' }, defaults: {} }, packs: {}, features: {}, dependencies: {} },
-  };
-  const ready = connectWindowSettings();
-  for (let index = 0; index < 6; index++) await Promise.resolve();
-  windowSettings.receive({
-    to: 'host/settings',
-    answering: send.mock.calls.at(-1)![0].call,
-    event: { type: 'ASK_ANSWERED', asked: 'GET_SETTINGS', answer: { snapshot: data } },
-  });
-  await ready;
-  const el = document.createElement('div');
-  app = createApp(Projects, { settings, 'onUpdate-setting': save });
-  app.mount(el);
-  return el;
+
+const show = async (...projects: AppProject[]) => {
+  settings.set({ app: { projects } });
+  await mount(Projects, { title: 'Projects' });
+};
+const click = async (name: string) => {
+  byRole('button', name).click();
+  await settle();
+};
+const fields = () => [...document.querySelectorAll<HTMLInputElement>('input[placeholder="Project name"]')];
+const names = () => fields().map(({ value }) => value);
+async function rename(index: number, name: string) {
+  const field = fields()[index];
+  field.value = name;
+  field.dispatchEvent(new Event('input', { bubbles: true }));
+  await Promise.resolve();
 }
-async function rename(el: HTMLElement) {
-  const input = el.querySelector<HTMLInputElement>('input[placeholder="Project name"]')!;
-  input.value = 'Edited';
-  input.dispatchEvent(new Event('input', { bubbles: true }));
-  await nextTick();
-}
-
-it('edits its own project and directory copies before the parent accepts a save', async () => {
-  vi.useFakeTimers();
-  const snapshot = [{ name: 'Original', directories: ['/first'], color: 'blue' }];
-  const saves = vi.fn();
-  const el = await render(snapshot, saves);
-  await rename(el);
-  expect(snapshot[0].name).toBe('Original');
-  Object.defineProperty(window, 'electronAPI', {
-    configurable: true,
-    value: { fileUtils: { selectDirectory: vi.fn().mockResolvedValue('/second') } },
+/** What was saved, each time as the names and the directories of the list */
+const saved = () =>
+  settings.updates.map(({ target, path, value }) => {
+    expect([target, path]).toEqual([{ kind: 'app' }, ['projects']]);
+    return (value as AppProject[]).map((each) => [each.name, ...each.directories]);
   });
-  const add = [...el.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.textContent?.includes('Add Directory'))!;
-  add.click();
-  await nextTick();
-  vi.advanceTimersByTime(500);
-  // The directory is saved at once and the name with it: a second save would name a value this one replaced
-  expect(saves).toHaveBeenCalledOnce();
-  const update = saves.mock.calls[0][0] as SettingUpdate;
-  const value = update.value as AppProject[];
-  expect(value[0].name).toBe('Edited');
-  expect(value[0].directories).toEqual(['/first', '/second']);
-  expect(snapshot[0].directories).toEqual(['/first']);
-  expect(update.condition).toEqual({ runId: 'project-run', expected: { exists: true, value: snapshot } });
+
+it('adds a project named after its directory, in front of the others and in a color of its own', async () => {
+  await show(project('Site', '/work/site'));
+  directory = '/work/new-app';
+  await click('Add project…');
+  expect(saved()).toEqual([
+    [
+      ['new-app', '/work/new-app'],
+      ['Site', '/work/site'],
+    ],
+  ]);
+  const [added, site] = settings.updates[0].value as AppProject[];
+  expect(added.color).not.toBe(site.color);
 });
 
-it('renders a valid project with an empty directory list without mutating it', async () => {
-  const projects = [{ name: 'Current', color: 'blue', directories: [] }];
-  const el = await render(projects);
-  expect(el.querySelector<HTMLInputElement>('input[placeholder="Project name"]')?.value).toBe('Current');
-  expect(projects[0].directories).toEqual([]);
+it('saves a name with the next change to the list, and once', async () => {
+  await show(project('Site', '/work/site'));
+  await rename(0, 'Website');
+  expect(settings.updates).toEqual([]);
+  directory = '/work/assets';
+  await click('Add folder…');
+  unmountAll();
+  expect(saved()).toEqual([[['Website', '/work/site', '/work/assets']]]);
 });
 
-it('saves what was typed last when the form closes before the keys have rested, and once', async () => {
-  vi.useFakeTimers();
-  const saves = vi.fn();
-  await rename(await render([{ name: 'Original', directories: [], color: 'blue' }], saves));
-  expect(vi.getTimerCount()).toBe(1);
-  app?.unmount();
-  app = undefined;
-  expect(vi.getTimerCount()).toBe(0);
-  expect(saves).toHaveBeenCalledOnce();
-  expect(saves.mock.calls[0][0]).toMatchObject({ path: [], value: [{ name: 'Edited' }] });
+it('saves the name typed last when the page closes', async () => {
+  await show(project('Site', '/work/site'));
+  await rename(0, 'Website');
+  unmountAll();
+  expect(saved()).toEqual([[['Website', '/work/site']]]);
 });
 
-it('retains an unsaved draft and its original comparison when another window changes projects', async () => {
-  vi.useFakeTimers();
-  const original = [{ name: 'Original', directories: ['/first'], color: 'blue' }];
-  await render(original);
-  app?.unmount();
-  const incoming = shallowRef(original);
-  const saves = vi.fn();
-  const el = document.createElement('div');
-  app = createApp(defineComponent({ setup: () => () => h(Projects, { settings: incoming.value, 'onUpdate-setting': saves }) }));
-  app.mount(el);
-  await rename(el);
-  incoming.value = [{ name: 'Other window', directories: ['/second'], color: 'red' }];
-  await nextTick();
-  expect(el.querySelector<HTMLInputElement>('input[placeholder="Project name"]')?.value).toBe('Edited');
-  vi.advanceTimersByTime(500);
-  expect(saves.mock.calls[0][0]).toMatchObject({
-    value: [{ name: 'Edited' }],
-    condition: { runId: 'project-run', expected: { exists: true, value: original } },
-  });
+it('keeps what it is given as it was, and shows a project with no directory', async () => {
+  const stored = project('Site');
+  await show(stored);
+  expect(names()).toEqual(['Site']);
+  await rename(0, 'Website');
+  unmountAll();
+  expect(stored).toEqual(project('Site'));
 });
 
-it('moves a project with Alt and an arrow, saves it once, and leaves the focus where it is when the save comes back', async () => {
-  vi.useFakeTimers();
-  const project = (name: string) => ({ name, directories: [`/${name}`], color: 'blue' });
-  await render([]);
-  app?.unmount();
-  const settings = shallowRef([project('One'), project('Two'), project('Three')]);
-  const saves = vi.fn();
-  const el = document.body.appendChild(document.createElement('div'));
-  app = createApp(defineComponent({ setup: () => () => h(Projects, { settings: settings.value, 'onUpdate-setting': saves }) }));
-  app.mount(el);
-  const names = () => [...el.querySelectorAll<HTMLInputElement>('input[placeholder="Project name"]')].map((input) => input.value);
-  const alt = async (key: string) => {
-    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key, altKey: true, bubbles: true, cancelable: true }));
-    await nextTick();
+it.each(['Add project…', 'Add folder…'])('takes no directory twice: %s', async (button) => {
+  await show(project('Site', '/work/site', '/work/assets'));
+  directory = '/work/assets';
+  await click(button);
+  expect(prompts.notices).toMatchObject([{ kind: 'warning', title: 'This folder is already in Site' }]);
+  expect(settings.updates).toEqual([]);
+});
+
+it('takes a directory away, and never the only one', async () => {
+  await show(project('Site', '/work/site', '/work/assets'));
+  await click('Remove work/site');
+  expect(saved()).toEqual([[['Site', '/work/assets']]]);
+  expect((byRole('button', 'A project needs at least one folder') as HTMLButtonElement).disabled).toBe(true);
+});
+
+it.each([true, false])('removes a project once the person agrees (%s), though the list was changed meanwhile', async (agreed) => {
+  await show(project('Site', '/work/site'), project('App', '/work/app'));
+  agrees = agreed;
+  const { confirm } = prompts;
+  prompts.confirm = (confirmation) => {
+    settings.set({ app: { projects: [project('New', '/work/new'), project('Site', '/work/site'), project('App', '/work/app')] } });
+    return confirm(confirmation);
   };
-  el.querySelector<HTMLElement>('[aria-label="Move Three"]')!.focus();
+  await click('Remove App…');
+  expect(prompts.confirmations).toMatchObject([{ title: 'Remove “App”?', danger: true }]);
+  expect(saved()).toEqual(
+    agreed
+      ? [
+          [
+            ['New', '/work/new'],
+            ['Site', '/work/site'],
+          ],
+        ]
+      : [],
+  );
+});
 
-  await alt('ArrowUp');
-  await alt('ArrowUp');
-  expect(names()).toEqual(['Three', 'One', 'Two']);
-  expect(document.querySelector('[role="status"]')?.textContent).toBe('Three, 1 of 3');
+it('shows the list another window saved while a name was being typed', async () => {
+  await show(project('Site', '/work/site'));
+  await rename(0, 'Website');
+  settings.set({ app: { projects: [project('Other', '/work/other')] } });
+  await settle();
+  expect(names()).toEqual(['Other']);
+  unmountAll();
+  expect(settings.updates).toEqual([]);
+});
 
-  vi.advanceTimersByTime(500);
-  expect(saves).toHaveBeenCalledOnce();
-  const saved = (saves.mock.calls[0][0] as SettingUpdate).value as AppProject[];
-  expect(saved.map((each) => each.name)).toEqual(['Three', 'One', 'Two']);
-  settings.value = JSON.parse(JSON.stringify(saved));
-  await nextTick();
-  expect(document.activeElement?.getAttribute('aria-label')).toBe('Move Three');
-  el.remove();
+it('moves a project with Alt and an arrow, saves it once, and keeps the focus on it', async () => {
+  await show(project('One', '/1'), project('Two', '/2'), project('Three', '/3'));
+  byRole('button', 'Move One').focus();
+  await press('ArrowDown', { altKey: true });
+  await settle();
+  expect(names()).toEqual(['Two', 'One', 'Three']);
+  expect(document.activeElement?.getAttribute('aria-label')).toBe('Move One');
+  expect(settings.updates).toHaveLength(1);
+});
+
+it('says why a change was not saved, and shows what is', async () => {
+  settings.answer({ status: 'refused', problems: ['Not now'] });
+  await show(project('Site', '/work/site', '/work/assets'));
+  await click('Remove work/assets');
+  expect(byRole('status', 'Not now')).toBeDefined();
+  expect(byRole('button', 'Remove work/assets')).toBeDefined();
 });

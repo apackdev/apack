@@ -1,15 +1,12 @@
-import { execSync } from 'node:child_process';
+// What the installed Electron carries: its Node, which the main process is built for, and its Chrome, which the bridge is.
+// Asked of the program, so that a new Electron needs no version changed by hand.
+import { execFileSync } from 'node:child_process';
+import electron from 'electron';
 
+/** Asks the installed program itself. `npx electron` reads the manifest of every workspace before it starts the same */
 function getElectronEnv() {
-  return JSON.parse(
-    execSync(`npx electron -p "JSON.stringify(process.versions)"`, {
-      encoding: 'utf-8',
-      env: {
-        ...process.env,
-        ELECTRON_RUN_AS_NODE: 1,
-      },
-    }),
-  );
+  const env = { ...process.env, ELECTRON_RUN_AS_NODE: '1' };
+  return JSON.parse(execFileSync(electron, ['-p', 'JSON.stringify(process.versions)'], { encoding: 'utf-8', env }));
 }
 
 function createElectronEnvLoader() {

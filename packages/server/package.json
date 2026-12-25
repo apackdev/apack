@@ -5,9 +5,10 @@
   "type": "module",
   "description": "",
   "scripts": {
-    "build": "tsc --noEmit && cross-env NODE_OPTIONS=--max-old-space-size=8192 tsup",
-    "build:dev": "cross-env NODE_OPTIONS=--max-old-space-size=8192 tsup --env.NODE_ENV development",
-    "build:dev:watch": "cross-env-shell NODE_OPTIONS=--max-old-space-size=8192 tsup --env.NODE_ENV development --watch src --watch ../apack-host/src --watch ../apack-pack-format/src --watch ../apack-sdk/src",
+    "build": "tsup",
+    "typecheck": "tsc -p . --noEmit && tsc -p tsconfig.test.json",
+    "build:dev": "tsup --env.NODE_ENV development",
+    "build:dev:watch": "tsup --env.NODE_ENV development --watch src --watch ../host/src --watch ../sdk/src",
     "dev:types": "tsc -p . --noEmit --watch --preserveWatchOutput",
     "dev:serve": "node ../../scripts/with-source.mjs tsx --watch src/server.ts",
     "start": "node ../../scripts/with-source.mjs node dist/server.js",
@@ -17,19 +18,12 @@
   "keywords": [],
   "author": "angel santiago",
   "main": "dist/server.js",
-  "types": "dist/types.d.ts",
   "files": [
     "dist/**/*",
     "!dist/**/*.map"
   ],
   "exports": {
-    ".": {
-      "types": {
-        "@apackdev/source": "./src/types.ts",
-        "default": "./dist/types.d.ts"
-      },
-      "default": "./dist/server.js"
-    },
+    ".": "./dist/server.js",
     "./dist/*": "./dist/*"
   },
   "license": "ISC",
@@ -37,21 +31,19 @@
     "@apackdev/clock": "0.1.0",
     "@apackdev/link": "0.1.0",
     "@apackdev/state": "0.1.0",
-    "@apackdev/terminal": "0.1.0",
+    "@apackdev/terminal": "0.2.0",
     "@elmdb/ears": "0.1.0",
     "@napi-rs/keyring": "^1.3.0",
     "@vscode/ripgrep": "^1.17.1",
     "chokidar": "^3.6.0",
-    "croner": "^10.0.1",
     "elmdb": "0.1.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@apackdev/host": "*",
-    "@apackdev/pack-format": "*",
+    "@apackdev/orderings": "0.1.0",
     "@apackdev/sdk": "*",
     "@types/node": "^24.12.0",
-    "cross-env": "^10.1.0",
     "esbuild": "^0.25.0",
     "tsup": "^9.0.0",
     "tsx": "^4.23.15",

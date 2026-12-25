@@ -3,7 +3,7 @@
 **Status: done, closed 2026-11-19.** See Outcome; the text above it is the plan as written. Owners: the terminal broker (`spankyed/apack-terminal`),
 the host's broker client and terminal service (`packages/apack-host`), the SDK's terminal contract
 (`packages/apack-sdk`) and the Code feature (`packages/default-setup/src/features/code`).
-[The second goal](../../goals/goal-needs-you.md) builds on Phases 1 to 3 of this one.
+[The second goal](goal-needs-you.md) builds on Phases 1 to 3 of this one.
 
 Written so that an implementer who did not write it can finish it. Every seam is named with a file and a line,
 read at the commits under Verified seams. Re-read each before editing.
@@ -66,11 +66,11 @@ In:
 Out:
 
 - **One list across terminals and threads, the dock badge, a jump hotkey.** That is
-  [the second goal](../../goals/goal-needs-you.md).
+  [the second goal](goal-needs-you.md).
 - **Answering a blocked program from outside its terminal.** The app never types for the person
   (Decision D7).
 - **Reading an agent's state off its screen.** A program that sends no reports has no status here. The
-  screen-rule design stays in [the deferred target](../../deferred/terminal-runtime-refactor-target.md).
+  screen-rule design stays in [the deferred target](../../deferred/agent-observation.md).
 - **The app's own commands sending reports** (`npm run chain`, `apack pack build`). Wanted, and not in
   this goal: a command run as `npm run chain` has `npm` in front, so its records would fail the check
   in Decision D5 until that rule learns npm scripts. Open it as its own change after this goal closes.
@@ -349,7 +349,7 @@ Done when, recorded with screenshots from `.apack/drive/screenshots/`:
 Phases 0 to 4 are implemented, in [spankyed/apack#533](https://github.com/spankyed/apack/pull/533) and, for
 the broker, [spankyed/apack-terminal#57](https://github.com/spankyed/apack-terminal/pull/57), merged as
 `b367539`. What each phase ran and showed is in
-[the evidence record](../../references/evidence/terminal-program-status.md).
+[the evidence record](../references/evidence/terminal-program-status.md).
 
 - **The broker** keeps a session's records by the specification's rules (`src/status.rs`), says of each
   whether the program in front of the pty is the one it names, sends the whole set on every change, answers

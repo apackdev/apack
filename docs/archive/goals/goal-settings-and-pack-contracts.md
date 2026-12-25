@@ -71,7 +71,7 @@ Normal unfiltered [39333769307](https://github.com/spankyed/apack/actions/runs/3
 passes on workflow-only **`06638811d`**, matching main **`1ba85b976`** except its workflow:
 **831 tests passed, zero failures, 29 platform skips, 66 passed files and two skipped files of 68**,
 exit 0, 4896.31s. All normal prerequisites pass, with no unhandled reporting or cleanup error.
-[The complete report](../references/evidence/integration-deadline-inventory.md#normal-unfiltered-integration-accepted--2026-10-19)
+The complete report (`references/evidence/integration-deadline-inventory.md`)
 attributes skips to their preserved Windows/Linux acceptance. The eight-file reporting/watch repair
 also passes 56/56 bodies. Later commits change only owning documentation.
 
@@ -154,13 +154,13 @@ budget/Nx/Wireit proposals remain outside this goal. A concurrent final-source a
 already use deterministic catalog selection. The help-only source/generated-schema correction passes
 61 existing editor/schema checks, generation check and lint. Final strict must include it; the current
 normal run stays immutable. See [source audit](../references/evidence/settings-and-pack-contracts.md#final-source-audit-default-surface-schema-guidance--2026-10-19)
-and [accepted focused evidence](../references/evidence/integration-deadline-inventory.md#complete-scaffold-files-accepted--2026-10-19).
+and accepted focused evidence (`references/evidence/integration-deadline-inventory.md`).
 
 Focused configuration acceptance **39296758415** succeeds on workflow-only `952a6dd02`,
 containing repair **`d29612b7a`**: all **15/15** cases pass, zero pending, exit 0, 239.315s.
 All four transient-edit variants complete; declarations takes 26.195s. No unhandled reporting or
 cleanup error is reported. Resume normal unfiltered integration, then final committed-source strict
-`--all`. See [complete affected-file evidence](../references/evidence/integration-deadline-inventory.md#complete-esbuild-configuration-file-accepted--2026-10-19).
+`--all`. See complete affected-file evidence (`references/evidence/integration-deadline-inventory.md`).
 
 Previous normal **39289719265** finishes with 493 actual passes, one whole-scenario 60s declaration
 case timeout and one separate `onTaskUpdate` error. Its full-build scenario family and reporting
@@ -172,7 +172,7 @@ containing repair **`d07ccae99`**: all 18 scaffold cases and two facade typechec
 (20 actual passes, exit 0, 377.704s; two workers). The repaired trigger case takes 27.020s;
 eight other facade cases are intentionally filtered, not accepted by this focused run. No reported
 cleanup/runtime error. Resume normal unfiltered integration, then final committed-source strict
-`--all`. See [focused evidence](../references/evidence/integration-deadline-inventory.md#trigger-scaffold-file-and-facade-controls-accepted--2026-10-19).
+`--all`. See focused evidence (`references/evidence/integration-deadline-inventory.md`).
 
 Previous normal **39281108805** finishes with 505 actual passes, one trigger whole-scenario timeout,
 and 26 Windows skips; all 41 native/worker bodies pass. Its unreached cases remain unaccepted.
@@ -182,26 +182,26 @@ Latest normal **39269209929** finishes with 425 actual passes and a native-threa
 that take 62.879s, 61.599s and 78.318s. Native thread refusal/cleanup completes at 126.668s; no value,
 cleanup or reporting failure is reported. Correct the enclosing budget from its three separately
 bounded attempts and cover the remaining cold OS-admission baseline. See
-[native composition evidence](../references/evidence/integration-deadline-inventory.md#normal-gate-compose-native-capture-and-refusal-attempts--2026-10-19).
+native composition evidence (`references/evidence/integration-deadline-inventory.md`).
 Repair **`f17d2e286`** is pushed. Run **39275701481** on workflow-only `449aac628` publishes
 41/41 passes, exit 0, 1199.532s, including both complete native/worker files and their cleanup checks.
 The downloaded log records completed upload/final runner cleanup, while GitHub's status API still
 reports the test step running. Preserve that unresolved finalization separately; do not change the
 working deadline implementation from the stale phase label. The acceptance command is complete:
 resume normal integration on its own disposable runner, then final strict `--all`. See the
-[verified report and status discrepancy](../references/evidence/integration-deadline-inventory.md#complete-native-and-worker-commands-accepted-github-status-unresolved).
+verified report and status discrepancy (`references/evidence/integration-deadline-inventory.md`).
 
 Latest normal run **39262109257** finishes with 409 passing tests and one inherited-60s worker
 observation-refusal scenario timeout; all preparation passes. Its cancellation and earlier passing
 controls are preserved. The same-file audit repairs the remaining four cold-build scenario budgets
 and bounds their operations without changing production code or assertions. See the
-[classification and repair](../references/evidence/integration-deadline-inventory.md#normal-gate-worker-observation-refusal-deadline--2026-10-19).
+classification and repair (`references/evidence/integration-deadline-inventory.md`).
 Repair **`f93015282`** is pushed; focused run **39267061814** succeeds on workflow-only
 `25f51cf98`: all 16 worker cases plus four native controls pass (20/20, exit 0, 611.202s; two workers).
 No cleanup/reporting error. Normal run **39269209929** is now dispatched on workflow-only
 `e8c813028` containing main `d45a03faf`; it retains the ordinary unfiltered command and two cores.
 Await its result, then final committed-source strict `--all`.
-The [focused result](../references/evidence/integration-deadline-inventory.md#remaining-worker-cold-build-cases-accepted)
+The focused result (`references/evidence/integration-deadline-inventory.md`)
 records exact durations and preserved evidence.
 
 Runtime identity/publisher-policy repair is committed as **`7ce19661f`**, with focused acceptance
@@ -326,13 +326,13 @@ claim a normal/final gate from this control. That run reaches its 1,200s aggrega
 **495 actual passes in eight files**, plus one Windows-only skipped file; **59 files remain unproven**.
 The completed native file alone takes **906.983s**, exceeding main's 600s aggregate. No test
 assertion, individual-operation or cleanup failure is reported before termination; the driver's
-exit-code assertion is consequential. The [deadline inventory](../references/evidence/integration-deadline-inventory.md)
+exit-code assertion is consequential. The deadline inventory (`references/evidence/integration-deadline-inventory.md`)
 owns the full per-file coverage and failure classification. All 59 remaining file reports are collected from six sequential batches in
 [39214676663](https://github.com/spankyed/apack/actions/runs/39214676663), workflow-only
 **`32ec489cf`** on main `1a6304827`. Every batch completed within 900s with two workers and unchanged
 main per-test deadlines: **251 passed, 38 failed, 50 pending**. Failed setup hooks blocked 47 pending
 bodies; three are declared platform/configuration skips. Preserve the eight earlier passing files.
-The complete [failure inventory](../references/evidence/integration-deadline-inventory.md#completed-six-batch-inventory-2026-10-19)
+The complete failure inventory (`references/evidence/integration-deadline-inventory.md`)
 classifies every case failure, additional setup failures, one cleanup failure and five Vitest reporting
 timeouts. The six complete invocations total 2,942.322s excluding shared preparation; this failed-run
 measurement does not certify a completed normal-suite budget.
@@ -362,7 +362,7 @@ defaults or event waits. It also makes facade-comparison commands asynchronous a
 between completed in-process compiler operations, and awaits actual Electron command closure with
 two-second abort escalation. An inert old/current Node control proves the early-rejection defect and
 repair; no captured runtime/addon runs locally. All 57 policy/inventory/wait checks, CLI/repo types and
-focused lint pass. The [inventory](../references/evidence/integration-deadline-inventory.md#repair-boundaries-and-next-action)
+focused lint pass. The inventory (`references/evidence/integration-deadline-inventory.md`)
 records scope and proof limits. Next validate the affected files and changed native/worker cases on
 one prepared disposable runner, then settle normal grouping/aggregate allowance, pass normal integration
 and run final strict `--all`. No requirement or gate is waived by these focused repairs.
@@ -371,7 +371,7 @@ workflow-only **`8036d3014`** on exact main **`1f31d38fd`**. It prepares records
 fixtures once, runs the 24 failed files in three eight-file batches, then selected changed native and
 worker controls, all with two workers and committed test limits. It retains every group even on failure.
 All 24 files report **127 passed, 24 failed, zero pending**; six native controls and five worker controls
-pass. The complete [classification](../references/evidence/integration-deadline-inventory.md#affected-acceptance-result--2026-10-19)
+pass. The complete classification (`references/evidence/integration-deadline-inventory.md`)
 identifies four remaining 60s scenario timeouts, eight shared facade type assertions and twelve unchanged
 20s event waits, plus one retained-workspace cleanup failure and two runner reporting timeouts.
 No setup or aggregate cutoff blocked bodies. Next correct the shared undeclared service consumption,
@@ -432,7 +432,7 @@ scaffold/dependency group passes all 20 cases with exit 0, accepting the CLI seq
 those 38 passes. Isolated two-case [39247182439](https://github.com/spankyed/apack/actions/runs/39247182439)
 on `b6b3de3e0` now diagnoses only the timed publication rebuild beside CSS recovery. Its bounded
 completion observer retains failure against the original 60s allowance; temporary tracing and extended
-observation are not main source changes. See the [classified results](../references/evidence/integration-deadline-inventory.md#committed-repair-acceptance-dispatched--2026-10-19).
+observation are not main source changes. See the classified results (`references/evidence/integration-deadline-inventory.md`).
 Source `dbba1429f` adds pack/allowance/cause attribution to the helper's generic timeout; its seven
 mocked checks, CLI types and correctness lint pass. Main deadline values and cancellation stay unchanged.
 The two-case phase control `39247182439` passes with exit 0 and zero original-deadline crossings:
@@ -923,7 +923,7 @@ the same startup read owner. Explicit loader flags get an observer before their 
 programmatic registration waits for the user's first call. Plain launches do not gain a loader thread.
 The real Windows retained-Vite case passes in 102.37s, and the exact-order two-build backend case passes
 in 170.88s. Final focused controls prove lazy registration, retirement of cached registration references,
-and refusal without a startup owner. See the [async-loader checkpoint](../references/evidence/build-input-snapshot-proof.md#async-loader-namespace-observation-checkpoint--2026-10-18).
+and refusal without a startup owner. See the [async-loader checkpoint](../references/evidence/build-input-snapshot-proof.md#async-loader-namespace-observation-checkpoint-2026-10-18).
 Source `21389b608` closes the reproduced loader-local CommonJS omission using Node's actual CJS
 lookup paths, including `createRequire`, transitive loads, custom `require.resolve({ paths })` and
 `module.paths`. The observer is startup-owned and delegates selection to Node. All 16 focused models
@@ -1245,7 +1245,7 @@ run exposed queued sends outliving their inbox; bus stop completion now drains e
 retiring authority. All 110 bus/lifecycle cases and the exact Electron disable/remove/restore case pass.
 All 5,168 host and 888 pack unit cases pass (two pack cases remain intentionally skipped), as do five
 dependent-runtime integration cases. CLI/testing types and lint pass after the last fixture repair.
-The strict gate remains incomplete as recorded above; see the [checkpoint evidence](../references/evidence/discovery-without-activation.md#static-endpoint-contracts-2026-10-17).
+The strict gate remains incomplete as recorded above; see the checkpoint evidence (`references/evidence/discovery-without-activation.md`).
 Viewer checkpoint `be5a9344b` closes native backend artifact/block admission with the existing authored
 checks. All 705 affected registry/runtime/fixture/frontend cases, host/SDK types and lint pass; no broad
 rerun follows the recorded disk failure. Content checkpoint `2e1701fad` adds native content declarations,
@@ -1259,12 +1259,12 @@ Display-name audit/cleanup `123efbd6f` removes unused registration metadata rath
 native field. Required-entry checkpoint `b916d0e5e` refuses missing backend entries and frontend entries
 required by declared bindings before staging, installation or build publication. All 705 affected
 pack/CLI cases, two real build cases, host/CLI types and lint pass. Backend-only builds remain valid;
-source-free discovery does not import authored modules. See [entry evidence](../references/evidence/discovery-without-activation.md#required-build-entries-and-display-metadata-2026-10-17).
+source-free discovery does not import authored modules. See entry evidence (`references/evidence/discovery-without-activation.md`).
 Compiled-content checkpoint `3119205be` centralizes verified index capture in `readPackBuild`, shared
 by staging and installer admission; CLI inspection drops its independent checks. Missing index entries,
 wrong owners/policies and missing compiled data files refuse; missing specialty source paths fail the
 compiler. Focused cases, types/lint and real shipped/external output reads pass; final layout acceptance
-passes 110 cases including installation and capture races. See [content evidence](../references/evidence/discovery-without-activation.md#compiled-content-admission-2026-10-17).
+passes 110 cases including installation and capture races. See content evidence (`references/evidence/discovery-without-activation.md`).
 Reader cleanup `e6ce3f1e4` removes the unused declaration-only reader; all 110 layout cases, host types
 and lint pass. The [asset producer audit](../references/evidence/build-input-snapshot-proof.md#asset-producer-audit-and-bounded-follow-through-2026-10-17)
 classifies remaining media, CSS, lazy/worker chunks and public-file copying. Proofs show returned Vite
@@ -1658,8 +1658,7 @@ historical strict-gate references in this register retain their original evidenc
 
 ### External authoring and release evidence
 
-Use the existing [packaged-authoring author half](../../../tests/acceptance/packaged-authoring/test-packaged-authoring-author.sh)
-and [app half](../../../tests/acceptance/packaged-authoring/test-packaged-authoring-app.sh), not a second acceptance harness.
+Use the existing packaged-authoring author half and app half, not a second acceptance harness.
 They pack the actual CLI/SDK/UI/EARS/testing distribution trees into local npm tarballs, install them
 in a temporary project outside the monorepo, scaffold/build/test a pack and prepare a verified archive.
 The app half runs that exact archive against the explicitly selected built host with disposable
@@ -1686,7 +1685,7 @@ Required closure for this goal:
 
 No permanent external pack repository, monorepo release, public npm/Homebrew publication or GitHub
 release token is required for these local checks. The
-[external-pack release readiness plan](../../plans/deferred/external-pack-release-readiness.md) owns fresh public
+[external-pack release readiness plan](../plans/external-pack-release-readiness.md) owns fresh public
 workflow bootstrap, release-readiness semantics/recovery and the separately authorized GitHub release
 round trip. The [distribution plan](../../plans/deferred/npm-and-homebrew-distribution.md) owns npm/Homebrew.
 Record these public paths as unverified; do not silently claim them from local tarballs or make them
@@ -1838,12 +1837,12 @@ and untyped supported paths; reset/defaults, restored data, custom forms and mul
 
 ### Required manifest consolidation before extending Phase 3
 
-Implement [manifest consolidation](../plans/manifest-consolidation.md) M1–M6. The original entity/shape
+Implement manifest consolidation (`plans/manifest-consolidation.md`) M1–M6. The original entity/shape
 ownership, relations, module-reference, lifecycle, checks, feature-description, format-key and canonical
 writing outcomes were not optional. Preserve all 17 reconciled decisions and the original phase checks,
 with explicit replacements/exclusions recorded there. M1–M6 source checkpoints are committed and audited in the evidence record. Their remaining cross-phase requirements
 continue in Phase 3; preserve the consolidated grammar while expanding other consumers. The required
-[own-key preservation correction](../plans/manifest-consolidation.md#required-own-key-preservation-correction-2026-10-15)
+own-key preservation correction (`plans/manifest-consolidation.md`)
 closed the reopened M1 preservation condition in `29f0cc556`, before the next discovery-reader switch.
 
 **Done when:** every required consolidation row has source/validation evidence; generated EARS and
@@ -1879,7 +1878,7 @@ fail by dependency name with a rebuild remedy, preserving capability-based accep
 
 ### Phase 4 — Entity navigation
 
-Implement [entity opening](../plans/open-entity.md) using the catalog and readiness coordinator. Preserve
+Implement entity opening (`plans/open-entity.md`) using the catalog and readiness coordinator. Preserve
 canonical entity IDs through stored-reference round trips before migrating affected callers. Labels and
 short codes remain presentation; do not add short-code lookup or old-format fallback. Declare build-checked destinations once; keep
 entity ownership distinct from the feature that opens an entity. Migrate callers before deleting old
@@ -1910,7 +1909,7 @@ live ledger and recorded source rather than treating all three workstreams as un
 |---|---|---|
 | Consumed APIs | [API consumption](../plans/declared-capabilities.md) | Actual APIs/granularity are audited; generated and host-bound facades agree; undeclared supported APIs and unavailable required providers fail usefully; content targets respect supported SDK/dependency contracts; settings policy remains intact |
 | Dependency provenance | [Manifest maturity, section 4](../plans/manifest-maturity.md#4-preserve-dependency-provenance-and-reproducibility) | Exact version, origin and content identity survive cache reuse and inspection; linked development remains explicit; differing resolutions are explainable. A new frozen-resolution mode is conditional on distribution needing it, not required speculatively |
-| Shipped-pack replacement | [Replacement](../plans/replaceable-shipped-packs.md) | Deliberate forks survive restart/reload; app-managed updates remain supported; disable, uninstall and restoration stay distinct; overrides survive; pre-publication failure retains the old build/catalog; activation failure does not claim rollback of arbitrary user-data effects |
+| Shipped-pack replacement | Replacement (`plans/replaceable-shipped-packs.md`) | Deliberate forks survive restart/reload; app-managed updates remain supported; disable, uninstall and restoration stay distinct; overrides survive; pre-publication failure retains the old build/catalog; activation failure does not claim rollback of arbitrary user-data effects |
 
 These share catalog identities and existing caller/refresh contracts; no new inventory or sandbox is
 introduced. Re-audit old paths, CLI refusals and install records before changing them. Settle the concrete
@@ -1963,7 +1962,7 @@ do not archive unfinished or deferred work as completed. Publishing or PR merge 
   and distribution work outside the required dependency provenance contract.
 - A new registry/package manager, speculative optional integrations, generated settings forms and new
   preference scopes. The package-dist watcher follow-up is separate; required descriptor freshness is not.
-- [External-pack public release readiness](../../plans/deferred/external-pack-release-readiness.md) and
+- [External-pack public release readiness](../plans/external-pack-release-readiness.md) and
   [npm/Homebrew distribution](../../plans/deferred/npm-and-homebrew-distribution.md); required local
   packaged-authoring/archive/runtime acceptance remains in this goal.
 

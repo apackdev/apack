@@ -39,23 +39,23 @@ What follows from it:
   so about 636,000 keys for calls alone, and an `at` in the edge rewrites every edge below a changed line.
 - **Name matching can't be trusted on a member call.** Over half the sites have a receiver the syntax can't type. "One
   definition with that name" would link every `array.map()` to a project's own `map`.
-- **Control flow here crosses events.** A callers walk stops at each `sendToSystem`, and neither a parser nor a compiler
-  sees through it, so an answer has to say so.
+- **Control flow here crosses events.** A callers walk stops at each `tell` and `ask`, and neither a parser nor a compiler
+  sees through them, so an answer has to say so.
 - **Tests are a third of the files.** Unfiltered, they dominate any ranking.
 
 ## Where it lives
 
-- **`@apackdev/host/code-index`**, a host service beside the run history, with its contract at
-  `@apackdev/sdk/services/code-index.ts` and consumers in default-setup's code feature (`services.codeIndex`). A pack can't
-  open a database (`APP_ONLY_EXPORTS`), and this is infrastructure rather than a feature.
+- **`@apackdev/host/code-index`**, a host service beside the run history, with its contract in
+  `packages/sdk/src/services/code-index.ts` and consumers in default-setup's code feature (`services.codeIndex`). A pack
+  can't open a database (`APP_ONLY_EXPORTS`), and this is infrastructure rather than a feature.
 - **A database of its own**, as `openRunHistory` is: `code-index` in the data dir, with an engine of its own and a schema
   built with `toElmdbSchema`. Outside `databaseBackupStore`, so a backup never carries the user's source; `appData.reset()`
   deletes it.
 - **One worker owns it.** A `worker_thread` parses, resolves, writes and answers, so the API's event loop only passes
   messages. elmdb refuses a second open of a path within a process, so the API never opens it.
-- **The surface hears results and news.** A view reads the app's engine and nothing else, so an answer is fetched and
-  replied, and `CODE_INDEX_CHANGED { project }` is news for a window to fetch again
-  (`packages/default-setup/CLAUDE.md`, What a system sends a surface).
+- **The surface asks, and hears news.** A view reads the app's engine and nothing else, so what the index answers is asked
+  for with a command, and `CODE_INDEX_CHANGED { project }` is news that has a window ask again
+  ([views, commands and news](../authoring-packs.md#views-commands-and-news)).
 
 ## Data
 
@@ -71,7 +71,7 @@ What follows from it:
   one that still exists.
 - **`extractor`** is a hash, taken at build, of the grammars, the query files and the extraction and hashing source. A
   blob parsed by another is parsed again. Nothing has to remember to raise it.
-- **`names`** has a value index, as a note's `linkTargets` does. It answers "whose resolution could this change", which
+- **`names`** has a value index, as a page's `links` does. It answers "whose resolution could this change", which
   incremental updates depend on.
 - **`dirty`** is written in the unit that makes a file stale, and has a value index. It is the work queue, so a crash loses
   nothing and an answer can count what's pending.
@@ -128,8 +128,9 @@ from the evaluation with its date.
 
 **Keeping current.**
 
-1. A change arrives as paths whose blob ids moved (chokidar per project, git's `HEAD` and index for switches and stages,
-   batched), and at start from reconciling against git's view.
+1. A change arrives as paths whose blob ids moved, and at start from reconciling against git's view. A project's tree is
+   watched [as a repository's is](../../packages/default-setup/CLAUDE.md#what-changes-by-itself), and git's `HEAD` and index
+   tell of switches and stages. Both are batched.
 2. Unparsed blobs are parsed; the rest are read.
 3. In one unit: the file's symbols diffed, its sites resolved and its edges rewritten; and `dirty` set on the dependents,
    meaning files whose `names` hold a name added or removed, and files importing this one.
@@ -157,7 +158,7 @@ Adding a second `parse` anywhere changes what every file naming `parse` resolves
 
 ## Answers
 
-Each is a `services.codeIndex` method, reaches the surface as a fetched result, and carries its coverage:
+Each is a `services.codeIndex` method, reaches the surface as the answer to an ask, and carries its coverage:
 
 ```ts
 { results, coverage: { pendingFiles, compilerShare, unresolvedSites, eventBoundaries } }
@@ -176,8 +177,8 @@ Nothing is added to a prompt unasked.
   0.92 browsing, for a tenth of the tokens.
 - **Impact:** from a symbol or a change, what reaches it, following `calls`, `references` and `inherits` `in`, tests named
   apart. A signature change follows every caller; a body change, only the tests behind it.
-- **Event edges** (`emits`, `handles`): `sendToSystem` and `broadcastToSurface` with a literal `type`, and a machine's
-  `on` keys and string `actions`, so a walk crosses the app's real boundaries and says where one was dynamic.
+- **Event edges** (`emits`, `handles`): `tell`, `ask` and `broadcast` with a literal name, and a machine's `on` and
+  `answers` keys, so a walk crosses the app's real boundaries and says where one was dynamic.
 - **Modules:** `communities` over `calls`.
 - **Unused definitions:** only where coverage is complete: no pending files, the compiler layer current, no unresolved site
   naming it, not exported, not an event handler.
@@ -188,9 +189,9 @@ rank index is declared here, since a save changes edges and each change would co
 
 ## Budgets
 
-Accepted on readings of this repository with `npm run measure` and `npm run measure:loop`, quiet machine, date and
-conditions recorded. Acceptance criteria, not test assertions. A reading that misses is a finding to resolve; a budget
-changed to fit says why.
+Accepted on readings of this repository with `npm run measure`, and `-- --latency` for a time, which waits for a quiet
+machine; date and conditions recorded. Acceptance criteria, not test assertions. A reading that misses is a finding to
+resolve; a budget changed to fit says why.
 
 | Stage | What | Budget |
 |---|---|---|

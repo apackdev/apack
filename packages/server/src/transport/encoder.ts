@@ -5,7 +5,7 @@
 // values and BigInts without extra allocations. Only when that throws does `withoutCycles` walk the structure
 // to cut genuine reference loops to `"[circular]"` (preserving shared non-cyclic sibling references).
 import type { Codec, Message as LinkMessage } from '@apackdev/link';
-import { createLogger } from '@apackdev/sdk/logger';
+import { createLogger } from '@apackdev/sdk/events';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 
 const logger = createLogger('app-events');
@@ -58,7 +58,7 @@ const frameId = (data: unknown): { id?: string } => {
  * `data` as JSON, with BigInts as digits and loops cut, and **never throwing**.
  *
  * `describeFailure` builds what is written when even the second pass fails (e.g. a throwing getter or
- * throwing `toJSON`), so `app-events.log` and performance byte-size measurements never throw.
+ * throwing `toJSON`), so writing `app-events.log` never throws.
  */
 export function encodeJsonSafely(data: unknown, describeFailure: (reason: string) => unknown): string {
   try {

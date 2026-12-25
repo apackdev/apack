@@ -1,213 +1,86 @@
-/**
- * Server-side `@apackdev/link` bus hub: connects window `MessagePortMain` channels and authenticated
- * local-tool sockets (`mux.link`) into the backend bus, EARS views, and participant claims.
- *
- * Each connection gets an isolated `Link` session owned by its `connectionId` (shared 1:1 with the
- * paired Control RPC server on `mux.control`):
- * - Outgoing bus messages (`rootEvents.onOutgoing`) stream over `remotePort.tell(...)` filtered by
- *   `message.client === undefined || message.client === connectionId`.
- * - Incoming `tell` and `ask(host/bus, SEND)` validate target/event/sender, stamp `client: connectionId`,
- *   refuse `SETTINGS_MUTATIONS` (which require the off-bus Control Lane), and dispatch into `receiveClientEvent`.
- * - `ask(host/bus, CLAIM)` manages exclusive connection-scoped participant claims (`host/drive`, `host/e2eConnection`).
- * - Native system `ask(to, name, args)` dispatches through `backendBus.ask(...)` (serialized on the bus queue) with
- *   wire-origin propagation and cancellation (`left`).
- * - `follow(feature, view, args)` binds `views.watch(...)` with diagnostic traceparent propagation via `Sending.cause`.
- */
-import { accept, join, type Accepting, type Link, type Port, type Sending } from '@apackdev/link';
-import { HOST, receiveClientEvent, UnknownClientEventError, type BackendBus, type ParticipantClaims } from '@apackdev/host/bus';
-import type { PackRegistry } from '@apackdev/host/packs';
-import { SETTINGS_MUTATIONS } from '@apackdev/host/settings';
-import {
-  attachMessageOrigin,
-  BUS_CLAIM_ASK,
-  BUS_LINK_TARGET,
-  BUS_SEND_ASK,
-  carryMessageOrigin,
-  decodeBusEnvelope,
-  decodeBusSendPayload,
-  decodeDiagnosticCause,
-  encodeBusEnvelope,
-  encodeDiagnosticSending,
-  LINK_CLAIM_CONFLICT,
-  messageOrigin,
-} from '@apackdev/host/transport/link-protocol';
+// What each connection to the app is served, a window's or a tool's alike: what it tells and asks the features, the views it
+// follows, and what the backend tells surfaces. Each is one `@apackdev/link` link under a connection id of its own, which
+// is what the backend knows it by (`currentClient()`, `@apackdev/sdk/events`).
+import { accept, join, type Accepting, type Link, type Port } from '@apackdev/link';
+import { receiveClientEvent, type BackendBus } from '@apackdev/host/bus';
+import { refusedTell } from '@apackdev/host/transport/client-end';
+import { behindSignIn } from '@apackdev/host/transport/sign-in';
 import type { ViewHost } from '@apackdev/host/views';
 import type { Message } from '@apackdev/sdk/events';
-import { splitRef } from '@apackdev/sdk/ids';
-import { createLogger } from '@apackdev/sdk/logger';
-import { _withPerformanceCarrier } from '@apackdev/sdk/runtime';
-import { errorMessage, isPlainObject } from '@apackdev/sdk/utils/pure';
-import { createViewSubscriptionDiagnostics } from './diagnostics.ts';
-import type { RootEventEmitter } from './emitter.ts';
+import { createLogger, reportError } from '@apackdev/sdk/events';
+import type { RootEvents } from '@apackdev/sdk/runtime';
+import { isPlainObject } from '@apackdev/sdk/utils/pure';
 import { safeJsonCodec } from './encoder.ts';
 
 const logger = createLogger('app-events');
 
-export type LinkBusPacks = Pick<PackRegistry, 'getEventValidationMap' | 'getSurfaceEventValidationMap'>;
-
+/** The parts of the running app that connections reach */
 export interface LinkBusDeps {
-  readonly packs: () => LinkBusPacks;
-  readonly bus: () => BackendBus | undefined;
-  readonly views: () => ViewHost;
-  readonly claims: ParticipantClaims;
-  readonly rootEvents: Pick<RootEventEmitter, 'onOutgoing' | 'emitConnected' | 'emitConnectionEnded'>;
+  readonly packs: Parameters<typeof receiveClientEvent>[0];
+  readonly bus: Pick<BackendBus, 'ask'>;
+  readonly views: Pick<ViewHost, 'watch'>;
+  readonly rootEvents: Pick<RootEvents, 'onOutgoing' | 'emitConnected' | 'emitConnectionEnded'>;
 }
 
-/**
- * Whether `ref` names something a reply could reach: a registered system, a registered surface,
- * or a name a live connection claimed.
- */
-export function isAddressableRef(packs: LinkBusPacks, claims: ParticipantClaims, ref: string): boolean {
-  return packs.getEventValidationMap().has(ref) || packs.getSurfaceEventValidationMap().has(ref) || claims.clientFor(ref) !== undefined;
-}
+/** What a link carries of who sent an event, which is as long as the user made an action's name */
+const SENDER_LENGTH = 150;
 
-/**
- * Creates the server's `@apackdev/link` acceptor wired to the backend bus, views, and participant claims.
- */
-export function createLinkBus(deps: LinkBusDeps): Accepting<string> {
-  const validateAndDispatch = (
-    connectionId: string,
-    message: Message,
-  ): { ok: true } | { ok: false; code: 'BAD_REQUEST' | 'FORBIDDEN' | 'INTERNAL'; message: string } => {
-    const packs = deps.packs();
-    if (message.sender !== undefined && !isAddressableRef(packs, deps.claims, message.sender)) {
-      return {
-        ok: false,
-        code: 'BAD_REQUEST',
-        message: `"${message.sender}" can't be a sender: it names no registered system, no registered surface and no claimed participant. An answer to it would be sent nowhere and dropped.`,
-      };
-    }
-    if (message.to === HOST.settings && SETTINGS_MUTATIONS.has(message.event.type)) {
-      return {
-        ok: false,
-        code: 'FORBIDDEN',
-        message: 'Settings requests require host-issued access.',
-      };
-    }
-    try {
-      const forwarded: Message = { ...message, client: connectionId };
-      carryMessageOrigin(message, forwarded);
-      const deliver = () => receiveClientEvent(packs, forwarded);
-      _withPerformanceCarrier(message.diagnostics, deliver);
-      return { ok: true };
-    } catch (error) {
-      if (error instanceof UnknownClientEventError) {
-        return { ok: false, code: 'BAD_REQUEST', message: error.message };
+/** Takes connections, each under its own id, and serves them the app. With `signIn`, each once it has said the token */
+export function createLinkBus(deps: LinkBusDeps, signIn?: { token: string; signedIn(connectionId: string): void }): Accepting<string> {
+  const serve = (connectionId: string): Port => ({
+    tell(to, event, how) {
+      if (!isPlainObject(event) || typeof event.type !== 'string') {
+        logger.warn('Dropped malformed link tell frame', { to, connectionId });
+        return;
       }
-      return { ok: false, code: 'INTERNAL', message: errorMessage(error) };
-    }
-  };
+      try {
+        receiveClientEvent(deps.packs, { to, event: event as Message['event'], ...(how?.cause && { by: how.cause }) }, connectionId);
+      } catch (error) {
+        // Nothing answers a tell, so whoever is at that window is told
+        reportError({ source: 'bus', operation: 'tell', title: refusedTell(to, event.type), error, client: connectionId });
+      }
+    },
+
+    ask(to, name, args, onProgress, onDone) {
+      // By its name alone, as an event is by its type: what it is asked with may be anything, a key's value among it
+      logger.info(`→ Asked: "${name}"`, { to });
+      return deps.bus.ask({ to, name, args, client: connectionId, onProgress, onDone });
+    },
+
+    follow: (feature, view, args, shown) =>
+      deps.views.watch({ ref: feature, view, ...(args !== undefined ? { args } : {}) }, (update) => shown(update)),
+  });
 
   const attachLink = (link: Link, connectionId: string): void => {
-    let ended = false;
-
-    const serverPort: Port = {
-      tell: (to, payload, how) => {
-        const diagnostics = decodeDiagnosticCause(how?.cause);
-        const message = decodeBusEnvelope(to, payload, diagnostics);
-        if (!message) {
-          logger.warn('Dropped malformed link tell frame', { to, connectionId });
-          return;
+    /** From here on it is a client: it hears what surfaces are told, and what is kept for it goes when it ends */
+    const open = () => {
+      const stopSending = deps.rootEvents.onOutgoing(({ to, event, by }, client) => {
+        if (client !== undefined && client !== connectionId) return;
+        try {
+          connection.tell(to, event, by ? { cause: by.slice(0, SENDER_LENGTH) } : undefined);
+        } catch (error) {
+          logger.error('Failed to send outgoing bus message over link', { to, type: event.type, connectionId, error });
         }
-        attachMessageOrigin(message, how?.origin);
-        const outcome = validateAndDispatch(connectionId, message);
-        if (!outcome.ok) {
-          logger.warn(`Refused link tell "${message.event.type}" to "${message.to}": ${outcome.message}`, {
-            to: message.to,
-            type: message.event.type,
-            code: outcome.code,
-            connectionId,
-          });
-        }
-      },
-
-      ask: (to, name, args, heard, endedCb, how) => {
-        const diagnostics = decodeDiagnosticCause(how?.cause);
-
-        if (to === BUS_LINK_TARGET && name === BUS_SEND_ASK) {
-          const message = decodeBusSendPayload(args, diagnostics);
-          if (!message) {
-            endedCb({ ok: false, failure: { kind: 'BAD_REQUEST', message: 'Invalid bus send payload' } });
-            return () => {};
-          }
-          attachMessageOrigin(message, how?.origin);
-          const outcome = validateAndDispatch(connectionId, message);
-          if (outcome.ok) {
-            endedCb({ ok: true, value: undefined });
-          } else {
-            endedCb({ ok: false, failure: { kind: outcome.code, message: outcome.message } });
-          }
-          return () => {};
-        }
-
-        if (to === BUS_LINK_TARGET && name === BUS_CLAIM_ASK) {
-          const as = isPlainObject(args) && typeof args.as === 'string' ? args.as : '';
-          if (!as || !splitRef(as)) {
-            endedCb({
-              ok: false,
-              failure: {
-                kind: 'BAD_REQUEST',
-                message: `"${as}" doesn't name a participant: a name is "<packId>/<featureId>", as "${HOST.drive}" is`,
-              },
-            });
-            return () => {};
-          }
-          const outcome = deps.claims.claim(as, connectionId);
-          if (!outcome.ok) {
-            endedCb({
-              ok: false,
-              failure: {
-                kind: LINK_CLAIM_CONFLICT,
-                message: `"${as}" is already claimed by another connection. Close the other drive session, or claim a different name.`,
-              },
-            });
-            return () => {};
-          }
-          logger.info(`→ Claimed "${as}"`, { as, connectionId });
-          endedCb({ ok: true, value: undefined });
-          return () => {};
-        }
-
-        if (to === HOST.settings && SETTINGS_MUTATIONS.has(name)) {
-          endedCb({ ok: false, failure: { kind: 'FORBIDDEN', message: 'Settings requests require host-issued access.' } });
-          return () => {};
-        }
-
-        const backendBus = deps.bus();
-        if (!backendBus) {
-          endedCb({
-            ok: false,
-            failure: { kind: 'unavailable', message: `No "${to}" system is running to answer "${name}"` },
-          });
-          return () => {};
-        }
-
-        return backendBus.ask({
-          to,
-          name,
-          args,
-          client: connectionId,
-          ...(diagnostics ? { diagnostics } : {}),
-          ...(how ? { how } : {}),
-          onProgress: (update, outHow) => heard(update, outHow),
-          onDone: (outcome, outHow) => endedCb(outcome, outHow),
-        });
-      },
-
-      follow: (feature, view, args, shown, _over, how) => {
-        const diagnostics = decodeDiagnosticCause(how?.cause);
-        const observation = createViewSubscriptionDiagnostics(diagnostics);
-        return observation.within(() =>
-          deps.views().watch({ ref: feature, view, ...(args !== undefined ? { args } : {}) }, (update) => {
-            const observed = observation.update(update);
-            const sending: Sending | undefined = encodeDiagnosticSending(observed.diagnostics?.carrier);
-            shown(observed, sending);
-          }),
-        );
-      },
+      });
+      let ended = false;
+      link.onEnd(() => {
+        ended = true;
+        stopSending();
+        deps.rootEvents.emitConnectionEnded(connectionId);
+      });
+      queueMicrotask(() => {
+        if (!ended) deps.rootEvents.emitConnected();
+      });
     };
 
-    const remotePort = join(link, serverPort, {
+    const served = serve(connectionId);
+    const mine = signIn
+      ? behindSignIn(served, signIn.token, () => {
+          signIn.signedIn(connectionId);
+          open();
+        })
+      : served;
+    const connection = join(link, mine, {
       onStall: (stall) => {
         logger.warn('Link view hold stalled; evicted stalled view(s)', {
           connectionId,
@@ -221,33 +94,7 @@ export function createLinkBus(deps: LinkBusDeps): Accepting<string> {
         logger.error('Link peer callback failed', { error, connectionId });
       },
     });
-
-    const unsubOutgoing = deps.rootEvents.onOutgoing((message) => {
-      if (ended) return;
-      if (message.client !== undefined && message.client !== connectionId) return;
-      try {
-        remotePort.tell(message.to, encodeBusEnvelope(message), encodeDiagnosticSending(message.diagnostics, messageOrigin(message)));
-      } catch (error) {
-        logger.error('Failed to send outgoing bus message over link', {
-          to: message.to,
-          type: message.event.type,
-          connectionId,
-          error,
-        });
-      }
-    });
-
-    link.onEnd(() => {
-      if (ended) return;
-      ended = true;
-      unsubOutgoing();
-      deps.claims.release(connectionId);
-      deps.rootEvents.emitConnectionEnded(connectionId);
-    });
-
-    queueMicrotask(() => {
-      if (!ended) deps.rootEvents.emitConnected();
-    });
+    if (!signIn) open();
   };
 
   return accept<string>(attachLink, {

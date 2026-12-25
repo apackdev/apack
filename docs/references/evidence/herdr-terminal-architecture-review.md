@@ -4,10 +4,14 @@ Date: 2026-11-07. Source: `/Users/spankyed/Develop/Projects/apack/herdr`, clean 
 `ee5bfb5041bb3e4a49d591c72308aae3c81ecdde`. apack baseline:
 `b71d0033151008288e64d92d59020118171987a3`, with unrelated work in progress left untouched.
 
-This is a source review, including implementation, characterization tests and relevant history. The
-tests cited below were inspected, not executed. It establishes code contracts and architectural risks;
-it does not establish live Claude/Codex detection accuracy or comparative performance. The resulting
-design is [Terminal runtime refactor target](../../deferred/terminal-runtime-refactor-target.md).
+This is a source review, including implementation, characterization tests and relevant history. The tests cited below
+were inspected, not executed. It establishes code contracts and architectural risks; it does not establish live
+Claude/Codex detection accuracy or comparative performance. The resulting design is [Terminal runtime refactor
+target](../../archive/plans/terminal-runtime-refactor-target.md), which is built but for [how an agent is
+observed](../../deferred/agent-observation.md).
+
+**What it says of apack is so of that baseline.** Since then [a broker](../broker.md) holds every session and interprets
+what it prints, and a window only draws.
 
 ## Findings that determine the recommendation
 

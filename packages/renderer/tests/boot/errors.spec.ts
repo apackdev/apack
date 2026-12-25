@@ -2,8 +2,6 @@
 // Suppressing that one depends on registration order (listeners on a target fire in the order they were added),
 // which is why `installGlobalErrorHandling` registers the filter and the reporter together: the behaviour is
 // checked here by dispatching both kinds of error, rather than by reading main.ts's source for the call order.
-import * as fs from 'node:fs';
-import * as path from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { handleVueError, installGlobalErrorHandling, reportRendererError } from '@/boot/errors';
 
@@ -20,30 +18,10 @@ function uncaught(message: string): Array<Record<string, unknown>> {
   return write.mock.calls.map(([entry]) => entry);
 }
 
-describe("the renderer's global error handling", () => {
-  it('the early HTML fallback waits for later filters while preserving unhandled startup failures', async () => {
-    const html = fs.readFileSync(path.join(import.meta.dirname, '..', '..', 'index.html'), 'utf-8');
-    const script = html.match(/<script>([\s\S]*?)<\/script>/)?.[1];
-    expect(script).toBeDefined();
-    const target = new EventTarget();
-    const document = window.document.implementation.createHTMLDocument();
-    document.body.innerHTML =
-      '<div id="app"></div><div id="error-page"><h1 id="error-title"></h1><p id="error-subtitle"></p><details><div id="error-detail"></div></details></div>';
-    new Function('window', 'document', script!)(target, document);
-    const filter = (event: Event) => event.preventDefault();
-    target.addEventListener('unhandledrejection', filter);
-    target.dispatchEvent(new Event('unhandledrejection', { cancelable: true }));
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(document.getElementById('app')?.style.display).not.toBe('none');
-    target.removeEventListener('unhandledrejection', filter);
-    const fatal = new Event('unhandledrejection', { cancelable: true });
-    Object.defineProperty(fatal, 'reason', { value: new Error('startup failed') });
-    target.dispatchEvent(fatal);
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(document.getElementById('app')?.style.display).toBe('none');
-    expect(document.getElementById('error-detail')?.textContent).toContain('startup failed');
-  });
+/** What Monaco throws to whatever waited for work it gives up */
+const cancellation = () => Object.assign(new Error('Canceled'), { name: 'Canceled' });
 
+describe("the renderer's global error handling", () => {
   it('reports an uncaught error as fatal', () => {
     installGlobalErrorHandling();
 
@@ -56,60 +34,49 @@ describe("the renderer's global error handling", () => {
     expect(uncaught('startLineNumber 5 cannot be after endLineNumberExclusive 3')).toEqual([]);
   });
 
-  it('ignores vendor cancellation during editor disposal without hiding application cancellations', () => {
+  it("doesn't report a line that a diff asks for in a text that has just got shorter, but one that anybody else asks for", () => {
     installGlobalErrorHandling();
-    const error = new Error('Canceled');
-    error.name = 'Canceled';
-    error.stack = 'Canceled: Canceled\n at dispose (file:///app/assets/monaco-abc123.js:1:1)';
+    const message = 'Illegal value for lineNumber';
+
+    expect(uncaught(`${message}\n\nError: ${message}\n    at TextModel.getLineMaxColumn (editor.main.js:248:144)`)).toEqual([]);
+    uncaught(message);
+    expect(write).toHaveBeenCalledWith(expect.objectContaining({ source: 'window.error', message, fatal: true }));
+  });
+
+  it('ignores the work Monaco cancels as an editor goes, and no error that only says so', () => {
+    installGlobalErrorHandling();
+    const error = cancellation();
     const event = new ErrorEvent('error', { error, message: error.message, cancelable: true });
     window.dispatchEvent(event);
     expect(event.defaultPrevented).toBe(true);
     expect(write).not.toHaveBeenCalled();
-    error.stack = 'Canceled: Canceled\n at dispose (file:///app/features/code.js:1:1)';
-    window.dispatchEvent(new ErrorEvent('error', { error, message: error.message, cancelable: true }));
-    expect(write).toHaveBeenCalledWith(expect.objectContaining({ message: 'Canceled', fatal: true }));
-    write.mockClear();
-    error.stack = 'Canceled: Canceled\n at app (file:///app/features/code.js:1:1)\n at dispatch (file:///app/assets/monaco-abc123.js:1:1)';
-    window.dispatchEvent(new ErrorEvent('error', { error, message: error.message, cancelable: true }));
-    expect(write).toHaveBeenCalledWith(expect.objectContaining({ message: 'Canceled', fatal: true }));
+    uncaught('Canceled');
+    expect(write).toHaveBeenCalledWith(expect.objectContaining({ source: 'window.error', message: 'Canceled', fatal: true }));
   });
 
   it('stops handled Monaco promise rejections before the fatal reporter', () => {
     installGlobalErrorHandling();
-    const error = new Error('Canceled');
-    error.name = 'Canceled';
-    error.stack = 'Canceled: Canceled\n at dispose (file:///app/assets/monaco-abc123.js:1:1)';
     const event = new Event('unhandledrejection', { cancelable: true });
-    Object.defineProperty(event, 'reason', { value: error });
+    Object.defineProperty(event, 'reason', { value: cancellation() });
     window.dispatchEvent(event);
     expect(event.defaultPrevented).toBe(true);
     expect(write).not.toHaveBeenCalled();
   });
 
-  it('filters Vue-reported vendor disposal while keeping application cancellations fatal', () => {
+  it('keeps the page when an editor cancels its work as Vue takes it away, and shows any other error Vue hands on', () => {
     const show = vi.fn();
     window.__showErrorPage = show;
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const error = new Error('Canceled');
-    error.name = 'Canceled';
-    error.stack = 'Canceled: Canceled\n at dispose (file:///app/assets/monaco-abc123.js:1:1)';
-    handleVueError(error, 'beforeUnmount hook');
+    handleVueError(cancellation(), 'beforeUnmount hook');
     expect(write).not.toHaveBeenCalled();
     expect(show).not.toHaveBeenCalled();
     expect(log).not.toHaveBeenCalled();
-    error.stack = 'Canceled: Canceled\n at dispose (file:///app/features/code.js:1:1)';
+    const error = new Error('Canceled');
     handleVueError(error, 'beforeUnmount hook');
     expect(write).toHaveBeenCalledWith(expect.objectContaining({ source: 'vue', message: 'Canceled', fatal: true }));
     expect(show).toHaveBeenCalledWith('Something went wrong', error.stack);
     log.mockRestore();
     delete window.__showErrorPage;
-  });
-
-  it('takes the filter from @apackdev/ui rather than repeating what it suppresses', () => {
-    const source = fs.readFileSync(path.join(import.meta.dirname, '..', '..', 'src', 'boot', 'errors.ts'), 'utf-8');
-
-    expect(source).toContain("from '@apackdev/ui/components/monaco-error-filters'");
-    expect(source).not.toContain('endLineNumberExclusive');
   });
 });
 

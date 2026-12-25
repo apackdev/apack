@@ -1,236 +1,122 @@
 <template>
-  <div class="rounded-lg border border-neutral-700 bg-neutral-800/40 overflow-hidden">
-    <!-- Header row: chevron + icon + label + badge/spinner -->
-    <button
-      type="button"
-      class="w-full flex items-baseline gap-2 px-3 py-2 text-left hover:bg-neutral-700/40 transition-colors"
-      @click="isOpen = !isOpen"
-    >
-      <ChevronRight class="w-4 h-4 text-neutral-400 flex-shrink-0 self-center transition-transform" :class="{ 'rotate-90': isOpen }" />
-      <Wrench class="w-4 h-4 text-neutral-400 flex-shrink-0 self-center" />
-      <span class="text-sm text-neutral-200 truncate shrink min-w-[8rem]">{{ label }}</span>
-      <span v-if="state === 'streaming'" class="flex gap-1 flex-shrink-0 self-baseline" aria-hidden>
-        <span class="w-1 h-1 rounded-full bg-neutral-500 streaming-dot" style="animation-delay: 0ms" />
-        <span class="w-1 h-1 rounded-full bg-neutral-500 streaming-dot" style="animation-delay: 150ms" />
-        <span class="w-1 h-1 rounded-full bg-neutral-500 streaming-dot" style="animation-delay: 300ms" />
-      </span>
-      <span class="flex-1 min-w-8" />
-      <template v-if="previewEntry">
-        <span class="text-[11px] text-neutral-500 flex-shrink-0">{{ previewEntry.tool }}</span>
-        <span class="text-[11px] text-neutral-600 truncate font-mono text-right min-w-0">{{ previewEntry.summary }}</span>
-      </template>
-      <!-- <span v-if="badge" class="text-xs text-neutral-500 flex-shrink-0 tabular-nums">{{ badge }}</span> -->
-    </button>
-
-    <!-- Artifact ref link — shown below the header when set (Phase C diff) -->
-    <button
-      v-if="artifactRef && state !== 'streaming'"
-      type="button"
-      class="w-full text-left px-3 py-1.5 border-t border-neutral-800/60 text-xs text-neutral-400 hover:bg-neutral-700/30 hover:text-neutral-200 transition-colors flex items-center gap-1.5"
-      @click.stop="selectArtifact"
-    >
-      <ArrowRight class="w-3 h-3 flex-shrink-0" />
-      <span class="truncate">View changes ({{ artifactRef.label }})</span>
-    </button>
-
-    <!-- Expanded list of entries — capped height with internal scroll for long turns -->
-    <div
-      v-if="isOpen && entries.length > 0"
-      ref="listEl"
-      class="border-t border-neutral-700 max-h-80 overflow-y-auto"
-      @scroll="onListScroll"
-    >
-      <div
-        v-for="(entry, index) in entries"
-        :key="entry.id || index"
-        class="px-3 py-1.5 text-xs flex items-center gap-2 border-b border-neutral-800/60 last:border-0 hover:bg-neutral-800/40 cursor-default"
-        :class="{ 'opacity-50 line-through': entry.status === 'denied' }"
-      >
-        <!-- Status icon -->
-        <Check v-if="entry.status === 'ok'" class="w-3 h-3 text-emerald-500 flex-shrink-0" />
-        <Loader2 v-else-if="entry.status === 'running'" class="w-3 h-3 text-neutral-400 animate-spin flex-shrink-0" />
-        <X v-else-if="entry.status === 'denied'" class="w-3 h-3 text-neutral-500 flex-shrink-0" />
-        <AlertCircle v-else-if="entry.status === 'error'" class="w-3 h-3 text-red-500 flex-shrink-0" />
-
-        <!-- Tool name -->
-        <span class="font-mono text-neutral-300 min-w-[4.5rem] flex-shrink-0">{{ entry.tool }}</span>
-
-        <!-- Summaries -->
-        <div class="flex-1 min-w-0">
-          <JsonHoverPopup :value="detailsFor(entry)?.input" :label="entry.tool" width="trigger">
-            <div class="text-neutral-400 truncate font-mono text-left" dir="rtl">{{ entry.summary }}</div>
+  <ActivityCard v-model:open="isOpen" :label="title" :icon="Wrench" :busy="state === 'streaming'" :follows="entries.length">
+    <template v-if="latest && !isOpen" #about>
+      <span class="shrink-0">{{ latest.tool }}</span>
+      <span class="truncate font-mono text-fg-subtle" :dir="directionOf(latest.summary)"><bdi>{{ latest.summary }}</bdi></span>
+    </template>
+    <ul class="py-1">
+      <li v-for="(entry, index) in entries" :key="entry.id || index" class="flex items-start gap-2 px-3 py-1 text-xs">
+        <span class="flex h-4 shrink-0 items-center">
+          <Spinner v-if="entry.status === 'running' && state === 'streaming'" size="sm" label="Running" class="text-fg-muted" />
+          <component
+            :is="SIGNS[entry.status].icon"
+            v-else
+            :size="12"
+            :class="SIGNS[entry.status].tone"
+            role="img"
+            :aria-label="SIGNS[entry.status].name"
+          />
+        </span>
+        <span class="w-20 shrink-0 truncate font-mono" :class="entry.status === 'denied' ? 'text-fg-subtle line-through' : 'text-fg'">{{
+          entry.tool
+        }}</span>
+        <div class="min-w-0 flex-1">
+          <JsonHoverPopup :value="detailsOf(entry)?.input" :label="entry.tool" width="trigger">
+            <p
+              class="truncate text-left font-mono"
+              :class="entry.status === 'denied' ? 'text-fg-subtle line-through' : 'text-fg-muted'"
+              :dir="directionOf(entry.summary)"
+            >
+              <bdi>{{ entry.summary }}</bdi>
+            </p>
           </JsonHoverPopup>
           <JsonHoverPopup
             v-if="entry.outputSummary && entry.status !== 'running'"
-            :value="detailsFor(entry)?.output || detailsFor(entry)?.error"
+            :value="detailsOf(entry)?.output || detailsOf(entry)?.error"
             :label="`${entry.tool} output`"
             width="trigger"
           >
-            <div class="truncate text-[10px] text-neutral-500">{{ entry.outputSummary }}</div>
+            <p class="truncate text-fg-subtle">{{ entry.outputSummary }}</p>
           </JsonHoverPopup>
         </div>
-
-        <!-- Duration badge -->
-        <span v-if="entry.durationMs != null" class="text-neutral-500 text-[10px] tabular-nums flex-shrink-0 min-w-[2.5rem] text-right">
-          {{ formatDuration(entry.durationMs) }}
-        </span>
-        <span v-else-if="entry.status === 'running'" class="text-neutral-500 text-[10px] flex-shrink-0"> running </span>
+        <span v-if="entry.durationMs != null" class="shrink-0 tabular-nums text-fg-subtle">{{ formatDuration(entry.durationMs) }}</span>
+      </li>
+    </ul>
+    <template v-if="artifactRef && state !== 'streaming'" #after>
+      <div class="border-t border-line p-1">
+        <Button variant="ghost" size="sm" :icon="FileDiff" @click="showChanges(artifactRef.artifactId)"
+          >View changes ({{ artifactRef.label }})</Button
+        >
       </div>
-    </div>
-  </div>
+    </template>
+  </ActivityCard>
 </template>
 
 <script setup lang="ts">
 import { sendToSurface } from '#generated/events.ts';
-import { useView } from '#generated/fe.ts';
-import { ref, computed, watch, nextTick } from 'vue';
-import { ChevronRight, Wrench, Check, Loader2, X, AlertCircle, ArrowRight } from 'lucide-vue-next';
+import { useFeature } from '#generated/fe.ts';
+import { computed, ref, watch } from 'vue';
+import { Ban, Check, CircleAlert, Clock, FileDiff, Wrench } from 'lucide-vue-next';
 import JsonHoverPopup from '@apackdev/ui/components/JsonHoverPopup';
-import { computeLabel } from './tool-activity-label.ts';
+import Button from '@apackdev/ui/design/Button';
+import Spinner from '@apackdev/ui/design/Spinner';
+import { formatDuration } from '@apackdev/ui/format';
+import ActivityCard from './ActivityCard.vue';
+import type { ToolActivityEntry } from '#features/threads/be/types.ts';
+import { labelOf, type ToolsState } from './tool-activity-label.ts';
 
-interface ToolActivityEntry {
-  id: string;
-  tool: string;
-  summary: string;
-  status: 'running' | 'ok' | 'denied' | 'error';
-  durationMs?: number;
-  outputSummary?: string;
-}
-
-interface ArtifactRef {
-  artifactId: string;
-  label: string;
-}
-
-interface Props {
+const props = defineProps<{
   entries: ToolActivityEntry[];
-  /**
-   * The block's own row, which is what its entries' details are asked for by.
-   *
-   * Optional because a block assembled without entries carries none — and because the details are a
-   * separate read, a block drawn before that read answers shows its summaries and no hover content, which
-   * is the same thing it shows for an entry that has no details at all.
-   */
+  /** The block's own row, by which the details of its entries are asked for. Without one they show their summaries alone */
   blockId?: string;
-  /** Derived from the entries, so the backend stores none and this component computes it below */
+  /** What is said of the tools, in place of what their entries come to */
   label?: string;
-  state: 'streaming' | 'done' | 'error';
+  state: ToolsState;
   defaultOpen?: boolean;
-  artifactRef?: ArtifactRef;
+  /** The changes the turn made to files, shown beside the chat */
+  artifactRef?: { artifactId: string; label: string };
   phase?: string;
-}
+}>();
 
-const props = withDefaults(defineProps<Props>(), {
-  defaultOpen: false,
+const SIGNS = {
+  /** Of one that waits for the user. The spinner is there for one at work */
+  running: { icon: Clock, tone: 'text-fg-muted', name: 'Waiting' },
+  ok: { icon: Check, tone: 'text-success', name: 'Done' },
+  denied: { icon: Ban, tone: 'text-fg-subtle', name: 'Stopped' },
+  error: { icon: CircleAlert, tone: 'text-danger', name: 'Failed' },
+};
+
+/** A path is cut at its start, since its end says which file it is */
+const directionOf = (summary: string) => (summary.includes(' ') ? undefined : 'rtl');
+
+const title = computed(() => props.label || labelOf(props.entries, props.state, props.phase));
+
+/** The tool at work, the one that waits before others, or the last one there was */
+const latest = computed(() => {
+  const left = props.entries.filter(({ status }) => status === 'running');
+  return (props.state === 'waiting' ? left[0] : left.at(-1)) ?? props.entries.at(-1);
 });
 
-// User toggle wins once they interact; we only auto-open on error-state
-// transitions (P3 of the design doc).
-const isOpen = ref(props.defaultOpen);
-const listEl = ref<HTMLElement | null>(null);
-let userHasToggled = false;
-let userHasScrolled = false;
-
+const open = ref(props.defaultOpen);
+/** Whether the person opened or closed it, which nothing undoes */
+let chosen = false;
+const isOpen = computed({
+  get: () => open.value,
+  set: (next) => {
+    chosen = true;
+    open.value = next;
+  },
+});
 watch(
   () => props.state,
-  (next, prev) => {
-    if (next === 'error' && prev !== 'error' && !userHasToggled) {
-      isOpen.value = true;
-    }
+  (state) => {
+    if (state === 'error' && !chosen) open.value = true;
   },
 );
 
-// Wrap isOpen mutation so we can flag user intent.
-watch(isOpen, () => {
-  userHasToggled = true;
-});
+/** What each tool was given and gave back, read only while the block is open */
+const details = useFeature('threads').view.entryDetails(() => (open.value && props.blockId ? { blockId: props.blockId } : null));
+const detailsOf = (entry: ToolActivityEntry) => details.data?.[entry.id];
 
-// When the block is opened, reset scroll tracking and scroll to bottom.
-watch(isOpen, async (open) => {
-  if (!open) return;
-  userHasScrolled = false;
-  await nextTick();
-  const el = listEl.value;
-  if (el) el.scrollTop = el.scrollHeight;
-});
-
-// Auto-scroll to the bottom as new rows arrive, so the latest tool
-// stays visible in the capped viewport. Stop tracking once the user
-// manually scrolls — then they're in charge of the scroll position.
-watch(
-  () => props.entries.length,
-  async () => {
-    if (!isOpen.value || userHasScrolled) return;
-    await nextTick();
-    const el = listEl.value;
-    if (el) el.scrollTop = el.scrollHeight;
-  },
-);
-
-function onListScroll(e: Event) {
-  const el = e.target as HTMLElement;
-  // Detect user-initiated scrolls by checking if they're not at the bottom.
-  const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 8;
-  if (!atBottom) userHasScrolled = true;
-  else userHasScrolled = false; // resume auto-tracking if they scroll back down
-}
-
-// Re-compute the label from entries/state on every update so we stay
-// honest even if the backend writer lags. The backend-provided `label`
-// from props is the source of truth; we only override if it's missing.
-const label = computed(() => props.label || computeLabel(props.entries, props.state, props.phase));
-
-/**
- * The entries' full details, read only while this block is open.
- *
- * `null` arguments leave the view idle, so a collapsed block — which is every block while a turn streams,
- * `defaultOpen` being false — subscribes to nothing and the backend reads no tool output for it. What the
- * row itself draws is `outputSummary`, which its entries carry.
- */
-const details = useView('threads', 'entryDetails', () => (isOpen.value && props.blockId ? { blockId: props.blockId } : null));
-const detailsFor = (entry: ToolActivityEntry) => details.data?.[entry.id];
-
-// While streaming: last running entry. When done: last entry overall.
-const previewEntry = computed(() => {
-  if (!props.entries.length) return null;
-  if (props.state === 'streaming') {
-    for (let i = props.entries.length - 1; i >= 0; i--) {
-      if (props.entries[i].status === 'running') return props.entries[i];
-    }
-  }
-  return props.entries[props.entries.length - 1];
-});
-
-const entries = computed(() => props.entries);
-const state = computed(() => props.state);
-const artifactRef = computed(() => props.artifactRef);
-
-// Jump to the referenced artifact in the right panel when the link is clicked.
-function selectArtifact() {
-  if (!props.artifactRef) return;
-  sendToSurface('threads', { type: 'SELECT_ARTIFACT', artifactId: props.artifactRef.artifactId });
-}
-
-function formatDuration(ms: number): string {
-  if (ms < 1000) return `${ms}ms`;
-  if (ms < 60_000) return `${(ms / 1000).toFixed(1)}s`;
-  const mins = Math.floor(ms / 60_000);
-  const secs = Math.round((ms % 60_000) / 1000);
-  return `${mins}m${secs}s`;
-}
+const showChanges = (artifactId: string) => sendToSurface('threads', { type: 'SELECT_ARTIFACT', artifactId });
 </script>
-
-<style scoped>
-.streaming-dot {
-  animation: streaming-pulse 1.2s ease-in-out infinite;
-}
-@keyframes streaming-pulse {
-  0%,
-  100% {
-    opacity: 0.3;
-  }
-  50% {
-    opacity: 1;
-  }
-}
-</style>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue';
-import { useState } from '#generated/state-fe.ts';
+import { useState } from '#generated/fe.ts';
 // Comes from the host app at runtime, not bundled into the pack
 import TiptapEditor from '@apackdev/ui/components/tiptap/TiptapEditor';
 
@@ -25,9 +25,9 @@ function add() {
         data-testid="memo-input"
         type="text"
         placeholder="New memo"
-        class="flex-1 rounded-md border border-neutral-700 bg-neutral-900 px-3 py-1.5 text-sm"
+        class="flex-1 rounded-md border border-line-strong bg-raised px-3 py-1.5 text-sm"
       />
-      <button data-testid="memo-add" type="submit" class="rounded-md bg-neutral-800 px-3 py-1.5 text-sm"> Add </button>
+      <button data-testid="memo-add" type="submit" class="rounded-md bg-raised px-3 py-1.5 text-sm"> Add </button>
     </form>
     <div data-testid="memo-preview">
       <TiptapEditor mode="viewer" :model-value="draft || 'Memo preview'" />

@@ -9,26 +9,27 @@
 // So `details` is its own read now (`entryDetails`), asked for by the window that has the block open. These
 // cases hold both halves: what the message's view carries, and that the details are still reachable.
 import { describe, expect, it } from 'vitest';
-import { repository } from '#generated/repository.ts';
-import { type EARS } from '#generated/ears.ts';
+import { blocksOf } from '#features/threads/be/repository/blocks.ts';
+import { threadCommands, chatCommands, chatQueries } from '#features/threads/be/repository/index.ts';
+import type { IdOf } from '@apackdev/sdk/define';
 
 /** A tool output the size the product really stores: a file read, not a status line */
 const OUTPUT = 'x'.repeat(4_096);
 const TOOLS = 60;
 
-function turnWithTools(): { messageId: EARS.EntityId; blockId: EARS.EntityId } {
-  const threadId = repository.threadCommands.create({ topic: 'A turn', instructions: '' }).id as EARS.EntityId<'Thread'>;
-  const messageId = repository.chatCommands.addMessage({ threadId, text: '', sender: 'assistant' }).id as EARS.EntityId;
+function turnWithTools(): { messageId: IdOf; blockId: IdOf } {
+  const threadId = threadCommands.create({ topic: 'A turn', instructions: '' }).id as IdOf<'Thread'>;
+  const messageId = chatCommands.addMessage({ threadId, text: '', sender: 'assistant' }).id as IdOf;
 
   // The write answers its row id, which is what a streaming writer holds. A block carries `blockId` in its
   // props only once it has entries, there being nothing to ask details for before then
-  const blockId = repository.chatCommands.writeMessageBlock({
+  const blockId = chatCommands.writeMessageBlock({
     messageId,
     block: { type: 'tool-activity', props: { label: 'Working', state: 'streaming', defaultOpen: false } },
   })!;
 
   for (let tool = 0; tool < TOOLS; tool++) {
-    repository.chatCommands.writeToolEntry({
+    chatCommands.writeToolEntry({
       blockId,
       entry: {
         id: `tool-${tool}`,
@@ -44,7 +45,7 @@ function turnWithTools(): { messageId: EARS.EntityId; blockId: EARS.EntityId } {
 }
 
 /** The bytes a read of the message's blocks hands back, which is what its view sends a window */
-const readBytes = (messageId: EARS.EntityId) => JSON.stringify(repository.chatQueries.blocksOf(messageId)).length;
+const readBytes = (messageId: IdOf) => JSON.stringify(blocksOf(messageId)).length;
 
 describe('what a streaming message costs to read', () => {
   /**
@@ -75,7 +76,7 @@ describe('what a streaming message costs to read', () => {
   it('serves every entry its full output through its own read', () => {
     const { blockId } = turnWithTools();
 
-    const details = repository.chatQueries.entryDetails(blockId);
+    const details = chatQueries.entryDetails(blockId);
 
     expect(Object.keys(details)).toHaveLength(TOOLS);
     expect(details['tool-7']?.output).toBe(OUTPUT);
@@ -95,13 +96,13 @@ describe('after its writer finished and the block was compacted', () => {
   it('still serves every entry its full output, and still reads small', () => {
     const { messageId, blockId } = turnWithTools();
 
-    repository.chatCommands.compactMessageBlock({ blockId });
+    chatCommands.compactMessageBlock({ blockId });
 
     // The rows are gone: this is the state a thread sits in, not a transient one
-    expect(repository.chatQueries.blocksOf(messageId)).toHaveLength(1);
+    expect(blocksOf(messageId)).toHaveLength(1);
     expect(readBytes(messageId)).toBeLessThan(TOOLS * 400);
 
-    const details = repository.chatQueries.entryDetails(blockId);
+    const details = chatQueries.entryDetails(blockId);
     expect(Object.keys(details)).toHaveLength(TOOLS);
     expect(details['tool-7']?.output).toBe(OUTPUT);
   });

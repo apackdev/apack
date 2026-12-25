@@ -2,8 +2,8 @@ import { app } from 'electron';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { getAppEnvironment, shippedPacksDir } from '../../app-environment.ts';
-import type { AppProcessEnv } from '@apackdev/sdk/env';
+import { getAppEnvironment } from '../../app-environment.ts';
+import type { AppProcessEnv } from '@apackdev/sdk/utils';
 
 // API Server Configuration
 export const API_CONFIG = {
@@ -13,42 +13,17 @@ export const API_CONFIG = {
   SUCCESS_CHECK_DELAY: 5000,
 } as const;
 
-// API Server Events
-export const API_EVENTS = {
-  STARTING: 'api:starting',
-  STARTED: 'api:started',
-  STOPPED: 'api:stopped',
-  ERROR: 'api:error',
-  RESTARTING: 'api:restarting',
-  FATAL: 'api:fatal',
-  LOG: 'api:log',
-} as const;
+/**
+ * Where the app's own packages are: a checkout's, or those of an installed app, which is no archive because the API runs
+ * from it. The API is one of them, and installs the packs the app ships from the others.
+ */
+const packagesDir = (): string =>
+  app.isPackaged ? path.join(process.resourcesPath, 'app', 'packages') : path.join(app.getAppPath(), 'packages');
 
-// Direct MessagePort channels brokered between app windows and the API UtilityProcess
-export const API_PORT_CHANNELS = {
-  REQUEST: 'api:request-port',
-  PORT: 'api:port',
-  CLOSED: 'api:port-closed',
-} as const;
-
-// Path Configuration
+/** The API's own directory, and the bundle in it that runs */
 export const getApiPaths = () => {
-  const isDev = !app.isPackaged;
-
-  if (isDev) {
-    // Development: Use app.getAppPath() to get the project root
-    const appPath = app.getAppPath();
-    return {
-      apiPath: path.join(appPath, 'packages', 'server'),
-      serverFile: 'dist/server.js',
-    };
-  }
-
-  // Production: ASAR disabled for API compatibility
-  return {
-    apiPath: path.join(process.resourcesPath, 'app', 'packages', 'server'),
-    serverFile: 'dist/server.js',
-  };
+  const apiPath = path.join(packagesDir(), 'server');
+  return { apiPath, serverFile: path.join(apiPath, 'dist', 'server.js') };
 };
 
 // Environment Configuration
@@ -76,7 +51,7 @@ export const getEnvironment = (options: { startupId?: string; logDir?: string } 
       // macOS / Linux
       extraPaths.push('/opt/homebrew/bin', '/usr/local/bin', '/opt/homebrew/sbin', '/usr/local/sbin');
 
-      // CLI tools like `claude` use `#!/usr/bin/env node` shebangs, so `node`
+      // The coding agents' own programs may begin with `#!/usr/bin/env node`, so `node`
       // must be on PATH. When installed via nvm, node lives under
       // ~/.nvm/versions/node/vX.Y.Z/bin/ which isn't in the packaged app's PATH.
       const nvmBin = process.env.NVM_BIN;
@@ -112,7 +87,7 @@ export const getEnvironment = (options: { startupId?: string; logDir?: string } 
     NODE_ENV: app.isPackaged ? 'production' : 'development',
     APACK_STARTUP_ID: options.startupId,
     APACK_LOG_DIR: options.logDir,
-    SHIPPED_PACKS_DIR: shippedPacksDir(),
+    SHIPPED_PACKS_DIR: packagesDir(),
     // Identity for the API process; resolveAppEnvironment() there reads these
     APACK_ENV: getAppEnvironment().env,
     APACK_APP_MANIFEST: app.isPackaged ? path.join(app.getAppPath(), 'build-manifest.json') : undefined,

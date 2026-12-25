@@ -1,258 +1,212 @@
 #!/usr/bin/env node
-/**
- * Measures a command several times and prints numbers you can quote: the work it did, and how long it took.
- *
- *     npm run measure -- "<command>"                      # 5 runs
- *     npm run measure -- --runs 10 "<command>"
- *     npm run measure -- --against "<command B>" "<A>"    # interleaved A/B, paired difference
- *     npm run measure -- --trials 20 --busy 12 "<cmd>"    # how often it fails, under induced load
- *     npm run measure -- --latency "<command>"            # a question about time: waits for a quiet box
- *     npm run measure -- --idle 50 "<command>"            # lower the floor deliberately
- *     npm run measure -- --force "<command>"              # measure anyway; the citation records it
- *
- * **Work is counted, so it needs no quiet box.** Each run is wrapped (`/usr/bin/time -l` on macOS, `perf stat` on
- * Linux) and reports the instructions it retired and the CPU it spent, which load does not move (`Work`,
- * `scripts/lib/measure.ts`). Most questions here are about work, and those are answered on whatever the box is doing.
- *
- * **A latency waits for one.** Wall time is what load stretches: five numbers in `goal-integration-pool` were wrong
- * and three reached commit messages, every one a `date +%s` loop taken while something else used the CPU. So
- * `--latency` takes the machine lock other chains' expensive steps queue behind, then waits — bounded — for the box
- * to reach the idle floor. Without it a busy run's wall time is printed labelled, never refused, since its work
- * stands; and where nothing can be counted, wall time is all there is, so the run is a latency run.
- *
- * **An A/B comparison interleaves.** Running all of A then all of B lets a drifting machine into the
- * answer — measured, that turned a 49.1s→48.2s difference into a reported 71s→46.1s one.
- *
- * Exit 0 when it produced an answer, 1 otherwise — and in trials mode 1 when trials failed, since that is
- * the answer. `scripts/lib/measure.ts` holds every decision it makes, so a spec can watch those fail.
- */
+// `npm run measure -- "<command>"`: runs a command several times and prints figures that can be quoted, the work it
+// did and how long it took, with the conditions they were taken under.
+//
+// - **Work** is counted: the instructions a run retired and the CPU it spent. Load does not move the first, so it needs
+//   no quiet machine. It sees no waiting: a sleep, or a disk, shows in the time alone. On a Mac the instructions are those
+//   of the command's own process: of one that starts others, as `npm run` does, compare the CPU.
+// - **A time** is what load stretches. `--latency` first waits for the runs of other worktrees to end, keeps new ones
+//   from starting, and waits for the machine to be idle.
+// - `--against` runs both commands in turns, since a machine that gets busier would otherwise decide the comparison.
+// - `--trials` asks how often a command fails, and `--busy` what it does while that many loops hold a core each.
 import { spawnSync } from 'node:child_process';
-import * as fs from 'node:fs';
+import * as os from 'node:os';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { parseArgs } from 'node:util';
 import {
-  asNumber,
-  awaitQuiet,
-  citation,
-  conditions,
-  coresBusySince,
-  cpuNow,
-  groupBySignature,
-  idleNow,
-  IDLE_FLOOR,
-  pairedDelta,
-  parseFlags,
-  QUIET_POLL_MS,
-  rateOf,
-  runOrder,
-  startBurners,
+  cpuTime,
+  groupFailures,
+  highestRate,
+  holdCores,
+  idleShare,
+  pairedDifference,
+  PERF,
   summarise,
-  upperBound,
-  workCitation,
+  TIME,
   workOf,
-  type Trial,
+  type Summary,
   type Work,
 } from './lib/measure.ts';
-import { boundedSpawn } from './lib/bounded-spawn.ts';
-import { expensiveSteps } from './lib/machine-lock.ts';
+import { holdMachine, Refusal, runCommand } from './lib/run-steps.ts';
+import { runWatched } from './lib/watched-spawn.ts';
 
-const USAGE =
-  'usage: npm run measure -- [--runs N | --trials N] [--latency] [--idle PERCENT] [--busy N] [--force] '
-  + '[--against "<command B>"] "<command>"';
+const HELP = `npm run measure -- [options] "<command>"
 
-/** A bound, because a run that can hang cannot fail. Wide enough that nothing here has come near it. */
-const RUN_BUDGET_MS = 30 * 60_000;
+  --runs <n>       how many times it runs, 5 unless said
+  --against "<b>"  compare with another command, the two in turns
+  --trials <n>     run it n times and say how often it failed, and how
+  --latency        a question about time: wait for the machine to be idle, and keep other runs from starting
+  --idle <share>   how idle that is, in percent: 70 unless said
+  --busy <n>       keep n cores busy meanwhile
+  --force          with --latency, do not wait; the figures say so`;
 
-/** What `perf stat` is asked to count on Linux, as `workOf` reads it */
-const PERF_EVENTS = ['stat', '-x,', '-e', 'instructions:u,task-clock'];
+/** How long `--latency` waits for the machine to be idle */
+const QUIET_WITHIN_MS = 10 * 60_000;
 
-/**
- * The command a run is wrapped in to count its work, or nothing where this machine can count none. Linux is asked
- * once rather than assumed: a VM without a performance-monitoring unit (the Linux test container's) has `perf` and
- * no instruction counter.
- */
-function workWrapper(): readonly string[] | undefined {
-  if (process.platform === 'darwin' && fs.existsSync('/usr/bin/time')) return ['/usr/bin/time', '-l'];
-  if (process.platform === 'linux') {
-    const probe = spawnSync('perf', [...PERF_EVENTS, 'true'], { encoding: 'utf8' });
-    if (probe.status === 0 && workOf(probe.stderr).work?.instructions !== undefined) return ['perf', ...PERF_EVENTS];
-  }
-  return undefined;
+interface Run {
+  readonly code: number;
+  readonly output: string;
+  readonly ms: number;
+  /** How many of the machine's cores were at work meanwhile, whoever's work it was */
+  readonly cores: number;
+  readonly work: Work;
 }
 
-const sleep = (ms: number): Promise<void> =>
-  new Promise((resolve) => {
-    setTimeout(resolve, ms);
-  });
+/** What a run is started by so that its work is counted, or nothing where this machine cannot */
+function counter(): typeof TIME | typeof PERF | undefined {
+  if (process.platform === 'darwin') return TIME;
+  const [perf, ...args] = PERF;
+  // A virtual machine often has the program and no counter
+  const probe = spawnSync(perf, [...args, 'true'], { encoding: 'utf8' });
+  return probe.status === 0 && workOf(probe.stderr).work.instructions !== undefined ? PERF : undefined;
+}
 
-/**
- * A latency run's gate: the machine lock, which other chains' expensive steps queue behind rather than land in, and
- * then a quiet box, waited for. Answers the idle reading that met the floor and how to give the lock back.
- */
-async function holdQuietBox(floor: number): Promise<{ readonly idle: number; readonly release: () => void }> {
-  const step = { name: 'measure', expensive: true } as const;
-  const lock = expensiveSteps({
-    what: `npm run measure --latency (pid ${process.pid})`,
-    onWait: (holder) => console.log(`  waiting for another chain's expensive steps before timing:\n  ${holder}`),
-  });
-  while (!lock.admit(step)) await lock.pause();
-  const release = () => lock.leave(step);
+function readOptions() {
   try {
-    const idle = await awaitQuiet({
-      floor,
-      idle: idleNow,
-      pause: () => sleep(QUIET_POLL_MS),
-      onWait: (reading) =>
-        console.log(`  waiting for the box to reach ${Math.round(floor * 100)}% idle (${Math.round(reading * 100)}% now)`),
+    const { values, positionals } = parseArgs({
+      allowPositionals: true,
+      options: {
+        runs: { type: 'string', default: '5' },
+        trials: { type: 'string', default: '0' },
+        busy: { type: 'string', default: '0' },
+        idle: { type: 'string', default: '70' },
+        against: { type: 'string' },
+        latency: { type: 'boolean', default: false },
+        force: { type: 'boolean', default: false },
+        help: { type: 'boolean', default: false },
+      },
     });
-    return { idle, release };
+    const number = (name: 'runs' | 'trials' | 'busy' | 'idle', least: number) => {
+      if (!(Number(values[name]) >= least)) throw new Error(`--${name} takes a number from ${least}, not ${values[name]}`);
+      return Number(values[name]);
+    };
+    const [command, ...others] = positionals;
+    if (!values.help && (command === undefined || others.length > 0)) throw new Error('Name one command, in quotes');
+    if (values.against !== undefined && values.trials !== '0') throw new Error('--against compares times and --trials counts failures');
+    return {
+      ...values,
+      command: command!,
+      runs: number('runs', 1),
+      trials: number('trials', 0),
+      busy: number('busy', 0),
+      idle: number('idle', 0) / 100,
+    };
   } catch (error) {
-    release();
-    throw error;
+    throw new Refusal(`${(error as Error).message}\n\n${HELP}`);
   }
 }
 
-/** One measured run: how long, how it exited, what it said, how much of the box it used, and the work it did */
-type Run = Trial & { readonly cores: number; readonly work: Work | undefined };
+const percent = (share: number) => `${Math.round(share * 100)}%`;
+const seconds = (ms: number) => `${(ms / 1000).toFixed(1)}s`;
+const signed = (value: number, text: string) => `${value >= 0 ? '+' : ''}${text}`;
+const inUnits = (value: number) => new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 2 }).format(value);
+const spread = ({ min, max, median, runs }: Summary, say: (value: number) => string) =>
+  `${say(median)} median of ${runs}${min === max ? '' : ` (${say(min)}-${say(max)})`}`;
 
-async function main(): Promise<void> {
-  const parsed = parseFlags(process.argv.slice(2), {
-    values: ['runs', 'idle', 'against', 'trials', 'busy'],
-    booleans: ['force', 'latency'],
-  });
-  const runs = asNumber(parsed.values.runs, 'runs') ?? 5;
-  const trials = asNumber(parsed.values.trials, 'trials');
-  const busy = asNumber(parsed.values.busy, 'busy') ?? 0;
-  const percent = asNumber(parsed.values.idle, 'idle');
-  const floor = percent === undefined ? IDLE_FLOOR : percent / 100;
-  const against = parsed.values.against;
-  // `--busy` deliberately does what the rest of this refuses, so it carries its own permission
-  const force = parsed.flags.has('force') || busy > 0;
-
-  if (parsed.positionals.length !== 1 || runs < 1 || busy < 0 || (trials !== undefined && trials < 1)) {
-    throw new Error(USAGE);
+await runCommand(async () => {
+  const options = readOptions();
+  const { command, against, runs, trials, busy, force } = options;
+  if (options.help) {
+    console.log(HELP);
+    return 0;
   }
-  // Two questions, and an A/B of failure *rates* is a third nobody has asked for yet
-  if (trials !== undefined && against !== undefined) {
-    throw new Error('--trials asks how often a command fails and --against compares two durations; pick one.');
-  }
-  const command = parsed.positionals[0]!;
+  const wrapper = counter();
+  // Where no work can be counted the time is the only answer there is
+  const isTimed = (options.latency || wrapper === undefined) && !force && busy === 0;
+  await using _loops = holdCores(busy);
+  using _machine = isTimed ? await holdMachine((others) => console.log(`Waiting for ${others}`)) : undefined;
 
-  const wrapper = workWrapper();
-  // A question about time, or one this machine can answer only in time
-  const latency = parsed.flags.has('latency') || wrapper === undefined;
-  if (wrapper === undefined && !parsed.flags.has('latency')) {
-    console.log('  this machine counts no instructions here, so the wall time is the measurement: timing it as --latency');
-  }
-
-  const burners = new AbortController();
-  startBurners(busy, burners.signal);
-  let release: (() => void) | undefined;
-  try {
-    let started: number;
-    if (latency && !force) ({ idle: started, release } = await holdQuietBox(floor));
-    else started = idleNow();
-
-    const idles: number[] = [started];
-    const on = new Date().toISOString().slice(0, 10);
-    const taken = (): Parameters<typeof conditions>[0] => ({ idles, floor, busy, forced: force });
-
-    /**
-     * One run, with a reading taken after it.
-     *
-     * **Between runs, never during.** A sample taken while the command runs measures the command, which
-     * for anything worth timing is the whole box — a quiet machine reads 0% idle and says nothing about
-     * whether anything *else* was competing.
-     */
-    const measure = async (target: string): Promise<Run> => {
-      // The window is the spawn alone: `idleNow` below blocks for SAMPLE_MS of near-idle, and including it
-      // would dilute the reading by that much of every run
-      const before = cpuNow();
-      const [file, ...prefix] = wrapper ?? ['sh'];
-      const args = wrapper === undefined ? ['-c', target] : [...prefix, 'sh', '-c', target];
-      const { code, output, ms, timedOut } = await boundedSpawn(file!, args, RUN_BUDGET_MS);
-      const cores = coresBusySince(before);
-      idles.push(idleNow());
-      // The wrapper's report is cut from what a failure says, so a signature is the command's own
-      const { work, rest } = workOf(output);
-      return { ms, code, stderr: timedOut === true ? `${rest}\ntimed out` : rest, cores, work };
-    };
-
-    /** Timing mode throws on failure: a failed run has no duration worth reporting. */
-    const time = async (target: string): Promise<Run> => {
-      const run = await measure(target);
-      if (run.code !== 0) throw new Error(`the command failed (exit ${run.code}): ${target}`);
-      return run;
-    };
-
-    if (trials !== undefined) {
-      const results: Trial[] = [];
-      // Trials mode tolerates a failure, because the failure is the measurement
-      for (let i = 0; i < trials; i += 1) results.push(await measure(command));
-      const failures = results.filter((trial) => trial.code !== 0).length;
-      console.log(`\n  ${command}`);
-      console.log(
-        `  ${failures} of ${results.length} failed (${Math.round(rateOf(results) * 100)}%, at most `
-          + `${Math.round(upperBound(failures, results.length) * 100)}% at 95% confidence), `
-          + `${conditions(taken())}, ${on}`,
+  /** How idle the machine was, read between runs: during one it is the command that keeps it busy */
+  const idles: number[] = [];
+  const readIdle = async () => {
+    const before = cpuTime();
+    await sleep(250);
+    idles.push(idleShare(before, cpuTime()));
+    return idles.at(-1)!;
+  };
+  for (const startedAt = Date.now(); (await readIdle()) < options.idle && isTimed; await sleep(5_000)) {
+    if (Date.now() - startedAt > QUIET_WITHIN_MS)
+      throw new Refusal(
+        `The machine stayed busier than ${percent(options.idle)} idle for ${QUIET_WITHIN_MS / 60_000} minutes, so a time taken now is the`
+          + " machine's and not the command's. Without --latency its work is counted, which needs no idle machine",
       );
-      // One group per distinct failure, with the text verbatim: the grouping is a convenience and the
-      // exemplar is the evidence. Whether these are one bug or three is the reader's call, not this tool's
-      for (const group of groupBySignature(results)) {
-        console.log(`\n  ${group.count}x  ${group.signature.slice(0, 140)}`);
-        for (const line of group.exemplar.split('\n').slice(-6)) console.log(`      ${line}`);
-      }
-      process.exitCode = failures > 0 ? 1 : 0;
-      return;
-    }
-
-    const done: Record<'a' | 'b', Run[]> = { a: [], b: [] };
-    for (const arm of runOrder(runs, against !== undefined)) done[arm].push(await time(arm === 'a' ? command : against!));
-    const ms = (arm: 'a' | 'b') => done[arm].map((run) => run.ms);
-    // A work series exists only when every run reported it: a median over some of the runs is not this series'
-    const counted = (arm: 'a' | 'b', field: keyof Work): number[] | undefined => {
-      const series = done[arm].flatMap((run) => (run.work?.[field] === undefined ? [] : [run.work[field]!]));
-      return series.length === runs ? series : undefined;
-    };
-
-    const lines = (arm: 'a' | 'b', indent: string): string => {
-      const instructions = counted(arm, 'instructions');
-      const cpu = counted(arm, 'cpuMs');
-      const work =
-        instructions === undefined && cpu === undefined
-          ? []
-          : [
-              `${indent}work     ${workCitation({ instructions: instructions && summarise(instructions), cpu: cpu && summarise(cpu), on })}`,
-            ];
-      // The conditions are the series', not each arm's: both arms ran through the same window
-      return [...work, `${indent}latency  ${citation({ ...taken(), summary: summarise(ms(arm)), on })}`].join('\n');
-    };
-
-    console.log('');
-    if (against === undefined) {
-      console.log(`  ${command}\n${lines('a', '  ')}`);
-    } else {
-      // Cores busy per arm, on `--against` only: it is the signal that says the treatment reached the thing
-      // being changed, and a null wall-clock delta cannot be read without it. `coresBusy` has the case
-      const busyText = (arm: 'a' | 'b'): string => `${summarise(done[arm].map((run) => run.cores)).median.toFixed(1)} cores busy`;
-      console.log(`  A  ${command}\n${lines('a', '     ')}\n     ${busyText('a')}`);
-      console.log(`  B  ${against}\n${lines('b', '     ')}\n     ${busyText('b')}`);
-      // The paired difference, not the difference of the medians: pairing is why the arms interleave
-      const signed = (fraction: number): string => `${fraction >= 0 ? '+' : ''}${Math.round(fraction * 1000) / 10}%`;
-      const wall = pairedDelta(ms('a'), ms('b'));
-      const [instructionsA, instructionsB] = [counted('a', 'instructions'), counted('b', 'instructions')];
-      const workDelta =
-        instructionsA && instructionsB ? `, instructions ${signed(pairedDelta(instructionsA, instructionsB).fraction)}` : '';
-      console.log(
-        `\n  B - A: ${wall.ms >= 0 ? '+' : ''}${(wall.ms / 1000).toFixed(1)}s (${signed(wall.fraction)} of A) wall${workDelta}, paired over ${runs}`,
-      );
-    }
-  } finally {
-    // Whatever happened above, including a throw: the burners stop and the lock goes back before this returns
-    burners.abort();
-    release?.();
+    if (idles.length === 1) console.log(`Waiting for the machine to be ${percent(options.idle)} idle: it is ${percent(idles[0]!)}`);
   }
-}
+  idles.splice(0, idles.length - 1);
 
-await main().catch((error: unknown) => {
-  console.error(error instanceof Error ? error.message : String(error));
-  process.exitCode = 1;
+  const run = async (line: string): Promise<Run> => {
+    let output = '';
+    const before = cpuTime();
+    const { code, seconds: took } = await runWatched(wrapper ? [...wrapper, 'sh', '-c', line] : ['sh', '-c', line], {
+      output: (chunk) => (output += String(chunk)),
+    });
+    const cores = (1 - idleShare(before, cpuTime())) * os.availableParallelism();
+    await readIdle();
+    const { work, rest } = workOf(output);
+    return { code, output: rest, ms: took * 1000, cores, work };
+  };
+
+  /** What the machine was doing meanwhile, and the day */
+  const conditions = () => {
+    const [low, high] = [Math.min(...idles), Math.max(...idles)];
+    const said = busy > 0 ? `with ${busy} cores held busy, ${percent(low)}-${percent(high)} idle` : `${percent(low)} idle`;
+    const notes = [force ? 'forced' : '', busy === 0 && low < options.idle ? `below the ${percent(options.idle)} a time needs` : ''];
+    return `${[said, ...notes.filter(Boolean)].join(', ')}, ${new Date().toISOString().slice(0, 10)}`;
+  };
+
+  if (trials > 0) {
+    const all: Run[] = [];
+    while (all.length < trials) all.push(await run(command));
+    const failures = all.filter(({ code }) => code !== 0);
+    const rate = percent(failures.length / trials);
+    const highest = percent(highestRate(failures.length, trials));
+    console.log(`\n${command}\n  ${failures.length} of ${trials} failed (${rate}, at most ${highest} at 95% confidence), ${conditions()}`);
+    for (const group of groupFailures(failures)) {
+      console.log(`\n  ${group.failures.length}x ${group.alike.slice(0, 140)}`);
+      console.log(group.failures[0]!.output.trim().split('\n').slice(-6).join('\n').replaceAll(/^/gm, '      '));
+    }
+    return failures.length > 0 ? 1 : 0;
+  }
+
+  const series = new Map([command, ...(against === undefined ? [] : [against])].map((line) => [line, [] as Run[]]));
+  for (let round = 0; round < runs; round += 1) {
+    for (const [line, done] of series) {
+      const result = await run(line);
+      if (result.code !== 0)
+        throw new Refusal(`It failed, exit ${result.code}: ${line}\n${result.output.split('\n').slice(-20).join('\n')}`);
+      done.push(result);
+    }
+  }
+  /** One figure of every run, or nothing when a run lacks it */
+  const figures = (done: readonly Run[], of: (each: Run) => number | undefined) => {
+    const known = done.map(of).filter((figure) => figure !== undefined);
+    return known.length === done.length ? known : undefined;
+  };
+  for (const [line, done] of series) {
+    const instructions = figures(done, (each) => each.work.instructions);
+    const cpu = figures(done, (each) => each.work.cpuMs);
+    const work = [
+      instructions && `${spread(summarise(instructions), inUnits)} instructions${wrapper === TIME ? ' in its own process' : ''}`,
+      cpu && `${seconds(summarise(cpu).median)} CPU`,
+      against && `${summarise(done.map((each) => each.cores)).median.toFixed(1)} cores busy`,
+    ];
+    console.log(`\n${line}\n  work  ${work.filter(Boolean).join(', ')}`);
+    console.log(`  time  ${spread(summarise(done.map((each) => each.ms)), seconds)}, ${conditions()}`);
+  }
+  if (against !== undefined) {
+    const [a, b] = [...series.values()] as [Run[], Run[]];
+    const time = pairedDifference(
+      a.map((each) => each.ms),
+      b.map((each) => each.ms),
+    );
+    const work = (['instructions', 'cpuMs'] as const).flatMap((figure) => {
+      const [ofA, ofB] = [a, b].map((done) => figures(done, (each) => each.work[figure]));
+      const share = ofA && ofB && pairedDifference(ofA, ofB).share;
+      return share === undefined ? [] : [`, ${signed(share, `${(share * 100).toFixed(1)}%`)} ${figure === 'cpuMs' ? 'CPU' : figure}`];
+    });
+    console.log(
+      `\nThe second takes ${signed(time.by, seconds(time.by))} (${signed(time.share, percent(time.share))})${work.join('')}: the median of ${runs} pairs`,
+    );
+  }
+  return 0;
 });

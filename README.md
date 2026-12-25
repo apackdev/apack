@@ -15,14 +15,15 @@
 reusable actions, prompts, and flows or add an entire feature with its own interface, services and data.
 Most of apack's features ship in the [default-setup](packages/default-setup) pack, using the same APIs available to pack authors.
 
-Conversations, documents and automation work with a shared data layer. Write actions, save
-parameterized prompts and connect them in the visual flow editor. Flows can call models, run tools,
-query and update your data, and respond to events or schedules. Conversations can present interactive
-controls and results as plans, diffs, documents and other artifacts.
+Conversations, pages and automation work with a shared data layer. Write actions and prompts as scripts,
+and put them together in flows: steps that run when something happens, on a schedule, or when you say so.
+A flow can run code, ask a model, read and change your data, and run another flow. Conversations can present
+interactive controls and results as plans, diffs, pages and other artifacts.
 
-The included tools cover coding, notes, a document library and web browsing. In a code project, you
-can edit and review code, use the terminal, and manage Git changes and pull requests.
-You can extend these tools or add your own through packs.
+The included tools cover coding, pages of your own (notes, documents and task lists) and web browsing.
+In a code project, you can edit and review code, use the terminal, and manage Git changes and pull requests.
+Everything is found and done from one search (⌘K, or Ctrl+K), and what waits for you is in one list. You can extend
+these tools or add your own through packs.
 
 Workspace data is stored locally, with backup and restore support.
 
@@ -30,18 +31,16 @@ Workspace data is stored locally, with backup and restore support.
 
 apack is under active development. The instructions below run the project from source; packaged
 downloads are listed in [GitHub Releases](https://github.com/spankyed/apack/releases) when available.
-npm and Homebrew installation are not yet available. A published CLI is not required to develop
-this repository.
 
 ## Develop apack
 
 Run these commands from the root of the **apack source monorepo**. They develop the desktop app
-itself; external packs have a separate workflow described below.
+itself; a pack of your own has a separate workflow, described below.
 
 Requirements:
 
-- Node.js **24 LTS, 24.12.0 or newer**: the pack compiler needs it, since the module hooks of an older Node reject the CommonJS load result its own hooks pass through. The root `package.json` (`engines`) declares the range.
-- **npm 11 or newer** and Git.
+- **Node.js 24 LTS, 24.12.0 or newer**, and **npm 11 or newer**: the root `package.json` declares both (`engines`).
+- Git.
 
 `npm ci` installs everything else. [CLAUDE.md](CLAUDE.md) has the repository's setup and validation
 guidance, and the [Windows VM guide](docs/references/guides/windows-development-vm.md) describes the
@@ -62,14 +61,29 @@ through the development workflow.
 |---|---|
 | `npm run dev` | Develop the app with builds and watchers |
 | `npm run dev:inspect` | Start development with Electron's Node debugger |
-| `npm run spec` | Run focused checks selected from uncommitted changes |
-| `npm run chain` | Run the repository validation chain, reusing valid cached steps |
-| `npm run build:default-setup` | Build the shipped pack and required package bundles |
-| `npm run build:runtime` | Build the renderer, server, main and preload workspaces, after `build:default-setup` |
+| `npm run spec` | While working: the specs your uncommitted changes affect |
+| `npm run check` | Before a commit: those specs, and the types, lint and format of what changed |
+| `npm run chain` | When done: every build and check in dependency order, each only when something it reads has changed |
+| `npm run build:app` | Build what the app is made of, as far as it has changed |
 
-Some compiler/native checks require an approved disposable environment. Follow the current
-[repository validation rules](CLAUDE.md) rather than starting all suites on your daily-use machine.
-The [pipeline reference](docs/archive/references/pipeline-commands.md) describes validation commands and flags.
+[What to run after a change](CLAUDE.md#what-to-run-after-a-change) says more, and `npm run chain -- --help` lists its
+options.
+
+### Where its data is
+
+The app that `npm run dev` starts keeps its data apart from an installed one's:
+
+| | Data | Logs |
+|---|---|---|
+| macOS | `~/Library/Application Support/apack-dev` | `~/Library/Logs/apack-dev` |
+| Windows | `%APPDATA%\apack-dev` | `logs` in that folder |
+| Linux | `~/.local/share/apack-dev`, or in `$XDG_DATA_HOME` | `logs` in that folder |
+
+`npm run db:reset -- --force` deletes that data, and the API keys stored there too unless you add `--keep-keys`.
+
+Started with `APACK_USER_DATA_DIR` naming a folder, the app keeps its data in there and its logs in `apack/logs` below
+it, so a new folder is a start with nothing. In a linked worktree `npm run dev` takes a folder of its own by itself, and
+prints it.
 
 ### Build a local preview
 
@@ -87,50 +101,56 @@ and usage. Production packaging and signing are separate from local preview buil
 
 ## Build a pack
 
-A pack is an extension project with its own repository, manifest and tests. Its CLI commands live
-under **`apack pack`**; the root monorepo's `npm run dev` is for developing apack itself.
+A pack is a project of its own, in TypeScript and Vue. Its `pack.ts` says what it is made of, and each of its features
+is a folder with a `feature.ts`: what it stores, what can be asked of it, the page a person uses it on, and its
+settings. Its commands live under **`apack pack`**, which `npx apack pack --help` lists; the root monorepo's
+`npm run dev` is for developing apack itself. The packages a pack builds on are not published, so for now a pack is
+written in a checkout of this repository, in a folder `packs/` that git ignores:
 
-Start with [pack authoring](docs/public-facing/getting-started.md). It covers CLI/package prerequisites,
-scaffolding and the `apack pack dev` loop. External development uses the SDK, UI components and testing
-helpers. npm/Homebrew availability and downloadable beta hosts are separate distribution prerequisites;
-check the guide before assuming those installation paths are available.
+```sh
+npm run build:app                        # once: an app to run the pack in
+mkdir packs && cd packs
+npx apack pack init my-pack
+cd my-pack && npm run dev
+```
 
-- [Manifest](docs/public-facing/manifest.md): declarations, settings, entities and contributions.
-- [Features](docs/public-facing/features.md): backend systems and frontend surfaces.
-- [Content](docs/public-facing/content.md): actions, prompts, flows and entity rows.
-- [Testing](docs/public-facing/testing.md): pack unit tests and app acceptance.
-- [Keyboard](docs/public-facing/keyboard.md): the keys that open menus, move, select and close.
-- [CLI reference](docs/public-facing/cli.md): app commands, pack commands and database tools.
+[How packs are written](docs/authoring-packs.md) goes on from there: what a feature stores, its commands and its page,
+scripts, flows and tests. Three packs here show what one holds:
+
+- [bundled-ui-pack](tests/packs/bundled-ui-pack), the smallest: one feature with its page and its settings, and a flow
+  with the script that it runs.
+- [external-pack](tests/packs/external-pack), one with a part of nearly every kind. The tests of both run them in the
+  real app (`npm run test:external-pack`).
+- [default-setup](packages/default-setup), the pack the app ships.
 
 ## Architecture
 
 apack separates the desktop host from the features it runs:
 
-- **State machines that reach each other by name.** Backend systems and frontend surfaces are
-  `@apackdev/state` state machines. Typed events, asks and live views connect the two sides over
-  `@apackdev/link`, which windows use through an Electron `MessagePort`: no TCP port is opened.
-- **Declarative pack contracts.** Manifests describe contributions and dependencies; build tooling
-  checks module bindings and generates typed access to services and repositories. Built declarations
-  support discovery and inspection without executing a pack's modules.
+- **Features that are reached by name.** A feature has commands, which do a thing and answer, and views, which a window
+  follows live. What goes on over time, as a terminal does, is a state machine (`@apackdev/state`). A window and the
+  backend talk over one typed link (`@apackdev/link`) through an Electron `MessagePort`: no TCP port is opened.
+- **Packs declared in code.** A build reads a pack's `pack.ts`, checks what it declares, and writes the typed
+  functions by which its features ask and tell each other (`#generated/…`). The built pack says what it holds, so the
+  app can list it without running it.
 - **Shared data and services.** EARS provides the entity-attribute-relation graph, persisted by
-  [elmdb](https://github.com/spankyed/elmdb), an engine over LMDB. Host services supply common facilities such as inference and filesystem access; packs declare
-  the additional services they consume.
-- **Extensible presentation.** Vue powers the shell and pack views. Packs contribute frontend surfaces,
-  editors, message blocks and artifact viewers. Settings declarations define schemas and defaults,
-  while forms remain custom UI.
+  [elmdb](https://github.com/spankyed/elmdb), an engine over LMDB. What needs the app itself is a service of the host:
+  calling models, the user's API keys, terminals, the history of runs.
+- **Extensible presentation.** Vue powers the shell and pack views, over one UI kit and one theme. Packs contribute
+  frontend surfaces, editors, message blocks and artifact viewers. Settings are declared, with their words and what
+  they start as, and the app draws their pages.
 
 | Area | Responsibility |
 |---|---|
 | `packages/main`, `packages/preload` | Desktop lifecycle, windows, protocols and IPC |
 | `packages/server`, `packages/renderer` | Backend process/transport and frontend shell |
-| `packages/apack-host` | Pack discovery, installation and runtime; host services and settings |
+| `packages/host` | Pack discovery, installation and runtime; the formats of a pack and of its archive; host services and settings |
 | `packages/default-setup` | Shipped features, extensions and content |
-| `packages/apack-sdk`, `packages/apack-ui` | Pack-facing APIs, types, components and editors |
-| `packages/apack-pack-format`, `packages/apack-pack-build` | The pack manifest and archive formats, and the code generation and content compilers over them |
-| `packages/apack-cli`, `packages/apack-testing` | The `apack` command, the pack bundlers and the test helpers |
-| `packages/internal-*` | Checks of the repository's own tooling and of the published packages, and what those checks and the build install |
+| `packages/sdk`, `packages/ui` | Pack-facing APIs, types, components and editors |
+| `packages/tools` | The `apack` command; the code generation, content compilers and bundlers of a pack, and what it is tested with |
+| `packages/internal-*` | Checks of the repository's own tooling, and the Node and Chrome versions Electron bundles, which the builds target |
 
-See [architecture](docs/public-facing/architecture.md) for pack lifecycle and runtime boundaries.
+[The host's guide](packages/host/CLAUDE.md#packs) says how a pack is installed and loaded.
 For the documentation map, start at [docs/README.md](docs/README.md). Contributors should also read
 [CLAUDE.md](CLAUDE.md) before changing code or running validation.
 

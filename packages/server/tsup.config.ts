@@ -6,12 +6,11 @@ export default defineConfig((options) => {
   const isDev = options.env?.NODE_ENV === 'development';
   return {
     outDir: appBuildOutput('server'),
-    entry: isDev ? ['src/server.ts'] : ['src/types.ts', 'src/server.ts'],
+    entry: ['src/server.ts'],
     // **The production build owns this directory; the dev build only adds to it.** Code splitting names
     // chunks by content, so a bundle that stops importing one leaves it behind — and `electron-builder.mjs`
-    // ships `packages/**/*`, so what is left behind is shipped. 47 `pack-entry-*.js` chunks were, from when
-    // the api still bundled a pack's backend. The dev build must not clean: it emits no declarations, and
-    // consumers without the workspace source condition need its compiled type entry.
+    // ships `packages/**/*`, so what is left behind is shipped. The dev build must not clean: the server that
+    // runs loads some of its chunks only when it needs them, and a rebuild would take them from under it.
     clean: !isDev,
     // **What to watch is on the command line, not here, and that is not a preference.** tsup watches a
     // *directory* rather than the module graph, so `@apackdev/host` and `@apackdev/sdk` — both
@@ -20,8 +19,7 @@ export default defineConfig((options) => {
     // compares the list with what the bundle reads. Naming them here does not work, because a `--watch` flag
     // *overrides* a `watch` in the config rather than merging with it (measured the same day: the config's
     // paths were ignored). So they live in `build:dev:watch`, which is the one invocation that wants them.
-    format: isDev ? ['esm'] : ['esm', 'cjs'],
-    dts: !isDev,
+    format: ['esm'],
     shims: true,
     minify: !isDev,
     // The development app's stacks name source files, which is what the engine's call count attributes calls by
@@ -33,20 +31,16 @@ export default defineConfig((options) => {
     external: ['typescript', 'esbuild'],
     // Bundled CommonJS dependencies require Node builtins (yaml requires 'process'); ESM output has no
     // require, so give it one, as the CLI bundle does
-    banner: ({ format }) =>
-      format === 'esm'
-        ? {
-            js: "import { createRequire as __apackCreateRequire } from 'node:module'; const require = __apackCreateRequire(import.meta.url);",
-          }
-        : {},
+    banner: {
+      js: "import { createRequire as __apackCreateRequire } from 'node:module'; const require = __apackCreateRequire(import.meta.url);",
+    },
     esbuildOptions(esbuildOptions) {
       // Workspace @apackdev/* packages bundle from source (see their package.json exports).
       // Custom conditions replace esbuild's implicit 'module' condition, so keep it.
       esbuildOptions.conditions = ['@apackdev/source', 'module'];
     },
     esbuildPlugins: [
-      // What the bundle inlined, for the app's third-party notices (scripts/lib/third-party-notices.ts); the ESM and
-      // CJS runs each hand over their list, and the record merges them
+      // What the bundle inlined, for the app's third-party notices (scripts/lib/third-party-notices.ts)
       // esbuild is found from tsup, which runs the esbuild it depends on rather than the one installed beside this package
       esbuildBundledPackages((packages) => recordBundledPackages('server', packages), {
         fromDir: installedPackage('tsup', import.meta.dirname).dir,

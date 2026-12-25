@@ -1,18 +1,18 @@
-// The API opens no TCP port and exposes neither port nor token to renderer windows: windows talk
-// to the backend exclusively over brokered Electron MessagePorts, and local tools authenticate to
-// the user-private local tool socket discovered through `apack/api-runtime.json`. A client with a
-// missing, wrong, or malformed handshake is refused without taking the API down.
+// The API opens no TCP port and exposes neither port nor token to renderer windows: windows talk to the backend
+// over brokered Electron MessagePorts, and local tools say a token, found through `apack/api-runtime.json`, on the
+// user-private local tool socket. A tool with a wrong token, or one that speaks something else, is refused without
+// taking the API down.
 import * as net from 'node:net';
-import { resolveAppEnvironment } from '@apackdev/sdk/env';
+import { resolveAppEnvironment } from '@apackdev/sdk/utils';
 import { connectToolClient } from '@apackdev/host/transport/tool-client';
-import { connectToolSocket, readApiRuntimeFile } from '@apackdev/host/transport/tool-socket';
-import { test, expect } from '@apackdev/testing';
+import { readApiRuntimeFile } from '@apackdev/host/transport/tool-socket';
+import { test, expect } from '@apackdev/tools/testing';
 
-/** Sends a malformed non-JSON handshake line to the local tool socket and waits for it to close. */
-function sendMalformedHandshake(socketPath: string): Promise<void> {
+/** Sends the local tool socket a line that is no frame, and waits for it to close */
+function sendSomethingElse(socketPath: string): Promise<void> {
   return new Promise((resolve) => {
     const socket = net.connect(socketPath, () => {
-      socket.write('not-valid-json\n');
+      socket.write('not a frame\n');
     });
     socket.on('data', () => socket.destroy());
     socket.on('close', () => resolve());
@@ -38,24 +38,12 @@ test('exposes no TCP port/token to the renderer and enforces token auth on the l
   expect(runtime?.socket, 'the test API publishes a local tool socket').toBeTruthy();
   expect(runtime?.token, 'the test API publishes a local tool token').toBeTruthy();
 
-  await expect(connectToolSocket({ socket: runtime!.socket!, token: '' })).rejects.toThrow();
-  await expect(connectToolSocket({ socket: runtime!.socket!, token: 'wrong-guess' })).rejects.toThrow();
+  for (const token of ['', 'wrong-guess'])
+    await expect(connectToolClient({ socket: runtime!.socket!, token })).rejects.toMatchObject({ kind: 'forbidden' });
+  await sendSomethingElse(runtime!.socket!);
 
-  // With the run's token, the Control RPC reaches dev.reload (which rejects with NOT_FOUND/BAD_REQUEST for an unknown pack)
-  const client = await connectToolClient({ appDir });
-  try {
-    await expect(client.control.call('dev.reload', { packId: 'no-such-pack' })).rejects.toThrow();
-  } finally {
-    await client.close();
-  }
-
-  // The API stays healthy after a malformed handshake line
-  await sendMalformedHandshake(runtime!.socket!);
-  const recovered = await connectToolClient({ appDir });
-  try {
-    const loaded = await recovered.control.call('packs.loaded', undefined);
-    expect(Array.isArray(loaded)).toBe(true);
-  } finally {
-    await recovered.close();
-  }
+  // With the run's token a tool is served what a window is
+  await using client = await connectToolClient({ appDir });
+  await expect(client.ask('host/application', 'entityExists', { id: 'Note-none' })).resolves.toBe(false);
+  await expect(client.ask('host/packs', 'devReload', { packId: 'no-such-pack' })).rejects.toThrow('no-such-pack');
 });

@@ -1,201 +1,52 @@
-// API keys in the API: the secrets procedures (the only way a value reaches the backend), and logs and error reports
-// that redact keys.
-//
-// The vault-failure cases repeat a condition `@apackdev/host` already covers, on purpose, and the level they add is
-// the procedure boundary. `apack-host/tests/secrets/store.spec.ts` drives a failing vault straight into
-// `createSecretsStore` (which takes `osVault`/`fileVault`) and asserts the store's own status and transitions. What
-// it cannot assert is what a renderer learns: that `secrets.add` rejects naming the backend, that a CHANGED event
-// still reaches the client, and that `secrets.list` carries the unavailable status out. That is tRPC over the host
-// store over the vault, which only exists composed — the same reason `boot-recovery.spec.ts` beside this one repeats
-// two host unit tests through the real boot.
-//
-// It mocks the vault module rather than injecting one because the procedures use the module-level `secretsStore`
-// singleton, which builds its own vaults; injection is reachable from host's suite and not from here. `@apackdev/host`
-// publishes `./secrets/vault` so this names it as a specifier instead of reaching into another package's `src/`
-// (`internal-repo-checks/tests/spec-placement.spec.ts`).
+// The user's API keys in the running server, over the app's own stores: what a pack sees of them, what resetting the
+// app's data does with them, and logs and error reports that redact them. What the app does when a window asks it to
+// change them is the host's (`packages/host/tests/features/secrets/commands.spec.ts`).
 import * as fs from 'node:fs';
-import * as os from 'node:os';
 import * as path from 'node:path';
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { secretsStore } from '@apackdev/host/secrets';
 import type { Message } from '@apackdev/sdk/events';
+import { createLogger, reportError } from '@apackdev/sdk/events';
+import { _getSecretsFilePath } from '@apackdev/sdk/utils';
 import type { EARS } from '@elmdb/ears';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { startApp } from '../../src/runtime/index.ts';
+import { rootEvents } from '../../src/transport/emitter.ts';
+import { useDataDir } from '../_support/data-dir.ts';
 
-// The test environment keeps the data key in a file vault; `vaultDown` swaps it for an OS credential store that fails,
-// the way a system without one (or a locked keyring) does
-const vaultDown = vi.hoisted(() => ({ value: false }));
-vi.mock('@apackdev/host/secrets/vault', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@apackdev/host/secrets/vault')>();
-  const fail = () => {
-    throw new actual.KeyVaultUnavailableError('Secret Service', new Error('no dbus'));
-  };
-  const down = { backend: 'Secret Service', protection: 'os-keystore' as const, get: fail, set: fail, delete: fail };
-  return { ...actual, fileKeyVault: (file: string) => (vaultDown.value ? down : actual.fileKeyVault(file)) };
+const logDir = path.join(useDataDir('secrets'), 'logs');
+vi.stubEnv('APACK_LOG_DIR', logDir);
+// The app prints with the methods the console has when it starts
+const original = {
+  log: vi.spyOn(console, 'log').mockImplementation(() => {}),
+  warn: vi.spyOn(console, 'warn').mockImplementation(() => {}),
+  error: vi.spyOn(console, 'error').mockImplementation(() => {}),
+};
+const app = await startApp();
+afterAll(async () => {
+  await app.stop();
+  vi.restoreAllMocks();
 });
-
-// The host init opens the app's stores: point them at a throwaway data dir (the test environment keeps keys' data key in a file)
-const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'api-secrets-'));
-const logDir = fs.mkdtempSync(path.join(os.tmpdir(), 'api-secrets-logs-'));
-process.env.APACK_ENV = 'test';
-process.env.APACK_USER_DATA_DIR = dataDir;
-process.env.APACK_LOG_DIR = logDir;
-const { openAppStore } = await import('../../src/runtime/index.ts');
-const { database: store, engine, packs } = openAppStore();
-const { memoryPair } = await import('@apackdev/link');
-const { muxTransport } = await import('@apackdev/host/transport/mux');
-const { createHostControlClient } = await import('@apackdev/host/transport/control-contract');
-const { createHostControlServer } = await import('../../src/transport/control-rpc.ts');
-const { createRuntimeControlDepsFactory } = await import('../../src/transport/tool-server.ts');
-const { rootEvents } = await import('../../src/transport/emitter.ts');
-const { createLogger, reportError } = await import('@apackdev/sdk/logger');
-const { originalConsole, initializeLogCapture, restoreConsole } = await import('../../src/adapters/logging.ts');
-const { secretsStore, forwardSecretsChanges } = await import('@apackdev/host/secrets');
-const { boundHost } = await import('@apackdev/sdk/runtime/internals');
-const { services } = boundHost();
-const { _getSecretsFilePath } = await import('@apackdev/sdk/utils');
-const { state } = await import('@apackdev/state');
+const { engine, services } = app;
 
 const KEY = 'sk-proj-SPECKEY1234567890abcdefghij';
-const [clientRaw, serverRaw] = memoryPair();
-const clientMux = muxTransport(clientRaw);
-const serverMux = muxTransport(serverRaw);
-const controlServer = createHostControlServer(serverMux.control, createRuntimeControlDepsFactory('test')('c-test'));
-const controlClient = createHostControlClient(clientMux.control);
-const caller = {
-  list: () => controlClient.call('secrets.list'),
-  add: (input: { provider: import('@apackdev/sdk/services').SecretProvider; label: string; value: string }) =>
-    controlClient.call('secrets.add', input),
-  replaceValue: (input: { id: string; value: string }) => controlClient.call('secrets.replaceValue', input),
-  select: (input: { id: string }) => controlClient.call('secrets.select', input),
-  rename: (input: { id: string; label: string }) => controlClient.call('secrets.rename', input),
-  delete: (input: { id: string }) => controlClient.call('secrets.delete', input),
-  allowUnprotected: () => controlClient.call('secrets.allowUnprotected'),
-};
-// What the API's boot registers; the settings system is registered in the first test, once it checks changes made before
-forwardSecretsChanges(packs);
-// A pack with a settings feature, whose system isn't running yet: a system is sent the event because it declares
-// it, not because of any role it plays
-packs.catalog.setNative([
-  ...packs.catalog.getSnapshot().native,
-  {
-    id: 'test',
-    eventContracts: { settings: { system: { incoming: ['SECRETS_CHANGED'], outgoing: [] } } },
-    features: { settings: { description: 'Feature declaration fixture.' } },
-  },
-]);
-packs.registerPack({ id: 'test', features: { settings: {} } });
-// The same pack again, now running that feature's system, which declares the event and so is sent it
-const registerSettingsSystem = () => {
-  packs.unregisterPack('test');
-  packs.registerPack({ id: 'test', features: { settings: { system: { machine: state()({}), receives: ['SECRETS_CHANGED'] } } } });
-};
 
-/** The incoming events `run` sends */
-async function incomingDuring(run: () => Promise<unknown> | unknown): Promise<Message[]> {
-  const incoming: Message[] = [];
-  const stop = rootEvents.onIncoming((event) => {
-    incoming.push(event);
-  });
-  try {
-    await run();
-  } finally {
-    stop();
-  }
-  return incoming;
-}
-const CHANGED = { to: 'test/settings', event: { type: 'SECRETS_CHANGED' } };
-
-afterAll(() => {
-  controlClient.dispose();
-  controlServer.dispose();
-  clientMux.close();
-  serverMux.close();
-  store.close();
-  fs.rmSync(dataDir, { recursive: true, force: true });
-  fs.rmSync(logDir, { recursive: true, force: true });
-});
 beforeEach(() => secretsStore.clearAll());
 
-describe('secrets procedures', () => {
-  it('tell no one of changes before the settings system is registered', async () => {
-    const warn = vi.spyOn(originalConsole, 'warn');
-    const incoming = await incomingDuring(() => caller.add({ provider: 'openai', label: 'Work', value: KEY }));
-    expect(incoming).toEqual([]);
-    expect(warn).not.toHaveBeenCalled();
-    warn.mockRestore();
-
-    registerSettingsSystem();
-    expect(await incomingDuring(() => caller.rename({ id: secretsStore.list()[0].id, label: 'Old work' }))).toEqual([CHANGED]);
-  });
-
-  it('add, select, rename and delete keys, return no values, and tell the settings system without one', async () => {
-    let added!: Awaited<ReturnType<typeof caller.add>>;
-    let listed!: Awaited<ReturnType<typeof caller.list>>;
-    let personal!: (typeof added)['secrets'][number];
-    const incoming = await incomingDuring(async () => {
-      added = await caller.add({ provider: 'openai', label: 'Work', value: KEY });
-      personal = (await caller.add({ provider: 'openai', label: 'Personal', value: 'sk-personal-1234567890abcdef' })).secrets[1];
-      await caller.select({ id: personal.id });
-      await caller.rename({ id: added.secrets[0].id, label: 'Old work' });
-      listed = await caller.list();
-    });
-
-    expect(listed.secrets.map((secret) => [secret.label, secret.selected])).toEqual([
-      ['Old work', false],
-      ['Personal', true],
-    ]);
-    expect(listed.status).toEqual({ protection: 'unprotected', backend: 'a file on this system' });
-    expect(secretsStore.keyFor('openai')).toBe('sk-personal-1234567890abcdef');
-    expect(JSON.stringify([added, listed])).not.toContain('sk-');
-    expect(incoming).toEqual(Array(4).fill(CHANGED));
-
-    await caller.delete({ id: personal.id });
-    expect(() => secretsStore.keyFor('openai')).toThrow();
-  });
-
-  it('tell the settings system when packs change keys through services.secrets', async () => {
-    const work = (await caller.add({ provider: 'openai', label: 'Work', value: KEY })).secrets[0];
-    const incoming = await incomingDuring(() => {
-      services.secrets.rename(work.id, 'Old work');
-      services.secrets.select(work.id);
-      services.secrets.delete(work.id);
-    });
-    expect(incoming).toEqual(Array(3).fill(CHANGED));
-  });
-
-  it('tell the settings system when adding a key fails for want of a credential store, so it can offer unprotected storage', async () => {
-    // The first key stored: its data key is made now (clearing keeps the one already in use)
-    fs.rmSync(_getSecretsFilePath(), { force: true });
-    vaultDown.value = true;
-    try {
-      const incoming = await incomingDuring(() =>
-        expect(caller.add({ provider: 'openai', label: 'Work', value: KEY })).rejects.toThrow("Secret Service isn't available"),
-      );
-      expect(incoming).toEqual([CHANGED]);
-      expect((await caller.list()).status).toEqual({ protection: 'unavailable', backend: 'Secret Service' });
-    } finally {
-      vaultDown.value = false;
-    }
-  });
-
-  it('rejects input that names no provider or carries no value', async () => {
-    await expect(caller.add({ provider: 'nope' as never, label: 'Work', value: KEY })).rejects.toThrow();
-    await expect(caller.add({ provider: 'openai', label: 'Work', value: '' })).rejects.toThrow();
-  });
-
-  it('services.secrets gives packs the metadata, without values', async () => {
-    await caller.add({ provider: 'anthropic', label: 'Work', value: 'sk-ant-api03-1234567890abcdef' });
+describe('the app’s services', () => {
+  it('give packs what is known of a key, without its value', () => {
+    secretsStore.add('anthropic', 'Work', 'sk-ant-api03-1234567890abcdef');
     expect(services.secrets.list()).toEqual([expect.objectContaining({ provider: 'anthropic', label: 'Work', selected: true })]);
     expect(JSON.stringify(services.secrets.list())).not.toContain('sk-ant');
     expect('value' in services.secrets.list()[0]).toBe(false);
   });
 
-  it('services.appData.reset deletes stored keys once the database is emptied', async () => {
-    await caller.add({ provider: 'openai', label: 'Work', value: KEY });
+  it('delete the stored keys when the app’s data is reset, once the database is emptied', async () => {
+    secretsStore.add('openai', 'Work', KEY);
     engine.transact(() =>
-      engine.create('Prompt', { id: 'Prompt-before-reset' as EARS.EntityId, label: 'gone by then', inputs: {}, templateFn: 'return ""' }),
+      engine.create('SavedQuery', { id: 'SavedQuery-before-reset' as EARS.EntityId, name: 'gone by then', kind: 'query', code: '' }),
     );
     const rowAtChange: boolean[] = [];
-    const stop = secretsStore.onChange(() => rowAtChange.push(engine.getRow('Prompt-before-reset' as EARS.EntityId) !== undefined));
+    const stop = secretsStore.onChange(() => rowAtChange.push(engine.getRow('SavedQuery-before-reset' as EARS.EntityId) !== undefined));
     try {
       await services.appData.reset();
     } finally {
@@ -208,65 +59,48 @@ describe('secrets procedures', () => {
   it.each([
     ['is not JSON', '{"format": 1, "secrets": [tru'],
     ['is in a format the store does not know', JSON.stringify({ format: 99, secrets: [] })],
-  ])('services.appData.reset completes when the stored keys file %s, and deletes it', async (_name, contents) => {
+  ])('reset the app’s data when the stored keys file %s, and delete it', async (_name, contents) => {
     fs.writeFileSync(_getSecretsFilePath(), contents);
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    try {
-      await expect(services.appData.reset()).resolves.toBeUndefined();
-    } finally {
-      warn.mockRestore();
-    }
+    await expect(services.appData.reset()).resolves.toBeUndefined();
     expect(fs.existsSync(_getSecretsFilePath())).toBe(false);
     expect(services.secrets.list()).toEqual([]);
   });
 });
 
 describe('logs and error reports', () => {
-  it('redact key-shaped strings and credential fields in every sink', () => {
+  /** What the app prints with the console's `method` while `run` runs, and the log events of that time */
+  function heard(method: 'log' | 'error', run: () => void) {
     const logged: Array<Record<string, unknown>> = [];
     const stop = rootEvents.onLog((event) => {
       logged.push(event);
     });
-    const console = vi.spyOn(originalConsole, 'error').mockImplementation(() => {});
+    original[method].mockClear();
+    try {
+      run();
+    } finally {
+      stop();
+    }
+    return { printed: [...original[method].mock.calls], logged };
+  }
 
-    createLogger('spec').error(`Provider said: Incorrect API key provided: ${KEY}`, {
-      event: { type: 'UPDATE', value: { apiKey: 'plain-credential', note: `pasted ${KEY}` } },
-      error: new Error(`401 for ${KEY}`),
+  it('redact key-shaped strings and credential fields in every sink', () => {
+    const { printed, logged } = heard('error', () => {
+      createLogger('spec').error(`Provider said: Incorrect API key provided: ${KEY}`, {
+        event: { type: 'UPDATE', value: { apiKey: 'plain-credential', note: `pasted ${KEY}` } },
+        error: new Error(`401 for ${KEY}`),
+      });
     });
-    stop();
-    const printed = JSON.stringify(console.mock.calls);
-    console.mockRestore();
 
     const file = fs.readFileSync(path.join(logDir, 'app-events.log'), 'utf-8');
-    for (const sink of [JSON.stringify(logged), printed, file]) {
+    for (const sink of [JSON.stringify(logged), JSON.stringify(printed), file]) {
       expect(sink).not.toContain('SPECKEY');
       expect(sink).not.toContain('plain-credential');
       expect(sink).toContain('[redacted]');
     }
   });
 
-  /** What `run`'s console calls print through the console method `method` replaces, and emit as log events */
-  function captureConsole(method: 'log' | 'error', run: () => void) {
-    const logged: Array<Record<string, unknown>> = [];
-    const stop = rootEvents.onLog((event) => {
-      logged.push(event);
-    });
-    // The capture keeps the console method it replaces: spy on it first
-    const printed = vi.spyOn(originalConsole, method).mockImplementation(() => {});
-    initializeLogCapture();
-    try {
-      run();
-    } finally {
-      restoreConsole();
-      stop();
-    }
-    const calls = printed.mock.calls;
-    printed.mockRestore();
-    return { printed: calls, logged };
-  }
-
   it('redact what console calls print and capture', () => {
-    const { printed, logged } = captureConsole('error', () => {
+    const { printed, logged } = heard('error', () => {
       console.error(new Error(`401 for ${KEY}`), { apiKey: 'plain-credential', body: `echo ${KEY}` });
     });
 
@@ -294,7 +128,7 @@ describe('logs and error reports', () => {
     const root = deep;
     for (let depth = 0; depth < 20_000; depth++) deep = (deep.next = {}) as Record<string, unknown>;
 
-    const { printed, logged } = captureConsole('log', () => {
+    const { printed, logged } = heard('log', () => {
       console.log('%s failed:', 'sync', error, argument);
       console.log(root);
     });
@@ -314,34 +148,28 @@ describe('logs and error reports', () => {
     expect(error.message).toBe('request failed');
   });
 
-  it('redact a prefix-less key the app has used this session, wherever it is printed, and leave other long tokens alone', async () => {
+  it('redact a prefix-less key the app has used this session, wherever it is printed, and leave other long tokens alone', () => {
     // Mistral and Cohere keys have no recognizable shape: the store registers a digest of each value it handles
     const MISTRAL = 'not-a-real-key-with-no-prefix-01';
     const OTHER = 'not-a-real-token-no-prefix-0003';
-    await caller.add({ provider: 'mistral', label: 'Work', value: MISTRAL });
+    secretsStore.add('mistral', 'Work', MISTRAL);
     expect(secretsStore.keyFor('mistral')).toBe(MISTRAL);
 
-    const logged: Array<Record<string, unknown>> = [];
     const outgoing: Message[] = [];
-    const stopLog = rootEvents.onLog((event) => {
-      logged.push(event);
-    });
     const stopOutgoing = rootEvents.onOutgoing((event) => {
       outgoing.push(event);
     });
-    const printedError = vi.spyOn(originalConsole, 'error').mockImplementation(() => {});
-    createLogger('spec').error(`Provider said: Incorrect API key provided: ${MISTRAL} (job ${OTHER})`);
-    reportError({ error: new Error(`401 for ${MISTRAL} (job ${OTHER})`), source: 'spec' });
-    stopLog();
+    const { printed, logged } = heard('error', () => {
+      createLogger('spec').error(`Provider said: Incorrect API key provided: ${MISTRAL} (job ${OTHER})`);
+      reportError({ error: new Error(`401 for ${MISTRAL} (job ${OTHER})`), source: 'spec' });
+    });
     stopOutgoing();
-    const printed = JSON.stringify(printedError.mock.calls);
-    printedError.mockRestore();
-
-    const captured = captureConsole('error', () => {
+    const captured = heard('error', () => {
       console.error(`echo ${MISTRAL} (job ${OTHER})`);
     });
+
     const file = fs.readFileSync(path.join(logDir, 'app-events.log'), 'utf-8');
-    for (const sink of [JSON.stringify(logged), printed, JSON.stringify(outgoing), JSON.stringify(captured), file]) {
+    for (const sink of [JSON.stringify(logged), JSON.stringify(printed), JSON.stringify(outgoing), JSON.stringify(captured), file]) {
       expect(sink).not.toContain(MISTRAL);
       expect(sink).toContain('[redacted]');
       expect(sink).toContain(OTHER);

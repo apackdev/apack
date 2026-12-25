@@ -3,11 +3,22 @@ import { rollupBundledPackages } from '@apackdev/host/build/bundled-packages';
 import { fileURLToPath } from 'node:url';
 import { readFileSync } from 'node:fs';
 import { delimiter, dirname, resolve } from 'node:path';
-import { defineConfig, defaultClientConditions, defaultServerConditions, type Plugin, type Rollup, type ViteDevServer } from 'vite';
+import {
+  defineConfig,
+  defaultClientConditions,
+  defaultServerConditions,
+  normalizePath,
+  type Plugin,
+  type Rollup,
+  type ViteDevServer,
+} from 'vite';
 import vue from '@vitejs/plugin-vue';
 import vueDevTools from 'vite-plugin-vue-devtools';
+import { servedFileWatchesPlugin } from '@apackdev/host/build/served-file-watches';
 import { sharedFeModules } from '@apackdev/host/build/shared-deps';
 import { devPackFrontendsModule, discoverDevPackFrontends } from '@apackdev/host/build/discover';
+import { builtPagePolicy, servedPagePolicy } from './content-security-policy.ts';
+import { isFromPackage, loadedOnDemand } from './scripts/start-graph.ts';
 
 const pkg = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf-8'));
 const packagesRoot = resolve(fileURLToPath(new URL('.', import.meta.url)), '..');
@@ -33,7 +44,7 @@ function devPackFrontendsPlugin(serving: boolean): Plugin {
   const virtualContent = devPackFrontendsModule(packs);
   // Those packs' components are in this window's CSS too, and `tailwind.config.ts` is loaded by PostCSS
   // rather than from here, so this is how it is told. **A declaration, not an inference**: it must not read
-  // `NODE_ENV` to work out whether a dev server is running (`identity-guard.spec.ts`), and nothing but a
+  // `NODE_ENV` to work out whether a dev server is running (the lint rule `apack/environment`), and nothing but a
   // serving config writes this.
   process.env.APACK_DEV_PACK_SOURCES = packs.map((pack) => dirname(dirname(dirname(pack.feEntry)))).join(delimiter);
   if (serving) console.log(`[dev-pack-frontends] serving from source: ${packs.map((pack) => pack.id).join(', ') || 'none'}`);
@@ -41,13 +52,15 @@ function devPackFrontendsPlugin(serving: boolean): Plugin {
   return {
     name: 'dev-pack-frontends',
     enforce: 'pre',
+    // The dev server reads these before it starts, and prepares the packages they import. One it first hears of from an
+    // open window reloads that window.
+    config: () => ({ optimizeDeps: { entries: ['index.html', ...packs.map((pack) => normalizePath(pack.feEntry))] } }),
     async resolveId(source, importer) {
       if (source === VIRTUAL_ID) return RESOLVED_VIRTUAL;
 
-      // The renderer's own `@/`, and only the renderer's: `tsconfig.app.json` maps it to ./src/*. It used to
-      // mean "the importer's pack, or the renderer" — a per-importer rule, which is why four bundler configs
-      // each had to implement it. Packs name their own modules with `#` subpath imports now, which Node, Vite
-      // and esbuild resolve from the pack's own package.json with no help from here.
+      // The renderer's own `@/`, and only the renderer's: `tsconfig.app.json` maps it to ./src/*. A pack names its own
+      // modules with `#` subpath imports, which Node, Vite and esbuild resolve from the pack's own package.json with no
+      // help from here.
       if (source.startsWith('@/') && importer) {
         return this.resolve(resolve(rendererSrcDir, source.slice(2)), importer, { skipSelf: true });
       }
@@ -100,22 +113,17 @@ if (new Set(SHARED_ENTRIES.map(entryName)).size !== SHARED_ENTRIES.length) {
 
 function hostSharedModulesPlugin(): Plugin {
   /**
-   * The module that puts every shared module in *this window's* graph, which is its whole job — it has no
-   * runtime effect and the app imports it for two side effects of being in the graph.
-   *
-   * In **dev** it is what the map is read from: transforming it gives back the URLs Vite serves each module
-   * at, and it is also how the dep optimizer learns of them. ProseMirror's canonical modules are explicitly
-   * included below: discovering them during the first navigation would trigger a reload and interrupt
-   * Electron's initial page load.
-   *
-   * In **build** each is an entry in its own right, so this adds nothing there.
+   * The module the map is read from in **dev**: transforming it gives back the URLs Vite serves each shared module at,
+   * and is how the dep optimizer learns of them. Nothing imports it, so a window loads a shared module only when
+   * something needs it. ProseMirror's canonical modules are explicitly included below: discovering them during the
+   * first navigation would trigger a reload and interrupt Electron's initial page load.
    */
   const VIRTUAL_ID = 'virtual:host-shared-modules';
   const RESOLVED_VIRTUAL = '\0' + VIRTUAL_ID;
   const indexOf = new Map(SHARED_ENTRIES.map((specifier, i) => [specifier, i]));
 
   const virtualContent =
-    SHARED_ENTRIES.map((specifier, i) => `import * as __m${i} from ${JSON.stringify(specifier)};\nvoid __m${i};`).join('\n') + '\n';
+    SHARED_ENTRIES.map((specifier, i) => `const __m${i} = () => import(${JSON.stringify(specifier)});`).join('\n') + '\n';
 
   function mapFromBundle(bundle: Rollup.OutputBundle): Record<string, string> {
     const emitted = new Map<string, string>();
@@ -132,6 +140,26 @@ function hostSharedModulesPlugin(): Plugin {
         return [specifier, `./${file}`];
       }),
     );
+  }
+
+  /**
+   * The stylesheets of the shared modules that the page doesn't have already. A pack's frontend gets such a module by
+   * URL from the map, and a stylesheet is no part of what a URL names. Monaco's comes with Monaco.
+   */
+  function sharedStylesheets(bundle: Rollup.OutputBundle, html: string): string[] {
+    const stylesheets = new Set<string>();
+    const visited = new Set<string>();
+    const visit = (file: string) => {
+      const chunk = bundle[file];
+      if (chunk?.type !== 'chunk' || visited.has(file)) return;
+      visited.add(file);
+      chunk.imports.forEach(visit);
+      for (const stylesheet of chunk.viteMetadata?.importedCss ?? []) stylesheets.add(stylesheet);
+    };
+    for (const output of Object.values(bundle)) {
+      if (output.type === 'chunk' && output.isEntry && output.name !== entryName('monaco-editor')) visit(output.fileName);
+    }
+    return [...stylesheets].filter((file) => !html.includes(file));
   }
 
   /**
@@ -166,7 +194,7 @@ function hostSharedModulesPlugin(): Plugin {
     // `transformRequest` hands what it is given straight to the resolvers.
     const transformed = await server.transformRequest(VIRTUAL_ID);
     const served = new Map<number, string>();
-    for (const [, index, url] of (transformed?.code ?? '').matchAll(/import \* as __m(\d+) from ["']([^"']+)["']/g)) {
+    for (const [, index, url] of (transformed?.code ?? '').matchAll(/const __m(\d+) = \(\) => import\(["']([^"']+)["']\)/g)) {
       served.set(Number(index), url);
     }
     // Pairing by the variable's own number rather than by position, so this reads what Vite wrote even if
@@ -190,12 +218,68 @@ function hostSharedModulesPlugin(): Plugin {
     },
     transformIndexHtml: {
       order: 'post',
-      async handler(_html, ctx) {
+      async handler(html, ctx) {
         const imports = ctx.bundle ? mapFromBundle(ctx.bundle) : await mapFromServer(ctx.server!);
-        // Ahead of everything, because an import map has to be parsed before the first module script that
-        // could resolve against it. A popout window loads this same document, so it inherits the map.
-        return [{ tag: 'script', attrs: { type: 'importmap' }, children: JSON.stringify({ imports }, null, 2), injectTo: 'head-prepend' }];
+        const stylesheets = ctx.bundle ? sharedStylesheets(ctx.bundle, html) : [];
+        return [
+          // Ahead of everything, because an import map has to be parsed before the first module script that
+          // could resolve against it. A popout window loads this same document, so it inherits the map.
+          { tag: 'script', attrs: { type: 'importmap' }, children: JSON.stringify({ imports }, null, 2), injectTo: 'head-prepend' },
+          ...stylesheets.map((file) => ({ tag: 'link', attrs: { rel: 'stylesheet', href: `./${file}` }, injectTo: 'head' as const })),
+        ];
       },
+    },
+  };
+}
+
+/**
+ * Gives the page its content security policy (`content-security-policy.ts`): a header from the dev server, and in a
+ * built page, which is a file, a `<meta>`.
+ *
+ * **A checkout's build has a second page, `index.development.html`**, under the policy that lets a pack's dev server in.
+ * It is the one a built app loads in the development environment, where `apack pack dev` serves a frontend from
+ * source. A packaged app has no such page, and no such environment.
+ */
+function pagePolicyPlugin(): Plugin {
+  const PAGE = 'index.html';
+  const importMapOf = (html: string): string => {
+    const importMap = /<script type="importmap">([\s\S]*?)<\/script>/.exec(html)?.[1];
+    if (importMap === undefined) throw new Error('The page has no import map for its policy to allow');
+    return importMap;
+  };
+  // Ahead of everything in the head: a policy in the page governs only what comes after it
+  const withPolicy = (html: string, policy: string): string =>
+    html.replace('<head>', () => `<head>\n    <meta http-equiv="Content-Security-Policy" content="${policy}" />`);
+
+  return {
+    name: 'page-policy',
+    // After the page's other parts are in place, the import map among them
+    enforce: 'post',
+    configureServer(server) {
+      server.middlewares.use((request, response, next) => {
+        const { pathname } = new URL(request.url ?? '/', 'http://page');
+        if (pathname !== '/' && pathname !== `/${PAGE}`) return next();
+        const source = readFileSync(resolve(import.meta.dirname, PAGE), 'utf-8');
+        server.transformIndexHtml(request.url!, source, request.originalUrl).then((html) => {
+          response.setHeader('Content-Type', 'text/html');
+          response.setHeader('Cache-Control', 'no-cache');
+          response.setHeader('Content-Security-Policy', servedPagePolicy(importMapOf(html)));
+          response.end(html);
+        }, next);
+      });
+    },
+    generateBundle(_options, bundle) {
+      const page = bundle[PAGE];
+      if (page?.type !== 'asset') throw new Error(`The build emitted no ${PAGE} to give a policy`);
+      const html = String(page.source);
+      const importMap = importMapOf(html);
+      page.source = withPolicy(html, builtPagePolicy(importMap));
+      if (process.env.APACK_BUILD_ROOT) return;
+      this.emitFile({
+        type: 'asset',
+        fileName: 'index.development.html',
+        source: withPolicy(html, builtPagePolicy(importMap, { development: true })),
+      });
     },
   };
 }
@@ -206,19 +290,24 @@ export default defineConfig(({ command }) => ({
     outDir: appBuildOutput('renderer'),
     modulePreload: false,
     rollupOptions: {
-      // Preserve vendor provenance in cancellation stacks without hiding application errors.
-      output: { manualChunks: (id) => (id.includes('/node_modules/monaco-editor/') ? 'monaco' : undefined) },
       // **Only when building.** Naming `build.rollupOptions.input` also tells the dev server to crawl those
       // entries for dependency discovery in place of index.html, and a bare specifier is not something it
       // can crawl — dev would then discover nothing and pre-bundle nothing.
       ...(command === 'build' && {
         input: {
           index: resolve(import.meta.dirname, 'index.html'),
+          // The kit's components on one page, for whoever works on them (`src/boot/gallery.ts`). A packaged app hasn't it
+          ...(!process.env.APACK_BUILD_ROOT && { gallery: resolve(import.meta.dirname, 'gallery.html') }),
           ...Object.fromEntries(SHARED_ENTRIES.map((specifier) => [entryName(specifier), specifier])),
         },
         // Each shared module is an entry so that the import map can name it, and what the map promises is
         // its exports. Rollup may otherwise drop an entry's signature when it is also imported internally.
         preserveEntrySignatures: 'exports-only' as const,
+        // Monaco's files have a folder of their own: a file of ours can be called after it too, as `src/boot/monaco.ts` is
+        output: {
+          chunkFileNames: ({ moduleIds }: Rollup.PreRenderedChunk) =>
+            `assets/${moduleIds.some((id) => isFromPackage(id, 'monaco-editor')) ? 'monaco/' : ''}[name]-[hash].js`,
+        },
       }),
     },
   },
@@ -227,7 +316,10 @@ export default defineConfig(({ command }) => ({
   },
   plugins: [
     devPackFrontendsPlugin(command === 'serve'),
+    command === 'serve' && servedFileWatchesPlugin(),
     hostSharedModulesPlugin(),
+    // The code editor, and the languages that colour code in a text
+    ...['monaco-editor', 'lowlight'].map(loadedOnDemand),
     vue({
       template: {
         compilerOptions: {
@@ -236,6 +328,7 @@ export default defineConfig(({ command }) => ({
       },
     }),
     vueDevTools(),
+    pagePolicyPlugin(),
     // What the bundle inlined, for the app's third-party notices (scripts/lib/third-party-notices.ts). Tailwind is
     // named because its preflight reaches the CSS through PostCSS, which no module id records
     rollupBundledPackages((packages) => recordBundledPackages('renderer', packages), {
@@ -251,49 +344,18 @@ export default defineConfig(({ command }) => ({
   resolve: {
     // Workspace @apackdev/* packages resolve to source (see their package.json exports)
     conditions: ['@apackdev/source', ...defaultClientConditions],
+    // Monaco names a worker of its own to fall back on, which would put a second TypeScript in the app
+    alias: [{ find: /^ts\.worker\.js$/, replacement: resolve(rendererSrcDir, 'boot/typescript.worker.ts') }],
   },
   ssr: { resolve: { conditions: ['@apackdev/source', ...defaultServerConditions] } },
   optimizeDeps: {
+    // What the dev server can't find by reading the page and the packs (`devPackFrontendsPlugin`): ProseMirror's modules
+    // are named by the import map, and TypeScript's by a worker
     include: [
       ...SHARED_ENTRIES.filter((module) => module.startsWith('prosemirror-')),
-      'monaco-editor',
-      'lucide-vue-next',
-      'reka-ui',
-      '@vue-flow/core',
-      '@vue-flow/background',
-      'elkjs/lib/elk.bundled.js',
-      '@tiptap/core',
-      '@tiptap/vue-3',
-      '@tiptap/vue-3/menus',
-      '@tiptap/starter-kit',
-      '@tiptap/pm/state',
-      '@tiptap/pm/view',
-      '@tiptap/pm/commands',
-      '@tiptap/extension-code',
-      '@tiptap/extension-link',
-      '@tiptap/extension-table',
-      '@tiptap/extension-table-row',
-      '@tiptap/extension-table-cell',
-      '@tiptap/extension-table-header',
-      '@tiptap/extension-task-list',
-      '@tiptap/extension-task-item',
-      '@tiptap/extension-placeholder',
-      '@tiptap/extension-color',
-      '@tiptap/extension-highlight',
-      '@tiptap/extension-image',
-      '@tiptap/extension-code-block-lowlight',
-      '@tiptap/extension-blockquote',
-      '@tiptap/extension-paragraph',
-      '@tiptap/extension-horizontal-rule',
-      '@tiptap/extension-details',
-      'tiptap-markdown',
-      'lowlight',
-      'vue-arrange',
-      '@leeoniya/ufuzzy',
-      '@guolao/vue-monaco-editor',
-      'vidstack/player',
-      'vidstack/player/layouts/default',
-      'vidstack/player/ui',
+      'monaco-editor/esm/vs/common/initialize.js',
+      'monaco-editor/esm/vs/language/typescript/tsWorker.js',
+      'monaco-editor/esm/vs/language/typescript/lib/typescriptServices.js',
     ],
   },
 }));

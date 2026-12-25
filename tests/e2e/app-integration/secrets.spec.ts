@@ -1,8 +1,8 @@
-// Settings → Secrets end to end: API keys added and selected in the UI go to the host's encrypted store through the
-// secrets procedures, and the key strings end up in no log, stored file or renderer state.
+// Settings → Providers end to end: API keys added and selected in the UI go to the host's encrypted store, and the key
+// strings end up in no log, no stored file and nowhere on the page.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { test, expect } from '@apackdev/testing';
+import { test, expect } from '@apackdev/tools/testing';
 
 const RUN = Date.now().toString(36);
 const WORK_KEY = `sk-proj-E2EWORK${RUN}abcdefghijklmnop`;
@@ -17,58 +17,39 @@ function filesUnder(dir: string): string[] {
     .map((entry) => path.join(entry.parentPath, entry.name));
 }
 
-test('adds, selects and stores API keys without the key strings reaching logs, files or renderer state', async ({
+test('adds, selects and stores API keys without the key strings reaching logs, files or the page', async ({
   app,
   appPage,
   electronApp,
 }) => {
-  await app.navigate('host/settings');
-  await appPage.evaluate(() => {
-    // The app is shared by the worker's specs, so the tab may be another one left it on
-    const app = (window as any).applicationState;
-    app.sendToSurface('host/settings', { type: 'TAB.SELECT', tab: 'general' });
-    app.sendToSurface('host/settings', { type: 'GENERAL_NAV.SELECT', item: 'secrets' });
-  });
-
+  await app.openSettings('providers');
   const openai = appPage.locator('[data-testid="secrets-provider-openai"]');
   await expect(openai).toBeVisible();
   // The test environment keeps the data key in a file: said plainly
-  await expect(appPage.locator('[data-testid="secrets-protection"]')).toContainText('file on this system');
+  await expect(appPage.locator('[data-testid="secrets-protection"]')).toContainText('file on this computer');
 
-  // The first key: labelled after the provider by default
-  await openai.locator('input[type="password"]').fill(WORK_KEY);
-  await openai.locator('input').first().fill('Work');
-  await openai.locator('button[title="Save"]').click();
-  await expect(openai.locator('[data-testid="secret-Work"]')).toBeVisible();
+  // One key for each of two accounts, then the second one chosen
+  for (const [name, key] of [
+    ['Work', WORK_KEY],
+    ['Personal', PERSONAL_KEY],
+  ]) {
+    await openai.getByRole('button', { name: 'Add a key for OpenAI…' }).click();
+    const dialog = appPage.getByRole('dialog', { name: 'Add a key for OpenAI' });
+    await dialog.getByLabel('Key', { exact: true }).fill(key);
+    await dialog.getByLabel('Name', { exact: true }).fill(name);
+    await dialog.getByRole('button', { name: 'Add', exact: true }).click();
+    await expect(openai.getByTestId(`secret-${name}`)).toBeVisible();
+  }
+  await openai.getByRole('button', { name: 'Use Personal' }).click();
 
-  // A second account's key, then selected
-  await openai.getByText('Add another key').click();
-  await openai.locator('input[placeholder="Label, e.g. Work"]').fill('Personal');
-  await openai.locator('input[type="password"]').fill(PERSONAL_KEY);
-  await openai.locator('button[title="Save"]').click();
-  await openai.locator('[data-testid="secret-Personal"] input[type="radio"]').check();
+  await expect(openai.getByTestId('secret-Personal')).toContainText('In use');
+  await expect(openai.getByTestId('secret-Work')).not.toContainText('In use');
 
-  const secrets = () =>
-    appPage.evaluate(
-      () =>
-        (window as any).applicationState.readSurface('host/settings').data.secrets as Array<{
-          label: string;
-          provider: string;
-          selected: boolean;
-        }>,
-    );
-  await expect
-    .poll(async () => (await secrets()).map((secret) => [secret.provider, secret.label, secret.selected]))
-    .toEqual([
-      ['openai', 'Work', false],
-      ['openai', 'Personal', true],
-    ]);
-  await expect(appPage.locator('[data-testid="secrets-error"]')).toHaveCount(0);
-
-  // Nothing the renderer holds, and nothing on disk or in the logs, contains a key
-  const rendererState = await appPage.evaluate(() => JSON.stringify((window as any).applicationState.readSurface('host/settings').data));
-  expect(rendererState).not.toContain('E2EWORK');
-  expect(rendererState).not.toContain('E2EPERSONAL');
+  // Nothing the page shows, and nothing on disk or in the logs, contains a key
+  const shown = await appPage.content();
+  expect(shown).toContain('secret-Personal');
+  expect(shown).not.toContain('E2EWORK');
+  expect(shown).not.toContain('E2EPERSONAL');
 
   const { userData, logs } = await electronApp.evaluate(({ app: electron }) => ({
     userData: electron.getPath('userData'),

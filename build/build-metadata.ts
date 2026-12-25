@@ -98,8 +98,8 @@ export function bundledPackagesFile(root: string, workspace: AppWorkspace): stri
 
 /**
  * Adds to a workspace's record of the packages its bundle inlined, for `scripts/lib/third-party-notices.ts` to
- * credit. One build can hand over several lists — a Vite build and each of its worker bundles, a tsup build's ESM
- * and CJS runs — so each is merged into what is there. Without a staging build there is nothing to record into.
+ * credit. One build can hand over several lists, as Vite does for a bundle and for each of its workers, so each is
+ * merged into what is there. Without a staging build there is nothing to record into.
  */
 export function recordBundledPackages(workspace: AppWorkspace, packages: { name: string; version: string; dir: string }[]): void {
   const root = process.env.APACK_BUILD_ROOT;

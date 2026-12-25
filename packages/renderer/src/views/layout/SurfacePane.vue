@@ -8,7 +8,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { Surface } from '@apackdev/sdk/fe';
-import { splitRef } from '@apackdev/sdk/ids';
+import { splitRef } from '@apackdev/sdk/define';
 import { useHostState } from '@apackdev/host/fe';
 import { fePacks } from '@/runtime/packs';
 import ContributionBoundary from './ContributionBoundary.vue';

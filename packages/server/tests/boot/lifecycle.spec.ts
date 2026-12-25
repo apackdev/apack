@@ -76,7 +76,7 @@ describe('boot lifecycle bridge', () => {
     portEmitter.emit('message', { data: { type: 'ping' } });
     expect(bridge.isShutdownRequested()).toBe(false);
 
-    // Shutdown arrives before WebSocket server is created
+    // Shutdown arrives before the start has registered its handler
     portEmitter.emit('message', { data: { type: 'shutdown' } });
     expect(bridge.isShutdownRequested()).toBe(true);
 
@@ -133,9 +133,8 @@ describe('boot lifecycle bridge', () => {
     const bridge = createLifecycleBridge(proc);
     bridge.installShutdownBridge();
 
-    // Suspend arrives during boot before appClock registers
+    // Suspend arrives during boot, before the app's clock follows it
     portEmitter.emit('message', { data: { type: 'power', state: 'suspended' } });
-    expect(bridge.powerState()).toBe('suspended');
 
     const seen: string[] = [];
     const unregister = bridge.registerPowerState((state) => seen.push(state));
@@ -148,11 +147,29 @@ describe('boot lifecycle bridge', () => {
     portEmitter.emit('message', { data: { type: 'power', state: 'active' } });
     expect(seen).toEqual(['suspended', 'active']);
 
-    // Unregistering stops delivery while bridge still tracks state
+    // Unregistering stops delivery, and whoever registers next hears what the power is by then
     unregister();
     portEmitter.emit('message', { data: { type: 'power', state: 'suspended' } });
     expect(seen).toEqual(['suspended', 'active']);
-    expect(bridge.powerState()).toBe('suspended');
+    const next: string[] = [];
+    bridge.registerPowerState((state) => next.push(state));
+    expect(next).toEqual(['suspended']);
+  });
+
+  it('has the theme that main last told it, and says dark until it was told one', () => {
+    const { proc, portEmitter } = fakeEnv();
+    const bridge = createLifecycleBridge(proc);
+    bridge.installShutdownBridge();
+    expect(bridge.machineTheme()).toBe('dark');
+
+    portEmitter.emit('message', { data: { type: 'theme', state: 'light' } });
+    expect(bridge.machineTheme()).toBe('light');
+    // Neither a theme nor about one
+    portEmitter.emit('message', { data: { type: 'theme', state: 'bogus' } });
+    portEmitter.emit('message', { data: { type: 'power', state: 'dark' } });
+    expect(bridge.machineTheme()).toBe('light');
+    portEmitter.emit('message', { data: { type: 'theme', state: 'dark' } });
+    expect(bridge.machineTheme()).toBe('dark');
   });
 
   it('queues early window ports, drops ones that close before registration, and delivers live ones on register', () => {

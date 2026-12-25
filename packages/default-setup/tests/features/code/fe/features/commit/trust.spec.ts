@@ -1,53 +1,44 @@
-// The panel holds what a repository asks to be trusted for with the refusal it came in, says the user trusts it
-// by the repository that refusal named, and asks for the status that was never read once it is trusted.
-import { afterEach, expect, it } from 'vitest';
-import { startCommit, type CommitHarness } from './_support.ts';
+// The panel holds what a repository asks to be trusted for with the refusal it came in: the programs git would run for
+// it, or who owns it. Trusting it names what that refusal named, and the status that was never read is asked for once
+// the repository is trusted.
+import { expect, it } from 'vitest';
+import { startCommit } from './_support/commit.ts';
 
-const running: CommitHarness[] = [];
-afterEach(() => {
-  for (const h of running.splice(0)) h.stop();
-});
-
-const sent = (h: CommitHarness) => h.made.map((ask) => ask.event);
 const trust = {
   repository: '/work/repo/.git',
   asks: [{ kind: 'hook' as const, name: 'pre-commit', file: '/work/repo/.git/hooks/pre-commit' }],
 };
+const PROGRAMS = { kind: 'git', code: 'untrusted', trust };
+const OWNER = { kind: 'git', code: 'unsafe-ownership', ownership: { directory: '/mnt/shared/repo' } };
 
-async function refused() {
+const REFUSALS = [
+  {
+    what: 'the programs it runs',
+    refusal: PROGRAMS,
+    event: 'commit.TRUST_REPOSITORY',
+    ask: 'trustRepository',
+    named: { repository: '/work/repo/.git' },
+  },
+  // The backend asks git which path, so the window names only the folder it shows
+  { what: 'who owns it', refusal: OWNER, event: 'commit.TRUST_OWNERSHIP', ask: 'trustOwnership', named: {} },
+] as const;
+
+it.each(REFUSALS)('says the person trusts a repository for $what, and then reads its status', async ({ refusal, event, ask, named }) => {
   const h = startCommit();
-  running.push(h);
-  h.send({ type: 'commit.REFRESH_STATUS' });
-  await h
-    .latestAsk('commit.GET_GIT_STATUS')
-    .refuse('This repository has settings or hooks that make git run programs.', { kind: 'git', code: 'untrusted', trust });
-  return h;
-}
+  await h.refresh().refuse('This repository is not trusted.', refusal);
+  expect(h.open().data.failure).toMatchObject({ code: refusal.code });
 
-it('holds what the repository asks to be trusted for, and says the user trusts it by the repository named', async () => {
-  const h = await refused();
-  expect(h.open().data.gitFailure?.trust).toEqual(trust);
+  h.send({ type: event });
+  expect(h.latestAsk(ask).event).toEqual({ type: ask, directory: '/work/one', ...named });
+  const reads = h.asksOf('readStatus').length;
+  await h.latestAsk(ask).answer(undefined);
 
-  h.send({ type: 'commit.TRUST_REPOSITORY' });
-  expect(sent(h)).toContainEqual({ type: 'commit.TRUST_REPOSITORY', repository: '/work/repo/.git' });
+  expect(h.open().data.failure).toBeNull();
+  expect(h.asksOf('readStatus')).toHaveLength(reads + 1);
 });
 
-it('drops the refusal once the repository is trusted, and asks for its status', async () => {
-  const h = await refused();
-  h.send({ type: 'commit.TRUST_REPOSITORY' });
-  const before = h.made.length;
-
-  await h.latestAsk('commit.TRUST_REPOSITORY').answer({ repository: '/work/repo/.git' });
-
-  expect(h.open().data).toMatchObject({ gitError: null, gitFailure: null });
-  expect(sent(h).slice(before)).toContainEqual({ type: 'commit.GET_GIT_STATUS' });
-});
-
-it('says nothing to the backend when there is no refusal to trust', () => {
+it.each(REFUSALS)('says nothing of trust for $what where nothing was refused for it', ({ event, ask }) => {
   const h = startCommit();
-  running.push(h);
-
-  h.send({ type: 'commit.TRUST_REPOSITORY' });
-
-  expect(sent(h).filter((event) => event.type === 'commit.TRUST_REPOSITORY')).toEqual([]);
+  h.send({ type: event });
+  expect(h.asksOf(ask)).toEqual([]);
 });

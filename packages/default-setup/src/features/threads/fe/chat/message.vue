@@ -1,368 +1,174 @@
 <template>
   <div
     :data-message-id="message.id"
-    :class="[
-      'flex pb-3 animate-fade-in w-full',
-      isMarker ? 'justify-center' : isUser || isCollapsedAsideAsUser ? 'justify-end' : 'justify-start',
-    ]"
+    :data-sender="message.sender"
+    class="arriving flex w-full pb-3"
+    :class="isMarker ? 'justify-center' : isUser || (isFolded && message.asUser) ? 'justify-end' : 'justify-start'"
   >
-    <!-- Marker message: compact divider with toggle -->
-    <div v-if="isMarker" class="flex items-center gap-3 w-full px-4 py-1">
-      <div class="flex-1 h-px bg-neutral-700/50"></div>
-      <button
-        @click="
-          markerExpanded = !markerExpanded;
-          $emit('toggle-compacted', message.id, !markerExpanded);
-        "
-        class="flex items-center gap-1.5 text-xs text-neutral-400 hover:text-neutral-200 transition-colors px-2 py-1 rounded hover:bg-neutral-800/50"
-        :title="markerExpanded ? 'Collapse compacted messages' : 'Expand compacted messages'"
-      >
-        <component :is="markerExpanded ? ChevronUp : ChevronDown" :size="14" />
-        <span class="italic">{{ message.text }}</span>
-      </button>
-      <div class="flex-1 h-px bg-neutral-700/50"></div>
+    <div v-if="isMarker" class="flex w-full items-center gap-3 px-4 py-1">
+      <div class="h-px flex-1 bg-line" />
+      <Tooltip :text="message.isOpen ? 'Hide summarized messages' : 'Show summarized messages'">
+        <Button
+          variant="ghost"
+          size="sm"
+          :icon="message.isOpen ? ChevronUp : ChevronDown"
+          :aria-expanded="message.isOpen"
+          @click="setCompacted(message.id, !!message.isOpen)"
+        >
+          <span class="italic">{{ message.text }}</span>
+        </Button>
+      </Tooltip>
+      <div class="h-px flex-1 bg-line" />
     </div>
 
-    <div v-show="!isMarker" class="group max-w-full min-w-0">
-      <!-- Aside: collapsed interactive message (click to expand) -->
-      <button
-        v-if="message.autoHide && message.asideText && !expanded"
-        type="button"
-        class="block text-left text-xs italic py-1 px-2 cursor-pointer hover:bg-neutral-800/50 rounded transition-colors"
-        aria-expanded="false"
-        @click="expanded = true"
-      >
-        <span class="text-neutral-400">{{ asideOutcome }}</span>
-        <span v-if="asideContext" class="text-neutral-600 ml-2">{{ asideContext }}</span>
-      </button>
+    <div v-else-if="isFolded">
+      <RowButton aria-expanded="false" @click="isOpen = true">
+        <span class="text-xs italic">{{ aside.outcome }}</span>
+        <span v-if="aside.context" class="ml-2 text-xs italic text-fg-subtle">{{ aside.context }}</span>
+      </RowButton>
+    </div>
 
-      <!-- System message: non-interactive aside -->
-      <div v-else-if="isSystem" class="text-xs italic py-1 px-2 text-neutral-500">
-        {{ message.text }}
-      </div>
+    <template v-else-if="message.sender === 'system'">
+      <Blocks v-if="message.blocks?.length" :blocks="message.blocks" :message="message" :thread-id="threadId" />
+      <p v-else class="px-2 py-1 text-xs italic text-fg-subtle">{{ message.text }}</p>
+    </template>
 
-      <!-- Normal message rendering -->
-      <div v-show="!isSystem && (!message.autoHide || !message.asideText || expanded)" class="relative">
-        <!-- Floating hover UI -->
-        <div
-          class="absolute transition-opacity duration-200 opacity-0 pointer-events-none -bottom-3 -right-4 z-10 group-hover:opacity-100 group-hover:pointer-events-auto group-has-[:focus-visible]:opacity-100"
-        >
-          <div class="flex items-center overflow-hidden border rounded-lg shadow-lg bg-neutral-800 border-neutral-700">
-            <!-- Timestamp -->
-            <span v-if="message.createdAt" class="text-xs text-neutral-400 px-3 py-1.5 border-r border-neutral-700 whitespace-nowrap">
-              {{ formatMessageTime(new Date(message.createdAt)) }}
-            </span>
+    <!-- Hidden and not left out where something else stands for it: its text is drawn once, into this very place -->
+    <div v-show="!isMarker && !isFolded && message.sender !== 'system'" class="min-w-0 max-w-full">
+      <div class="group relative">
+        <!-- Over the edge between two messages, where neither has text, or over the line that says what one took: whoever points
+             at that line reads it, as it is no part of what brings the buttons up -->
+        <MessageToolbar
+          class="pointer-events-none absolute -right-4 z-panel opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 group-has-[:focus-visible]:pointer-events-auto group-has-[:focus-visible]:opacity-100"
+          :class="message.took ? '-bottom-7' : '-bottom-5'"
+          :message="message"
+          :thread-id="threadId"
+          :is-tail="isTail"
+          :can-fold="isOpen && (isLong || !!message.asideText)"
+          @fold="isOpen = false"
+          @resend="emit('resend')"
+          @turn-back="emit('turn-back', $event)"
+        />
 
-            <!-- Revert — shared across all user message states (hidden on stale cancelled) -->
-            <button
-              v-if="isUser && (isTail || !message.status)"
-              @click="$emit('revert', message.id)"
-              @contextmenu.prevent="!message.status && openRevertMenu($event)"
-              class="p-1.5 hover:bg-neutral-700 transition-colors text-neutral-300"
-              :title="message.status ? 'Revert to input' : 'Revert (right-click for options)'"
-            >
-              <Undo2 :size="16" />
-            </button>
-
-            <!-- Status-specific actions -->
-            <template v-if="isUser && message.status === 'queued'">
-              <button
-                @click="$emit('unqueue', message.id)"
-                class="p-1.5 hover:bg-neutral-700 transition-colors text-neutral-300"
-                title="Cancel queued message"
-              >
-                <X :size="16" />
-              </button>
-            </template>
-
-            <template v-else-if="isUser && message.status === 'cancelled'">
-              <button
-                @click="copyMessageText"
-                class="p-1.5 hover:bg-neutral-700 transition-colors text-neutral-300"
-                title="Copy message text"
-              >
-                <Copy :size="16" />
-              </button>
-              <button
-                v-if="isTail"
-                @click="$emit('resend', message.id, message.text, message.references)"
-                class="p-1.5 hover:bg-neutral-700 transition-colors text-neutral-300"
-                title="Resend message"
-              >
-                <RotateCcw :size="16" />
-              </button>
-            </template>
-
-            <template v-else>
-              <button
-                v-if="canFork"
-                :disabled="forking"
-                @click="
-                  forking = true;
-                  $emit('fork', message.id);
-                "
-                class="p-1.5 hover:bg-neutral-700 transition-colors text-neutral-300 disabled:opacity-30 disabled:pointer-events-none"
-                title="Fork conversation"
-              >
-                <GitFork :size="16" />
-              </button>
-
-              <button
-                v-if="message.autoHide && expanded"
-                @click="expanded = false"
-                class="p-1.5 hover:bg-neutral-700 transition-colors text-neutral-300"
-                title="Collapse"
-              >
-                <ChevronsUpDown :size="16" />
-              </button>
-
-              <button
-                v-if="isUser && isTruncated && userExpanded"
-                @click="userExpanded = false"
-                class="p-1.5 hover:bg-neutral-700 transition-colors text-neutral-300"
-                title="Collapse"
-              >
-                <ChevronsUpDown :size="16" />
-              </button>
-
-              <button
-                @click="copyMessageText"
-                class="p-1.5 hover:bg-neutral-700 transition-colors text-neutral-300"
-                title="Copy message text"
-              >
-                <Copy :size="16" />
-              </button>
-            </template>
-          </div>
-        </div>
-
-        <!-- Bubble (visual styling + overflow constraint). A click anywhere on a message cut short shows all of it,
-           a press of the button at its foot among them -->
+        <!-- A click anywhere on a message that is cut short shows all of it, a press of the button at its foot among them -->
         <div
           role="presentation"
+          class="relative overflow-hidden rounded-xl border"
           :class="[
-            'rounded-xl transition-all duration-200 overflow-hidden relative',
-            isUser ? 'bg-neutral-800/80 text-neutral-100 border border-neutral-700/50' : ' text-neutral-100 border border-neutral-700/60',
-            isUser && isCommand && 'command-bubble',
-            message.status === 'cancelled' ? 'opacity-50' : 'hover:shadow-md',
-            isUser && isTruncated && !userExpanded && 'max-h-[200px] cursor-pointer',
+            isUser ? 'border-line-strong bg-raised' : 'border-line',
+            isUser && message.isCommand && 'border-accent/50',
+            message.status === 'cancelled' && 'opacity-50',
+            isCut && 'max-h-[200px] cursor-pointer',
           ]"
-          @click="isUser && isTruncated && !userExpanded && (userExpanded = true)"
+          @click="isCut && (isOpen = true)"
         >
-          <div ref="bubbleContentRef" class="px-4 py-3">
-            <!-- Attachments: files then images, horizontal scroll -->
-            <div
-              v-if="message.references?.files?.length || message.references?.images?.length"
-              class="flex items-end gap-2 mb-2 overflow-x-auto scrollbar-thin"
-            >
+          <div ref="content" class="px-4 py-3">
+            <div v-if="files.length > 0 || images.length > 0" class="scrollbar-thin mb-2 flex items-end gap-2 overflow-x-auto">
               <ImageThumbnail
-                v-for="(img, index) in message.references.images"
-                :key="'i-' + index"
-                :src="img.url"
-                :name="img.name"
-                @click="$emit('open-lightbox', img.url)"
+                v-for="image in images"
+                :key="image.url"
+                :src="image.url"
+                :name="image.name"
+                @click="emit('open-picture', image.url)"
               />
-              <FileBlock v-for="(file, index) in message.references.files" :key="'f-' + index" :file="file" class="flex-shrink-0" />
+              <FileBlock v-for="file in files" :key="file.path" :file="file" class="shrink-0" />
             </div>
-
-            <!-- Tool-activity blocks render ABOVE text so the work log
-             appears before the model's commentary, not after it. -->
-            <InteractionContainer
-              v-if="toolActivityBlocks.length > 0"
-              class="mb-2"
-              :blocks="toolActivityBlocks"
-              :message-id="message.id"
-              :is-disabled="!!message.responseTimestamp"
-              :response="message.blockResponse"
-            />
-
-            <!-- Message content -->
-            <div class="leading-relaxed text-[15px]">
-              <slot />
-            </div>
-
-            <!-- Other block types (approval, choice, etc.) render BELOW text -->
-            <InteractionContainer
-              v-if="otherBlocks.length > 0"
-              :blocks="otherBlocks"
-              :message-id="message.id"
-              :is-disabled="!!message.responseTimestamp"
-              :response="message.blockResponse"
-            />
-
-            <!-- Typing indicator for AI messages -->
-            <div v-if="!isUser && isTyping" class="flex gap-1.5 mt-2.5">
-              <span class="w-1.5 h-1.5 bg-neutral-500 rounded-full animate-pulse"></span>
-              <span class="w-1.5 h-1.5 bg-neutral-500 rounded-full animate-pulse" style="animation-delay: 200ms"></span>
-              <span class="w-1.5 h-1.5 bg-neutral-500 rounded-full animate-pulse" style="animation-delay: 400ms"></span>
-            </div>
+            <Blocks v-if="before.length > 0" class="mb-2" :blocks="before" :message="message" :thread-id="threadId" />
+            <slot />
+            <Blocks v-if="after.length > 0" :class="message.text && 'mt-3'" :blocks="after" :message="message" :thread-id="threadId" />
           </div>
-          <!-- Truncation overlay for long user messages -->
           <div
-            v-if="isUser && isTruncated && !userExpanded"
-            class="absolute bottom-0 left-0 right-0 h-20 bg-gradient-to-t from-neutral-800 via-neutral-800/90 to-transparent flex items-end justify-center pb-2 pointer-events-none"
+            v-if="isCut"
+            class="pointer-events-none absolute inset-x-0 bottom-0 flex h-20 items-end justify-center bg-gradient-to-t from-raised via-raised/90 to-transparent pb-2"
           >
-            <button type="button" class="text-xs text-neutral-400 flex items-center gap-1" aria-expanded="false">
-              <ChevronDown :size="14" /> Click to view
-            </button>
+            <Button variant="ghost" size="sm" :icon="ChevronDown" aria-expanded="false">Show more</Button>
           </div>
         </div>
       </div>
 
-      <!-- Status indicator (queued / cancelled) -->
-      <div v-if="statusIndicator" :class="['flex items-center justify-end gap-1.5 mt-1 px-1 text-xs', statusIndicator.textClass]">
-        <span :class="['inline-block w-1.5 h-1.5 rounded-full', statusIndicator.dotClass]" />
-        <span>{{ statusIndicator.label }}</span>
-      </div>
+      <TurnUsage v-if="message.took" v-bind="message.took" class="mt-1.5 px-1" />
+      <p v-if="message.status" class="mt-1 flex items-center justify-end gap-1.5 px-1 text-xs text-fg-subtle">
+        <span class="h-1.5 w-1.5 rounded-full" :class="message.status === 'queued' ? 'animate-pulse bg-warning' : 'bg-fg-subtle'" />
+        {{ message.status === 'queued' ? 'Queued' : 'Canceled' }}
+      </p>
     </div>
-
-    <!-- Revert context menu (right-click on revert button) -->
-    <ContextMenuPopup
-      :show="revertMenu.showMenu.value"
-      :pos="revertMenu.menuPos.value"
-      :items="revertMenuItems"
-      @close="revertMenu.showMenu.value = false"
-    />
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
-import { formatMessageTime } from './message-time.ts';
-import type { MessageEntity, MessageReferences } from '#generated/types.ts';
-import { Undo2, GitFork, Copy, FileCode2, ChevronsUpDown, ChevronDown, ChevronUp, X, RotateCcw } from 'lucide-vue-next';
-import InteractionContainer from './interactions/InteractionContainer.vue';
+import { computed, ref, useTemplateRef, watch } from 'vue';
+import { ChevronDown, ChevronUp } from 'lucide-vue-next';
+import Button from '@apackdev/ui/design/Button';
+import RowButton from '@apackdev/ui/design/RowButton';
+import Tooltip from '@apackdev/ui/design/Tooltip';
+import TurnUsage from '#extensions/blocks/display/TurnUsage.vue';
+import type { IdOf } from '@apackdev/sdk/define';
+import type { ShownMessage } from '../../be/types.ts';
+import { setCompacted } from './chat-actions.ts';
 import FileBlock from './FileBlock.vue';
 import ImageThumbnail from './ImageThumbnail.vue';
-import ContextMenuPopup from '@apackdev/ui/design/ContextMenuPopup';
-import { useContextMenu } from '@apackdev/ui/composables/useContextMenu';
+import Blocks from './interactions/InteractionContainer.vue';
+import MessageToolbar from './MessageToolbar.vue';
+import type { TurnBack } from './turn-back.ts';
 
-interface ChatMessageProps {
-  message: MessageEntity;
-  isTyping?: boolean;
+/** A message with what belongs to it. Its text is drawn by the conversation it is in, into the slot */
+const props = defineProps<{
+  message: ShownMessage;
+  threadId: IdOf;
+  /** It is among the last ones, which can still be done something with */
   isTail?: boolean;
-  isClaudeCodeThread?: boolean;
-}
+}>();
 
-interface ChatMessageEmits {
-  (e: 'revert', messageId: string): void;
-  (e: 'revert-with-files', messageId: string): void;
-  (e: 'fork', messageId: string): void;
-  (e: 'open-lightbox', imageSrc: string): void;
-  (e: 'unqueue', messageId: string): void;
-  (e: 'resend', messageId: string, text: string, references?: MessageReferences): void;
-  (e: 'toggle-compacted', markerId: string, compacted: boolean): void;
-}
+const emit = defineEmits<{ 'open-picture': [src: string]; resend: []; 'turn-back': [how: TurnBack] }>();
 
-const props = withDefaults(defineProps<ChatMessageProps>(), {
-  isTyping: false,
-  isTail: false,
-  isClaudeCodeThread: false,
-});
+/** The height a message of the user's is cut at, in pixels */
+const MOST = 200;
 
-const emit = defineEmits<ChatMessageEmits>();
-
-const expanded = ref(false);
-const forking = ref(false);
-const revertMenu = useContextMenu();
+/** The agent's work stands before what it says of it */
+const WORK = new Set(['tool-activity', 'thinking']);
 
 const isUser = computed(() => props.message.sender === 'user');
-const statusIndicator = computed(() => {
-  if (!isUser.value || !props.message.status) return null;
-  if (props.message.status === 'queued') return { label: 'Queued', dotClass: 'bg-amber-500 animate-pulse', textClass: 'text-neutral-400' };
-  if (props.message.status === 'cancelled') return { label: 'Cancelled', dotClass: 'bg-neutral-500', textClass: 'text-neutral-500' };
-  return null;
-});
 const isMarker = computed(() => props.message.sender === 'marker');
-const isSystem = computed(() => props.message.sender === 'system');
-const isCollapsedAsideAsUser = computed(() => props.message.autoHide && props.message.asideText && !expanded.value && props.message.asUser);
-const markerExpanded = ref(false);
-const isCommand = computed(() => props.message.isCommand ?? false);
-const canFork = computed(() => {
-  if (props.message.forkable === false) return false;
-  if (!props.isClaudeCodeThread || props.message.sender !== 'assistant') return true;
-  return typeof props.message.context?.cliUuid === 'string';
+const files = computed(() => props.message.references?.files ?? []);
+const images = computed(() => props.message.references?.images ?? []);
+const before = computed(() => (props.message.blocks ?? []).filter(({ type }) => WORK.has(type)));
+const after = computed(() => (props.message.blocks ?? []).filter(({ type }) => !WORK.has(type)));
+
+/** Whether the user opened what is folded or cut short */
+const isOpen = ref(false);
+/** A question that was answered is one line, which says what the answer was */
+const isFolded = computed(() => !!props.message.autoHide && !!props.message.asideText && !isOpen.value);
+const aside = computed(() => {
+  const [outcome, ...context] = (props.message.asideText ?? '').split(' — ');
+  return { outcome, context: context.join(' — ') };
 });
 
-// Long user message truncation
-const bubbleContentRef = ref<HTMLElement | null>(null);
-const userExpanded = ref(false);
-const isTruncated = ref(false);
-const MAX_USER_MSG_HEIGHT = 200;
-
-// Observe natural content rather than the bubble whose height truncation changes.
-// Measurement runs after layout, including rich-text transactions outside Vue's render cycle.
+const content = useTemplateRef('content');
+const isLong = ref(false);
+const isCut = computed(() => isLong.value && !isOpen.value);
+// What is measured is what the message holds, whose height stays as it is when the message is cut
 watch(
-  [bubbleContentRef, isUser],
-  ([content, user], _prev, onCleanup) => {
-    if (!content || !user) return;
+  [content, isUser],
+  ([element, isMeasured], _before, onCleanup) => {
+    if (!element || !isMeasured) return;
     const observer = new ResizeObserver(([entry]) => {
-      isTruncated.value = Math.round(entry.borderBoxSize[0].blockSize) > MAX_USER_MSG_HEIGHT;
+      isLong.value = Math.round(entry.borderBoxSize[0].blockSize) > MOST;
     });
-    observer.observe(content, { box: 'border-box' });
+    observer.observe(element, { box: 'border-box' });
     onCleanup(() => observer.disconnect());
   },
   { flush: 'post' },
 );
-
-const revertMenuItems = [
-  {
-    label: 'Revert & restore files',
-    icon: FileCode2,
-    class: 'text-neutral-200',
-    action: () => emit('revert-with-files', props.message.id),
-  },
-];
-
-function openRevertMenu(e: MouseEvent) {
-  revertMenu.open(e, revertMenuItems.length);
-}
-
-// Split aside text into primary outcome and secondary context at the " — " separator
-const asideOutcome = computed(() => {
-  const text = props.message.asideText ?? '';
-  const idx = text.indexOf(' — ');
-  return idx === -1 ? text : text.slice(0, idx);
-});
-const asideContext = computed(() => {
-  const text = props.message.asideText ?? '';
-  const idx = text.indexOf(' — ');
-  return idx === -1 ? '' : text.slice(idx + 3);
-});
-
-// Split blocks by type so tool-activity and thinking render above text while
-// other block types (approval, choice, etc.) render below text.
-const ABOVE_TEXT_BLOCKS = new Set(['tool-activity', 'thinking']);
-const toolActivityBlocks = computed(() => (props.message.blocks ?? []).filter((b) => ABOVE_TEXT_BLOCKS.has(b.type)));
-const otherBlocks = computed(() => (props.message.blocks ?? []).filter((b) => !ABOVE_TEXT_BLOCKS.has(b.type)));
-
-const copyMessageText = async () => {
-  try {
-    await navigator.clipboard.writeText(props.message.text);
-  } catch (error) {
-    console.error('Failed to copy text:', error);
-  }
-};
 </script>
 
-<style lang="scss" scoped>
-@keyframes fade-in {
+<style scoped>
+.arriving {
+  animation: arrive 0.3s ease-out;
+}
+@keyframes arrive {
   from {
     opacity: 0;
     transform: translateY(10px);
   }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.animate-fade-in {
-  animation: fade-in 0.3s ease-out;
-}
-
-.command-bubble {
-  border-color: rgba(180, 180, 255, 0.3);
-  box-shadow: 0 0 8px -2px rgba(180, 180, 255, 0.12);
 }
 </style>

@@ -5,8 +5,8 @@
 // in one is looked for in the same place in the other.
 //
 // A folder named for a layer rather than a job — core, shared, lib, utils, common, helpers — takes whatever nobody
-// placed: `core/shared/debug/` held the log output, three words deep, for one importer. This says a new file belongs
-// to one of the jobs, and that app runtime belongs in @apackdev/host rather than here at all.
+// placed. This says a new file belongs to one of the jobs, and that app runtime belongs in @apackdev/host rather than
+// here at all.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -17,8 +17,8 @@ const SRC = path.resolve(__dirname, '..', 'src');
 /** The jobs this package does, one folder each */
 const JOBS = ['adapters', 'boot', 'runtime', 'transport'];
 
-/** What may sit at the root of src/: the entry node runs, and the types entry */
-const ROOT_FILES = ['server.ts', 'types.ts'];
+/** What may sit at the root of src/: the entry node runs */
+const ROOT_FILES = ['server.ts'];
 
 /**
  * **Every read of the tree goes through a guard**, because each case below filters it for offenders and
@@ -26,7 +26,7 @@ const ROOT_FILES = ['server.ts', 'types.ts'];
  * belongs. That shape passes for nothing when the read found no files, so a renamed or moved `src/` would
  * read as the layout holding rather than as a check with no subject.
  */
-const read = <T>(what: string, xs: T[]): T[] => [...population(`${what} in api/src`, xs)];
+const read = <T>(what: string, xs: T[]): T[] => [...population(`${what} in packages/server/src`, xs)];
 
 const entries = () =>
   read(
@@ -44,13 +44,13 @@ describe('packages/server/src', () => {
     expect(folders, 'app runtime belongs in @apackdev/host; a new folder here is a new job').toEqual(JOBS);
   });
 
-  it('keeps at its root only the entry and the types entry', () => {
+  it('keeps at its root only the entry', () => {
     const files = entries()
       .filter((e) => e.isFile())
       .map((e) => e.name)
       .sort();
 
-    expect(files).toEqual([...ROOT_FILES].sort());
+    expect(files).toEqual(ROOT_FILES);
   });
 
   it('names no folder for a layer, at any depth', () => {

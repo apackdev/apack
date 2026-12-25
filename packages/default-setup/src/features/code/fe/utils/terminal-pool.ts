@@ -1,19 +1,31 @@
-import {
-  BrokerViews,
+import { shallowReactive } from 'vue';
+// oxlint-disable-next-line apack/terminal-view -- this is that module
+import type {
+  BrokerSessionSource,
+  CommandRecord as Command,
+  CursorShape,
+  Detector,
+  Font,
+  GridSize,
+  ImageCache,
+  LinkPreview,
+  TerminalClient,
   TerminalView,
-  xtermPalette,
-  type Command,
-  type CursorShape,
-  type Detector,
-  type LinkPreview,
-  type Theme,
+  Theme,
+  ViewportHint,
 } from '@apackdev/terminal-view';
-
-/** A command the shell marked, as the view holds it: a host draws its command blocks from these without importing the view */
-export type { Command };
-import { hostClock, onHostDispose, terminalViews, type TerminalViewStream } from '@apackdev/sdk/fe';
+import { hostClock, onHostDispose, sessionNumber, terminalViews, type TerminalViewStream } from '@apackdev/sdk/fe';
+import { primaryModifierIsMeta, shortcutOf, type Shortcut } from '@apackdev/sdk/utils/pure';
 import type { TerminalInfo } from '../features/terminal/state.ts';
-import { TERMINAL_COLORS, TERMINAL_THEME } from '../../be/terminal-colors.ts';
+import { currentTheme, onThemeChange } from '@apackdev/ui/theme';
+import { TERMINAL_COLORS } from './terminal-colors.ts';
+
+/** A command the shell marked, as the view holds it: a host lists them without importing the view */
+export type { Command };
+
+/** The command whose output is the last there is to copy: one that still runs has printed only a part of its own */
+export const lastWithOutput = (commands: readonly Command[]): Command | undefined =>
+  commands.findLast(({ outcome, outputLine }) => outcome.kind !== 'running' && outputLine !== null);
 
 /**
  * **The feature's seam to what draws its terminals.** Every view the code surface has is here, and this is
@@ -31,6 +43,21 @@ import { TERMINAL_COLORS, TERMINAL_THEME } from '../../be/terminal-colors.ts';
  * sends it nothing at all.
  */
 
+type Drawing = typeof import('@apackdev/terminal-view');
+let drawing: Drawing | undefined;
+let loading: Promise<Drawing> | undefined;
+
+/**
+ * Loads what draws a terminal, which the pool does for the first one it is asked for: the pool itself is in
+ * the window from its start, since the surface describes every terminal to it. A page that failed to load it
+ * has no second try, as a browser keeps a module that failed.
+ */
+export function loadDrawing(): Promise<Drawing> {
+  // oxlint-disable-next-line apack/terminal-view -- this is that module
+  loading ??= import('@apackdev/terminal-view').then((loaded) => (drawing = loaded));
+  return loading;
+}
+
 /**
  * How long a fit has to settle before the pty is told.
  *
@@ -45,7 +72,17 @@ export const RESIZE_SETTLE_MS = 100;
 /** The strip beside the rows where each command's start is marked, in pixels */
 const COMMAND_GUTTER = 8;
 
-const MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
+/** What finds words in a terminal. Off a Mac, Ctrl+F alone is the shell's */
+export const FIND_SHORTCUT: Shortcut = primaryModifierIsMeta() ? 'cmd+f' : 'cmd+shift+f';
+
+/**
+ * A link a program printed, detected or declared with a hyperlink sequence, opened by the main process under the
+ * terminal's own policy (`shell:open-terminal-link`). Not the in-app browser: the policy refuses what the browser would
+ * take, and a refusal is the main process's to log.
+ */
+function openProgramLink(url: string): void {
+  void window.electronAPI?.shell.openTerminalLink(url).catch(() => false);
+}
 
 /**
  * `named` against `cwd` where it is not already a path from the root, with `.` and `..` taken out.
@@ -53,15 +90,6 @@ const MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator
  * **In the shape `cwd` is in**, which is the shell's own: a directory with a drive letter or a UNC host is
  * a Windows one, where either slash separates and the answer is written with backslashes.
  */
-/**
- * A link a program printed, detected or declared with a hyperlink sequence, opened by the main process under the
- * terminal's own policy (`shell:openTerminalLink`). Not the in-app browser: the policy refuses what the browser would
- * take, and a refusal is the main process's to log.
- */
-export function openProgramLink(url: string): void {
-  void window.electronAPI?.shell.openTerminalLink(url).catch(() => false);
-}
-
 export function resolvePath(cwd: string, named: string): string {
   const drive = (path: string) => /^(?:[A-Za-z]:|[\\/]{2}[^\\/]+[\\/]+[^\\/]+)/.exec(path)?.[0];
   const windows = drive(cwd) !== undefined || drive(named) !== undefined;
@@ -85,24 +113,70 @@ function withoutDots(parts: readonly string[]): string[] {
   return kept;
 }
 
-const FONT = { family: 'JetBrains Mono, Cascadia Code, Fira Code, Menlo, monospace', size: 14 };
+const FONT: Font = { family: 'JetBrains Mono, Cascadia Code, Fira Code, Menlo, monospace', size: 14 };
 
-const rgb = (color: string): number => Number.parseInt(color.slice(1), 16);
+/** How small a recording may be drawn. Smaller letters nobody reads, so what has no room at this size is cut off */
+const SMALLEST_SIZE = 6;
+
+/** The font in which all of `grid` has room, which is the terminals' own where that does */
+function fontToShow(grid: GridSize, room: HTMLElement, { measure }: Drawing): Font {
+  const context = document.createElement('canvas').getContext('2d')!;
+  const hasRoom = (font: Font) => {
+    const { cellWidth, cellHeight } = measure(context, font, window.devicePixelRatio);
+    return grid.cols * cellWidth <= room.clientWidth - COMMAND_GUTTER && grid.rows * cellHeight <= room.clientHeight;
+  };
+  let font = FONT;
+  while (font.size > SMALLEST_SIZE && !hasRoom(font)) font = { ...font, size: font.size - 0.5 };
+  return font;
+}
+
+/** The colors a terminal is drawn in, in the window's theme */
+function terminalTheme({ xtermPalette }: Drawing): Theme {
+  const { ansi, ...colors } = TERMINAL_COLORS[currentTheme()];
+  return { ...colors, palette: xtermPalette(ansi) };
+}
 
 /**
- * The colours a terminal is drawn in. The sixteen a program names by number are the same sixteen the
- * session was told it has (`TERMINAL_COLORS`), so what a program asks the terminal for and what the person
- * sees are one palette.
+ * Has the broker hear at once that a view shows a session, hides it or has the keyboard, and a size that goes on changing
+ * once it has settled (`RESIZE_SETTLE_MS`): a view tells one for every frame of a drag.
  */
-const THEME: Theme = {
-  background: rgb(TERMINAL_THEME.background),
-  foreground: rgb(TERMINAL_THEME.foreground),
-  cursor: rgb(TERMINAL_THEME.cursor),
-  cursorText: rgb(TERMINAL_THEME.cursorAccent),
-  selectionBackground: 0x264f78,
-  selectionForeground: null,
-  palette: xtermPalette(TERMINAL_COLORS.ansi.map(rgb)),
-};
+function settleSizes(source: BrokerSessionSource): void {
+  const tell = source.sendViewportHint.bind(source);
+  let told: ViewportHint | undefined;
+  let latest: ViewportHint | undefined;
+  let settling: ReturnType<typeof setTimeout> | undefined;
+  const hint = (next: ViewportHint) => {
+    clearTimeout(settling);
+    told = next;
+    latest = undefined;
+    settling = setTimeout(() => {
+      settling = undefined;
+      if (latest) hint(latest);
+    }, RESIZE_SETTLE_MS);
+    tell(next);
+  };
+  source.sendViewportHint = (next) => {
+    if (settling !== undefined && told?.visible === next.visible && told.focused === next.focused) latest = next;
+    else hint(next);
+  };
+}
+
+/** Tells each new size of what a view is sent, before the view draws the first of it */
+function onSize(source: BrokerSessionSource, changed: (size: GridSize) => void): void {
+  const subscribe = source.subscribe.bind(source);
+  let last: GridSize | undefined;
+  source.subscribe = (sink, options) =>
+    subscribe(
+      {
+        ...sink,
+        onFrame(frame) {
+          if (frame.size.cols !== last?.cols || frame.size.rows !== last.rows) changed((last = frame.size));
+          sink.onFrame(frame);
+        },
+      },
+      options,
+    );
+}
 
 /**
  * A path a program printed, with the line it names where it names one: `src/view.ts:42`, `./a/b.rs:7:3`.
@@ -135,9 +209,9 @@ export interface ViewSettings {
 }
 
 /**
- * The view settings the code settings give. A value that is unset, or not one the view knows, is the default:
+ * The view settings that the terminals' settings give. A value that is unset, or not one the view knows, is the default:
  * a hollow inactive cursor, and the links a program declared. Whether the cursor blinks is not among them: a view
- * draws the blink its session says, which the backend sets from the same settings (`cursorDefaultsOf`).
+ * draws the blink its session says, which the backend sets from the same settings (`arrangeCursor`).
  */
 export function viewSettingsOf(settings: { cursorInactiveStyle?: string; linkPreview?: string } | undefined): ViewSettings {
   const inactive = settings?.cursorInactiveStyle;
@@ -148,33 +222,61 @@ export function viewSettingsOf(settings: { cursorInactiveStyle?: string; linkPre
   };
 }
 
+/** What is looked for in a terminal */
+export interface Sought {
+  readonly text: string;
+  readonly matchCase: boolean;
+}
+
+/** What happened to a terminal, or didn't happen in it, that the person has to be told of once */
+export type TerminalNews =
+  /** Another shell is in the place of the one that was here */
+  | { readonly kind: 'restarted'; readonly pid: number | null }
+  /** What was to be pasted isn't in it */
+  | { readonly kind: 'not-pasted'; readonly why: 'too-large' | 'clipboard-unread' | 'not-taken' };
+
+/**
+ * What there is to show of a terminal beside its rows. It is kept with the terminal and is reactive, so a host that is
+ * mounted later shows what the one before it did, and none has to be told how things stand.
+ */
+export interface ShownTerminal {
+  /** Whether it goes on with its output, as it does until somebody scrolls back */
+  following: boolean;
+  hasSelection: boolean;
+  /** The commands the shell has marked, oldest first */
+  commands: readonly Command[];
+  /** Those whose output is folded away, by id: a view that is made again folds them again */
+  folded: ReadonlySet<number>;
+  /** What is looked for in it, while its find bar is open. A view that is made again looks for it again */
+  finding: Sought | null;
+  /**
+   * Which of how many places is marked, the newest being the first, and whether there may be more: a view holds so many, and a
+   * long history isn't looked through to its start. Not there until it is known
+   */
+  found: { readonly current: number; readonly total: number; readonly more: boolean } | undefined;
+  /** Why it isn't drawn as it is now: its connection ended and wasn't made again (`lost`), or what draws terminals didn't load */
+  undrawn: 'disconnected' | 'not-loaded' | null;
+  /** The last that happened to it. The next key that is pressed in it ends that: whoever goes on working in it has seen it */
+  news: TerminalNews | null;
+}
+
 interface PoolEntry {
   terminalId: string;
   /** The terminal as it was last described, which is what its view is drawn again from */
   info: TerminalInfo;
-  /** The session the view is drawing, by the broker's name for it. A restart puts a new one under the terminal */
+  /** What a terminal printed before, with no shell in it. It has the size that the terminal had, whatever its room here */
+  readonly isRecording: boolean;
+  /** The session to draw. A restart puts a new one under the terminal */
   session: string | undefined;
-  /**
-   * The pty this entry's view was drawn from. A restored terminal keeps its id and gets a **new** process,
-   * so the id cannot say whether what is on screen came from the shell that is answering now. The pid can.
-   */
-  pid: number | null;
+  /** The last time a broker was asked for that session: what it answers is drawn, and an older answer is not */
+  opening: Promise<BrokerSessionSource> | null;
   view: TerminalView | null;
-  /** What the terminal is mounted into while a host has it, which holds the view and what is said over it */
-  wrapper: HTMLDivElement;
-  /** Said over the terminal: that its shell ended, or that the one answering is new */
-  notice: HTMLDivElement;
+  /** What the view is drawn from, which is not the view's to end */
+  source: BrokerSessionSource | null;
   attachedContainer: HTMLElement | null;
   /** What the host showing this terminal asked to hear. Replaced by each host that attaches */
   handlers: TerminalAttachmentHandlers;
-  /** The commands whose output is folded away, by id: kept with the entry so a view made again folds them again */
-  folded: Set<number>;
-  /** Whether the view was following its output when the last host let go, which the next one starts from */
-  following: boolean;
-  /** The connection its view is drawn over ended and was not made again (`lost`) */
-  unreachable: boolean;
-  /** Says the find bar's count again, while one is open over this terminal */
-  recount: (() => void) | null;
+  shown: ShownTerminal;
 }
 
 /**
@@ -191,28 +293,21 @@ export interface TerminalAttachment {
   selectAll(): void;
   /**
    * Pastes into the program, which is told it is a paste where it asked to be. Text that could run a
-   * command is shown to the person first and sent only if they say so.
+   * command is shown to the person first and sent only if they say so. One that can't be sent is said (`ShownTerminal.news`).
    */
   paste(text: string): void;
+  /** Pastes what is on the clipboard, in the same way */
+  pasteClipboard(): Promise<void>;
   /** Clears the screen the way the keyboard does, by asking the program to */
   clear(): void;
-  /** Opens the bar for finding text in the terminal and its history */
-  find(): void;
-  /** Copies what the last finished command printed, answering whether there was one */
+  /** Looks for a text in the terminal and its history, and marks where it is (`ShownTerminal`). Nothing to look for ends it */
+  find(sought: Sought | null): void;
+  /** Marks the next place where it was found, which is older, or the one before */
+  stepTo(to: 'next' | 'previous'): void;
+  /** Copies what the last finished command printed (`lastWithOutput`), answering whether there was one */
   copyLastOutput(): Promise<boolean>;
-  /** Whether the shell has marked any command, which is what the command actions need */
-  hasCommands(): boolean;
-  /** The commands the shell has marked, as the view last heard them, oldest first */
-  commands(): readonly Command[];
   /** Copies what one command printed, answering whether there was any to copy */
   copyCommand(command: Command): Promise<boolean>;
-  /**
-   * Types a command's text into the shell and presses Enter, as the person would: it runs again. The shell is the one that
-   * decides what that means, which for a command with effects is the person's to choose here.
-   */
-  rerun(text: string): void;
-  /** Whether a command's output is folded away in the terminal */
-  isFolded(command: Command): boolean;
   /** Folds a command's output away, or shows it again: its header is one row where the output starts */
   setFolded(command: Command, folded: boolean): void;
   /** Only where the user asked for it: an attach is not a request */
@@ -226,63 +321,36 @@ export interface TerminalAttachment {
   refit(): void;
   /** Follow the output again, from wherever the user had scrolled back to */
   followOutput(): void;
-  /**
-   * This host is done. Idempotent, and a no-op once another host has taken the terminal over.
-   *
-   * **Answers whether this call is what let the terminal go**, which a host needs in order to say so: the
-   * backend holds a terminal's grid to the smallest fit of the windows showing it, and a window that has
-   * stopped showing one tells it to drop that fit. A host another has taken over from has nothing to tell —
-   * during a remount the new host attaches before the old one releases, and a message from the old one
-   * would drop the fit the new one just recorded.
-   */
-  release(): boolean;
+  /** Tries once more to draw a terminal that couldn't be (`ShownTerminal.undrawn`) */
+  reconnect(): void;
+  /** The person has read what happened to it (`ShownTerminal.news`) */
+  dismissNews(): void;
+  /** This host is done. Idempotent, and a no-op once another host has taken the terminal over */
+  release(): void;
 }
 
-/** What a host wants to hear about. Each is optional: a host that does not draw a control does not ask */
+/** What happens in a terminal that its host has to act on. How the terminal is, a host reads (`ShownTerminal`) */
 export interface TerminalAttachmentHandlers {
-  /**
-   * How many cells fit this host, and the size of one in pixels. The grid a session runs at is the
-   * backend's to decide — several windows may be showing it — so this is a report of what would fit here.
-   */
-  onResize?(size: { cols: number; rows: number; cellWidth?: number; cellHeight?: number }): void;
-  onSelectionChange?(hasSelection: boolean): void;
-  /** Whether the session is following its output, which a host draws a scroll control from */
-  onFollowingChange?(following: boolean): void;
   /** A path a program printed was clicked: the file it names, and where in it when the program said */
   onOpenPath?(path: string, at: { line: number; column: number } | undefined): void;
-  /** The commands the shell has marked, each time they are heard: the list a host draws its command blocks from */
-  onCommands?(commands: readonly Command[]): void;
+  /** The keys that find words were pressed in it (`FIND_SHORTCUT`) */
+  onFind?(): void;
+  /** A text is about to be pasted that could run a command: answers whether the person said that it may be */
+  onPaste?(text: string): Promise<boolean>;
 }
 
-const exitedNotice = (info: TerminalInfo, code: number | null) =>
-  info.exited?.unreached
-    ? info.target
-      ? `Not connected to ${info.target.label}. Restart the terminal to connect.`
-      : 'Its shell could not be started. Restart the terminal to try again.'
-    : `The shell ended ${code === null ? 'without a status (a signal)' : `with status ${code}`}. Nothing new will appear here.`;
+/** The session a terminal is drawn from while its shell runs. One that ended is not drawn again: its last screen stays */
+const running = ({ session, exited }: TerminalInfo): string | undefined => (exited ? undefined : session);
 
-const unreachableNotice =
-  'The connection this terminal is drawn over ended and could not be made again. Restart the terminal, or reload the window.';
+/** Whether what is typed goes to the terminal. Its find bar and its menu are its host's, and not in its view */
+const hasKeys = ({ view }: PoolEntry): boolean => view?.element.contains(document.activeElement) ?? false;
 
-// eslint-disable-next-line no-control-regex
-const CONTROL_CHARACTERS = /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g;
-
-/**
- * Text as a person can read all of it: a control character as the symbol that names it, so a paste hiding
- * a backspace or an escape shows that it does. Line ends and tabs are left as what they are.
- */
-const shown = (text: string): string =>
-  text.replace(CONTROL_CHARACTERS, (character) => String.fromCodePoint(0x2400 + character.codePointAt(0)!)).replace(/\u007f/g, '\u2421');
-
-/** One connection to a broker: the bytes, what speaks the view protocol over them, and whether it ever answered */
+/** One connection to a broker: the bytes, what speaks the broker's protocol over them, and whether it ever answered */
 interface BrokerConnection {
   stream: TerminalViewStream;
-  views: BrokerViews;
+  client: Promise<TerminalClient>;
   heard: boolean;
 }
-
-const restartedNotice = (pid: number | null) =>
-  `New shell${pid === null ? '' : ` (pid ${pid})`}. The previous session ended; this is a new one.`;
 
 class TerminalPool {
   private entries = new Map<string, PoolEntry>();
@@ -319,29 +387,36 @@ class TerminalPool {
   private latest = new Map<string, TerminalInfo>();
   /** The brokers a connection has been made again to since anything last said to try: `lost` tries once */
   private retried = new Set<string>();
+  /** The terminal that has the keys as soon as it is on the screen and drawn, whichever host shows it then */
+  private toFocus: string | null = null;
+  /** Counts what a person asks the keys for, and each press after that somewhere else: what was asked before it is over */
+  private asked = 0;
   /** By broker: `''` for the app's own, and a target's key for one somewhere else */
   private connections = new Map<string, BrokerConnection>();
   /** Unregisters this pool's renderer teardown hook once all views are gone. */
   private unregisterDispose: (() => void) | null = null;
+  /** Stops redrawing the views as the window changes theme, once all views are gone. */
+  private unfollowTheme: (() => void) | null = null;
+  /** The pictures of every view, so that the memory they take is bounded once and not for each terminal */
+  private images: ImageCache | null = null;
 
   /**
-   * This window's connection to the broker a terminal's session is on: the app's own, or the one a
+   * This window's client of the broker a terminal's session is on: the app's own, or the one a
    * target's key names. One for each broker, however many of its sessions are drawn.
    */
-  private connection(target: string | undefined): BrokerViews {
+  private client(target: string | undefined, { TerminalClient }: Drawing): Promise<TerminalClient> {
     const key = target ?? '';
     const open = this.connections.get(key);
-    if (open) return open.views;
+    if (open) return open.client;
     const stream = terminalViews(target);
-    const connection: BrokerConnection = { stream, views: new BrokerViews(stream), heard: false };
+    const connection: BrokerConnection = { stream, client: TerminalClient.connect(stream), heard: false };
     this.connections.set(key, connection);
     stream.onData(() => {
       connection.heard = true;
     });
-    // Over either way: the socket went, or what arrived on it was not the protocol
+    // Over either way: the socket went, or the client closed it because what arrived was not the protocol
     stream.onClose(() => this.lost(key, connection));
-    connection.views.onClose(() => this.lost(key, connection));
-    return connection.views;
+    return connection.client;
   }
 
   /**
@@ -360,31 +435,17 @@ class TerminalPool {
     const again = connection.heard && !this.retried.has(key);
     if (again) this.retried.add(key);
     for (const entry of this.entries.values()) {
-      if (entry.session === undefined || (entry.info.target?.key ?? '') !== key) continue;
-      if (again) {
-        this.draw(entry, entry.info);
-      } else {
-        entry.unreachable = true;
-        this.say(entry, unreachableNotice, 'unreachable');
-      }
+      if (running(entry.info) === undefined || (entry.info.target?.key ?? '') !== key) continue;
+      if (again) this.draw(entry, entry.info);
+      else entry.shown.undrawn = 'disconnected';
     }
   }
 
-  /** Draws an entry again whose connection could not be made, because something has said to try */
+  /** Draws an entry again that could not be, because something has said to try */
   private reach(entry: PoolEntry): void {
-    if (!entry.unreachable) return;
+    if (!entry.shown.undrawn) return;
     this.retried.delete(entry.info.target?.key ?? '');
     this.draw(entry, entry.info);
-    this.say(entry, null);
-  }
-
-  /**
-   * Says on the terminal that its shell has gone, where the user is already looking. The screen as it
-   * ended stays: a shell that died badly leaves the reason on it.
-   */
-  noteExit(terminalId: string, code: number | null): void {
-    const entry = this.entries.get(terminalId);
-    if (entry) this.say(entry, exitedNotice(entry.info, code), 'ended');
   }
 
   /**
@@ -415,76 +476,189 @@ class TerminalPool {
     entry.info = info;
     // **A shell that ended leaves its screen.** The terminal is kept so what the shell last said can be
     // read, and its view is what holds that: it goes when a new shell is drawn or the terminal does
-    if (info.session === undefined) return;
-    if (info.session === entry.session) {
+    const session = running(info);
+    if (session === undefined) return;
+    if (session === entry.session) {
       // Described again with the shell it had: worth one more try at a connection that could not be made
       this.reach(entry);
       return;
     }
-    const replaced = entry.session !== undefined && info.session !== undefined;
+    const replaced = entry.session !== undefined;
+    // A command's number is its session's own
+    entry.shown.folded = new Set();
     this.draw(entry, info);
-    if (replaced) this.say(entry, restartedNotice(info.pid), 'restarted');
-    else if (info.session !== undefined) this.say(entry, null);
+    entry.shown.news = replaced ? { kind: 'restarted', pid: info.pid } : null;
   }
 
-  private say(entry: PoolEntry, text: string | null, kind?: 'ended' | 'restarted' | 'unreachable'): void {
-    entry.notice.textContent = text ?? '';
-    entry.notice.style.display = text === null ? 'none' : 'block';
-    entry.notice.dataset.terminalNotice = kind ?? '';
+  /** Draws what came to be shown while what draws it was loading, or says of it that it can't be */
+  private async drawOnceLoaded(): Promise<void> {
+    const loaded = await loadDrawing().then(
+      () => true,
+      () => false,
+    );
+    for (const entry of this.entries.values()) {
+      if (entry.session === undefined || entry.opening) continue;
+      if (loaded) this.draw(entry, entry.info);
+      else entry.shown.undrawn = 'not-loaded';
+    }
   }
 
-  /** Replaces the entry's view with one of the session `info` names, mounted where the old one was */
+  /** Draws the session `info` names, once its broker has answered: what is on the screen stays there until then */
   private draw(entry: PoolEntry, info: TerminalInfo): void {
-    const mounted = entry.attachedContainer !== null;
-    entry.view?.dispose();
-    entry.view = null;
+    const session = running(info);
     entry.info = info;
-    entry.session = info.session;
-    entry.pid = info.pid;
-    entry.unreachable = false;
-    if (info.session === undefined) return;
+    entry.session = session;
+    entry.shown.undrawn = null;
+    if (session === undefined) return;
+    if (!drawing) {
+      void this.drawOnceLoaded();
+      return;
+    }
+    const drawnBy = drawing;
+    const opening = this.client(info.target?.key, drawnBy).then((client) => client.attachSession(sessionNumber(session)));
+    entry.opening = opening;
+    opening.then(
+      (source) => {
+        if (entry.opening === opening) this.show(entry, source, drawnBy);
+        else source.dispose();
+      },
+      // Its connection ended, which `lost` hears of, or its session did, which the surface tells
+      () => {},
+    );
+  }
 
-    const source = this.connection(info.target?.key).open(info.session);
+  /** Puts a view of `source` in the place of the one the entry has */
+  private show(entry: PoolEntry, source: BrokerSessionSource, drawnBy: Drawing): void {
+    // Whoever types in the one that goes types on in the one that comes
+    const isTypedIn = hasKeys(entry);
+    this.undraw(entry);
+    settleSizes(source);
+    this.images ??= new drawnBy.ImageCache();
     const clock = hostClock();
-    const view = new TerminalView(source, {
+    // All of a recording is drawn, in smaller letters where that takes them: of more rows than it has room for a view cuts off
+    // the newest, and what stands under a recording takes some of the room that its terminal had
+    let recorded: GridSize | undefined;
+    const showWhole = () => {
+      if (recorded && entry.attachedContainer) view.setFont(fontToShow(recorded, entry.attachedContainer, drawnBy));
+    };
+    if (entry.isRecording) {
+      onSize(source, (size) => {
+        recorded = size;
+        showWhole();
+      });
+    }
+    // On a 2D canvas, which is what a view draws on by itself. The package can draw with WebGL too, and both keep up with the
+    // display (2026-12-24, a screen painted anew all the time): that one takes 12 % of the window's time where this one takes
+    // 19 %, and 100 MB more of its memory. But a page may hold few WebGL contexts at a time, and a view is kept for as long as
+    // its terminal is: with 21 terminals the first ones had lost theirs, and were drawn in lighter letters than the others.
+    const view: TerminalView = new drawnBy.TerminalView(source, {
       font: FONT,
-      theme: THEME,
+      theme: terminalTheme(drawnBy),
+      onFit: showWhole,
+      imageCache: this.images,
       // A path is opened as a file on this machine, which a path printed on another machine does not name
-      detectors: info.target ? [] : [paths],
+      detectors: entry.info.target ? [] : [paths],
       // Where each command began, coloured by how it ended
       gutter: COMMAND_GUTTER,
       ...(clock && { clock }),
       onKey: (event) => this.shortcut(entry, event),
-      onFit: (fit) =>
-        entry.handlers.onResize?.({ cols: fit.columns, rows: fit.rows, cellWidth: fit.cellWidth, cellHeight: fit.cellHeight }),
       onFollowingChange: (following) => {
-        entry.following = following;
-        entry.handlers.onFollowingChange?.(following);
+        entry.shown.following = following;
       },
-      onSelectionChange: (selected) => entry.handlers.onSelectionChange?.(selected),
-      // Output moved what an open find bar counts: the match it is on, how many, or whether there are more
-      onFound: () => entry.recount?.(),
+      onSelectionChange: (selected) => {
+        entry.shown.hasSelection = selected;
+      },
+      // Output goes on to change where it is found. The end of a search says so too, with nothing found
+      onFound: (found) => {
+        if (entry.shown.finding?.text) entry.shown.found = found;
+      },
       // A URL from a terminal is whatever a program printed, so it goes through the app's own policy for
       // what may be opened; a path is the feature's to resolve against where the shell is
       onLink: (link) => {
         if (link.kind === 'path') this.openPath(entry, link.target);
         else openProgramLink(link.target);
       },
-      confirmPaste: (text) => this.confirmPaste(entry, text),
+      // Nothing is pasted that nobody could be asked about
+      confirmPaste: async (text) => (await entry.handlers.onPaste?.(text)) ?? false,
+      onPasteError: (error) => this.notPasted(entry, error),
       copyOnSelect: this.copyOnSelect,
       cursorInactive: this.viewSettings.cursorInactive,
       linkPreview: this.viewSettings.linkPreview,
       onCommands: (commands) => {
         this.applyFolds(entry);
-        entry.handlers.onCommands?.(commands);
+        // The view goes on writing in the list it hands over
+        entry.shown.commands = [...commands];
       },
     });
     view.element.dataset.apackTerminal = entry.terminalId;
+    entry.source = source;
     entry.view = view;
     this.unregisterDispose ??= onHostDispose(() => this.disposeAll());
-    this.applyFolds(entry);
-    if (mounted) view.mount(entry.wrapper);
+    this.unfollowTheme ??= onThemeChange(() => {
+      const theme = terminalTheme(drawnBy);
+      for (const drawn of this.entries.values()) drawn.view?.setTheme(theme);
+    });
+    // It begins at the end of its output, wherever the one before was scrolled to
+    Object.assign(entry.shown, {
+      following: true,
+      hasSelection: false,
+      commands: view.commands,
+      found: undefined,
+    } satisfies Partial<ShownTerminal>);
+    if (entry.attachedContainer) view.mount(entry.attachedContainer);
+    if (isTypedIn) view.focus();
+    this.giveKeys(entry);
+    if (entry.shown.finding) void this.look(entry);
   }
+
+  private undraw(entry: PoolEntry): void {
+    entry.view?.dispose();
+    entry.source?.dispose();
+    entry.view = null;
+    entry.source = null;
+  }
+
+  /**
+   * Notes that a person wants to type in a terminal that is still to be made. `focus` is told what this answers once there is
+   * one, and gives it no keys where they have pressed somewhere else since, or gone to another
+   */
+  askForKeys(): number {
+    // Before what is pressed hears of it, which may ask anew
+    globalThis.window?.addEventListener('pointerdown', this.pressed, { capture: true });
+    return (this.asked += 1);
+  }
+
+  /** Whether what somebody types goes to this terminal */
+  isTypedIn(terminalId: string): boolean {
+    const entry = this.entries.get(terminalId);
+    return entry !== undefined && hasKeys(entry);
+  }
+
+  /**
+   * Gives a terminal the keys, for a person who goes to it: at once where it is on the screen, else as it comes there. One whose
+   * shell has gone may never be drawn, and is waited for only while another one starts in it
+   */
+  focus(terminalId: string, { asked = this.askForKeys(), isStarting = false }: { asked?: number; isStarting?: boolean } = {}): void {
+    if (asked !== this.asked) return;
+    const entry = this.entries.get(terminalId);
+    const isGone = entry !== undefined && entry.session === undefined && !isStarting;
+    this.toFocus = isGone ? null : terminalId;
+    if (entry) this.giveKeys(entry);
+  }
+
+  private giveKeys(entry: PoolEntry): void {
+    if (this.toFocus !== entry.terminalId || !entry.attachedContainer || !entry.view) return;
+    this.toFocus = null;
+    entry.view.focus();
+  }
+
+  /** Somebody who presses elsewhere means to go on there. A press where the terminal is to be drawn asks for it once more */
+  private readonly pressed = ({ target }: Event): void => {
+    const place = this.toFocus === null ? null : this.entries.get(this.toFocus)?.attachedContainer;
+    if (target instanceof Node && place?.contains(target)) return;
+    this.asked += 1;
+    this.toFocus = null;
+  };
 
   /**
    * Folds the output of each command the entry has folded, where the view has its position. A command whose output has no
@@ -494,9 +668,9 @@ class TerminalPool {
     if (!entry.view) return;
     const folds = entry.view.commands
       .filter(
-        (command) => entry.folded.has(command.id) && command.output !== null && command.end !== null && command.end - 1 > command.output,
+        ({ id, outputLine, endLine }) => entry.shown.folded.has(id) && outputLine !== null && endLine !== null && endLine - 1 > outputLine,
       )
-      .map((command) => ({ first: command.output!, last: command.end! - 1 }))
+      .map(({ outputLine, endLine }) => ({ first: outputLine!, last: endLine! - 1 }))
       .sort((a, b) => a.first - b.first);
     // The view refuses overlapping folds by throwing, and that throw would surface inside the shell's command callback.
     // Two commands cannot share output rows, so an overlap is a stale position: the earlier fold is kept and the later dropped.
@@ -520,107 +694,53 @@ class TerminalPool {
     );
   }
 
-  /** The keys that are the app's rather than the program's: finding text on the screen */
+  /** The keys that are the app's rather than the program's */
   private shortcut(entry: PoolEntry, event: KeyboardEvent): boolean {
-    if (event.type !== 'keydown' || event.code !== 'KeyF' || event.altKey) return false;
-    // Control-F belongs to the shell everywhere but here, where Command is the app's key
-    const held = MAC ? event.metaKey && !event.ctrlKey : event.ctrlKey && event.shiftKey;
-    if (!held) return false;
-    this.openFind(entry);
+    if (event.type !== 'keydown') return false;
+    entry.shown.news = null;
+    if (shortcutOf(event) !== FIND_SHORTCUT) return false;
+    entry.handlers.onFind?.();
     return true;
   }
 
-  /**
-   * A bar over the terminal for finding text in it and its history: what to find, which match of how
-   * many, and the way to the next and the one before.
-   *
-   * Asked of the session, not of the rows this window holds — a window keeps only the lines it has been
-   * shown — so a match in history nobody has scrolled to is found too.
-   */
-  private openFind(entry: PoolEntry): void {
-    const open = entry.wrapper.querySelector<HTMLInputElement>('[data-terminal-find] input');
-    if (open) {
-      open.focus();
-      open.select();
+  private async paste(entry: PoolEntry, text: string): Promise<void> {
+    try {
+      if (!entry.view) throw new Error('Nothing draws the terminal yet');
+      await entry.view.paste(text);
+    } catch (error) {
+      this.notPasted(entry, error);
+    }
+  }
+
+  /** What was pasted didn't reach the program, by a key or from the menu: its connection has gone, or it is more than fits in one message */
+  private notPasted(entry: PoolEntry, error: unknown): void {
+    const isTooLarge = drawing !== undefined && error instanceof drawing.WireError && error.kind === 'LimitExceeded';
+    entry.shown.news = { kind: 'not-pasted', why: isTooLarge ? 'too-large' : 'not-taken' };
+  }
+
+  private async pasteClipboard(entry: PoolEntry): Promise<void> {
+    let text: string;
+    try {
+      text = await navigator.clipboard.readText();
+    } catch {
+      entry.shown.news = { kind: 'not-pasted', why: 'clipboard-unread' };
       return;
     }
-    const bar = document.createElement('div');
-    bar.dataset.terminalFind = '';
-    bar.style.cssText =
-      'position:absolute;top:6px;right:18px;z-index:4;display:flex;align-items:center;gap:6px;'
-      + 'padding:4px 6px;border-radius:6px;background:#2d2d2d;border:1px solid #444;color:#ddd;'
-      + 'font:12px system-ui,sans-serif;box-shadow:0 4px 16px rgb(0 0 0 / 0.5)';
-    const input = document.createElement('input');
-    input.type = 'text';
-    input.placeholder = 'Find';
-    input.setAttribute('aria-label', 'Find in terminal');
-    input.style.cssText =
-      'width:180px;padding:3px 6px;border-radius:4px;border:1px solid #555;background:#1e1e1e;color:inherit;font:inherit;outline:none';
-    const count = document.createElement('span');
-    count.dataset.terminalFindCount = '';
-    // Announced as it changes, so a screen reader hears the count and the match it is on
-    count.setAttribute('role', 'status');
-    count.setAttribute('aria-live', 'polite');
-    count.style.cssText = 'min-width:56px;text-align:center;color:#999';
-    let matchCase = false;
-    const said = () => {
-      const { current, total, more } = entry.view?.found ?? { current: 0, total: 0, more: false };
-      // `more` is that there are, or may be, matches beyond the ones counted: past the highlights the view
-      // holds, or further back than the search looked. So a count says so, and a search that found nothing
-      // without looking through everything says that, where one that did says there are none
-      const none = more ? 'None in the newest output' : 'No results';
-      count.textContent = input.value === '' ? '' : total === 0 ? none : `${current} of ${more ? `${total}+` : total}`;
-    };
-    entry.recount = said;
-    const search = () => entry.view?.find(input.value, { matchCase }).then(said);
-    const step = (direction: -1 | 1) => {
-      entry.view?.findNext(direction);
-      said();
-    };
-    const close = () => {
-      bar.remove();
-      entry.recount = null;
-      void entry.view?.find('');
-      entry.view?.focus();
-    };
-    const button = (label: string, title: string, act: () => void) => {
-      const made = document.createElement('button');
-      made.textContent = label;
-      made.title = title;
-      made.setAttribute('aria-label', title);
-      made.style.cssText = 'padding:2px 6px;border-radius:4px;border:none;background:transparent;color:inherit;font:inherit;cursor:pointer';
-      made.addEventListener('click', act);
-      return made;
-    };
-    input.addEventListener('input', () => {
-      void search();
-    });
-    bar.addEventListener('keydown', (event) => {
-      // Typed here, not at the program under the bar
-      event.stopPropagation();
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        close();
-      } else if (event.key === 'Enter') step(event.shiftKey ? -1 : 1);
-    });
-    // Whether the needle's letters must match in their own case; off, either case matches
-    const caseToggle = button('Aa', 'Match case', () => {
-      matchCase = !matchCase;
-      caseToggle.setAttribute('aria-pressed', String(matchCase));
-      caseToggle.style.background = matchCase ? '#555' : 'transparent';
-      if (input.value !== '') void search();
-    });
-    caseToggle.setAttribute('aria-pressed', 'false');
-    bar.append(
-      input,
-      caseToggle,
-      count,
-      button('↑', 'Older match', () => step(1)),
-      button('↓', 'Newer match', () => step(-1)),
-      button('✕', 'Close', close),
-    );
-    entry.wrapper.appendChild(bar);
-    input.focus();
+    if (text) await this.paste(entry, text);
+  }
+
+  /**
+   * Has the view look for what is sought, and says where it is once it has: of what output changes after that the view tells
+   * (`onFound`). It asks the session and not the rows this window holds, which are the ones it has been shown, so what is in
+   * the history that nobody has scrolled to is found too.
+   */
+  private async look(entry: PoolEntry): Promise<void> {
+    const { view, shown } = entry;
+    const { finding } = shown;
+    if (!finding?.text) shown.found = undefined;
+    if (!view) return;
+    await view.find(finding?.text ?? '', { matchCase: finding?.matchCase ?? false });
+    if (view === entry.view && finding?.text && finding === shown.finding) shown.found = view.found;
   }
 
   /**
@@ -629,99 +749,50 @@ class TerminalPool {
    */
   private async copyLastOutput(entry: PoolEntry): Promise<boolean> {
     const view = entry.view;
-    const last = view?.commands.filter((command) => command.outcome.kind !== 'running' && command.output !== null).at(-1);
+    const last = view && lastWithOutput(view.commands);
     if (!view || !last || !view.selectOutput(last)) return false;
     return view.copy();
   }
 
   /**
-   * Shows the person a paste that could run a command, and answers whether they said to send it.
+   * Has a terminal drawn, and answers with what there is to show of it: the same for as long as the terminal is there.
    *
-   * Asked over the terminal it is for, and with the text itself: what makes a paste dangerous is what is
-   * in it, and a question without the answer on screen is one nobody can answer.
-   */
-  private confirmPaste(entry: PoolEntry, text: string): Promise<boolean> {
-    return new Promise((resolve) => {
-      const asking = document.createElement('div');
-      asking.dataset.terminalPasteConfirm = '';
-      asking.style.cssText =
-        'position:absolute;left:8px;right:8px;bottom:8px;z-index:4;padding:10px 12px;border-radius:6px;'
-        + 'background:#2d2d2d;color:#e5e5e5;font:12px system-ui,sans-serif;box-shadow:0 4px 16px rgb(0 0 0 / 0.5)';
-      const lines = text.split(/\r\n|\r|\n/);
-      const title = document.createElement('div');
-      title.textContent = `This paste has ${lines.length} line${lines.length === 1 ? '' : 's'} and would run as it is pasted.`;
-      // All of it, in a box that scrolls: the line that does the damage need not be among the first
-      const pasting = document.createElement('pre');
-      pasting.textContent = shown(lines.join('\n'));
-      pasting.style.cssText =
-        'margin:8px 0;padding:6px 8px;max-height:120px;overflow:auto;background:#1e1e1e;border-radius:4px;'
-        + `font:12px ${FONT.family};white-space:pre-wrap;word-break:break-all`;
-      const answer = (pasted: boolean) => {
-        asking.remove();
-        entry.view?.focus();
-        resolve(pasted);
-      };
-      const button = (label: string, pasted: boolean) => {
-        const made = document.createElement('button');
-        made.textContent = label;
-        made.dataset.terminalPasteAnswer = pasted ? 'paste' : 'cancel';
-        made.style.cssText =
-          'margin-right:8px;padding:4px 10px;border-radius:4px;border:1px solid #555;'
-          + `background:${pasted ? '#0e639c' : 'transparent'};color:inherit;font:inherit;cursor:pointer`;
-        made.addEventListener('click', () => answer(pasted));
-        return made;
-      };
-      asking.append(title, pasting, button('Paste anyway', true), button('Cancel', false));
-      asking.addEventListener('keydown', (event) => {
-        if (event.key !== 'Escape') return;
-        event.preventDefault();
-        answer(false);
-      });
-      entry.wrapper.appendChild(asking);
-      (asking.lastElementChild as HTMLButtonElement).focus();
-    });
-  }
-
-  /** The entry for a terminal, made the first time it is asked for */
-  /**
    * **A host's description is used only where the surface has given none.** A host is mounted with the
    * terminal as it was when its tab was made, and the surface says what becomes of every terminal
    * (`describe`, `syncProcesses`) — so what a host holds can name a session that has ended,
    * and drawing that would put a dead screen over a terminal whose shell is running.
    */
-  ensure(described: TerminalInfo): PoolEntry {
+  ensure(described: TerminalInfo, { isRecording = false }: { isRecording?: boolean } = {}): Readonly<ShownTerminal> {
     const info = this.latest.get(described.id) ?? described;
     const existing = this.entries.get(info.id);
     if (existing) {
       this.follow(existing, info);
-      return existing;
+      return existing.shown;
     }
-    const wrapper = document.createElement('div');
-    wrapper.style.cssText = 'position:relative;height:100%;width:100%';
-    const notice = document.createElement('div');
-    notice.style.cssText =
-      'display:none;position:absolute;left:0;right:0;bottom:0;z-index:3;padding:4px 10px;'
-      + 'background:rgb(30 30 30 / 0.92);color:#bbb;border-top:1px solid #444;font:12px system-ui,sans-serif;pointer-events:none';
-    wrapper.appendChild(notice);
     const entry: PoolEntry = {
       terminalId: info.id,
       info,
+      isRecording,
       session: undefined,
-      pid: info.pid,
+      opening: null,
       view: null,
-      wrapper,
-      notice,
+      source: null,
       attachedContainer: null,
       handlers: {},
-      following: true,
-      unreachable: false,
-      folded: new Set(),
-      recount: null,
+      shown: shallowReactive({
+        following: true,
+        hasSelection: false,
+        commands: [],
+        folded: new Set<number>(),
+        finding: null,
+        found: undefined,
+        undrawn: null,
+        news: null,
+      }),
     };
     this.entries.set(info.id, entry);
     this.draw(entry, info);
-    if (info.exited) this.say(entry, exitedNotice(info, info.exited.code), 'ended');
-    return entry;
+    return entry.shown;
   }
 
   /**
@@ -735,123 +806,109 @@ class TerminalPool {
     if (!entry) return null;
 
     let released = false;
-    let settling: ReturnType<typeof setTimeout> | undefined;
-    let toldAt = 0;
-    let fitted: Parameters<NonNullable<TerminalAttachmentHandlers['onResize']>>[0] | undefined;
-    const tell = () => {
-      if (released || !fitted) return;
-      toldAt = Date.now();
-      handlers.onResize?.(fitted);
-    };
-    entry.handlers = {
-      ...handlers,
-      // A drag reports a fit a frame; the pty hears once it has settled
-      onResize: (size) => {
-        if (released) return;
-        fitted = size;
-        if (settling) return;
-        const since = Date.now() - toldAt;
-        if (since >= RESIZE_SETTLE_MS) tell();
-        else
-          settling = setTimeout(() => {
-            settling = undefined;
-            tell();
-          }, RESIZE_SETTLE_MS - since);
-      },
-    };
+    entry.handlers = handlers;
 
     // A person is looking at it: a reason to try a connection that could not be made
     this.reach(entry);
     if (entry.attachedContainer !== host) {
       entry.view?.unmount();
-      host.appendChild(entry.wrapper);
       entry.attachedContainer = host;
-      entry.view?.mount(entry.wrapper);
+      entry.view?.setVisible(true);
+      entry.view?.mount(host);
     }
-    handlers.onFollowingChange?.(entry.following);
+    this.giveKeys(entry);
 
     return {
       terminalId,
       copy: () => entry.view?.copy() ?? Promise.resolve(false),
       selectAll: () => entry.view?.selectAll(),
-      paste: (text) => {
-        void entry.view?.paste(text);
-      },
+      paste: (text) => void this.paste(entry, text),
+      pasteClipboard: () => this.pasteClipboard(entry),
       clear: () => entry.view?.clear(),
-      find: () => this.openFind(entry),
+      find: (sought) => {
+        entry.shown.finding = sought;
+        void this.look(entry);
+      },
+      stepTo: (to) => entry.view?.findNext(to === 'next' ? 1 : -1),
       copyLastOutput: () => this.copyLastOutput(entry),
-      hasCommands: () => (entry.view?.commands.length ?? 0) > 0,
-      commands: () => entry.view?.commands ?? [],
       copyCommand: (command) => entry.view?.copyCommand(command) ?? Promise.resolve(false),
-      isFolded: (command) => entry.folded.has(command.id),
       setFolded: (command, folded) => {
-        if (folded) entry.folded.add(command.id);
-        else entry.folded.delete(command.id);
+        const others = [...entry.shown.folded].filter((id) => id !== command.id);
+        entry.shown.folded = new Set(folded ? [...others, command.id] : others);
         this.applyFolds(entry);
       },
-      rerun: (text) => {
-        entry.view?.typeText(`${text}\r`);
+      focus: () => {
+        if (!released) this.focus(terminalId);
       },
-      focus: () => entry.view?.focus(),
       refit: () => {
         if (!released) entry.view?.fit();
       },
       followOutput: () => entry.view?.follow(),
+      reconnect: () => this.reach(entry),
+      dismissNews: () => {
+        entry.shown.news = null;
+      },
       release: () => {
-        if (released) return false;
+        if (released) return;
         released = true;
-        if (settling) clearTimeout(settling);
-        return this.detach(terminalId, host);
+        this.detach(terminalId, host);
       },
     };
   }
 
-  /** Takes a terminal out of `host`, if `host` is where it is. Answers whether it was */
-  detach(terminalId: string, host?: HTMLElement): boolean {
+  /** Takes a terminal out of `host`, if `host` is where it is */
+  private detach(terminalId: string, host: HTMLElement): void {
     const entry = this.entries.get(terminalId);
-    if (!entry) return false;
-    if (host && entry.attachedContainer !== host) return false;
+    if (entry?.attachedContainer !== host) return;
+    // It has them again where it is shown next, unless they were asked for elsewhere: its host may only have been drawn anew
+    if (hasKeys(entry)) this.toFocus ??= terminalId;
+    // Told first: a view that is unmounted says nothing, and the broker would go on fitting the terminal to it
+    entry.view?.setVisible(false);
     entry.view?.unmount();
-    entry.wrapper.remove();
     entry.attachedContainer = null;
     entry.handlers = {};
-    return true;
   }
 
-  isFollowingOutput(terminalId: string): boolean {
-    return this.entries.get(terminalId)?.following ?? true;
+  /** Whether this window has the terminal on its screen */
+  isShown(terminalId: string): boolean {
+    return Boolean(this.entries.get(terminalId)?.attachedContainer);
   }
 
   /** The terminal is gone: its view with it */
   dispose(terminalId: string): void {
     const entry = this.entries.get(terminalId);
     if (!entry) return;
-    entry.view?.dispose();
-    entry.wrapper.remove();
+    entry.opening = null;
+    this.undraw(entry);
+    if (this.toFocus === terminalId) this.toFocus = null;
     this.entries.delete(terminalId);
     this.latest.delete(terminalId);
-    if (this.entries.size === 0) {
-      const unregister = this.unregisterDispose;
-      this.unregisterDispose = null;
-      unregister?.();
-    }
+    if (this.entries.size === 0) this.unfollowWindow();
+  }
+
+  /** No view is left to redraw as the window changes theme, or to end with it */
+  private unfollowWindow(): void {
+    const unregister = this.unregisterDispose;
+    this.unregisterDispose = null;
+    unregister?.();
+    this.unfollowTheme?.();
+    this.unfollowTheme = null;
   }
 
   /** The surface is going: every view, and every connection they were drawn over */
   disposeAll(): void {
-    const unregister = this.unregisterDispose;
-    this.unregisterDispose = null;
-    unregister?.();
+    this.unfollowWindow();
     for (const id of this.entries.keys()) this.dispose(id);
     const open = [...this.connections.values()];
     // Emptied first, so a connection closing here is not one that was lost
     this.connections.clear();
     this.latest.clear();
     this.retried.clear();
-    for (const { views, stream } of open) {
-      views.close();
-      stream.close();
-    }
+    this.toFocus = null;
+    globalThis.window?.removeEventListener('pointerdown', this.pressed, { capture: true });
+    for (const { stream } of open) stream.close();
+    this.images?.dispose();
+    this.images = null;
   }
 }
 

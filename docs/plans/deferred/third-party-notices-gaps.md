@@ -42,11 +42,11 @@ below says these notices are owed; or when an upstream starts shipping its own, 
 **What.** The notices learn what a built-in pack inlined from its bundles' source maps and esbuild's module comments
 (`packBundledPackages`). The pack's stylesheet (`dist/runtime/fe.css`) has neither: Vite writes no source map for the
 CSS of a build. A package a pack imports only CSS from is therefore credited by nothing. Tailwind, which writes the
-utilities, is credited by name whenever a pack has CSS. On 2026-11-20 the built-in pack imported stylesheets from two
-packages, vidstack and `@vue-flow/core`, and JavaScript from both, so both were credited.
+utilities, is credited by name whenever a pack has CSS. On 2026-12-23 the built-in pack imports stylesheets from one
+package, vidstack, and JavaScript from it too, so it is credited.
 
 **Why not here.** There is nothing in the built pack to read. Finding the packages means recording them where the
-CSS is bundled, in the pack builder (`packages/apack-cli/src/build/fe-bundler.ts`), which changes what a pack's
+CSS is bundled, in the pack builder (`packages/tools/src/build/fe-bundler.ts`), which changes what a pack's
 `dist` holds.
 
 **What it would take.** Have the pack's frontend build record the packages of every module Rollup bundled, CSS
@@ -81,9 +81,9 @@ what would use them.
 credited in `ADAPTED` (`uncreditedAdaptations`). Other wordings pass unseen: "inspired by", "based on", "derived
 from", "taken from".
 
-**Why not here.** Read over the tree on 2026-11-20, those wordings are nearly all about first-party code ("derived
-from the list above"). Adding them to the scan would ask for an excuse per file and teach nothing. The one file that
-says "inspired by" a third party is judged below.
+**Why not here.** Read over the tree on 2026-11-20, those wordings are nearly all about first-party code ("derived from
+the list above"). Adding them to the scan would ask for an excuse per file and teach nothing. The one file that said
+"inspired by" a third party, a fuzzy search, was no port of it, and is gone since 2026-12-23.
 
 **What it would take.** A pattern narrow enough to be worth an excuse list: the wording followed by a URL or a
 product's name, for instance.
@@ -97,32 +97,9 @@ product's name, for instance.
 **What.** Three lists are engineers' readings of licenses, not legal advice: `ACCEPTED`
 (`scripts/lib/third-party-notices.ts`), with its rule that LGPL code may be shipped as its own files and never inlined;
 and the accepted lists and per-crate clarifications in elmdb's and apack-terminal's `about.toml`. The same goes for the
-judgment that a notice is owed for statically linked MIT and Apache-2.0 crates, and for the one under "Not credited"
-below.
+judgment that a notice is owed for statically linked MIT and Apache-2.0 crates.
 
 **What it would take.** Someone qualified reading the three lists, the notices a build writes and its SBOM, and
 saying what is missing or unnecessary.
 
 **Trigger.** Before the first production release offered to people outside the team.
-
-## Not credited, with why
-
-### `fuzzy-search.ts` and VS Code
-
-`packages/default-setup/src/features/code/fe/utils/fuzzy-search.ts` says it is "inspired by VS Code's fuzzy scoring
-algorithm" and calls its constants "VS Code heuristics". Read on 2026-11-20 against VS Code's
-`src/vs/base/common/filters.ts` (`fuzzyScore`, `_doScore`) and `fuzzyScorer.ts` (`doScoreFuzzy`, `computeCharScore`)
-on its `main` branch, MIT, Microsoft, it is not a port:
-
-- VS Code's `fuzzyScore` fills a table of scores over every pattern and word position, with a second table of
-  arrows, and walks it back to find the best alignment. `fuzzyScorer.ts` fills a matrix too. This file makes one pass
-  and takes the first place each character matches. No function, loop or data structure is shared.
-- What it shares is the idea, which its header states (reward word starts, camel-case boundaries and runs; penalize
-  gaps), and five numbers: 7 and 5 for a prefix in the same or another case, 5 at a separator, 3 and 5 for a gap, 2
-  for a full match, which are `_doScore`'s. It uses them otherwise: the prefix score is multiplied by the pattern's
-  length, the gap penalty by the gap's length, and its bonuses add up where VS Code's are alternatives.
-- The filename bonuses, the highlighting ranges and `fuzzySearch` itself have no counterpart there.
-
-An idea and a handful of tuning constants are not the code MIT asks a copy to carry a notice for, so `ADAPTED` does
-not name the file. This is one of the judgments "A lawyer's read" covers. **Trigger to revisit:** the file taking
-code from VS Code, at which point it says "adapted from" and the scan asks for the credit.

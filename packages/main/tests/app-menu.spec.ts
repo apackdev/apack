@@ -1,8 +1,7 @@
 // The application menu's accelerators fire wherever focus is, so a terminal cannot refuse one. Off macOS
 // Electron's default menu binds a shell's keys — Ctrl+R searches history, Ctrl+W deletes a word, Ctrl+C
-// interrupts — and nothing was replacing it, so typing any of them in a shell reloaded or closed the window
-// (X3 in the terminal integration review). The template is a function of the platform so that this can be
-// checked from any of them.
+// interrupts — so with no menu of the app's in its place, typing any of them in a shell reloads or closes the
+// window. The template is a function of the platform so that this can be checked from any of them.
 import { describe, expect, it } from 'vitest';
 import { appMenuTemplate } from '../src/modules/app-menu.ts';
 
@@ -13,6 +12,13 @@ const acceleratorsOf = (items: Electron.MenuItemConstructorOptions[]): string[] 
   items.flatMap((item) => [
     ...(item.accelerator ? [item.accelerator] : []),
     ...(Array.isArray(item.submenu) ? acceleratorsOf(item.submenu) : []),
+  ]);
+
+/** Every label a template gives, which an item with a role leaves to Electron */
+const labelsOf = (items: Electron.MenuItemConstructorOptions[]): string[] =>
+  items.flatMap((item) => [
+    ...(typeof item.label === 'string' ? [item.label] : []),
+    ...(Array.isArray(item.submenu) ? labelsOf(item.submenu) : []),
   ]);
 
 /** The roles a template names, which is how the macOS menu declares most of its items */
@@ -67,20 +73,21 @@ describe('the application menu on macOS', () => {
     expect(rolesOf(template)).toEqual(expect.arrayContaining(['editMenu', 'windowMenu', 'about', 'services']));
   });
 
+  it('has nothing for Cmd+W, which macOS would give the menu before the page that knows what it closes', () => {
+    expect(rolesOf(template).filter((role) => role === 'close' || role === 'fileMenu')).toEqual([]);
+    expect(acceleratorsOf(template).filter((accelerator) => /\+W$/i.test(accelerator))).toEqual([]);
+  });
+
   it('hides on Cmd+Q and quits on Cmd+Shift+Q, so a terminal is not lost to a mistype', () => {
     const accelerators = acceleratorsOf(template);
     expect(accelerators).toContain('CommandOrControl+Q');
     expect(accelerators).toContain('CommandOrControl+Shift+Q');
+    // Electron calls its own item, which has Cmd+H, "Hide apack"
+    expect(labelsOf(template)).not.toContain('Hide apack');
   });
 
   it('offers the CLI install only in a packaged build, which is the only one that bundles it', () => {
-    const labels = (items: Electron.MenuItemConstructorOptions[]): string[] =>
-      items.flatMap((item) => [
-        ...(typeof item.label === 'string' ? [item.label] : []),
-        ...(Array.isArray(item.submenu) ? labels(item.submenu) : []),
-      ]);
-
-    expect(labels(template).some((label) => label.includes('command in PATH'))).toBe(false);
-    expect(labels(appMenuTemplate('darwin', { ...env, isPackaged: true })).some((label) => label.includes('command in PATH'))).toBe(true);
+    expect(labelsOf(template).some((label) => label.includes('command in PATH'))).toBe(false);
+    expect(labelsOf(appMenuTemplate('darwin', { ...env, isPackaged: true })).some((label) => label.includes('command in PATH'))).toBe(true);
   });
 });

@@ -11,8 +11,6 @@
  * is also the honest signal: it says the thing that would be loaded has changed.
  */
 import * as fs from 'node:fs';
-import * as path from 'node:path';
-import type { AppModule } from '../../AppModule.ts';
 import type { ApiServer } from './ApiServer.ts';
 import { getApiPaths } from './config.ts';
 import { getAppEnvironment } from '../../app-environment.ts';
@@ -40,7 +38,7 @@ export function devReloadArmed(build: string, env: NodeJS.ProcessEnv): boolean {
  * Runs `work` after `delayMs` of quiet, and never drops a request that arrives while it is running.
  *
  * A busy flag that returned would lose that request, leaving the author looking at an app built from the
- * file before the one they saved with nothing reporting anything wrong. `@apackdev/cli` has this
+ * file before the one they saved with nothing reporting anything wrong. `@apackdev/tools` has this
  * (`build/watch.ts`'s `coalescingRunner`) and cannot be imported from: that package publishes no exports
  * map, being a bin.
  */
@@ -73,29 +71,24 @@ export function coalescing(work: () => Promise<void>, delayMs: number = DEBOUNCE
   };
 }
 
-export function createDevApiReloader(apiServer: Pick<ApiServer, 'reloadApiServer'>): AppModule {
-  return {
-    enable() {
-      if (!devReloadArmed(getAppEnvironment().env, process.env)) return;
+/** Follows the API's bundle for as long as the app runs, in a run that is armed for it */
+export function reloadApiOnRebuild(apiServer: Pick<ApiServer, 'reloadApiServer'>): void {
+  if (!devReloadArmed(getAppEnvironment().env, process.env)) return;
 
-      const paths = getApiPaths();
-      // `serverFile` is relative to `apiPath`, as `launchApiServer` spawns it
-      const bundle = path.join(paths.apiPath, paths.serverFile);
+  const { serverFile } = getApiPaths();
 
-      const runner = coalescing(async () => {
-        logInfo('[MAIN] API bundle changed — reloading the API');
-        // Reported, never thrown: a failed reload must not end the loop, because the next edit is the
-        // author fixing whatever broke it
-        await apiServer.reloadApiServer().catch((error: unknown) => logError('[MAIN] API reload failed:', error));
-      });
+  const runner = coalescing(async () => {
+    logInfo('[MAIN] API bundle changed — reloading the API');
+    // Reported, never thrown: a failed reload must not end the loop, because the next edit is the
+    // author fixing whatever broke it
+    await apiServer.reloadApiServer().catch((error: unknown) => logError('[MAIN] API reload failed:', error));
+  });
 
-      try {
-        fs.watch(bundle, () => runner.request());
-        logInfo(`[MAIN] Watching ${bundle} — an API rebuild reloads the API`);
-      } catch (error) {
-        // An app that runs without the loop beats one that refuses to start because of it
-        logError('[MAIN] Not watching the API bundle, so rebuilds will not reload it:', error);
-      }
-    },
-  };
+  try {
+    fs.watch(serverFile, () => runner.request());
+    logInfo(`[MAIN] Watching ${serverFile} — an API rebuild reloads the API`);
+  } catch (error) {
+    // An app that runs without the loop beats one that refuses to start because of it
+    logError('[MAIN] Not watching the API bundle, so rebuilds will not reload it:', error);
+  }
 }

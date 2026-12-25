@@ -30,13 +30,13 @@ settings nor discovery requires a sandbox first.
 ## Background
 
 Pack backends load into the API process; pack frontends import into the app renderer and contribute
-executable components. Generated types and manifest metadata currently constrain supported authoring,
-but do not contain arbitrary code sharing the host's execution environment. The existing `permissions`
-field is descriptive metadata, not an enforced grant.
+executable components. Generated types and pack rules currently constrain supported authoring, but do not
+contain arbitrary code sharing the host's execution environment. A pack declares no permissions, and none
+is shown to whoever installs one.
 
 The [manifest maturity plan](../archive/plans/manifest-maturity.md) separates declared consumed APIs from
 security permissions. [Settings extraction](../archive/plans/settings-architecture.md) defines shared
-cross-pack mutation by default, with optional owner-only mutation through the supported API. The
+cross-pack mutation by default; the owner-only mutation it left optional is no longer offered. The
 [discovery plan](../archive/plans/discovery-without-activation.md) makes declared surfaces inspectable without
 loading code. None establishes a sandbox for malicious pack code.
 
@@ -56,20 +56,23 @@ not a sandbox specification for apack. [Chrome permission declarations](https://
 
 ## Current baseline and scope ownership
 
-Rechecked against `9752e0c3b` on 2026-10-16. This is a starting inventory, not the completed Phase 1
+Rechecked on 2026-12-23. This is a starting inventory, not the completed Phase 1
 authority audit. Re-audit the implementation before choosing a mechanism.
 
 | Existing contract | Evidence / security limit |
 |---|---|
-| Common declaration catalog and checked bindings | [Catalog](../../packages/apack-host/src/packs/catalog.ts) and [event admission](../../packages/apack-host/src/packs/event-binding.ts) expose contributions without activation and check runtime membership. Event names and accepted exports do not authenticate a sender or grant resource access. |
-| Caller-bound settings and runtime retirement | [`_createPackServices`](../../packages/apack-sdk/src/services/index.ts) binds/revokes settings access. Other service members still delegate to the ambient services proxy; do not claim all APIs have the same lifetime or consumption enforcement. |
+| Common declaration catalog and checked bindings | [Catalog](../../packages/host/src/packs/catalog.ts) and [the binding of a pack's code to its manifest](../../packages/host/src/packs/bind.ts) expose contributions without activation and refuse code that differs from what the manifest names. The names do not authenticate a sender or grant resource access. |
+| Settings and secrets by owner | [`_packSettings`](../../packages/sdk/src/services/app-services.ts) gives a pack's generated module its own settings and secrets. **That is a convenience and not a limit**: `services.settings` and the command `update` of [`host/settings`](../../packages/host/src/features/settings/be/commands.ts) store a change of any target for whoever asks, so while it runs, one pack can change another's settings. A pack rule keeps an author's code from asking for another pack's secrets, and nothing does as it runs. |
 | Frontend fault containment | [Fault-isolation plan](../archive/plans/pack-fault-isolation.md) records implemented pane/form boundaries and retired-instance checks. These contain failures, not hostile JavaScript or renderer access. |
-| Pack replacement and provenance | [Installer](../../packages/apack-host/src/packs/installer.ts) supports a user replacement at an app-default pack ID. Install ownership, verified bytes and build/runtime identity are inputs to policy, not security grants or proof of a trusted publisher. |
-| Shared execution and preload | [Backend bridge](../../packages/apack-host/src/packs/runtime/bridge.ts) shares host modules; frontend pack code shares the renderer realm. [Preload](../../packages/preload/src/index.ts) still exposes the API token at runtime; omitting it from [pack-facing types](../../packages/apack-sdk/src/fe/electron-api.ts) does not hide it. |
-| Bus addressing | [Client transport](../../packages/server/src/transport/link-bus.ts) binds the connection identity and checks sender addressability. It does not prove that the caller owns a named pack/surface. `resolveName` resolves names; event membership checks describe supported messages. Neither is authorization. |
+| Pack replacement and provenance | [Installer](../../packages/host/src/packs/installer.ts) supports a user replacement at an app-default pack ID. Install ownership, verified bytes and build/runtime identity are inputs to policy, not security grants or proof of a trusted publisher. |
+| Shared execution and preload | [Backend bridge](../../packages/host/src/packs/runtime/bridge.ts) shares host modules, and backend pack code has the whole of Node. Frontend pack code shares the renderer realm, and with it everything [preload](../../packages/preload/src/index.ts) puts on the window: reading a file by its path, opening one, the clipboard, the in-app browser, the window's end of the port to the backend. Omitting a member from [pack-facing types](../../packages/sdk/src/fe/electron-api.ts) does not hide it. |
+| Windows | [Every page](../../packages/main/src/modules/WindowManager.ts) runs in Chromium's sandbox, without Node and under [a content policy](../../packages/renderer/content-security-policy.ts), which refuses script that no pack or app shipped as a file. It lets a picture be drawn from any web address and anything be fetched from one, plain `http:` too, since a picture is read to be copied, saved or attached. So it does not keep data in. No page holds a token. |
+| Tokens | The one there is signs a local tool in to the private socket of a development or test app. It is in `api-runtime.json` in the data dir, which any pack's backend can read. |
+| Bus addressing | [Client transport](../../packages/server/src/transport/link-bus.ts) binds the connection identity. It does not prove that the caller owns a named pack/surface. `resolveName` resolves names; event membership checks describe supported messages. Neither is authorization. |
 
-Owned compiler/input snapshots and sealed builds address coherence and provenance. They do not confine
-compiler code, install hooks or runtime Node access. Keep that distinction in the build/install audit.
+The hashes of a [build's inputs](../references/adr/plain-pack-build.md) and of a pack's files say what was built from
+what, and whether it is still that. They do not confine compiler code, install hooks or runtime Node access. Keep that
+distinction in the build/install audit.
 
 ### Frontend requirements absorbed from the older goal
 
@@ -81,8 +84,8 @@ in this goal's design and acceptance:
   expose a restricted `WindowProxy`; test access to host authority rather than requiring the reference
   itself to be absent.
 - Broker identity comes from the host-created execution context/connection. Resolve addresses, check
-  supported message/payload shapes and authorize operations as separate steps. Pack-supplied `from`,
-  `sender`, IDs, dependency claims or settings credentials must not establish broker identity.
+  supported message/payload shapes and authorize operations as separate steps. Nothing a pack supplies, such as the
+  name of a sender, an ID, a dependency claim or a settings credential, may establish broker identity.
 - Decide how surfaces, custom settings forms, step forms/layout, block/artifact viewers, editor extensions
   and app slots cross the boundary. Record the strategy and tests for every supported contribution kind.
   Removing a supported kind requires an explicit product decision, not an implicit prototype exclusion.
@@ -124,8 +127,7 @@ errors and retirement behavior that the broker will enforce. API filtering alone
 3. Every sensitive operation crosses a checked boundary. Closing only generated service access leaves
    direct Node, EARS, renderer globals, API tokens and preload paths to audit.
 4. Preserve the shared-by-default settings collaboration policy. Resource grants govern whether a pack
-   can reach a settings target; the definition's `access: owner` governs mutation there. Both checks
-   apply. This goal does not silently make all cross-pack settings owner-only.
+   can reach a settings target. This goal does not silently make all cross-pack settings owner-only.
 5. Keep crash containment, authoring checks and security confinement distinct in docs and tests. No
    permission guarantee ships for a surface that still has an ambient bypass.
 6. No trusted-code exemption follows from a pack name, path, manifest flag, update-ownership record or
@@ -139,11 +141,11 @@ errors and retirement behavior that the broker will enforce. API filtering alone
   the user may deliberately grant. Include dependencies and build/install hooks, not just runtime entries.
 - **Trusted code policy:** whether any host-shipped or explicitly approved code is exempt, how the host
   establishes that trust, and how a modified build, user fork, dependency or update affects it. Neither
-  default-setup's ID nor a manifest's `builtIn` claim establishes trust.
+  default-setup's ID nor anything a manifest claims establishes trust.
 - **Execution boundary:** backend sandbox and frontend realm/origin isolation on supported platforms;
   determine the actual restrictions, not just where code runs.
 - **Data contract:** replacing or adapting synchronous EARS access across isolation, transaction
-  atomicity, query subscriptions and cross-pack repositories. Do not assume synchronous RPC is viable.
+  atomicity and query subscriptions. Do not assume synchronous RPC is viable.
 - **Permission vocabulary:** concrete resources/actions, grant lifecycle, update escalation, revocation
   and user presentation. Start from audited operations rather than broad service-name booleans.
 - **Revocation semantics:** define authorization/commit points for in-flight reads, writes and delegated
@@ -181,8 +183,8 @@ repeated full suites to choose a mechanism.
 
 Prove these representative cases together:
 
-1. Onboarding works without database administration; the real Database consumer can perform explicitly
-   granted backup/import/reset operations. Denied administration fails before side effects.
+1. Onboarding works without database administration, which no pack is offered: backup, import and reset
+   are the app's own, in its Settings. A pack's attempt at one fails before side effects.
 2. A real EARS query, transaction and subscription work across the boundary with specified atomicity,
    ownership and lifecycle semantics. Prototype the required async/API change rather than assuming
    synchronous RPC preserves the current model.
@@ -225,8 +227,8 @@ settings mutations, secrets/data access, update grants, revocation and frontend 
 Test actual installed builds and supported platforms, not only mocks of broker checks. Pair denials with
 successful granted operations and verify the tests fail if their relevant enforcement is removed.
 
-Update schema/API reports, SDK/authoring docs, installer permission presentation and reconciled older
-plans. Run focused boundary specs, external-pack/packaged-authoring and app checks, then the chain.
+Update the schema, SDK/authoring docs, installer permission presentation and reconciled older
+plans. Run focused boundary specs, external-pack and app checks, then the chain.
 
 **Done when:** the declared guarantee has adversarial evidence and maintained guards, legitimate pack
 behavior passes, documentation describes the actual trust model, and no descriptive field is presented

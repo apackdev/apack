@@ -1,26 +1,28 @@
 import { expect, it, vi } from 'vitest';
 import { boundEars, type EarsEngine } from '@apackdev/sdk/ears';
-import { chatService } from '#features/threads/be/services/chat.ts';
-import { EARS, query } from '#generated/ears.ts';
-import { repository } from '#generated/repository.ts';
-import { enforceWriterUnits, measureStorage, recordStorageWork, withQueryResults } from '../../../storage-work.ts';
+import { updateMessageToolEntry } from '#features/threads/be/services/chat.ts';
+import { query } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
+import { blocksOf } from '#features/threads/be/repository/blocks.ts';
+import { threadCommands, chatCommands, chatQueries } from '#features/threads/be/repository/index.ts';
+import { enforceWriterUnits, measureStorage, withQueryResults } from '../../../storage-work.ts';
 
 // Count earlier entries that came back, including pickOne for an update by known ID.
-function measure(entryRows: ReadonlySet<EARS.EntityId>, run: () => void) {
+function measure(entryRows: ReadonlySet<IdOf>, run: () => void) {
   const picked = { priorBatches: 0, priorEntryIds: 0, priorFieldJsonBytes: 0, entryEdges: 0 };
   const { work } = withQueryResults(
     {
       rows(rows) {
         const before = picked.priorEntryIds;
         for (const { id, ...values } of rows) {
-          if (!entryRows.has(id as EARS.EntityId)) continue;
+          if (!entryRows.has(id as IdOf)) continue;
           picked.priorEntryIds++;
           picked.priorFieldJsonBytes += Buffer.byteLength(JSON.stringify(values));
         }
         if (picked.priorEntryIds > before) picked.priorBatches++;
       },
       edges(edges) {
-        for (const edge of edges) if (edge.kind === EARS.RelKind.HAS_ENTRY) picked.entryEdges++;
+        for (const edge of edges) if (edge.kind === 'has_entry') picked.entryEdges++;
       },
     },
     () => measureStorage(run),
@@ -29,9 +31,9 @@ function measure(entryRows: ReadonlySet<EARS.EntityId>, run: () => void) {
 }
 
 it.each([10, 50, 100])('appends %i distinct tools and patches one in place', (size) => {
-  const threadId = repository.threadCommands.create({ topic: 'Tools', instructions: '' }).id as EARS.EntityId;
-  const { id: messageId } = repository.chatCommands.addMessage({ threadId, text: '', sender: 'assistant' });
-  const blockId = repository.chatCommands.writeMessageBlock({
+  const threadId = threadCommands.create({ topic: 'Tools', instructions: '' }).id as IdOf;
+  const { id: messageId } = chatCommands.addMessage({ threadId, text: '', sender: 'assistant' });
+  const blockId = chatCommands.writeMessageBlock({
     messageId,
     block: { type: 'tool-activity', props: { state: 'streaming' } },
   })!;
@@ -41,25 +43,25 @@ it.each([10, 50, 100])('appends %i distinct tools and patches one in place', (si
     summary: `file-${i}.ts`,
     status: 'running' as const,
   }));
-  const entryRows = new Set<EARS.EntityId>();
+  const entryRows = new Set<IdOf>();
   const input = (path: string) => ({ path, context: 'x'.repeat(1024) });
   using _units = enforceWriterUnits();
   const append = measure(entryRows, () => {
     for (const entry of entries) {
-      const row = chatService.updateMessageToolEntry(blockId, { ...entry, details: { input: input(entry.summary) } });
+      const row = updateMessageToolEntry(blockId, { ...entry, details: { input: input(entry.summary) } });
       if (!row) throw new Error(`No row returned for ${entry.id}`);
       entryRows.add(row);
     }
   });
   expect(entryRows.size).toBe(size);
-  const displayed = () => repository.chatQueries.blocksOf(messageId)[0]!.props.entries;
+  const displayed = () => blocksOf(messageId)[0]!.props.entries;
   // Calibrate the same production childrenOf / rowsByIdOf path used by append.
   const assembled = measure(entryRows, () => expect(displayed()).toMatchObject(entries));
   expect(assembled).toMatchObject({ priorBatches: 1, priorEntryIds: size, entryEdges: size });
 
   // Exercise both counters independently so a broken probe cannot report a free append.
   const control = measure(entryRows, () => {
-    const edges = query.ids(blockId).outEdges(EARS.RelKind.HAS_ENTRY, EARS.Entity.ToolEntry);
+    const edges = query.ids(blockId).outEdges('has_entry', 'ToolEntry');
     query.ids(edges.map((edge) => edge.target)).pick(['entryId']);
   });
   expect(control).toMatchObject({ priorBatches: 1, priorEntryIds: size, entryEdges: size });
@@ -86,22 +88,20 @@ it.each([10, 50, 100])('appends %i distinct tools and patches one in place', (si
   expect(append.units).toBe(size);
   expect(append.writeOps).toBeLessThanOrEqual(2 * size);
   expect(append.readCalls).toBeLessThanOrEqual(5 * size);
-  recordStorageWork(`tools.append-${size}`, append);
 
   const [entryRowId] = entryRows;
   const done = { ...entries[0]!, status: 'ok' as const };
   const update = measure(entryRows, () => {
-    const row = chatService.updateMessageToolEntry(blockId, { ...done, details: { output: 'file contents' } }, entryRowId);
+    const row = updateMessageToolEntry(blockId, { ...done, details: { output: 'file contents' } }, entryRowId);
     expect(row).toBe(entryRowId);
   });
   expect(displayed()).toMatchObject([done, ...entries.slice(1)]);
-  expect(repository.chatQueries.entryDetails(blockId)[done.id]).toEqual({ input: input(done.summary), output: 'file contents' });
+  expect(chatQueries.entryDetails(blockId)[done.id]).toEqual({ input: input(done.summary), output: 'file contents' });
   expect(update.priorEntryIds).toBeLessThanOrEqual(1);
   expect(update.entryEdges).toBe(0);
   expect(update.units).toBe(1);
   expect(update.writeOps).toBe(1);
   expect(update.readCalls).toBeLessThanOrEqual(2);
-  recordStorageWork(`tools.update-${size}`, update);
 });
 
 it('detaches both probes on failure and distinguishes an empty operation from missing data', () => {
@@ -117,7 +117,7 @@ it('detaches both probes on failure and distinguishes an empty operation from mi
       detached();
     };
   });
-  const none = new Set<EARS.EntityId>();
+  const none = new Set<IdOf>();
   expect(() =>
     measure(none, () => {
       throw new Error('interrupted');
@@ -125,7 +125,7 @@ it('detaches both probes on failure and distinguishes an empty operation from mi
   ).toThrow('interrupted');
   expect(detached).toHaveBeenCalledOnce();
   spy.mockImplementationOnce(() => () => {});
-  expect(() => measure(none, () => query(EARS.Entity.ToolEntry).pickAll())).toThrow('bytes unavailable');
+  expect(() => measure(none, () => query('ToolEntry').pickAll())).toThrow('bytes unavailable');
   expect(Object.getOwnPropertyDescriptors(prototype)).toEqual(before);
   expect(measure(none, () => {})).toEqual({
     readCalls: 0,

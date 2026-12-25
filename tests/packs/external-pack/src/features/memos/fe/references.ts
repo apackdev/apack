@@ -1,12 +1,12 @@
-import { useSurfaceState } from '#generated/fe.ts';
-import type { ReferenceItem } from '@apackdev/sdk/fe/references';
+import { computed } from 'vue';
+import type { ReferenceItem } from '@apackdev/sdk/fe';
+import { useFeature } from '#generated/fe.ts';
 
-export const useItems = () =>
-  useSurfaceState('memos', (state): ReferenceItem[] =>
-    state.memos.map((memo) => ({
-      id: memo.id,
-      label: memo.text,
-      shortCode: memo.shortCode,
-      type: 'memo',
-    })),
+const useItems = () => {
+  const memos = useFeature('memos').view.all();
+  return computed((): ReferenceItem[] =>
+    (memos.data ?? []).map((memo) => ({ id: memo.id, label: memo.text, shortCode: memo.shortCode, type: 'memo' })),
   );
+};
+
+export default useItems;

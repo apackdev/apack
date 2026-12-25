@@ -1,125 +1,100 @@
-// The threads repository's update: a null clears a field, since no field of the shape holds one, which is how an
-// action (code no compiler checks) clears a thread's forced mode when onboarding ends
-import { expect, it } from 'vitest';
-import { repository } from '#generated/repository.ts';
-import { query, EARS } from '#generated/ears.ts';
+// What the rows of a thread are left with by what is done to them.
+import { describe, expect, it } from 'vitest';
+import { threadCommands, chatCommands, threadQueries, chatQueries } from '#features/threads/be/repository/index.ts';
+import { query } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
 
-const thread = () =>
-  repository.threadCommands.create({ topic: 'Birth', instructions: '', forcedMode: 'Birth' }).id as EARS.EntityId<'Thread'>;
-
-it('clears a field given null, and writes the rest of the update', () => {
-  const id = thread();
-  repository.threadCommands.update(id, { forcedMode: null, topic: 'Welcome' });
-  const row = query.ids(id).pickOne()!;
-  expect(row).not.toHaveProperty('forcedMode');
-  expect(row.topic).toBe('Welcome');
-  // A field already gone is no write, and no refusal
-  expect(() => repository.threadCommands.update(id, { forcedMode: null })).not.toThrow();
-});
+const thread = () => threadCommands.create({ topic: 'A chat', instructions: '' }).id as IdOf<'Thread'>;
 
 it('copies a cancelled message into a fork as cancelled, being one the agent was never sent', () => {
   const source = thread();
   const target = thread();
-  const say = (text: string) => repository.chatCommands.addMessage({ threadId: source, text, sender: 'user' }).id;
+  const say = (text: string) => chatCommands.addMessage({ threadId: source, text, sender: 'user' }).id;
   say('sent');
-  repository.chatCommands.updateMessageState({ messageId: say('withdrawn'), updates: { status: 'cancelled' } });
+  chatCommands.updateMessageState({ messageId: say('withdrawn'), updates: { status: 'cancelled' } });
   const last = say('sent after it');
 
-  repository.chatCommands.copyMessagesUpTo({ sourceThreadId: source, targetThreadId: target, upToMessageId: last });
+  chatCommands.copyMessagesUpTo({ sourceThreadId: source, targetThreadId: target, upToMessageId: last });
 
-  expect(repository.threadQueries.messages(target).map(({ text, status }) => [text, status])).toEqual([
+  expect(threadQueries.messages(target).map(({ text, status }) => [text, status])).toEqual([
     ['sent', undefined],
     ['withdrawn', 'cancelled'],
     ['sent after it', undefined],
   ]);
 });
 
-/**
- * **Two blocks of a type, and only one holds the button.**
- *
- * A block is a row, and `writeMessageBlock` resolves one by *type* — which is right for a streaming writer
- * that owns the only block of its own, and wrong for anything walking a message's blocks. Writing them back
- * by type put the second one's content on the first one's row and left the second holding stale content.
- *
- * The case asserts both rows, because the defect wrote a correct-looking value to the wrong row: checking
- * only the block that was toggled passes while its neighbour carries the same buttons.
- */
-it('toggles the button in the block that holds it, not the first of its type', () => {
-  const threadId = thread();
-  const { id } = repository.chatCommands.addMessage({
-    threadId,
-    text: 'Pick',
-    sender: 'assistant',
-    blocks: [
-      { type: 'button-group', props: { buttons: [{ id: 'left', toggleStates: true, state: 'off' }] } },
-      { type: 'button-group', props: { buttons: [{ id: 'right', toggleStates: true, state: 'off' }] } },
-    ],
-  });
+it('takes away what a change gives as nothing, by which a script asks the user again', () => {
+  const asked = chatCommands.addMessage({ threadId: thread(), text: 'Which one?', sender: 'assistant' }).id;
+  const answer = () => chatQueries.messageById(asked);
+  chatCommands.updateMessageBlockResponse({ messageId: asked, response: 'blue' });
+  chatCommands.updateMessageState({ messageId: asked, updates: { asideText: 'Selected: blue' } });
+  expect(answer()).toMatchObject({ blockResponse: 'blue', responseTimestamp: expect.any(Number) });
 
-  repository.chatCommands.updateMessageBlockResponse({ messageId: id, response: { buttonId: 'right', state: 'off' } });
+  chatCommands.updateMessageState({ messageId: asked, updates: { responseTimestamp: undefined, blockResponse: undefined } });
 
-  const blocks = repository.chatQueries.blocksOf(id);
-  expect(blocks).toHaveLength(2);
-  expect(blocks[0]!.props.buttons).toMatchObject([{ id: 'left', state: 'off' }]);
-  expect(blocks[1]!.props.buttons).toMatchObject([{ id: 'right', state: 'on' }]);
+  expect(answer()).toMatchObject({ text: 'Which one?', asideText: 'Selected: blue' });
+  expect([answer()?.blockResponse, answer()?.responseTimestamp]).toEqual([undefined, undefined]);
 });
 
-/**
- * **A block is destroyed from two places and only one remembered its children.**
- *
- * A message being trashed or destroyed walks them; `removeMessageBlock` destroyed the block alone, which
- * left its text segments and tool entries as rows nothing reaches — invisible, since no read starts from
- * them. One function discards them now, so a third caller cannot forget.
- */
-it("takes a block's children with it when the block is removed", () => {
-  const threadId = thread();
-  const { id } = repository.chatCommands.addMessage({
-    threadId,
-    text: 'working',
-    sender: 'assistant',
-    blocks: [{ type: 'tool-activity', props: { state: 'streaming' } }],
-  });
-  const blockId = query.ids(id).outEdges(EARS.RelKind.HAS_BLOCK, EARS.Entity.Block)[0]!.target;
-  repository.chatCommands.writeToolEntry({ blockId, entry: { id: 'tool-1', tool: 'Read', summary: 'a.ts', status: 'ok' } });
-  repository.chatCommands.appendMessageBlockText({ blockId, at: 0, text: 'thinking' });
-  expect(query(EARS.Entity.ToolEntry).ids()).toHaveLength(1);
-  expect(query(EARS.Entity.BlockText).ids()).toHaveLength(1);
+describe('a marker, which hides what it sums up', () => {
+  const say = (threadId: IdOf, text: string) => chatCommands.addMessage({ threadId, text, sender: 'user' }).id;
+  const hiddenIn = (threadId: IdOf) => threadQueries.messages(threadId).flatMap(({ text, compacted }) => (compacted ? [text] : []));
+  const summedUp = () => {
+    const threadId = thread();
+    const first = say(threadId, 'one');
+    const second = say(threadId, 'two');
+    const { id: marker } = chatCommands.createMarkerMessage({ threadId, text: 'one and two' });
+    return { threadId, first, second, marker, last: say(threadId, 'three') };
+  };
 
-  repository.chatCommands.removeMessageBlock({ messageId: id, type: 'tool-activity' });
-
-  expect(query(EARS.Entity.ToolEntry).ids()).toEqual([]);
-  expect(query(EARS.Entity.BlockText).ids()).toEqual([]);
-});
-
-/**
- * **A position taken from the count collides the moment one is removed.**
- *
- * Two blocks at 0 and 1, remove the first, and a count gives the next one 1 — beside the block already
- * there, so the order a read sorts by is a tie and which comes first is arbitrary. The position is the
- * furthest recorded plus one, which stays unique for the life of the message.
- */
-it('gives a block added after a removal a position of its own', () => {
-  const threadId = thread();
-  const { id } = repository.chatCommands.addMessage({
-    threadId,
-    text: 'working',
-    sender: 'assistant',
-    blocks: [
-      { type: 'thinking', props: { content: 'first' } },
-      { type: 'tool-activity', props: { state: 'done' } },
-    ],
+  it('shows it again once the marker is taken back', () => {
+    const { threadId, second, last } = summedUp();
+    chatCommands.softDeleteMessagesAfter({ threadId, messageId: last });
+    expect(hiddenIn(threadId)).toEqual(['one', 'two']);
+    chatCommands.softDeleteMessagesAfter({ threadId, messageId: second });
+    expect(threadQueries.messages(threadId).map(({ text }) => text)).toEqual(['one']);
+    expect(hiddenIn(threadId)).toEqual([]);
   });
 
-  repository.chatCommands.removeMessageBlock({ messageId: id, type: 'thinking' });
-  repository.chatCommands.writeMessageBlock({ messageId: id, block: { type: 'markdown', props: { content: 'last' } } });
+  it('leaves hidden what an earlier one hides as well', () => {
+    const { threadId, marker, last } = summedUp();
+    // Shown, and so summed up by the next one too
+    chatCommands.toggleMarkerCompacted(marker, false);
+    chatCommands.createMarkerMessage({ threadId, text: 'all three' });
+    expect(hiddenIn(threadId)).toEqual(['one', 'two', 'three']);
+    chatCommands.softDeleteMessagesAfter({ threadId, messageId: last });
+    expect(hiddenIn(threadId)).toEqual(['one', 'two']);
+  });
 
-  const positions = query
-    .ids(id)
-    .outEdges(EARS.RelKind.HAS_BLOCK, EARS.Entity.Block)
-    .map((edge) => (edge.info as { index: number }).index);
-  expect(new Set(positions).size, `two blocks share a position: ${positions.join(', ')}`).toBe(positions.length);
-  // And the order a read gives them follows: the survivor, then the new one
-  expect(repository.chatQueries.messageById(id)?.blocks?.map((block) => block.type)).toEqual(['tool-activity', 'markdown']);
+  it('from a message on leaves what was said before in sight, and hides an earlier marker with the rest', () => {
+    const { threadId, marker, last } = summedUp();
+    const { id: later } = chatCommands.createMarkerMessage({ threadId, text: 'three', from: last });
+    expect(hiddenIn(threadId)).toEqual(['one', 'two', 'three']);
+    chatCommands.toggleMarkerCompacted(marker, false);
+    expect(hiddenIn(threadId)).toEqual(['three']);
+
+    chatCommands.softDeleteMessagesAfter({ threadId, messageId: later });
+    chatCommands.createMarkerMessage({ threadId, text: 'two and three', from: marker });
+    expect(hiddenIn(threadId)).toEqual(['one and two', 'three']);
+  });
+
+  it('hides it in a copy of the thread too, and is what shows it there', () => {
+    const { threadId, last } = summedUp();
+    const copy = thread();
+    const copies = chatCommands.copyMessagesUpTo({ sourceThreadId: threadId, targetThreadId: copy, upToMessageId: last });
+    expect(hiddenIn(copy)).toEqual(['one', 'two']);
+    const [, , marker] = threadQueries.messages(copy);
+    chatCommands.toggleMarkerCompacted(marker.id as IdOf, false);
+    expect([hiddenIn(copy), hiddenIn(threadId)]).toEqual([[], ['one', 'two']]);
+    expect(copies.size).toBe(4);
+  });
+
+  it('that is not copied hides nothing in the copy', () => {
+    const { threadId, second } = summedUp();
+    const copy = thread();
+    chatCommands.copyMessagesUpTo({ sourceThreadId: threadId, targetThreadId: copy, upToMessageId: second });
+    expect(hiddenIn(copy)).toEqual([]);
+  });
 });
 
 /**
@@ -128,40 +103,63 @@ it('gives a block added after a removal a position of its own', () => {
  * `props.blockId` is what the component asks `entryDetails` for, so a block copied with the id it was read
  * under asks about a row in the thread it came from — one that is gone the moment that thread is deleted,
  * and one an import's database never had. And a read leaves `details` out on purpose, so a fork or an
- * export that copied what it read dropped every tool call's input and output silently.
+ * export that copied what it read would drop every tool call's input and output silently.
  */
 it("gives a copied block its own row and keeps its entries' details", () => {
   const source = thread();
-  const { id: messageId } = repository.chatCommands.addMessage({
+  const { id: messageId } = chatCommands.addMessage({
     threadId: source,
     text: 'working',
     sender: 'assistant',
     blocks: [{ type: 'tool-activity', props: { state: 'done' } }],
   });
-  const blockId = query.ids(messageId).outEdges(EARS.RelKind.HAS_BLOCK, EARS.Entity.Block)[0]!.target;
-  repository.chatCommands.writeToolEntry({
+  const blockId = query.ids(messageId).outEdges('has_block', 'Block')[0]!.target;
+  chatCommands.writeToolEntry({
     blockId,
     entry: { id: 'tool-1', tool: 'Read', summary: 'a.ts', status: 'ok', details: { output: 'the whole file' } },
   });
-  repository.chatCommands.compactMessageBlock({ blockId });
+  chatCommands.compactMessageBlock({ blockId });
 
   // What a copier reads, which is what a fork and an export both write somewhere else
-  const copied = repository.chatQueries.blocksForCopy(messageId);
+  const copied = chatQueries.blocksForCopy(messageId);
   expect(copied[0]!.props.entries, 'the details travel with the entry').toMatchObject([{ details: { output: 'the whole file' } }]);
 
   const target = thread();
-  const { id: forked } = repository.chatCommands.addMessage({
+  const { id: forked } = chatCommands.addMessage({
     threadId: target,
     text: 'working',
     sender: 'assistant',
     blocks: copied,
   });
-  const newBlock = query.ids(forked).outEdges(EARS.RelKind.HAS_BLOCK, EARS.Entity.Block)[0]!.target;
+  const newBlock = query.ids(forked).outEdges('has_block', 'Block')[0]!.target;
 
   expect(newBlock, 'a new row').not.toBe(blockId);
-  const props = repository.chatQueries.messageById(forked)?.blocks?.[0]?.props;
+  const props = chatQueries.messageById(forked)?.blocks?.[0]?.props;
   expect(props?.blockId, 'which is the row the copy names').toBe(newBlock);
   // Held under the block's own attribute, as the app holds them — not left in the props a read carries
   expect((props?.entries as unknown[] | undefined)?.[0]).not.toHaveProperty('details');
-  expect(repository.chatQueries.entryDetails(newBlock)).toEqual({ 'tool-1': { output: 'the whole file' } });
+  expect(chatQueries.entryDetails(newBlock)).toEqual({ 'tool-1': { output: 'the whole file' } });
+});
+
+it('takes what a message holds with it when it is deleted, and leaves the others theirs', () => {
+  const threadId = thread();
+  const [gone, kept] = ['one', 'two'].map((text) => {
+    const { id } = chatCommands.addMessage({
+      threadId,
+      text,
+      sender: 'assistant',
+      blocks: [{ type: 'tool-activity', props: { state: 'done' } }],
+    });
+    const blockId = query.ids(id).outEdges('has_block', 'Block')[0]!.target;
+    chatCommands.writeToolEntry({ blockId, entry: { id: `tool-${text}`, tool: 'Read', summary: 'a.ts', status: 'ok' } });
+    chatCommands.appendMessageBlockText({ blockId, at: 0, text: 'thinking' });
+    chatCommands.appendMessageText({ messageId: id, at: text.length, text: ' more' });
+    return { id, blockId };
+  }) as [Record<'id' | 'blockId', IdOf>, Record<'id' | 'blockId', IdOf>];
+
+  chatCommands.deleteMessage(gone.id);
+
+  expect(query('Message').ids()).toEqual([kept.id]);
+  expect(query('Block').ids()).toEqual([kept.blockId]);
+  for (const type of ['ToolEntry', 'BlockText', 'MessageText'] as const) expect(query(type).ids(), type).toHaveLength(1);
 });

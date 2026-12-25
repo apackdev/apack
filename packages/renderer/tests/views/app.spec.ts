@@ -5,53 +5,57 @@
 // has the `welcome` tag, which is that same window. So reading the slot once at setup was always `undefined`,
 // and a pack contributing a welcome screen had nothing drawn for it.
 //
-// Mocked here: `@/main`, which is the window's boot, and the three sibling views, none of which this case is
+// Mocked here: `@/main`, which is the window's boot, and the four sibling views, none of which this case is
 // about. The registry is the real one (`@/runtime/packs`), and the pack registers through it as the loader does.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp, defineComponent, h, type App as VueApp } from 'vue';
 import { state, system } from '@apackdev/state';
 import { HOST, provideHostState } from '@apackdev/host/fe';
 import { fePacks } from '@/runtime/packs';
+import { windowPrompts } from '@/runtime/prompts';
 import App from '@/views/App.vue';
 
 vi.mock('@/views/WebApp.vue', () => ({
   default: defineComponent({ render: () => h('div', { class: 'web-app' }, h('button', 'A surface')) }),
 }));
+vi.mock('@/views/palette/WindowPalette.vue', () => ({ default: defineComponent({ render: () => null }) }));
 vi.mock('@/views/SurfacePopoutApp.vue', () => ({ default: defineComponent({ render: () => h('div', { class: 'popout' }) }) }));
 vi.mock('@/views/settings/SettingsRecovery.vue', () => ({ default: defineComponent({ render: () => h('div', { class: 'recovery' }) }) }));
 // A real ref, not a plain object: `App.vue` branches on `v-if="recovery"`, and a plain `{ value: undefined }`
-// is truthy there, so the window would render the recovery view and none of what this case is about
+// is truthy there, so the window would render the recovery view and none of what most cases are about
+const recovery = vi.hoisted(() => ({ current: undefined as object | undefined }));
 vi.mock('@/runtime/settings', async () => {
   const { shallowRef } = await import('vue');
-  return { useSettingsRecovery: () => shallowRef(undefined) };
+  return { useSettingsRecovery: () => shallowRef(recovery.current) };
 });
+
+// jsdom has none, and the notices are measured by one
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
 
 const Welcome = defineComponent({ render: () => h('div', { class: 'pack-welcome' }, 'Hello') });
 
 const stubShellState = state<
   {
-    states: { onboarding: { states: { letter: Record<string, never> } } };
+    states: { onboarding: { states: { letter: Record<string, never>; wizard: Record<string, never> } } };
   },
-  never
+  { type: 'CLOSE' }
 >()({
   initial: 'onboarding',
   states: {
     onboarding: {
       initial: 'letter',
-      states: { letter: {} },
+      states: { letter: { on: { CLOSE: () => ({ at: 'onboarding.wizard' }) } }, wizard: {} },
     },
   },
 });
 
-/** A pack's frontend loading, as the loader does it: the declared slot, and the component bound to it */
+/** A pack's frontend loading, as the loader does it */
 function registerWelcomePack(): void {
-  fePacks.registerPackFE(
-    {
-      kind: 'native',
-      declaration: { id: 'welcome-pack', appExtensions: { welcome: 'src/Welcome.vue' } },
-    },
-    { id: 'welcome-pack', appExtensions: { welcome: Welcome } },
-  );
+  fePacks.registerPackFE({ id: 'welcome-pack', appExtensions: { welcome: Welcome } });
 }
 
 let app: VueApp | undefined;
@@ -74,7 +78,8 @@ afterEach(() => {
   app = undefined;
   stateSys?.stop();
   stateSys = undefined;
-  if (fePacks.getAppExtension('welcome')) fePacks.unregisterPackFE('welcome-pack');
+  fePacks.unregisterPackFE('welcome-pack');
+  recovery.current = undefined;
 });
 
 describe('the welcome overlay a pack contributes', () => {
@@ -116,4 +121,35 @@ describe('the keys every surface of the window has', () => {
       vi.unstubAllGlobals();
     }
   });
+});
+
+// The letter lies over every dialog: a question that came with it, a link's say, would be answered unseen
+it('asks what comes under the welcome letter once that is closed', async () => {
+  const mounted = document.body.appendChild(render());
+  const question = () => document.querySelector('[role="alertdialog"]')?.textContent;
+  try {
+    const answer = windowPrompts.confirm({ title: 'Install memos?', action: 'Install' });
+    await settle();
+    expect(question()).toBeUndefined();
+    stateSys!.send({ ref: HOST.application } as never, { type: 'CLOSE' } as never);
+    await settle();
+    expect(question()).toContain('Install memos?');
+    windowPrompts.asked[0].settle(false as never);
+    await expect(answer).resolves.toBe(false);
+  } finally {
+    mounted.remove();
+  }
+});
+
+it.each([
+  ['the app', undefined, '.web-app'],
+  ['the page that recovers the settings', {}, '.recovery'],
+])('says what the window is told over %s', async (_what, recovering, drawn) => {
+  recovery.current = recovering;
+  const mounted = render();
+  expect(mounted.querySelector(drawn)).not.toBeNull();
+  windowPrompts.notify({ kind: 'error', title: 'Couldn’t save the note' });
+  await settle();
+  expect(mounted.textContent).toContain('Couldn’t save the note');
+  windowPrompts.dismiss(windowPrompts.notices[0]);
 });

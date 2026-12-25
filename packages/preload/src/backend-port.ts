@@ -1,8 +1,9 @@
 import type { _BackendPortTransport, _HostBridge } from '@apackdev/sdk/fe';
+import type { ApiGeneration, MainPorts, MainTells, WindowTells } from './ipc.ts';
 
-const CHANNEL_REQUEST = 'api:request-port';
-const CHANNEL_PORT = 'api:port';
-const CHANNEL_CLOSED = 'api:port-closed';
+const CHANNEL_REQUEST = 'api:request-port' satisfies keyof WindowTells;
+const CHANNEL_PORT = 'api:port' satisfies keyof MainPorts;
+const CHANNEL_CLOSED = 'api:port-closed' satisfies keyof MainTells;
 
 /** Structural slice of DOM `MessagePort` that preload wraps without exposing the raw port across `contextBridge`. */
 export interface BackendPortLike {
@@ -17,10 +18,11 @@ export interface BackendPortIpcEvent {
   readonly ports?: readonly BackendPortLike[];
 }
 
+/** The slice of Electron's `ipcRenderer` the bridge uses */
 export interface BackendPortIpc {
-  send(channel: string, ...args: unknown[]): void;
-  on(channel: string, listener: (event: BackendPortIpcEvent, data?: unknown) => void): unknown;
-  removeListener(channel: string, listener: (event: BackendPortIpcEvent, data?: unknown) => void): unknown;
+  send(channel: string): void;
+  on(channel: string, listener: (event: BackendPortIpcEvent, sent: ApiGeneration) => void): unknown;
+  removeListener(channel: string, listener: (event: BackendPortIpcEvent, sent: ApiGeneration) => void): unknown;
 }
 
 export interface PageHideTarget {
@@ -43,7 +45,7 @@ function toBytes(value: unknown): Uint8Array | undefined {
  * Uses the same `null` EOF sentinel as `@apackdev/link`'s `port()`, buffers early frames arriving before the
  * first `onData` listener attaches, and supports immediate host-notified close when main detects backend exit.
  */
-export function wrapMessagePort(port: BackendPortLike): {
+function wrapMessagePort(port: BackendPortLike): {
   transport: _BackendPortTransport;
   closeFromHost: () => void;
 } {
@@ -181,7 +183,7 @@ export function createBackendPortBridge(ipc: BackendPortIpc, pageTarget?: PageHi
       let unsubscribed = false;
       let active: { generation: number; transport: _BackendPortTransport; closeFromHost: () => void } | undefined;
 
-      const handlePort = (event: BackendPortIpcEvent, data?: unknown): void => {
+      const handlePort = (event: BackendPortIpcEvent, { generation }: ApiGeneration): void => {
         const incoming = event.ports?.[0];
         if (!incoming) return;
         if (unsubscribed) {
@@ -192,8 +194,6 @@ export function createBackendPortBridge(ipc: BackendPortIpc, pageTarget?: PageHi
           }
           return;
         }
-        const generation =
-          typeof (data as { generation?: unknown } | undefined)?.generation === 'number' ? (data as { generation: number }).generation : 0;
         const previous = active;
         active = undefined;
         previous?.closeFromHost();
@@ -202,10 +202,8 @@ export function createBackendPortBridge(ipc: BackendPortIpc, pageTarget?: PageHi
         onPort(wrapped.transport, { generation });
       };
 
-      const handlePortClosed = (_event: BackendPortIpcEvent, data?: unknown): void => {
-        if (!active) return;
-        const closedGeneration = (data as { generation?: unknown } | undefined)?.generation;
-        if (typeof closedGeneration === 'number' && closedGeneration !== active.generation) return;
+      const handlePortClosed = (_event: BackendPortIpcEvent, { generation }: ApiGeneration): void => {
+        if (active?.generation !== generation) return;
         const current = active;
         active = undefined;
         current.closeFromHost();

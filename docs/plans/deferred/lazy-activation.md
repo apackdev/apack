@@ -23,10 +23,9 @@ lever on a surface host's startup: an extension that nothing has asked for shoul
 9s to 25s, and the recorded cause is that a fresh data dir now installs a pack — so a boot's pack work is
 already a visible share of the app's start, and it is all eager.
 
-**The raw material is already declared.** A feature states its `designation`, and systems are reached by
-role (`sendToSystem({ role: 'brain' })`, `getDesignated`). "Activate the pack that plays this role, when
-something asks for the role" is an activation predicate derived from a declaration rather than a new concept
-a pack author has to learn.
+**The raw material is already declared.** A feature states its `designation`, and systems are reached by role
+(`tell({ role: 'flows' }, …)`, `getDesignated`). "Activate the pack that plays this role, when something asks for the
+role" is an activation predicate derived from a declaration rather than a new concept a pack author has to learn.
 
 ## Step 0 — the measurement that decides whether to proceed
 
@@ -51,7 +50,7 @@ candidates below are conditional on that evidence.
 
 - **A designation not yet requested.** Start its runtime on a real role request. Absence from stored
   flows is insufficient proof of disuse: commands, lifecycle hooks and other runtime callers may need it.
-- **A role on demand.** `sendToSystem({ role })` already resolves a role to a system; it becomes the trigger
+- **A role on demand.** `tell({ role }, …)` already resolves a role to a system; it becomes the trigger
   that starts that system's pack rather than assuming it is up.
 - **A surface the user opens.** The renderer imports pack frontends dynamically through `pack://`, currently during startup;
   the backend half could follow the same signal (`surfaceVisibility` and `lastActiveSurface` are in `AppState`
@@ -91,10 +90,10 @@ catalog. Re-measure and redesign activation on that boundary; the archived contr
 
 ## Risks
 
-**A pack that was running is now sometimes not**, and anything that assumed "every registered pack's system
-is up" becomes wrong. The bus drops a message to a feature running no actor without a warning today
-(`FEATURE_SETTINGS_UPDATED`'s doc) — that silence becomes load-bearing and should probably become a queue or
-a trigger instead.
+**A pack that was running is now sometimes not**, and anything that assumed "every registered pack's system is up"
+becomes wrong. An event for a system that isn't running is dropped today, with a warning on the console, or without one
+where it is told to every feature (`SYSTEM_EVENT_TYPES`), and an ask is answered `unavailable`
+([`routing.ts`](../../../packages/host/src/bus/routing.ts)). Each would have to wait for the pack instead, or start it.
 
 **Cold-start latency moves rather than disappearing.** The first use of a feature pays what boot used to.
 For a local app that is usually the right trade; measure it rather than assume.

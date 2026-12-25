@@ -3,39 +3,23 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { formatReferenceHref } from '@apackdev/sdk/framework';
-import { test, expect } from '@apackdev/testing';
+import { test, expect } from '@apackdev/tools/testing';
+import { PAGES, textOf, titleOf } from '../pages-window.ts';
 
-interface TestWindow {
-  applicationState: {
-    readSurface(id: string): { data: { notes?: Array<{ id: string; title: string }> } } | undefined;
-  };
-}
-
-test('a reference in a stored thread message opens its note in another feature', async ({ app, appPage }) => {
+test('a reference in a stored thread message opens its page in another feature', async ({ app, appPage }) => {
   const unique = randomUUID();
   const threadId = `Thread-reference-${unique}`;
   const title = `Reference destination ${unique}`;
-  const body = `Stored note content ${unique}`;
+  const body = `Stored page content ${unique}`;
   const label = `Saved reference ${unique}`;
   const directory = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'apack-reference-message-')));
-  let noteId: string | undefined;
+  let pageId: string | undefined;
   let imported = false;
   try {
-    await app.waitForSurface('default-setup/notes');
-    await app.navigate('default-setup/notes');
-    await app.send('default-setup/notes', { type: 'CREATE_NOTE', title, content: body });
-    await expect
-      .poll(async () => {
-        noteId = await appPage.evaluate(
-          (title) =>
-            (window as unknown as TestWindow).applicationState
-              .readSurface('default-setup/notes')
-              ?.data.notes?.find((note) => note.title === title)?.id,
-          title,
-        );
-        return noteId;
-      })
-      .toBeTruthy();
+    await app.waitForSurface(PAGES);
+    const added = await app.ask(PAGES, 'add', { page: { title, content: body } });
+    if (!added.ok) throw new Error(added.failure.message);
+    pageId = added.value as string;
 
     // Use the public import operation to persist a message without running an inference turn.
     fs.writeFileSync(
@@ -54,32 +38,33 @@ test('a reference in a stored thread message opens its note in another feature',
             linkedThreads: [],
             artifacts: [],
             messages: [
-              { sender: 'assistant', timestamp: Date.now(), text: `[${label}](${formatReferenceHref({ type: 'note', id: noteId! })})` },
+              { sender: 'assistant', timestamp: Date.now(), text: `[${label}](${formatReferenceHref({ type: 'page', id: pageId })})` },
             ],
           },
         ],
       }),
     );
-    await app.send('default-setup/threads', { type: 'IMPORT_THREADS', directory });
+    expect(await app.ask('default-setup/threads', 'import', { directory })).toEqual({ ok: true, value: { count: 1, errors: [] } });
     imported = true;
-    await app.sendEvent({ type: 'OPEN_ENTITY', id: threadId });
-    await expect(appPage.getByPlaceholder('Enter thread topic')).toHaveValue(`Stored reference ${unique}`);
-    await appPage.getByText('Messages (1)', { exact: true }).click();
-    const reference = appPage.locator('.messages-container .reference-pill').filter({ hasText: label });
-    await expect(reference).toBeVisible();
+    const reference = appPage.locator('.reference-pill').filter({ hasText: label });
+    const openMessage = async () => {
+      await app.sendEvent({ type: 'OPEN_ENTITY', id: threadId });
+      await expect(appPage.getByRole('textbox', { name: 'Name', exact: true })).toHaveValue(`Stored reference ${unique}`);
+      await appPage.getByRole('button', { name: 'Messages', exact: true }).click();
+      await appPage.getByRole('button', { name: label, exact: true }).click();
+      await expect(reference).toBeVisible();
+    };
+    await openMessage();
 
-    // Reload the view from the backend before clicking: a preview or optimistic message is insufficient.
-    await app.navigate('default-setup/notes');
-    await app.sendEvent({ type: 'OPEN_ENTITY', id: threadId });
-    await expect(appPage.getByPlaceholder('Enter thread topic')).toHaveValue(`Stored reference ${unique}`);
-    await appPage.getByText('Messages (1)', { exact: true }).click();
+    // Reload the view from the backend before clicking: a preview is insufficient.
+    await app.navigate(PAGES);
+    await openMessage();
     await reference.click();
-    const canvas = appPage.getByTestId('notes-canvas');
-    await expect(canvas.getByPlaceholder('Untitled', { exact: true })).toHaveValue(title);
-    await expect(canvas.locator('.tiptap')).toContainText(body);
+    await expect(titleOf(appPage)).toHaveValue(title);
+    await expect(textOf(appPage)).toContainText(body);
   } finally {
-    if (imported) await app.send('default-setup/threads', { type: 'DELETE_THREAD', threadId });
-    if (noteId) await app.send('default-setup/notes', { type: 'DELETE_NOTE', id: noteId });
+    if (imported) await app.ask('default-setup/threads', 'delete', { ids: [threadId] });
+    if (pageId) await app.ask(PAGES, 'trash', { ids: [pageId] });
     fs.rmSync(directory, { recursive: true, force: true });
   }
 });

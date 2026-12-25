@@ -1,0 +1,104 @@
+// startTestRuntime's in-memory app: what systems, services and steps call outside the app
+import { boundEars as ears } from '@apackdev/sdk/ears';
+import * as os from 'node:os';
+import { describe, expect, it, vi } from 'vitest';
+import { entityIds, dropAttribute, resetTestData, startTestRuntime, takeSystemErrors, testRootEvents } from '../../src/testing/index.ts';
+import { untypedBroadcast, untypedTell } from '../../src/events/index.ts';
+import { testPacks, testPacksView } from '../../src/testing/packs.ts';
+import { getAppVersion } from '../../src/env/index.ts';
+import { createLogger, reportError } from '../../src/logger/index.ts';
+import { boundHost, unbindHost } from '../../src/runtime/host-runtime.ts';
+import { untypedCreate } from '@apackdev/sdk/ears';
+
+process.env.APACK_ENV ??= 'test';
+process.env.APACK_USER_DATA_DIR ??= os.tmpdir();
+startTestRuntime({ entityTypes: ['Memo'] });
+
+describe('the test host', () => {
+  it('binds testRootEvents as the bus untypedBroadcast and untypedTell send on', () => {
+    const toSurfaces: unknown[] = [];
+    const incoming: unknown[] = [];
+    const stop = [testRootEvents.onSurfaceSend((e) => toSurfaces.push(e)), testRootEvents.onSystemSend((e) => incoming.push(e))];
+    testPacks.designations.set('flows', 'flows-system');
+    try {
+      untypedBroadcast('memos', { type: 'MEMO_ADDED' });
+      untypedTell('memos', { type: 'ADD_MEMO' });
+      untypedTell({ role: 'flows' }, { type: 'FLOW_EVENT', name: 'app.started' });
+    } finally {
+      stop.forEach((unsubscribe) => unsubscribe());
+      testPacks.designations.delete('flows');
+    }
+    expect(toSurfaces).toEqual([{ to: 'memos', event: { type: 'MEMO_ADDED' } }]);
+    expect(incoming).toEqual([
+      { to: 'memos', event: { type: 'ADD_MEMO' } },
+      { to: 'flows-system', event: { type: 'FLOW_EVENT', name: 'app.started' } },
+    ]);
+  });
+
+  it('records the SYSTEM_ERROR events systems report until taken', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    reportError({ error: new Error('boom'), source: 'memos' });
+    expect(takeSystemErrors()).toEqual([expect.objectContaining({ type: 'SYSTEM_ERROR', source: 'memos', message: 'boom' })]);
+    expect(takeSystemErrors()).toEqual([]);
+    vi.restoreAllMocks();
+  });
+
+  it('prints the log events on its bus once each, as the app does', () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    createLogger('memos').info('saved', { id: 1 });
+    testRootEvents.emitLog({ level: 'info', message: 'from the bus' });
+    expect(info.mock.calls).toEqual([
+      ['[memos]', 'saved', { id: 1 }],
+      ['[test]', 'from the bus'],
+    ]);
+    vi.restoreAllMocks();
+  });
+
+  it('has a test version, the engine, and an appData that resets the database', async () => {
+    expect(getAppVersion()).toBe('0.0.0-test');
+    const id = untypedCreate('Memo').set('text', 'hello').id();
+    expect(ears().getRow(id)?.text).toBe('hello');
+    expect(entityIds()).toContain(id);
+    dropAttribute(id, 'text');
+    expect(ears().getRow(id)?.text).toBeUndefined();
+    const before = ears();
+    await boundHost().services.appData.reset();
+    expect(entityIds()).toEqual([]);
+    // A reset replaces the engine, closing the database the one replaced was on
+    expect(ears()).not.toBe(before);
+    expect(() => before.query.ids(id).exists()).toThrow(expect.objectContaining({ code: 'CLOSED' }));
+    await expect(boundHost().services.appData.exportBackup('/tmp')).rejects.toThrow("isn't supported in unit tests");
+    resetTestData();
+  });
+
+  it('keeps the packs and version it was first started with', () => {
+    expect(() => startTestRuntime({ entityTypes: ['Memo'] })).not.toThrow();
+    expect(() => startTestRuntime({ appVersion: '2.0.0' })).toThrow('pass appVersion on its first call');
+    expect(() => startTestRuntime({ packs: testPacksView() })).toThrow('pass packs on its first call');
+    expect(() => startTestRuntime({ onboarding: { isComplete: () => true, complete: () => {} } })).toThrow(
+      'pass onboarding on its first call',
+    );
+  });
+
+  it('binds the test app again once a test unbound it, printing each log event still once', () => {
+    unbindHost();
+    expect(() => ears()).toThrow();
+
+    startTestRuntime();
+
+    expect(boundHost().transport.rootEvents).toBe(testRootEvents);
+    expect(entityIds()).toEqual([]);
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    createLogger('memos').info('once');
+    expect(info).toHaveBeenCalledTimes(1);
+    vi.restoreAllMocks();
+  });
+
+  it('keeps whether the user onboarded in memory by default, until the database is emptied', () => {
+    expect(boundHost().services.onboarding.isComplete()).toBe(false);
+    boundHost().services.onboarding.complete();
+    expect(boundHost().services.onboarding.isComplete()).toBe(true);
+    resetTestData();
+    expect(boundHost().services.onboarding.isComplete()).toBe(false);
+  });
+});

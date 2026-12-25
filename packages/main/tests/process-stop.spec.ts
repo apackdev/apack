@@ -33,9 +33,9 @@ const obedient = () =>
  * A child that never exits, recording shutdown messages and kills.
  *
  * **The force-kill is asserted as a decision, not as a dead process.** A real stubborn child dies anyway
- * under the test runner's own teardown, which made the first version of the case below pass with the
- * force-kill deleted — it was reading the runner's cleanup, not this code. What is actually being claimed
- * is "it asks politely via postMessage, then escalates", and the recorded actions are where that is observable.
+ * under the test runner's own teardown, so a case that looked for a dead one would pass with the force-kill
+ * deleted: it would read the runner's cleanup, not this code. What is claimed is "it asks politely via postMessage,
+ * then escalates", and the recorded actions are where that is observable.
  */
 function unresponsive(options: { pid?: number; failPostMessage?: boolean } = {}): {
   child: ManagedProcess;
@@ -264,21 +264,17 @@ describe('ProcessManager readiness, fatal stderr, and error handling', () => {
     child.emit('message', null);
     child.emit('message', { type: 'other' });
     expect(readyEvents).toEqual([]);
-    expect(manager.getSocket()).toBeUndefined();
 
     child.emit('message', { type: 'ready', socket: '/tmp/apack-501/api-0123456789abcdef.sock' });
     child.emit('message', { type: 'ready', socket: '/tmp/other.sock' });
 
     expect(readyEvents).toEqual([{ socket: '/tmp/apack-501/api-0123456789abcdef.sock' }]);
-    expect(manager.getSocket()).toBe('/tmp/apack-501/api-0123456789abcdef.sock');
 
-    // A replacement process resets the socket and ignores empty/non-string socket fields
+    // A replacement process is ready of its own, and a socket's name that is empty or no string is none
     const next = fakeProcess();
     manager.setProcess(next.child);
-    expect(manager.getSocket()).toBeUndefined();
     next.child.emit('message', { type: 'ready', socket: '' });
     expect(readyEvents).toEqual([{ socket: '/tmp/apack-501/api-0123456789abcdef.sock' }, { socket: undefined }]);
-    expect(manager.getSocket()).toBeUndefined();
   });
 
   it('reassembles __fatal JSON lines split across stderr chunks and flushes trailing buffer on exit', () => {
@@ -286,13 +282,13 @@ describe('ProcessManager readiness, fatal stderr, and error handling', () => {
     const manager = new ProcessManager({});
     manager.setProcess(child);
 
-    const firstFatal = JSON.stringify({ __fatal: true, message: 'boom', stack: 'Error: boom\n  at boot', source: 'setupBackend' });
+    const firstFatal = JSON.stringify({ __fatal: true, message: 'boom', stack: 'Error: boom\n  at boot', source: 'startApp' });
     const splitAt = Math.floor(firstFatal.length / 2);
     stderr.emit('data', Buffer.from(`some warning\n${firstFatal.slice(0, splitAt)}`));
     expect(manager.getFatalErrors()).toEqual([]);
 
     stderr.emit('data', Buffer.from(`${firstFatal.slice(splitAt)}\n`));
-    expect(manager.getFatalErrors()).toEqual([{ message: 'boom', stack: 'Error: boom\n  at boot', source: 'setupBackend' }]);
+    expect(manager.getFatalErrors()).toEqual([{ message: 'boom', stack: 'Error: boom\n  at boot', source: 'startApp' }]);
 
     // Trailing unterminated fatal line flushed on process exit
     const trailingFatal = JSON.stringify({ __fatal: true, message: 'trailing', source: 'exit' });
@@ -301,7 +297,7 @@ describe('ProcessManager readiness, fatal stderr, and error handling', () => {
 
     child.emit('exit', 1);
     expect(manager.getFatalErrors()).toEqual([
-      { message: 'boom', stack: 'Error: boom\n  at boot', source: 'setupBackend' },
+      { message: 'boom', stack: 'Error: boom\n  at boot', source: 'startApp' },
       { message: 'trailing', stack: undefined, source: 'exit' },
     ]);
   });

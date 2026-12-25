@@ -193,7 +193,7 @@ Add the `imports` entries the settled Open decision 1 names, mirrored in `paths`
 
 ### Phase 3 — the configs that re-implemented it
 
-> One line here is shared with [`goal-pack-test-config.md`](goal-pack-test-config.md), which
+> One line here is shared with `goal-pack-test-config.md`, which
 > has run: `packages/default-setup/vitest.config.ts` is a `definePackTestConfig()` call that passes
 > `tsconfigPaths` beside it, with a comment naming this goal as what removes that. So this phase deletes one
 > line and its import from that file, not a surface from a config it assembles. Nothing else overlaps — the two

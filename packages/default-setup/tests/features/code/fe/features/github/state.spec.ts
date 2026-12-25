@@ -15,7 +15,7 @@ const started = () => {
   const h = startMachine(githubState);
   running.push(h);
   h.send({ type: 'github.SIGN_IN' });
-  return { h, signIn: h.latestAsk('github.SIGN_IN') };
+  return { h, signIn: h.latestAsk('signIn') };
 };
 const signingIn = (h: ReturnType<typeof started>['h']) => h.read().at === 'signingIn';
 const code = { userCode: 'ABCD-1234', verificationUri: 'https://github.com/login/device', expiresAt: 1 };
@@ -24,7 +24,7 @@ const octocat = { login: 'octocat' };
 it('shows the code of the sign-in it asked for last, and stops waiting on the one before', async () => {
   const { h, signIn: first } = started();
   h.send({ type: 'github.SIGN_IN' });
-  const second = h.latestAsk('github.SIGN_IN');
+  const second = h.latestAsk('signIn');
 
   expect(first.stopped, 'starting another ends the first').toBe(true);
   first.tell({ ...code, userCode: 'OLD0-0000' });
@@ -49,21 +49,21 @@ it('takes the account its sign-in ends with, and shows no code after', async () 
 it('says why a sign-in failed, but not that one was cancelled', async () => {
   const denied = started();
   denied.signIn.tell(code);
-  await denied.signIn.refuse('The sign-in was refused at GitHub.', { kind: 'denied' });
+  await denied.signIn.refuse('The sign-in was denied on GitHub.', { kind: 'denied' });
   expect(signingIn(denied.h)).toBe(false);
   expect(denied.h.read().data).toMatchObject({ code: null, failure: { reason: 'denied' } });
 
   const cancelled = started();
-  await cancelled.signIn.refuse('Signing in to GitHub was cancelled.', { kind: 'cancelled' });
+  await cancelled.signIn.refuse('Signing in to GitHub was canceled.', { kind: 'cancelled' });
   expect(cancelled.h.read().data).toMatchObject({ code: null, failure: null });
 
   const unconfigured = started();
-  await unconfigured.signIn.refuse('Signing in to GitHub is not set up.', { kind: 'unconfigured' });
+  await unconfigured.signIn.refuse("This build of apack isn't set up to sign in to GitHub.", { kind: 'unconfigured' });
   expect(unconfigured.h.read().data, 'nor one GitHub gave no code for').toMatchObject({ code: null, failure: { reason: 'unconfigured' } });
 
   const unreachable = started();
-  await unreachable.signIn.refuse('GitHub could not be reached.');
-  expect(unreachable.h.read().data.failure).toEqual({ reason: 'failed', message: 'GitHub could not be reached.' });
+  await unreachable.signIn.refuse("Couldn't reach GitHub: fetch failed");
+  expect(unreachable.h.read().data.failure).toEqual({ reason: 'failed', message: "Couldn't reach GitHub: fetch failed" });
 });
 
 it('ends the sign-in on the backend when it is cancelled, and shows nothing of it', () => {
@@ -94,7 +94,7 @@ it('reads who the app is signed in as when a view of it asks', async () => {
   expect(h.read().data.account, 'not known until the backend has said').toBeUndefined();
 
   h.send({ type: 'github.GET_ACCOUNT' });
-  await h.latestAsk('github.GET_ACCOUNT').answer(null);
+  await h.latestAsk('readAccount').answer(null);
 
   expect(h.read().data.account).toBeNull();
 });
@@ -111,10 +111,21 @@ it("copies its sign-in's code and opens GitHub's page for it in the system brows
     await Promise.resolve();
     expect(writeText, 'a code from a sign-in this window has moved on from').not.toHaveBeenCalled();
 
-    h.asksOf('github.SIGN_IN')[1]!.tell(code);
+    h.asksOf('signIn')[1]!.tell(code);
     await vi.waitFor(() => expect(writeText.mock.calls).toEqual([['ABCD-1234']]));
     expect(openExternal.mock.calls).toEqual([['https://github.com/login/device']]);
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+it('says why signing out failed, the app being signed in still', async () => {
+  const h = startMachine(githubState);
+  running.push(h);
+  h.send({ type: 'github.ACCOUNT_CHANGED', account: octocat });
+
+  h.send({ type: 'github.SIGN_OUT' });
+  await h.latestAsk('signOut').refuse('The secrets could not be written.');
+
+  expect(h.read().data).toMatchObject({ account: octocat, failure: { reason: 'failed', message: 'The secrets could not be written.' } });
 });

@@ -1,29 +1,12 @@
-import { featureSettings } from '#generated/settings.ts';
+import { settingsOf } from '#generated/settings.ts';
 
-import { openGitRepository, type AppGitRepository } from '#features/code/be/services/app-git-repository.ts';
-import { gitHubApiFor } from '#features/code/be/features/github.ts';
-import type { GitStatusFile, GhPullRequest, GhPRComment, GhReviewThread } from '#features/code/be/types.ts';
-import { claudeCode } from './claude-code/index.ts';
-import type {
-  QueryOptions,
-  QueryHandle,
-  AuthStatus,
-  SessionInfo,
-  SessionListOptions,
-  SessionTranscriptEntry,
-  SessionViewOptions,
-} from './claude-code/index.ts';
-import type { ExecOnceOptions, ExecOnceResult } from './claude-code/runner.ts';
-import { claimTurn, hasTurn, holdsTurn, storeHandle, getHandle, releaseTurn, endTurn } from './claude-code/handle-store.ts';
-import type { TurnClaim } from './claude-code/turn-slots.ts';
-import { codexExec } from './codex/runner.ts';
-import type { CodexExecOptions, CodexExecResult } from './codex/runner.ts';
-import { testCli, isCliName } from '../utils/resolve-cli.ts';
+import type { AppGitRepository } from '#features/sourceControl/be/app-git-repository.ts';
+import { withRepository } from '#features/sourceControl/be/repositories.ts';
+import { gitHubApiFor } from '#features/pullRequests/be/on-github.ts';
+import type { GhPullRequest, GhPRComment, GhReviewThread } from '#features/pullRequests/be/types.ts';
+import { lastFolder } from '../last-folder.ts';
 import { realPathOf } from '../utils/real-path.ts';
 import { userChangesSince } from './user-changes.ts';
-import { configDir } from './claude-code/sessions.ts';
-import { readSettings, writeSettings, type ClaudeSettings } from './claude-code/settings-file.ts';
-import fs from 'fs';
 import path from 'path';
 import os from 'os';
 
@@ -33,13 +16,10 @@ export interface GitFolderOptions {
 }
 
 export interface CliServiceType {
-  /** The folder work that names none runs in: the one last opened in the code panel, then the default one; nothing when neither is set */
+  /** The folder work that names none runs in, new threads included: the one the user has open in Code, which its system keeps */
   workingFolder(): string | undefined;
   git: {
-    commit(message: string): Promise<void>;
-    readStatus(): Promise<GitStatusFile[]>;
     readCurrentBranch(opts?: GitFolderOptions): Promise<string>;
-    getWorkingDir(): string;
     /**
      * Return the unified diff for the working copy vs HEAD. Pass a list of
      * paths to restrict to specific files, absolute or as the repository names
@@ -79,87 +59,18 @@ export interface CliServiceType {
     getPRDetails(number: number, repo?: { owner: string; name: string }): Promise<GhPullRequest & { comments: GhPRComment[] }>;
     getReviewThreads(number: number, repo?: { owner: string; name: string }): Promise<GhReviewThread[]>;
   };
-  /**
-   * Claude Code wrapper. Highlights only — the full surface (sessions, mcp,
-   * surfaces, skills, …) is available via `import { claudeCode } from
-   * '#features/code/be/services/claude-code/index.ts'`.
-   */
-  /** Clear-cache resolve + exec test — same path as the Settings test button. */
-  testCli(provider: string): Promise<{ success: true; resolvedPath: string } | { success: false; error: string }>;
-  claudeCode: {
-    query(opts: Omit<QueryOptions, 'cwd'> & { cwd?: string }): Promise<QueryHandle>;
-    version(): Promise<string>;
-    authStatus(): Promise<AuthStatus>;
-    listSessions(opts?: SessionListOptions): Promise<SessionInfo[]>;
-    /** List sessions across ALL project directories (not just the configured cwd). */
-    listAllSessions(opts?: { limit?: number }): Promise<SessionInfo[]>;
-    /**
-     * Parse a session's JSONL transcript into an in-memory array of entries.
-     * Used by `CC: Handle Rewind` to retroactively backfill `context.cliUuid`
-     * on pre-existing user messages from Claude's own session file.
-     * `cwd` defaults to the configured project directory.
-     */
-    viewSession(id: string, opts?: Omit<SessionViewOptions, 'cwd'> & { cwd?: string }): Promise<SessionTranscriptEntry[]>;
-    /** Parse a JSONL file directly by path (bypasses cwd→bucket lookup). */
-    viewSessionByFile(filePath: string, opts?: { limit?: number; offset?: number }): Promise<SessionTranscriptEntry[]>;
-    getWorkingDir(): string;
-    /** Takes a thread for a new turn, before anything of it is started; nothing when it has one, starting or running */
-    claimTurn(threadId: string): TurnClaim | undefined;
-    /** Whether a thread has a turn, starting or running */
-    hasTurn(threadId: string): boolean;
-    /** Whether a turn is still its thread's: false once it was released, or ended by someone else */
-    holdsTurn(claim: TurnClaim): boolean;
-    /**
-     * Keeps a turn's query handle, so other actions can write control_responses. False when the turn was ended while
-     * it was starting, and the handle with it.
-     */
-    storeHandle(claim: TurnClaim, handle: QueryHandle): boolean;
-    /** The query handle of a thread's turn; nothing while the turn is starting, or when there is none */
-    getHandle(threadId: string): QueryHandle | undefined;
-    /** Gives a turn's thread back, the turn being over */
-    releaseTurn(claim: TurnClaim): void;
-    /** Ends a thread's turn, starting or running, and gives the thread back (pause, revert, summarize, thread delete) */
-    endTurn(threadId: string): void;
-    /**
-     * Low-level one-shot CLI invocation. Used by `CC: Handle Revert` to run
-     * `claude --resume <sid> --rewind-files <uuid>` for file-rewind on revert.
-     * `cwd` defaults to the configured project directory.
-     */
-    exec(args: readonly string[], opts?: Omit<ExecOnceOptions, 'cwd'> & { cwd?: string }): Promise<ExecOnceResult>;
-    /** The CLI's user-scope settings.json (~/.claude/settings.json): none when there is no file, refused when it can't be read as settings */
-    readSettings(): Promise<ClaudeSettings>;
-    /** Replaces the CLI's user-scope settings.json with these, whole */
-    writeSettings(settings: ClaudeSettings): Promise<void>;
-    /** List skill files from user (~/.claude/skills/) and project (.claude/skills/) dirs. */
-    listSkills(): Promise<Array<{ name: string; scope: string; path: string }>>;
-    /** List memory/CLAUDE.md files from known locations. */
-    listMemoryFiles(): Promise<Array<{ name: string; scope: string; path: string }>>;
-    /** Rename a Claude Code session by appending a metadata entry to its JSONL file. */
-    renameSession(id: string, title: string, opts?: { cwd?: string }): Promise<void>;
-    /** Check whether a session JSONL file exists under the given (or default) project directory. */
-    sessionExists(id: string, opts?: { cwd?: string }): Promise<boolean>;
-  };
-  /** Codex CLI wrapper for one-shot tasks. */
-  codex: {
-    /**
-     * Low-level one-shot CLI invocation via `codex exec`.
-     * `cwd` defaults to the configured project directory.
-     */
-    exec(args: readonly string[], opts?: Omit<CodexExecOptions, 'cwd'> & { cwd?: string }): Promise<CodexExecResult>;
-  };
 }
 
 function createCliService(): CliServiceType {
   function workingFolder(): string | undefined {
-    const { baseDirectory, defaultBaseDirectory } = featureSettings.forFeature('code').get() ?? {};
-    const folder = baseDirectory || defaultBaseDirectory;
+    const folder = lastFolder() || settingsOf('code').get().defaultBaseDirectory;
     return folder ? fromHome(folder) : undefined;
   }
 
   function resolveCwd(): string {
     const cwd = workingFolder();
     if (!cwd) {
-      throw new Error('No project directory configured. Open a directory in the Code panel first.');
+      throw new Error('No folder is open. Open a folder in Code first.');
     }
     return cwd;
   }
@@ -176,16 +87,11 @@ function createCliService(): CliServiceType {
   }
 
   /**
-   * Opens a repository for one operation and closes it on exit so no lingering git reader leaks across calls or directory changes.
-   * Opened where its folder really is: git answers for a folder inside a repository from there, whatever link led to it
+   * Does one operation with the repository of a folder, opened where the folder really is: git answers for a folder
+   * inside a repository from there, whatever link led to it
    */
   async function withGitRepo<T>(run: (repo: AppGitRepository) => Promise<T>, folder?: string): Promise<T> {
-    const repo = openGitRepository(await realPathOf(folderFor({ cwd: folder })));
-    try {
-      return await run(repo);
-    } finally {
-      await repo.close();
-    }
+    return withRepository(await realPathOf(folderFor({ cwd: folder })), run);
   }
 
   /** The top of the checkout a folder is in, where it really is; nothing for a folder in none */
@@ -206,25 +112,9 @@ function createCliService(): CliServiceType {
   return {
     workingFolder,
     userChangesSince,
-    testCli(provider: string) {
-      if (!isCliName(provider)) {
-        return Promise.resolve({ success: false as const, error: `Unknown CLI provider: ${provider}` });
-      }
-      const storedPath = featureSettings.forFeature('code').get().cliPaths[provider];
-      return testCli(provider, storedPath);
-    },
     git: {
-      async commit(message: string): Promise<void> {
-        await withGitRepo((repo) => repo.commit(message));
-      },
-      async readStatus(): Promise<GitStatusFile[]> {
-        return withGitRepo((repo) => repo.readStatus());
-      },
       async readCurrentBranch(opts): Promise<string> {
         return withGitRepo((repo) => repo.readCurrentBranch(), opts?.cwd);
-      },
-      getWorkingDir(): string {
-        return resolveCwd();
       },
       async readDiff(paths?: string[], opts?: GitFolderOptions): Promise<string> {
         if (!paths || paths.length === 0) return withGitRepo((repo) => repo.readDiff(), opts?.cwd);
@@ -276,134 +166,6 @@ function createCliService(): CliServiceType {
       async getReviewThreads(number: number, repo?: { owner: string; name: string }): Promise<GhReviewThread[]> {
         const api = await withGitRepo((repository) => gitHubApiFor(repository, repo));
         return api.getReviewThreads(number);
-      },
-    },
-    claudeCode: {
-      query(opts) {
-        const cwd = opts.cwd ?? resolveCwd();
-        // Default replayUserMessages=true so the CLI emits post-persistence
-        // user replay events (SDKUserMessageReplay) carrying the canonical
-        // `uuid`. Without this flag, only the input-echo user event is
-        // emitted — which has no uuid — and stream-consumer's live
-        // `context.cliUuid` write for user messages never fires. Gated
-        // in Claude at src/main.tsx:1944-1950 (cliArgs.replayUserMessages
-        // || UDS_INBOX feature). Callers can still override by passing
-        // `replayUserMessages: false` explicitly (spread order honors it).
-        return claudeCode.query({ replayUserMessages: true, ...opts, cwd });
-      },
-      version() {
-        return claudeCode.system.version();
-      },
-      authStatus() {
-        return claudeCode.auth.status();
-      },
-      listSessions(opts) {
-        const cwd = opts?.cwd ?? resolveCwd();
-        return claudeCode.sessions.list({ ...opts, cwd });
-      },
-      listAllSessions(opts) {
-        return claudeCode.sessions.listAll(opts);
-      },
-      viewSession(id, opts) {
-        const cwd = opts?.cwd ?? resolveCwd();
-        return claudeCode.sessions.view(id, { ...opts, cwd });
-      },
-      viewSessionByFile(filePath, opts) {
-        return claudeCode.sessions.viewByFile(filePath, opts);
-      },
-      getWorkingDir() {
-        return resolveCwd();
-      },
-      claimTurn,
-      hasTurn,
-      holdsTurn,
-      storeHandle,
-      getHandle,
-      releaseTurn,
-      endTurn,
-      exec(args, opts) {
-        const cwd = opts?.cwd ?? resolveCwd();
-        return claudeCode.exec(args, { ...opts, cwd });
-      },
-      readSettings,
-      writeSettings,
-      async listSkills() {
-        const results: Array<{ name: string; scope: string; path: string }> = [];
-        const dirs = [
-          { dir: path.join(configDir(), 'skills'), scope: 'user' },
-          { dir: path.join(resolveCwd(), '.claude', 'skills'), scope: 'project' },
-        ];
-        for (const { dir, scope } of dirs) {
-          try {
-            const entries = await fs.promises.readdir(dir, { withFileTypes: true });
-            for (const entry of entries) {
-              if (entry.isFile() && entry.name.endsWith('.md')) {
-                results.push({
-                  name: entry.name.replace(/\.md$/, ''),
-                  scope,
-                  path: path.join(dir, entry.name),
-                });
-              }
-            }
-          } catch {
-            /* dir doesn't exist */
-          }
-        }
-        return results;
-      },
-      async listMemoryFiles() {
-        const cwd = resolveCwd();
-        const results: Array<{ name: string; scope: string; path: string }> = [];
-        const candidates = [
-          { filePath: path.join(os.homedir(), '.claude', 'CLAUDE.md'), name: 'CLAUDE.md', scope: 'user' },
-          { filePath: path.join(cwd, 'CLAUDE.md'), name: 'CLAUDE.md', scope: 'project' },
-          { filePath: path.join(cwd, 'CLAUDE.local.md'), name: 'CLAUDE.local.md', scope: 'local' },
-        ];
-        for (const { filePath, name, scope } of candidates) {
-          try {
-            await fs.promises.access(filePath);
-            results.push({ name, scope, path: filePath });
-          } catch {
-            /* doesn't exist */
-          }
-        }
-        // Scan rules directories
-        const rulesDirs = [
-          { dir: path.join(os.homedir(), '.claude', 'rules'), scope: 'user' },
-          { dir: path.join(cwd, '.claude', 'rules'), scope: 'project' },
-        ];
-        for (const { dir, scope } of rulesDirs) {
-          try {
-            const entries = await fs.promises.readdir(dir, { withFileTypes: true });
-            for (const entry of entries) {
-              if (entry.isFile() && entry.name.endsWith('.md')) {
-                results.push({
-                  name: `rules/${entry.name}`,
-                  scope,
-                  path: path.join(dir, entry.name),
-                });
-              }
-            }
-          } catch {
-            /* dir doesn't exist */
-          }
-        }
-        return results;
-      },
-      async renameSession(id, title, opts) {
-        const cwd = opts?.cwd ?? resolveCwd();
-        await claudeCode.sessions._experimental_rename(id, title, { cwd });
-      },
-      async sessionExists(id, opts) {
-        const cwd = opts?.cwd ?? resolveCwd();
-        const info = await claudeCode.sessions.find(id, { cwd });
-        return info !== null;
-      },
-    },
-    codex: {
-      exec(args, opts) {
-        const cwd = opts?.cwd ?? resolveCwd();
-        return codexExec(args, { ...opts, cwd });
       },
     },
   };

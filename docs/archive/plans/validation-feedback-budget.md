@@ -4,7 +4,7 @@ Status: closed and archived 2026-10-21, with [PR #249](https://github.com/spanky
 2026-10-19. The [outcome](#outcome-2026-10-21) records what was delivered, the two criteria dropped and why,
 and what carries forward.
 
-This plan owns feedback budgets and coverage. The [Nx evaluation](nx-orchestration-evaluation.md) decides
+This plan owns feedback budgets and coverage. The Nx evaluation (`plans/nx-orchestration-evaluation.md`) decides
 whether Nx or the existing runner owns generic task execution. **The lead developer chose to extend the
 existing runner before that evaluation finished** (2026-10-20): the strict gate's cost made waiting the more
 expensive option. So the parallel gate below is built on `scripts/chain.ts`. If Nx is adopted later, it has to
@@ -93,11 +93,11 @@ installation above is not one of these: it lives inside one spec file and is dis
   `timeout-minutes` bounds a hang, and each step declares its `seconds`.
 
 **Carried forward:**
-- [Affected-only selection](../../plans/deferred/affected-selection.md) (decision 3), deferred. It is the lever for
+- [Affected-only selection](affected-selection.md) (decision 3), deferred. It is the lever for
   ordinary-edit speed on a fresh runner. After it comes recording which built files each spec reads, the only
   lever for package-source edits.
-- [The credential-boundary app test's per-run pack build](../../issues/ISSUE-app-step-credentials-prebuild.md).
-- [The Windows Electron-runtime side-by-side failure](../issues/ISSUE-windows-electron-module-sxs.md), for the
+- [The credential-boundary app test's per-run pack build](../issues/ISSUE-app-step-credentials-prebuild.md).
+- The Windows Electron-runtime side-by-side failure (`issues/ISSUE-windows-electron-module-sxs.md`), for the
   Windows VM.
 - The 46 remaining timeout exceptions stay reviewed per case. The 31 integration ones would need the
   integration half sized to its cold-build specs, which would loosen its fast specs too.
@@ -255,7 +255,7 @@ review rules using existing reports, not new per-test metadata.
 
 ### Review findings this plan owns
 
-The [PR 246 review](../references/evidence/pr-246-review.md) recorded four findings that are budget decisions, not
+The PR 246 review (`references/evidence/pr-246-review.md`) recorded four findings that are budget decisions, not
 defects with one fix, and its acceptance runs surfaced a fifth (R-F1). They stay as they are until this plan resolves them:
 
 | Finding | Current state | Resolve by |

@@ -1,27 +1,27 @@
 <template>
-  <div class="relative flex-shrink-0" :title="name">
-    <button type="button" class="block rounded-lg" @click="$emit('click')">
-      <img
-        :src="src"
-        :alt="name"
-        class="w-20 h-20 object-cover rounded-lg border border-neutral-700/40 cursor-pointer hover:opacity-80 transition-opacity"
-      />
-    </button>
-    <div
-      class="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-neutral-900 from-40% to-transparent border-x border-b border-neutral-700/40 rounded-b-lg text-[11px] text-neutral-400 truncate text-center px-1.5 py-0.5 pointer-events-none"
-      >{{ name?.replace(/\.[^.]+$/, '') }}</div
+  <div class="group relative shrink-0">
+    <Tooltip :text="name" repeats>
+      <!-- eslint-disable-next-line vue/no-restricted-html-elements -- the picture itself is the button -->
+      <button type="button" class="block rounded-lg" @click="emit('click')">
+        <img :src="src" :alt="name" class="h-20 w-20 rounded-lg border border-line object-cover transition-opacity hover:opacity-80" />
+      </button>
+    </Tooltip>
+    <p
+      class="pointer-events-none absolute inset-x-0 bottom-0 truncate rounded-b-lg bg-gradient-to-t from-sunken from-40% to-transparent px-1.5 py-0.5 text-center text-xs text-fg-muted"
+      aria-hidden="true"
     >
-    <slot />
+      {{ name.replace(/\.[^.]+$/, '') }}
+    </p>
+    <RemoveAttachment v-if="removable" :name="name" @click="emit('remove')" />
   </div>
 </template>
 
 <script setup lang="ts">
-defineProps<{
-  src: string;
-  name: string;
-}>();
+import Tooltip from '@apackdev/ui/design/Tooltip';
+import RemoveAttachment from './RemoveAttachment.vue';
 
-defineEmits<{
-  (e: 'click'): void;
-}>();
+/** An image of a message, small. A press shows all of it */
+defineProps<{ src: string; name: string; removable?: boolean }>();
+
+const emit = defineEmits<{ click: []; remove: [] }>();
 </script>

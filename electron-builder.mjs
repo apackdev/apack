@@ -145,9 +145,9 @@ export default /** @type import('electron-builder').Configuration */
     entitlementsInherit: 'build/resources/entitlements.mac.plist',
     extendInfo: {
       NSMicrophoneUsageDescription: 'apack needs microphone access for voice input.',
-      NSSpeechRecognitionUsageDescription: 'apack uses speech recognition to convert voice to text.',
-      NSDesktopFolderUsageDescription: 'apack may need access to your Desktop when selecting files.',
-      NSNetworkVolumesUsageDescription: 'apack may need to access network volumes to locate development tools.',
+      NSSpeechRecognitionUsageDescription: 'apack uses speech recognition to turn what you say into text.',
+      NSDesktopFolderUsageDescription: 'apack needs access to open files and folders on your Desktop.',
+      NSNetworkVolumesUsageDescription: 'apack needs access to open files and run tools on network volumes.',
       CFBundleURLTypes: [
         {
           CFBundleURLName: `${productName} Protocol`,
@@ -224,15 +224,18 @@ export default /** @type import('electron-builder').Configuration */
   // Files configuration
   files: [
     'LICENSE*',
+    // Of `packages` the app has what is named: its entry, and each workspace's manifest and build, further down. What
+    // else a folder there holds, as its specs or what a tool keeps in it, would come along with anything wider:
+    // electron-builder reads no .gitignore
     pkg.main,
-    'packages/**/*',
+    'packages/*/package.json',
     'node_modules/**/*',
     '!**/test/**',
     // **Every license and notice file ships**, the root's and each dependency's, which their licenses ask a
     // redistribution to carry. Nothing excludes `LICENSE*`, and since matching is case-sensitive, the Markdown
     // exclusion spares license, licence, notice and copying files in any case: some packages have their license
     // only as Markdown, esbuild's `LICENSE.md` and `@tiptap/pm`'s `THIRD_PARTY_LICENSES.md` among them
-    // (packaged-app-files.spec.ts)
+    // (packaged-app-files.tree.spec.ts)
     '!**/!(*[Ll][Ii][Cc][Ee][Nn][CcSs][Ee]*|*[Nn][Oo][Tt][Ii][Cc][Ee]*|*[Cc][Oo][Pp][Yy][Ii][Nn][Gg]*).md',
     '!**/.git',
     '!**/*.map',
@@ -251,28 +254,24 @@ export default /** @type import('electron-builder').Configuration */
     '!**/.turbo/**',
     '!**/.claude/**',
     '!**/local_cache/**',
-    '!packages/*/src/**',
-    '!packages/renderer/public/**',
-    // Include compiled output
-    'packages/*/dist/**',
-    ...APP_WORKSPACES.map((name) => `!packages/${name}/dist/**`),
-    // ...but not the tree each publishable package stages for npm (stagePublishTree): a second copy of the same
-    // dist, which the app never loads — it resolves @apackdev/sdk through node_modules to packages/apack-sdk/dist.
-    // electron-builder reads no .gitignore, so ignoring it there was not enough: 'packages/**/*' above took it.
-    '!packages/*/publish/**',
-    // ...nor a pack's working directory. `apack pack build` keeps its dependency cache, its staging, its release
-    // output and its record of what each bundling phase read in `.apack/` (PACK_READS_FILE,
-    // @apackdev/host/build/pack-workdir), none of which the app loads — and `packages/**/*` above took all of
-    // it, dotted directories and all, because electron-builder reads no .gitignore either.
-    '!packages/*/.apack/**',
-    // The CLI's scaffold templates, which are .ts and .vue files it reads at run time rather than code the
-    // app loads — so the exclusions above would strip every one of them and `apack pack init` from the CLI this
-    // app installs (bin/app-launcher.sh) would scaffold nothing. Last match wins, so this comes after them.
-    'packages/apack-cli/dist/package/templates/**',
+    // The pack the app ships and the `apack` command, as they were built: last match wins, so what is left out above
+    // comes along here, as the command's templates do, which are .ts files that `apack pack init` reads
+    'packages/default-setup/dist/**',
+    'packages/tools/dist/package/**',
+    // What a pack's tests run on, which a pack has its own of
+    '!packages/tools/dist/package/dist/testing/**',
     // Include the server's local node_modules
     'packages/server/node_modules/**/*',
     // Exclude dev tool output
     '!**/node_modules/.bin',
+    '!**/node_modules/.vite/**',
+    // The app's own workspaces, which run from `packages`. The root's manifest names them, so they would be there twice
+    '!**/node_modules/@app/**',
+    // Our packages, which the app's builds and the command have inside. Of the SDK the command reads the manifest: its version
+    '!**/node_modules/@apackdev/{host,tools,ui}/**',
+    '!**/node_modules/@apackdev/sdk/dist/**',
+    // esbuild's command line, which is a second copy of the binary that its API starts
+    '!**/node_modules/esbuild/bin/**',
     '!**/node_modules/@types/**',
     '!**/node_modules/**/docs/**',
     '!**/node_modules/**/CHANGELOG*',
@@ -293,8 +292,8 @@ export default /** @type import('electron-builder').Configuration */
   extraResources: [
     { from: path.join(buildRoot, 'build-manifest.json'), to: 'app/build-manifest.json' },
     ...speechResources,
-    // `apack` launcher for "Install 'apack' command in PATH"; runs packages/apack-cli/dist/package
-    ...(process.platform === 'darwin' ? [{ from: 'packages/apack-cli/bin/app-launcher.sh', to: 'cli/apack' }] : []),
+    // `apack` launcher for "Install 'apack' command in PATH"; runs packages/tools/dist/package
+    ...(process.platform === 'darwin' ? [{ from: 'packages/tools/bin/app-launcher.sh', to: 'cli/apack' }] : []),
   ],
 
   // Publishing: enable with PUBLISH_TO_GITHUB=true

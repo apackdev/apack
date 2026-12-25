@@ -11,9 +11,9 @@ import { rollupBundledPackages } from '@apackdev/host/build/bundled-packages';
 export default defineConfig(
   ({ mode }) =>
     /** @type {import('vite').UserConfig} */ ({
-      // Bundle SDK and host source into main: packaged builds strip .ts files, so they can't be imported at runtime
+      // Bundle workspace source into main: packaged builds strip .ts files, so they can't be imported at runtime
       ssr: {
-        noExternal: [/^@apackdev\/(sdk|host)/],
+        noExternal: [/^@apackdev\/(sdk|host)/, /^@app\/preload/],
         // A native module, loaded where it is installed rather than bundled; linked from the elmdb checkout, which Vite
         // would otherwise read as source
         external: ['elmdb'],
@@ -118,12 +118,11 @@ function handleHotReload() {
       /**
        * **Which build the app it spawns will resolve, asked the app's own way.**
        *
-       * The `NODE_ENV` check above is the *bundle's* mode and says nothing about this: a source run takes its
+       * The mode of the build (`config`, above) is the *bundle's* and says nothing about this: a source run takes its
        * environment from `APACK_ENV` (`_inferElectronAppEnv`, the same function `app-environment.ts` calls), so
-       * `APACK_ENV=beta npm run dev` is a beta app. Reading this hook as "development by definition" is what
-       * let it push an unauthenticated debug port onto one.
+       * `APACK_ENV=beta npm run dev` is a beta app, which must not get an unauthenticated debug port.
        */
-      const { _inferElectronAppEnv, resolveAppEnvironment } = await import('@apackdev/sdk/env');
+      const { _inferElectronAppEnv, resolveAppEnvironment } = await import('@apackdev/sdk/utils');
       const { debugPortArgsFor, publishSession, readDevToolsPort } = await import('@apackdev/host/dev-session');
       const { processWork } = await import('@apackdev/sdk/progress');
       const env = _inferElectronAppEnv({
@@ -163,8 +162,8 @@ function handleHotReload() {
           // An app with no port is not attachable, and a record with a hole in it is not the honest answer:
           // the file means attachable, so a beta or test run publishes none
           if (debugPortArgsFor(env).length === 0) return;
-          // The build this spawn resolves, not a guess: asking with no argument threw here, which published
-          // nothing and reported `not attachable` on a run that was otherwise perfectly fine
+          // The build this spawn resolves, not a guess: with no argument this throws where `APACK_ENV` is not set, and
+          // a run that is perfectly fine would be reported as `not attachable`
           const { userDataDir } = resolveAppEnvironment({ env });
           if (spawned.pid === undefined) return;
           // For as long as Electron works to start: the port appears once Chromium is up

@@ -1,7 +1,7 @@
 /**
  * Process lifecycle bridge for the API server.
  *
- * Installed at the top of `server.ts` before `setupBackend()` so a `{ type: 'shutdown' }` message or `SIGTERM`
+ * Installed at the top of `server.ts`, before the app starts, so a `{ type: 'shutdown' }` message or `SIGTERM`
  * arriving mid-boot is never lost: boot aborts before it serves any window rather than waiting out a full startup or
  * hitting main's 5s SIGKILL escalation.
  *
@@ -39,13 +39,14 @@ export interface LifecycleProcess {
 }
 
 export type PowerState = 'active' | 'suspended';
+export type MachineTheme = 'dark' | 'light';
 
 export interface LifecycleBridge {
   installShutdownBridge(): void;
   isShutdownRequested(): boolean;
   registerGracefulShutdown(handler: () => void): void;
-  powerState(): PowerState;
   registerPowerState(handler: (state: PowerState) => void): () => void;
+  machineTheme(): MachineTheme;
   registerWindowPortHandler(handler: (port: UtilityMessagePort, info: WindowPortInfo) => void): () => void;
   registerWindowGoneHandler(handler: (windowId: number) => void): () => void;
   notifyServerReady(socket?: string): void;
@@ -61,6 +62,8 @@ export function createLifecycleBridge(
   let shutdownHandler: (() => void) | undefined;
   let currentPowerState: PowerState = 'active';
   let powerHandler: ((state: PowerState) => void) | undefined;
+  // What it stays for a server that was started by hand, or by a spec: no main process tells it
+  let currentMachineTheme: MachineTheme = 'dark';
   let windowPortHandler: ((port: UtilityMessagePort, info: WindowPortInfo) => void) | undefined;
   const pendingWindowPorts: Array<{ port: UtilityMessagePort; info: WindowPortInfo }> = [];
   let windowGoneHandler: ((windowId: number) => void) | undefined;
@@ -135,6 +138,8 @@ export function createLifecycleBridge(
           triggerShutdown();
         } else if (payload.type === 'power' && (payload.state === 'suspended' || payload.state === 'active')) {
           setPowerState(payload.state);
+        } else if (payload.type === 'theme' && (payload.state === 'dark' || payload.state === 'light')) {
+          currentMachineTheme = payload.state;
         } else if (
           payload.type === 'window-port'
           && typeof payload.windowId === 'number'
@@ -170,10 +175,6 @@ export function createLifecycleBridge(
     }
   }
 
-  function powerState(): PowerState {
-    return currentPowerState;
-  }
-
   function registerPowerState(handler: (state: PowerState) => void): () => void {
     installShutdownBridge();
     powerHandler = handler;
@@ -181,6 +182,10 @@ export function createLifecycleBridge(
     return () => {
       if (powerHandler === handler) powerHandler = undefined;
     };
+  }
+
+  function machineTheme(): MachineTheme {
+    return currentMachineTheme;
   }
 
   function registerWindowPortHandler(handler: (port: UtilityMessagePort, info: WindowPortInfo) => void): () => void {
@@ -224,8 +229,8 @@ export function createLifecycleBridge(
     installShutdownBridge,
     isShutdownRequested,
     registerGracefulShutdown,
-    powerState,
     registerPowerState,
+    machineTheme,
     registerWindowPortHandler,
     registerWindowGoneHandler,
     notifyServerReady,
@@ -244,6 +249,9 @@ export const registerGracefulShutdown = (handler: () => void): void => defaultBr
 
 /** Binds the active server's OS power-state handler; replays `'suspended'` immediately if suspend arrived during boot. */
 export const registerPowerState = (handler: (state: PowerState) => void): (() => void) => defaultBridge.registerPowerState(handler);
+
+/** The theme the computer is set to, as main last told it. A server without a main process says `'dark'`, which is the app's own default. */
+export const machineTheme = (): MachineTheme => defaultBridge.machineTheme();
 
 /** Binds the handler for direct `MessagePortMain` channels brokered from main for app windows; drains any queued during boot. */
 export const registerWindowPortHandler = (handler: (port: UtilityMessagePort, info: WindowPortInfo) => void): (() => void) =>

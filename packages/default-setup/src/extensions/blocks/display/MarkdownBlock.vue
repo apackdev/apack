@@ -1,10 +1,10 @@
 <template>
-  <div class="rounded-lg border bg-neutral-700/50 border-neutral-600 overflow-hidden">
-    <div v-if="label" class="flex items-center justify-between px-4 pt-3 pb-1">
-      <span class="text-xs text-neutral-400">{{ label }}</span>
+  <div class="overflow-hidden rounded-lg border border-line bg-surface">
+    <header v-if="label" class="flex h-8 items-center justify-between border-b border-line pl-3 pr-1">
+      <span class="truncate text-xs font-medium text-fg-muted">{{ label }}</span>
       <CopyButton :text="content" />
-    </div>
-    <div class="max-h-80 overflow-y-auto px-4 py-3 text-sm">
+    </header>
+    <div class="px-3 py-2.5">
       <TiptapEditor mode="viewer" variant="chat" :model-value="content" />
     </div>
   </div>

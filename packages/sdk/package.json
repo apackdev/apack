@@ -1,0 +1,137 @@
+{
+  "name": "@apackdev/sdk",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Pack-facing API and types for apack packs",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=24.12.0"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "build:package": "node ../../scripts/build-package.ts .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "exports": {
+    ".": {
+      "@apackdev/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json",
+    "./define": {
+      "@apackdev/source": "./src/define/index.ts",
+      "types": "./dist/define/index.d.ts",
+      "default": "./dist/define/index.js"
+    },
+    "./generated": {
+      "@apackdev/source": "./src/generated/index.ts",
+      "types": "./dist/generated/index.d.ts",
+      "default": "./dist/generated/index.js"
+    },
+    "./events": {
+      "@apackdev/source": "./src/events/index.ts",
+      "types": "./dist/events/index.d.ts",
+      "default": "./dist/events/index.js"
+    },
+    "./framework": {
+      "@apackdev/source": "./src/framework/index.ts",
+      "types": "./dist/framework/index.d.ts",
+      "default": "./dist/framework/index.js"
+    },
+    "./ears": {
+      "@apackdev/source": "./src/ears/index.ts",
+      "types": "./dist/ears/index.d.ts",
+      "default": "./dist/ears/index.js"
+    },
+    "./fe": {
+      "@apackdev/source": "./src/fe/index.ts",
+      "types": "./dist/fe/index.d.ts",
+      "default": "./dist/fe/index.js"
+    },
+    "./runtime": {
+      "@apackdev/source": "./src/runtime/index.ts",
+      "types": "./dist/runtime/index.d.ts",
+      "default": "./dist/runtime/index.js"
+    },
+    "./progress": {
+      "@apackdev/source": "./src/progress.ts",
+      "types": "./dist/progress.d.ts",
+      "default": "./dist/progress.js"
+    },
+    "./utils": {
+      "@apackdev/source": "./src/utils/index.ts",
+      "types": "./dist/utils/index.d.ts",
+      "default": "./dist/utils/index.js"
+    },
+    "./utils/pure": {
+      "@apackdev/source": "./src/utils/pure.ts",
+      "types": "./dist/utils/pure.d.ts",
+      "default": "./dist/utils/pure.js"
+    },
+    "./services": {
+      "@apackdev/source": "./src/services/index.ts",
+      "types": "./dist/services/index.d.ts",
+      "default": "./dist/services/index.js"
+    },
+    "./content": {
+      "@apackdev/source": "./src/content/index.ts",
+      "types": "./dist/content/index.d.ts",
+      "default": "./dist/content/index.js"
+    },
+    "./testing": {
+      "@apackdev/source": "./src/testing/index.ts",
+      "types": "./dist/testing/index.d.ts",
+      "default": "./dist/testing/index.js"
+    },
+    "./testing/fe": {
+      "@apackdev/source": "./src/testing/fe.ts",
+      "types": "./dist/testing/fe.d.ts",
+      "default": "./dist/testing/fe.js"
+    },
+    "./runtime/internals": {
+      "@apackdev/source": "./src/runtime/internals.ts"
+    },
+    "./testing/pack-fixture": {
+      "@apackdev/source": "./src/testing/pack-fixture.ts"
+    },
+    "./testing/serialisation-matrix": {
+      "@apackdev/source": "./src/testing/serialisation-matrix.ts"
+    },
+    "./testing/waiting": {
+      "@apackdev/source": "./src/testing/waiting.ts"
+    }
+  },
+  "peerDependencies": {
+    "@apackdev/state": "0.1.0",
+    "@tiptap/pm": "^3.32.0",
+    "@tiptap/vue-3": "^3.32.0",
+    "ai": "^7.0.0",
+    "elmdb": "0.1.0",
+    "vue": "^3.5.18"
+  },
+  "peerDependenciesMeta": {
+    "@tiptap/pm": {
+      "optional": true
+    },
+    "@tiptap/vue-3": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@apackdev/state": "0.1.0",
+    "ai": "^7.0.100",
+    "vite": "^7.3.8",
+    "vitest": "^4.1.12",
+    "jsdom": "^28.1.0"
+  },
+  "dependencies": {
+    "@elmdb/ears": "0.1.0",
+    "lucide-vue-next": "^0.503.0"
+  }
+}

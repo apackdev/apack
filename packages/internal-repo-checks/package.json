@@ -2,7 +2,7 @@
   "name": "@app/internal-repo-checks",
   "version": "0.0.0",
   "private": true,
-  "description": "Specs whose subject is the repo's own tooling: the chain's graph and cache keys, the recorded spec costs, and the scripts that check the published packages",
+  "description": "The specs about the repository itself: its scripts, and what has to hold in every file of it",
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit",
@@ -13,8 +13,6 @@
   },
   "devDependencies": {
     "@apackdev/host": "*",
-    "@apackdev/pack-build": "*",
-    "@apackdev/pack-format": "*",
     "@apackdev/sdk": "*",
     "app-builder-lib": "26.18.1",
     "tsx": "^4.23.15",

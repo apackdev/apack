@@ -1,9 +1,8 @@
 {
   "extends": "../../tsconfig.node.json",
   "compilerOptions": {
-    // Typechecking only, so the .tsbuildinfo is the whole point: a re-run with nothing changed reuses it
-    // instead of reparsing, and `dep-files.integration.spec.ts` reads it to hold this leg's declared scope
-    // to what the compiler reported reading.
+    // Typechecking only, so the .tsbuildinfo is the whole point: a run with little changed reuses it instead of
+    // reading everything again
     "tsBuildInfoFile": "../../node_modules/.cache/tsbuildinfo/main.tsbuildinfo",
     "noEmit": true,
     "module": "NodeNext",
@@ -11,7 +10,6 @@
     "sourceMap": false,
     "isolatedModules": true,
     "paths": {
-      "@app/preload": ["../preload"],
       "@app/renderer": ["../renderer"]
     }
   },

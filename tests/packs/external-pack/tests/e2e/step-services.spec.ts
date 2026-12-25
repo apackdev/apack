@@ -1,44 +1,39 @@
-import { test, expect } from '@apackdev/testing';
+import { test, expect } from '@apackdev/tools/testing';
+import { togglePack } from './_support/pack-frontend.ts';
 
-test('the running brain gives an external step its own service scope', async ({ app, appPage }) => {
+test("a flow runs an external pack's step, which writes with the pack's own code, for as long as the pack is on", async ({
+  app,
+  appPage,
+}) => {
   await app.waitForSurface('memos');
-  await app.navigate('default-setup/flows');
-  // The flows surface's labels and root flow, which its canvas reads from the flows list view
-  await expect
-    .poll(() =>
-      appPage.evaluate(() =>
-        Object.values(
-          (window as any).applicationState.readSurface('default-setup/flows').data.flowLabels as Record<string, string>,
-        ).includes('Stamp Flow'),
-      ),
-    )
-    .toBe(true);
-  const { flowId, originalRoot } = await appPage.evaluate(() => {
-    const { flowLabels, rootFlowId } = (window as any).applicationState.readSurface('default-setup/flows').data;
-    return {
-      flowId: Object.entries(flowLabels as Record<string, string>).find(([, label]) => label === 'Stamp Flow')?.[0],
-      originalRoot: rootFlowId,
-    };
+  const made = await app.ask('default-setup/flows', 'add', {
+    document: {
+      label: 'Stamp by hand',
+      triggers: [
+        { id: 'hand', on: { event: 'flow.run' }, steps: [{ id: 'stamp', type: 'e2e-fixture/stamp', params: { note: 'by a flow' } }] },
+      ],
+    },
   });
-  if (!flowId) throw new Error('The flows list has no "Stamp Flow"');
-  const flow = { id: flowId };
+  if (!made.ok) throw new Error(made.failure.message);
+
+  await app.navigate('default-setup/flows');
+  await appPage.getByText('Stamp by hand', { exact: true }).click();
+  const card = appPage.getByText('Stamp a memo', { exact: true }).first();
+  await expect(card).toBeVisible();
+  await appPage.getByRole('button', { name: 'Run now' }).click();
+  await app.navigate('memos');
+  await expect(async () => {
+    await app.send('memos', { type: 'SEND_STATE' });
+    await expect(appPage.getByTestId('memo-list').getByText('by a flow', { exact: true })).toBeVisible();
+  }).toPass();
+
+  // The flow stays, and says what it lacks
+  await togglePack(app, 'e2e-fixture');
   try {
-    await app.send('default-setup/flows', { type: 'SET_ROOT_FLOW', flowId: flow.id });
-    await expect
-      .poll(() => appPage.evaluate(() => (window as any).applicationState.readSurface('default-setup/flows').data.rootFlowId))
-      .toBe(flow.id);
-    await app.send('default-setup/brain', { type: 'RESTART_BRAIN' });
-    await app.navigate('memos');
-    // The brain queues this event until startup. Only the fixture pack owns memoStamp; a runner-owned
-    // factory refuses that lookup instead of writing the memo through the external step.
-    await app.send('default-setup/brain', { type: 'TRIGGER_BRAIN_EVENT', eventType: 'stamp.requested' });
-    // Ask for fresh memo state after the step writes; writes through a repository do not push surface data.
-    await expect(async () => {
-      await app.send('memos', { type: 'SEND_STATE' });
-      await expect(appPage.getByTestId('memo-list').getByText('step-owner service reached', { exact: true })).toBeVisible();
-    }).toPass();
+    await app.navigate('default-setup/flows');
+    await expect(appPage.getByRole('img', { name: 'Its pack is turned off or removed' })).toBeVisible();
   } finally {
-    await app.send('default-setup/flows', { type: 'SET_ROOT_FLOW', flowId: originalRoot ?? null });
-    await app.send('default-setup/brain', { type: 'RESTART_BRAIN' });
+    await togglePack(app, 'e2e-fixture');
+    await app.waitForSurface('e2e-fixture/memos');
   }
 });

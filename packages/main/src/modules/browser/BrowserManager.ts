@@ -1,105 +1,57 @@
-import type { AppModule } from '../../AppModule.ts';
-import { BrowserWindow, ipcMain, session } from 'electron';
-import { BrowserTabManager } from './BrowserTabManager.ts';
-import type { TabBounds } from './types.ts';
+import type { BrowserWindow } from 'electron';
+import { onAsk, onTell, tellWindows } from '../../ipc.ts';
+import { listDownloads } from './downloads.ts';
+import { browserSession } from './session.ts';
+import { limitSitePermissions } from './site-permissions.ts';
+import { createWindowPages, type WindowPages } from './window-pages.ts';
 
-class BrowserManager implements AppModule {
-  #tabManager: BrowserTabManager | null = null;
+/** Has the in-app browser's pages in the windows that ask for them, each window its own */
+export function installBrowser(): void {
+  const windows = new Map<BrowserWindow, WindowPages>();
 
-  enable(): void {
-    this.#registerIpcHandlers();
-  }
+  /** The one session of all the pages, readied for the first of them: Electron has none to give before the app is ready */
+  let started: { session: ReturnType<typeof browserSession>; downloads: ReturnType<typeof listDownloads> } | undefined;
+  const start = () => {
+    if (started) return started;
+    const session = browserSession();
+    // As a plain browser: some sites turn away one that names itself
+    session.setUserAgent(session.getUserAgent().replace(/ (Electron|apack)\/\S+/g, ''));
+    limitSitePermissions(session);
+    started = { session, downloads: listDownloads(session, (downloads) => tellWindows('browser:downloads', downloads)) };
+    return started;
+  };
 
-  #getTabManager(event: Electron.IpcMainInvokeEvent | Electron.IpcMainEvent): BrowserTabManager | null {
-    if (!this.#tabManager) {
-      const win = BrowserWindow.fromWebContents(event.sender);
-      if (!win) return null;
-      this.#tabManager = new BrowserTabManager(win);
-    }
-    return this.#tabManager;
-  }
-
-  #registerIpcHandlers(): void {
-    // Queries (handle — return data)
-    ipcMain.handle(
-      'browser:create-tab',
-      (event, url?: string, options?: { lazy?: boolean; title?: string; favicon?: string; activate?: boolean; persistedId?: string }) => {
-        return this.#getTabManager(event)?.createTab(url, options) ?? null;
-      },
-    );
-
-    ipcMain.handle('browser:load-tab', (event, tabId: number) => {
-      this.#getTabManager(event)?.loadTab(tabId);
+  const pagesOf = (window: BrowserWindow): WindowPages => {
+    const known = windows.get(window);
+    if (known) return known;
+    const pages = createWindowPages(window, () => start().session);
+    windows.set(window, pages);
+    // The window's page loads anew, and says where its pages go once it has drawn itself
+    window.webContents.on('did-navigate', () => pages.setPlace(null));
+    // Electron leaves the pages of a view open when its window closes
+    window.webContents.once('destroyed', () => {
+      windows.delete(window);
+      pages.closeAll();
     });
+    return pages;
+  };
 
-    ipcMain.handle('browser:get-tabs', (event) => {
-      return this.#getTabManager(event)?.getAllTabs() ?? [];
-    });
+  onTell('browser:set-tabs', (window, tabs, shown) => pagesOf(window).setTabs(tabs, shown));
+  onTell('browser:set-place', (window, place) => pagesOf(window).setPlace(place));
+  onTell('browser:navigate', (window, tab, url) => pagesOf(window).navigate(tab, url));
+  onTell('browser:control', (window, tab, action) => pagesOf(window).control(tab, action));
+  onTell('browser:set-zoom', (window, tab, zoom) => pagesOf(window).setZoom(tab, zoom));
+  onTell('browser:find', (window, tab, text, step) => pagesOf(window).find(tab, text, step));
+  onTell('browser:focus', (window, tab) => pagesOf(window).focus(tab));
+  onTell('browser:set-shortcuts', (window, shortcuts) => pagesOf(window).setShortcuts(shortcuts));
+  onTell('browser:give-back-keys', (window) => pagesOf(window).giveBackKeys());
+  onTell('browser:remove-download', (_window, id) => start().downloads.remove(id));
 
-    ipcMain.handle('browser:get-active-tab', (event) => {
-      return this.#getTabManager(event)?.getActiveTabId() ?? null;
-    });
-
-    // Fire-and-forget mutations
-    ipcMain.on('browser:close-tab', (event, tabId: number) => {
-      this.#getTabManager(event)?.closeTab(tabId);
-    });
-
-    ipcMain.on('browser:select-tab', (event, tabId: number) => {
-      this.#getTabManager(event)?.selectTab(tabId);
-    });
-
-    ipcMain.on('browser:navigate', (event, tabId: number, url: string) => {
-      this.#getTabManager(event)?.navigate(tabId, url);
-    });
-
-    ipcMain.on('browser:go-back', (event, tabId: number) => {
-      this.#getTabManager(event)?.goBack(tabId);
-    });
-
-    ipcMain.on('browser:go-forward', (event, tabId: number) => {
-      this.#getTabManager(event)?.goForward(tabId);
-    });
-
-    ipcMain.on('browser:reload', (event, tabId: number) => {
-      this.#getTabManager(event)?.reload(tabId);
-    });
-
-    ipcMain.on('browser:stop', (event, tabId: number) => {
-      this.#getTabManager(event)?.stop(tabId);
-    });
-
-    ipcMain.on('browser:set-bounds', (event, bounds: TabBounds) => {
-      this.#getTabManager(event)?.setBounds(bounds);
-    });
-
-    ipcMain.on('browser:show', (event) => {
-      this.#getTabManager(event)?.show();
-    });
-
-    ipcMain.on('browser:hide', (event) => {
-      this.#getTabManager(event)?.hide();
-    });
-
-    ipcMain.on('browser:toggle-devtools', (event, tabId: number) => {
-      this.#getTabManager(event)?.toggleDevTools(tabId);
-    });
-
-    // Tab actions
-    ipcMain.handle('browser:duplicate-tab', (event, tabId: number) => {
-      return this.#getTabManager(event)?.duplicateTab(tabId) ?? null;
-    });
-
-    ipcMain.handle('browser:set-tab-muted', (event, tabId: number, muted: boolean) => {
-      this.#getTabManager(event)?.setTabMuted(tabId, muted);
-    });
-
-    ipcMain.handle('browser:clear-cache', () => {
-      return session.fromPartition('persist:browser').clearStorageData();
-    });
-  }
-}
-
-export function createBrowserModule(): BrowserManager {
-  return new BrowserManager();
+  onAsk('browser:get-state', (window) => ({ pages: pagesOf(window).state(), downloads: start().downloads.list() }));
+  onAsk('browser:clear-data', async () => {
+    const { session } = start();
+    // Each kind by its name: Electron 44 never says that it is done when it is asked for all of them without
+    const storages = ['cookies', 'localstorage', 'indexdb', 'filesystem', 'serviceworkers', 'cachestorage', 'shadercache'] as const;
+    await Promise.all([session.clearStorageData({ storages: [...storages] }), session.clearCache()]);
+  });
 }

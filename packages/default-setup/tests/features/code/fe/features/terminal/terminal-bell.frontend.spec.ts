@@ -1,50 +1,45 @@
 // What a terminal's bell does on the window: it flashes the terminal for a moment, a run of bells is one flash, the
-// flash setting can turn the flash off, and a system notification is asked for only while the window is not focused.
-// The state is the one that decides all of it; the component only paints the flash it reports.
+// setting says whether there is one, and a system notification is asked for only while the window is not focused, as
+// it is for what a program says in words. The state decides all of it; the component only paints the flash it reports.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fakeSettings, startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
+import { BELL_FLASH_MS, BELL_WINDOW_MS, NOTIFY_WINDOW_MS } from '#features/code/fe/features/terminal/signals.ts';
+import { terminalState } from '#features/code/fe/features/terminal/state.ts';
+import type { TerminalSettings } from '#features/terminal/be/types.ts';
 import { startMachine } from '../../_support/asks.ts';
 
-const pool = vi.hoisted(() => ({ dispose: vi.fn(), syncProcesses: vi.fn(), noteExit: vi.fn(), describe: vi.fn() }));
-vi.mock('#features/code/fe/utils/terminal-pool.ts', () => ({ terminalPool: pool }));
-
-const { terminalState, BELL_FLASH_MS, BELL_WINDOW_MS, BELL_NOTIFY_WINDOW_MS } =
-  await import('#features/code/fe/features/terminal/state.ts');
-
-const TERMINAL_REPORTS = [
-  'TERMINAL_LIST_LOADED',
-  'TERMINAL_CREATED_FOR_WINDOW',
-  'TERMINAL_CLOSED_REPORT',
-  'TERMINAL_TAB_INFO_CHANGED',
-  'TERMINAL_OPEN_TAB_REQUEST',
-] as const;
-
-const aTerminal = (id: string) => ({ id, title: id, cwd: '/tmp', active: true }) as never;
+const aTerminal = (id: string, customTitle?: string) => ({ id, title: 'zsh', customTitle, cwd: '/tmp', active: true }) as never;
 let bellsSent = 0;
-const bell = (terminalId: string, bellId: string) => ({ type: 'terminal.BELL', data: { terminalId, bellId } }) as never;
+const bellOf = (terminalId: string, bellId: string) => ({ type: 'terminal.BELL', data: { terminalId, bellId } }) as never;
 
 const running: Array<{ stop(): void }> = [];
 
-/** A terminal whose code surface has these settings, and the flash and notification the window showed */
-async function window_(settings: Record<string, unknown> = {}) {
+/** A window in which a person chose this of a terminal's bell, and the flash and notification it showed */
+async function window_(bell: TerminalSettings['bell'] = 'flash') {
   bellsSent = 0;
-  const h = startMachine(terminalState, { reports: TERMINAL_REPORTS });
+  stopFeTestRuntime();
+  startFeTestRuntime({ settings: fakeSettings({ features: { 'default-setup/terminal': { bell } } }) });
+  const h = startMachine(terminalState, { reports: ['TERMINALS_CHANGED'] });
   running.push(h);
-  h.send({ type: 'SYNC_SETTINGS', settings: settings as never });
   h.send({ type: 'terminal.REFRESH_LIST' });
-  await h.latestAsk('terminal.REFRESH_LIST').answer([aTerminal('t-1'), aTerminal('t-2')]);
+  await h.latestAsk('LIST').answer([aTerminal('t-1', 'api'), aTerminal('t-2')]);
 
   // A flash begins where the terminal stops not flashing and starts: a change to some other field is not one
+  const flashing = (terminalId = 't-1') =>
+    (h.child('signals', terminalId) as { armed: { flash: boolean } } | undefined)?.armed.flash === true;
   const flashes: number[] = [];
   let now = 0;
   let wasFlashing = false;
   h.sys.subscribe(() => {
-    const flashing = h.read()?.data.bells['t-1'] === 'flashing';
-    if (flashing && !wasFlashing) flashes.push(now);
-    wasFlashing = flashing;
+    const isFlashing = flashing();
+    if (isFlashing && !wasFlashing) flashes.push(now);
+    wasFlashing = isFlashing;
   });
   return {
-    bell: (terminalId = 't-1') => h.send(bell(terminalId, `${terminalId}#${++bellsSent}`)),
-    flashing: (terminalId = 't-1') => h.read().data.bells[terminalId] === 'flashing',
+    bell: (terminalId = 't-1') => h.send(bellOf(terminalId, `${terminalId}#${++bellsSent}`)),
+    says: (title: string, body: string, terminalId = 't-1') =>
+      h.send({ type: 'terminal.NOTIFIED', data: { terminalId, notificationId: `${terminalId}#${++bellsSent}`, title, body } }),
+    flashing,
     flashStarts: () => flashes.slice(),
     advance: async (ms: number) => {
       now += ms;
@@ -58,13 +53,13 @@ let hasFocus: ReturnType<typeof vi.spyOn>;
 
 beforeEach(() => {
   vi.useFakeTimers();
-  pool.dispose.mockReset();
   notify = vi.fn().mockResolvedValue(true);
   vi.stubGlobal('electronAPI', { notify: { show: notify } });
   hasFocus = vi.spyOn(document, 'hasFocus').mockReturnValue(true);
 });
 afterEach(() => {
   for (const h of running.splice(0)) h.stop();
+  stopFeTestRuntime();
   vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -101,12 +96,14 @@ describe('a bell on the window', () => {
     expect(w.flashStarts()).toEqual([0, BELL_WINDOW_MS]);
   });
 
-  it('paints nothing when the flash setting is off, and still counts the window for its notification', async () => {
-    const w = await window_({ bellFlash: false });
+  it('only notifies where a person chose that', async () => {
+    hasFocus.mockReturnValue(false);
+    const w = await window_('notify');
     w.bell();
     expect(w.flashing()).toBe(false);
     await w.advance(BELL_FLASH_MS);
     expect(w.flashStarts()).toEqual([]);
+    expect(notify).toHaveBeenCalledTimes(1);
   });
 
   it('flashes a bell on a terminal of its own, not the others', async () => {
@@ -116,16 +113,20 @@ describe('a bell on the window', () => {
     expect(w.flashing('t-2')).toBe(true);
   });
 
-  it('asks for a system notification when the window is not focused and the setting is on', async () => {
+  it('asks for a system notification when the window is not focused and the setting is on, by the name of the terminal', async () => {
     hasFocus.mockReturnValue(false);
-    (await window_({ bellNotification: true })).bell();
-    expect(notify).toHaveBeenCalledTimes(1);
-    expect(notify).toHaveBeenCalledWith('Terminal', 'Rang the bell', expect.any(String));
+    const w = await window_('both');
+    w.bell('t-1');
+    w.bell('t-2');
+    expect(notify.mock.calls).toEqual([
+      ['api', 'Rang the bell', 't-1#1'],
+      ['zsh', 'Rang the bell', 't-2#2'],
+    ]);
   });
 
   it("passes the bell's own id as the notification tag, so each bell is its own notification", async () => {
     hasFocus.mockReturnValue(false);
-    const w = await window_({ bellNotification: true });
+    const w = await window_('both');
     w.bell('t-1');
     await w.advance(BELL_WINDOW_MS);
     w.bell('t-2');
@@ -134,20 +135,20 @@ describe('a bell on the window', () => {
 
   it('does not ask for a system notification while the window is focused', async () => {
     hasFocus.mockReturnValue(true);
-    (await window_({ bellNotification: true })).bell();
+    (await window_('both')).bell();
     expect(notify).not.toHaveBeenCalled();
   });
 
-  it('does not ask for a system notification when the setting is off, which is its default', async () => {
+  it('asks for no system notification where a person did not choose one', async () => {
     hasFocus.mockReturnValue(false);
-    (await window_({})).bell();
-    (await window_({ bellNotification: false })).bell();
+    (await window_('flash')).bell();
+    (await window_('mark')).bell();
     expect(notify).not.toHaveBeenCalled();
   });
 
   it('asks for one notification for a run of bells inside 1 s, and the flash is still one flash', async () => {
     hasFocus.mockReturnValue(false);
-    const w = await window_({ bellNotification: true });
+    const w = await window_('both');
     w.bell();
     await w.advance(BELL_WINDOW_MS);
     w.bell();
@@ -157,7 +158,7 @@ describe('a bell on the window', () => {
 
   it('does not notify a second bell 600 ms after the first, though the flash window has passed', async () => {
     hasFocus.mockReturnValue(false);
-    const w = await window_({ bellNotification: true });
+    const w = await window_('both');
     w.bell();
     await w.advance(600);
     w.bell();
@@ -167,7 +168,7 @@ describe('a bell on the window', () => {
 
   it('notifies a bell 1100 ms after the first, once the notification gate has closed', async () => {
     hasFocus.mockReturnValue(false);
-    const w = await window_({ bellNotification: true });
+    const w = await window_('both');
     w.bell();
     await w.advance(1100);
     w.bell();
@@ -176,7 +177,7 @@ describe('a bell on the window', () => {
 
   it('a bell 200 ms after the first flashes nothing new and asks for no notification', async () => {
     hasFocus.mockReturnValue(false);
-    const w = await window_({ bellNotification: true });
+    const w = await window_('both');
     w.bell();
     await w.advance(200);
     w.bell();
@@ -186,11 +187,53 @@ describe('a bell on the window', () => {
 
   it('gates notifications per terminal: a bell on another terminal inside the first gate is still notified', async () => {
     hasFocus.mockReturnValue(false);
-    const w = await window_({ bellNotification: true });
+    const w = await window_('both');
     w.bell('t-1');
-    await w.advance(BELL_NOTIFY_WINDOW_MS - 1);
+    await w.advance(NOTIFY_WINDOW_MS - 1);
     w.bell('t-2');
     expect(notify).toHaveBeenCalledTimes(2);
     expect(notify.mock.calls.map((call) => call[2])).toEqual(['t-1#1', 't-2#2']);
+  });
+});
+
+describe('what a program says in words, on the window', () => {
+  it('is a system notification of its own while the window is not focused, and none while it is', async () => {
+    const w = await window_();
+    w.says('Seen', 'already');
+    expect(notify).not.toHaveBeenCalled();
+
+    hasFocus.mockReturnValue(false);
+    w.says('Build', 'finished');
+    await w.advance(NOTIFY_WINDOW_MS);
+    w.says('', 'and the tests');
+    expect(notify.mock.calls).toEqual([
+      ['Build', 'finished', 't-1#2'],
+      ['api', 'and the tests', 't-1#3'],
+    ]);
+  });
+
+  it('is cut to what a system notification may hold, which one longer is refused for', async () => {
+    hasFocus.mockReturnValue(false);
+    const w = await window_();
+    w.says('t'.repeat(201), 'b'.repeat(1001));
+    expect(notify).toHaveBeenCalledExactlyOnceWith(`${'t'.repeat(199)}…`, `${'b'.repeat(999)}…`, 't-1#1');
+  });
+
+  it('is shown right after a bell, holds a bell back, and once a second at most however often it is said', async () => {
+    hasFocus.mockReturnValue(false);
+    const w = await window_('both');
+    w.bell();
+    w.says('Build', 'finished');
+    w.says('Build', 'finished again');
+    await w.advance(BELL_WINDOW_MS);
+    w.bell();
+    expect(notify.mock.calls.map(([title, body]) => [title, body])).toEqual([
+      ['api', 'Rang the bell'],
+      ['Build', 'finished'],
+    ]);
+
+    await w.advance(NOTIFY_WINDOW_MS - BELL_WINDOW_MS);
+    w.says('Build', 'finished once more');
+    expect(notify).toHaveBeenCalledTimes(3);
   });
 });

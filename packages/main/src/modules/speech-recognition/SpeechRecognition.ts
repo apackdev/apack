@@ -1,94 +1,82 @@
-import { ipcMain, app, type WebContents } from 'electron';
-import type { AppModule } from '../../AppModule.ts';
+import type { BrowserWindow } from 'electron';
+import { onAsk, tellWindow } from '../../ipc.ts';
 import type { SpeechEvent } from './protocol.ts';
 import { SpeechHelperProcess } from './SpeechHelperProcess.ts';
 
-export function createSpeechRecognition(): AppModule {
-  let helper: SpeechHelperProcess | null = null;
-  let spawnPromise: Promise<SpeechHelperProcess> | null = null;
-  let activeWebContents: WebContents | null = null;
-  let teardownNavGuard: (() => void) | null = null;
+/**
+ * Speech to text for the windows, by the system's own recogniser.
+ *
+ * **Each window that dictates has a helper of its own, kept until its page goes.** A recogniser gives its last words
+ * after it has said that it stopped, and nothing in them says whose they are: from one helper for every window, what
+ * was said into one would be typed into the next. Only one records at a time, so a window's start stops the others.
+ */
+export function installSpeechRecognition(): void {
+  const dictations = new Map<BrowserWindow, Dictation>();
 
-  const emit = (event: SpeechEvent) => {
-    if (activeWebContents && !activeWebContents.isDestroyed()) {
-      activeWebContents.send('speech:event', event);
-    }
-  };
-
-  /** Stop recording if the renderer reloads/navigates while a session is active. */
-  function guardNavigation() {
-    teardownNavGuard?.();
-    if (!activeWebContents || activeWebContents.isDestroyed()) return;
-    const wc = activeWebContents;
-    const handler = (details: Electron.Event<Electron.WebContentsDidStartNavigationEventParams>) => {
-      if (!details.isMainFrame || details.isSameDocument) return;
-      if (helper?.isRunning()) helper.sendCommand({ command: 'stop' });
-      teardownNavGuard?.();
-      activeWebContents = null;
+  /** Follows the page of `window`, whose going ends its helper: nothing records for a page that isn't there */
+  function begin(window: BrowserWindow): Dictation {
+    const dictation = new Dictation((event) => tellWindow(window, 'speech:event', event));
+    const page = window.webContents;
+    const end = () => {
+      page.off('did-start-navigation', navigated);
+      page.off('render-process-gone', end);
+      page.off('destroyed', end);
+      dictations.delete(window);
+      dictation.end();
     };
-    wc.on('did-start-navigation', handler);
-    teardownNavGuard = () => {
-      if (!wc.isDestroyed()) wc.removeListener('did-start-navigation', handler);
-      teardownNavGuard = null;
+    const navigated = (details: Electron.Event<Electron.WebContentsDidStartNavigationEventParams>) => {
+      if (details.isMainFrame && !details.isSameDocument) end();
     };
+    page.on('did-start-navigation', navigated);
+    page.on('render-process-gone', end);
+    page.on('destroyed', end);
+    dictations.set(window, dictation);
+    return dictation;
   }
 
-  // Dedup concurrent calls: all callers share the same spawn promise until the helper is ready.
-  async function ensureHelper(): Promise<SpeechHelperProcess> {
-    if (helper?.isRunning()) return helper;
-    if (spawnPromise) return spawnPromise;
-    const h = new SpeechHelperProcess(emit);
-    spawnPromise = h
-      .spawn()
-      .then(() => {
-        helper = h;
-        return h;
-      })
-      .finally(() => {
-        spawnPromise = null;
-      });
-    return spawnPromise;
+  onAsk('speech:is-available', () => ({ available: SpeechHelperProcess.isAvailable() }));
+  onAsk('speech:start', (window, lang) => {
+    for (const [other, dictation] of dictations) if (other !== window) dictation.stop();
+    return (dictations.get(window) ?? begin(window)).start(lang);
+  });
+  onAsk('speech:stop', (window) => dictations.get(window)?.stop());
+}
+
+/** What one window dictates, told as the recogniser hears it */
+class Dictation {
+  readonly #helper: SpeechHelperProcess;
+  readonly #tell: (event: SpeechEvent) => void;
+  /** The start that waits for the helper to be ready, if there is one */
+  #waiting?: symbol;
+
+  constructor(tell: (event: SpeechEvent) => void) {
+    this.#tell = tell;
+    this.#helper = new SpeechHelperProcess(tell);
   }
 
-  return {
-    enable() {
-      ipcMain.handle('speech:isAvailable', () => ({
-        available: SpeechHelperProcess.isAvailable(),
-      }));
+  async start(lang?: string): Promise<void> {
+    const mine = (this.#waiting = Symbol('start'));
+    const failure = await this.#helper.ready().then(
+      () => undefined,
+      (error: Error) => error,
+    );
+    // Stopped, or asked for again, while the helper started
+    if (this.#waiting !== mine) return;
+    this.#waiting = undefined;
+    if (!failure) return this.#helper.sendCommand({ command: 'start', lang });
+    console.error('[SpeechRecognition] The helper could not be started:', failure);
+    this.#tell({ event: 'error', code: 'spawn_failed', message: failure.message });
+  }
 
-      ipcMain.handle('speech:start', async (_event, lang?: string) => {
-        activeWebContents = _event.sender;
-        try {
-          helper = await ensureHelper();
-        } catch (err) {
-          console.error('[SpeechRecognition] Failed to spawn helper:', err);
-          helper = null;
-          emit({
-            event: 'error',
-            code: 'spawn_failed',
-            message: err instanceof Error ? err.message : 'Failed to start speech helper',
-          });
-          return;
-        }
-        helper.sendCommand({ command: 'start', lang });
-        guardNavigation();
-      });
+  stop(): void {
+    // The recogniser says that it stopped, unless it was never told to start
+    if (!this.#waiting) return this.#helper.sendCommand({ command: 'stop' });
+    this.#waiting = undefined;
+    this.#tell({ event: 'stopped' });
+  }
 
-      ipcMain.handle('speech:stop', () => {
-        teardownNavGuard?.();
-        if (helper?.isRunning()) {
-          helper.sendCommand({ command: 'stop' });
-        }
-      });
-
-      app.on('before-quit', () => {
-        teardownNavGuard?.();
-        if (helper) {
-          helper.kill();
-          helper = null;
-        }
-        activeWebContents = null;
-      });
-    },
-  };
+  end(): void {
+    this.#waiting = undefined;
+    this.#helper.kill();
+  }
 }

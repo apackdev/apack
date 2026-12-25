@@ -1,9 +1,8 @@
 // This window's half of loading a pack's frontend: importing a module from `pack://` and putting a stylesheet in the
 // document. The rules around both — which URL, what counts as a registration, what unloading undoes — are the host's
-// (`@apackdev/host/fe`, `fe/packs/frontends.ts`), which takes this as its I/O.
+// (`@apackdev/host/fe`, `features/packs/fe/frontends.ts`), which takes this as its I/O.
 import type { PackFrontendIO, PackFrontendStyle } from '@apackdev/host/fe';
 import devFrontends from 'virtual:dev-pack-frontends';
-import { settingsForPack } from '@/runtime/settings';
 
 interface StyleEntry {
   link: HTMLLinkElement;
@@ -107,7 +106,6 @@ function prepareStyle(packId: string, href: string): PackFrontendStyle {
 }
 
 export const packFrontendIO: PackFrontendIO = {
-  settingsForPack,
   importModule: (url) => import(/* @vite-ignore */ url),
   devFrontends,
   styles: {

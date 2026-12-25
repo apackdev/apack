@@ -1,0 +1,59 @@
+// What eslint holds every screen to: the kit draws its controls (`@apackdev/ui/design`), its classes are the app's theme, and
+// it asks and tells through the shell. `packages/ui/CLAUDE.md` says what to take for what.
+import type { ESLint, Linter } from 'eslint';
+import pluginVue from 'eslint-plugin-vue';
+
+/** What there is for each element a browser has a control for */
+const CONTROLS = [
+  {
+    element: 'button',
+    message:
+      'Draw a button with `Button`, `IconButton` or `CopyButton`, a row of a list with `RowButton`, and one that opens what is under it with `Disclosure` (@apackdev/ui/design).',
+  },
+  { element: 'select', message: 'Draw a choice with `Select`, `Segmented` or `Menu` (@apackdev/ui/design).' },
+  {
+    element: 'input',
+    message:
+      'Draw a field with `TextField` (`bare` for one without a box), `SearchBox`, `NumberField`, `Checkbox`, `Switch` or `Slider` (@apackdev/ui/design).',
+  },
+  { element: 'textarea', message: 'Draw a field for longer text with `TextArea` or `CodeEditor` (@apackdev/ui/design).' },
+];
+
+const EVERY_ICON = { name: 'lucide-vue-next', importNames: ['icons'], message: 'It brings every icon there is. Import the ones you draw.' };
+const REKA = { name: 'reka-ui', message: 'The kit is what is built on it: take its component (@apackdev/ui/design).' };
+
+/** The stylesheets of the repository that name classes a component may write */
+export const STYLESHEETS = ['packages/ui/src/components/tiptap/tiptap-theme.css', 'packages/renderer/src/style.css'];
+
+/** The blocks of `eslint.config.ts` that hold every screen to the kit. `apack` is the plugin of our own rules (`./index.ts`) */
+export function kitLint(apack: ESLint.Plugin): Linter.Config[] {
+  return [
+    {
+      name: 'apack/kit',
+      files: ['packages/{ui,default-setup,renderer}/src/**/*.{vue,ts}'],
+      ignores: ['**/be/**'],
+      plugins: { vue: pluginVue as never, apack },
+      rules: {
+        'apack/theme-classes': ['error', { stylesheets: STYLESHEETS }],
+        'apack/theme-colors': 'error',
+        'vue/no-restricted-html-elements': ['error', ...CONTROLS],
+        // `alert`, `confirm` and `prompt` of the browser stop every window of the app. The shell's are imported, so known here
+        'no-alert': 'error',
+        'no-restricted-imports': ['error', { paths: [EVERY_ICON, REKA] }],
+        // A component's look is in its classes. A block is for what they can't say: an animation, the markup of a library
+        'vue/block-lang': ['error', { style: { allowNoLang: true } }],
+        'vue/enforce-style-attribute': ['error', { allow: ['scoped'] }],
+      },
+    },
+    {
+      name: 'apack/kit-itself',
+      files: ['packages/ui/src/**'],
+      rules: { 'no-restricted-imports': ['error', { paths: [EVERY_ICON] }] },
+    },
+    {
+      name: 'apack/kit-controls',
+      files: ['packages/ui/src/design/**'],
+      rules: { 'vue/no-restricted-html-elements': 'off' },
+    },
+  ];
+}

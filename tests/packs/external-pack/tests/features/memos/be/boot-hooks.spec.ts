@@ -1,7 +1,7 @@
 // The pack's boot.onInit and boot.onShutdown run around a test's apps as around the app's run: onInit when the first
 // app starts, onShutdown when the last one stops
 import { describe, expect, it } from 'vitest';
-import { startApp } from '@apackdev/testing/harness';
+import { startApp } from '@apackdev/tools/testing/harness';
 import { journal } from '../../../../src/features/memos/be/journal.ts';
 
 describe("the pack's boot hooks", () => {
@@ -11,19 +11,19 @@ describe("the pack's boot hooks", () => {
     const app = await startApp({ systems: ['memos'] });
     expect(journal.isOpen).toBe(true);
 
-    app.stop();
+    await app.stop();
     expect(journal.isOpen).toBe(false);
   });
 
   it('run once for the apps a test runs together', async () => {
     const before = journal.timesOpened;
     const memosApp = await startApp({ systems: ['memos'] });
-    const settingsApp = await startApp({ systems: ['host/settings'] });
+    const applicationApp = await startApp({ systems: ['host/application'] });
     expect(journal.timesOpened).toBe(before + 1);
 
-    memosApp.stop();
+    await memosApp.stop();
     expect(journal.isOpen).toBe(true);
-    settingsApp.stop();
+    await applicationApp.stop();
     expect(journal.isOpen).toBe(false);
   });
 });
