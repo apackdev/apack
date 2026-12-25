@@ -1,5 +1,5 @@
 // `src/__generated__/` alone, without a build: what an editor and a typecheck read of a pack.
-import { GENERATED_DIR } from '@apackdev/host/pack-format';
+import { GENERATED_DIR } from '@apackdev/pack-format';
 import { readPackBuildInputs } from '@apackdev/host/build/pack-receipt';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { holdPackBuildLock } from './build-lock.ts';

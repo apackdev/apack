@@ -8,7 +8,7 @@ import { describePack, frontendModulesOf } from '@apackdev/sdk/framework';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import mini from '../../../../sdk/tests/generated/mini/pack.ts';
 import { typedDoors } from '../../../src/pack-build/pack/doors.ts';
-import { FRONTEND_ENTRY } from '@apackdev/host/pack-format';
+import { FRONTEND_ENTRY } from '@apackdev/pack-format';
 import { frontendModules } from '../../../src/pack-build/pack/frontend.ts';
 import { listPack, readPackText } from '../../../src/pack-build/pack/listing.ts';
 

@@ -1,5 +1,5 @@
 // What a build makes of a pack once its `pack.ts` has run.
-import { PACK_FILE } from '@apackdev/host/pack-format';
+import { PACK_FILE } from '@apackdev/pack-format';
 import type { EditorLanguage, FilePath, Pack, PackBuildSettings, ScriptDefinition } from '@apackdev/sdk/define';
 import { frontendModulesOf, PackDefinitionError, type HelpDocument, type PackManifest } from '@apackdev/sdk/framework';
 import { compileHelp } from '../help.ts';

@@ -9,7 +9,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest';
-import { FRONTEND_ENTRY } from '@apackdev/host/pack-format';
+import { FRONTEND_ENTRY } from '@apackdev/pack-format';
 import { packFixture } from '@apackdev/sdk/testing/pack-fixture';
 import { settles } from '@apackdev/sdk/testing/waiting';
 import { discoverDevPackFrontends } from '@apackdev/host/build/discover';

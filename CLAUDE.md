@@ -15,10 +15,11 @@ It ships one pack, `packages/default-setup`, and loads it as it loads any other;
 |---|---|---|
 | `packages/sdk` | what a pack is written with: definitions, typed data, asks and events, what a component uses | nothing of ours |
 | `packages/ui` | the kit: controls, editors, colors, formats | sdk |
-| `packages/host` | what packs run on: bus, live views, loader, settings, secrets, services, migrations; the features of `host`, the shell's state among them | sdk |
-| `packages/tools` | the `apack` command, a pack's compiler, and what a pack is tested with (`@apackdev/tools/testing`) | sdk, ui, host |
+| `packages/pack-format` | what a built pack is and how one is read: by the app, the tools and whoever lists packs | sdk |
+| `packages/host` | what packs run on: bus, live views, loader, settings, secrets, services, migrations; the features of `host`, the shell's state among them | sdk, pack-format |
+| `packages/tools` | the `apack` command, a pack's compiler, and what a pack is tested with (`@apackdev/tools/testing`) | sdk, ui, pack-format, host |
 | `packages/default-setup` | chat (`threads`, `agents`), `flows`, `scripts`, `pages`, code (`code`, `sourceControl`, `pullRequests`, `terminal`), `browser` | sdk, ui |
-| `packages/server` | the backend process: starts the host, serves windows and local tools | sdk, host |
+| `packages/server` | the backend process: starts the host, serves windows and local tools | sdk, pack-format, host |
 | `packages/renderer` | the window: it draws the shell around the features (toolbar, headers, search) and the pages of `host` (Settings, Developer) | sdk, ui, host |
 | `packages/main`, `preload` | Electron's main process, and a page's bridge to it | sdk; main also host |
 | `packages/internal-*` | the specs of `scripts/`; the Node and Chrome that Electron carries | |

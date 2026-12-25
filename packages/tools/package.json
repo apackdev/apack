@@ -69,6 +69,7 @@
   "dependencies": {
     "@apackdev/host": "*",
     "@apackdev/link": "0.1.0",
+    "@apackdev/pack-format": "*",
     "@apackdev/sdk": "*",
     "@apackdev/state": "0.1.0",
     "@elmdb/ears": "0.1.0",

@@ -6,7 +6,7 @@ import { recordHostCompatibility } from '@apackdev/host/packs';
 import { install } from '../../src/commands/pack-install.ts';
 import { uninstall } from '../../src/commands/pack-uninstall.ts';
 import { publishRunningApp, findDatabaseWriter } from '@apackdev/host/database';
-import { PACK_SNAPSHOT_FORMAT } from '@apackdev/host/pack-format';
+import { PACK_SNAPSHOT_FORMAT } from '@apackdev/pack-format';
 import { _appDirOf } from '@apackdev/sdk/utils';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import { SEALED, sealedPack } from '../_support/sealed-pack.ts';

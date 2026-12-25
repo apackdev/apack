@@ -5,7 +5,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { crc32, gzipSync } from 'node:zlib';
 import { testPack, type TestPack } from '@apackdev/host/testing';
-import { PACK_SNAPSHOT_FORMAT } from '../../src/pack-format/index.ts';
+import { PACK_SNAPSHOT_FORMAT } from '@apackdev/pack-format';
 import { entity, text } from '@apackdev/sdk/define';
 import type { PackManifest } from '@apackdev/sdk/framework';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';

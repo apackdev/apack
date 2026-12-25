@@ -1,6 +1,6 @@
 import type { PackManifest } from '@apackdev/sdk/framework';
 import { describe, expect, it } from 'vitest';
-import { _snapshotFormatMismatch, PACK_SNAPSHOT_FORMAT, parseSnapshot, type PackSnapshot } from '../../src/pack-format/index.ts';
+import { _snapshotFormatMismatch, PACK_SNAPSHOT_FORMAT, parseSnapshot, type PackSnapshot } from '../src/index.ts';
 
 const manifest: PackManifest = {
   id: 'fixture-pack',

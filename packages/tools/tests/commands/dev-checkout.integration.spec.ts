@@ -8,7 +8,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import type { ChildProcess, SpawnOptions } from 'node:child_process';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { FRONTEND_ENTRY } from '@apackdev/host/pack-format';
+import { FRONTEND_ENTRY } from '@apackdev/pack-format';
 import { resolveAppEnvironment, type AppEnv } from '@apackdev/sdk/utils';
 import type { PackManifest } from '@apackdev/sdk/framework';
 import { packFixture } from '@apackdev/sdk/testing/pack-fixture';

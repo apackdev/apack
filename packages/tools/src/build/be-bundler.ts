@@ -10,7 +10,7 @@ import {
   SHARED_DEPS,
   sharedInstanceExternals,
 } from '@apackdev/host/build/shared-deps';
-import { PACK_FILE, PACK_LAYOUT } from '@apackdev/host/pack-format';
+import { PACK_FILE, PACK_LAYOUT } from '@apackdev/pack-format';
 import { readPackTsconfig } from './pack-tsconfig.ts';
 
 export interface BundleOptions {
@@ -125,7 +125,7 @@ const rejectBridgedImportsPlugin = (): Plugin =>
 
 /** The app's private packages, which installed apack doesn't provide to packs, and why a pack may not import each */
 export const privatePackageProblem = (specifier: string): string | undefined =>
-  !/^@apackdev\/(?:host|tools\/pack-build)(?:\/|$)/.test(specifier)
+  !/^@apackdev\/(?:host|pack-format|tools\/pack-build)(?:\/|$)/.test(specifier)
     ? undefined
     : `${specifier} is ${specifier.startsWith('@apackdev/host') ? "the app's private host package" : 'a private apack tooling package'}; packs import @apackdev/sdk instead`;
 
@@ -136,7 +136,9 @@ export const privatePackageProblem = (specifier: string): string | undefined =>
 const rejectHostImportsPlugin = (): Plugin =>
   rejectImports(
     'reject-host-imports',
-    new RegExp(`^(?:@apackdev/(?:host|tools/pack-build)(?:/.*)?|${Object.keys(APP_ONLY_EXPORTS).map(escapeRegExp).join('|')})$`),
+    new RegExp(
+      `^(?:@apackdev/(?:host|pack-format|tools/pack-build)(?:/.*)?|${Object.keys(APP_ONLY_EXPORTS).map(escapeRegExp).join('|')})$`,
+    ),
     (specifier) =>
       privatePackageProblem(specifier) ?? `${specifier} is only for the app (${APP_ONLY_EXPORTS[specifier]}); packs can't import it`,
   );

@@ -1,7 +1,7 @@
 // Writing a page the pack ships: a Markdown file with a front matter, among those of the folder `pack.ts` names as its
 // `documents`. A slash command of the chat is one too.
 import * as path from 'node:path';
-import { PACK_FILE } from '@apackdev/host/pack-format';
+import { PACK_FILE } from '@apackdev/pack-format';
 import { documentsFolder } from './definition.ts';
 import { logCreated, validateName, writeNew } from './write.ts';
 

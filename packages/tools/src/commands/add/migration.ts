@@ -1,7 +1,7 @@
 // `apack pack add migration`: a change to stored data that comes with a version of the pack, or with `--app` of the app.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { PACK_FILE } from '@apackdev/host/pack-format';
+import { PACK_FILE } from '@apackdev/pack-format';
 import { MIGRATION_TARGET_PATTERN, type MigrationLine } from '@apackdev/sdk/framework';
 import { regenerateAfterScaffold } from '../../build/codegen.ts';
 import { renderTemplate } from '../../templates.ts';

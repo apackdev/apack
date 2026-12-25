@@ -100,17 +100,18 @@ describe('workspace manifests', () => {
 const MAY_NAME: Record<string, readonly string[]> = {
   '@apackdev/sdk': [],
   '@apackdev/ui': ['@apackdev/sdk'],
-  '@apackdev/host': ['@apackdev/sdk'],
-  '@apackdev/tools': ['@apackdev/sdk', '@apackdev/host', '@apackdev/ui'],
+  '@apackdev/pack-format': ['@apackdev/sdk'],
+  '@apackdev/host': ['@apackdev/sdk', '@apackdev/pack-format'],
+  '@apackdev/tools': ['@apackdev/sdk', '@apackdev/pack-format', '@apackdev/host', '@apackdev/ui'],
   // The published packages, as any pack
   '@app/default-setup': ['@apackdev/sdk', '@apackdev/ui', '@apackdev/tools'],
-  '@app/server': ['@apackdev/sdk', '@apackdev/host'],
+  '@app/server': ['@apackdev/sdk', '@apackdev/pack-format', '@apackdev/host'],
   '@app/renderer': ['@apackdev/sdk', '@apackdev/ui', '@apackdev/host'],
   '@app/preload': ['@apackdev/sdk', '@app/internal-electron-versions'],
   // And it starts the server, the renderer and the CLI from their place on disk, which `namesOf` leaves out
   '@app/main': ['@apackdev/sdk', '@apackdev/host', '@app/preload', '@app/internal-electron-versions'],
   '@app/internal-electron-versions': [],
-  '@app/internal-repo-checks': ['@apackdev/sdk', '@apackdev/host'],
+  '@app/internal-repo-checks': ['@apackdev/sdk', '@apackdev/pack-format', '@apackdev/host'],
 };
 
 describe('a workspace', () => {

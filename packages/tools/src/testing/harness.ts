@@ -30,7 +30,7 @@ import { sendToRunningApps, setAppPacks, stopRunningApps } from './app.ts';
 import { startShell as startShellFor, stopRunningShells, type StartShellOptions, type TestShell } from './shell.ts';
 import { PACKAGES_BEHIND_KEY, PROJECT_ROOT_KEY } from './vitest-teardown.ts';
 import { compileContent, describeImportedPack, type PackContent, type PackDescription } from '../pack-build/index.ts';
-import { PACK_FILE } from '@apackdev/host/pack-format';
+import { PACK_FILE } from '@apackdev/pack-format';
 import { boundEars, type EarsClock } from '@apackdev/sdk/ears';
 import { _getMediaPath, importCompiledContent, type ImportMode, type ImportResult } from '@apackdev/sdk/utils';
 

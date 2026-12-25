@@ -2,7 +2,7 @@
 // are switched off among them, whether or not any of their code runs. The settings and the help the app knows of are read
 // from it, and a window draws its menu and its lists from it (`fe/pack-catalog.ts`).
 import { isDeepStrictEqual } from 'node:util';
-import type { PackSnapshot } from '../pack-format/index.ts';
+import type { PackSnapshot } from '@apackdev/pack-format';
 import {
   _appSettingsDefinition,
   type CatalogPack,

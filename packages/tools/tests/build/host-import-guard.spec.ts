@@ -43,16 +43,16 @@ describe('apack pack build rejects @apackdev/host imports', () => {
     await expect(bundleBackend(dir)).rejects.toThrow(/@elmdb\/ears\/database is only for the app[\s\S]*packs can't import it/);
   });
 
-  it('rejects private @apackdev/tools/pack-build imports in backend and frontend bundles', async () => {
-    const beBuildDir = pack({
-      'pack.ts': "import { compileContent } from '@apackdev/tools/pack-build';\nexport const registration = { compileContent };\n",
-    });
-    await expect(bundleBackend(beBuildDir)).rejects.toThrow(/@apackdev\/tools\/pack-build is a private apack tooling package/);
+  it.each([
+    ['@apackdev/tools/pack-build', 'compileContent'],
+    ['@apackdev/pack-format', 'parseManifest'],
+  ])('rejects the private %s in backend and frontend bundles', async (specifier, name) => {
+    const refusal = `${specifier} is a private apack tooling package`;
+    const backend = pack({ 'pack.ts': `import { ${name} } from '${specifier}';\nexport const registration = { ${name} };\n` });
+    await expect(bundleBackend(backend)).rejects.toThrow(refusal);
 
-    const feBuildDir = pack({
-      'src/entry.ts': "import { compileContent } from '@apackdev/tools/pack-build';\nexport default compileContent;\n",
-    });
-    await expect(bundleFrontend(feBuildDir)).rejects.toThrow(/@apackdev\/tools\/pack-build is a private apack tooling package/);
+    const frontend = pack({ 'src/entry.ts': `import { ${name} } from '${specifier}';\nexport default ${name};\n` });
+    await expect(bundleFrontend(frontend)).rejects.toThrow(refusal);
   });
 
   it('still bundles pack code that imports @apackdev/sdk', async () => {

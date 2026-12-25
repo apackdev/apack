@@ -20,11 +20,9 @@ const TAKEN = new Map([...WORKSPACES.keys()].map((dir) => [dir, takenBy(dir)]));
 
 /** The folders that stand on their own in their workspace, and what each may import of this repository besides: a package, or a folder beside it */
 export const APART: Readonly<Record<string, readonly string[]>> = {
-  // The formats load where Node does not: in a browser and in a worker
-  'packages/host/src/pack-format': ['@apackdev/sdk'],
-  'packages/tools/src/pack-build': ['@apackdev/sdk', '@apackdev/host/pack-format'],
+  'packages/tools/src/pack-build': ['@apackdev/sdk', '@apackdev/pack-format'],
   // It binds a runtime to test in, so it reaches the host, and nothing of the command beside it
-  'packages/tools/src/testing': ['@apackdev/sdk', '@apackdev/host', 'packages/tools/src/pack-build'],
+  'packages/tools/src/testing': ['@apackdev/sdk', '@apackdev/pack-format', '@apackdev/host', 'packages/tools/src/pack-build'],
 };
 
 /** The specifier of an import of any form, one of a type included */

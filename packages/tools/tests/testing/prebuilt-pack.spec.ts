@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, it } from 'vitest';
-import { PACK_LAYOUT, PACK_SNAPSHOT_FORMAT } from '@apackdev/host/pack-format';
+import { PACK_LAYOUT, PACK_SNAPSHOT_FORMAT } from '@apackdev/pack-format';
 import { readPackBuild, sealPackBuild } from '@apackdev/host/packs';
 import { packBuildInputsHash, readPackBuildInputs, writePackReceipt } from '@apackdev/host/build/pack-receipt';
 import { assertPrebuiltPackCurrent } from '../../src/testing/prebuilt-pack.ts';

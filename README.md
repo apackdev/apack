@@ -144,7 +144,8 @@ apack separates the desktop host from the features it runs:
 |---|---|
 | `packages/main`, `packages/preload` | Desktop lifecycle, windows, protocols and IPC |
 | `packages/server`, `packages/renderer` | Backend process/transport and frontend shell |
-| `packages/host` | Pack discovery, installation and runtime; the formats of a pack and of its archive; host services and settings |
+| `packages/pack-format` | What a built pack is, and how one is read |
+| `packages/host` | Pack discovery, installation and runtime; host services and settings |
 | `packages/default-setup` | Shipped features, extensions and content |
 | `packages/sdk`, `packages/ui` | Pack-facing APIs, types, components and editors |
 | `packages/tools` | The `apack` command; the code generation, content compilers and bundlers of a pack, and what it is tested with |

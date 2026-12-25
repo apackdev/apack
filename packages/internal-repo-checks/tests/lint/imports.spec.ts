@@ -14,7 +14,7 @@ const refused = (filename: string, code: string, messageId: string) => ({ filena
 
 const SDK = 'packages/sdk/src/case.ts';
 const HOST = 'packages/host/src/case.ts';
-const FORMATS = 'packages/host/src/pack-format/case.ts';
+const COMPILER = 'packages/tools/src/pack-build/case.ts';
 const FEATURE = 'packages/host/src/features/settings/fe/case.ts';
 
 tester.run('imports', apack.rules!.imports as never, {
@@ -29,13 +29,14 @@ tester.run('imports', apack.rules!.imports as never, {
     at('packages/host/src/fe/case.ts', "export { settings } from '../features/settings/fe/machine.ts';"),
     at('packages/renderer/src/case.ts', "import { Button } from '@apackdev/ui/design/Button'; import '@apackdev/ui/tokens.css';"),
     at('packages/main/tests/case.spec.ts', "const server = import.meta.resolve('@app/server/dist/server.js');"),
-    at(FORMATS, "import { splitRef } from '@apackdev/sdk/define'; import { manifest } from './manifest.ts';"),
+    at(COMPILER, "import { PACK_FILE } from '@apackdev/pack-format'; import { listing } from './listing.ts';"),
     // A folder beside it that it may
     at('packages/tools/src/testing/case.ts', "import { packageBuild } from '../pack-build/index.ts';"),
   ],
   invalid: [
-    refused(FORMATS, "import { createBus } from '../bus/index.ts';", 'apart'),
-    refused(FORMATS, "import { createBus } from '@apackdev/host/bus';", 'apart'),
+    refused(COMPILER, "import { exportPack } from '../commands/archive.ts';", 'apart'),
+    refused(COMPILER, "import { createBus } from '@apackdev/host/bus';", 'apart'),
+    refused('packages/pack-format/src/case.ts', "import { createBus } from '@apackdev/host/bus';", 'name'),
     refused(SDK, "import { createBus } from '@apackdev/host/bus';", 'name'),
     refused(SDK, "import type { Bus } from '@apackdev/host/bus';", 'name'),
     refused(SDK, "type Bus = import('@apackdev/host/bus').Bus;", 'name'),

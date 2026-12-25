@@ -4,7 +4,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { packagesBuiltOrRefuse, REPO_ROOT } from '@apackdev/host/build/packages-built';
-import { PACK_LAYOUT } from '@apackdev/host/pack-format';
+import { PACK_LAYOUT } from '@apackdev/pack-format';
 import { CONTENT_INDEX_FILE, type ContentIndex } from '@apackdev/sdk/content';
 import { packFixture } from '@apackdev/sdk/testing/pack-fixture';
 import { validate, validatePack } from '../../src/commands/validate.ts';
