@@ -91,8 +91,9 @@ is. One check lets a build in, whichever way it comes (`assertFits`, `packs/cata
 settings take what the person chose before.
 
 - **Versions are never substituted**: the manifest has to agree with the build.
-- An archive that holds a link, a device or a path that leads out of it is refused before anything is unpacked, and a
-  GitHub release without a checksum beside it is refused.
+- An archive that holds a link, a device or a path that leads out of it is refused before anything of it is written, and so
+  is a GitHub release without a checksum beside its archive, or with two archives. What an archive, a release and a build
+  have to be is said [once for everybody who reads one](../pack-format/CLAUDE.md).
 - **A copy the person installed is never replaced by the app's**, even with identical bytes: what the app may refresh is
   the row's `updatesWith: 'app'`. Nor does an ordinary install take the place of a pack the app ships: that is asked for
   by `replace`. A shipped pack that was removed stays away until it is restored.

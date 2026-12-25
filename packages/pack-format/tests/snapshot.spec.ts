@@ -1,6 +1,7 @@
 import type { PackManifest } from '@apackdev/sdk/framework';
 import { describe, expect, it } from 'vitest';
-import { _snapshotFormatMismatch, PACK_SNAPSHOT_FORMAT, parseSnapshot, type PackSnapshot } from '../src/index.ts';
+import { PACK_SNAPSHOT_FORMAT, snapshotFormatProblem, type PackSnapshot } from '../src/index.ts';
+import { parseSnapshot } from '../src/read.ts';
 
 const manifest: PackManifest = {
   id: 'fixture-pack',
@@ -56,24 +57,25 @@ describe('the snapshot of a built pack', () => {
 });
 
 describe('the format of a build', () => {
-  it('is this one, or it is said which it is, by whom it was written and whether that one is newer', () => {
-    expect(_snapshotFormatMismatch(snapshot)).toBeUndefined();
-    expect(_snapshotFormatMismatch({ format: PACK_SNAPSHOT_FORMAT + 1, sdkVersion: '9.0.0' })).toEqual({
-      newer: true,
-      problem: `it was built with a newer version of apack (format ${PACK_SNAPSHOT_FORMAT + 1}, SDK 9.0.0)`,
-    });
-    expect(_snapshotFormatMismatch({ format: 0 })).toEqual({
-      newer: false,
-      problem: 'it was built with an older version of apack (format 0)',
-    });
+  const older = (written: string, reads = PACK_SNAPSHOT_FORMAT) =>
+    `it was built with an older version of apack (${written}), and this version reads format ${reads}. Install a newer version of the pack, or build it again.`;
+
+  it('is this one, or it is said which it is, by whom it was written, and what to do', () => {
+    expect(snapshotFormatProblem(snapshot)).toBeUndefined();
+    expect(snapshotFormatProblem({ format: PACK_SNAPSHOT_FORMAT + 1, sdkVersion: '9.0.0' })).toBe(
+      `it was built with a newer version of apack (format ${PACK_SNAPSHOT_FORMAT + 1}, SDK 9.0.0), and this version reads format ${PACK_SNAPSHOT_FORMAT}. Update apack to use it.`,
+    );
+    expect(snapshotFormatProblem({ format: 0 })).toBe(older('format 0'));
   });
 
   it.each([null, undefined, [], 'snapshot', 7, { format: 'one' }])('is none for %j', (raw) => {
-    expect(_snapshotFormatMismatch(raw)).toEqual({ newer: false, problem: 'it was built with an older version of apack (no format)' });
+    expect(snapshotFormatProblem(raw)).toBe(older('no format'));
   });
 
   it('can be asked for the format another app reads', () => {
-    expect(_snapshotFormatMismatch(snapshot, PACK_SNAPSHOT_FORMAT + 1)?.newer).toBe(false);
-    expect(_snapshotFormatMismatch({ format: 4 }, 4)).toBeUndefined();
+    expect(snapshotFormatProblem(snapshot, PACK_SNAPSHOT_FORMAT + 1)).toBe(
+      older(`format ${PACK_SNAPSHOT_FORMAT}, SDK 0.4.0`, PACK_SNAPSHOT_FORMAT + 1),
+    );
+    expect(snapshotFormatProblem({ format: 4 }, 4)).toBeUndefined();
   });
 });

@@ -15,6 +15,8 @@ export const PACK_LAYOUT = {
   snapshot: 'snapshot.json',
   /** What the build is, and each of its files with its hash */
   integrity: 'integrity.json',
+  /** What the build in a pack's own `dist` was made from. It is written once the build is sealed, and staging leaves it behind */
+  receipt: 'build-receipt.json',
   runtimeDir: 'runtime',
   runtimeEntry: 'runtime/index.cjs',
   feEntry: 'runtime/fe.js',
@@ -31,14 +33,11 @@ export const PACK_LAYOUT = {
  */
 export const PACK_LAYOUT_VERSION = 2;
 
-export interface PackIntegrity {
-  formatVersion: number;
-  id: string;
-  version: string;
-  hostVersion?: string;
-  sdkVersion?: string;
-  /** Where its source is, for a pack that was archived from a repository */
-  provenance?: { repo?: string; commit?: string };
-  /** sha256 of every file in the pack except integrity.json, keyed by pack-relative path. */
-  files: Record<string, string>;
+/**
+ * Whether `name` is a file macOS or Windows writes into a folder shown in a file browser. Looking at a folder is
+ * enough to leave one, so none says anything about the folder's contents: not what an author wrote, nor what a build
+ * or an installed pack holds.
+ */
+export function isSystemFile(name: string): boolean {
+  return name === '.DS_Store' || name === 'Thumbs.db' || name === 'desktop.ini' || name.startsWith('._'); // macOS, beside each file on a volume that cannot hold its metadata
 }

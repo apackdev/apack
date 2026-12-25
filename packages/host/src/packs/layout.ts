@@ -18,31 +18,26 @@ import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as tar from 'tar';
-import { _parseContentIndex, CONTENT_INDEX_FILE, contentFile, type ContentIndex } from '@apackdev/sdk/content';
-import { hasFrontend, type PackManifest } from '@apackdev/sdk/framework';
+import type { PackManifest } from '@apackdev/sdk/framework';
 import { replaceDir } from '../replace-dir.ts';
 import {
+  _assertArchiveEntries,
   PACK_LAYOUT,
   PACK_LAYOUT_VERSION,
-  parseManifest,
-  parseSnapshot,
-  _snapshotFormatMismatch,
   PACK_SNAPSHOT_FORMAT,
+  parseBuild,
+  parseManifest,
+  parseRelease,
+  RELEASE_ENDINGS,
+  snapshotFormatProblem,
+  unpackArchive,
+  type ArchiveEntry,
+  type DescribedBuild,
   type PackIntegrity,
-  type PackSnapshot,
-  type SnapshotFormatMismatch,
 } from '@apackdev/pack-format';
 import type { PackRegistry } from './registry.ts';
 import type { LoadedPackEntry } from './layout-types.ts';
-import {
-  readPackIntegrity,
-  packBuildRevision,
-  verifyPack,
-  readVerifiedPackFiles,
-  sha256File,
-  packFileHashes,
-  listPackFiles,
-} from './assets.ts';
+import { buildFilesIn, readPackIntegrity, packBuildRevision, verifyPack, sha256File, packFileHashes, listPackFiles } from './assets.ts';
 import { settingsDefinitionProblems } from '../features/settings/compile.ts';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 
@@ -50,13 +45,8 @@ export { PACK_LAYOUT, PACK_LAYOUT_VERSION, type PackIntegrity } from '@apackdev/
 export type { LoadedPackEntry } from './layout-types.ts';
 export { readPackIntegrity, packBuildRevision, verifyPack, sha256File, packFileHashes } from './assets.ts';
 
-/** What a build says of its pack, read with the check of every file of it */
-export interface PackBuild {
-  manifest: PackManifest;
-  snapshot: PackSnapshot;
-  integrity: PackIntegrity;
-  /** What it has of compiled content, for a pack that ships any */
-  content?: ContentIndex;
+/** What a build is and says of its pack, read with the check of every file of it */
+export interface PackBuild extends DescribedBuild {
   /** Which build it is, wherever it lies (`packBuildRevision`) */
   revision: string;
 }
@@ -71,17 +61,18 @@ export const packManifestFile = (packRoot: string): string | undefined =>
     .map((file) => path.join(packRoot, file))
     .find((file) => fs.existsSync(file));
 
-function manifestOf(raw: unknown): PackManifest {
-  const manifest = parseManifest(raw);
+/** Refuses a settings schema that is none, which the pack format leaves to whoever compiles schemas */
+function assertSettingsDefinitions(manifest: PackManifest): void {
   const problems = settingsDefinitionProblems(manifest);
   if (problems.length > 0) throw new Error(problems.join('; '));
-  return manifest;
 }
 
 /** What a pack says of itself in `file`. Throws, naming the file, for anything it can't be read as */
 export function readManifestFile(file: string): PackManifest {
   try {
-    return manifestOf(JSON.parse(fs.readFileSync(file, 'utf8')));
+    const manifest = parseManifest(JSON.parse(fs.readFileSync(file, 'utf8')));
+    assertSettingsDefinitions(manifest);
+    return manifest;
   } catch (error) {
     throw new Error(`${file} isn't a pack's manifest: ${errorMessage(error)}`);
   }
@@ -171,8 +162,9 @@ function builtPackDirectory(packRoot: string): string {
 function verifiedBuildOf(packRoot: string, packFormat?: number): PackIntegrity {
   const dist = builtPackDirectory(packRoot);
   const snapshot = readSnapshotFile(dist);
-  if (packFormat !== undefined) refuseOtherFormat(snapshot, packFormat);
-  return _snapshotFormatMismatch(snapshot) ? verifyPack(dist) : readPackBuild(dist).integrity;
+  const refused = packFormat !== undefined && snapshotFormatProblem(snapshot, packFormat);
+  if (refused) throw new Error(refused);
+  return snapshotFormatProblem(snapshot) ? verifyPack(dist) : readPackBuild(dist).integrity;
 }
 
 /**
@@ -210,55 +202,11 @@ export function stagePack(
   }
 }
 
-const CONTENT_INDEX = `${PACK_LAYOUT.contentDir}/${CONTENT_INDEX_FILE}`;
-/** What of a build is read, rather than run, served or applied */
-const DESCRIBES_THE_PACK = [PACK_LAYOUT.manifest, PACK_LAYOUT.snapshot, CONTENT_INDEX];
-
 /** The build in `dir`, without running any of it. Throws for a file that was changed, is missing or doesn't belong, and for anything it says that can't be */
 export function readPackBuild(dir: string): PackBuild {
-  const { integrity, files } = readVerifiedPackFiles(dir, DESCRIBES_THE_PACK);
-  return { ...describedBuild(integrity, (file) => files.get(file)), integrity, revision: packBuildRevision(integrity) };
-}
-
-/** What a build says of its pack, all of it checked */
-function describedBuild(
-  integrity: PackIntegrity,
-  read: (file: string) => Buffer | undefined,
-): Pick<PackBuild, 'manifest' | 'snapshot' | 'content'> {
-  const json = (file: string): unknown => {
-    const bytes = read(file);
-    if (!bytes) throw new Error(`Its ${file} is missing: build the pack again with "apack pack build"`);
-    return JSON.parse(bytes.toString('utf8'));
-  };
-  const raw = json(PACK_LAYOUT.snapshot);
-  refuseOtherFormat(raw, PACK_SNAPSHOT_FORMAT);
-  const manifest = manifestOf(json(PACK_LAYOUT.manifest));
-  const snapshot = parseSnapshot(raw, manifest);
-  for (const file of filesOf(manifest)) {
-    if (!Object.hasOwn(integrity.files, file)) {
-      throw new Error(`Pack "${manifest.id}" has no ${file}, although its manifest names it: build it again with "apack pack build"`);
-    }
-  }
-  const kinds = Object.keys(manifest.content ?? {});
-  return { manifest, snapshot, ...(kinds.length > 0 && { content: contentIndexOf(manifest.id, kinds, json(CONTENT_INDEX)) }) };
-}
-
-/** The files a build has to have for what its manifest says */
-const filesOf = (manifest: PackManifest): string[] => [
-  PACK_LAYOUT.runtimeEntry,
-  ...(hasFrontend(manifest) ? [PACK_LAYOUT.feEntry] : []),
-  ...Object.keys(manifest.content ?? {}).map((kind) => `${PACK_LAYOUT.contentDir}/${contentFile(kind)}`),
-];
-
-function contentIndexOf(packId: string, declared: readonly string[], raw: unknown): ContentIndex {
-  const index = _parseContentIndex(raw);
-  if (index.packId !== packId) throw new Error(`Its content belongs to the pack "${index.packId}", not to "${packId}"`);
-  const compiled = index.entries.map(({ key }) => key);
-  const missing = declared.filter((key) => !compiled.includes(key));
-  if (missing.length > 0) throw new Error(`Its content was compiled without ${missing.join(', ')}: build the pack again`);
-  const extra = compiled.filter((key) => !declared.includes(key));
-  if (extra.length > 0) throw new Error(`It has compiled content that isn't in its manifest: ${extra.join(', ')}`);
-  return index;
+  const build = parseBuild(buildFilesIn(dir));
+  assertSettingsDefinitions(build.manifest);
+  return { ...build, revision: packBuildRevision(build.integrity) };
 }
 
 function readSnapshotFile(dir: string): unknown {
@@ -269,24 +217,14 @@ function readSnapshotFile(dir: string): unknown {
   }
 }
 
-function refuseOtherFormat(snapshot: unknown, appFormat: number): void {
-  const mismatch = _snapshotFormatMismatch(snapshot, appFormat);
-  if (mismatch) throw new Error(snapshotFormatProblem(mismatch, appFormat));
-}
-
-function snapshotFormatProblem(mismatch: SnapshotFormatMismatch, appFormat: number): string {
-  const remedy = mismatch.newer ? 'Update apack to use it.' : 'Install a newer version of the pack, or build it again.';
-  return `${mismatch.problem}, and this version reads format ${appFormat}. ${remedy}`;
-}
-
 /** Why the app that reads `appFormat` couldn't read the build in `dir`. One in a format of its own is for that app to read */
 export function packBuildProblem(
   dir: string,
   appFormat: number = PACK_SNAPSHOT_FORMAT,
 ): { kind: 'format' | 'unreadable'; message: string } | undefined {
   try {
-    const mismatch = _snapshotFormatMismatch(readSnapshotFile(dir), appFormat);
-    if (mismatch) return { kind: 'format', message: snapshotFormatProblem(mismatch, appFormat) };
+    const otherFormat = snapshotFormatProblem(readSnapshotFile(dir), appFormat);
+    if (otherFormat) return { kind: 'format', message: otherFormat };
     if (appFormat === PACK_SNAPSHOT_FORMAT) readPackBuild(dir);
     return undefined;
   } catch (error) {
@@ -303,21 +241,27 @@ export interface PackArchive {
   readonly integrityFile: string;
 }
 
-/** Writes <outDir>/<id>-<version>.tgz (entries prefixed with <id>/), and beside it the two files a release attaches with it */
+/** Writes the release of the pack staged at `stageDir` into `outDir`: its archive, with everything in the folder `<id>`, and the two files beside it */
 export async function createPackArchive(stageDir: string, outDir: string): Promise<PackArchive> {
   const integrity = readPackIntegrity(stageDir);
   fs.mkdirSync(outDir, { recursive: true });
-  const file = path.join(outDir, `${integrity.id}-${integrity.version}.tgz`);
+  const called = path.join(outDir, `${integrity.id}-${integrity.version}`);
+  const file = `${called}${RELEASE_ENDINGS.archive}`;
+  const checksumFile = `${called}${RELEASE_ENDINGS.checksum}`;
+  const integrityFile = `${called}${RELEASE_ENDINGS.integrity}`;
   // Reproducible archives: no uid/gid or mtimes
   await tar.create(
     { gzip: true, file, cwd: stageDir, prefix: integrity.id, portable: true, noMtime: true },
     fs.readdirSync(stageDir).sort(),
   );
-  const sha256 = sha256File(file);
-  const checksumFile = `${file}.sha256`;
-  fs.writeFileSync(checksumFile, `${sha256}  ${path.basename(file)}\n`);
-  const integrityFile = `${file}.integrity.json`;
+  const name = path.basename(file);
+  fs.writeFileSync(checksumFile, `${sha256File(file)}  ${name}\n`);
   fs.copyFileSync(path.join(stageDir, PACK_LAYOUT.integrity), integrityFile);
+  // Read back as whoever gets it reads it: what they can't read is of no use to anybody. It was made here, so its size is no question
+  const { sha256 } = await parseRelease(
+    { name, archive: fs.readFileSync(file), checksum: fs.readFileSync(checksumFile), integrity: fs.readFileSync(integrityFile) },
+    { unpacked: Number.POSITIVE_INFINITY, described: Number.POSITIVE_INFINITY },
+  );
   return { file, sha256, checksumFile, integrityFile };
 }
 
@@ -327,40 +271,6 @@ export function assertChecksum(file: string, expected: string): void {
   if (actual !== expected.toLowerCase()) {
     throw new Error(`Checksum mismatch for ${path.basename(file)}: expected ${expected}, got ${actual}`);
   }
-}
-
-/** What a pack archive's entries may be: `createPackArchive` writes nothing else, and a link or device reaches outside the pack */
-const ARCHIVE_ENTRY_TYPES: ReadonlySet<string> = new Set(['File', 'OldFile', 'ContiguousFile', 'Directory', 'GNUDumpDir']);
-
-/** Whether an entry's path would be written outside the directory it is unpacked into, on any platform */
-function leavesDestination(entryPath: string): boolean {
-  return /^(?:[\\/]|[a-z]:)/i.test(entryPath) || entryPath.split(/[\\/]/).includes('..');
-}
-
-/** An archive's entry, with its type named when it is one a pack can't hold */
-interface ArchiveEntry {
-  path: string;
-  refusedType?: string;
-}
-
-/** Refuse an archive holding anything but regular files and folders inside it, before any of it is written */
-function assertEntries(archive: string, entries: readonly ArchiveEntry[]): void {
-  const refused = entries.flatMap(({ path: entryPath, refusedType }) =>
-    refusedType ? [`${entryPath} (${refusedType})`] : leavesDestination(entryPath) ? [entryPath] : [],
-  );
-  if (refused.length > 0) throw new Error(`${path.basename(archive)} contains files that a pack can't include: ${refused.join(', ')}`);
-}
-
-async function assertArchiveEntries(archive: string): Promise<void> {
-  const entries: ArchiveEntry[] = [];
-  await tar.list({
-    file: archive,
-    strict: true,
-    onReadEntry: ({ path: entryPath, type }) => {
-      entries.push({ path: entryPath, refusedType: ARCHIVE_ENTRY_TYPES.has(type) ? undefined : type });
-    },
-  });
-  assertEntries(archive, entries);
 }
 
 /** The file types a Unix mode names (`S_IFMT`) that a pack can't hold, in tar's words for them */
@@ -398,18 +308,26 @@ function readZipEntries(archive: string): ArchiveEntry[] {
 
 /** Refuse a zip holding anything but regular files and folders inside it, before any of it is written */
 export function assertZipEntries(archive: string): void {
-  assertEntries(archive, readZipEntries(archive));
+  _assertArchiveEntries(path.basename(archive), readZipEntries(archive));
 }
 
-/** Extract a pack archive into destDir/<id>/ and return that directory. */
+/**
+ * What an archive may come to in bytes that is installed: it is unpacked in memory, so that nothing of one that is refused is
+ * written. The shipped pack, the largest there is, comes to 5 MB (2026-12-24)
+ */
+const MAX_UNPACKED = 1024 ** 3;
+
+/** Unpacks a pack's archive into the folder in `destDir` that it names, and answers that folder. Nothing is written of one that is refused */
 export async function extractPackArchive(archive: string, destDir: string, expectedSha256?: string): Promise<string> {
   if (expectedSha256) assertChecksum(archive, expectedSha256);
-  await assertArchiveEntries(archive);
-  fs.mkdirSync(destDir, { recursive: true });
-  await tar.extract({ file: archive, cwd: destDir, strict: true });
-  const dirs = fs.readdirSync(destDir, { withFileTypes: true }).filter((e) => e.isDirectory());
-  if (dirs.length !== 1) throw new Error(`${path.basename(archive)} must contain exactly one folder at its top level`);
-  return path.join(destDir, dirs[0].name);
+  const { folder, files } = await unpackArchive(path.basename(archive), fs.readFileSync(archive), MAX_UNPACKED);
+  const root = path.join(destDir, folder);
+  for (const [file, { bytes, executable }] of files) {
+    const target = path.join(root, file);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(target, bytes, { mode: executable ? 0o755 : 0o644 });
+  }
+  return root;
 }
 
 /** A pack's compiled content files, relative to the content directory holding them */

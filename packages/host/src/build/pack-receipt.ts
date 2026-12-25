@@ -10,10 +10,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { createHash } from 'node:crypto';
 import { changedPackInputs, packInputHashes, type PackInputHashes } from './pack-inputs.ts';
-import { PACK_RECEIPT_FILE } from '../packs/assets.ts';
-import { readPackBuild } from '../packs/layout.ts';
-
-export { PACK_RECEIPT_FILE } from '../packs/assets.ts';
+import { PACK_LAYOUT, readPackBuild } from '../packs/layout.ts';
 
 /** Everything a build reads that can change between one build and the next */
 export interface PackBuildInputs {
@@ -144,14 +141,14 @@ function linkedPackages(root: string): Map<string, string> {
 }
 
 export function writePackReceipt(dist: string, receipt: PackReceipt): void {
-  fs.writeFileSync(path.join(dist, PACK_RECEIPT_FILE), JSON.stringify(receipt, null, 2) + '\n');
+  fs.writeFileSync(path.join(dist, PACK_LAYOUT.receipt), JSON.stringify(receipt, null, 2) + '\n');
 }
 
 /** The receipt in `dist`, or undefined when there is none or it isn't one */
 export function readPackReceipt(dist: string): PackReceipt | undefined {
   let value: Partial<PackReceipt> | null;
   try {
-    value = JSON.parse(fs.readFileSync(path.join(dist, PACK_RECEIPT_FILE), 'utf8')) as Partial<PackReceipt> | null;
+    value = JSON.parse(fs.readFileSync(path.join(dist, PACK_LAYOUT.receipt), 'utf8')) as Partial<PackReceipt> | null;
   } catch {
     return undefined;
   }

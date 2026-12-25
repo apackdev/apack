@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { CONTENT_INDEX_FILE } from '@apackdev/sdk/content';
+import { CONTENT_INDEX_FILE } from '@apackdev/sdk/framework';
 import { resetTestData } from '@apackdev/sdk/testing';
 import { afterEach, beforeEach, expect, vi } from 'vitest';
 import type { PackCatalogUpdate, PackListView, PacksAsks } from '../../../../src/features/packs/asks.ts';

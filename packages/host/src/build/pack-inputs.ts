@@ -1,15 +1,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { hash } from 'node:crypto';
-
-/**
- * Whether `name` is a file macOS or Windows writes into a folder shown in a file browser. Looking at a folder is
- * enough to leave one, so none says anything about the folder's contents: not what an author wrote, nor what a build
- * or an installed pack holds.
- */
-export function isSystemFile(name: string): boolean {
-  return name === '.DS_Store' || name === 'Thumbs.db' || name === 'desktop.ini' || name.startsWith('._'); // macOS, beside each file on a volume that cannot hold its metadata
-}
+import { isSystemFile } from '@apackdev/pack-format/layout';
 
 /**
  * Names that are never an input, wherever in the pack they sit. All but the last are what a tool writes into a folder

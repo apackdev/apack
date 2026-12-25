@@ -1,5 +1,6 @@
 // What a built pack says of itself, checked before anything believes it: none of the pack's code is needed for that.
 import { _manifestProblems, type HelpDocument, type PackManifest } from '@apackdev/sdk/framework';
+import { isPlainObject } from '@apackdev/sdk/utils/pure';
 import { valid, validRange } from 'semver';
 import { z } from 'zod';
 import { PACK_LAYOUT } from './layout.ts';
@@ -97,25 +98,17 @@ function helpProblems(help: readonly HelpDocument[], features: readonly string[]
   ];
 }
 
-/** Why a snapshot is one that this apack can't read, or `readerFormat`'s, when it is of another format */
-export interface SnapshotFormatMismatch {
-  /** Written by a newer apack than reads it: then an older build of the same pack may still do */
-  newer: boolean;
-  /** `it was built with a newer version of apack (format 2, SDK 0.4.0)` */
-  problem: string;
-}
-
-/** Asked before anything else is read of a build: what the rest means is for the apack of its format to say */
-export function _snapshotFormatMismatch(
-  snapshot: unknown,
-  readerFormat: number = PACK_SNAPSHOT_FORMAT,
-): SnapshotFormatMismatch | undefined {
-  const { format, sdkVersion } = (typeof snapshot === 'object' && snapshot !== null ? snapshot : {}) as Record<string, unknown>;
+/**
+ * Why an apack that reads `readerFormat` can't read the build this snapshot is of, and what to do then, where it is of another
+ * format. Asked before anything else is read of a build: what the rest means is for the apack of its format to say
+ */
+export function snapshotFormatProblem(snapshot: unknown, readerFormat: number = PACK_SNAPSHOT_FORMAT): string | undefined {
+  const { format, sdkVersion } = isPlainObject(snapshot) ? snapshot : {};
   if (format === readerFormat) return undefined;
-  const newer = typeof format === 'number' && format > readerFormat;
-  const sdk = typeof sdkVersion === 'string' && sdkVersion ? `, SDK ${sdkVersion}` : '';
-  return {
-    newer,
-    problem: `it was built with ${newer ? 'a newer' : 'an older'} version of apack (${typeof format === 'number' ? `format ${format}` : 'no format'}${sdk})`,
-  };
+  const written = [typeof format === 'number' ? `format ${format}` : 'no format', ...(sdkVersion ? [`SDK ${String(sdkVersion)}`] : [])];
+  const [age, remedy] =
+    typeof format === 'number' && format > readerFormat
+      ? ['a newer', 'Update apack to use it.']
+      : ['an older', 'Install a newer version of the pack, or build it again.'];
+  return `it was built with ${age} version of apack (${written.join(', ')}), and this version reads format ${readerFormat}. ${remedy}`;
 }

@@ -3,9 +3,8 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { PACK_SNAPSHOT_FORMAT, type PackSnapshot } from '@apackdev/pack-format';
-import { CONTENT_INDEX_FILE, contentFile, type ContentIndex } from '@apackdev/sdk/content';
 import * as define from '@apackdev/sdk/define';
-import { describePack, hasFrontend, type PackManifest } from '@apackdev/sdk/framework';
+import { CONTENT_INDEX_FILE, contentFile, type ContentIndex, describePack, hasFrontend, type PackManifest } from '@apackdev/sdk/framework';
 import * as machines from '@apackdev/state';
 import { PACK_LAYOUT, sealPackBuild } from '../packs/layout.ts';
 

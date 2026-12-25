@@ -14,8 +14,7 @@ import {
 import { GENERATED_DIR, PACK_FILE } from '@apackdev/pack-format';
 import { readPackBuild } from '@apackdev/host/packs';
 import { readPackReceipt, staleBuildReason } from '@apackdev/host/build/pack-receipt';
-import type { ContentIndex } from '@apackdev/sdk/content';
-import { PackDefinitionError, type FeatureManifest, type PackManifest } from '@apackdev/sdk/framework';
+import { type ContentIndex, type FeatureManifest, PackDefinitionError, type PackManifest } from '@apackdev/sdk/framework';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { holdPackBuildLock } from '../build/build-lock.ts';
 import { readPackDefinition } from '../build/pack-definition.ts';

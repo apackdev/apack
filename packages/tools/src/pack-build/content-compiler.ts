@@ -2,7 +2,7 @@
 // pack.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { CONTENT_INDEX_FILE, contentFile, type ContentIndex, type ContentIndexEntry } from '@apackdev/sdk/content';
+import { CONTENT_INDEX_FILE, contentFile, type ContentIndex, type ContentIndexEntry } from '@apackdev/sdk/framework';
 import type { ContentFormat } from '@apackdev/sdk/define';
 import { compileFormat } from './content/format.ts';
 
