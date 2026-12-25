@@ -230,7 +230,7 @@ are `Thread`, `Document` and `Script`.
   In a spec a write may stand alone, and each write of `services.data`, which scripts have, is a unit of its own.
 - One query answers many rows. A loop that reads one row at a time crosses into the database each time.
 - [What the types promise](../packages/sdk/TYPED-EARS.md) says when a name or an id is checked, and [the database's own
-  guide](https://github.com/spankyed/elmdb/blob/legacy/docs/architecture/ears.md) has every query and write.
+  guide](https://github.com/apackdev/elmdb/blob/legacy/docs/architecture/ears.md) has every query and write.
 
 ## Views, commands and news
 
@@ -429,7 +429,7 @@ guide](../packages/tools/src/testing/CLAUDE.md) has all of it.
 ## What goes on over time
 
 A command does a thing and is done. What runs on is a machine of
-[`@apackdev/state`](https://github.com/spankyed/apack-state/blob/legacy/docs/design.md): a process to hold, a queue, a
+[`@apackdev/state`](https://github.com/apackdev/apack-state/blob/legacy/docs/design.md): a process to hold, a queue, a
 connection. In the backend it is the feature's `system`. Its contract says what others may send it and ask it:
 
 ```ts

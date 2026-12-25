@@ -4,7 +4,7 @@ Status: deferred by decision, 2026-11-12. Nothing here is started or scheduled. 
 version](../../archive/plans/apack-terminal-v1.md), "that plan" below, is apack-only and does not include any of this.
 It is carried out, and the app runs version 2 of [the broker](../../references/broker.md) since 2026-12-24.
 
-The files named below are those of the broker's own repository, `spankyed/apack-terminal`, unless a link leads to one
+The files named below are those of the broker's own repository, `apackdev/apack-terminal`, unless a link leads to one
 here.
 
 Why deferred: apack is the only consumer, and nothing outside this repository depends on the broker. Publishing

@@ -138,7 +138,7 @@ async function main(): Promise<void> {
     license,
     type,
     sideEffects,
-    repository: { type: 'git', url: 'git+https://github.com/spankyed/apack.git', directory: 'packages/pack-format' },
+    repository: { type: 'git', url: 'git+https://github.com/apackdev/apack.git', directory: 'packages/pack-format' },
     // As npm writes it, for whoever has the file and wants to know what it was made of
     ...(commit !== undefined && { gitHead: commit }),
     exports: {

@@ -12,7 +12,7 @@ import { pipeline } from 'node:stream/promises';
 import { Octokit } from '@octokit/rest';
 
 /** Desktop app releases, published by .github/workflows/build-mac.yml. */
-const APP_RELEASES_REPO = { owner: 'spankyed', repo: 'apack' };
+const APP_RELEASES_REPO = { owner: 'apackdev', repo: 'apack' };
 
 export interface ReleaseAsset {
   name: string;

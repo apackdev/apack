@@ -13,13 +13,13 @@ them back or by writing their replacements.
 Publish the public packages under `@apackdev`, then distribute the `apack` CLI through a public
 GitHub repository named `homebrew-apack`. The application and executable remain named `apack`.
 
-Expected installation, assuming the tap remains under `spankyed`:
+Expected installation, with the tap in the organization `apackdev`:
 
 ```sh
-brew install spankyed/apack/apack
+brew install apackdev/apack/apack
 ```
 
-An upstream tap provides an installation path under our account. It does not reserve the unqualified
+An upstream tap provides an installation path under our organization. It does not reserve the unqualified
 `apack` name in Homebrew's official catalog. Submission to `homebrew/core` is a separate future decision.
 
 ## Already completed
@@ -120,7 +120,7 @@ Use the tap's `ACTIVATION.md` as the detailed checklist. After npm publication:
    installation recipe. Its current `std_npm_args` recipe is provisional.
 4. Run style/audit checks, install locally, and run formula and external consumer tests.
 5. Update the README to reflect activation and verified platforms. Commit the reviewed files, create
-   the public `spankyed/homebrew-apack` GitHub repository, and push when publication is authorized.
+   the public `apackdev/homebrew-apack` GitHub repository, and push when publication is authorized.
 6. Verify installation from the hosted tap and an upgrade/uninstall cycle. Add other platforms only
    after their checks pass.
 
@@ -159,6 +159,6 @@ Homebrew catalog submission outside this first delivery.
 
 - All the public packages install from npm at the intended version.
 - A fresh external project can scaffold, build and test using those packages.
-- `brew install spankyed/apack/apack` works on documented platforms and exposes the intended version.
+- `brew install apackdev/apack/apack` works on documented platforms and exposes the intended version.
 - A subsequent verified CLI version can be distributed through a formula update.
 - Publishing access, supported versions, compatibility expectations and update steps are documented.

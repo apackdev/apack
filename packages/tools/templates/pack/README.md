@@ -1,6 +1,6 @@
 # __NAME__
 
-An [apack](https://github.com/spankyed/apack) pack.
+An [apack](https://github.com/apackdev/apack) pack.
 
 ## Where things are
 

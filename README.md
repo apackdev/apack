@@ -30,7 +30,7 @@ Workspace data is stored locally, with backup and restore support.
 ## Project status
 
 apack is under active development. The instructions below run the project from source; packaged
-downloads are listed in [GitHub Releases](https://github.com/spankyed/apack/releases) when available.
+downloads are listed in [GitHub Releases](https://github.com/apackdev/apack/releases) when available.
 
 ## Develop apack
 
@@ -47,7 +47,7 @@ guidance, and the [Windows VM guide](docs/references/guides/windows-development-
 shared Windows development environment.
 
 ```sh
-git clone https://github.com/spankyed/apack.git
+git clone https://github.com/apackdev/apack.git
 cd apack
 npm ci
 npm run dev
@@ -134,7 +134,7 @@ apack separates the desktop host from the features it runs:
   functions by which its features ask and tell each other (`#generated/…`). The built pack says what it holds, so the
   app can list it without running it.
 - **Shared data and services.** EARS provides the entity-attribute-relation graph, persisted by
-  [elmdb](https://github.com/spankyed/elmdb), an engine over LMDB. What needs the app itself is a service of the host:
+  [elmdb](https://github.com/apackdev/elmdb), an engine over LMDB. What needs the app itself is a service of the host:
   calling models, the user's API keys, terminals, the history of runs.
 - **Extensible presentation.** Vue powers the shell and pack views, over one UI kit and one theme. Packs contribute
   frontend surfaces, editors, message blocks and artifact viewers. Settings are declared, with their words and what

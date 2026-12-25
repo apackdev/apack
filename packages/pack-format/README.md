@@ -1,6 +1,6 @@
 # @apackdev/pack-format
 
-Reads the release of an [apack](https://github.com/spankyed/apack) pack as the app does, without running any of it. It
+Reads the release of an [apack](https://github.com/apackdev/apack) pack as the app does, without running any of it. It
 works wherever there are web streams and `crypto.subtle`: in Node, in a browser and on Cloudflare Workers.
 
 A release is the three files that `apack pack export` writes, which its author attaches to a GitHub release:

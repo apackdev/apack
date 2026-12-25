@@ -3,7 +3,7 @@
 The shell in a terminal is run by the *broker*: `apack-terminal`, a Rust program that is a process of its own beside the
 app's. A pack asks `services.terminal` for a session; nothing in a pack, and nothing in the backend, holds a pty.
 
-The broker lives in its own repository, [spankyed/apack-terminal](https://github.com/spankyed/apack-terminal), whose CI
+The broker lives in its own repository, [apackdev/apack-terminal](https://github.com/apackdev/apack-terminal), whose CI
 attaches each commit's packages to a release: `@apackdev/terminal` (where the binary is: `brokerBinary()`), one platform
 package per target holding the binary and its notices, and `@apackdev/terminal-view` (the protocol's client, and what
 draws a terminal). The root's `overrides` name the release (`npm run deps:pin -- apack-terminal <commit>`), and npm
@@ -242,7 +242,7 @@ to 32 of a kind in a second. The host asks for no session's raw output, so none 
 
 **One session's flood is not another's.** Each turn of the broker reads so much of a session and parses it for so long,
 and then goes on to the next
-([design](https://github.com/spankyed/apack-terminal/blob/6112b170809f2a5125297a8291d87152a69d61a1/docs/architecture/design.md)).
+([design](https://github.com/apackdev/apack-terminal/blob/ac12bf08ea75d22ca683322b80ff7e66feecebf5/docs/architecture/design.md)).
 
 ## What a pack can ask
 
@@ -281,7 +281,7 @@ went and not to whom, and what isn't the app's broker would be sent every key ty
 Windows pipe gets grants read access to Everyone, so the broker creates its listener with one of its own — the starting
 account and `SYSTEM`, in a protected DACL — and refuses to listen rather than fall back if it cannot be built. The
 broker owns that decision and has read it back off a live pipe:
-[`docs/architecture/windows-pipe-access.md`](https://github.com/spankyed/apack-terminal/blob/6112b170809f2a5125297a8291d87152a69d61a1/docs/architecture/windows-pipe-access.md)
+[`docs/architecture/windows-pipe-access.md`](https://github.com/apackdev/apack-terminal/blob/ac12bf08ea75d22ca683322b80ff7e66feecebf5/docs/architecture/windows-pipe-access.md)
 in its repository.
 
 ## Owning a process tree

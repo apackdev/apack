@@ -1,6 +1,6 @@
 # elmdb v3 in apack
 
-**Status — design and baseline.** [#738](https://github.com/spankyed/apack/pull/738) adds
+**Status — design and baseline.** [#738](https://github.com/apackdev/apack/pull/738) adds
 [repeatable application measurements](../references/storage-measurements.md). It keeps
 today's dependencies, profile format and production code. The next decisions are whether we can
 preserve the independent execution log and whether recovery is safe across a whole profile.
@@ -10,17 +10,17 @@ hold the counts, so compare those where a stage asks for a work report. Latency 
 
 ## What the two trees establish
 
-Compared [apack d92253d4](https://github.com/spankyed/apack/blob/d92253d40acf494a88240620cd8ec3c678761d0a/package.json) with
-[elmdb #299 at 9ea0d887](https://github.com/spankyed/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/docs/v3/api-decisions.md).
+Compared [apack d92253d4](https://github.com/apackdev/apack/blob/d92253d40acf494a88240620cd8ec3c678761d0a/package.json) with
+[elmdb #299 at 9ea0d887](https://github.com/apackdev/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/docs/v3/api-decisions.md).
 Recheck these contracts against the release commit. A green library test covers its fixture only.
 
 | Assumption in the original plan | Decision and evidence |
 | --- | --- |
-| Upgrade an LMDB v2 install by switching dependencies and filenames | The [pinned reader](https://github.com/spankyed/elmdb/blob/9aafb09b2a9870d882c584ca99634d6fbf5b1b01/packages/ears/src/lmdb/database.ts#L12) reports `elmdb/1`. V3 requires a new directory, a different schema and a caller port. Keep one production reader. |
-| Wait for a reader API and larger branch pages | The draft already has [synchronous reads](https://github.com/spankyed/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/packages/ears/src/engine.ts#L192-L212), [tracked watches](https://github.com/spankyed/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/packages/ears/src/engine.ts#L1497-L1569), read-only replay and covering indexes. [Hardwood format 8 defaults to 4 KiB](https://github.com/spankyed/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/docs/v3/seam.md#L130-L151). The old #328 and Hardwood #263, #273, #274 and #275 list is superseded by tests on the actual pin. |
+| Upgrade an LMDB v2 install by switching dependencies and filenames | The [pinned reader](https://github.com/apackdev/elmdb/blob/bcf7709283d624f1813eaf7f112d276775203ffc/packages/ears/src/lmdb/database.ts#L12) reports `elmdb/1`. V3 requires a new directory, a different schema and a caller port. Keep one production reader. |
+| Wait for a reader API and larger branch pages | The draft already has [synchronous reads](https://github.com/apackdev/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/packages/ears/src/engine.ts#L192-L212), [tracked watches](https://github.com/apackdev/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/packages/ears/src/engine.ts#L1497-L1569), read-only replay and covering indexes. [Hardwood format 8 defaults to 4 KiB](https://github.com/apackdev/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/docs/v3/seam.md#L130-L151). The old #328 and Hardwood #263, #273, #274 and #275 list is superseded by tests on the actual pin. |
 | One snapshot makes a thread open cheap | A snapshot bounds consistency. Work also depends on query shape, rows, watches and assembly. [Active chat](../../packages/default-setup/src/features/threads/fe/state/active-chat.ts) follows a page of IDs, then a view per visible message. What reads a thread whole (`messagesOfThread`, for a fork, an export or a recap) is a different operation. |
-| The JS call report can enforce page, snapshot and primary-fetch budgets | The [v3 observer](https://github.com/spankyed/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/packages/ears/src/query.ts#L1410-L1438) reports logical operations. Zero byte fields do not show that a read was free. Only an isolated [instrumented native build](https://github.com/spankyed/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/crates/elmdb-hardwood/src/op_counts.rs) can establish these engine counts. |
-| A full message page costs one range scan and zero primary reads | [The upstream fixture](https://github.com/spankyed/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/crates/elmdb/tests/read_counts.rs#L1433-L1499) distinguishes narrow previews from eager bodies across five types. Assert zero primary fetches only for a proven covered projection. Keep full text and large details out of that promise. |
+| The JS call report can enforce page, snapshot and primary-fetch budgets | The [v3 observer](https://github.com/apackdev/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/packages/ears/src/query.ts#L1410-L1438) reports logical operations. Zero byte fields do not show that a read was free. Only an isolated [instrumented native build](https://github.com/apackdev/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/crates/elmdb-hardwood/src/op_counts.rs) can establish these engine counts. |
+| A full message page costs one range scan and zero primary reads | [The upstream fixture](https://github.com/apackdev/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/crates/elmdb/tests/read_counts.rs#L1433-L1499) distinguishes narrow previews from eager bodies across five types. Assert zero primary fetches only for a proven covered projection. Keep full text and large details out of that promise. |
 
 Keep the [application fixtures](../references/storage-measurements.md) and their independent expected
 answers across the switch. Calibrate each backend separately. Count returned rows and fields before
@@ -29,7 +29,7 @@ units with positive and zero-work controls. Keep raw byte readings and growth bo
 exact counts. A missing measurement cannot satisfy a budget.
 
 For native budgets, add a test binding exposing `op-counts` to the actual apack queries. The draft
-[Node binding](https://github.com/spankyed/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/crates/elmdb-node/Cargo.toml#L14-L16)
+[Node binding](https://github.com/apackdev/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/crates/elmdb-node/Cargo.toml#L14-L16)
 doesn't expose them. Isolate each operation because counters are process-wide. Record snapshots,
 actor hops, gets by tree, scans, rows and page copies separately. Keep this build out of release
 measurements and use uninstrumented app recordings for latency.
@@ -45,7 +45,7 @@ contract](../../packages/sdk/src/services/run-history.ts) requires immediate ind
 throwing app step. The specs that proved it went with the old flow engine on 2026-12-23
 (`git show 58deefcf50^:packages/default-setup/tests/features/brain/be/storage-history.spec.ts`), so bring both cases
 back first: service entry during a real run, and nested rollback. [V3 rejects a second database write on the same
-thread](https://github.com/spankyed/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/crates/elmdb/src/db/txn.rs#L63-L80)
+thread](https://github.com/apackdev/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/crates/elmdb/src/db/txn.rs#L63-L80)
 even while the first unit is lazy. A second handle, a savepoint or a batch cannot solve this. An after-commit queue
 would lose the evidence of failures. An app outbox has the same rollback problem.
 
@@ -111,7 +111,7 @@ declaration with the pack, entity and field named.
 | --- | --- |
 | IDs, short codes, defaults and timestamps | Preserve external IDs, creation order where observed, null versus absent, required fields, custom timestamps, uniqueness and allocator high-water marks. Create after import to catch reuse. Exercise archived types, disabled/re-enabled packs, collision diagnostics, schema re-declaration and deferred index builds. Queries must stay correct during builds. |
 | Roles and page references | Preserve exact membership, including multiple targets. [The links of a page](../../packages/default-setup/src/features/pages/links.ts) include unresolved IDs and trashed pages. Use indexed membership records for inverse lookup where array equality cannot express membership. Specify trash, restore, rename and unlink order before attempting to patch or link trashed records. Run [convergence cases](../../packages/default-setup/tests/features/pages/links.spec.ts). |
-| Parallel edges | Nothing in the app has two edges of one kind between the same rows since a flow is [one row](../../packages/default-setup/src/features/flows/entities.ts) with its steps in a field. [Edge reports](https://github.com/spankyed/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/crates/elmdb/src/protocol/reports.rs#L232) and [endpoint unlink](https://github.com/spankyed/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/crates/elmdb-engine/src/commit/ops.rs#L513) do not supply the old edge-ID contract. Decide whether a pack may have them. If not, a second edge is refused by the name of its relation. If so, it needs a record of its own with a stable identity. Preserve parent acyclicity, weights and ordering. |
+| Parallel edges | Nothing in the app has two edges of one kind between the same rows since a flow is [one row](../../packages/default-setup/src/features/flows/entities.ts) with its steps in a field. [Edge reports](https://github.com/apackdev/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/crates/elmdb/src/protocol/reports.rs#L232) and [endpoint unlink](https://github.com/apackdev/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/crates/elmdb-engine/src/commit/ops.rs#L513) do not supply the old edge-ID contract. Decide whether a pack may have them. If not, a second edge is refused by the name of its relation. If so, it needs a record of its own with a stable identity. Preserve parent acyclicity, weights and ordering. |
 | Batch reconstruction | `getEdges` takes a single source. A deduplicated list of targets loses parent association, repeats, position and metadata. For owned rows use indexed parent and position fields as the authority. For shared relations prove a batch returning both endpoints, role, order and metadata or request that primitive upstream. Reject a per-parent query loop. Test two parents sharing one child and high fan-out. |
 
 Build and run the default pack and an external fixture through compilation, generated declarations,
@@ -133,8 +133,8 @@ drops at the boundary.
    On conflict reread and recompute the bounded unit. A hook's local delta cannot establish feed
    progress. Advance to `thisCommit` only after accounting for every change through the last hook
    round. Skip unchanged writes so replay of a projection's own output converges even after restart.
-3. **A gap requires an authoritative scan.** [Replacement drops feed history](https://github.com/spankyed/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/crates/elmdb-hardwood/src/replace.rs#L447-L455).
-   A [feed page](https://github.com/spankyed/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/crates/elmdb-hardwood/src/feed.rs#L270-L322) can be empty and done with
+3. **A gap requires an authoritative scan.** [Replacement drops feed history](https://github.com/apackdev/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/crates/elmdb-hardwood/src/replace.rs#L447-L455).
+   A [feed page](https://github.com/apackdev/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/crates/elmdb-hardwood/src/feed.rs#L270-L322) can be empty and done with
    `complete: false`. On a gap, reset or version mismatch, build a separate generation from source
    rows in stable key order, including relevant trash. Reconcile removals. Pin the cursor at the
    original snapshot before scanning. A lazy unit can upgrade from S to S+1 after an insert outside
@@ -142,7 +142,7 @@ drops at the boundary.
    version, last scanned key and start position with each chunk. Resume only on the same dataset
    and version. Discard an incomplete generation on a new gap or replacement.
 4. **Bound catch-up.** Replay from the start position, checking `complete` on every page.
-   [A cursor can survive a gap](https://github.com/spankyed/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/crates/elmdb/tests/feed_maintenance.rs#L161-L213).
+   [A cursor can survive a gap](https://github.com/apackdev/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/crates/elmdb/tests/feed_maintenance.rs#L161-L213).
    Cap conflict retries, replay work and restarts across the operation, including crash recovery.
    On exhaustion, fence source writers across processes and scan afresh without depending on feed
    retention, or fail explicitly with the previous generation intact. For either rebuild, fence
@@ -163,33 +163,33 @@ drops at the boundary.
 
 ### State store conformance
 
-Run the [upstream consumer contracts](https://github.com/spankyed/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/packages/ears/tests/apack-contract.spec.ts) and
+Run the [upstream consumer contracts](https://github.com/apackdev/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/packages/ears/tests/apack-contract.spec.ts) and
 repeat the critical paths through generated apack code. Keep the two State contracts separate.
 
-- For apack's **pinned State**, port the [old test adapter](https://github.com/spankyed/apack-state/blob/67142686384d6bf6163aee5ecabe3394f742f1f1/checks/store-elmdb.mts)
+- For apack's **pinned State**, port the [old test adapter](https://github.com/apackdev/apack-state/blob/67142686384d6bf6163aee5ecabe3394f742f1f1/checks/store-elmdb.mts)
   on a disposable branch. Replace its `begin()` bridge, add `scan` and `otherProcess` and parameterize
-  the [memory-only conflict harness](https://github.com/spankyed/apack-state/blob/67142686384d6bf6163aee5ecabe3394f742f1f1/checks/write-conflict-check.mts)
+  the [memory-only conflict harness](https://github.com/apackdev/apack-state/blob/67142686384d6bf6163aee5ecabe3394f742f1f1/checks/write-conflict-check.mts)
   to run against memory and real v3. Include present keys, absent keys, range inserts and an unrelated write.
-- For **redesigned State**, supply the watermark adapter to [`checkStore`](https://github.com/spankyed/apack-state/blob/c4afc2314cd62442bdea2a26650cdde9eb1bb5a2/package/testing.ts#L306-L381)
+- For **redesigned State**, supply the watermark adapter to [`checkStore`](https://github.com/apackdev/apack-state/blob/c4afc2314cd62442bdea2a26650cdde9eb1bb5a2/package/testing.ts#L306-L381)
   with `crash`, `crashBetweenHandlers`, `loseTail`, `sync` and `drain`. Hold a receipt short of durability
   and drain pending notifications without flushing that tail. Require all seven results by name with
   status `passed` for this harness. Cover commit monotonicity, handler rollback, durability monotonicity,
   publication order, both crash windows and tail loss. Reject missing and skipped cases.
-  The helper uses the [package runtime](https://github.com/spankyed/apack-state/blob/c4afc2314cd62442bdea2a26650cdde9eb1bb5a2/package/index.ts)
+  The helper uses the [package runtime](https://github.com/apackdev/apack-state/blob/c4afc2314cd62442bdea2a26650cdde9eb1bb5a2/package/index.ts)
   backed by core. Keep the runtime rollout separate from the elmdb pin.
 
 **Guard the next dependent write.** Redesigned State can start another step before a loss
 notification arrives. Track the unsynced dependencies of its in-memory state, including reads.
-Test [`transactWithReceipt(fn, { holds: seq })`](https://github.com/spankyed/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/crates/elmdb/src/db/txn.rs#L307-L319)
+Test [`transactWithReceipt(fn, { holds: seq })`](https://github.com/apackdev/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/crates/elmdb/src/db/txn.rs#L307-L319)
 on the outer writable step. A nonzero sequence acquires the writer before the callback and
 checks that history still contains that commit. Durability and profile checks still apply.
 Use one sequence only if it covers the full dependency chain. Otherwise confirm outstanding
-dependencies before proceeding. [Nested and read-only units reject the option](https://github.com/spankyed/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/crates/elmdb-node/src/options.rs#L66-L69).
+dependencies before proceeding. [Nested and read-only units reject the option](https://github.com/apackdev/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/crates/elmdb-node/src/options.rs#L66-L69).
 Measure writer wait and hold time against lazy acquisition, including steps that write nothing.
 
 Supplement the simulated cases in `checks/package` with **two processes** sharing a real v3
 store. Run against both core and reference. Race external writes, replacement and recovery
-with the next step. After [loss of an unsynced commit](https://github.com/spankyed/apack-state/blob/c4afc2314cd62442bdea2a26650cdde9eb1bb5a2/package/testing.ts#L1317-L1340),
+with the next step. After [loss of an unsynced commit](https://github.com/apackdev/apack-state/blob/c4afc2314cd62442bdea2a26650cdde9eb1bb5a2/package/testing.ts#L1317-L1340),
 attempt a dependent write and queue more inputs before State receives the notification.
 Require `DURABILITY_LOST` before the callback and return `lost` from that step with the proven
 durable prefix. If retention is uncertain, stop with `unknown` and leave pending answers
@@ -228,7 +228,7 @@ rules. Close this gap on today's dependencies.
   media, success and failure immediately after history handling. Verify app rows, run trees
   and files after reopen. Omitted components must remain unchanged or absent through
   acceptance, rollback and startup recovery.
-- **Fence requests across profile changes.** The [replacing handle adopts its new epoch](https://github.com/spankyed/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/crates/elmdb-hardwood/src/store.rs#L802-L809).
+- **Fence requests across profile changes.** The [replacing handle adopts its new epoch](https://github.com/apackdev/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/crates/elmdb-hardwood/src/store.rs#L802-L809).
   Stamp work at admission with a shared profile generation kept outside the replaced data. Before
   reset, replacement and each rollback, close admission, drain or fail outstanding work and advance
   the generation even when restoring the original data. Check it under the fence before writing or
@@ -244,7 +244,7 @@ rules. Close this gap on today's dependencies.
   A failed or uncertain rollback must retain both copies and the failure reason. Inject
   termination after each replacement and during rollback, full disk, bad media, missing
   components, failed migrations and a second process.
-- Use the v3 [administration API](https://github.com/spankyed/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/packages/ears/src/engine.ts#L105-L144) for
+- Use the v3 [administration API](https://github.com/apackdev/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/packages/ears/src/engine.ts#L105-L144) for
   `backupAsync`, `replaceWith` and health checks. Close through the handle owner. Centralize directory handling in the
   [layout owner](../../packages/host/src/database/layout.ts). Remove `data.mdb` and `lock.mdb`
   assumptions from server stats, CLI targeting, reset, tests and fixtures. Test a truly read-only
@@ -252,7 +252,7 @@ rules. Close this gap on today's dependencies.
   alone do not exercise a read-only filesystem.
 
 For a retained developer profile, follow [offline
-conversion](https://github.com/spankyed/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/docs/v3/api-decisions.md#moving-data-to-v3).
+conversion](https://github.com/apackdev/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/docs/v3/api-decisions.md#moving-data-to-v3).
 Stop writers. Preserve the original, a backup and its matching reader. Export logical data with the old reader,
 including both stores, undeclared or disabled pack data, trash, relations, embeddings, settings, counters and allocator
 state. Inventory media. Import into a new directory through the v3 APIs. A v3 dump has its own format. Check indexes and
@@ -297,7 +297,7 @@ After new writes, reconcile them first. No dual reader or in-place conversion sh
 - **Indexes follow callers.** Keep headers, full transcripts, fork reads and preview fields distinct. Benchmark
   membership only, then narrow covering fields, then eager hydration. Validate key/include overlap, optional fields and
   the [900-byte
-  limit](https://github.com/spankyed/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/docs/v3/clustering-and-covering.md).
+  limit](https://github.com/apackdev/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/docs/v3/clustering-and-covering.md).
   Exercise long text and overflow. Keep `storeExtId` on eligible value/order indexes by default. Audit content keys,
   labels/categories, names, pinned, queued, block type, page title and membership, folder and document keys with actual
   ID callers. Keep text, trigram and vector postings compact. Test filtered IDs, live and trashed counts and deep
@@ -318,11 +318,11 @@ contracts are available. Do not land local dependency overrides or a partially c
 | 2 · default pack, current pins | Owned deletion, queue correctness, indexed tool writes, text folding in focused changes | Reproduce the cancellation failure first. Pass generated ordering and lifecycle cases. Compare work reports and enforce the improved bounds. |
 | 3 · apack and elmdb, feasibility | Two-store experiment with the run history, read and watch boundaries, membership, batch reads and bounded rebuilds | Prove each with a real consumer. Unresolved cases block the port and need minimal upstream reproducers. Measure the history owner against the current service before committing to it. |
 | 4 · SDK, tools and host | Integrated v3 schema, generated surface, transactions, views, projections and lifecycle | Prove stages 1–3. Run pack, external fixture and pinned State contracts and verify the offline converter on a disposable profile. Review redesigned State separately. |
-| 5 · release and app | One switch to matching published artifacts after [elmdb #299](https://github.com/spankyed/elmdb/pull/299) or its successor lands on `main` | Pin the tested release SHA with `npm run deps:pin -- elmdb <sha>`. Check manifest, lock and native bindings on supported platforms. Re-run stages 1–4, fresh and converted profiles, restart, reset, backup, restore, CLI and packaged app on the exact pins. |
+| 5 · release and app | One switch to matching published artifacts after [elmdb #299](https://github.com/apackdev/elmdb/pull/299) or its successor lands on `main` | Pin the tested release SHA with `npm run deps:pin -- elmdb <sha>`. Check manifest, lock and native bindings on supported platforms. Re-run stages 1–4, fresh and converted profiles, restart, reset, backup, restore, CLI and packaged app on the exact pins. |
 | 6 · default pack and performance | Page and rendering improvements, each optional index evaluated independently | Same answers, no lost updates, comparable before/after work reports, native counts and separate application recordings. Publish the write and storage tradeoffs alongside read gains. |
 
 Run focused specs per change, and the chain over the integrated head, as [repository validation](../../CLAUDE.md) says.
 A change to how a pack or a package is built needs the packaged checks and release evidence as well. Do not use
 `deps:released` as a read-only check. Recheck the exact release against the [upstream
-decisions](https://github.com/spankyed/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/docs/v3/api-decisions.md)
+decisions](https://github.com/apackdev/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/docs/v3/api-decisions.md)
 before pinning.

@@ -87,7 +87,7 @@ describe('workspace manifests', () => {
     const commit = 'a'.repeat(40);
     expect(releaseOf(releaseUrl('elmdb', commit, 'elmdb'))).toEqual({ repo: 'elmdb', commit });
     expect(releaseOf(`https://github.com/someone/elmdb/releases/download/pkg-${commit}/elmdb-0.1.0.tgz`)).toBeUndefined();
-    expect(releaseOf(`https://github.com/spankyed/elmdb/releases/download/pkg-${commit.slice(7)}/elmdb-0.1.0.tgz`)).toBeUndefined();
+    expect(releaseOf(`https://github.com/apackdev/elmdb/releases/download/pkg-${commit.slice(7)}/elmdb-0.1.0.tgz`)).toBeUndefined();
     expect(releaseOf('file:../elmdb/crates/elmdb-node')).toBeUndefined();
   });
 });

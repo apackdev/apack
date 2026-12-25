@@ -1,8 +1,8 @@
 # apack-state: moving the app off XState
 
-Status: **done**, 2026-12-21, in spankyed/apack#677, which took #719 in: see the outcome. What follows it is the plan as it
+Status: **done**, 2026-12-21, in apackdev/apack#677, which took #719 in: see the outcome. What follows it is the plan as it
 stood before anything ran on it. The primitive is built in a repository of its own,
-[spankyed/apack-state](https://github.com/spankyed/apack-state) (`@apackdev/state`), with its design, its proof and its
+[apackdev/apack-state](https://github.com/apackdev/apack-state) (`@apackdev/state`), with its design, its proof and its
 own plan. This file is the part that is this repository's: why the app moves, what is already done here, and what the
 move changes in this tree.
 
@@ -53,7 +53,7 @@ define a machine and their specs, and no component. All of it is merged.
 
 | What | Where |
 |---|---|
-| An ask is declared `{ args, answer, refuses, progress }`, refused with `throw refuse(...)`, and its handler's `signal` aborts when whoever asked goes | spankyed/apack#591, #593 |
+| An ask is declared `{ args, answer, refuses, progress }`, refused with `throw refuse(...)`, and its handler's `signal` aborts when whoever asked goes | apackdev/apack#591, #593 |
 | An asker awaits: no surface handles an answer as an event | #591 |
 | A component reads its machine with `useState`, as `{ at, data }`, and names no actor; `@xstate/vue` is refused in a pack | #596 |
 | What `useState` hands a component is typed read-only | #606 |
@@ -70,7 +70,7 @@ with each surface as it is ported.
 machine is across, and a feature is known to be across when its specs pass, unchanged in what they assert.
 
 1. **Install the packages.** `@apackdev/state`, and `@apackdev/link`
-   ([spankyed/apack-link](https://github.com/spankyed/apack-link)), which carries what states say between the
+   ([apackdev/apack-link](https://github.com/apackdev/apack-link)), which carries what states say between the
    backend and a window on one ordered stream. Each joins `scripts/lib/external-packages.mjs` and is installed from
    a release's tarballs pinned by commit, as elmdb's are, so `npm run deps:pin` and `deps:local` cover them. They
    join `SHARED_INSTANCE_PACKAGES` where a pack and the host must share one copy.

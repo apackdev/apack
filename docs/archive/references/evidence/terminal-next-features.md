@@ -86,13 +86,13 @@ the pin `3a2140c`. Nothing is pushed or merged; the app pin still names `3a2140c
   `keeping::a_session_begins_with_the_screen_its_recording_holds`.
 - That test is flaky, and it is flaky at the pin too: `3a2140c` failed 1 of 4 runs, and `a91ea40` failed 1 of 4 in a
   separate sample. It is not caused by Phase 1, and Phase 1 left it unfixed. Its cause and fix are under
-  [The flaky case](#the-flaky-case) (spankyed/apack-terminal#46).
+  [The flaky case](#the-flaky-case) (apackdev/apack-terminal#46).
 - Mutation check: disabling the shown-rows branch in `fetch` makes
   `lines_fetched_while_the_program_is_holding_the_screen_are_those_from_before_the_hold` fail; restored, it passes.
 
 ### Hold timeout measurement (2026-11-12)
 
-`benches/hold.rs` in apack-terminal (spankyed/apack-terminal#50). Command: `cargo bench --bench hold`. It reports
+`benches/hold.rs` in apack-terminal (apackdev/apack-terminal#50). Command: `cargo bench --bench hold`. It reports
 and never fails. The figures below were taken at `3b8ef5c`, where the broker work is merged as #24 and #25.
 
 - **Machine:** `uname -m` arm64; 10 cores; **loaded**. Load average was 44.2 at the start of the session and 33 to
@@ -786,7 +786,7 @@ Nothing is pushed or merged, no PR is open, and `vendor/apack-terminal.rev` is n
 
 ## Follow-ups: reads during a hold, the search's cost, the blink rule, a flaky case (2026-11-16)
 
-Broker and view: branch `fix/terminal-followups`, spankyed/apack-terminal#47, commits `bb7cf26`, `24a7fde`, `a765e37`,
+Broker and view: branch `fix/terminal-followups`, apackdev/apack-terminal#47, commits `bb7cf26`, `24a7fde`, `a765e37`,
 `4c1590b`, `42ff307`. App: branch `fix/terminal-followups-app`, commit `5be4639504`. Measured on an arm64 Mac with
 10 cores at a load average between 30 and 120 throughout, which is why costs are given in instructions where they
 are compared.
@@ -862,11 +862,11 @@ are compared.
   during a redraw.
 - A real program's hold, and a real history of the worst shape for a search, were not used; the cases write the
   sequences and the text themselves.
-- The app was moved to the merged broker (`b17ecde`) in spankyed/apack#511.
+- The app was moved to the merged broker (`b17ecde`) in apackdev/apack#511.
 
 ## What the review of #47 left open (2026-11-17)
 
-Broker and view: spankyed/apack-terminal#50, merged. App: spankyed/apack#527, which moved the pin past it and
+Broker and view: apackdev/apack-terminal#50, merged. App: apackdev/apack#527, which moved the pin past it and
 wired the find bar. Measured on the same Mac at a load average of 45 to 60.
 
 - **The hold bench is in the broker's tree.** Run again there: release p50 465 us, p95 581 us, max 1233 us; view
@@ -883,7 +883,7 @@ wired the find bar. Measured on the same Mac at a load average of 45 to 60.
   search and told nobody, so the count stood as of the last search or step. It has `onFound`, which the pool says
   the count from.
 - **What waits for a hold is bounded in bytes**, 1 MiB, as well as at 64 questions: a search waits with its needle.
-- **A recording's keyframe is the core's own snapshot of its terminal** (spankyed/apack-terminal#53, pinned at
+- **A recording's keyframe is the core's own snapshot of its terminal** (apackdev/apack-terminal#53, pinned at
   `60bf75c`), where it was the sequences that redraw one screen. Those left out the cursor's shape, a steady
   cursor, a saved cursor, so that a replay printed over the wrong cells, and the shell's screen under a
   full-screen program. A replay now puts the terminal back whole, under the settings of the session replaying

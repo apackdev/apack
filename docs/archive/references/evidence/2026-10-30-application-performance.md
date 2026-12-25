@@ -69,18 +69,18 @@ Runtime separation `0ca8217459` passed `chain --no-native --cores 2` in 2032.5 s
 tests, 988 pack unit tests, 788 integration tests, runtime builds, smoke, external-pack acceptance
 and both packaged-authoring checks. Native acceptance was explicitly omitted locally.
 
-[Strict CI 41197944979](https://github.com/spankyed/apack/actions/runs/41197944979) passed on earlier
-source `a075fe1c41`. [Strict CI 41202958789](https://github.com/spankyed/apack/actions/runs/41202958789)
+[Strict CI 41197944979](https://github.com/apackdev/apack/actions/runs/41197944979) passed on earlier
+source `a075fe1c41`. [Strict CI 41202958789](https://github.com/apackdev/apack/actions/runs/41202958789)
 was dispatched on `0ca8217459`; current status belongs to that run, not this historical result.
 
 ## Linux startup resolution
 
-Historical Linux run [41203505748](https://github.com/spankyed/apack/actions/runs/41203505748)
+Historical Linux run [41203505748](https://github.com/apackdev/apack/actions/runs/41203505748)
 failed before scenario execution with renderer module requests reporting `net::ERR_FAILED`.
 The failure reproduced on clean source `9a0f431c8f` with native pin `f31222a697` in
-[41218111415](https://github.com/spankyed/apack/actions/runs/41218111415).
+[41218111415](https://github.com/apackdev/apack/actions/runs/41218111415).
 
-[Controlled run 41219107561](https://github.com/spankyed/apack/actions/runs/41219107561) built once
+[Controlled run 41219107561](https://github.com/apackdev/apack/actions/runs/41219107561) built once
 and changed only Docker's shared-memory capacity: 64 MiB failed application readiness (exit 1);
 256 MiB passed the real thread-open scenario (exit 0). At 256 MiB, populated startup also passed
 all five warmups and one measured trial, with six canonical `trial-N/trial.json` records and

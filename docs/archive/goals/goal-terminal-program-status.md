@@ -1,6 +1,6 @@
 # Goal: a terminal's program says what it is doing, and the app listens (OSC 7501)
 
-**Status: done, closed 2026-11-19.** See Outcome; the text above it is the plan as written. Owners: the terminal broker (`spankyed/apack-terminal`),
+**Status: done, closed 2026-11-19.** See Outcome; the text above it is the plan as written. Owners: the terminal broker (`apackdev/apack-terminal`),
 the host's broker client and terminal service (`packages/apack-host`), the SDK's terminal contract
 (`packages/apack-sdk`) and the Code feature (`packages/default-setup/src/features/code`).
 [The second goal](goal-needs-you.md) builds on Phases 1 to 3 of this one.
@@ -346,8 +346,8 @@ Done when, recorded with screenshots from `.apack/drive/screenshots/`:
 
 ## Outcome (2026-11-19)
 
-Phases 0 to 4 are implemented, in [spankyed/apack#533](https://github.com/spankyed/apack/pull/533) and, for
-the broker, [spankyed/apack-terminal#57](https://github.com/spankyed/apack-terminal/pull/57), merged as
+Phases 0 to 4 are implemented, in [apackdev/apack#533](https://github.com/apackdev/apack/pull/533) and, for
+the broker, [apackdev/apack-terminal#57](https://github.com/apackdev/apack-terminal/pull/57), merged as
 `b367539`. What each phase ran and showed is in
 [the evidence record](../references/evidence/terminal-program-status.md).
 

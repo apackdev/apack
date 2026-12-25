@@ -4,10 +4,9 @@ Status: planned 2026-11-12 and not carried out; other work has answered three of
 Pile 1 says which. Written to be carried out by an agent that has not seen the conversation it came from, so
 everything it needs is here or is a file this names.
 
-**The broker was rewritten since**, on the branch `v2-cutover` of its repository, and the app installs the rewrite:
-version 0.2.0, from the commit `6112b17`. That branch has all of `master` and isn't merged into it, so the broker's part
-of this work starts from `v2-cutover` and goes back there. Once it is in `master`, read `master` for it. The two old
-failures below are named by files of the version before: look for the same question in `crates/`.
+**The broker was rewritten since.** The rewrite is on `master` of its repository, and the app installs it from there:
+version 0.2.0, from the commit `ac12bf0`. So the broker's part of this work starts from `master` and goes back there. The
+two old failures below are named by files of the version before: look for the same question in `crates/`.
 
 ## Read this first (for whoever hands this off)
 
@@ -52,10 +51,10 @@ before handing off if you disagree; the agent is told not to.
 
 **Done since this was first written, outside the hand-off.** Both are in the broker that the app installs:
 
-- **The broker's event queue and its one writer**: `spankyed/apack-terminal#11`. Each client has a
+- **The broker's event queue and its one writer**: `apackdev/apack-terminal#11`. Each client has a
   bounded queue and a writer of its own; one that reads nothing is hung up on past 64 MiB, and the
   broker's bookkeeping waits on no client.
-- **Gutter colour**: `spankyed/apack-terminal#12`. A status of zero is green whoever reported it.
+- **Gutter colour**: `apackdev/apack-terminal#12`. A status of zero is green whoever reported it.
 
 **The plan runs start to finish with nobody in it.** The agent opens its own pull requests and merges
 them itself once the checks named at each merge have passed. It stops only where a rule says a check
@@ -71,8 +70,8 @@ Two repositories on this machine:
 
 | Repository | Path | What it is |
 |---|---|---|
-| `spankyed/apack` ("the app", "the monorepo") | `/Users/spankyed/Develop/Projects/apack/monorepo` | An Electron app. TypeScript. Read its `CLAUDE.md` before changing anything |
-| `spankyed/apack-terminal` ("the broker") | `/Users/spankyed/Develop/Projects/apack/apack-terminal` | A Rust program that owns every terminal's pty and interprets its output. Its `view/` folder is the TypeScript a window draws a terminal with. Read its `CLAUDE.md` and `docs/architecture/testing.md` |
+| `apackdev/apack` ("the app", "the monorepo") | `/Users/spankyed/Develop/Projects/apack/monorepo` | An Electron app. TypeScript. Read its `CLAUDE.md` before changing anything |
+| `apackdev/apack-terminal` ("the broker") | `/Users/spankyed/Develop/Projects/apack/apack-terminal` | A Rust program that owns every terminal's pty and interprets its output. Its `view/` folder is the TypeScript a window draws a terminal with. Read its `CLAUDE.md` and `docs/architecture/testing.md` |
 
 The app depends on the broker's packages from the release of one broker commit, which the root `package.json`'s
 `overrides` name by URL ("the pin"; `npm run deps:pin -- apack-terminal <commit>` moves it).
@@ -89,10 +88,10 @@ ESC ] 633 ; V ; S ; <number> ; <key> ; <command line> BEL      a command started
 ESC ] 633 ; V ; F ; <number> ; <key> ; <status> ; <directory> BEL   it ended
 ```
 
-State on 2026-12-23, to check rather than trust:
+State on 2026-12-25, to check rather than trust:
 
-- The broker's `master` is `cfc498f`, the version before the rewrite, and `v2-cutover` has it.
-- The app installs `6112b17`, from `v2-cutover`.
+- The broker's `master` is `ac12bf0` and has the rewrite. The version before it is `cfc498f`.
+- The app installs `ac12bf0`.
 
 ## Rules. Every one is a hard rule.
 
@@ -102,7 +101,7 @@ State on 2026-12-23, to check rather than trust:
    worktrees the setup steps create.
 2. Never `git stash`. The stash is shared between worktrees.
 3. Never switch a worktree to a branch another worktree has checked out.
-4. Never push to `master`, nor to the broker's `v2-cutover`. A change reaches either through a pull
+4. Never push to `master`, here or in the broker's repository. A change reaches either through a pull
    request you open (not as a draft) and then merge yourself, **only** when every check named at that
    merge has passed. You have permission to merge your own two pull requests and no others.
    - Merge with a merge commit, never a squash or a rebase: `gh pr merge <number> --merge`. The app
@@ -167,7 +166,7 @@ One message at the very end, or at the point you stopped:
 ```bash
 cd /Users/spankyed/Develop/Projects/apack/apack-terminal
 git fetch origin
-git worktree add -b chore/terminal-follow-ups ../apack-terminal-worktrees.noindex/follow-ups origin/v2-cutover
+git worktree add -b chore/terminal-follow-ups ../apack-terminal-worktrees.noindex/follow-ups origin/master
 cd ../apack-terminal-worktrees.noindex/follow-ups
 ```
 
@@ -299,7 +298,7 @@ grep -qx '.DS_Store' .gitignore || printf '.DS_Store\n' >> .gitignore
 Alone on the machine, once:
 
 ```bash
-eval "$(cargo xtask vt-prebuilt 2>/dev/null | grep '^export')" && cargo xtask pre-push --base origin/v2-cutover
+eval "$(cargo xtask vt-prebuilt 2>/dev/null | grep '^export')" && cargo xtask pre-push --base origin/master
 ```
 
 It runs format, lint, the suite, the generated-file checks, and the mutants of your change. It must
@@ -318,7 +317,7 @@ Then:
 
 ```bash
 git push -u origin chore/terminal-follow-ups
-gh pr create --base v2-cutover --title "Two follow-ups: a control-character case, and parallel pre-push mutants" --body "<what each commit does and the check that passed, in plain sentences>"
+gh pr create --base master --title "Two follow-ups: a control-character case, and parallel pre-push mutants" --body "<what each commit does and the check that passed, in plain sentences>"
 ```
 
 **Merge it yourself once its checks pass.** The broker's CI runs on every pull request. Wait for it
@@ -342,7 +341,7 @@ Task B1 is done, and nothing of Stage A changes what the app installs. Stage C n
 ### Setup
 
 Confirm the merge first: `git -C /Users/spankyed/Develop/Projects/apack/apack-terminal fetch origin`
-and check that `git log origin/v2-cutover --oneline -8` shows the Stage A commits. If it does not, the
+and check that `git log origin/master --oneline -8` shows the Stage A commits. If it does not, the
 merge did not happen: stop and report.
 
 Move the Stage A worktree to the merged branch. The app runs the broker of the release it installs, so
@@ -350,7 +349,7 @@ none is built here:
 
 ```bash
 cd /Users/spankyed/Develop/Projects/apack/apack-terminal-worktrees.noindex/follow-ups
-git checkout --detach origin/v2-cutover
+git checkout --detach origin/master
 ```
 
 Make the app worktree (about five minutes: it installs and builds):
@@ -522,7 +521,7 @@ Remove your containers by name if any are left (`docker ps -a --filter name=foll
 ### C3. A mutation pass leaves no broker running (skip it as it stands)
 
 **It is written for the version before the rewrite**, whose `tests/reaper.rs` ended the brokers that the
-proxy tests had started (`spankyed/apack-terminal#10`). `v2-cutover` has neither that file nor
+proxy tests had started (`apackdev/apack-terminal#10`). The rewrite has neither that file nor
 `src/listening.rs`, and its proxy is `crates/apack-broker/src/proxy.rs`. Skip this task and say so, until
 somebody has named the files that hold the exit rules now, and what ends the brokers its suite starts.
 
@@ -571,25 +570,25 @@ it left no broker. Amend the C2 commit or add `docs: a mutation pass over the ex
    request, so this run is the gate for the merge:
 
    ```bash
-   gh workflow run ci.yml --repo spankyed/apack --ref session/terminal-follow-ups -f strict_chain=true
-   gh run list --repo spankyed/apack --workflow ci.yml --branch session/terminal-follow-ups --limit 1 --json databaseId,url
+   gh workflow run ci.yml --repo apackdev/apack --ref session/terminal-follow-ups -f strict_chain=true
+   gh run list --repo apackdev/apack --workflow ci.yml --branch session/terminal-follow-ups --limit 1 --json databaseId,url
    ```
 
    Put the run's URL in the PR body. Then wait for it in one command, in the background (it can take
    over an hour; do not poll it and do not start it twice):
 
    ```bash
-   gh run watch <run-id> --repo spankyed/apack --exit-status
+   gh run watch <run-id> --repo apackdev/apack --exit-status
    ```
 
 3. **Merge it yourself when both of these are true:** `npm run chain` passed on the branch's final
    commit, and the strict run above ended in success.
 
    ```bash
-   gh pr merge <number> --repo spankyed/apack --merge
+   gh pr merge <number> --repo apackdev/apack --merge
    ```
 
-   If the strict run failed: read the failing job (`gh run view <run-id> --repo spankyed/apack --log-failed`).
+   If the strict run failed: read the failing job (`gh run view <run-id> --repo apackdev/apack --log-failed`).
    A failure in something you changed gets one fix, one push and one new strict run. Anything else, or
    a second failure, is where you stop and report without merging.
 

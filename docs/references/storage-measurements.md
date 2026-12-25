@@ -52,7 +52,7 @@ chained, full-row, single-row and no-op probes.
 
 - These are backend counts. The two chat consumers share one view host. Nothing launches a window, renders Vue, crosses
   IPC or measures time, so no claim about latency or CPU follows from them.
-- For v3, use elmdb's [native operation tests](https://github.com/spankyed/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/crates/elmdb/tests/read_counts.rs).
+- For v3, use elmdb's [native operation tests](https://github.com/apackdev/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/crates/elmdb/tests/read_counts.rs).
   In that checkout run `cargo test --locked -p elmdb --features op-counts --test read_counts -- --test-threads=1 --nocapture`.
   The counters are process-wide. Isolate each measured operation. Record the upstream commit,
   feature flags, page size and fixture. A page copy counter cannot establish physical reads.

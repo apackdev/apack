@@ -2,9 +2,9 @@
 
 Archived review of the former lmdb-js-backed engine; dispositions describe the dated design below.
 
-Reviewed 2026-10-24. [PR #274](https://github.com/spankyed/apack/pull/274) builds the in-memory engine
+Reviewed 2026-10-24. [PR #274](https://github.com/apackdev/apack/pull/274) builds the in-memory engine
 (`docs/plans/ears-in-memory-engine.md`, Steps 0–8): memory is the database and LMDB is how it is made durable. This
-branch, `ears-disk-engine` ([PR #273](https://github.com/spankyed/apack/pull/273)), builds the opposite: the engine
+branch, `ears-disk-engine` ([PR #273](https://github.com/apackdev/apack/pull/273)), builds the opposite: the engine
 reads and writes LMDB and keeps no copy of the data (`docs/archive/plans/ears-storage-layout.md`). Several things #274 builds
 do not depend on that choice. This lists them in the order worth taking, with what each would cost here.
 
