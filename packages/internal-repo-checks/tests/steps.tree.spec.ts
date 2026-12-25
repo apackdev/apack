@@ -19,6 +19,13 @@ it('runs for a document the two checks that read them, and nothing else', () => 
     expect(reachedBy(file), file).toEqual(['check:links', 'check:words']);
 });
 
+it('runs for a guide that is packed with a package also the suite that packs it', () => {
+  expect(reachedBy('packages/pack-format/README.md')).toEqual(
+    expect.arrayContaining(['check:links', 'check:words', 'test:integration:internal-repo-checks']),
+  );
+  expect(reachedBy('packages/pack-format/CLAUDE.md')).toEqual(['check:links', 'check:words']);
+});
+
 it('asks what holds for every file again after a change to any that is no document', () => {
   const files = repoFiles().filter((file) => !/^docs\/|\.md$/.test(file));
   // From each part of the repository one, so that a list that came out short is noticed

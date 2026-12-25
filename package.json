@@ -84,6 +84,7 @@
     "spec:dry": "node scripts/spec.ts --dry",
     "packages:ensure": "node scripts/ensure-packages-built.ts",
     "packages:build": "node scripts/chain.ts --all --only \"package:*\"",
+    "pack-format:tarball": "node scripts/ensure-packages-built.ts && node scripts/with-source.mjs node scripts/pack-format-tarball.ts",
     "release": "bash build/release/release.sh",
     "release:minor": "bash build/release/release.sh minor",
     "release:major": "bash build/release/release.sh major",

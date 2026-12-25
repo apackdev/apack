@@ -2,6 +2,7 @@
   "name": "@apack-pack/e2e-fixture",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "imports": {
     "#generated/*": "./src/__generated__/*"

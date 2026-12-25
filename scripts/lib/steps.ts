@@ -166,9 +166,12 @@ const FIXTURE_PACKS = packagesIn('tests/packs').map((name) => `tests/packs/${nam
 /** Which steps there are follows from these, so whoever asks about the steps reads them */
 const EVERY_MANIFEST = [...MANIFESTS, ...FIXTURE_PACKS.map((pack) => `${pack}/package.json`)];
 
-/** Guides for whoever works on the code: nothing runs differently for one, so no step reads them */
+/** Guides for whoever works on the code: nothing runs differently for one, so a step reads only one that it names itself */
 const isGuide = (file: string) => /(^|\/)CLAUDE\.md$|^(packages\/[^/]+\/)?[^/]+\.md$/.test(file);
-const withoutGuides = (step: Step): Step => ({ ...step, reads: (file) => !isGuide(file) && (step.reads?.(file) ?? true) });
+const withoutGuides = (step: Step): Step => ({
+  ...step,
+  reads: (file) => (!isGuide(file) || step.inputs.includes(file)) && (step.reads?.(file) ?? true),
+});
 
 const isCompiled = (file: string) => /\.([cm]?[jt]s|tsx|vue|json)$/.test(file);
 const isShipped = (file: string) => !/^packages\/[^/]+\/(tests|drive)\//.test(file);
@@ -224,7 +227,15 @@ const ALSO_READS: Record<string, readonly string[]> = {
   // The window's dev server, with the frontends of the shipped pack and of one that is no workspace
   'test:integration:renderer': [PACK_DIR, GENERATED, 'tests/packs/external-pack', 'tests/packs/external-pack/src/__generated__'],
   // `npm run spec`, asked about files of this repository: it looks for the specs here that import one
-  'test:integration:internal-repo-checks': [...EVERY_MANIFEST, ...HOST_CONFIGURATIONS, 'packages/internal-repo-checks/tests'],
+  // And what `npm run pack-format:tarball` packs besides the package's code
+  'test:integration:internal-repo-checks': [
+    ...EVERY_MANIFEST,
+    ...HOST_CONFIGURATIONS,
+    'packages/internal-repo-checks/tests',
+    'tests/packs/external-pack',
+    'packages/pack-format/README.md',
+    'LICENSE',
+  ],
   'test:unit:internal-repo-checks': [
     ...EVERY_MANIFEST,
     // What the linters hold the code to, with the stylesheets that say which colours there are
