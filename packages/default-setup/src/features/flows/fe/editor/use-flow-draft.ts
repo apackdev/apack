@@ -39,6 +39,8 @@ export function useFlowDraft(stored: () => FlowItem | null | undefined, write: S
     states.value = next;
     keep(next.present);
   };
+  // What a save stores is seen before the save is answered, so until then nobody can say whose it is
+  const isBehind = computed(() => form.dirty && !form.saving && form.fields!.kept.revision !== stored()?.revision);
 
   return {
     /** Nothing until the flow is there */
@@ -54,13 +56,17 @@ export function useFlowDraft(stored: () => FlowItem | null | undefined, write: S
     isSaving: computed(() => form.saving),
     failure: computed(() => form.failure),
     /** Somebody else changed the flow since this was made from it, so it can't be saved over that without being asked */
-    isBehind: computed(() => form.dirty && form.fields!.kept.revision !== stored()?.revision),
+    isBehind,
 
     async save(): Promise<void> {
-      if (!form.dirty) return;
-      const saved = await form.save((_changes, { id, kept }) => write({ id, ...kept }));
-      // What was changed meanwhile was changed in what is stored now
-      if (saved.ok && form.fields && form.fields.kept.revision < saved.value) keep(toRaw(form.fields.kept).document, saved.value);
+      if (!form.dirty || isBehind.value) return;
+      await form.save(async (_changes, { id, kept }) => {
+        const saved = await write({ id, ...kept });
+        const now = form.fields && toRaw(form.fields.kept);
+        // What was changed meanwhile was changed in what is stored now
+        if (saved.ok && now && !isEqual(now, kept)) keep(now.document, saved.value);
+        return saved;
+      });
     },
     /** Gives up what was changed here, for what is stored */
     takeTheirs: () => form.reset(),

@@ -4,7 +4,7 @@ import { defineAction, defineFeature, definePack, object, optional, text, type F
 import { settles } from '@apackdev/sdk/testing';
 import { byRole, press, settle, unmountAll } from '@apackdev/sdk/testing/fe';
 import { registerPack, unregisterPack } from '@apackdev/tools/testing/harness';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished } from 'vitest';
 import { documentOf } from '#features/flows/model/items.ts';
 import { palette } from '#features/flows/offers.ts';
 import { runs } from '#features/flows/run/history.ts';
@@ -80,6 +80,15 @@ function tabTo(role: string, name: string): HTMLElement {
   );
   wanted.focus();
   return wanted;
+}
+
+/** What the page says each time something on it changes, until the test ends */
+function watchPage(): readonly string[] {
+  const drawn: string[] = [];
+  const watch = new MutationObserver(() => drawn.push(page()));
+  watch.observe(window.document.body, { subtree: true, childList: true, attributes: true });
+  onTestFinished(() => watch.disconnect());
+  return drawn;
 }
 
 /** Opens the list that has the focus, looks for something and takes what is found first */
@@ -201,6 +210,27 @@ describe('a flow', () => {
     await settles(() => expect(at(id).label).toBe('Mine still'));
   });
 
+  it('says nothing of somebody else while it is being saved, though what is stored is newer before the answer', async () => {
+    await openPage('flows');
+    const id = await add('Mine');
+    await open('Mine');
+    const drawn = watchPage();
+
+    await write(field('Name'), 'Mine too');
+    byRole('button', 'Save').click();
+    await settles(() => expect(at(id).label).toBe('Mine too'));
+    await settles(() => expect(byRole('button', 'Save').ariaBusy).not.toBe('true'));
+    // And once more, with something typed before the answer
+    await write(field('Name'), 'Mine still');
+    byRole('button', 'Save').click();
+    await write(field('Name'), 'Mine at last');
+    await settles(() => expect(at(id).label).toBe('Mine still'));
+    await settles(() => expect(byRole('button', 'Save')).toMatchObject({ ariaBusy: null, disabled: false }));
+
+    expect(drawn).not.toEqual([]);
+    expect(drawn.filter((page) => page.includes('changed somewhere else'))).toEqual([]);
+  });
+
   it('that somebody else changed meanwhile is saved over that, or given up for it, as the person says', async () => {
     await openPage('flows');
     const id = await add('Mine');
@@ -213,6 +243,11 @@ describe('a flow', () => {
     await write(field('Name'), 'Ours');
     await theirs('Theirs');
     expect(byRole('button', 'Save')).toHaveProperty('disabled', true);
+    const drawn = watchPage();
+    await press('s', { ctrlKey: true });
+    await settle();
+    expect(drawn.filter((page) => !page.includes('This flow was changed somewhere else'))).toEqual([]);
+    expect(at(id).label).toBe('Theirs');
     byRole('button', 'Compare').click();
     await settle();
     expect(window.document.querySelector('pre')!.textContent).toContain('"label": "Theirs"');
