@@ -30,3 +30,19 @@ ask this package, so that none of them says something else of the same pack. Wha
 
 `npm run typecheck:pack-format` checks the types, and `npm run spec -- packages/pack-format/src/<file>` runs the specs a
 file reaches.
+
+## Outside this repository
+
+The app and the tools take this package's source. [Whoever lists packs](../../docs/references/adr/packs-are-listed-by-their-releases.md)
+installs it from a file, which `npm run pack-format:tarball -- <folder>` packs (`scripts/pack-format-tarball.ts`) and the workflow
+`publish-pack-format.yml` attaches to a GitHub release `pack-format-<commit>`, by hand and for a commit on `master`.
+
+- **The file stands alone.** The SDK's and EARS' part of it is written into its one module and its one file of types, so it asks for
+  `zod` and `semver` and for nothing of ours. `packages/internal-repo-checks/tests/pack-format-tarball.integration.spec.ts` uses it
+  in a project that has only those.
+- **The types say what is in a file, and so name no type of what a pack is written with** (`framework/pack-manifest.ts` in the SDK):
+  one that did would bring half of the SDK's into the package.
+- **`example/` is a release of `tests/packs/external-pack`**, made by `apack pack build` and `apack pack export` each time the
+  package is packed. What reads packs somewhere else has its tests read that, and makes none of its own. When a pack can have
+  something new, give that pack one.
+- `README.md` is for whoever installs the file.

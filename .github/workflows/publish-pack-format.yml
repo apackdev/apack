@@ -1,0 +1,87 @@
+name: Publish the pack format
+
+# **`@apackdev/pack-format`, for whoever reads packs outside this repository**, on a GitHub release of its own and never
+# on npm. The release is called `pack-format-<commit>`, for the commit it is packed from. It stands among the app's
+# releases, as a prerelease and never as the latest, and what looks for a version of the app reads `v*` tags alone. It is
+# made once: whoever installed the file has its hash in a lockfile, and other bytes would fail that install.
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: The full hash of the commit on master to pack
+        type: string
+        required: true
+
+concurrency:
+  group: publish-pack-format
+  cancel-in-progress: false
+
+# What packs reads the repository and nothing more. The one job whose token writes runs gh over the file that the other
+# job kept, and no code from the checkout or its dependencies
+permissions:
+  contents: read
+
+# Commands take it from the environment, so what was typed is never read as a command
+env:
+  COMMIT: ${{ inputs.commit }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  pack:
+    runs-on: ubuntu-24.04
+    # A bound on a hung runner, not a speed check
+    timeout-minutes: 20
+    steps:
+      - name: The commit is a full hash
+        run: '[[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::This is no full hash: $COMMIT"; exit 1; }'
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.COMMIT }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: The commit is on master
+        run: git merge-base --is-ancestor "$COMMIT" origin/master || { echo "::error::$COMMIT is not on master"; exit 1; }
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24.22.2
+          cache: npm
+      - name: Install pinned npm
+        run: npm install -g npm@11.21.1
+      - name: Install dependencies
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: npm ci
+      - name: Pack
+        run: npm run pack-format:tarball -- "$RUNNER_TEMP/packed"
+      - name: Use it in a project that has none of our packages
+        run: npm run spec -- packages/internal-repo-checks/tests/pack-format-tarball.integration.spec.ts
+      - uses: actions/upload-artifact@v6
+        with:
+          name: pack-format
+          path: ${{ runner.temp }}/packed/*.tgz
+          if-no-files-found: error
+          compression-level: 0
+
+  release:
+    needs: pack
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: pack-format
+          path: packed
+      # gh refuses a tag that has a release, and shows a new one only once its file is there
+      - name: Release it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create "pack-format-$COMMIT" packed/*.tgz --target "$COMMIT" --prerelease --latest=false \
+            --title "Pack format at ${COMMIT:0:7}" \
+            --notes "\`@apackdev/pack-format\`, which reads the releases of apack packs, for installing by this file's address. It is no version of the app."

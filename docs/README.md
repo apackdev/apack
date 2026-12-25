@@ -27,7 +27,8 @@ its requirements are complete.
 How a pack says what it is made of, how it is built, and what becomes of what it ships are three decisions:
 [packs written in TypeScript](references/adr/packs-written-in-typescript.md), [the plain build](references/adr/plain-pack-build.md)
 and [what a pack ships](references/adr/what-a-pack-ships.md). How a window and the backend talk is
-[a fourth](references/adr/one-message-path.md).
+[a fourth](references/adr/one-message-path.md), and [what a site that lists packs reads](references/adr/packs-are-listed-by-their-releases.md)
+a fifth.
 
 Goals and plans carry their own status, and this index is not a second backlog. Consult a document's status rather than
 treating historical handoffs as additional instructions.

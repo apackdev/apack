@@ -35,8 +35,8 @@ the manifest.
 
 ## What it gives up
 
-- Whoever can't run TypeScript learns nothing of a pack that isn't built. A text editor checks one by its types, and no longer
-  against a schema.
+- Whoever can't run TypeScript learns nothing of a pack that isn't built, so [a site that lists packs reads their
+  releases](packs-are-listed-by-their-releases.md). A text editor checks one by its types, and no longer against a schema.
 - One module that fails when it is imported fails the whole pack. The build says which one, and why.
 - Building a pack runs its code. That was so for what compiles content, and is so for all of it now.
 - The ids of a pack, its features and its workers have to be written out as text, since the generated functions are made
