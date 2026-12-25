@@ -575,7 +575,7 @@ describe("the app's SBOM", () => {
     ];
   }
   const identity = {
-    purls: { elmdb: 'pkg:github/spankyed/elmdb@abc123' },
+    purls: { elmdb: 'pkg:github/apackdev/elmdb@abc123' },
     integrity: new Map([['vue@3.5.0', `sha512-${Buffer.from('vue bytes').toString('base64')}`]]),
   };
 
@@ -590,8 +590,8 @@ describe("the app's SBOM", () => {
     expect(sbom.specVersion).toBe('1.5');
     expect(sbom.metadata.component.name).toBe('apack');
     expect(sbom.components.map((component) => component.purl)).toEqual([
+      'pkg:github/apackdev/elmdb@abc123',
       'pkg:github/electron/electron@v44.9.3',
-      'pkg:github/spankyed/elmdb@abc123',
       'pkg:npm/%40tiptap/pm@3.0.0',
       'pkg:npm/bare@1.0.0',
       'pkg:npm/plus@1.0.0',
@@ -664,7 +664,7 @@ describe("the app's SBOM", () => {
       'package-lock.json': JSON.stringify({
         packages: {
           'node_modules/@apackdev/terminal-win32-x64': {
-            resolved: `https://github.com/spankyed/apack-terminal/releases/download/bin-${commit}/t.tgz`,
+            resolved: `https://github.com/apackdev/apack-terminal/releases/download/bin-${commit}/t.tgz`,
           },
         },
       }),
@@ -680,7 +680,7 @@ describe("the app's SBOM", () => {
       type: 'application',
       name: 'apack-terminal',
       version: commit,
-      purl: `pkg:github/spankyed/apack-terminal@${commit}`,
+      purl: `pkg:github/apackdev/apack-terminal@${commit}`,
       license: 'MIT OR Apache-2.0',
       sha256: sha256('exe'),
       components: [{ type: 'file', name: 'conpty.dll', sha256: sha256('dll') }],
@@ -773,12 +773,12 @@ describe("the app's SBOM", () => {
           '': { name: 'apack', version: '0.3.14' },
           'node_modules/elmdb': {
             version: '0.1.0',
-            resolved: `https://github.com/spankyed/elmdb/releases/download/pkg-${elmdb}/elmdb-0.1.0.tgz`,
+            resolved: `https://github.com/apackdev/elmdb/releases/download/pkg-${elmdb}/elmdb-0.1.0.tgz`,
             integrity: 'sha512-elmdb',
           },
           'node_modules/@apackdev/terminal': {
             version: '0.1.0',
-            resolved: `https://github.com/spankyed/apack-terminal/releases/download/bin-${terminal}/t.tgz`,
+            resolved: `https://github.com/apackdev/apack-terminal/releases/download/bin-${terminal}/t.tgz`,
             integrity: 'sha512-terminal',
           },
           'node_modules/@apackdev/git': { version: '0.1.0', resolved: '../apack-git', link: true },
@@ -794,8 +794,8 @@ describe("the app's SBOM", () => {
     const { purls, integrity } = sbomIdentity(root);
     // A local checkout's package (`npm run deps:local`) is from no release, so it has no purl here
     expect(purls).toEqual({
-      elmdb: `pkg:github/spankyed/elmdb@${elmdb}#crates/elmdb-node`,
-      '@apackdev/terminal': `pkg:github/spankyed/apack-terminal@${terminal}#node`,
+      elmdb: `pkg:github/apackdev/elmdb@${elmdb}#crates/elmdb-node`,
+      '@apackdev/terminal': `pkg:github/apackdev/apack-terminal@${terminal}#node`,
     });
     // The first copy of a release is the one hashed; an entry without a version or an integrity is not hashed at all
     expect(Object.fromEntries(integrity)).toStrictEqual({

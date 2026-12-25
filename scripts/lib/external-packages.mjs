@@ -17,7 +17,7 @@ import path from 'node:path';
  */
 
 /** The GitHub owner of every repository below */
-export const OWNER = 'spankyed';
+export const OWNER = 'apackdev';
 
 /** @type {Record<string, ExternalRepository>} */
 export const REPOSITORIES = {

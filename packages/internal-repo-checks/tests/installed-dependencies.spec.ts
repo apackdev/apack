@@ -189,9 +189,9 @@ describe('override switching cleanup and hoisting verification', () => {
   it('verifies release URL overrides are real root directories with package.json and no duplicate nested copies', () => {
     const root = aDir('verify-release-');
     const specs = {
-      elmdb: 'https://github.com/spankyed/elmdb/releases/download/pkg-0000000000000000000000000000000000000000/elmdb-0.1.0.tgz',
+      elmdb: 'https://github.com/apackdev/elmdb/releases/download/pkg-0000000000000000000000000000000000000000/elmdb-0.1.0.tgz',
       '@elmdb/ears':
-        'https://github.com/spankyed/elmdb/releases/download/pkg-0000000000000000000000000000000000000000/elmdb-ears-0.1.0.tgz',
+        'https://github.com/apackdev/elmdb/releases/download/pkg-0000000000000000000000000000000000000000/elmdb-ears-0.1.0.tgz',
     };
     // Empty directory without package.json still counts as missing
     fs.mkdirSync(path.join(root, 'node_modules', 'elmdb'), { recursive: true });
