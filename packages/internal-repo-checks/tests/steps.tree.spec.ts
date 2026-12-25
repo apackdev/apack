@@ -4,6 +4,8 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { REPO_ROOT } from '@apackdev/host/build/packages-built';
+import { stagingDirName } from '@apackdev/host/replace-dir';
+import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import { isUnder, readsFile, withNeeds } from '../../../scripts/lib/runner.ts';
 import { STEPS, stepsNamed, SUITES, WORKSPACES } from '../../../scripts/lib/steps.ts';
 import { repoFiles } from './_support/repo-files.ts';
@@ -128,6 +130,16 @@ it('is the same in every checkout, whatever git ignores there', async () => {
   const inputsOf = (steps: typeof STEPS) => Object.fromEntries(steps.map(({ name, inputs }) => [name, inputs]));
   expect(there.STEPS).not.toBe(STEPS);
   expect(inputsOf(there.STEPS)).toEqual(inputsOf(STEPS));
+});
+
+it('sees nothing of the output that a build takes the place of, which is deleted while other steps are at work', async () => {
+  const outputs = STEPS.flatMap((step) => step.outputs ?? []).filter((output) => path.basename(output) === 'dist');
+  expect(outputs.length).toBeGreaterThan(3);
+  const moved = outputs.flatMap((output) =>
+    (['previous', 'retired'] as const).map((kind) => `${path.dirname(output)}/${stagingDirName('dist', kind)}/index.js`),
+  );
+  const { stdout } = await execFileWhileWorking('git', ['check-ignore', ...moved], { cwd: REPO_ROOT });
+  expect(stdout.trim().split('\n')).toEqual(moved);
 });
 
 it('refuses a name no step has', () => {
