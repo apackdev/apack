@@ -14,7 +14,6 @@ import { inWords } from '../utils/shared.ts';
 import { _manifestProblems } from './manifest-problems.ts';
 import { systemAnswers } from './system-takes.ts';
 import type {
-  AsData,
   ContentManifest,
   EntityManifest,
   FeatureManifest,
@@ -224,7 +223,7 @@ function describe({ definition, file }: Pack, { version, license }: PackPackage,
     },
     documents: documents && (true as const),
     help: help && (true as const),
-    dsl: each(dsl, ({ entry: _entry, inline: _inline, ...language }) => language),
+    dsl: each(dsl, ({ globals }) => ({ globals })),
     textEditor: each(textEditor, ({ extensions, popups, isSuggestionActive }, editor) => ({
       extensions: takeEach(extensions, (path, part) => take(path, ['textEditor', editor, 'extensions', part], 'atStart')),
       // It listens for what is typed from the moment the editor is there
@@ -380,6 +379,9 @@ function takeEach(
   for (const [name, path] of Object.entries(paths ?? {})) take(path, name);
   return namesOf(paths);
 }
+
+/** A part of a definition as data: everything it holds, and `true` where it holds code */
+type AsData<T> = T extends (...args: never) => unknown ? true : T extends object ? { readonly [K in keyof T]: AsData<T[K]> } : T;
 
 /** Plain JSON: code becomes `true`, and what wasn't said is left out */
 function asData<T>(value: T): AsData<T> {
