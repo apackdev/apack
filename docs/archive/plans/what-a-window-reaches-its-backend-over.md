@@ -1,7 +1,7 @@
 # What a window reaches its backend over
 
-Status: **done**, 2026-11-26, in spankyed/apack#649 and #687: see the outcome. Written on 2026-11-22, when it waited on the app
-being on [apack-link](https://github.com/spankyed/apack-link) and on one measurement: what would change, what it would
+Status: **done**, 2026-11-26, in apackdev/apack#649 and #687: see the outcome. Written on 2026-11-22, when it waited on the app
+being on [apack-link](https://github.com/apackdev/apack-link) and on one measurement: what would change, what it would
 take, and what was not known.
 
 ## Outcome (2026-12-23)

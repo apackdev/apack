@@ -301,7 +301,7 @@ export default /** @type import('electron-builder').Configuration */
     !isPreview && process.env.PUBLISH_TO_GITHUB === 'true'
       ? {
           provider: 'github',
-          owner: 'spankyed',
+          owner: 'apackdev',
           repo: 'apack',
           releaseType: isBeta ? 'prerelease' : 'draft',
           ...(isBeta && { channel: 'beta' }),

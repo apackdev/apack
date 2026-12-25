@@ -1,13 +1,13 @@
 # Goal: `@apackdev/state` Cutover Hardening & Monorepo Cleanup
 
 Status: **done**, 2026-12-21: see the outcome. Written 2026-12-04, it covers everything between the
-`feat/phase2-state-cutover` tree of that day ([spankyed/apack#677](https://github.com/spankyed/apack/pull/677)) and a
+`feat/phase2-state-cutover` tree of that day ([apackdev/apack#677](https://github.com/apackdev/apack/pull/677)) and a
 clean, production-grade merge to `main`, broken into small, independently reviewable PRs with clear dependencies and exit
 gates.
 
 ## Outcome (2026-12-23)
 
-PR 1 to PR 14 are spankyed/apack#720 to #733, merged into the integration branch PR 0 was made on. That branch is #719, and
+PR 1 to PR 14 are apackdev/apack#720 to #733, merged into the integration branch PR 0 was made on. That branch is #719, and
 it reached `master` with #677 on 2026-12-21. The five bugs of PR 2 were looked for again on 2026-12-23, and none is left.
 
 | In another repository | Where it went |
@@ -24,14 +24,14 @@ it reached `master` with #677 on 2026-12-21. The five bugs of PR 2 were looked f
 The upstream `apack-state` P1/P2 roadmap and `apack-link` wire-origin work are already merged on `master` and ready
 to pin:
 
-- **`spankyed/apack-link`** (`master` @ `b06c5b6`): `#40` close-isolation fix, `#41` planned roadmap, `#42` dedicated
+- **`apackdev/apack-link`** (`master` @ `b06c5b6`): `#40` close-isolation fix, `#41` planned roadmap, `#42` dedicated
   bounded wire `origin` metadata slot.
-- **`spankyed/apack-state`** (`master` @ `05489da`): `#153` frame-batched `progress` on local `work`, `#156` per-state
+- **`apackdev/apack-state`** (`master` @ `05489da`): `#153` frame-batched `progress` on local `work`, `#156` per-state
   `invariants`, `#157` `isRefusal(error)`, `#158` teardown-safe `useState`, `#160` `loads.reload(name, key?)`, `#161`
   exact wire `origin` correlation IDs, `#162` `whenPending: 'ignore' | 'restart'` + FIFO `concurrency` caps, `#163`
   `composeGraphs()`, `#165` `WRITE_CONFLICT` stop decision, writer census (`docs/deferred/step-replay-on-write-conflict.md`),
   and 15 schedule checks. (`#164` advisory graph nudges is in final CI on `16842f6`.)
-- **`spankyed/apack`** (`main`): `#712` headless system-only features & direct child addressing templates/docs merged.
+- **`apackdev/apack`** (`main`): `#712` headless system-only features & direct child addressing templates/docs merged.
 
 ## PR Dependency Overview
 
@@ -87,7 +87,7 @@ Parallel sibling-repo PRs (independent of #677):
   and `projection-ownership.spec.ts` (2/2) pass.
 
 ### PR 1: Pin `@apackdev/link` & `@apackdev/state` and adopt upstream surface
-- **Depends on:** PR 0 (and `spankyed/apack-state#164` merged + prerelease tagged).
+- **Depends on:** PR 0 (and `apackdev/apack-state#164` merged + prerelease tagged).
 - **Scope:**
   - Pin `@apackdev/link` (`b06c5b6`) and `@apackdev/state` (post-`#164` commit) via `npm run deps:pin`.
   - Rename `listen` → `setup` across all machines (and update `bus.ts` `instrumentDef` temporarily until PR 3 removes it).
@@ -268,18 +268,18 @@ Parallel sibling-repo PRs (independent of #677):
 
 ## Wave 6 — Final Acceptance & Parallel Sibling-Repo PRs
 
-### PR 14: Whole-app graph check & final acceptance on `spankyed/apack#677`
+### PR 14: Whole-app graph check & final acceptance on `apackdev/apack#677`
 - **Depends on:** PR 0–PR 13.
 - **Scope:**
   - Wire `apack-state-graph --compose` into `apack pack validate` (and surface advisory nudges).
   - Run full `npm run chain -- --no-native` locally and strict CI (`strict_chain=true`) on `feat/phase2-state-cutover`.
-  - Merge [spankyed/apack#677](https://github.com/spankyed/apack/pull/677) to `main` and archive this goal doc.
+  - Merge [apackdev/apack#677](https://github.com/apackdev/apack/pull/677) to `main` and archive this goal doc.
 
 ### Parallel sibling-repo PRs (tracked here so nothing falls through the cracks)
 
 | PR | Repo | Scope | Blocks `#677`? |
 |---|---|---|---|
-| **PR S1** | `spankyed/apack-link` | P2 ergonomics: `[Symbol.dispose]()`, `Link.drain()`, `stream(duplex, { initialBytes })`, `Sending` symmetry | No |
-| **PR S2** | `spankyed/apack-state` | Archive/mark shipped the 4 completed P1/P2 docs in `docs/planned/` (`state-invariants`, `local-work-streaming-and-policies`, `wire-correlation-ids`, `whole-app-graph-verification`); P3 (`drain(handle)`, flight recorder, `run` combinators) stays on-demand | No |
-| **PR S3a** | `spankyed/elmdb` + `hardwood` | Verify the [v3 candidate](https://github.com/spankyed/elmdb/pull/299) against the [consumer proofs](../../plans/elmdb-v3-cutover-and-read-efficiency.md#execution-order), including transaction isolation, batch reads, watches, cursor advancement and recovery. Resolve gaps and publish matching packages. | No |
-| **PR S3b** | `spankyed/apack-state` + `spankyed/apack` | Exercise the pinned State conflict harness on memory and v3. Separately prove [Store conformance](../../plans/elmdb-v3-cutover-and-read-efficiency.md#state-store-conformance) with all seven `checkStore` results on the redesigned watermark adapter. Run two-process, replacement and loss cases on both kernels. In apack follow the [cutover plan](../../plans/elmdb-v3-cutover-and-read-efficiency.md) for the history owner, projections, generated pack, recovery and one coordinated release pin. | No |
+| **PR S1** | `apackdev/apack-link` | P2 ergonomics: `[Symbol.dispose]()`, `Link.drain()`, `stream(duplex, { initialBytes })`, `Sending` symmetry | No |
+| **PR S2** | `apackdev/apack-state` | Archive/mark shipped the 4 completed P1/P2 docs in `docs/planned/` (`state-invariants`, `local-work-streaming-and-policies`, `wire-correlation-ids`, `whole-app-graph-verification`); P3 (`drain(handle)`, flight recorder, `run` combinators) stays on-demand | No |
+| **PR S3a** | `apackdev/elmdb` + `hardwood` | Verify the [v3 candidate](https://github.com/apackdev/elmdb/pull/299) against the [consumer proofs](../../plans/elmdb-v3-cutover-and-read-efficiency.md#execution-order), including transaction isolation, batch reads, watches, cursor advancement and recovery. Resolve gaps and publish matching packages. | No |
+| **PR S3b** | `apackdev/apack-state` + `apackdev/apack` | Exercise the pinned State conflict harness on memory and v3. Separately prove [Store conformance](../../plans/elmdb-v3-cutover-and-read-efficiency.md#state-store-conformance) with all seven `checkStore` results on the redesigned watermark adapter. Run two-process, replacement and loss cases on both kernels. In apack follow the [cutover plan](../../plans/elmdb-v3-cutover-and-read-efficiency.md) for the history owner, projections, generated pack, recovery and one coordinated release pin. | No |

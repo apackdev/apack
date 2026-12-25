@@ -145,7 +145,7 @@ export function validateAppBundle(incoming: string, channel: AppChannel, expecte
 export async function manageInstalledApp(options: AppCommandOptions, deps: AppCommandDependencies = {}): Promise<void> {
   if (process.platform !== 'darwin' || process.arch !== 'arm64') {
     throw new Error(
-      `apack install and upgrade manage the macOS app on Apple Silicon only (current platform: ${process.platform}/${process.arch}); the Windows and Linux builds are on the release page, https://github.com/spankyed/apack/releases.`,
+      `apack install and upgrade manage the macOS app on Apple Silicon only (current platform: ${process.platform}/${process.arch}); the Windows and Linux builds are on the release page, https://github.com/apackdev/apack/releases.`,
     );
   }
   const { action, channel } = options;

@@ -70,7 +70,7 @@ Commands:
 
 ## Phase 2 — copy-on-select (2026-11-12)
 
-Source: broker `session/terminal-parity-view` at `0c8d6cd` (pull request spankyed/apack-terminal#16, which carries
+Source: broker `session/terminal-parity-view` at `0c8d6cd` (pull request apackdev/apack-terminal#16, which carries
 `51dd0aa` the view change and the rustfmt fix after it); monorepo `session/terminal-parity-work` (this commit), with
 `vendor/apack-terminal.rev` naming `0c8d6cd`.
 

@@ -52,10 +52,10 @@ before handing off if you disagree; the agent is told not to.
 
 **Done since this was first written, outside the hand-off.** Both are in the broker that the app installs:
 
-- **The broker's event queue and its one writer**: `spankyed/apack-terminal#11`. Each client has a
+- **The broker's event queue and its one writer**: `apackdev/apack-terminal#11`. Each client has a
   bounded queue and a writer of its own; one that reads nothing is hung up on past 64 MiB, and the
   broker's bookkeeping waits on no client.
-- **Gutter colour**: `spankyed/apack-terminal#12`. A status of zero is green whoever reported it.
+- **Gutter colour**: `apackdev/apack-terminal#12`. A status of zero is green whoever reported it.
 
 **The plan runs start to finish with nobody in it.** The agent opens its own pull requests and merges
 them itself once the checks named at each merge have passed. It stops only where a rule says a check
@@ -71,8 +71,8 @@ Two repositories on this machine:
 
 | Repository | Path | What it is |
 |---|---|---|
-| `spankyed/apack` ("the app", "the monorepo") | `/Users/spankyed/Develop/Projects/apack/monorepo` | An Electron app. TypeScript. Read its `CLAUDE.md` before changing anything |
-| `spankyed/apack-terminal` ("the broker") | `/Users/spankyed/Develop/Projects/apack/apack-terminal` | A Rust program that owns every terminal's pty and interprets its output. Its `view/` folder is the TypeScript a window draws a terminal with. Read its `CLAUDE.md` and `docs/architecture/testing.md` |
+| `apackdev/apack` ("the app", "the monorepo") | `/Users/spankyed/Develop/Projects/apack/monorepo` | An Electron app. TypeScript. Read its `CLAUDE.md` before changing anything |
+| `apackdev/apack-terminal` ("the broker") | `/Users/spankyed/Develop/Projects/apack/apack-terminal` | A Rust program that owns every terminal's pty and interprets its output. Its `view/` folder is the TypeScript a window draws a terminal with. Read its `CLAUDE.md` and `docs/architecture/testing.md` |
 
 The app depends on the broker's packages from the release of one broker commit, which the root `package.json`'s
 `overrides` name by URL ("the pin"; `npm run deps:pin -- apack-terminal <commit>` moves it).
@@ -522,7 +522,7 @@ Remove your containers by name if any are left (`docker ps -a --filter name=foll
 ### C3. A mutation pass leaves no broker running (skip it as it stands)
 
 **It is written for the version before the rewrite**, whose `tests/reaper.rs` ended the brokers that the
-proxy tests had started (`spankyed/apack-terminal#10`). `v2-cutover` has neither that file nor
+proxy tests had started (`apackdev/apack-terminal#10`). `v2-cutover` has neither that file nor
 `src/listening.rs`, and its proxy is `crates/apack-broker/src/proxy.rs`. Skip this task and say so, until
 somebody has named the files that hold the exit rules now, and what ends the brokers its suite starts.
 
@@ -571,25 +571,25 @@ it left no broker. Amend the C2 commit or add `docs: a mutation pass over the ex
    request, so this run is the gate for the merge:
 
    ```bash
-   gh workflow run ci.yml --repo spankyed/apack --ref session/terminal-follow-ups -f strict_chain=true
-   gh run list --repo spankyed/apack --workflow ci.yml --branch session/terminal-follow-ups --limit 1 --json databaseId,url
+   gh workflow run ci.yml --repo apackdev/apack --ref session/terminal-follow-ups -f strict_chain=true
+   gh run list --repo apackdev/apack --workflow ci.yml --branch session/terminal-follow-ups --limit 1 --json databaseId,url
    ```
 
    Put the run's URL in the PR body. Then wait for it in one command, in the background (it can take
    over an hour; do not poll it and do not start it twice):
 
    ```bash
-   gh run watch <run-id> --repo spankyed/apack --exit-status
+   gh run watch <run-id> --repo apackdev/apack --exit-status
    ```
 
 3. **Merge it yourself when both of these are true:** `npm run chain` passed on the branch's final
    commit, and the strict run above ended in success.
 
    ```bash
-   gh pr merge <number> --repo spankyed/apack --merge
+   gh pr merge <number> --repo apackdev/apack --merge
    ```
 
-   If the strict run failed: read the failing job (`gh run view <run-id> --repo spankyed/apack --log-failed`).
+   If the strict run failed: read the failing job (`gh run view <run-id> --repo apackdev/apack --log-failed`).
    A failure in something you changed gets one fix, one push and one new strict run. Anything else, or
    a second failure, is where you stop and report without merging.
 

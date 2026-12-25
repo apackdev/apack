@@ -1,6 +1,6 @@
 # Goal: terminal view parity, and command blocks
 
-**Status: done.** Merged to `master`: spankyed/apack#446 (merge `f73228e602`) and spankyed/apack-terminal#16 (merge `3a2140cc8d`), with `vendor/apack-terminal.rev` pinned to `3a2140cc8d`. Owner: the terminal view (`vendor/apack-terminal/view`) and the Code surface
+**Status: done.** Merged to `master`: apackdev/apack#446 (merge `f73228e602`) and apackdev/apack-terminal#16 (merge `3a2140cc8d`), with `vendor/apack-terminal.rev` pinned to `3a2140cc8d`. Owner: the terminal view (`vendor/apack-terminal/view`) and the Code surface
 (`packages/default-setup/src/features/code`). Builds on [the view goal](goal-terminal-view.md), which is merged.
 
 ## Prompt
@@ -62,7 +62,7 @@ Out:
   longer checks focus, and a read request is answered nothing. Its limits (an 8 MiB refusal shown to nobody, and
   one write per window) are stated there.
 - Phase 2 is done in code and checks: [the evidence record](../references/evidence/terminal-parity.md#phase-2--copy-on-select-2026-11-12).
-  The broker pull request (spankyed/apack-terminal#16) merged as `3a2140cc8d`; the app pins that commit.
+  The broker pull request (apackdev/apack-terminal#16) merged as `3a2140cc8d`; the app pins that commit.
 - Phase 3 is done in code and checks: [the evidence record](../references/evidence/terminal-parity.md#phase-3--minimum-contrast-ratio-2026-11-12). The app pins the view commit that carries it.
 - Phase 4 is done: [the evidence record](../references/evidence/terminal-parity.md#phase-4--the-canvas-painter-under-heavy-output-and-the-gpu-decision-2026-11-12). Neither machine's p95 frame exceeds 16 ms, so the GPU renderer (D5) is not built.
 - Phase 5 is done: [the evidence record](../references/evidence/terminal-parity.md#phase-5--rectangular-selection-2026-11-12). The app pins the view commit that carries it.

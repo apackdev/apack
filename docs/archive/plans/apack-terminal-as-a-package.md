@@ -1,7 +1,7 @@
 # Consume apack-terminal as a package, as elmdb is
 
 Status: **done, 2026-11-08.** The package is `node/` in the
-[apack-terminal](https://github.com/spankyed/apack-terminal) repository, staged by `cargo xtask package`
+[apack-terminal](https://github.com/apackdev/apack-terminal) repository, staged by `cargo xtask package`
 there and installed here as `file:../../vendor/apack-terminal/node`. Everything below followed from that one
 change, as it said it would. What landed, against what this planned:
 

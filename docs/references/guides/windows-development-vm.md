@@ -350,7 +350,7 @@ machine *had* is itself a finding:
 | Subject | the terminal broker (`apack-terminal`), at `b942f2c`; the monorepo was not built or run there |
 | Toolchain found | Rust **1.99.1** already installed and matching the pin; Node 23.11.1 and npm 10.9.2, both **below** what this repo needs — unused, because the broker needs neither |
 | Shells found | `powershell.exe`, `cmd.exe` and `wsl.exe` in System32; **`pwsh.exe` and `bash.exe` absent**; `ComSpec` is `cmd.exe`, which is what a default-program pty spawns |
-| What passed | `cargo test --test broker` 12 of 12, `--test parser` 4 of 4; [`channel.rs`](https://github.com/spankyed/apack-terminal/blob/b942f2cf1b9871be0fa94f3e107602afc88f378e/tests/channel.rs) and [`candidates.rs`](https://github.com/spankyed/apack-terminal/blob/b942f2cf1b9871be0fa94f3e107602afc88f378e/tests/candidates.rs) are POSIX-only, each saying why in its header |
+| What passed | `cargo test --test broker` 12 of 12, `--test parser` 4 of 4; [`channel.rs`](https://github.com/apackdev/apack-terminal/blob/b942f2cf1b9871be0fa94f3e107602afc88f378e/tests/channel.rs) and [`candidates.rs`](https://github.com/apackdev/apack-terminal/blob/b942f2cf1b9871be0fa94f3e107602afc88f378e/tests/candidates.rs) are POSIX-only, each saying why in its header |
 | What it closed | X1, X2, X9, X12, and X6 by measurement |
 | What remains unproven there | the Electron app itself, which ran on this machine for the first time a day later (below); the channel's bounds over a named pipe; and this is a retained environment, not a clean snapshot |
 

@@ -34,7 +34,7 @@ v1 is apack-only, near-complete on Windows, and dependable on macOS and Linux. C
 
 ## Before any task
 
-1. **Merge `spankyed/apack-terminal#14`** (the review fixes). Every broker task below assumes it. Check it is
+1. **Merge `apackdev/apack-terminal#14`** (the review fixes). Every broker task below assumes it. Check it is
    merged on `origin/master` before starting.
 2. **One owner of the Windows VM at a time.** Read `docs/references/guides/windows-development-vm.md` first. It
    is the approved access path (SSH with a dedicated key, no agent forwarding). Deallocate it when a batch of

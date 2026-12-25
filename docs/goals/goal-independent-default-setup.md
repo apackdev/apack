@@ -1,6 +1,6 @@
 # Goal: ship default-setup from its own repository
 
-**Status — planned.** Phase 0 landed in `spankyed/default-setup` at `bb6ebb3`. The official app still builds its starter from the monorepo. The first implementation PR is **`spankyed/apack:session/starter-release-layout` → `master`**. The owner controls every merge.
+**Status — planned.** Phase 0 landed in `spankyed/default-setup` at `bb6ebb3`. The official app still builds its starter from the monorepo. The first implementation PR is **`apackdev/apack:session/starter-release-layout` → `master`**. The owner controls every merge.
 
 ## Prompt
 
@@ -36,12 +36,12 @@ The owner approved one branch and one ready-for-review PR per independently test
 
 | Work | Repository and head branch | PR base |
 |---|---|---|
-| 1. Consume the release layout | `spankyed/apack` · `session/starter-release-layout` | `master` |
-| 2. Preserve replacement choices | `spankyed/apack` · `session/starter-replacement` | `master` |
-| 3a. Supply retrievable authoring packages, which nothing stages or publishes now | `spankyed/apack` · `session/starter-toolchain` | `master` |
+| 1. Consume the release layout | `apackdev/apack` · `session/starter-release-layout` | `master` |
+| 2. Preserve replacement choices | `apackdev/apack` · `session/starter-replacement` | `master` |
+| 3a. Supply retrievable authoring packages, which nothing stages or publishes now | `apackdev/apack` · `session/starter-toolchain` | `master` |
 | 3b. Transfer the production pack | `spankyed/default-setup` · `session/production-starter` | `main` |
-| 4. Pin the first external release | `spankyed/apack` · `session/starter-release-pin` | `master` |
-| 5. Remove the workspace | `spankyed/apack` · `session/starter-remove-workspace` | `master` |
+| 4. Pin the first external release | `apackdev/apack` · `session/starter-release-pin` | `master` |
+| 5. Remove the workspace | `apackdev/apack` · `session/starter-remove-workspace` | `master` |
 
 For Phase 1, run the following from the apack checkout **when implementation starts**. The second argument matters because the helper otherwise branches from the current HEAD. Resume an existing phase worktree if one already exists. [Session helper](../../scripts/session.mjs)
 

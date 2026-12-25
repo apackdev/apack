@@ -278,9 +278,9 @@ takes a sibling checkout, which must be built; `deps:released` undoes it. Never 
 resolve it.
 
 The main branches of elmdb and apack-state tell of rewrites this app doesn't install. What it installs is described on
-their branch `legacy`: [the database](https://github.com/spankyed/elmdb/blob/legacy/docs/architecture/ears.md),
-[its search](https://github.com/spankyed/elmdb/blob/legacy/docs/architecture/search.md) and
-[state machines](https://github.com/spankyed/apack-state/blob/legacy/docs/design.md). apack-terminal's `master` is the
+their branch `legacy`: [the database](https://github.com/apackdev/elmdb/blob/legacy/docs/architecture/ears.md),
+[its search](https://github.com/apackdev/elmdb/blob/legacy/docs/architecture/search.md) and
+[state machines](https://github.com/apackdev/apack-state/blob/legacy/docs/design.md). apack-terminal's `master` is the
 other way round, behind what the app installs: [the terminal broker](docs/references/broker.md) links to what describes it.
 
 ## Where to read on

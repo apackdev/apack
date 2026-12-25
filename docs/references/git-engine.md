@@ -1,7 +1,7 @@
 # The git engine
 
 The code that runs git for source control and keeps the picture of one working tree is a package of its own,
-`@apackdev/git`, in a repository of its own: [spankyed/apack-git](https://github.com/spankyed/apack-git). The
+`@apackdev/git`, in a repository of its own: [apackdev/apack-git](https://github.com/apackdev/apack-git). The
 built-in pack depends on it, and the root's `overrides` take it from the tarball apack-git's CI attaches
 to the release of a commit (`npm run deps:pin -- apack-git <commit>` moves it).
 
@@ -61,10 +61,10 @@ Where the two meet:
 ## The door
 
 The engine's entries are `@apackdev/git`, `@apackdev/git/staging` and `@apackdev/git/availability`; the last two import
-nothing of Node's, so a window can use them. Its [`REFERENCE.md`](https://github.com/spankyed/apack-git/blob/master/REFERENCE.md) is every export with its comment and signature, generated
+nothing of Node's, so a window can use them. Its [`REFERENCE.md`](https://github.com/apackdev/apack-git/blob/master/REFERENCE.md) is every export with its comment and signature, generated
 from the source, and its CI fails on a difference or on an export or public member no spec uses. Reads are named
 `read*` (`readStatus`, `readDiff`, `readBranches`, `readStashChanges`) and searches `find*` (`findBaseBranch`), by
-this repository's naming rules. [`examples/news.mjs`](https://github.com/spankyed/apack-git/blob/master/examples/news.mjs) there is a host in thirty lines, printing a folder's news as it
+this repository's naming rules. [`examples/news.mjs`](https://github.com/apackdev/apack-git/blob/master/examples/news.mjs) there is a host in thirty lines, printing a folder's news as it
 happens, and the diagnostic for a watch. What is supported is Linux, macOS and Windows, Node 24.12 or later and git
 from 2.35.0 to the newest, which is what its CI runs.
 
@@ -75,7 +75,7 @@ from 2.35.0 to the newest, which is what its CI runs.
 Source control, then where git is usually installed (Git for Windows' locations; Homebrew's, then `/usr/bin/git` on
 macOS), then `git` from the PATH. Nothing is run to find it.
 
-Before a repository's first command the engine asks that git once ([`src/git-check.ts`](https://github.com/spankyed/apack-git/blob/master/src/git-check.ts)). A command is refused
+Before a repository's first command the engine asks that git once ([`src/git-check.ts`](https://github.com/apackdev/apack-git/blob/master/src/git-check.ts)). A command is refused
 with a `GitUnusableError`, and no git is run, when the git is not there (`git-not-found`), when it is macOS's
 `/usr/bin/git` without the developer tools, which offers to install them when it is run, so `xcode-select -p` is
 asked first (`developer-tools-missing`), or when it is older than `GIT_FLOOR` (`git-too-old`).
@@ -86,7 +86,7 @@ fails the suite, its `status --porcelain=v2 --show-stash` giving no count of the
 
 ## Failures
 
-A failed command carries a code (`GIT_ERROR_CODES`, [`src/errors.ts`](https://github.com/spankyed/apack-git/blob/master/src/errors.ts)) where what git printed says why; anything
+A failed command carries a code (`GIT_ERROR_CODES`, [`src/errors.ts`](https://github.com/apackdev/apack-git/blob/master/src/errors.ts)) where what git printed says why; anything
 else is git's own words. A code exists where the app does something different for it: a sentence clearer than
 git's, or an action. The app's sentences are in `app-git-repository.ts` (`saidOfRemote`, `saidOfLocal`) and
 `failures.ts` (`failureOf`), and a command refuses with them as `git`, carrying the code and what can be done
@@ -258,8 +258,8 @@ commit refused that way.
 
 ## How what the watcher names is held
 
-A watched repository reads only the paths its watcher named. Beside the listed cases ([`noted-paths.spec.ts`](https://github.com/spankyed/apack-git/blob/master/tests/noted-paths.spec.ts)), the
-engine's [`sequences.spec.ts`](https://github.com/spankyed/apack-git/blob/master/tests/sequences.spec.ts) runs seeded sequences of edits, git commands and ignore-file changes and holds the
+A watched repository reads only the paths its watcher named. Beside the listed cases ([`noted-paths.spec.ts`](https://github.com/apackdev/apack-git/blob/master/tests/noted-paths.spec.ts)), the
+engine's [`sequences.spec.ts`](https://github.com/apackdev/apack-git/blob/master/tests/sequences.spec.ts) runs seeded sequences of edits, git commands and ignore-file changes and holds the
 repository to a whole status after every step, printing the seed and the fewest steps that still show a
 difference. It hands the watcher what a platform would report rather than waiting on one; `npm run
 soak:sequences` in the engine runs as many seeds as it is given through the platform's own watch, and reports

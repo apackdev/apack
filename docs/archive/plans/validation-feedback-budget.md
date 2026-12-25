@@ -1,6 +1,6 @@
 # Restore fast validation
 
-Status: closed and archived 2026-10-21, with [PR #249](https://github.com/spankyed/apack/pull/249). Created
+Status: closed and archived 2026-10-21, with [PR #249](https://github.com/apackdev/apack/pull/249). Created
 2026-10-19. The [outcome](#outcome-2026-10-21) records what was delivered, the two criteria dropped and why,
 and what carries forward.
 
@@ -37,8 +37,8 @@ introduce hard performance gates only after measurements stabilize.
 
 ## Current state (2026-10-21)
 
-**Source:** branch `session/integration-sharding`, [PR #249](https://github.com/spankyed/apack/pull/249),
-on top of [PR #248](https://github.com/spankyed/apack/pull/248) (merged).
+**Source:** branch `session/integration-sharding`, [PR #249](https://github.com/apackdev/apack/pull/249),
+on top of [PR #248](https://github.com/apackdev/apack/pull/248) (merged).
 
 **What changed:**
 

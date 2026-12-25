@@ -108,7 +108,7 @@ The goal was surveyed at broker `db029f4`. Phase 1 was written at `2660f2f`, 71 
 ## Phase 1. The broker (2026-11-17)
 
 `apack-terminal`, branch `feat/program-status`: `a78236f` and `7209375`, merged as `b367539`
-([spankyed/apack-terminal#57](https://github.com/spankyed/apack-terminal/pull/57)). Release
+([apackdev/apack-terminal#57](https://github.com/apackdev/apack-terminal/pull/57)). Release
 `bin-b367539c88595320507d6a9f4592b3a7d18b1031` is published with its `SHA256SUMS`.
 
 - **What landed:** `src/status.rs` (the records and their rules), the core's `PROGRAM_STATUS` callback
@@ -199,7 +199,7 @@ program that keeps running.
 ## Closing (2026-11-17 to 2026-11-19)
 
 Source: `session/terminal-program-status`
-([spankyed/apack#533](https://github.com/spankyed/apack/pull/533)). The branch was merged with `master` twice
+([apackdev/apack#533](https://github.com/apackdev/apack/pull/533)). The branch was merged with `master` twice
 while closing: `5e11427c03`, which took `master`'s packaging change and elmdb pin, and `0725fbca4a`, which
 took `master`'s broker pin, `3b538ca`. That pin is a later commit of the broker's `master` and contains
 `b367539`; the protocol module and the generated types are the same at both.
@@ -210,9 +210,9 @@ took `master`'s broker pin, `3b538ca`. That pin is a later commit of the broker'
 
 | Run | Source | Result |
 |---|---|---|
-| [44158508186](https://github.com/spankyed/apack/actions/runs/44158508186) | `4fde23efdc`, before either merge | All six jobs passed. The app half passed on its second attempt |
-| [44563012157](https://github.com/spankyed/apack/actions/runs/44563012157) | `5e11427c03`, the first merge | All six jobs passed on the first attempt |
-| [44574494019](https://github.com/spankyed/apack/actions/runs/44574494019) | `8a303d0e9d`, the second merge and the closure | All six jobs passed on the first attempt |
+| [44158508186](https://github.com/apackdev/apack/actions/runs/44158508186) | `4fde23efdc`, before either merge | All six jobs passed. The app half passed on its second attempt |
+| [44563012157](https://github.com/apackdev/apack/actions/runs/44563012157) | `5e11427c03`, the first merge | All six jobs passed on the first attempt |
+| [44574494019](https://github.com/apackdev/apack/actions/runs/44574494019) | `8a303d0e9d`, the second merge and the closure | All six jobs passed on the first attempt |
 
 The six jobs are producers, both integration shards, both native shards, and the app half with the remaining
 checks.
