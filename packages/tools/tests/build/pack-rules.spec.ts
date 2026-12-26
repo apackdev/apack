@@ -83,8 +83,12 @@ const FIRES: Record<PackRuleKey, { onFile?: [code: string, problem: string][]; e
     onFile: [["import { x } from '@/features/memos/be/x.ts';\n", 'src/f.ts:1: @/features/memos/be/x.ts']],
   },
   'host-imports': { onFile: [["import { edgeStore } from '@apackdev/host/ears';\n", 'src/f.ts:1: @apackdev/host/ears']] },
-  'elmdb-imports': { onFile: [["import { Database } from 'elmdb';\n", 'src/f.ts:1: elmdb']] },
-  'ears-imports': { onFile: [["import { defineEars } from '@elmdb/ears';\n", 'src/f.ts:1: @elmdb/ears']] },
+  'elmdb-imports': {
+    onFile: [
+      ["import { Database } from 'elmdb';\n", 'src/f.ts:1: elmdb'],
+      ["import { createEarsEngine } from '@elmdb/ears';\n", 'src/f.ts:1: @elmdb/ears'],
+    ],
+  },
   'untyped-sends': {
     onFile: [["import { untypedTell } from '@apackdev/sdk/events';\n", 'src/f.ts:1: untypedTell from @apackdev/sdk/events']],
   },

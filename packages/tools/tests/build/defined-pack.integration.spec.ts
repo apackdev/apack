@@ -146,7 +146,7 @@ it('is built whole, and the app runs what it defines', async () => {
   const { loaded } = loadAppPacks(registry);
   expect(loaded.map(({ manifest }) => manifest.id)).toEqual(['demo-pack']);
   expect(registry.surfaceIds()).toContain('demo-pack/memos');
-  expect(registry.getRegisteredEntityTypes()).toContain('Memo');
+  expect(registry.dataRules().entities).toHaveProperty('Memo');
   expect(Object.keys(registry.getPackRegistration('demo-pack')?.features?.memos?.commands ?? {})).toEqual(['add']);
   expect([...registry.scripts().keys()]).toEqual(['demo-pack/greet']);
   expect(

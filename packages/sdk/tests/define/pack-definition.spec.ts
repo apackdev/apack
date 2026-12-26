@@ -419,6 +419,7 @@ describe('describePack', () => {
       'The artifact "plain" is declared twice: features.notes.artifacts, features.twin.artifacts',
       'The block "ask" is declared twice: features.notes.blocks, features.twin.blocks',
       'The block "aside" is declared twice: features.notes.blocks, features.twin.blocks',
+      'The short code "NTE" is declared twice: features.notes.entities.Note, features.twin.entities.Note',
       'The surface that opens first is declared twice: features.notes, features.twin',
       'The surface that opens a Note is declared twice: features.notes, features.twin',
       'The palette entry "new" of twin is declared twice: features.twin.surface.palette[0] ("New note"), features.twin.surface.palette[1] ("New list")',

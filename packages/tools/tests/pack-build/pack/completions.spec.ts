@@ -16,68 +16,58 @@ const MINI = path.join(SDK, 'tests/generated/mini');
 
 /** `|name|` marks a position, and what is offered there goes by that name below */
 const SOURCE = `
-import { create, getAttr, newId, query, update, write } from './__generated__/ears.ts';
+import { create, get, getField, link, newId, query, unlink, unlinkAll, update, upsert } from './__generated__/ears.ts';
 import { ask, broadcast, tell } from './__generated__/events.ts';
 import { defineFeature, definePack, entity, number, text, type IdOf } from '../../../../src/define/index.ts';
 declare const note: IdOf<'Note'>;
 
-query('|query|');
-query.all().ofType('|ofType|');
+query.of('|query|');
+query.ofTypes(['|ofTypes|']);
+query.allEntities().ofType('|ofType|');
 newId('|newId|');
 create('|created|', { title: 'x' });
+upsert('|upserted|', { id: note });
 query.ids(note).out('mentions', '|out|');
 query.ids(note).in('mentions', '|in|');
-query.ids(note).both('mentions', '|both|');
+query.ids(note).outEdges('mentions', '|outEdges|');
+query.ids(note).inEdges('mentions', '|inEdges|');
 query.ids(note).ancestors('mentions', '|ancestors|');
 query.ids(note).descendants('mentions', '|descendants|');
 
-query('Note').pick(['|pick|']);
-query('Note').pickOne(['|pickOne|']);
-query.ids(note).out('mentions', 'Note').pick(['|outPick|']);
-query('Note').where('|where|');
-query('Note').has('|has|');
-query('Note').lacks('|lacks|');
-query('Note').orderBy('|orderBy|');
-query('Note').distinct('|distinct|');
-query('Note').groupBy('|groupBy|');
-query('Note').search('x', { fields: ['|searchFields|'] });
-query('Note').search('x', { recency: { field: '|recencyField|', halfLife: 1 } });
-query('Note').search('x').hits({ fields: ['|hitsFields|'] });
-query('Note').hybrid('x', [1], { fields: ['|hybridFields|'] });
-getAttr(note, '|getAttr|');
-query.ids(note).pickOne()!.|row|title;
-query('Note').pickAll()[0]!.|rows|title;
+query.of('Note').all(['|all|']);
+query.of('Note').first(['|first|']);
+query.ids(note).out('mentions', 'Note').all(['|outAll|']);
+query.of('Note').where('|where|', 'x');
+query.of('Note').orderBy('|orderBy|');
+query.of('Note').groupBy('|groupBy|');
+query.of('Note').groupCounts('|groupCounts|');
+query.of('Note').search('x').hits({ fields: ['|hitsFields|'] });
+getField(note, '|getField|');
+get(note)!.|got|title;
+query.ids(note).first()!.|row|title;
+query.of('Note').all()[0]!.|rows|title;
+query.of('Note').filter((row) => row.|filtered|title === 'x');
 
-write(note).set('|set|', true);
-write(note).append('|append|', true);
-write(note).removeAt('|removeAt|', 0);
-write(note).delete('|delete|');
 create('Note', { |create| });
+upsert('Note', { |upsert| });
 update(note, { |update| });
 
 query.ids(note).out('|outKind|');
-query.ids(note).both('|bothKind|');
+query.ids(note).in('|inKind|');
+query.ids(note).outEdges('|outEdgesKind|');
+query.ids(note).inEdges('|inEdgesKind|');
 query.ids(note).ancestors('|ancestorsKind|');
 query.ids(note).descendants('|descendantsKind|');
-query.ids(note).pathTo(note, '|pathToKind|');
-query.ids(note).degrees('|degreesKind|');
-query('Note').linkedTo('|linkedToKind|', note);
-query('Note').rank('|rankKind|');
-query('Note').weakComponents('|weakComponentsKind|');
-query('Note').strongComponents('|strongComponentsKind|');
-query('Note').communities('|communitiesKind|');
-query('Note').topological('|topologicalKind|');
-query('Note').similar(note, '|similarKind|');
-write(note).link('|linkKind|', note);
+query.of('Note').hasLink({ relKinds: ['|hasLinkKind|'] });
+query.of('Note').hasNoLink({ relKinds: ['|hasNoLinkKind|'] });
+link(note, '|linkKind|', note);
+unlink(note, '|unlinkKind|', note);
+unlinkAll(note, '|unlinkAllKind|');
 
-query('Note').similar(note, 'mentions', { measure: '|similarMeasure|' });
-query('Note').topological('mentions', { direction: '|topologicalDirection|' });
-query('Note').rank('mentions', { |rankOption| });
-query('Note').ranked('|rankIndex|');
-write(note).link('follows', note, { |weightedLinkOption| });
-write(note).link('mentions', note, { |linkOption| });
-query.all().withRole('|withRole|');
-write(note).grant('|grantRole|');
+query.ids(note).descendants('mentions', undefined, { |walkOption| });
+query.of('Note').hasLink({ dir: '|linkDirection|' });
+link(note, 'follows', note, { |weightedLinkOption| });
+link(note, 'mentions', note, { |linkOption| });
 
 tell('|system|', { type: 'NOTE.CLOSE' });
 tell('notes', { type: '|event|' });
@@ -93,10 +83,9 @@ defineFeature({ description: 'x', entities: { Card }, surface: { label: 'X', ico
 defineFeature({ description: 'x', surface: { label: 'X', page: './page.vue', icon: '|icon|' } });
 definePack({ id: 'x', name: 'X', features: {}, settings: { card: { title: 'Card', fields: settings, layout: [{ fields: ['|groupLayout|'] }] } } });
 
-query('Note').has('titel');
-write(note).set('pinnd', true);
-write(note).link('mentons', note);
-write(note).grant('dialy');
+query.of('Note').where('titel', 'x');
+update(note, { pinnd: true });
+link(note, 'mentons', note);
 `;
 
 /** What the notes put in the palette. Their machine hears `TAB.OPEN`, and holds `open` and `filter.tag` */
@@ -114,43 +103,49 @@ const PALETTE: PaletteEntry[] = [
   },
 ];
 
-const NAMES = ['query', 'ofType', 'newId', 'created', 'out', 'in', 'both', 'ancestors', 'descendants'];
+const NAMES = [
+  'query',
+  'ofTypes',
+  'ofType',
+  'newId',
+  'created',
+  'upserted',
+  'out',
+  'in',
+  'outEdges',
+  'inEdges',
+  'ancestors',
+  'descendants',
+];
 const READS = [
-  'pick',
-  'pickOne',
-  'outPick',
+  'all',
+  'first',
+  'outAll',
   'where',
-  'has',
-  'lacks',
   'orderBy',
-  'distinct',
   'groupBy',
-  'searchFields',
-  'recencyField',
+  'groupCounts',
   'hitsFields',
-  'hybridFields',
-  'getAttr',
+  'getField',
+  'got',
   'row',
   'rows',
+  'filtered',
 ];
-const WRITES = ['set', 'append', 'removeAt', 'create', 'update'];
+const WRITES = ['create', 'upsert', 'update'];
 const KINDS = [
   'outKind',
-  'bothKind',
+  'inKind',
+  'outEdgesKind',
+  'inEdgesKind',
   'ancestorsKind',
   'descendantsKind',
-  'pathToKind',
-  'degreesKind',
-  'linkedToKind',
-  'rankKind',
-  'weakComponentsKind',
-  'strongComponentsKind',
-  'communitiesKind',
-  'topologicalKind',
-  'similarKind',
+  'hasLinkKind',
+  'hasNoLinkKind',
   'linkKind',
+  'unlinkKind',
+  'unlinkAllKind',
 ];
-const ROLES = ['withRole', 'grantRole'];
 
 const offered = new Map<string, string[]>();
 let problems: string[];
@@ -237,23 +232,18 @@ describe('an editor offers', () => {
   it("an entity's fields where one is read, and those a pack may write where one is written", () => {
     expect(without(READS, ['title', 'pinned', 'createdAt'])).toEqual([]);
     expect(without(WRITES, ['title', 'pinned'])).toEqual([]);
-    expect(offering(['set', 'append', 'removeAt', 'update'], 'createdAt'), 'the engine writes these').toEqual([]);
+    expect(offered.get('update'), 'the data writes this').not.toContain('createdAt');
     expect(offered.get('create')).toEqual(expect.arrayContaining(['id', 'createdAt']));
     expect(offering(WRITES, 'entityType')).toEqual([]);
-    expect(offered.get('delete'), 'only a field that may be absent').toEqual(expect.arrayContaining(['pinned', 'parent']));
-    expect(offered.get('delete')).not.toContain('title');
   });
 
-  it("the pack's relations, ranks and roles", () => {
+  it("the pack's relations", () => {
     expect(without(KINDS, ['mentions', 'follows'])).toEqual([]);
-    expect(without(ROLES, ['daily'])).toEqual([]);
-    expect(offered.get('rankIndex')).toEqual(['linked']);
   });
 
   it('the options of a walk and a link, a weight only for a relation that carries one', () => {
-    expect(offered.get('similarMeasure')!.sort()).toEqual(['adamicAdar', 'jaccard']);
-    expect(offered.get('topologicalDirection')!.sort()).toEqual(['in', 'out']);
-    expect(offered.get('rankOption')).toEqual(expect.arrayContaining(['direction', 'seeds', 'weights']));
+    expect(offered.get('walkOption')).toEqual(['depth']);
+    expect(offered.get('linkDirection')!.sort()).toEqual(['both', 'in', 'out']);
     expect(offered.get('weightedLinkOption')).toEqual(expect.arrayContaining(['info', 'weight']));
     expect(offered.get('linkOption')).toContain('info');
     expect(offered.get('linkOption')).not.toContain('weight');
@@ -278,9 +268,8 @@ describe('an editor offers', () => {
 
 it.each([
   ['a field', '"titel"', '"title"'],
-  ['a written field', '"pinnd"', '"pinned"'],
+  ['a written field', "'pinnd'", "'pinned'"],
   ['a relation', '"mentons"', '"mentions"'],
-  ['a role', '"dialy"', '"daily"'],
   ['the field an entry of the palette asks after', '"opn"', '"open"'],
   ['the field inside that', '"filter.tga"', '"filter.tag"'],
   ['the event an entry of the palette sends', '"TAB.OPNE"', '"TAB.OPEN"'],

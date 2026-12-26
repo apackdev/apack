@@ -13,6 +13,7 @@ import {
 import { installedPackCatalog, packRecords } from '@apackdev/host/packs';
 import { connectToolClient, type ToolClient } from '@apackdev/host/transport/tool-client';
 import { inspectApiRuntimeFile } from '@apackdev/host/transport/tool-socket';
+import type { Ears, QueryBuilder } from '@apackdev/sdk/ears';
 import { consoleEars, type ConsoleScope } from '@apackdev/sdk/services';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { cliDirs } from '../../app/pack-host.ts';
@@ -245,7 +246,7 @@ export async function openTarget(target: DbTarget, options: OpenOptions, io: DbI
     // it, which is the half `degraded` cannot cover, since its condition is that no pack was read at all
     const undeclared = undeclaredEntityTypes(db);
     if (undeclared.length > 0) {
-      const listed = undeclared.map(({ type, rows }) => `${type} (${rows})`).join(', ');
+      const listed = undeclared.map(([type, count]) => `${type} (${count})`).join(', ');
       io.err(`Note: no installed pack declares these entity types, which the data holds anyway: ${listed}.`);
       io.err(
         '  A query may name them here, and so may a write — but no installed pack checks what it writes, '
@@ -267,22 +268,15 @@ export async function openTarget(target: DbTarget, options: OpenOptions, io: DbI
 }
 
 /**
- * What a script gets unless it asks for `--admin`: rows, and not the engine's or the database's admin, whose schema
- * changes, loads and replacements an app running on the data dir can't take. The same whether one is running, since one can start
- * while the script does. A guard against reaching for them, since a script runs as any code does.
+ * What a script gets unless it asks for `--admin`: rows, and not the engine, whose schema changes, loads and
+ * replacements an app running on the data dir can't take. The same whether one is running, since one can start while the
+ * script does. A guard against reaching for them, since a script runs as any code does.
  */
 export function withoutAdmin(db: AppDatabase): AppDatabase {
-  const refuse = (what: string): never => {
-    throw new Error(`A script uses ${what} only with --admin, which needs apack closed on the data dir`);
-  };
   return {
     ...db,
-    ears: new Proxy(db.ears, { get: (engine, key) => (key === 'admin' ? refuse('db.ears.admin') : Reflect.get(engine, key)) }),
-    get admin() {
-      return refuse('db.admin');
-    },
-    get database() {
-      return refuse('db.database');
+    get engine(): never {
+      throw new Error('A script uses db.engine only with --admin, which needs apack closed on the data dir');
     },
   };
 }
@@ -314,6 +308,21 @@ export async function withDatabase<T>(db: AppDatabase, use: () => Promise<T> | T
   return result!;
 }
 
+/** The entity types of the database that have rows, those in the trash too, each with how many, by name */
+export const entityCounts = (ears: Ears): Array<[type: string, count: number]> =>
+  ears
+    .catalog()
+    .types.filter(({ count }) => count > 0)
+    .map(({ name, count }): [string, number] => [name, count])
+    .sort(([a], [b]) => a.localeCompare(b));
+
+/**
+ * The rows of `type`, those in the trash too. A type that the database doesn't know yet has none: its pack was installed, and
+ * no app has opened the data since
+ */
+export const rowsOf = (ears: Ears, type: string): QueryBuilder | undefined =>
+  ears.catalog().types.some(({ name }) => name === type) ? ears.query.of(type, { includeTrashed: true }) : undefined;
+
 /**
  * The entity types the data holds that no installed pack declares, with how many rows each has, commonest first.
  *
@@ -322,32 +331,29 @@ export async function withDatabase<T>(db: AppDatabase, use: () => Promise<T> | T
  * (its condition is "no pack was read", not "the rows are accounted for"). The types are only knowable from the
  * data, which is why this is asked of the open database rather than of the schema.
  */
-function undeclaredEntityTypes(db: AppDatabase): Array<{ type: string; rows: number }> {
-  const declared = db.schema.getRegisteredEntityTypes();
-  return Object.entries(db.ears.getSchemaStats().entities)
-    .filter(([type]) => !declared.has(type))
-    .map(([type, rows]) => ({ type, rows }))
-    .sort((left, right) => right.rows - left.rows || left.type.localeCompare(right.type));
+function undeclaredEntityTypes(db: AppDatabase): Array<[type: string, count: number]> {
+  const declared = db.schema.earsNames().entities;
+  return entityCounts(db.ears)
+    .filter(([type]) => !Object.hasOwn(declared, type))
+    .sort(([, a], [, b]) => b - a);
 }
 
 /**
- * `EARS` for console code: the app's names, the installed packs' — and the entity types the data turned out to
- * hold, so that a type whose pack is gone can still be named in a query.
+ * `EARS` for console code: the app's names, the installed packs' — and those that the data turned out to have, so that a
+ * type or a relation whose pack is gone can still be named in a query.
  *
- * **Declared wins on a collision**, so a pack's name keeps the value it declared and an observed type only ever
- * adds a name that stood for nothing. That ordering is the whole of what keeps this a widening of the console
- * rather than of the schema: `db.schema` still means *declared*. The engine's entity-type check is wider —
- * `openAppDatabase` adds the types the data holds, so a write naming an observed type goes through, unchecked
- * by any pack.
- *
- * **`relKinds` and `roles` are deliberately not widened.** `EARS.RelKind.RELATES_TO` is `'relates_to'` and the data
- * holds only the value, so no amount of observation produces the alias; a dir with no snapshots has to be given one.
+ * This widens the console and not the schema: `db.schema` still means *declared*. The database takes a write that names a
+ * type it knows from before, unchecked by any pack.
  */
 export function consoleScope(db: AppDatabase): ConsoleScope {
-  const observed = Object.fromEntries(Object.keys(db.ears.getSchemaStats().entities).map((type) => [type, type]));
+  const { types, relations } = db.ears.catalog();
+  const declared = db.schema.earsNames();
   return {
     EARS: consoleEars(
-      { entities: { ...observed, ...db.schema.entities }, relKinds: db.schema.relKinds, roles: db.schema.roles },
+      {
+        entities: { ...Object.fromEntries(types.map(({ name }) => [name, name])), ...declared.entities },
+        relKinds: { ...Object.fromEntries(relations.map((kind) => [kind.toUpperCase(), kind])), ...declared.relKinds },
+      },
       {
         hint: 'Name the pack that declares it with --schema-from, which takes a manifest, a pack, or a directory of packs.',
       },

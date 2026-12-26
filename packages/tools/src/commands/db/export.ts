@@ -1,8 +1,7 @@
 // apack db export: each entity type's entities, with their attributes, to a file per type, and the relations
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { RESERVED_ENTITY_TYPES, type EARS } from '@elmdb/ears';
-import { openTarget, parseDbArgs, TARGET_USAGE, withDatabase, type DbIo } from './target.ts';
+import { openTarget, parseDbArgs, rowsOf, TARGET_USAGE, withDatabase, type DbIo } from './target.ts';
 import { toCSV, toJSON } from './output.ts';
 
 const OPTIONS = {
@@ -11,13 +10,15 @@ const OPTIONS = {
   format: { type: 'string', default: 'json' },
 } as const;
 
+/** No entity type's name has a dash in it, so this is never the file of one */
+const RELATIONS_FILE = 'all-relations';
+
 export const EXPORT_USAGE = [
   'Usage: apack db export --out <dir> [--type <Entity>...] [options]',
   '',
-  "Writes each entity type's entities, with every attribute, to <dir>/<Entity>.json (or .csv), the relations to",
-  '<dir>/Relation.json (each { id, kind, source, target, info }, and weight for a weighted kind; not with --type), and',
-  'a summary to <dir>/export.json.',
-  'Roles are an attribute, `role`.',
+  "Writes each entity type's entities, with every field, to <dir>/<Entity>.json (or .csv), the relations to",
+  `<dir>/${RELATIONS_FILE}.json (each { relKind, sourceId, targetId, weight, info }; not with --type), and a summary to`,
+  '<dir>/export.json.',
   '',
   'Options:',
   '  --out <dir>            Where the files go (required)',
@@ -35,33 +36,28 @@ export async function dbExport(args: string[], io: DbIo): Promise<void> {
 
   const db = await openTarget(target, { changes: 'nothing', command: 'export' }, io);
   await withDatabase(db, () => {
-    const known = db.schema.getRegisteredEntityTypes();
+    const known = db.schema.earsNames().entities;
     const requested = values.type as string[] | undefined;
-    const unknown = requested?.filter((type) => !known.has(type)) ?? [];
+    const unknown = requested?.filter((type) => !Object.hasOwn(known, type)) ?? [];
     if (unknown.length > 0) throw new Error(`Not an entity type of the installed packs: ${unknown.join(', ')}`);
-    const types = (requested ?? [...known].sort()).filter((type, index, all) => all.indexOf(type) === index);
+    const types = (requested ?? Object.keys(known).sort()).filter((type, index, all) => all.indexOf(type) === index);
 
     const outDir = path.resolve(values.out as string);
     fs.mkdirSync(outDir, { recursive: true });
     const counts: Record<string, number> = {};
     for (const type of types) {
-      const ids = db.admin.getEntitiesOfType(type as EARS.Entity);
-      if (ids.length === 0 && !requested) continue;
-      // Listed ids are the engine's, so each has a row
-      const rows = ids.map((id) => db.ears.getRow(id)!);
+      const rows = rowsOf(db.ears, type)?.all() ?? [];
+      if (rows.length === 0 && !requested) continue;
       fs.writeFileSync(path.join(outDir, `${type}.${format}`), format === 'csv' ? toCSV(rows) : `${toJSON(rows)}\n`);
       counts[type] = rows.length;
       io.out(`${type}: ${rows.length}`);
     }
-    // Relations are no entity type: every one, unless the export was narrowed to types. Their file is named for the
-    // engine's own relation prefix, which no entity type can be, so it never takes an entity type's file
+    // Relations are no entity type: every one, unless the export was narrowed to types
     let relations: number | undefined;
     if (!requested) {
-      const rows = db.ears.findRelations();
-      fs.writeFileSync(
-        path.join(outDir, `${RESERVED_ENTITY_TYPES.relation}.${format}`),
-        format === 'csv' ? toCSV(rows) : `${toJSON(rows)}\n`,
-      );
+      const kinds = db.ears.catalog().relations;
+      const rows = kinds.length === 0 ? [] : db.ears.query.allEntities({ includeTrashed: true }).outEdges(kinds);
+      fs.writeFileSync(path.join(outDir, `${RELATIONS_FILE}.${format}`), format === 'csv' ? toCSV(rows) : `${toJSON(rows)}\n`);
       relations = rows.length;
       io.out(`relations: ${relations}`);
     }

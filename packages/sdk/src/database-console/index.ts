@@ -151,7 +151,7 @@ export async function runQueryCode(code: string, scope: ConsoleScope): Promise<u
   try {
     return await compileCode(code, scope, readHelpers)();
   } catch (error) {
-    throw new Error(errorMessage(error));
+    throw new Error(errorMessage(error), { cause: error });
   }
 }
 

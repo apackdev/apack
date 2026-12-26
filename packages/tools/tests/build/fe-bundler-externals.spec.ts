@@ -32,7 +32,7 @@ const ENTRY = [
   "export { ref } from 'vue';", // a third-party dep
   "export { useShell } from '@apackdev/sdk/fe';", // an SDK frontend module
   "export { useDebounce } from '@apackdev/ui/composables/useDebounce';", // a UI kit module
-  "export { b64Encode } from '@elmdb/ears';", // NOT shared: the renderer keeps no EARS data
+  "export { isEarsError } from '@elmdb/ears';", // NOT shared: the renderer keeps no EARS data
 ].join('\n');
 
 async function buildFE(entrySource = ENTRY, build: BundleFEOptions['build'] = {}): Promise<string[]> {

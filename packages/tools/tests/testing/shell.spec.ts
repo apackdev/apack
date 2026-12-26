@@ -1,7 +1,7 @@
 // The window of the harness hears what the backend says in the order in which the app's windows do.
 import { afterEach, expect, it, vi } from 'vitest';
 import { createApplicationSystem, createDeveloper, createPacks, hostPack } from '@apackdev/host/features';
-import { HOST_ENTITY_TYPES } from '@apackdev/host/app-state';
+import { HOST_ENTITIES } from '@apackdev/host/app-state';
 import { createPackRegistry } from '@apackdev/host/packs';
 import { createSettingsStore } from '@apackdev/host/settings';
 import { testPack } from '@apackdev/host/testing';
@@ -16,14 +16,15 @@ import { startShell, stopRunningShells } from '../../src/testing/shell.ts';
 
 const MEMOS = 'memo-pack/memos';
 const texts = () =>
-  untypedQuery('Memo')
-    .pick(['text'])
+  untypedQuery
+    .of('Memo')
+    .all(['text'])
     .map(({ text }) => String(text));
 
 const registry = createPackRegistry();
 startTestRuntime({
   packs: registry,
-  entityTypes: ['Memo', ...HOST_ENTITY_TYPES],
+  rowRules: { ...HOST_ENTITIES, Memo: { fields: { text: { type: 'string' } } } },
   settings: createSettingsStore({ ears: boundEars, catalog: registry.settingsCatalog, onCatalogChanged: registry.onCatalogChanged }),
 });
 // The app's own features, whose settings a window follows from its start

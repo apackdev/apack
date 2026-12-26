@@ -12,7 +12,7 @@ import { SOURCE_CONDITION } from './source-resolution.ts';
  * frontend shares only the SDK modules below (SDK_FE_MODULES). What a pack's frontend may leave to the host is
  * `sharedFeModules` below, which is those plus the shared deps and @apackdev/ui's exports.
  *
- * **EARS is not on it**: a pack reaches EARS only through the SDK (the `ears-imports` pack rule), so sharing the SDK
+ * **EARS is not on it**: a pack reaches EARS only through the SDK (the `elmdb-imports` pack rule), so sharing the SDK
  * shares the EARS it loads. That the app holds one copy of EARS is a fact about its install rather than a bundler's, and
  * the install checks hold it (`SINGLE_COPY_PACKAGES`, `scripts/lib/installed-dependencies.ts`).
  */

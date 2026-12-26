@@ -41,24 +41,38 @@ export const ref = (feature: FeatureName): FeatureRef => resolveName(feature, pa
 
 function earsDoor({ features }: PackListing): string {
   const modules = features.flatMap(({ id, stores }) => (stores ? [moduleOf(id, stores)] : []));
-  const parts = (part: string) => modules.map((module) => `${part}<${module}>`);
-  const all = (part: string) => (modules.length > 0 ? ` extends\n    ${parts(part).join(',\n    ')}` : '');
-  const any = (part: string) => (modules.length > 0 ? `\n  | ${parts(part).join('\n  | ')}` : ' never');
+  const all = (part: string) =>
+    modules.length > 0 ? ` extends\n    ${modules.map((module) => `${part}<${module}>`).join(',\n    ')}` : '';
   return `import { packEars } from '@apackdev/sdk/ears';
-import type { ${modules.length > 0 ? 'EntitiesIn, PackEars, RanksIn, RelationsIn, RolesIn, SchemaOf' : 'PackEars, SchemaOf'} } from '@apackdev/sdk/generated';
+import type { ${modules.length > 0 ? 'EntitiesIn, PackEars, RelationsIn, SchemaOf' : 'PackEars, SchemaOf'} } from '@apackdev/sdk/generated';
 
 interface Entities${all('EntitiesIn')} {}
 interface Relations${all('RelationsIn')} {}
-type Roles =${any('RolesIn')};
-type Ranks =${any('RanksIn')};
-export interface PackSchema extends SchemaOf<Entities, Relations, Roles, Ranks> {}
+export interface PackSchema extends SchemaOf<Entities, Relations> {}
 export type PackShapes = PackSchema['shapes'];
 /** The names of the pack's entities */
 export type EntityName = PackSchema['names'];
 
 /** The pack's data, by the names of its entities */
-export const { query, create, upsert, write, update, transact, newId, now, getAttr, afterCommit, savepoint }: PackEars<PackSchema> =
-  packEars<PackSchema>();
+export const {
+  query,
+  get,
+  getField,
+  create,
+  upsert,
+  update,
+  trash,
+  restore,
+  destroy,
+  link,
+  unlink,
+  unlinkAll,
+  transact,
+  savepoint,
+  afterCommit,
+  newId,
+  now,
+}: PackEars<PackSchema> = packEars<PackSchema>();
 `;
 }
 

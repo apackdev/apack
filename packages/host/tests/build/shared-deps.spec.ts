@@ -38,7 +38,7 @@ describe('APP_ONLY_EXPORTS', () => {
 
 describe('SHARED_INSTANCE_PACKAGES', () => {
   // A pack reaches EARS only through the SDK, so sharing the SDK shares the EARS it loads: EARS on the list would be a
-  // second route to it, which is what the `ears-imports` pack rule takes away.
+  // second route to it, which is what the `elmdb-imports` pack rule takes away.
   // `@apackdev/state` is bridged alongside the SDK so host and CJS pack runtimes share one ESM instance (including
   // `ANSWERED` and `given` Symbol singletons).
   it('shares the SDK and @apackdev/state, and EARS by the SDK alone', () => {

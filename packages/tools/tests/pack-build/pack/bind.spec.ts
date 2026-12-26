@@ -26,7 +26,6 @@ const notes = defineFeature({
   designation: 'notes',
   entities: { Note: entity({ title: text({ default: '' }) }) },
   relations: { mentions: relation() },
-  roles: ['daily'],
   views: { all: () => [] },
   commands: { rename: () => null },
   services: { counting: { count } },
@@ -53,10 +52,11 @@ it('runs what the pack defines, under the names its manifest gives', () => {
   const registry = load();
   expect(registry.systemIds()).toContain('mine/board');
   expect(registry.surfaceIds()).toContain('mine/notes');
-  expect(registry.getRegisteredEntityTypes()).toContain('Note');
-  expect(registry.getRegisteredRelationKinds()).toContain('mentions');
-  expect(registry.getRegisteredRoles()).toContain('daily');
-  expect(registry.getRowRules('Note')).toMatchObject({ required: ['title'] });
+  expect(registry.dataRules()).toMatchObject({
+    entities: { Note: { fields: { title: { type: 'string' } } } },
+    relations: { mentions: {} },
+  });
+  expect(registry.earsNames()).toMatchObject({ entities: { Note: 'Note' }, relKinds: { MENTIONS: 'mentions' } });
   expect(registry.getRegisteredServices()).toMatchObject({ counting: { count } });
   expect(registry.getPackRegistration('mine')?.features?.notes).toMatchObject({ designation: 'notes' });
 });
