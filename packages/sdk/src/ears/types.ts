@@ -260,8 +260,20 @@ export interface QueryBuilder<E extends string = string, D extends EarsSchema = 
   outEdges<K extends D['relKinds'], T extends string = string>(kinds: OneOrMore<K>, type?: TypeArg<D, T>): Array<Edge<K, E, Known<T>>>;
   /** Each link of these kinds that arrives at them */
   inEdges<K extends D['relKinds'], T extends string = string>(kinds: OneOrMore<K>, type?: TypeArg<D, T>): Array<Edge<K, Known<T>, E>>;
-  /** How the database finds the rows, for whoever wonders why it is slow */
-  explain(): unknown;
+  /** Runs the query and answers how the database found its rows, for whoever wonders why it is slow */
+  explain(): QueryPlan;
+}
+
+/** How the database found the rows of a query */
+export interface QueryPlan {
+  /** What it began with: an index, links, or every row there is (`PrimaryScan`) */
+  accessPath: string;
+  /** The indexes it read */
+  indexes: readonly string[];
+  /** How many rows and links it went through, and how many rows it answered */
+  rowsScanned: number;
+  linksScanned: number;
+  rowsReturned: number;
 }
 
 /** How a query starts. A name and an id go to different functions, so an id where a name is meant doesn't compile */

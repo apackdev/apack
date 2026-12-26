@@ -4,17 +4,14 @@
 // have to agree on every one of them.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import type { EarsEngine, BeforeCommit } from '@elmdb/ears';
+import type { Ears } from '@apackdev/sdk/ears';
 import { installedPackCatalog } from '../packs/catalog.ts';
 import { discoverPackDirectories } from '../packs/discovery.ts';
 import { PACK_LAYOUT } from '@apackdev/pack-format';
 import { packRecords } from '../packs/installed.ts';
 import { compileSettingsCatalog } from '../features/settings/validation.ts';
 import { SettingsRefusedError } from '../features/settings/document.ts';
-import { storedSettings } from './settings.ts';
-
-const SETTINGS_ENTITY = 'Settings';
-const SETTINGS_ROW = `${SETTINGS_ENTITY}-app`;
+import { storedSettings } from './settings-row.ts';
 
 interface Environment {
   packsDir: string;
@@ -43,7 +40,8 @@ function catalogKey({ packsDir, installedPacksFile }: Environment): string {
   ]);
 }
 
-export function refuseInvalidSettings(engine: EarsEngine, environment: Environment): BeforeCommit {
+/** What throws when the settings in `ears` are none that the installed packs take */
+export function refuseInvalidSettings(ears: Pick<Ears, 'getField'>, environment: Environment): () => void {
   let compiled: { key: string; validation: ReturnType<typeof compileSettingsCatalog> } | undefined;
   /** The installed catalog, compiled, read again only when what it is read from has changed */
   const validation = () => {
@@ -54,13 +52,9 @@ export function refuseInvalidSettings(engine: EarsEngine, environment: Environme
     }
     return compiled.validation;
   };
-  return {
-    wants: (type) => type === SETTINGS_ENTITY,
-    run() {
-      if (!engine.admin.pendingChanges()?.entities[SETTINGS_ROW]) return;
-      // Read only now, since most tool runs never write this row and a pack whose build can't be read need not stop them
-      const problems = validation().inspect(storedSettings(engine as Pick<EarsEngine, 'getAttr'>));
-      if (problems.length > 0) throw new SettingsRefusedError(problems.map((problem) => problem.message));
-    },
+  return () => {
+    // Read only now, since most tool runs never write this row and a pack whose build can't be read need not stop them
+    const problems = validation().inspect(storedSettings(ears));
+    if (problems.length > 0) throw new SettingsRefusedError(problems.map((problem) => problem.message));
   };
 }

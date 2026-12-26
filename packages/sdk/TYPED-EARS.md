@@ -4,10 +4,10 @@ A pack reaches its data through `#generated/ears.ts`, so these types are what it
 They were specified, and specs hold them. **Don't change them to make a single call site compile.** Paths start at
 `packages/sdk`.
 
-They come from two places. The engine's own (`QueryBuilder`, `WriteBuilder`, `TypedEars`, `EARS.EntityId`) are
-`@elmdb/ears`', changed in elmdb and brought here by `npm run deps:pin -- elmdb <commit>`. A pack's come from its
-definitions: its rows from `src/define/{entity,fields}.ts`, and the names it may use and the door itself from
-`src/generated/index.ts`.
+The operations and what they are typed by (`TypedEars`, `QueryBuilder`, `EARS.EntityId`) are in `src/ears/types.ts`. What
+fills them in for one pack comes from its definitions: its rows from `src/define/{entity,fields}.ts`, and the names it may
+use and the door itself from `src/generated/index.ts`. The database underneath, elmdb, has types of its own, and no pack
+sees one.
 
 ## The promise
 
@@ -17,26 +17,25 @@ definitions: its rows from `src/define/{entity,fields}.ts`, and the names it may
 
 | Where | What is listed |
 |---|---|
-| an entity: `query('…')`, `create('…')`, `newId('…')`, `.ofType('…')`, `.out(relation, '…')` | the pack's. A name typed `string` passes, and is checked as it runs |
-| a field to read: `where`, `pick`, `pickOne`, `orderBy`, `has`, `groupBy`, `getAttr`, the fields of a search | the row's, the engine's own among them; of a union, those that each member has |
-| a field to write: `set`, `append`, `update`, `create` | the declared ones. `create` also takes what a row may bring along: `id`, `createdAt`, `updatedAt`, its `shortCode` |
-| a field to clear: `delete`, `update(id, { field: null })` | those that may be absent |
-| a relation, a role, a rank | the pack's, and nothing else passes |
+| an entity: `query.of('…')`, `create('…')`, `newId('…')`, `.ofType('…')`, `.out(relation, '…')` | the pack's. A name typed `string` passes, and is checked as it runs |
+| a field to read: `where`, `all(['…'])`, `first(['…'])`, `orderBy`, `groupBy`, `getField`, the fields of `hits` | the row's, with those that every row has; of a union, those that each member has |
+| a field to write: `update`, `create` | the declared ones. `create` also takes what a row may bring along: `id`, `createdAt`, `updatedAt`, its `shortCode` |
+| a field to clear: `update(id, { field: null })` | those that may be absent |
+| a relation | the pack's, and nothing else passes |
 | the options of a `link` | `weight` only where the relation carries one |
 
 **A value is what its field says**, and `create` needs every field that has no default and may not be absent. The
-database holds every writer to the same definition as it runs, checked or not; only a field that nobody declared it
-keeps.
+data holds every writer to the same definition as it runs, checked or not, and refuses a field that nobody declared.
 
 **An id knows its entity.** A query, `create` and `newId` answer an `IdOf<'Note'>`, and following a relation answers
 those of the entity it was asked for. An `IdOf` without a type passes wherever one is taken, but what is written with it
 is not checked. Where the id of one entity is wanted, that of another never passes.
 
-**A name and an id go to different functions**: `query('Note')` and `create('Note', …)`; `query.ids(id)`,
-`update(id, …)` and `write(id)`.
+**A name and an id go to different functions**: `query.of('Note')` and `create('Note', …)`; `query.ids(id)`, `get(id)` and
+`update(id, …)`.
 
-**What is known only as it runs has a twin that says so**: `untypedQuery`, `untypedCreate`, `untypedUpsert` and
-`untypedWrite` of `@apackdev/sdk/ears`.
+**What is known only as it runs has a twin that says so**: `untypedQuery`, `untypedGet`, `untypedCreate`,
+`untypedUpdate` and the others of `@apackdev/sdk/ears`.
 
 ## Before you change one
 

@@ -7,7 +7,7 @@ import { testPack } from '@apackdev/host/testing';
 import { createFormatApplier } from '@apackdev/sdk/content';
 import { contentFile, type ContentIndex } from '@apackdev/sdk/framework';
 import { entity, text } from '@apackdev/sdk/define';
-import { untypedQuery, untypedWrite } from '@apackdev/sdk/ears';
+import { untypedQuery, untypedUpdate, destroy } from '@apackdev/sdk/ears';
 import { _appDirOf, importCompiledContent, type ApplyRecord } from '@apackdev/sdk/utils';
 import { resetTestData, startTestRuntime, testPacks } from '@apackdev/sdk/testing';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
@@ -108,7 +108,7 @@ describe('when a pack’s content is applied', () => {
 });
 
 it('brings the rows to each version that the pack ships, but for those that the user changed or deleted', () => {
-  startTestRuntime({ entityTypes: ['Note'] });
+  startTestRuntime({ rowRules: { Note: { fields: { title: { type: 'string' }, body: { type: 'string' } } } } });
   const pack = installed();
   testPacks.appliers.set(pack.id, [createFormatApplier({ key: 'notes', entities: ['Note'], identity: ['title'] })]);
   onTestFinished(() => void testPacks.appliers.delete(pack.id));
@@ -118,12 +118,12 @@ it('brings the rows to each version that the pack ships, but for those that the 
     const records = ['Changed', 'Deleted', 'Plain'].map((title) => ({ entity: 'Note', title, body, contentHash: `${title} ${body}` }));
     ship(pack, JSON.stringify({ records }));
     expect(applyPacks([pack])).toEqual([]);
-    return untypedQuery('Note').orderBy('title').pickAll();
+    return untypedQuery.of('Note').orderBy('title').all();
   };
 
   const [changed, deleted] = applied('first');
-  untypedWrite(changed!.id).set('body', 'mine');
-  untypedWrite(deleted!.id).destroy();
+  untypedUpdate(changed!.id, { body: 'mine' });
+  destroy(deleted!.id);
   for (const body of ['second', 'third']) {
     expect(applied(body)).toMatchObject([
       { title: 'Changed', body: 'mine' },

@@ -281,6 +281,15 @@ describe('search', () => {
   });
 });
 
-it('says how the rows are found: by the index of the fields asked for', () => {
-  expect(JSON.stringify(notes().where('state', 'open').where('size', { gt: 1 }).explain())).toContain('state+size');
+it('says how the rows are found: by the index of the fields asked for, or by reading every row', () => {
+  const byIndex = notes().where('state', 'open').where('size', { gt: 1 });
+  expect(byIndex.explain()).toMatchObject({ indexes: ['state+size'], rowsReturned: byIndex.count() });
+  const byRow = notes().where('title', { startsWith: 'A' });
+  expect(byRow.explain()).toEqual({
+    accessPath: expect.any(String),
+    indexes: [],
+    rowsScanned: notes().count(),
+    linksScanned: 0,
+    rowsReturned: byRow.count(),
+  });
 });

@@ -1,181 +1,107 @@
-// Opening an app's database: the one composition of the elmdb database and the engine, which the API's boot and tools
-// (apack db) share, so both open a data dir the same way
-import {
-  createEarsEngine,
-  type EarsAdmin,
-  type EarsClock,
-  type EarsDatabase,
-  type EarsEngine,
-  type Ears,
-  type EarsWarning,
-  type EngineSchema,
-} from '@elmdb/ears';
-import { _bindEars, _EARS_CALL_SITES } from '@apackdev/sdk/ears';
-import { openDatabase as openElmdb, type DatabaseOptions } from '@elmdb/ears/database';
-import { _guardBareWrites } from '@apackdev/sdk/runtime/internals';
-import { _RUN_HISTORY_SCHEMA } from '@apackdev/sdk/services';
-import { resolveAppEnvironment, type AppEnv } from '@apackdev/sdk/utils';
-import type { _AppDataPaths } from '@apackdev/sdk/utils';
-import { findAppDataPaths } from './layout.ts';
-import { refuseInvalidSettings } from './settings-rule.ts';
-import { engineSchemaOf, readInstalledSchema, type DatabaseSchema, type InstalledSchema } from './schema.ts';
-import { errorMessage } from '@apackdev/sdk/utils/pure';
-import { createLogger } from '@apackdev/sdk/events';
+// Opening the app's databases: the one way that the start of the app and the tools beside it (`apack db`) share, so both
+// open a data dir the same.
 import * as fs from 'node:fs';
-import { isDeepStrictEqual } from 'node:util';
+import { createEarsEngine, type EarsEngine, type Schema } from '@elmdb/ears';
+import { openDatabase, type DatabaseOptions } from '@elmdb/ears/database';
+import { _bindEars, type Ears, type EarsClock, type OpenEars } from '@apackdev/sdk/ears';
+import { createLogger } from '@apackdev/sdk/events';
+import { _createEars, _engineSchema, _factsOf } from '@apackdev/sdk/runtime/internals';
+import { _RUN_HISTORY_RULES } from '@apackdev/sdk/services';
+import { _appDataPaths, resolveAppEnvironment, type AppEnv, type _AppDataPaths } from '@apackdev/sdk/utils';
+import { errorMessage } from '@apackdev/sdk/utils/pure';
+import { findAppDataPaths } from './layout.ts';
+import { holdToRules, readInstalledSchema, type DataSchema, type InstalledSchema } from './schema.ts';
+import { beforeSettingsCommit, storedSettings } from './settings-row.ts';
+import { refuseInvalidSettings } from './settings-rule.ts';
+import { sayOfWalk } from './walks.ts';
 
-const logger = createLogger('run-history');
-const databaseLogger = createLogger('database');
+const logger = createLogger('database');
 
-/**
- * Opens the elmdb database `options` name, as every open here does, saying what the open found: that a power loss or a
- * failed sync took it back to its last synced commit, the commits after it gone, and that the record of its last sync
- * named another file than the one opened. elmdb reports a restore at every open until it is acknowledged, which a
- * writable open does once it has said so; a read-only open can't, and says so each time until the app opens it to write
- */
-function openDatabase(options: DatabaseOptions): EarsDatabase {
-  const database = openElmdb(options);
-  const { restored, notBorneOut } = database.openReport;
-  if (restored) {
-    const at = restored.sequence === null ? 'its last synced commit' : `its last synced commit, sequence ${restored.sequence}`;
-    databaseLogger.warn(
-      `The database at ${options.path} was taken back to ${at}: a power loss or a failed sync lost the commits made after it`,
-    );
-    // A notice that couldn't be cleared is said again at the next open, which costs less than refusing this one
-    if (!options.readOnly) {
-      try {
-        database.acknowledgeRestore();
-      } catch (error) {
-        databaseLogger.warn(`The restore of ${options.path} couldn't be marked read (${errorMessage(error)}): the next open says it again`);
-      }
-    }
-  }
-  if (notBorneOut) {
-    databaseLogger.warn(
-      `The database at ${options.path} isn't the file its record of the last sync names, as when one database's file is copied over another's: it was opened as it is`,
-    );
-  }
-  return database;
+/** One of the app's databases, open: the engine over it, the data in it, and closing it */
+export interface OpenStore extends OpenEars, Disposable {
+  /** Closes it, once: closing it again does nothing */
+  close(): void;
+}
+
+interface EngineOptions {
+  path: string;
+  schema?: Schema;
+  readOnly?: boolean;
+  clock?: EarsClock;
+  warn?: (message: string) => void;
+}
+
+/** The engine over the database at `path`, which says so when a crash had cut the last write short */
+function openEngine({ path, schema, readOnly = false, clock, warn }: EngineOptions): EarsEngine {
+  const options: DatabaseOptions = { path, readOnly, ...(schema && { schema }) };
+  const engine = createEarsEngine({
+    database: openDatabase(options),
+    ...(clock && { clock }),
+    // What a change of schema has to index is indexed a little at a time, between the app's own work
+    ...(!readOnly && { autoMaintain: {} }),
+    ...(warn && { warn: { unindexedWalk: (walk) => sayOfWalk(walk, warn) } }),
+  });
+  const { restored } = engine.admin.openReport;
+  if (restored)
+    logger.warn(`The database at ${path} is as commit ${restored.sequence} left it: a crash cut the write after that one short`);
+  return engine;
+}
+
+function asStore(data: OpenEars): OpenStore {
+  const close = () => data.engine.admin.close();
+  return { ...data, close, [Symbol.dispose]: close };
 }
 
 export interface DatabaseStoreOptions {
-  /**
-   * Told when a query does something its data will make slow (the engine's `warn`, which for an index says how a pack
-   * declares it); the app passes one in development
-   */
-  warn?: (message: string) => void;
-  /** The database directory */
+  /** The database's folder */
   path: string;
-  /** The entity types: the app's registered packs, or the installed packs' manifests */
-  schema: DatabaseSchema;
+  /** What its data is made of: the registered packs', or those of the installed packs' manifests */
+  schema: DataSchema;
   readOnly?: boolean;
-  /** Clock for timestamps, watch gaps, and call timings (defaults to the engine's system clock) */
+  /** Told of a query that reads many rows for want of an index, and what a pack declares to have one; the app passes one in development */
+  warn?: (message: string) => void;
+  /** What rows are stamped by, and what the engine waits on (the system's when there is none) */
   clock?: EarsClock;
 }
 
-/** Whether `next` adds or changes any declaration beyond what has already been monotonically declared in `declared`. */
-function hasNewDeclarations(declared: EngineSchema, next: EngineSchema): boolean {
-  const prevTypes = declared.types ?? {};
-  for (const [k, v] of Object.entries(next.types ?? {})) {
-    if (!Object.hasOwn(prevTypes, k) || !isDeepStrictEqual(prevTypes[k], v)) return true;
-  }
-  const prevRelations = declared.relations ?? {};
-  for (const [k, v] of Object.entries(next.relations ?? {})) {
-    if (!Object.hasOwn(prevRelations, k) || !isDeepStrictEqual(prevRelations[k], v)) return true;
-  }
-  const prevRanks = declared.ranks ?? {};
-  for (const [k, v] of Object.entries(next.ranks ?? {})) {
-    if (!Object.hasOwn(prevRanks, k) || !isDeepStrictEqual(prevRanks[k], v)) return true;
-  }
-  const prevRoles = new Set(declared.roles ?? []);
-  for (const role of next.roles ?? []) {
-    if (!prevRoles.has(role)) return true;
-  }
-  return false;
-}
-
-function mergeDeclared(declared: EngineSchema, next: EngineSchema): EngineSchema {
-  return {
-    types: { ...declared.types, ...next.types },
-    relations: { ...declared.relations, ...next.relations },
-    roles: [...new Set([...(declared.roles ?? []), ...(next.roles ?? [])])],
-    ranks: { ...declared.ranks, ...next.ranks },
-  };
-}
-
 /**
- * The elmdb database at `path` and a new engine reading and writing it. The database keeps the schema it was last
- * held to; opened to write, it is held to what `schema` names too (`admin.declare`), and again each time those names
- * change (`onRegistrationChanged`: the app's registry, as packs register), so a declaration another pack made stays
- * while that pack registers. Nothing is installed.
+ * The database at `path`. Opened to write, it is held to what `schema` says of its data (`holdToRules`), again each time
+ * that is about to change
  */
-export function openDatabaseStore({ path, schema, readOnly, warn, clock }: DatabaseStoreOptions): {
-  database: EarsDatabase;
-  engine: EarsEngine;
-} {
+export function openDatabaseStore({ path, schema, readOnly, warn, clock }: DatabaseStoreOptions): OpenStore {
   using unwind = new DisposableStack();
-  const database = openDatabase({ path, readOnly });
-  unwind.defer(() => database.close());
-  const engine = createEarsEngine({
-    database,
-    ...(clock && { clock }),
-    callSites: _EARS_CALL_SITES,
-    // What the engine names as a type's row rule, a pack writes as an option of its entity
-    warn:
-      warn
-      && ((message: string, warning: EarsWarning) =>
-        warn(
-          warning.kind === 'unindexedWalk'
-            ? `${message}, which a pack writes as \`indexed: ['${warning.field}']\` of its entity ${warning.types.join('/')}`
-            : message,
-        )),
-  });
-  if (!readOnly) {
-    let declared = engineSchemaOf(schema);
-    engine.admin.declare(declared);
-    schema.onRegistrationChanged?.(() => {
-      if (!database.isOpen) return;
-      const next = engineSchemaOf(schema);
-      if (!hasNewDeclarations(declared, next)) return;
-      engine.admin.declare(next);
-      declared = mergeDeclared(declared, next);
-    });
-  }
+  const engine = openEngine({ path, ...(readOnly && { readOnly }), ...(warn && { warn }), ...(clock && { clock }) });
+  const stopHolding = readOnly ? undefined : schema.holdData?.(() => holdToRules(engine, schema.dataRules()));
+  const close = () => {
+    stopHolding?.();
+    engine.admin.close();
+  };
+  unwind.defer(close);
+  if (!readOnly) holdToRules(engine, schema.dataRules());
+  const ears = _createEars({ engine, rows: schema.rowFacts, ...(clock && { clock }) });
   unwind.move();
-  return { database, engine };
+  return { engine, ears, close, [Symbol.dispose]: close };
 }
 
-/** The run history's database and the engine over it, which no `transact` on the app's engine reaches */
-export interface RunsDatabase extends Disposable {
-  database: EarsDatabase;
-  engine: EarsEngine;
-}
-
-/** elmdb's codes for files no open of them will read: not elmdb's, in another format, or damaged */
+/** The codes of files that no open will read: they are no database, or one in another format, or damaged */
 const UNREADABLE_CODES: readonly unknown[] = ['NOT_A_DATABASE', 'WRONG_FORMAT', 'CORRUPTED'];
-const isUnreadable = (error: unknown): boolean => UNREADABLE_CODES.includes((error as { code?: unknown } | undefined)?.code);
+const codeOf = (error: unknown): unknown => (error as { code?: unknown } | undefined)?.code;
+const isUnreadable = (error: unknown): boolean => UNREADABLE_CODES.includes(codeOf(error));
 
 /**
- * The run history's database at `dir` (`runs`), held to the run history's schema. Opened to write, files that can't be
- * read — another format, a record store's from before, damaged — are moved aside, to `<dir>.unreadable-<time>`, and a
- * new database is started: the history is a log, so what that costs is past runs, and refusing would keep the whole app
- * from starting over it. Any other failure (a full disk, a permission, the system's lock table) says nothing about the
- * files and throws, as it does opened read-only.
+ * The run history at `dir`, a database of its own that no `transact` on the app's reaches. Opened to write, files that can't
+ * be read are moved aside, to `<dir>.unreadable-<time>`, and a new database is started: the history is a log, so what that
+ * costs is past runs, and refusing would keep the whole app from starting over it. Any other failure (a full disk, a
+ * permission) says nothing about the files and throws, as it does opened read-only.
  */
-export function openRunHistory(dir: string, { readOnly, clock }: { readOnly?: boolean; clock?: EarsClock } = {}): RunsDatabase {
-  const open = (): RunsDatabase => {
-    using unwind = new DisposableStack();
-    const database = openDatabase({ path: dir, readOnly, ...(!readOnly && { schema: _RUN_HISTORY_SCHEMA }) });
-    unwind.defer(() => database.close());
-    const engine = createEarsEngine({ database, ...(clock && { clock }), callSites: _EARS_CALL_SITES });
-    unwind.move();
-    return {
-      database,
-      engine,
-      [Symbol.dispose]() {
-        database.close();
-      },
-    };
+export function openRunHistory(dir: string, { readOnly, clock }: { readOnly?: boolean; clock?: EarsClock } = {}): OpenStore {
+  const open = (): OpenStore => {
+    const engine = openEngine({
+      path: dir,
+      ...(readOnly ? { readOnly } : { schema: _engineSchema(_RUN_HISTORY_RULES) }),
+      ...(clock && { clock }),
+    });
+    return asStore({ engine, ears: _createEars({ engine, rows: _factsOf(_RUN_HISTORY_RULES), ...(clock && { clock }) }) });
   };
   try {
     return open();
@@ -188,22 +114,30 @@ export function openRunHistory(dir: string, { readOnly, clock }: { readOnly?: bo
   }
 }
 
-/**
- * What `read` finds in the database at `dir`, opened to read and knowing nothing of the installed packs, or why it can't be
- * read: its files are none an open will read, or there are none. Any other failure throws
- */
+/** What `read` finds in the database at `dir`, opened to read and knowing nothing of the installed packs */
+export function readDatabase<T>(dir: string, read: (ears: Ears) => T): T {
+  const engine = openEngine({ path: dir, readOnly: true });
+  try {
+    return read(_createEars({ engine, rows: _factsOf({ entities: {}, relations: {} }) }));
+  } finally {
+    engine.admin.close();
+  }
+}
+
+/** `readDatabase`, or why it can't be read: its files are none that an open will read, or there are none. Any other failure throws */
 export function inspectDatabase<T>(dir: string, read: (ears: Ears) => T): { found: T } | { unreadable: string } {
   try {
-    const database = openDatabase({ path: dir, readOnly: true });
-    try {
-      return { found: read(createEarsEngine({ database })) };
-    } finally {
-      database.close();
-    }
+    return { found: readDatabase(dir, read) };
   } catch (error) {
-    if (!isUnreadable(error) && (error as { code?: unknown }).code !== 'NO_DATABASE') throw error;
+    if (!isUnreadable(error) && codeOf(error) !== 'NO_DATABASE') throw error;
     return { unreadable: errorMessage(error) };
   }
+}
+
+/** What the person chose in `userDataDir`, read beside whatever has it open. Nothing is locked, so whoever acts on it holds a lock of its own */
+export function readSettingsOverrides(userDataDir: string): unknown {
+  const { database } = _appDataPaths(userDataDir);
+  return fs.existsSync(database) ? readDatabase(database, storedSettings) : {};
 }
 
 /**
@@ -215,7 +149,7 @@ export function emptyDatabase(dir: string, { inUse }: { inUse: boolean }): void 
   try {
     const database = openDatabase({ path: dir });
     try {
-      database.reset();
+      database.clear();
     } finally {
       database.close();
     }
@@ -225,39 +159,34 @@ export function emptyDatabase(dir: string, { inUse }: { inUse: boolean }): void 
   }
 }
 
-/** An app's database opened outside the app */
-export interface AppDatabase extends Disposable {
+/** An app's database opened outside the app. Closing it puts back the data that was bound before it */
+export interface AppDatabase extends OpenStore {
   userDataDir: string;
   /** The data dir's stores */
   paths: _AppDataPaths;
   /** The installed packs' entity types and relation kinds */
   schema: InstalledSchema;
-  database: EarsDatabase;
-  ears: Ears;
-  admin: EarsAdmin;
-  /** Syncs and closes the database, putting back the engine that was installed before this one */
-  close(): void;
 }
 
 export interface OpenAppDatabaseOptions {
   /** The data dir's environment (production, beta, development or test), which names its app */
   env: AppEnv;
   userDataDir: string;
-  /** Opens the files without writing to them: writes through the engine throw */
+  /** Opens the files without writing to them: each write throws */
   readOnly?: boolean;
   /**
    * Packs to read names from beside the installed ones (`--schema-from`), for rows whose pack is gone: a manifest, a
    * pack's folder, or a folder of packs (`readInstalledSchema`).
    */
   schemaFrom?: string;
-  /** Clock for timestamps, watch gaps, and call timings (defaults to the engine's system clock) */
+  /** What rows are stamped by, and what the engine waits on (the system's when there is none) */
   clock?: EarsClock;
 }
 
 /**
- * Opens the database in `userDataDir` as the app does, held to the schema the app last declared, beside the installed
- * packs' names read from their manifests (no pack code runs), which a tool reports. The engine is bound, so `@apackdev/sdk/ears`'s
- * operations act on it until `close()`. The run history is a database of its own (`openRunHistory`).
+ * Opens the database in `userDataDir` as the app does, beside the installed packs' names read from their manifests, which
+ * a tool reports. No pack code runs, and the database stays held to what the app last held it to. Its data is bound, so
+ * that `@apackdev/sdk/ears` acts on it until `close()`. The run history is a database of its own (`openRunHistory`).
  */
 export async function openAppDatabase({
   env,
@@ -270,37 +199,22 @@ export async function openAppDatabase({
   const paths = findAppDataPaths(userDataDir);
   const schema = readInstalledSchema(context, { schemaFrom });
   using unwind = new DisposableStack();
-  // The database is held to the schema the app last declared, which a tool doesn't change: the app does as it starts
-  const database = openDatabase({ path: paths.lmdb, readOnly });
-  unwind.defer(() => database.close());
-  if (!readOnly && database.schema === null) {
+  const engine = openEngine({ path: paths.database, readOnly, ...(clock && { clock }) });
+  unwind.defer(() => engine.admin.close());
+  if (!readOnly && Object.keys(engine.admin.getSchema().types ?? {}).length === 0) {
     throw new Error(
       `The database in ${userDataDir} holds no schema yet: start apack on it once, which declares its packs', then run this again.`,
     );
   }
   // A row starts as one the app creates does, so the code of its pack finds in it what it relies on
-  const engine = _guardBareWrites(createEarsEngine({ database, ...(clock && { clock }), callSites: _EARS_CALL_SITES }), {
-    enforced: false,
-    rows: { rulesOf: schema.getRowRules, defaultsOf: schema.getRowDefaults },
-  });
-  if (!readOnly) engine.admin.beforeCommit(refuseInvalidSettings(engine, context));
-  // Bound so the SDK's engine operations (`@apackdev/sdk/ears`) read this database until `close()`, which
-  // puts back whatever was bound before rather than leaving none. `apack db`, the one caller today, has no
-  // engine of its own, so it gets none back; what this is for is a caller that does — a test file, or a command
-  // holding one data dir open while it reads another, where unbinding would leave the first unreachable.
-  const previousEngine = _bindEars(engine);
-  unwind.defer(() => _bindEars(previousEngine));
+  const ears = _createEars({ engine, rows: schema.rowFacts, ...(clock && { clock }) });
+  if (!readOnly) beforeSettingsCommit(engine, refuseInvalidSettings(ears, context));
+  // What was bound before is put back, for a caller that has data of its own: a test, or a command that reads one data
+  // dir while it holds another
+  const before = _bindEars(ears);
+  unwind.defer(() => _bindEars(before));
 
   const owned = unwind.move();
   const close = () => owned.dispose();
-  return {
-    userDataDir,
-    paths,
-    schema,
-    database,
-    ears: engine,
-    admin: engine.admin,
-    close,
-    [Symbol.dispose]: close,
-  };
+  return { userDataDir, paths, schema, engine, ears, close, [Symbol.dispose]: close };
 }

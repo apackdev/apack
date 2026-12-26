@@ -1,14 +1,14 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { testPack } from '@apackdev/host/testing';
 import { choice, number, text } from '@apackdev/sdk/define';
-import { boundEars, untypedQuery, untypedUpsert, untypedWrite } from '@apackdev/sdk/ears';
+import { boundEars, untypedQuery, untypedUpdate, untypedUpsert } from '@apackdev/sdk/ears';
 import { resetTestData } from '@apackdev/sdk/testing';
-import type { EARS, SettingsTarget } from '@apackdev/sdk';
+import type { SettingsTarget } from '@apackdev/sdk';
 import { registry } from '../../packs/runtime/test-host.ts';
 import { SettingsRefusedError } from '../../../src/features/settings/document.ts';
-import { createSettingsStore, SETTINGS_ENTITY } from '../../../src/features/settings/be/store.ts';
+import { SETTINGS_ENTITY, SETTINGS_ROW } from '../../../src/database/settings-row.ts';
+import { createSettingsStore } from '../../../src/features/settings/be/store.ts';
 
-const SETTINGS_ID = `${SETTINGS_ENTITY}-app` as EARS.EntityId;
 const THREADS = 'default-setup/threads' as import('@apackdev/sdk/define').FeatureRef;
 const feature: SettingsTarget = { kind: 'feature', featureRef: THREADS };
 const assistant: SettingsTarget = { kind: 'pack', packId: 'default-setup', groupId: 'assistant' };
@@ -34,10 +34,10 @@ beforeEach(() => {
   resetTestData();
   store = createSettingsStore({ ears: boundEars, catalog: () => registry.settingsCatalog() });
 });
-const rowData = () => untypedQuery.ids(SETTINGS_ID).pickOne(['data'])?.data;
+const rowData = () => untypedQuery.ids(SETTINGS_ROW).first(['data'])?.data;
 
 describe('a row another process wrote', () => {
-  const written = (limit: unknown) => untypedUpsert(SETTINGS_ENTITY, { id: SETTINGS_ID, data: { features: { [THREADS]: { limit } } } });
+  const written = (limit: unknown) => untypedUpsert(SETTINGS_ENTITY, { id: SETTINGS_ROW, data: { features: { [THREADS]: { limit } } } });
 
   it('is read as soon as it is there', () => {
     written(7);
@@ -88,7 +88,7 @@ describe('definitions and explicit choices', () => {
     expect(store.get(app)).toMatchObject({ projects: [], personal: {} });
     expect(store.get(assistant)).toEqual({ name: '' });
     expect(store.get(feature)).toEqual({ limit: 10, sort: 'newest' });
-    expect(untypedQuery.ids(SETTINGS_ID).pickOne(['data'])).toBeUndefined();
+    expect(untypedQuery.ids(SETTINGS_ROW).first(['data'])).toBeNull();
   });
 
   it('keeps an explicit default-equal value until reset while following untouched defaults', () => {
@@ -191,7 +191,7 @@ describe('one validated writer', () => {
 
   it('retains current-format unavailable overrides but refuses edits and allows host removal', () => {
     const orphan = { packs: { absent: { assistant: { name: 'Keep' } } }, features: { 'absent/code': { limit: 2 } } };
-    untypedUpsert(SETTINGS_ENTITY, { id: SETTINGS_ID, data: orphan });
+    untypedUpsert(SETTINGS_ENTITY, { id: SETTINGS_ROW, data: orphan });
     store.set(assistant, ['name'], 'Ada');
     expect(store.getOverrides()).toMatchObject(orphan);
     const replacement = store.getAll();
@@ -204,7 +204,7 @@ describe('one validated writer', () => {
 
   it('refuses retaining invalid declared data and permits replacing the invalid slice', () => {
     const data = { features: { [THREADS]: { unknown: true, limit: 'invalid' } } };
-    untypedUpsert(SETTINGS_ENTITY, { id: SETTINGS_ID, data });
+    untypedUpsert(SETTINGS_ENTITY, { id: SETTINGS_ROW, data });
     expect(() => store.set(assistant, ['name'], 'Ada')).toThrow(SettingsRefusedError);
     expect(store.getOverrides()).toEqual(data);
     store.set(feature, [], { sort: 'oldest' });
@@ -262,7 +262,7 @@ describe('notifications and data replacement', () => {
     const before = store.getSnapshot();
     await store.whileReplacingData(async () => {
       const pending = store.getSnapshot();
-      untypedWrite(SETTINGS_ID).set('data', { packs: { 'default-setup': { assistant: { name: 'Restored' } } } });
+      untypedUpdate(SETTINGS_ROW, { data: { packs: { 'default-setup': { assistant: { name: 'Restored' } } } } });
       expect(store.getAll().packs['default-setup'].assistant).toEqual({ name: 'Restored' });
       expect(store.getSnapshot()).toEqual(pending);
       expect(pending.values).toEqual(before.values);
@@ -329,7 +329,7 @@ it('lets only the replacement itself write while the data is replaced', async ()
 });
 
 it.each([null, [], 'invalid'])('refuses a malformed stored row rather than treating %j as missing preferences', (data) => {
-  untypedUpsert(SETTINGS_ENTITY, { id: SETTINGS_ID, data });
+  untypedUpsert(SETTINGS_ENTITY, { id: SETTINGS_ROW, data });
   const before = rowData();
   expect(() => store.getAll()).toThrow('The saved settings must be a JSON object');
   expect(() => store.set(app, ['personal', 'name'], 'Ada')).toThrow('The saved settings must be a JSON object');
@@ -381,13 +381,13 @@ it('does not let detached initialization work retain write access during a later
 
 describe('explicit settings recovery', () => {
   function corrupt(data: unknown) {
-    untypedUpsert(SETTINGS_ENTITY, { id: SETTINGS_ID, data });
+    untypedUpsert(SETTINGS_ENTITY, { id: SETTINGS_ROW, data });
     store.enterRecovery();
     return store.getRecovery()!;
   }
 
   it('reports nothing and reads normally until boot enters recovery', () => {
-    untypedUpsert(SETTINGS_ENTITY, { id: SETTINGS_ID, data: { features: { [THREADS]: { limit: 5 } } } });
+    untypedUpsert(SETTINGS_ENTITY, { id: SETTINGS_ROW, data: { features: { [THREADS]: { limit: 5 } } } });
     expect(store.getRecovery()).toBeUndefined();
     expect(store.get(feature)).toMatchObject({ limit: 5 });
   });
@@ -412,7 +412,7 @@ describe('explicit settings recovery', () => {
   });
 
   it('validates typed reads even before boot explicitly enters recovery', () => {
-    untypedUpsert(SETTINGS_ENTITY, { id: SETTINGS_ID, data: { features: { [THREADS]: { limit: 'invalid' } } } });
+    untypedUpsert(SETTINGS_ENTITY, { id: SETTINGS_ROW, data: { features: { [THREADS]: { limit: 'invalid' } } } });
     expect(store.getRecovery()).toBeUndefined();
     expect(() => store.get(feature)).toThrow('limit');
     expect(() => store.getAll()).toThrow('limit');
@@ -487,7 +487,7 @@ describe('explicit settings recovery', () => {
       expect(() => store.recover({ version: recovery.version, reset: 'all' })).toThrow('being replaced');
       expect(rowData()).toEqual(before);
       // The replacement's own data arrives by hydration, which bypasses the writer
-      untypedUpsert(SETTINGS_ENTITY, { id: SETTINGS_ID, data: {} });
+      untypedUpsert(SETTINGS_ENTITY, { id: SETTINGS_ROW, data: {} });
     });
   });
 

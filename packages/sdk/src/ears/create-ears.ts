@@ -191,6 +191,15 @@ export function _createEars({ engine, rows, clock = Date, unitsOnly = false, fre
     return brought;
   };
 
+  /** The database takes a row that lacks a field, since stored rows may be older than the field: a write that leaves one out is refused here */
+  const refuseMissing = (operation: string, type: string, isMissing: (field: string) => boolean) => {
+    const missing = Object.entries(rows.rulesOf(type)?.fields ?? {}).flatMap(([name, rule]) =>
+      !rule.optional && isMissing(name) ? [name] : [],
+    );
+    if (missing.length > 0)
+      throw new EarsError('VALIDATION_FAILED', `${operation}: a row of it always has ${missing.map((name) => `"${name}"`).join(', ')}`);
+  };
+
   const refuseOtherType = (operation: string, type: string, id: unknown) => {
     if (typeof id !== 'string' || entityTypeOf(id) !== type || id.length <= type.length + 1) {
       throw new EarsError(
@@ -200,19 +209,16 @@ export function _createEars({ engine, rows, clock = Date, unitsOnly = false, fre
     }
   };
 
-  const insert = (type: string, row: Fields & RowIdentity): Id => {
-    const given = Object.keys(row).filter((name) => row[name] !== undefined);
+  const insert = (type: string, brought: Fields & RowIdentity): Id => {
+    const given = Object.keys(brought).filter((name) => brought[name] !== undefined);
     refuseReserved(`create('${type}')`, given, IDENTITY);
-    const { id = newRowId(type, now()), shortCode, createdAt = now(), updatedAt = createdAt, ...fields } = row;
+    const { id = newRowId(type, now()), shortCode, createdAt = now(), updatedAt = createdAt, ...fields } = brought;
     refuseOtherType('create', type, id);
     const started = Object.entries(rows.defaultsOf(type) ?? {}).filter(([name]) => fields[name] === undefined);
+    const row = { ...Object.fromEntries(started), ...sorted(type, fields).set };
+    refuseMissing(`create('${type}')`, type, (name) => row[name] === undefined);
     const code = shortCodeOf(type, shortCode);
-    const { set } = sorted(type, fields);
-    engine.create(
-      type,
-      { ...Object.fromEntries(started), ...set, createdAt, updatedAt, ...(code !== undefined && { shortCode: code }) },
-      id,
-    );
+    engine.create(type, { ...row, createdAt, updatedAt, ...(code !== undefined && { shortCode: code }) }, id);
     notes(id);
     return id;
   };
@@ -221,6 +227,7 @@ export function _createEars({ engine, rows, clock = Date, unitsOnly = false, fre
     const type = entityTypeOf(id);
     refuseReserved(operation, Object.keys(changes));
     const { set, cleared } = sorted(type, changes);
+    refuseMissing(`${operation}(${JSON.stringify(id)})`, type, (name) => cleared.includes(name));
     if (Object.keys(set).length === 0 && cleared.length === 0) return mustExist(id, operation);
     // The database drops what a text was embedded as when the text changes: this says that the row waits for another
     const isRead = (name: string) => rows.rulesOf(type)?.embed?.from.includes(name);

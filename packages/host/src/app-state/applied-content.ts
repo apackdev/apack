@@ -4,8 +4,7 @@
 // It is in the user's database, and not in a file beside installed-packs.json, since it says something of the rows there and a
 // backup has to hold both: restored without it, what the user had deleted of a pack's content would be made again, and what
 // they had changed written over by the pack's next version.
-import { untypedUpsert, untypedQuery } from '@apackdev/sdk/ears';
-import type { EARS } from '@apackdev/sdk';
+import { untypedGet, untypedUpsert, type EARS, type FieldRule } from '@apackdev/sdk/ears';
 import type { AppliedItem } from '@apackdev/sdk/utils';
 
 /** The entity type the host declares for a pack's applied content */
@@ -29,24 +28,17 @@ export interface AppliedContent {
   items: Record<string, AppliedItem>;
 }
 
-const FIELDS = ['revision', 'failed', 'items'] as const satisfies readonly (keyof AppliedContent)[];
-
-/**
- * As in `AppState`: a field the interface has and this list lacks is written and then always reads as its
- * default, with no type error. This makes the omission a build failure naming the field.
- */
-type UnreadField = Exclude<keyof AppliedContent, (typeof FIELDS)[number]>;
-const _everyFieldIsRead: [UnreadField] extends [never] ? true : UnreadField = true;
-void _everyFieldIsRead;
-
-function stored(packId: string): Partial<AppliedContent> | undefined {
-  return (untypedQuery.ids(idOf(packId)).pickOne([...FIELDS]) as Partial<AppliedContent> | undefined) ?? undefined;
-}
+/** Every field is absent until it is first written */
+export const APPLIED_CONTENT_FIELDS = {
+  revision: { type: 'string', optional: true },
+  failed: { type: 'boolean', optional: true },
+  items: { type: 'any', optional: true },
+} as const satisfies Record<keyof AppliedContent, FieldRule>;
 
 export const appliedContent = {
   /** A pack's applied content; nothing recorded reads as no revision and no items, and nothing that failed */
   get: (packId: string): AppliedContent => {
-    const row = stored(packId) ?? {};
+    const row = (untypedGet(idOf(packId)) as Partial<AppliedContent> | null) ?? {};
     return { revision: row.revision ?? '', failed: row.failed ?? false, items: row.items ?? {} };
   },
 

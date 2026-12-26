@@ -1,7 +1,7 @@
 // The console's code from a request in words. It is written by the agent that gives short answers, whichever pack has one
 // (the role `agents`), or by a model the request names, and told what this database holds and what the console's code may call.
 import { getDesignated, hasDesignation } from '@apackdev/sdk';
-import { boundEars } from '@apackdev/sdk/ears';
+import { boundEars, entityTypeOf } from '@apackdev/sdk/ears';
 import { untypedAsk } from '@apackdev/sdk/events';
 import type { CommandScope } from '@apackdev/sdk/framework';
 import { isModelId, errorMessage } from '@apackdev/sdk/utils/pure';
@@ -56,47 +56,42 @@ const withoutFence = (answer: string) =>
     .replace(/\n?```$/, '')
     .trim();
 
-const READING = `query('Thread')                    the rows of a type, the oldest first. query(['Thread', 'Flow']): of several
-query.ids('Thread-1')              a row by its id. query.ids([a, b]): several, without those that are gone
-query.all()                        every row there is
-query.trashed('Thread')            those in the trash. query.withTrashed('Thread'): those as well
+const READING = `query.of('Thread')                  the rows of a type, the oldest first. query.ofTypes(['Thread', 'Flow']): of several
+query.ids('Thread-1')               a row by its id. query.ids([a, b]): several, without those that are gone
+query.allEntities()                 every row there is
+query.of('Thread', { includeTrashed: true })    those in the trash as well, which have trashedAt. The other three take it too
 
 These follow, and what they answer can be narrowed again:
-  .where('field', value)           it is the value, or a list that has it
-  .where('field', (value) => …)    a test of the whole value
-  .has('field')  .lacks('field')  .ofType('Thread')  .withRole('pinned')  .within(ids)
-  .linkedTo('contains', id)        it has that link to id. Without an id: to anything
-  .linkedFrom('contains', id)      id has that link to it. .unlinkedTo and .unlinkedFrom are the opposites
-  .out('contains', 'Message')      the rows it is linked to. .in('contains', 'Thread'): the rows linked to it
-  .orderBy('field', 'desc')  .reverse()  .distinct('field')  .limit(20)
+  .where('field', value)            it is the value
+  .where('field', { … })            one or more of eq, ne, in: […], gt, gte, lt, lte, startsWith, contains, regex: 'pattern',
+                                    isNull: true (it has none), isPresent: true. contains is a part of a text, or an item of a list
+  .hasLink({ relKinds: ['contains'], dir: 'out', targetId: id })   it has such a link. dir is 'out' unless you say 'in' or 'both',
+                                    and without targetId it is to any row. .hasNoLink is the opposite
+  .ofType('Thread')
+  .filter((row) => …)               a test of the whole row, which reads every row before it
+  .out('contains', 'Message')       the rows it is linked to. .in('contains', 'Thread'): the rows linked to it
+  .descendants('contains')  .ancestors('contains')    all that such links lead to, over any number of them
+  .orderBy('field', 'desc')  .offset(20)  .limit(20)
 
 One of these comes last, and answers a plain value:
-  .pick(['label', 'status'])       rows of those fields, with their id
-  .pickAll()                       rows of every field
-  .pickOne(['label'])              the first, or null
-  .ids()  .first()  .last()  .count()  .exists()
-  .outEdges('contains')            the links themselves, { id, kind, source, target, info }. .inEdges the other way round
-  .map((id) => …)                  over the ids, never over rows
+  .all()                            rows of every field. .all(['label', 'status']): of those fields, with their id
+  .first()  .first(['label'])       the first row, or null
+  .ids()  .count()  .exists()
+  .groupCounts('field')             a Map from each value to how many rows have it. .groupBy('field'): to their ids
+  .outEdges('contains')             the links themselves, { relKind, sourceId, targetId, weight, info }. .inEdges the other way round
 
-getRow(id)                         every field of a row, or undefined
-getAttr(id, 'field')  getRoles(id)
-findRelations({ source, target, kind })    the links by any of these
-catalog()                          { types: [{ name, count, fields }], relations: [{ kind, count }], roles }`;
+get(id)                             every field of a row, or null, in the trash too
+getField(id, 'field')
+catalog()                           { types: [{ name, count, fields }], relations }`;
 
-const WRITING = `create('Thread', { topic: 'Example' })     a new row, with every field its type needs. The database gives it its id,
-                                           createdAt, updatedAt and, where its type has one, shortCode
+const WRITING = `create('Thread', { topic: 'Example' })     a new row, with every field its type needs. Answers its id. The database gives it
+                                           its id, createdAt, updatedAt and, where its type has one, shortCode
 upsert('Thread', { id, topic })            the row with that id written, or made when there is none
-write(id)                                  a row there is
-
-These follow each of the three, one after another:
-  .set('field', value)  .setMany({ … })  .delete('field')  .merge('object', { … })
-  .append('list', item)  .removeAt('list', index)  .removeValue('list', item)
-  .link('contains', otherId)  .link('contains', otherId, { info })  .unlink('contains', otherId)  .unlinkAll()
-  .grant('pinned')  .revoke('pinned')  .grantExclusive('pinned', idsThatHaveIt)
-  .trash()  .restore()
-  .id()                                    its id, and nothing after it
-  .destroy()                               deletes it for good, and nothing after it
-removeRelation(linkId)`;
+update(id, { field: value, other: null })  writes those fields. null clears one
+link(id, 'contains', otherId)              link(id, 'contains', otherId, { info, weight }) gives the link something to carry
+unlink(id, 'contains', otherId)            unlinkAll(id, 'contains'): all of a kind that go out from it
+trash(id)  restore(id)
+destroy(id)                                deletes it for good, with its links`;
 
 function instructionsFor(kind: Kind): string {
   const catalog = readCatalog();
@@ -110,7 +105,7 @@ ${
     : 'It reads and writes, as one transaction: when it throws, nothing it wrote is kept. Look for what is to be changed before changing it.'
 }`,
     `# What the database holds\n\n${describeTypes(catalog)}`,
-    `# How its rows are linked: each kind of link, how many there are, and between which types\n\n${describeLinks(catalog)}`,
+    `# How its rows are linked: each kind of link, and between which types\n\n${describeLinks(catalog)}`,
     `# What the code may call\n\n${READING}${kind === 'transaction' ? `\n\n${WRITING}` : ''}`,
     `# Examples\n\n${examples.join('\n')}`,
   ].join('\n\n');
@@ -122,11 +117,11 @@ const SAMPLE_LENGTH = 200;
 
 /** Each type that has rows: how many, the fields they have, and what one of them looks like */
 function describeTypes({ types }: DataCatalog): string {
-  const { query, getRow } = boundEars();
+  const { query } = boundEars();
   const described = types.flatMap(({ name, rows, fields }) => {
-    const first = query.withTrashed(name).first();
+    const first = query.of(name, { includeTrashed: true }).first();
     if (!first) return [];
-    const { id: _id, entityType: _type, ...row } = getRow(first)!;
+    const { id: _id, entityType: _type, ...row } = first;
     const sample = JSON.stringify(Object.fromEntries(Object.entries(row).map(([field, value]) => [field, sampleOf(value)])));
     return [
       `${name}, ${rows} rows\n  fields: ${fields.join(', ')}\n  one of them: ${sample.length > SAMPLE_LENGTH ? `${sample.slice(0, SAMPLE_LENGTH)}…` : sample}`,
@@ -147,16 +142,15 @@ const LINKED_SAMPLE = 50;
 /** The types each kind links, as the first rows of every type show it. A database may have too many links to read them all */
 function describeLinks({ types, relations }: DataCatalog): string {
   const { query } = boundEars();
-  const typeOf = (id: string) => id.slice(0, id.indexOf('-'));
-  const samples = types.filter(({ rows }) => rows > 0).map(({ name }) => ({ name, rows: query.withTrashed(name).limit(LINKED_SAMPLE) }));
-  const lines = relations
-    .filter(({ count }) => count > 0)
-    .map(({ kind, count }) => {
-      const pairs = samples.flatMap(({ name, rows }) => {
-        const [target, source] = [rows.out(kind).first(), rows.in(kind).first()];
-        return [...(target ? [`${name} → ${typeOf(target)}`] : []), ...(source ? [`${typeOf(source)} → ${name}`] : [])];
-      });
-      return `${kind} (${count})${pairs.length > 0 ? `: ${[...new Set(pairs)].join(', ')}` : ''}`;
+  const samples = types
+    .filter(({ rows }) => rows > 0)
+    .map(({ name }) => ({ name, rows: query.of(name, { includeTrashed: true }).limit(LINKED_SAMPLE) }));
+  const lines = relations.flatMap((kind) => {
+    const pairs = samples.flatMap(({ name, rows }) => {
+      const [target, source] = [rows.out(kind).ids()[0], rows.in(kind).ids()[0]];
+      return [...(target ? [`${name} → ${entityTypeOf(target)}`] : []), ...(source ? [`${entityTypeOf(source)} → ${name}`] : [])];
     });
+    return pairs.length > 0 ? [`${kind}: ${[...new Set(pairs)].join(', ')}`] : [];
+  });
   return lines.join('\n') || 'They are not.';
 }

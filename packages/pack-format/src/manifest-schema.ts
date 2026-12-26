@@ -1,7 +1,14 @@
 // The shape of a built pack's manifest: the SDK's `PackManifest`, part for part, and nothing beside it. `apack pack build`
 // writes one from the pack's definition, so what is refused here was damaged, changed by hand, or built by another version.
 import type { ParamSchema, ParamsSchema } from '@apackdev/sdk/define';
-import { parseShortcut, type Shortcut } from '@apackdev/sdk/utils/pure';
+import {
+  parseModelId,
+  parseShortcut,
+  providerCapabilities,
+  type EmbeddingModelId,
+  type ModelKind,
+  type Shortcut,
+} from '@apackdev/sdk/utils/pure';
 import type { FieldType } from '@apackdev/sdk/ears';
 import { z } from 'zod';
 import { byName, listOf } from './collections.ts';
@@ -17,6 +24,10 @@ const shortcut = z.custom<Shortcut>(
   (keys) => typeof keys === 'string' && parseShortcut(keys) === keys,
   'Must be a shortcut, as cmd+shift+p is',
 );
+const embeddingModel = z.custom<EmbeddingModelId>((id) => {
+  const provider = typeof id === 'string' ? parseModelId(id)?.provider : undefined;
+  return provider !== undefined && (providerCapabilities[provider] as readonly ModelKind[]).includes('embedding');
+}, 'Must be a model that embeds, as openai:text-embedding-3-small is');
 
 /** One value a script takes or a flow event carries. A JSON Schema may say more of it than its form reads */
 const param: z.ZodType<ParamSchema> = z.lazy(() =>
@@ -63,7 +74,7 @@ const entity = z.strictObject({
   indexes: listOf(z.union([text, names])).optional(),
   search: byName(z.int().positive()).optional(),
   embed: z
-    .strictObject({ from: names, chunk: z.enum(['whole', 'paragraph', 'heading']).optional(), model: text, dims: z.number() })
+    .strictObject({ from: names, chunk: z.enum(['whole', 'paragraph', 'heading']).optional(), model: embeddingModel, dims: z.number() })
     .optional(),
   substrings: names.optional(),
 });

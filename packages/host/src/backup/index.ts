@@ -2,8 +2,10 @@ import fs from 'node:fs';
 import * as fsp from 'node:fs/promises';
 import path from 'node:path';
 import { createLogger } from '@apackdev/sdk/events';
-import { createEarsEngine, type Ears, type EarsDatabase, type EarsEngine } from '@elmdb/ears';
-import { DATABASE_FORMAT, openDatabase } from '@elmdb/ears/database';
+import type { EarsEngine } from '@elmdb/ears';
+import { DATABASE_FORMAT } from '@elmdb/ears/database';
+import type { Ears } from '@apackdev/sdk/ears';
+import { readDatabase } from '../database/open.ts';
 import type { PackManifest } from '@apackdev/sdk/framework';
 import {
   BackupExistsError,
@@ -30,7 +32,7 @@ const defaultLog: BackupLog = {
   warn: (message, detail) => logger.warn(message, detail),
 };
 
-/** A store a backup copies from and an import puts back into: the database, or the run history's record store */
+/** A store a backup copies from and an import puts back into: the database, or the run history */
 export interface BackupStore {
   readonly path: string;
   /** The store's own copy of one moment of itself into `targetDir` */
@@ -39,15 +41,12 @@ export interface BackupStore {
   replaceWith(dir: string): void;
 }
 
-/**
- * The database as a backup copies it: elmdb's compacted copy, and its replacement from another database's data —
- * through the engine reading it when there is one, so the engine's watches hear of it
- */
-export function databaseBackupStore(database: EarsDatabase, engine?: EarsEngine): BackupStore {
+/** The database of `engine`: elmdb copies it as of one moment, and replaces it from a copy */
+export function databaseBackupStore({ admin }: EarsEngine): BackupStore {
   return {
-    path: database.path,
-    copyTo: async (targetDir) => database.backup(targetDir),
-    replaceWith: (dir) => (engine ? engine.admin.replaceWith(dir) : database.replaceWith(dir)),
+    path: admin.path,
+    copyTo: (targetDir) => admin.backupAsync(targetDir),
+    replaceWith: (dir) => admin.replaceWith(dir),
   };
 }
 
@@ -56,7 +55,7 @@ export function databaseBackupStore(database: EarsDatabase, engine?: EarsEngine)
  * backup's copy of it is checked — opened read-only, so one in a format this version can't read is refused, and closed
  */
 const DATABASES = {
-  lmdb: { format: DATABASE_FORMAT, check: (dir: string) => openDatabase({ path: dir, readOnly: true }).close() },
+  database: { format: DATABASE_FORMAT, check: (dir: string) => readDatabase(dir, () => undefined) },
   runHistory: { format: DATABASE_FORMAT, check: checkRunHistory },
 } as const;
 
@@ -64,20 +63,13 @@ export type DatabaseName = keyof typeof DATABASES;
 
 /** Opens a backup's run history, refusing a database that holds no run nodes' type: the app's own, copied there */
 function checkRunHistory(dir: string): void {
-  const database = openDatabase({ path: dir, readOnly: true });
-  try {
-    const types = (database.schema as { types?: Record<string, unknown> } | null)?.types ?? {};
-    if (!Object.prototype.hasOwnProperty.call(types, 'RunNode')) {
-      throw new Error(`${dir} is a database, but not a flow run history`);
-    }
-  } finally {
-    database.close();
-  }
+  const { types } = readDatabase(dir, (ears) => ears.catalog());
+  if (!types.some(({ name }) => name === 'RunNode')) throw new Error(`${dir} is a database, but not a flow run history`);
 }
 const isKnownDatabase = (name: string): name is DatabaseName => Object.hasOwn(DATABASES, name);
 
 /** The app's stores, by the backup folder each is copied to: the database always, the run history where there is one */
-export type BackupStores = { lmdb: BackupStore } & Partial<Record<Exclude<DatabaseName, 'lmdb'>, BackupStore>>;
+export type BackupStores = { database: BackupStore } & Partial<Record<Exclude<DatabaseName, 'database'>, BackupStore>>;
 
 const pathExists = (target: string): Promise<boolean> =>
   fsp.access(target).then(
@@ -95,8 +87,8 @@ const packsByType = (packs: Iterable<PackManifest>): Record<string, string> =>
 
 /**
  * Copies `stores`, and the media folder at `mediaPath`, into a new folder in `targetPath`. Each store is copied by elmdb itself
- * (`copyTo`, its compacted copy), so a backup taken while the app is running holds it as of one moment rather than
- * whatever the files happened to say as they were read. `packs` are the installed ones' manifests, which say whose data it is.
+ * (`copyTo`), so a backup taken while the app is running holds it as of one moment rather than whatever the files happened
+ * to say as they were read. `packs` are the installed ones' manifests, which say whose data it is.
  *
  * What says that a folder is a backup, its `metadata.json`, is written last, and one that fails is taken away again, so that
  * half a backup is never taken for a whole one.
@@ -185,7 +177,7 @@ export async function importDatabase(
     withReplacement?: (replace: () => Promise<RestoredBackup>) => Promise<RestoredBackup>;
   } = {},
 ): Promise<RestoredBackup> {
-  const temporary = await fsp.mkdtemp(path.join(path.dirname(stores.lmdb.path), '.apack-import-'));
+  const temporary = await fsp.mkdtemp(path.join(path.dirname(stores.database.path), '.apack-import-'));
   const candidate = path.join(temporary, 'candidate');
   const rollback = path.join(temporary, 'rollback');
   let preserveRollback = false;
@@ -265,7 +257,7 @@ export async function readBackupSummary(backupPath: string): Promise<BackupSumma
     const metadata = JSON.parse(await fsp.readFile(path.join(backupPath, 'metadata.json'), 'utf8'));
     // The databases a restore would bring back (see importDatabase)
     const databases = (metadata.databases as string[]).filter(isKnownDatabase);
-    if (!databases.includes('lmdb')) return null;
+    if (!databases.includes('database')) return null;
     return {
       timestamp: metadata.timestamp,
       databases,
@@ -314,7 +306,7 @@ export interface BackupContents {
 
 /**
  * Checks the backup at `dir` restores into this app and reads what it holds: its metadata lists the primary database
- * (`lmdb`), which is there and opens (so a backup in another storage format is refused here, not half-way through an
+ * (`database`), which is there and opens (so a backup in another storage format is refused here, not half-way through an
  * import; the refusal names the apack that made it when the backup recorded one). A listed database whose folder is missing
  * is reported as `missingDatabases`, and one this apack doesn't have as `unknownDatabases`, for the caller to decide
  * about. Throws naming what's wrong. `entityTypes` are the types to count, and any type the backup holds that isn't among them comes back as
@@ -333,10 +325,10 @@ export function readBackup(dir: string, entityTypes: Iterable<string> = [], vali
   const appVersion = typeof metadata.appVersion === 'string' ? metadata.appVersion : undefined;
   const unknownDatabases = metadata.databases.filter((name) => !isKnownDatabase(String(name))).map(String);
   const listed = metadata.databases.filter((name) => isKnownDatabase(String(name))) as DatabaseName[];
-  const missingDatabases = listed.filter((name) => !fs.existsSync(path.join(dir, name, 'data.mdb')));
-  if (!listed.includes('lmdb')) throw new Error("The backup doesn't include the database (lmdb)");
+  const missingDatabases = listed.filter((name) => !fs.existsSync(path.join(dir, name)));
+  if (!listed.includes('database')) throw new Error("The backup doesn't include the database");
   const databases = listed.filter((name) => !missingDatabases.includes(name));
-  if (!databases.includes('lmdb')) throw new Error(`The backup's lmdb folder is missing or has no data.mdb`);
+  if (!databases.includes('database')) throw new Error("The backup's database folder is missing");
 
   // Whether a backup can be restored is the files' answer, not the metadata's: a backup whose databases open is
   // restorable whatever metadata.json claims. What it recorded about its origin goes into the message, no more.
@@ -351,37 +343,37 @@ export function readBackup(dir: string, entityTypes: Iterable<string> = [], vali
   // Every database the import would put in place, so one this version can't read is found before anything is
   // replaced, not when the store opens the new files again
   for (const name of databases) refusing(() => DATABASES[name].check(path.join(dir, name)));
-  const database = refusing(() => openDatabase({ path: path.join(dir, 'lmdb'), readOnly: true }));
-  try {
-    // An engine over the backup's files, held to the schema they hold, since what a backup holds is what is being asked
-    const engine = createEarsEngine({ database });
-    validate?.(engine);
-    const perType = new Map(Object.entries(engine.admin.countEntities()));
-    const known = new Set(entityTypes);
-    const counts = [...known].sort().flatMap((type) => (perType.has(type) ? [[type, perType.get(type)!] as [string, number]] : []));
-    const packs = isRecord(metadata.entityTypes) ? metadata.entityTypes : {};
-    // With no types to check against there is nothing to call unknown, so an import that doesn't ask stays quiet
-    const unknownEntityTypes = [...perType]
-      .filter(([type]) => known.size > 0 && !known.has(type))
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([type, count]): UnknownEntityType => {
-        const pack = packs[type];
-        return { type, count, ...(typeof pack === 'string' && { pack }) };
-      });
+  const known = new Set(entityTypes);
+  const packs = isRecord(metadata.entityTypes) ? metadata.entityTypes : {};
+  // What the backup holds is what is asked, so its database is read by what it holds and by nothing that is installed
+  const { counts, unknownEntityTypes } = readDatabase(path.join(dir, 'database'), (ears) => {
+    validate?.(ears);
+    const held = ears
+      .catalog()
+      .types.filter(({ count }) => count > 0)
+      .toSorted((a, b) => a.name.localeCompare(b.name));
     return {
-      ...(typeof metadata.timestamp === 'number' && { timestamp: metadata.timestamp }),
-      ...(appVersion !== undefined && { appVersion }),
-      ...(isRecord(metadata.storageFormats) && { storageFormats: metadata.storageFormats }),
-      databases,
-      unknownDatabases,
-      missingDatabases,
-      unknownEntityTypes,
-      hasMedia: fs.existsSync(path.join(dir, 'media')),
-      counts,
+      counts: held.flatMap(({ name, count }) => (known.has(name) ? [[name, count] as [string, number]] : [])),
+      // With no types to check against there is nothing to call unknown, so an import that doesn't ask stays quiet
+      unknownEntityTypes: held
+        .filter(({ name }) => known.size > 0 && !known.has(name))
+        .map(({ name: type, count }): UnknownEntityType => {
+          const pack = packs[type];
+          return { type, count, ...(typeof pack === 'string' && { pack }) };
+        }),
     };
-  } finally {
-    database.close();
-  }
+  });
+  return {
+    ...(typeof metadata.timestamp === 'number' && { timestamp: metadata.timestamp }),
+    ...(appVersion !== undefined && { appVersion }),
+    ...(isRecord(metadata.storageFormats) && { storageFormats: metadata.storageFormats }),
+    databases,
+    unknownDatabases,
+    missingDatabases,
+    unknownEntityTypes,
+    hasMedia: fs.existsSync(path.join(dir, 'media')),
+    counts,
+  };
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);

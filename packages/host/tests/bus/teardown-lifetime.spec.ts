@@ -4,7 +4,7 @@ import { testPack } from '@apackdev/host/testing';
 import { startTestRuntime } from '@apackdev/sdk/testing';
 import { createAppBus } from '../../src/bus/app.ts';
 import { createBus, type BackendBus } from '../../src/bus/bus.ts';
-import { HOST_ENTITY_TYPES } from '../../src/app-state/index.ts';
+import { HOST_ENTITIES } from '../../src/app-state/index.ts';
 import { createPackRegistry } from '../../src/packs/registry.ts';
 
 let bus: BackendBus | undefined;
@@ -12,7 +12,7 @@ afterEach(() => bus?.stop());
 
 it('finishes state work and subscription cleanup before retiring runtime authority', () => {
   const registry = createPackRegistry();
-  startTestRuntime({ entityTypes: HOST_ENTITY_TYPES, packs: registry });
+  startTestRuntime({ rowRules: HOST_ENTITIES, packs: registry });
   const order: string[] = [];
   let retired = false;
   const read = () => {

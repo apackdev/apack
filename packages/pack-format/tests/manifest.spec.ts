@@ -1,4 +1,4 @@
-import { defineAction, defineFeature, defineFlow, definePack, defineStep, entity, optional, text } from '@apackdev/sdk/define';
+import { defineAction, defineFeature, defineFlow, definePack, defineStep, entity, optional, relation, text } from '@apackdev/sdk/define';
 import { describePack, type PackManifest } from '@apackdev/sdk/framework';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import type { z } from 'zod';
@@ -13,7 +13,19 @@ const manifest: PackManifest = describePack(
     features: {
       memos: defineFeature({
         description: 'Short notes',
-        entities: { Memo: entity({ title: text({ default: 'Untitled' }), body: optional(text()) }, { shortCode: 'MEM' }) },
+        entities: {
+          Memo: entity(
+            { title: text({ default: 'Untitled' }), body: optional(text()), mood: optional(text()) },
+            {
+              shortCode: 'MEM',
+              indexed: ['title', ['mood', 'title']],
+              search: { title: 2, body: 1 },
+              substrings: ['body'],
+              embed: { from: ['title', 'body'], chunk: 'paragraph', model: 'openai:text-embedding-3-small', dims: 256 },
+            },
+          ),
+        },
+        relations: { follows: relation({ acyclic: true, weighted: true }) },
         settings: { size: text({ default: 'small', label: 'Size', help: 'How large a memo is drawn' }) },
         settingsIcon: 'NotebookPen',
         commands: { add: ({ title }: { title: string }) => title },
@@ -29,6 +41,12 @@ const manifest: PackManifest = describePack(
 );
 /** The manifest as its file has it, with other things in it */
 const written = (changes: object): unknown => JSON.parse(JSON.stringify({ ...manifest, ...changes }));
+
+/** The manifest with its entity changed */
+const withMemo = (changes: object): unknown => {
+  const memos = manifest.features!.memos!;
+  return written({ features: { memos: { ...memos, entities: { Memo: { ...memos.entities!.Memo, ...changes } } } } });
+};
 
 /** A type part for part, whatever it was put together from */
 type Plain<T> = { readonly [K in keyof T]: Plain<T[K]> };
@@ -52,6 +70,12 @@ describe('the manifest of a built pack', () => {
       written({ scripts: [{ ...manifest.scripts![0], kind: 'macro' }] }),
       'apack.json scripts.0.kind: Invalid option: expected one of "action" | "prompt", received "macro"',
     ],
+    [
+      'with rows found by the answers of a model that only talks',
+      withMemo({ embed: { from: ['title'], model: 'anthropic:claude-opus-5-6', dims: 256 } }),
+      'apack.json features.memos.entities.Memo.embed.model: Must be a model that embeds',
+    ],
+    ['with a word that counts for nothing in a search', withMemo({ search: { title: 0 } }), 'features.memos.entities.Memo.search.title: '],
     ['with a version that is none', written({ version: 'v1.2' }), 'Its version "v1.2" isn\'t one'],
     ['with a version written otherwise', written({ version: ' 1.2.0' }), 'Its version " 1.2.0" isn\'t one'],
     ['for hosts nobody can tell', written({ hostVersion: 'recent' }), 'Its hostVersion "recent" is no range of versions'],

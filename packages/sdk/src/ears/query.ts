@@ -11,6 +11,7 @@ import type {
   LinkFilter,
   QueryBuilder,
   QueryOptions,
+  QueryPlan,
   SearchHit,
   SearchOptions,
   TypedQuery,
@@ -31,15 +32,37 @@ type Id = EARS.EntityId;
 type Row = Record<string, unknown>;
 type NativeRow = { readonly id: string; readonly typeName: string; readonly fields: Readonly<Row> };
 
+/** What the engine says of how it ran a query, in the words this package has for it */
+function planOf(ran: unknown): QueryPlan {
+  const { access_path, chosen_indexes, rows_scanned, links_scanned, rows_returned } = ran as {
+    access_path: string;
+    chosen_indexes: readonly string[];
+    rows_scanned: number;
+    links_scanned: number;
+    rows_returned: number;
+  };
+  return {
+    accessPath: access_path,
+    indexes: chosen_indexes,
+    rowsScanned: rows_scanned,
+    linksScanned: links_scanned,
+    rowsReturned: rows_returned,
+  };
+}
+
 /** How many a search by meaning answers unless told otherwise */
 const NEAREST = 10;
 
 const listOf = <T>(one: T | readonly T[]): readonly T[] => (Array.isArray(one) ? (one as readonly T[]) : [one as T]);
 
+/** Where elmdb keeps what a field held before it was declared as another kind of value */
+const PUT_ASIDE = '__archived_';
+
 /** A row as the app has it: its fields beside its id and its type */
 export function flatRow({ id, typeName, fields }: NativeRow): Row {
-  const { [EMBEDDED_BY]: _embeddedBy, ...held } = fields;
-  return { id, entityType: typeName, ...held };
+  const row: Row = { id, entityType: typeName };
+  for (const name in fields) if (name !== EMBEDDED_BY && !name.startsWith(PUT_ASIDE)) row[name] = fields[name];
+  return row;
 }
 
 /** Whether two values of a field are the same: a list's or an object's by what is in it */
@@ -300,7 +323,7 @@ export function createQuery({ engine, rulesOf, read, answer }: QuerySource): Typ
         answer(ask((stage) => edges(idsOf(stage), 'out', listOf(kinds), type === undefined ? undefined : listOf(type)))),
       inEdges: (kinds: string | readonly string[], type?: string | readonly string[]) =>
         answer(ask((stage) => edges(idsOf(stage), 'in', listOf(kinds), type === undefined ? undefined : listOf(type)))),
-      explain: () => ask((stage) => (cut(stage).query.explain({ kind: 'ids' }) as { explain?: unknown }).explain),
+      explain: () => ask((stage) => planOf(cut(stage).query.explain({ kind: 'ids' }).explain)),
       // The implementation answers every type there is, so it is written against none and given its types here
     } as unknown as QueryBuilder;
   };

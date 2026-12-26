@@ -1,40 +1,36 @@
 // What a write keeps of a row beside its fields: its id, its times, its short code, what it starts with, and a trash
 // that says since when, where a row can be written to and linked as anywhere else.
 import { beforeEach, describe, expect, it } from 'vitest';
-import { isEarsError, type AppEars, type EARS } from '../../src/ears/index.ts';
+import { isEarsError, type AppEars, type EARS, type RowRules } from '../../src/ears/index.ts';
 import { _openTestDatabase } from '../../src/testing/index.ts';
 
 const at = { time: 1000 };
 const clock = { now: () => at.time, after: () => () => {} };
 let ears: AppEars;
+let engine: ReturnType<typeof _openTestDatabase>['engine'];
+const RULES: Record<string, RowRules> = {
+  Note: {
+    shortCode: 'NTE',
+    fields: {
+      title: { type: 'string' },
+      state: { type: 'enum', values: ['open', 'done'] },
+      body: { type: 'string', optional: true },
+      due: { type: 'number', optional: true, nullable: true },
+      tags: { type: 'list', of: { type: 'string' }, optional: true },
+    },
+  },
+  Folder: { fields: { name: { type: 'string', optional: true } } },
+};
 
 beforeEach(() => {
   at.time = 1000;
-  ({ ears } = _openTestDatabase({
+  ({ ears, engine } = _openTestDatabase({
     entityTypes: ['Note', 'Folder', 'Loose'],
     relationKinds: ['has', 'near'],
     relationRules: { has: { acyclic: true }, near: { weighted: true } },
-    rowRules: {
-      Note: {
-        shortCode: 'NTE',
-        fields: {
-          title: { type: 'string' },
-          state: { type: 'enum', values: ['open', 'done'] },
-          body: { type: 'string', optional: true },
-          due: { type: 'number', optional: true, nullable: true },
-          tags: { type: 'list', of: { type: 'string' }, optional: true },
-        },
-      },
-      Folder: { fields: { name: { type: 'string', optional: true } } },
-    },
+    rowRules: RULES,
     rows: {
-      rulesOf: (type) =>
-        type === 'Note'
-          ? {
-              shortCode: 'NTE',
-              fields: { due: { type: 'number', optional: true, nullable: true }, body: { type: 'string', optional: true } },
-            }
-          : undefined,
+      rulesOf: (type) => RULES[type],
       defaultsOf: (type) => (type === 'Note' ? { state: 'open' } : undefined),
     },
     clock,
@@ -92,10 +88,16 @@ describe('create', () => {
         codeOf(() => note({ [name]: 1 })),
         name,
       ).toBe('INVALID_ARGUMENT');
-    expect(codeOf(() => ears.create('Note', {}))).toBeDefined();
-    expect(codeOf(() => note({ state: 'elsewhere' }))).toBeDefined();
-    expect(codeOf(() => note({ unheard: 1 }))).toBeDefined();
+    expect(() => ears.create('Note', {})).toThrow('create(\'Note\'): a row of it always has "title"');
+    for (const fields of [{ title: null }, { state: 'elsewhere' }, { title: 1 }]) {
+      expect(
+        codeOf(() => note(fields)),
+        JSON.stringify(fields),
+      ).toBe('VALIDATION_FAILED');
+    }
+    expect(codeOf(() => note({ unheard: 1 }))).toBe('UNKNOWN_FIELD');
     expect(ears.query.of('Note', { includeTrashed: true }).count()).toBe(0);
+    expect(ears.getField(note(), 'shortCode'), 'none of those took a number').toBe('NTE-1');
   });
 
   it('tells a field that holds null from one that is absent, where it may be either', () => {
@@ -124,11 +126,19 @@ describe('update', () => {
     expect([ears.getField(id, 'updatedAt'), ears.lastCommit()], 'nothing given is none').toEqual([3000, before]);
   });
 
+  it('changes a row that is older than a field it should have, and leaves it without that one', () => {
+    const id = engine.create('Note', { state: 'open', createdAt: 1, updatedAt: 1 }, 'Note-old') as EARS.EntityId;
+    ears.update(id, { body: 'b' });
+    expect(ears.get(id)).toMatchObject({ body: 'b', state: 'open' });
+    expect(ears.get(id)).not.toHaveProperty('title');
+  });
+
   it('refuses a row that is not there, a required field cleared and what the data writes itself', () => {
     const id = note();
     expect(codeOf(() => ears.update(missing, { title: 'b' }))).toBe('ENTITY_NOT_FOUND');
     expect(codeOf(() => ears.update(missing, {}))).toBe('ENTITY_NOT_FOUND');
-    expect(codeOf(() => ears.update(id, { title: null }))).toBeDefined();
+    expect(codeOf(() => ears.update(id, { title: null }))).toBe('VALIDATION_FAILED');
+    expect(codeOf(() => ears.upsert('Note', { id, title: null }))).toBe('VALIDATION_FAILED');
     for (const name of ['id', 'entityType', 'createdAt', 'updatedAt', 'trashedAt', 'shortCode']) {
       expect(
         codeOf(() => ears.update(id, { [name]: 1 })),

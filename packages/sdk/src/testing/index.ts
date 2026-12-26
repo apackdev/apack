@@ -37,11 +37,11 @@ export interface TestRuntimeStartOptions {
   entityTypes?: readonly string[];
   /** Relation kinds; later calls add theirs */
   relationKinds?: readonly string[];
-  /** What each entity type's created row is held to; later calls add theirs */
+  /** What the rows of an entity type are held to, named in `entityTypes` or here alone; later calls add theirs */
   rowRules?: Readonly<Record<string, RowRules>>;
   /** What a new row of an entity type starts with where it doesn't say; later calls add theirs */
   rowDefaults?: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
-  /** What each relation kind's edges are held to; later calls add theirs */
+  /** What the links of a relation kind are held to, named in `relationKinds` or here alone; later calls add theirs */
   relationRules?: Readonly<Record<string, RelationRules>>;
   /**
    * The registered packs the SDK's lookups read (the harness passes the registry it creates), under `testPacks`, which
@@ -81,10 +81,15 @@ let projections: ProjectionRunner | undefined;
 /** The process's test databases, each removed when it is replaced or the process exits */
 const databases = createTemporaryDatabases();
 
-/** What the test runtime's data is made of: every name, with its rules */
+/** Every name, with its rules where it has some */
+const withRules = <T extends object>(names: Iterable<string>, rules: Readonly<Record<string, T>>): Record<string, T | object> => ({
+  ...Object.fromEntries([...names].map((name) => [name, {}])),
+  ...rules,
+});
+/** What the test runtime's data is made of */
 const testRules = (): DataRules => ({
-  entities: Object.fromEntries([...entityTypes].map((type) => [type, rowRules.get(type) ?? {}])),
-  relations: Object.fromEntries([...relationKinds].map((kind) => [kind, relationRules.get(kind) ?? {}])),
+  entities: withRules(entityTypes, Object.fromEntries(rowRules)),
+  relations: withRules(relationKinds, Object.fromEntries(relationRules)),
 });
 
 /** A new database in a temporary directory of its own, held to `rules`, with the app's data in it */
@@ -126,10 +131,7 @@ export function _openTestDatabase({
   ...options
 }: Pick<TestRuntimeStartOptions, 'entityTypes' | 'relationKinds' | 'rowRules' | 'relationRules' | 'clock'>
   & Partial<Omit<EarsOptions, 'engine' | 'clock'>> = {}): OpenEars & { dispose(): void } {
-  const all: DataRules = {
-    entities: Object.fromEntries(types.map((type) => [type, rules[type] ?? {}])),
-    relations: Object.fromEntries(kinds.map((kind) => [kind, links[kind] ?? {}])),
-  };
+  const all: DataRules = { entities: withRules(types, rules), relations: withRules(kinds, links) };
   return openTemporary(all, { rows: _factsOf(all), ...(clock && { clock }), ...options });
 }
 

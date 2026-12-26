@@ -2,9 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createLogger } from '@apackdev/sdk/events';
 // One host writer composes declarations beneath explicit choices for every preference owner.
-import type { Ears } from '@elmdb/ears';
-import type { EARS } from '@apackdev/sdk';
-import { _afterUnitCommit } from '@apackdev/sdk/ears';
+import type { AppEars } from '@apackdev/sdk/ears';
 import { _settingsJsonProblems, type SettingsCatalog } from '@apackdev/sdk/framework';
 import { deepMerge, isEqual, isPlainObject } from '@apackdev/sdk/utils/pure';
 import {
@@ -18,17 +16,16 @@ import {
   type SettingsWriteCondition,
 } from '@apackdev/sdk';
 import type { SettingsChange } from '@apackdev/sdk/services';
+import { SETTINGS_ENTITY, SETTINGS_ROW, storedSettings } from '../../../database/settings-row.ts';
 import { getIn, removeIn, SettingsRefusedError, setIn } from '../document.ts';
 import { assertSettingsTarget, settingsDefinition } from '../target.ts';
 import { compileSettingsCatalog } from '../validation.ts';
 export type { SettingsChange, SettingsDocument };
 
-export const SETTINGS_ENTITY = 'Settings';
-const SETTINGS_ID = `${SETTINGS_ENTITY}-app` as EARS.EntityId;
 const logger = createLogger('settings');
 export interface SettingsStoreOptions {
-  /** The owning engine; test harnesses resolve the current engine after a reset. */
-  ears: () => Pick<Ears, 'query' | 'upsert'>;
+  /** The data it is in, asked each time: a test's harness has other data after a reset */
+  ears: () => Pick<AppEars, 'getField' | 'upsert' | 'afterCommit'>;
   catalog: () => SettingsCatalog;
   /** Omit only for a fixed catalog, such as a one-shot validator. */
   onCatalogChanged?: (listener: () => void) => () => void;
@@ -60,11 +57,7 @@ export function createSettingsStore({ ears, catalog, onCatalogChanged }: Setting
     declarations();
     return validation.defaults;
   }
-  function rawStored(): unknown {
-    const row = ears().query.ids(SETTINGS_ID).pickOne(['data']);
-    if (row === undefined) return {};
-    return structuredClone(row.data);
-  }
+  const rawStored = (): unknown => structuredClone(storedSettings(ears()));
   function stored(): SettingsOverrides {
     const value = rawStored();
     if (!isPlainObject(value)) throw new SettingsRefusedError(['The saved settings must be a JSON object']);
@@ -145,11 +138,10 @@ export function createSettingsStore({ ears, catalog, onCatalogChanged }: Setting
     const committed = structuredClone(next);
     const previousAdopted = adopted;
     const previousRevision = revision;
-    database.upsert(SETTINGS_ENTITY, { id: SETTINGS_ID, data: structuredClone(committed) });
+    database.upsert(SETTINGS_ENTITY, { id: SETTINGS_ROW, data: structuredClone(committed) });
     adopted = committed;
     revision++;
-    _afterUnitCommit(
-      database,
+    database.afterCommit(
       () => tell('written'),
       () => {
         adopted = previousAdopted;

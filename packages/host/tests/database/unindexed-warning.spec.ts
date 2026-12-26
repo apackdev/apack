@@ -1,36 +1,48 @@
-// The engine's warning of a `where` that filtered a type's rows for want of an index, as the app's database store hands
-// it on: the engine names the value index to declare, and the store adds where a pack declares one.
+// What a developer is told of a query that read a type's rows one by one: which code asked it, and what its pack declares to
+// have the database look them up.
 import * as path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import type { Ears } from '@apackdev/sdk/ears';
+import { _factsOf } from '@apackdev/sdk/runtime/internals';
 import { openDatabaseStore } from '../../src/database/open.ts';
 import { removeTempDirs, tempDir } from './fixtures.ts';
 
 afterEach(removeTempDirs);
 
-describe("the database store's warn", () => {
-  it('names the index to declare, and how a pack declares it', () => {
-    const warnings: string[] = [];
-    const { database, engine } = openDatabaseStore({
-      path: path.join(tempDir('unindexed-warning-'), 'db'),
-      schema: {
-        getRegisteredEntityTypes: () => new Set(['Task']),
-        getRegisteredRelationKinds: () => new Set(),
-        getRegisteredRoles: () => new Set(),
-      },
-      warn: (message) => warnings.push(message),
-    });
-    try {
-      engine.transact(() => {
-        for (let i = 0; i < 2_500; i++) engine.create('Task', { title: `Task ${i}` });
-      });
-      expect(engine.query('Task').where('title', 'Task 7').ids()).toHaveLength(1);
-      expect(warnings).toEqual([
-        expect.stringMatching(
-          /^where\('title'\) filtered 2500 Task rows without an index \(.*unindexed-warning\.spec\.ts.*\)\. Declare a value index on Task\.title: "indexes": \["title"\] in its row rules, which a pack writes as `indexed: \['title'\]` of its entity Task$/,
-        ),
-      ]);
-    } finally {
-      database.close();
-    }
+/** What is said of `read` over so many tasks, whose `state` alone is indexed */
+function saidOf(rows: number, read: (ears: Ears) => unknown): string[] {
+  const warnings: string[] = [];
+  const text = { type: 'string' } as const;
+  const rules = { entities: { Task: { fields: { title: text, state: text }, indexes: ['state'] } }, relations: {} };
+  using store = openDatabaseStore({
+    path: path.join(tempDir('unindexed-warning-'), 'db'),
+    schema: { dataRules: () => rules, rowFacts: _factsOf(rules) },
+    warn: (message) => warnings.push(message),
+  });
+  store.engine.batch((batch) => {
+    for (let i = 0; i < rows; i++) batch.create('Task', { title: `Task ${i}`, state: 'open', createdAt: 1, updatedAt: 1 });
+  });
+  read(store.ears);
+  return warnings;
+}
+
+describe('a query that read many rows one by one', () => {
+  it('is told of with the code that asked it and the index to declare', () => {
+    expect(saidOf(2_500, ({ query }) => query.of('Task').where('title', 'Task 7').ids())).toEqual([
+      expect.stringMatching(
+        /^A query read 2500 rows of Task one by one \(.*unindexed-warning\.spec\.ts.*\)\. The entity's `indexed: \['title'\]` would have the database look them up$/,
+      ),
+    ]);
+  });
+
+  it('is told of with the other declaration where it looked for a part of a text', () => {
+    expect(saidOf(2_500, ({ query }) => query.of('Task').where('title', { contains: 'sk 7' }).ids())).toEqual([
+      expect.stringContaining("`substrings: ['title']`"),
+    ]);
+  });
+
+  it('is nothing to tell of when the rows are few, or an index was there', () => {
+    expect(saidOf(500, ({ query }) => query.of('Task').where('title', 'Task 7').ids())).toEqual([]);
+    expect(saidOf(2_500, ({ query }) => query.of('Task').where('state', 'closed').ids())).toEqual([]);
   });
 });

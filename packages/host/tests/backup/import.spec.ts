@@ -1,15 +1,13 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
-import { createEarsEngine, type EARS, type EarsDatabase } from '@elmdb/ears';
-import { untypedCreate } from '@apackdev/sdk/ears';
+import type { EARS } from '@apackdev/sdk/ears';
 import { bindHost } from '@apackdev/sdk/runtime';
 import { unbindHost } from '@apackdev/sdk/runtime/internals';
-import { openDatabase } from '@elmdb/ears/database';
 import { testPack } from '@apackdev/host/testing';
 import { _appDataPaths } from '@apackdev/sdk/utils';
 import { databaseBackupStore, importDatabase } from '../../src/backup/index.ts';
-import { openDatabaseStore } from '../../src/database/open.ts';
+import { openDatabaseStore, readDatabase, type OpenStore } from '../../src/database/open.ts';
 import { readInstalledSchema } from '../../src/database/schema.ts';
 import { createSettingsBackupValidator } from '../../src/features/settings/be/backup.ts';
 import { settingsCatalogOf } from '../../src/packs/catalog.ts';
@@ -28,7 +26,7 @@ import {
   writeData,
 } from '../database/fixtures.ts';
 
-const stores: EarsDatabase[] = [];
+const stores: OpenStore[] = [];
 const retained: string[] = [];
 afterEach(() => {
   vi.restoreAllMocks();
@@ -44,39 +42,29 @@ const validate = createSettingsBackupValidator(settingsCatalogOf([]));
 const note = (id: string) => id as EARS.EntityId;
 
 /** The ids of the notes in the database at `dir` */
-function notesAt(dir: string): string[] {
-  const database = openDatabase({ path: dir, readOnly: true });
-  try {
-    return createEarsEngine({ database }).query('Note').ids();
-  } finally {
-    database.close();
-  }
-}
+const notesAt = (dir: string) => readDatabase(dir, (ears) => ears.query.of('Note').ids());
 
 async function fixture(settings: unknown = {}) {
   const source = tempDir('settings-backup-source-');
-  await writeData(source, () => {
-    untypedCreate('Settings', { id: 'Settings-app' as EARS.EntityId }).set('data', settings);
-  });
+  writeData(source, (ears) => ears.create('Settings', { id: 'Settings-app' as EARS.EntityId, data: settings }));
   const backup = tempDir('settings-backup-candidate-');
-  fs.cpSync(_appDataPaths(source).lmdb, path.join(backup, 'lmdb'), { recursive: true });
-  fs.writeFileSync(path.join(backup, 'metadata.json'), JSON.stringify({ databases: ['lmdb'] }));
+  fs.cpSync(_appDataPaths(source).database, path.join(backup, 'database'), { recursive: true });
+  fs.writeFileSync(path.join(backup, 'metadata.json'), JSON.stringify({ databases: ['database'] }));
   // The backup's database declares the notes the cases write, as the app's would
-  const original = openWithTypes(path.join(backup, 'lmdb'), ['Note']);
-  original.engine.create('Note', { id: note('Note-candidate') });
-  original.database.close();
+  const original = openWithTypes(path.join(backup, 'database'), ['Note']);
+  original.ears.create('Note', { id: note('Note-candidate') });
+  original.close();
   fs.mkdirSync(path.join(backup, 'media'));
   fs.writeFileSync(path.join(backup, 'media', 'asset.txt'), 'candidate');
   const current = tempDir('settings-backup-current-');
   const paths = _appDataPaths(current);
-  const { database, engine } = openDatabaseStore({
-    path: paths.lmdb,
+  const store = openDatabaseStore({
+    path: paths.database,
     schema: schemaWith(readInstalledSchema(schemaContext(current)), ['Note', 'Relic']),
   });
-  stores.push(database);
-  const notes = engine;
-  notes.create('Note', { id: note('Note-current') });
-  return { backup, database, engine, notes, current, media: paths.media };
+  stores.push(store);
+  store.ears.create('Note', { id: note('Note-current') });
+  return { backup, store, engine: store.engine, notes: store.ears, current, media: paths.media, folder: path.dirname(paths.database) };
 }
 
 function appData(f: Awaited<ReturnType<typeof fixture>>, packs = createPackRegistry(), stopPack: StopPack = async () => {}) {
@@ -84,8 +72,7 @@ function appData(f: Awaited<ReturnType<typeof fixture>>, packs = createPackRegis
   vi.stubEnv('APACK_USER_DATA_DIR', f.current);
   const runtime = createHostRuntime({
     runHistory: _openTestRunHistory(),
-    database: f.database,
-    engine: f.engine,
+    data: f.store,
     packs,
     stopPack,
     appVersion: '1.0.0',
@@ -97,7 +84,7 @@ function appData(f: Awaited<ReturnType<typeof fixture>>, packs = createPackRegis
 
 it('names the pack whose rows it brings back while that doesn’t run, and only the type of rows no pack declared', async () => {
   const f = await fixture();
-  f.engine.create('Relic');
+  f.notes.transact(() => f.notes.create('Relic'));
   const packs = createPackRegistry();
   // Installed and turned off, so nothing registered what it stores
   const { packsDir } = schemaContext(f.current);
@@ -113,14 +100,14 @@ it('names the pack whose rows it brings back while that doesn’t run, and only 
     { type: 'Note', count: 1, pack: 'Notebook' },
     { type: 'Relic', count: 1 },
   ]);
-  expect(f.notes.query('Note').ids()).toEqual(['Note-current']);
+  expect(f.notes.query.of('Note').ids()).toEqual(['Note-current']);
 });
 
 it('stops a pack of which a migration fails over the rows it brings back, and brings them back all the same', async () => {
   const f = await fixture();
   const packs = createPackRegistry();
   const up = () => {
-    throw new Error(`no title in ${f.notes.query('Note').ids()}`);
+    throw new Error(`no title in ${f.notes.query.of('Note').ids()}`);
   };
   packs.registerPack(
     testPack({ id: 'notebook', name: 'Notebook', migrations: { pack: { '1.0.0': { description: 'Give every note a title', up } } } }),
@@ -132,25 +119,25 @@ it('stops a pack of which a migration fails over the rows it brings back, and br
   await appData(f, packs, stopped).importBackup(f.backup);
 
   expect(stopped.mock.calls).toEqual([['notebook', 'its migration to 1.0.0 failed: no title in Note-candidate']]);
-  expect(f.notes.query('Note').ids()).toEqual(['Note-candidate']);
+  expect(f.notes.query.of('Note').ids()).toEqual(['Note-candidate']);
 });
 
 it('restores the incumbent when installing the imported data fails', async () => {
   const f = await fixture();
   const service = appData(f);
-  vi.spyOn(f.database, 'replaceWith').mockImplementationOnce(() => {
+  vi.spyOn(f.engine.admin, 'replaceWith').mockImplementationOnce(() => {
     throw new Error('candidate refused');
   });
   await expect(service.importBackup(f.backup)).rejects.toThrow('candidate refused');
-  expect(f.notes.query('Note').ids()).toEqual(['Note-current']);
+  expect(f.notes.query.of('Note').ids()).toEqual(['Note-current']);
   expect(fs.existsSync(f.media)).toBe(false);
-  expect(fs.readdirSync(path.dirname(f.database.path)).filter((name) => name.startsWith('.apack-import-'))).toEqual([]);
+  expect(fs.readdirSync(f.folder).filter((name) => name.startsWith('.apack-import-'))).toEqual([]);
 });
 
 it('preserves the recovery error and a durable copy when import and restoring both fail', async () => {
   const f = await fixture();
   const service = appData(f);
-  vi.spyOn(f.database, 'replaceWith').mockImplementation(() => {
+  vi.spyOn(f.engine.admin, 'replaceWith').mockImplementation(() => {
     throw new Error('replace failed');
   });
   let failure: unknown;
@@ -162,25 +149,25 @@ it('preserves the recovery error and a durable copy when import and restoring bo
   expect(failure).toBeInstanceOf(AggregateError);
   const rollback = (failure as AggregateError).message.split('saved in ')[1];
   retained.push(path.dirname(rollback));
-  expect(path.dirname(path.dirname(rollback))).toBe(path.dirname(f.database.path));
-  expect(notesAt(path.join(rollback, 'lmdb'))).toEqual(['Note-current']);
+  expect(path.dirname(path.dirname(rollback))).toBe(f.folder);
+  expect(notesAt(path.join(rollback, 'database'))).toEqual(['Note-current']);
 });
 
 it('refuses invalid settings before entering replacement or touching the live database', async () => {
-  const { backup, database, notes, media } = await fixture({ app: { projects: 'invalid' } });
+  const { backup, engine, notes, media } = await fixture({ app: { projects: 'invalid' } });
   const replace = vi.fn();
-  const replaceWith = vi.spyOn(database, 'replaceWith');
+  const replaceWith = vi.spyOn(engine.admin, 'replaceWith');
   await expect(
-    importDatabase({ lmdb: databaseBackupStore(database) }, backup, media, { validate, log, withReplacement: replace }),
+    importDatabase({ database: databaseBackupStore(engine) }, backup, media, { validate, log, withReplacement: replace }),
   ).rejects.toThrow();
   expect(replace).not.toHaveBeenCalled();
   expect(replaceWith).not.toHaveBeenCalled();
-  expect(notes.query('Note').ids()).toEqual(['Note-current']);
+  expect(notes.query.of('Note').ids()).toEqual(['Note-current']);
 });
 
 it('installs the validated copy even when the original backup is removed after preflight', async () => {
-  const { backup, database, notes, media } = await fixture();
-  await importDatabase({ lmdb: databaseBackupStore(database) }, backup, media, {
+  const { backup, engine, notes, media } = await fixture();
+  await importDatabase({ database: databaseBackupStore(engine) }, backup, media, {
     validate,
     log,
     withReplacement: async (replace) => {
@@ -188,20 +175,20 @@ it('installs the validated copy even when the original backup is removed after p
       return replace();
     },
   });
-  expect(notes.query('Note').ids()).toEqual(['Note-candidate']);
+  expect(notes.query.of('Note').ids()).toEqual(['Note-candidate']);
   expect(fs.readFileSync(path.join(media, 'asset.txt'), 'utf8')).toBe('candidate');
 });
 
 it('restores live data and the absence of media when accepting the imported data fails', async () => {
-  const { backup, database, notes, media } = await fixture();
+  const { backup, engine, notes, media } = await fixture();
   const accept = vi.fn(async () => {
-    expect(notes.query('Note').ids()).toEqual(['Note-candidate']);
+    expect(notes.query.of('Note').ids()).toEqual(['Note-candidate']);
     throw new Error('refused');
   });
-  await expect(importDatabase({ lmdb: databaseBackupStore(database) }, backup, media, { validate, log, accept })).rejects.toThrow(
+  await expect(importDatabase({ database: databaseBackupStore(engine) }, backup, media, { validate, log, accept })).rejects.toThrow(
     'refused',
   );
   expect(accept).toHaveBeenCalled();
-  expect(notes.query('Note').ids()).toEqual(['Note-current']);
+  expect(notes.query.of('Note').ids()).toEqual(['Note-current']);
   expect(fs.existsSync(media)).toBe(false);
 });

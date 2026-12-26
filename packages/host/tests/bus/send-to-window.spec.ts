@@ -5,12 +5,12 @@ import { state } from '@apackdev/state';
 import { testPack } from '@apackdev/host/testing';
 import { currentClient, untypedBroadcast, untypedSendToWindow } from '@apackdev/sdk/events';
 import { startTestRuntime, testRootEvents } from '@apackdev/sdk/testing';
-import { HOST_ENTITY_TYPES } from '../../src/app-state/index.ts';
+import { HOST_ENTITIES } from '../../src/app-state/index.ts';
 import { createAppBus, type BackendBus } from '../../src/bus/index.ts';
 import { createPackRegistry } from '../../src/packs/registry.ts';
 
 const registry = createPackRegistry();
-startTestRuntime({ entityTypes: HOST_ENTITY_TYPES, packs: registry });
+startTestRuntime({ rowRules: HOST_ENTITIES, packs: registry });
 
 const MEMOS = 'memo-pack/memos';
 

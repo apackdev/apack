@@ -64,10 +64,17 @@ export const embedIndex = ({ model }: EmbedRule) => `vector:${model}`;
 /** Holds what a row's text was embedded by (`embeddedBy`), and nothing while it waits for that. No row that is read has it */
 export const EMBEDDED_BY = 'embeddedBy';
 
-/** The field that the content of a pack finds a row it wrote by. Any entity's row may have it */
+/** What the content of a pack finds a row it wrote by, and what it wrote into it. Any entity's row may have them */
 const CONTENT_KEY = 'contentKey';
+const CONTENT_HASH = 'contentHash';
 
 const absent = <F extends FieldDefinition>(field: F) => ({ ...field, optional: true });
+/**
+ * A field of a pack's. The database holds what kind of value it has, and lets it be absent or `null`: rows may be older than
+ * the field, and a database that refused them would refuse the pack. Whether a row may do without it is asked as the row is
+ * written (`create-ears.ts`)
+ */
+const held = (field: FieldType) => ({ ...typeOf(field), optional: true, nullable: true });
 
 /** What the data writes itself, on every row */
 const STAMPS: Readonly<Record<string, FieldDefinition>> = {
@@ -75,6 +82,7 @@ const STAMPS: Readonly<Record<string, FieldDefinition>> = {
   updatedAt: absent({ type: 'number' }),
   trashedAt: absent({ type: 'number' }),
   [CONTENT_KEY]: absent({ type: 'string' }),
+  [CONTENT_HASH]: absent({ type: 'string' }),
 };
 
 function typeOf(field: FieldType): FieldDefinition {
@@ -97,24 +105,24 @@ export const isTextList = (rule: FieldType | undefined): boolean =>
 
 function entityDefinition(type: string, rules: RowRules): TypeDefinition {
   const { fields, shortCode, indexes = [], search, substrings, embed } = rules;
-  const held: Record<string, FieldDefinition> = {
+  const all: Record<string, FieldDefinition> = {
     ...STAMPS,
     ...(shortCode !== undefined && { shortCode: absent({ type: 'string' }) }),
     ...(embed && { [EMBEDDED_BY]: absent({ type: 'string' }) }),
   };
-  for (const [name, { optional, nullable, ...field }] of Object.entries(fields ?? {})) {
-    if (Object.hasOwn(held, name) || name === 'id' || name === 'entityType') {
+  for (const [name, field] of Object.entries(fields ?? {})) {
+    if (Object.hasOwn(all, name) || name === 'id' || name === 'entityType') {
       throw new Error(`The entity ${type} has a field "${name}": every row has that already, and the data writes it`);
     }
-    held[name] = { ...typeOf(field), ...(optional && { optional }), ...(nullable && { nullable }) };
+    all[name] = held(field);
   }
 
   const found: Record<string, IndexDefinition> = { [CONTENT_KEY]: { kind: 'value', fields: [CONTENT_KEY] } };
   const named = (names: readonly string[]) => {
     for (const name of names) {
-      if (Object.hasOwn(held, name)) continue;
+      if (Object.hasOwn(all, name)) continue;
       if (fields) throw new Error(`The entity ${type} is found by "${name}", a field it doesn't have`);
-      held[name] = absent({ type: 'any' });
+      all[name] = held({ type: 'any' });
     }
     return [...names];
   };
@@ -136,10 +144,9 @@ function entityDefinition(type: string, rules: RowRules): TypeDefinition {
     found[EMBEDDED_BY] = { kind: 'value', fields: [EMBEDDED_BY] };
   }
   return {
-    fields: held,
+    fields: all,
     indexes: found,
     ...(!fields && { additionalFields: true }),
-    ...(shortCode !== undefined && { shortCode }),
   };
 }
 

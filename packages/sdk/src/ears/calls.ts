@@ -60,7 +60,8 @@ const ROOTS = ['/packages/', '/node_modules/', '/packs/'];
 const SITE_FRAMES = 3;
 const STACK_DEPTH = 40;
 
-function siteOfCaller(): string {
+/** Which code asks the database, as `CallSite.site` has it @internal */
+export function _callSite(): string {
   const limit = Error.stackTraceLimit;
   Error.stackTraceLimit = STACK_DEPTH;
   const stack = new Error().stack ?? '';
@@ -140,7 +141,7 @@ export function createCallCounting(): { counting: CallCounting; recorder: CallRe
           unit.writes += 1;
           return run();
         }
-        const site = siteOfCaller();
+        const site = _callSite();
         const own = { writes: kind === 'write' ? 1 : 0 };
         if (kind === 'unit') unit = own;
         if (kind === 'read') isInRead = true;

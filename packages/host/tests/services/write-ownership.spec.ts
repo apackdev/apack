@@ -15,7 +15,7 @@ import { openDatabaseStore } from '../../src/database/open.ts';
 import { runnablePack, writeBuild } from '../../src/testing/builds.ts';
 import { createApplicationSystem, createPacks, hostPack } from '../../src/features/index.ts';
 import { SettingsRefusedError } from '../../src/features/settings/document.ts';
-import { HOST_ENTITY_TYPES } from '../../src/app-state/index.ts';
+import { HOST_ENTITIES } from '../../src/app-state/index.ts';
 import { createPackRegistry } from '../../src/packs/registry.ts';
 import { createHostRuntime } from '../../src/services/index.ts';
 import { createViewHost } from '../../src/views/index.ts';
@@ -28,14 +28,13 @@ afterEach(() => {
 /** The app over a database in memory, or over one in `userDataDir`, whose schema is what the registered packs say it is */
 function startApp({ userDataDir }: { userDataDir?: string } = {}) {
   const packs = createPackRegistry();
-  const { database, engine } = userDataDir
+  const data = userDataDir
     ? openDatabaseStore({ path: path.join(userDataDir, 'app.elmdb'), schema: packs })
-    : _openTestDatabase({ entityTypes: HOST_ENTITY_TYPES });
+    : _openTestDatabase({ rowRules: HOST_ENTITIES });
   const runHistory = _openTestRunHistory();
   const runtime = createHostRuntime({
-    database,
+    data,
     runHistory,
-    engine,
     transport: { rootEvents: testRootEvents },
     appVersion: '1.0.0',
     packs,
@@ -55,8 +54,8 @@ function startApp({ userDataDir }: { userDataDir?: string } = {}) {
   undo.push(() => {
     bus.stop();
     if (!userDataDir) return;
-    database.close();
-    runHistory.database.close();
+    data.engine.admin.close();
+    runHistory.engine.admin.close();
   });
   const ask = (to: string, name: string, args: object = {}) =>
     new Promise<PortOutcome>((resolve) => bus.ask({ to, name, args, onProgress: () => {}, onDone: resolve }));
@@ -141,7 +140,7 @@ describe('what the app writes for a caller outside every unit', () => {
     ] as const) {
       expect(await ask('host/packs', name, args(packWith(id, entityType)))).toMatchObject({ ok: true, value: { packId: id } });
       runtime.ears.transact(() => runtime.ears.create(entityType, { label: 'made' }));
-      expect(runtime.ears.query(entityType).ids(), 'an entity type the database knows from then on').toHaveLength(1);
+      expect(runtime.ears.query.of(entityType).ids(), 'an entity type the database knows from then on').toHaveLength(1);
     }
   });
 

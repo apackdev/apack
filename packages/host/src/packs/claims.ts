@@ -3,7 +3,7 @@
 // taken is refused before any of its code runs, and before it takes the place of a build that works.
 import type { CatalogPack, FeatureManifest, PackManifest } from '@apackdev/sdk/framework';
 import { resolveName } from '@apackdev/sdk/define';
-import { HOST_ENTITY_TYPES } from '../app-state/index.ts';
+import { HOST_ENTITIES } from '../app-state/index.ts';
 
 type Claim = readonly [name: string, by: string];
 
@@ -11,8 +11,6 @@ type Claim = readonly [name: string, by: string];
 const PARTS = [
   ['entities', 'Entity type'],
   ['relations', 'Relation kind'],
-  ['roles', 'Role'],
-  ['ranks', 'Rank index'],
   ['services', 'Service'],
   ['flowEvents', 'Flow event'],
   ['artifacts', 'Artifact'],
@@ -41,7 +39,7 @@ function* claimsOf({ id, features, dsl, textEditor, appExtensions }: PackManifes
 }
 
 /** What the app keeps for itself in the database that it shares with the packs */
-const OF_THE_APP: readonly Claim[] = HOST_ENTITY_TYPES.map((type) => [`Entity type "${type}"`, 'apack']);
+const OF_THE_APP: readonly Claim[] = Object.keys(HOST_ENTITIES).map((type) => [`Entity type "${type}"`, 'apack']);
 
 /**
  * Which of `packs` can't be on together with those before it, by id, each with a name of it that is taken and by whom. One

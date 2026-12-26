@@ -1,6 +1,5 @@
 // The packs' start over hydrated data, as a boot and an app reset (services.appData.reset()) run it
-import type { Ears } from '@elmdb/ears';
-import { boundEars } from '@apackdev/sdk/ears';
+import { boundEars, type Ears } from '@apackdev/sdk/ears';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { runAppMigrations, runPackMigrations } from '../../migrations/index.ts';
 import type { PackRegistry } from '../registry.ts';
@@ -13,8 +12,8 @@ export type StopPack = (packId: string, problem: string) => Promise<void>;
  * Each registered pack's onInit, then the app's and each pack's migrations, then every pack's content, unless the app's
  * migrations failed. A pack of which its onInit or a migration of its own failed is stopped, and the others go on.
  */
-export async function startPacks(registry: PackRegistry, stopPack: StopPack, engine?: Pick<Ears, 'transact'>): Promise<void> {
-  const transact = <T>(fn: () => T): T => (engine ?? boundEars()).transact(fn);
+export async function startPacks(registry: PackRegistry, stopPack: StopPack, ears?: Pick<Ears, 'transact'>): Promise<void> {
+  const transact = <T>(fn: () => T): T => (ears ?? boundEars()).transact(fn);
   for (const { packId, onInit } of registry.getLifecycleHooks()) {
     if (!onInit) continue;
     try {

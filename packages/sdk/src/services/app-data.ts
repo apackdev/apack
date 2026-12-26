@@ -1,5 +1,5 @@
 /** A store a backup can hold: the database, or the run history. API keys are never backed up. */
-export type BackupDatabase = 'lmdb' | 'runHistory';
+export type BackupDatabase = 'database' | 'runHistory';
 
 export interface BackupSummary {
   timestamp: number;

@@ -5,32 +5,32 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
-import type { EARS } from '@elmdb/ears';
+import type { EARS } from '@apackdev/sdk/ears';
 import type { RunHistory, RunNode, RunNodeId, RunNodeStart } from '@apackdev/sdk/services';
 import { _openTestRunHistory } from '@apackdev/sdk/testing';
-import { openRunHistory, type RunsDatabase } from '../../src/database/open.ts';
+import { openRunHistory, type OpenStore } from '../../src/database/open.ts';
 import { createRunHistory, RUN_HISTORY_RETENTION_MS } from '../../src/services/run-history.ts';
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'run-history-'));
-const open: Array<Pick<RunsDatabase, 'database'>> = [];
+const open: Array<Pick<OpenStore, 'engine'>> = [];
 afterEach(() => {
-  for (const runs of open.splice(0)) runs.database.close();
+  for (const { engine } of open.splice(0)) engine.admin.close();
 });
 afterAll(() => fs.rmSync(root, { recursive: true, force: true }));
 
 /** The app's run history at a directory of its own */
-const onDisk = (dir = path.join(fs.mkdtempSync(path.join(root, 'case-')), 'run-history')): RunsDatabase => {
+const onDisk = (dir = path.join(fs.mkdtempSync(path.join(root, 'case-')), 'run-history')): OpenStore => {
   const runs = openRunHistory(dir);
   open.push(runs);
   return runs;
 };
 
 const STORES: Record<string, () => RunHistory> = {
-  'on disk': () => createRunHistory(onDisk().engine),
+  'on disk': () => createRunHistory(onDisk().ears),
   'of the test runtime': () => {
     const runs = _openTestRunHistory();
     open.push(runs);
-    return createRunHistory(runs.engine);
+    return createRunHistory(runs.ears);
   },
 };
 
@@ -42,12 +42,12 @@ function node(history: RunHistory, fields: { kind: RunNode['kind'] } & Record<st
 let made = 0;
 /** A node as a run long ago left it, written to the database directly: times a running app would never give it */
 function recorded(
-  runs: RunsDatabase,
+  runs: OpenStore,
   fields: { kind: RunNode['kind']; startedAt: number; parentId?: RunNodeId } & Record<string, unknown>,
 ): RunNodeId {
   const id = `RunNode-old${String(made++).padStart(6, '0')}` as RunNodeId;
-  const parent = fields.parentId === undefined ? undefined : runs.engine.getRow(fields.parentId as unknown as EARS.EntityId);
-  runs.engine.create('RunNode', {
+  const parent = fields.parentId === undefined ? undefined : runs.ears.get(fields.parentId as unknown as EARS.EntityId);
+  runs.ears.create('RunNode', {
     label: fields.kind,
     status: 'completed',
     ...fields,
@@ -215,10 +215,10 @@ describe("the app's run history", () => {
   it('stops what the last session left active as it opens', () => {
     const dir = path.join(fs.mkdtempSync(path.join(root, 'case-')), 'run-history');
     const first = openRunHistory(dir);
-    const left = node(createRunHistory(first.engine), { kind: 'flow' });
-    first.database.close();
+    const left = node(createRunHistory(first.ears), { kind: 'flow' });
+    first.close();
 
-    expect(createRunHistory(onDisk(dir).engine).get(left)?.status).toBe('stopped');
+    expect(createRunHistory(onDisk(dir).ears).get(left)?.status).toBe('stopped');
   });
 
   it('orders and pages by id when ids were not made in that order, as after the clock was set back', () => {
@@ -227,7 +227,7 @@ describe("the app's run history", () => {
     const ids = ['RunNode-c', 'RunNode-b', 'RunNode-a'] as RunNodeId[];
     const parent = recorded(runs, { kind: 'flow', flowId: 'my-pack/count', startedAt: Date.now() });
     for (const id of ids) {
-      runs.engine.create('RunNode', {
+      runs.ears.create('RunNode', {
         id: id as unknown as EARS.EntityId,
         kind: 'flow',
         flowId: 'my-pack/count',
@@ -238,7 +238,7 @@ describe("the app's run history", () => {
         parentId: parent,
       });
     }
-    const history = createRunHistory(runs.engine);
+    const history = createRunHistory(runs.ears);
     const pages = (find: (cursor?: RunNodeId) => RunNode[]) => {
       const seen: RunNodeId[] = [];
       for (let page = find(); page.length > 0; page = find(seen.at(-1))) seen.push(...page.map((each) => each.id));
@@ -262,9 +262,9 @@ describe("the app's run history", () => {
     const step = recorded(runs, { kind: 'step', parentId: session, startedAt: old });
     const nested = recorded(runs, { kind: 'flow', parentId: step, startedAt: old });
     const its = recorded(runs, { kind: 'step', parentId: nested, startedAt: old });
-    runs.database.close();
+    runs.close();
 
-    const history = createRunHistory(onDisk(dir).engine);
+    const history = createRunHistory(onDisk(dir).ears);
     expect([session, step, nested, its].map((id) => history.get(id))).toEqual([undefined, undefined, undefined, undefined]);
   });
 
@@ -277,9 +277,9 @@ describe("the app's run history", () => {
     const endedStep = recorded(runs, { kind: 'step', parentId: ended, startedAt: old });
     const running = recorded(runs, { kind: 'flow', status: 'active', startedAt: old });
     const runningStep = recorded(runs, { kind: 'step', parentId: running, startedAt: old });
-    runs.database.close();
+    runs.close();
 
-    const history = createRunHistory(onDisk(dir).engine);
+    const history = createRunHistory(onDisk(dir).ears);
     expect([ended, endedStep, running, runningStep].every((id) => history.get(id) !== undefined)).toBe(true);
   });
 
@@ -287,25 +287,29 @@ describe("the app's run history", () => {
     const dir = path.join(fs.mkdtempSync(path.join(root, 'case-')), 'run-history');
     // Files elmdb can't read where the history should be, as damage or another program's leave them
     fs.mkdirSync(dir);
-    fs.writeFileSync(path.join(dir, 'data.mdb'), Buffer.alloc(16384, 7));
-    expect(() => openRunHistory(dir, { readOnly: true })).toThrow(/isn't a file this LMDB reads/);
+    fs.writeFileSync(path.join(dir, 'data'), Buffer.alloc(16384, 7));
+    expect(() => openRunHistory(dir, { readOnly: true })).toThrow(expect.objectContaining({ code: 'NOT_A_DATABASE' }));
 
-    const history = createRunHistory(onDisk(dir).engine);
+    const history = createRunHistory(onDisk(dir).ears);
     expect(history.get(node(history, { kind: 'flow' }))).toBeDefined();
     const aside = fs.readdirSync(path.dirname(dir)).filter((name) => name.startsWith('run-history.unreadable-'));
     expect(aside).toHaveLength(1);
-    expect(fs.existsSync(path.join(path.dirname(dir), aside[0], 'data.mdb'))).toBe(true);
+    expect(fs.existsSync(path.join(path.dirname(dir), aside[0], 'data'))).toBe(true);
   });
 
-  it('throws for a failure that says nothing about the files, and leaves the history where it is', () => {
-    const dir = path.join(fs.mkdtempSync(path.join(root, 'case-')), 'run-history');
-    const held = openRunHistory(dir);
-    try {
-      // The process has it open already: a refusal of this open, not of what the files hold
-      expect(() => openRunHistory(dir)).toThrow(expect.objectContaining({ code: 'ALREADY_OPEN' }));
-      expect(fs.readdirSync(path.dirname(dir))).toEqual(['run-history']);
-    } finally {
-      held.database.close();
-    }
-  });
+  // A folder that this user may not read is no damage. Windows has no such mode to set
+  it.skipIf(process.platform === 'win32')(
+    'throws for a failure that says nothing about the files, and leaves the history where it is',
+    () => {
+      const dir = path.join(fs.mkdtempSync(path.join(root, 'case-')), 'run-history');
+      openRunHistory(dir).close();
+      fs.chmodSync(dir, 0);
+      try {
+        expect(() => openRunHistory(dir)).toThrow(expect.objectContaining({ code: 'IO' }));
+        expect(fs.readdirSync(path.dirname(dir))).toEqual(['run-history']);
+      } finally {
+        fs.chmodSync(dir, 0o755);
+      }
+    },
+  );
 });

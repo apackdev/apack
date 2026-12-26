@@ -4,7 +4,7 @@ import { EMBEDDED_BY } from './row-rules.ts';
 import type { Catalog } from './types.ts';
 
 /** Fields that any row may have and few do, so an entity is said to have them only when a row does */
-const RARE = ['trashedAt', 'contentKey'];
+const RARE = ['trashedAt', 'contentKey', 'contentHash'];
 /** How many rows tell what fields an entity has that declares none */
 const SAMPLED = 100;
 

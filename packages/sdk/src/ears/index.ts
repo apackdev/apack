@@ -42,6 +42,7 @@ export type {
   RowArg,
   RowIdentity,
   SearchHighlights,
+  QueryPlan,
   SearchHit,
   SearchOptions,
   ShapeOf,

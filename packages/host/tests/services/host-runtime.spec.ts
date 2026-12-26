@@ -8,18 +8,17 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { EARS, EarsDatabase } from '@elmdb/ears';
-import { _bindEars } from '@apackdev/sdk/ears';
+import { _bindEars, type EARS } from '@apackdev/sdk/ears';
 import { bindHost } from '@apackdev/sdk/runtime';
 import { unbindHost } from '@apackdev/sdk/runtime/internals';
-import { _createTestEngine, _openTestRunHistory, _openTestDatabase, testRootEvents } from '@apackdev/sdk/testing';
+import { _openTestRunHistory, _openTestDatabase, testRootEvents } from '@apackdev/sdk/testing';
 import { createHostRuntime } from '../../src/services/index.ts';
 import { inference } from '../../src/services/inference.ts';
 import { secrets } from '../../src/services/secrets.ts';
 import { secretsStore } from '../../src/secrets/index.ts';
 import { createPackRegistry } from '../../src/packs/registry.ts';
 import { startPacks, type StopPack } from '../../src/packs/runtime/start.ts';
-import { HOST_ENTITY_TYPES } from '../../src/app-state/index.ts';
+import { HOST_ENTITIES } from '../../src/app-state/index.ts';
 import { _getMediaPath } from '@apackdev/sdk/utils';
 import { rm as removing } from 'node:fs/promises';
 
@@ -58,14 +57,12 @@ process.env.APACK_USER_DATA_DIR = dataDir;
 afterAll(() => fs.rmSync(dataDir, { recursive: true, force: true }));
 
 // The host's own rows (settings, onboarding) and a pack's `Memo`
-const entityTypes = new Set([...HOST_ENTITY_TYPES, 'Memo']);
-const newEngine = () => _createTestEngine({ entityTypes: [...entityTypes] });
-const mockDatabase = (extra: Partial<EarsDatabase> = {}): EarsDatabase => ({ isOpen: true, ...extra }) as EarsDatabase;
+const newData = () => _openTestDatabase({ entityTypes: ['Memo'], rowRules: HOST_ENTITIES });
 
 /** A test run history whose database reset is watched */
 function blockedHistory() {
   const runHistory = _openTestRunHistory();
-  const reset = vi.spyOn(runHistory.database, 'reset');
+  const reset = vi.spyOn(runHistory.engine.admin, 'clear');
   // A reset is under way until the promise it returned settles, which the cases await at `finish`
   return { runHistory, reset, finish: () => {} };
 }
@@ -83,7 +80,8 @@ describe('createHostRuntime', () => {
   describe('hearing another process committed', () => {
     const SETTINGS_ROW = 'Settings-app' as EARS.EntityId;
     function running() {
-      const engine = newEngine();
+      const data = newData();
+      const { engine, ears } = data;
       const told: string[] = [];
       const stopWatching = vi.spyOn(engine.admin, 'changedElsewhere').mockImplementation(() => {
         told.push('watches');
@@ -106,8 +104,7 @@ describe('createHostRuntime', () => {
       const packs = createPackRegistry();
       const runtime = createHostRuntime({
         runHistory,
-        database: mockDatabase(),
-        engine,
+        data,
         transport: { rootEvents: testRootEvents },
         appVersion: '1.2.3',
         packs,
@@ -115,6 +112,7 @@ describe('createHostRuntime', () => {
       });
       return {
         engine,
+        ears,
         packs,
         runHistoryEngine: runHistory.engine,
         runtime,
@@ -180,11 +178,11 @@ describe('createHostRuntime', () => {
     });
 
     it('takes a settings row another process wrote, and tells who follows settings', () => {
-      const { engine, runtime, found, stop } = running();
+      const { ears, runtime, found, stop } = running();
       runtime.services.settings.getAll();
       const changes: string[] = [];
       const stopFollowing = runtime.services.settings.onChange((change) => changes.push(change));
-      engine.transact(() => engine.upsert('Settings', { id: SETTINGS_ROW, data: { app: { personal: {} } } }));
+      ears.transact(() => ears.upsert('Settings', { id: SETTINGS_ROW, data: { app: { personal: {} } } }));
       found();
       vi.advanceTimersByTime(250);
       expect(changes).toEqual(['written']);
@@ -193,8 +191,8 @@ describe('createHostRuntime', () => {
     });
 
     it('still refreshes when reading the settings fails', () => {
-      const { engine, found, told, stop } = running();
-      const failing = vi.spyOn(engine.query, 'ids').mockImplementation(() => {
+      const { ears, found, told, stop } = running();
+      const failing = vi.spyOn(ears, 'getField').mockImplementation(() => {
         throw new Error('the disk is full');
       });
       found();
@@ -242,16 +240,15 @@ describe('createHostRuntime', () => {
     });
 
     it('still runs when the database cannot hear of other processes', () => {
-      const engine = newEngine();
-      vi.spyOn(engine.admin, 'onFoundElsewhere').mockImplementation(() => {
+      const data = newData();
+      vi.spyOn(data.engine.admin, 'onFoundElsewhere').mockImplementation(() => {
         throw new Error('no loopback here');
       });
       const { runHistory } = blockedHistory();
       expect(() =>
         createHostRuntime({
           runHistory,
-          database: mockDatabase(),
-          engine,
+          data,
           transport: { rootEvents: testRootEvents },
           appVersion: '1.2.3',
           packs: createPackRegistry(),
@@ -264,14 +261,13 @@ describe('createHostRuntime', () => {
 
   it('refuses overlapping resets and imports before either can touch the store', async () => {
     const { runHistory, reset, finish } = blockedHistory();
-    const store = mockDatabase({ reset: vi.fn() });
-    const engine = newEngine();
+    const data = newData();
+    const { engine } = data;
     // The app's database is emptied through the engine reading it, so the engine's watches hear of it
     const clear = vi.spyOn(engine.admin, 'clear').mockImplementation(() => {});
     const runtime = createHostRuntime({
       runHistory,
-      database: store,
-      engine,
+      data,
       transport: { rootEvents: testRootEvents },
       appVersion: '1.2.3',
       packs: createPackRegistry(),
@@ -297,14 +293,13 @@ describe('createHostRuntime', () => {
 
   it('excludes pack operations while app data is replaced, and refuses to replace it under one', async () => {
     const { runHistory, finish } = blockedHistory();
-    const store = mockDatabase({ reset: vi.fn() });
-    const engine = newEngine();
+    const data = newData();
+    const { engine } = data;
     const clear = vi.spyOn(engine.admin, 'clear').mockImplementation(() => {});
     const packs = createPackRegistry();
     const runtime = createHostRuntime({
       runHistory,
-      database: store,
-      engine,
+      data,
       transport: { rootEvents: testRootEvents },
       appVersion: '1.2.3',
       packs,
@@ -329,25 +324,23 @@ describe('createHostRuntime', () => {
     order.length = 0;
   });
 
-  it('keeps settings and onboarding on the owning engine when another engine is installed', () => {
-    const firstEngine = newEngine();
-    const secondEngine = newEngine();
-    const runtime = (engine: ReturnType<typeof newEngine>) =>
+  it('keeps settings and onboarding in the data it was given when other data is bound', () => {
+    const [firstData, secondData] = [newData(), newData()];
+    const runtime = (data: ReturnType<typeof newData>) =>
       createHostRuntime({
         runHistory: _openTestRunHistory(),
-        database: mockDatabase(),
-        engine,
+        data,
         transport: { rootEvents: testRootEvents },
         appVersion: '1.2.3',
         packs: createPackRegistry(),
         stopPack,
       });
-    const first = runtime(firstEngine);
-    const second = runtime(secondEngine);
-    const previous = _bindEars(secondEngine);
+    const first = runtime(firstData);
+    const second = runtime(secondData);
+    const previous = _bindEars(secondData.ears);
     try {
-      firstEngine.transact(() => first.services.settings.set({ kind: 'app' }, ['personal', 'name'], 'First'));
-      secondEngine.transact(() => second.services.settings.set({ kind: 'app' }, ['personal', 'name'], 'Second'));
+      firstData.ears.transact(() => first.services.settings.set({ kind: 'app' }, ['personal', 'name'], 'First'));
+      secondData.ears.transact(() => second.services.settings.set({ kind: 'app' }, ['personal', 'name'], 'Second'));
       expect(first.services.settings.getAll().app.personal.name).toBe('First');
       expect(second.services.settings.getAll().app.personal.name).toBe('Second');
       first.services.onboarding.complete();
@@ -358,14 +351,13 @@ describe('createHostRuntime', () => {
     }
   });
 
-  it('holds the bus, version, engine, registered packs and host services', () => {
+  it('holds the bus, version, data, registered packs and host services', () => {
     // The services reach the store only when called
-    const engine = newEngine();
+    const data = newData();
     const packs = createPackRegistry();
     const runtime = createHostRuntime({
       runHistory: _openTestRunHistory(),
-      database: mockDatabase(),
-      engine,
+      data,
       transport: { rootEvents: testRootEvents },
       appVersion: '1.2.3',
       packs,
@@ -375,7 +367,7 @@ describe('createHostRuntime', () => {
     expect(runtime.redaction).toBe(secretRedaction);
     expect(runtime.transport.rootEvents).toBe(testRootEvents);
     expect(runtime.appVersion).toBe('1.2.3');
-    expect(runtime.ears).toBe(engine);
+    expect(runtime.ears).toBe(data.ears);
     expect(runtime.packs).toBe(packs);
     expect(Object.keys(runtime.services).sort()).toEqual([
       'appData',
@@ -397,23 +389,22 @@ describe('createHostRuntime', () => {
     expect(runtime.packs.systemIds()).toContain('runtime-pack/memos');
   });
 
-  it("offers counting both engines' calls only when asked, each engine counting its own", () => {
+  it('offers counting the calls to both databases only when asked, each counting its own', () => {
     const base = {
-      database: mockDatabase(),
       transport: { rootEvents: testRootEvents },
       appVersion: '1.2.3',
       packs: createPackRegistry(),
       stopPack,
     };
-    expect(createHostRuntime({ ...base, engine: newEngine(), runHistory: _openTestRunHistory() }).diagnostics).toBeUndefined();
+    expect(createHostRuntime({ ...base, data: newData(), runHistory: _openTestRunHistory() }).diagnostics).toBeUndefined();
 
-    const engine = newEngine();
+    const data = newData();
     const runHistory = _openTestRunHistory();
-    const calls = createHostRuntime({ ...base, engine, runHistory, countCalls: true }).diagnostics!.calls;
+    const calls = createHostRuntime({ ...base, data, runHistory, countCalls: true }).diagnostics!.calls;
     calls.start();
-    engine.query('Memo').ids();
-    runHistory.engine.query.all().ids();
-    runHistory.engine.query.all().ids();
+    data.ears.query.of('Memo').ids();
+    runHistory.ears.query.allEntities().ids();
+    runHistory.ears.query.allEntities().ids();
     const report = calls.stop();
     expect(report.app.totals.read.calls).toBe(1);
     expect(report.runHistory.totals.read.calls).toBe(2);
@@ -421,22 +412,18 @@ describe('createHostRuntime', () => {
   });
 
   it('stops the packs, empties the stores and keys, then starts the packs as a boot does', async () => {
-    // The engine reads the database, so emptying the database is what empties the engine
-    const { database, engine } = _openTestDatabase({ entityTypes: [...entityTypes] });
+    const data = newData();
+    const { engine, ears } = data;
     const clear = engine.admin.clear;
     vi.spyOn(engine.admin, 'clear').mockImplementation(() => {
       order.push('store reset');
       clear();
     });
-    const id = engine
-      .create('Memo', { id: 'Memo-1' as EARS.EntityId })
-      .set('title', 'kept?')
-      .id();
+    const id = ears.create('Memo', { title: 'kept?' });
     const packs = createPackRegistry();
     const runtime = createHostRuntime({
       runHistory: _openTestRunHistory(),
-      database,
-      engine,
+      data,
       transport: { rootEvents: testRootEvents },
       appVersion: '1.2.3',
       packs,
@@ -467,18 +454,17 @@ describe('createHostRuntime', () => {
       'pack migrations (reset-pack,plain-pack)',
       'pack content (reset-pack,plain-pack)',
     ]);
-    expect(engine.getRow(id)?.title).toBeUndefined();
+    expect(ears.get(id)).toBeNull();
     expect(fs.readdirSync(media), 'only what the packs brought as they started').toEqual(['Welcome']);
   });
 
   it('stops a pack of which a migration failed over the emptied data, before any content is written', async () => {
-    const { database, engine } = _openTestDatabase({ entityTypes: [...entityTypes] });
+    const data = newData();
     const packs = createPackRegistry();
     for (const id of ['failing-pack', 'other-pack']) packs.registerPack(installed({ id }));
     const runtime = createHostRuntime({
       runHistory: _openTestRunHistory(),
-      database,
-      engine,
+      data,
       transport: { rootEvents: testRootEvents },
       appVersion: '1.2.3',
       packs,
@@ -503,15 +489,15 @@ describe('createHostRuntime', () => {
   });
 
   it('empties nothing when the media cannot be removed, and leaves the packs running', async () => {
-    const { database, engine } = _openTestDatabase({ entityTypes: [...entityTypes] });
-    engine.create('Memo', { id: 'Memo-1' as EARS.EntityId });
+    const data = newData();
+    const { ears } = data;
+    const id = ears.create('Memo');
     const packs = createPackRegistry();
     const stopped = vi.fn();
     packs.registerPack(testPack({ id: 'reset-pack', onShutdown: stopped }));
     const runtime = createHostRuntime({
       runHistory: _openTestRunHistory(),
-      database,
-      engine,
+      data,
       transport: { rootEvents: testRootEvents },
       appVersion: '1.2.3',
       packs,
@@ -519,16 +505,15 @@ describe('createHostRuntime', () => {
     });
     vi.mocked(removing).mockRejectedValueOnce(new Error('EBUSY: resource busy or locked'));
     await expect(runtime.services.appData.reset()).rejects.toThrow('EBUSY');
-    expect(engine.query('Memo').ids()).toEqual(['Memo-1']);
+    expect(ears.query.of('Memo').ids()).toEqual([id]);
     expect(stopped).not.toHaveBeenCalled();
   });
 
   it('backs up and replaces the data one after the other, never at once', async () => {
-    const { database, engine } = _openTestDatabase({ entityTypes: [...entityTypes] });
+    const data = newData();
     const runtime = createHostRuntime({
       runHistory: _openTestRunHistory(),
-      database,
-      engine,
+      data,
       transport: { rootEvents: testRootEvents },
       appVersion: '1.2.3',
       packs: createPackRegistry(),
@@ -561,25 +546,25 @@ describe('createHostRuntime', () => {
     }
   });
 
-  it('refuses invalid raw Settings-app writes via beforeCommit while allowing valid writes', () => {
-    const { database, engine } = _openTestDatabase({ entityTypes: [...entityTypes] });
+  it('refuses settings that are none, whoever writes the row', () => {
+    const data = newData();
+    const { ears } = data;
     const packs = createPackRegistry();
     createHostRuntime({
       runHistory: _openTestRunHistory(),
-      database,
-      engine,
+      data,
       transport: { rootEvents: testRootEvents },
       appVersion: '1.2.3',
       packs,
       stopPack,
     });
     expect(() => {
-      engine.transact(() => engine.upsert('Settings', { id: 'Settings-app' as EARS.EntityId, data: 'not settings' }));
+      ears.transact(() => ears.upsert('Settings', { id: 'Settings-app' as EARS.EntityId, data: 'not settings' }));
     }).toThrow(/JSON object/i);
-    expect(engine.getRow('Settings-app' as EARS.EntityId)).toBeUndefined();
+    expect(ears.get('Settings-app' as EARS.EntityId)).toBeNull();
 
-    engine.transact(() => engine.upsert('Settings', { id: 'Settings-app' as EARS.EntityId, data: { app: { personal: { name: 'Ada' } } } }));
-    expect(engine.getRow('Settings-app' as EARS.EntityId)?.data).toEqual({ app: { personal: { name: 'Ada' } } });
+    ears.transact(() => ears.upsert('Settings', { id: 'Settings-app' as EARS.EntityId, data: { app: { personal: { name: 'Ada' } } } }));
+    expect(ears.getField('Settings-app' as EARS.EntityId, 'data')).toEqual({ app: { personal: { name: 'Ada' } } });
   });
 });
 

@@ -25,7 +25,7 @@ describe('a data dir the schema can’t be read of', () => {
   it("has a record of its packs that can't be read, for a pack that is off would be taken in", () => {
     const dir = dataDirWithPacks([{ id: 'off', entities: ['Hidden'], enabled: false }]);
     const { installedPacksFile } = schemaContext(dir);
-    expect(schemaOf(dir).getRegisteredEntityTypes().has('Hidden')).toBe(false);
+    expect(schemaOf(dir).dataRules().entities).not.toHaveProperty('Hidden');
     for (const [text, problem] of [
       ['not json', ''],
       ['{"packs":"nonsense"}', ': Invalid installed pack records'],
@@ -62,9 +62,15 @@ it('holds the rows of a pack’s entities to what the app holds them to', () => 
   const pack = installed(dir, testPack({ id: 'memos', features: { stored: { entities: { Memo: memo } } } }).manifest);
   expect(fs.readdirSync(pack)).not.toContain('src');
   const schema = schemaOf(dir);
-  expect(schema.entities.Memo).toBe('Memo');
-  expect(schema.getRowRules?.('Memo')).toMatchObject({ required: ['stars', 'title'], shortCode: 'MEM', indexes: ['stars'] });
-  expect(schema.getRowRules?.('Unknown')).toBeUndefined();
+  expect(schema.earsNames().entities.Memo).toBe('Memo');
+  expect(schema.dataRules().entities.Memo).toMatchObject({
+    fields: { title: { type: 'string' }, stars: { type: 'number' }, body: { type: 'string', optional: true } },
+    shortCode: 'MEM',
+    indexes: ['stars'],
+  });
+  expect(schema.rowFacts.rulesOf('Memo')).toBe(schema.dataRules().entities.Memo);
+  expect(schema.rowFacts.defaultsOf('Memo')).toEqual({ stars: 0 });
+  expect(schema.rowFacts.rulesOf('Unknown')).toBeUndefined();
 });
 
 // `--schema-from` names a place, so one flag covers every pack behind it: a manifest, a pack's folder, or a folder of packs
@@ -79,7 +85,7 @@ describe('--schema-from', () => {
     const from = path.join(tempDir('schema-from-'), 'a-pack');
     writeBuild(path.join(from, below), bookmarks);
     const schema = schemaOf(dataDirWithPacks(), from);
-    expect(schema.entities.Bookmark).toBe('Bookmark');
+    expect(schema.dataRules().entities).toHaveProperty('Bookmark');
     expect(schema.packs.map(({ id }) => id)).toContain('bookmarks');
   });
 
@@ -89,7 +95,7 @@ describe('--schema-from', () => {
     fs.writeFileSync(path.join(from, 'not-a-pack.txt'), 'ignored');
 
     const schema = schemaOf(dataDirWithPacks(), from);
-    expect(schema.entities).toMatchObject({ Bookmark: 'Bookmark', Entry: 'Entry' });
+    expect(schema.earsNames().entities).toMatchObject({ Bookmark: 'Bookmark', Entry: 'Entry' });
     expect(schema.packs.map(({ id }) => id).sort()).toEqual(['bookmarks', 'core', 'journal']);
   });
 
@@ -99,8 +105,9 @@ describe('--schema-from', () => {
     const from = path.join(tempDir('schema-from-'), 'outer');
     writeBuild(from, bookmarks);
     writeBuild(path.join(from, 'vendored'), journal);
-    const { entities } = schemaOf(dataDirWithPacks(), from);
-    expect([entities.Bookmark, entities.Entry]).toEqual(['Bookmark', undefined]);
+    const { entities } = schemaOf(dataDirWithPacks(), from).dataRules();
+    expect(entities).toHaveProperty('Bookmark');
+    expect(entities).not.toHaveProperty('Entry');
   });
 
   it('refuses a path that names no pack, rather than adding nothing in silence', () => {
@@ -117,6 +124,6 @@ describe('--schema-from', () => {
     for (const pack of [packStoring('core', 'Note'), journal]) writeBuild(path.join(from, pack.id), pack);
     const schema = schemaOf(dir, from);
     expect(schema.notes).toEqual([`${dir} already has core installed, so --schema-from ${from} added journal.`]);
-    expect(schema.entities.Entry).toBe('Entry');
+    expect(schema.dataRules().entities).toHaveProperty('Entry');
   });
 });

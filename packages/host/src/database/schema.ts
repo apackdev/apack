@@ -1,79 +1,117 @@
-// The EARS names and rules of the packs installed in a data dir, read from their builds without running pack code: what a
-// tool opening the data dir's database needs to read and write it as the app does
+// What the app's database is held to: the entities and relations of the host and of every pack, from the packs that run or,
+// for a tool that opens a data dir, from the manifests of those installed in it, which takes none of their code.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import type { EarsEngine, FieldDefinition, Schema, TypeDefinition } from '@elmdb/ears';
+import type { DataRules, RowFacts } from '@apackdev/sdk/ears';
 import type { AppEnvironment } from '@apackdev/sdk/utils';
 import { _packEARS, type PackManifest } from '@apackdev/sdk/framework';
-import { _withSdkIndexes } from '@apackdev/sdk';
-import type { EngineSchema, RankDeclaration, RelationRules, RowRules } from '@elmdb/ears';
+import { _engineSchema } from '@apackdev/sdk/runtime/internals';
 import { installedPackCatalog } from '../packs/catalog.ts';
 import { claimProblems } from '../packs/claims.ts';
 import { packRecords } from '../packs/installed.ts';
 import { packManifestFile, readManifestFile } from '../packs/layout.ts';
-import { createRegisteredEars } from '../packs/registered-ears.ts';
+import { createRegisteredEars, type RegisteredEars } from '../packs/registered-ears.ts';
 
-/** What opening a database needs from the packs: which names are entity types, and where each type is stored */
-export interface DatabaseSchema {
-  /** The host's entity types and the packs' */
-  getRegisteredEntityTypes(): ReadonlySet<string>;
-  /** The packs' relation kinds */
-  getRegisteredRelationKinds(): ReadonlySet<string>;
-  /** The packs' roles */
-  getRegisteredRoles(): ReadonlySet<string>;
-  /** What an entity type's rows are held to */
-  getRowRules?(type: string): RowRules | undefined;
-  /** What a relation kind's edges are held to; none when the kind declares no rule */
-  getRelationRules?(kind: string): RelationRules | undefined;
-  /** The rank indexes the packs declare, by name */
-  getRankIndexes?(): Readonly<Record<string, RankDeclaration>>;
-  /** Calls `listener` after the names change — the app's registry, as a pack registers — returning the unsubscribe */
-  onRegistrationChanged?(listener: (packId: string) => void): () => void;
+/** What a store's data is made of */
+export interface DataSchema {
+  dataRules(): DataRules;
+  readonly rowFacts: RowFacts;
+  /** Has `hold` called each time the rules change. When it throws, they don't, and whoever changed them hears why. Returns what ends it */
+  holdData?(hold: () => void): () => void;
 }
 
+const KINDS: Partial<Record<FieldDefinition['type'], string>> = {
+  string: 'text',
+  boolean: 'true or false',
+  any: 'any value',
+};
+const wordsFor = (field: FieldDefinition): string => {
+  if (field.type === 'enum') return `one of ${field.values.map((value) => `"${value}"`).join(', ')}`;
+  if (field.type === 'list') return `a list of ${wordsFor(field.of)}`;
+  return KINDS[field.type] ?? `a ${field.type}`;
+};
+
+const isSameKind = (a: FieldDefinition, b: FieldDefinition): boolean =>
+  a.type === 'list' && b.type === 'list' ? isSameKind(a.of, b.of) : a.type === b.type;
+
+/** `next`, which takes what `held` took too: rows may have a value that is no option any more */
+function widened<F extends FieldDefinition>(next: F, held: FieldDefinition): F {
+  if (next.type === 'list' && held.type === 'list') return { ...next, of: widened(next.of, held.of) };
+  if (next.type !== 'enum' || held.type !== 'enum') return next;
+  return { ...next, values: [...new Set([...next.values, ...held.values])] };
+}
+
+/** A type without `fields`, nor the indexes over them */
+const without = (type: TypeDefinition, fields: ReadonlySet<string>): TypeDefinition => ({
+  ...type,
+  fields: Object.fromEntries(Object.entries(type.fields ?? {}).filter(([name]) => !fields.has(name))),
+  indexes: Object.fromEntries(
+    Object.entries(type.indexes ?? {}).filter(
+      ([, index]) => !('fields' in index) || !index.fields.some((field) => fields.has(typeof field === 'string' ? field : field[0])),
+    ),
+  ),
+});
+
 /**
- * The schema an engine's database is held to, from what `schema` names: each entity type with its row rules and the
- * SDK's indexes, each relation kind with its rules, each role, and each rank index
+ * Holds the database to `rules`, beside what it is held to already of entities and relations that these don't name: a pack
+ * that is gone has its rows still. A field that isn't declared any more keeps what rows hold in it, and one that is new is
+ * absent in the rows there are.
+ *
+ * A field that is now of another kind is refused while a row holds anything in it, since the database would put that aside
+ * where no query finds it.
  */
-export function engineSchemaOf(schema: DatabaseSchema): EngineSchema {
-  return {
-    types: Object.fromEntries([...schema.getRegisteredEntityTypes()].map((type) => [type, _withSdkIndexes(schema.getRowRules?.(type))])),
-    relations: Object.fromEntries([...schema.getRegisteredRelationKinds()].map((kind) => [kind, schema.getRelationRules?.(kind) ?? {}])),
-    roles: [...schema.getRegisteredRoles()],
-    ranks: schema.getRankIndexes?.() ?? {},
-  };
+export function holdToRules(engine: EarsEngine, rules: DataRules): void {
+  const held = engine.admin.getSchema();
+  const next = _engineSchema(rules);
+  const types: Record<string, TypeDefinition> = {};
+  const changedKind = new Map<string, ReadonlySet<string>>();
+  for (const [type, definition] of Object.entries(next.types ?? {})) {
+    const before = held.types?.[type]?.fields ?? {};
+    const fields = Object.entries(definition.fields ?? {});
+    const changed = fields.filter(([name, field]) => before[name] && !isSameKind(field, before[name]!));
+    for (const [name, field] of changed) {
+      const holds = engine.query.of(type, { includeTrashed: true }).where(name, { isPresent: true });
+      if (!holds.exists()) continue;
+      throw new Error(
+        `The field "${name}" of ${type} is ${wordsFor(field)} now, and its rows hold ${wordsFor(before[name]!)} in it. `
+          + 'Give the field another name, and move what the old one holds in a migration.',
+      );
+    }
+    if (changed.length > 0) changedKind.set(type, new Set(changed.map(([name]) => name)));
+    types[type] = {
+      ...definition,
+      fields: Object.fromEntries(fields.map(([name, field]) => [name, before[name] ? widened(field, before[name]!) : field])),
+    };
+  }
+  const hold = (own: Schema['types']) =>
+    engine.admin.setSchema({ types: { ...held.types, ...own }, relations: { ...held.relations, ...next.relations } });
+  // The database takes a field of another kind once the one before is out of the schema
+  if (changedKind.size > 0) {
+    hold(Object.fromEntries(Object.entries(types).map(([type, own]) => [type, without(own, changedKind.get(type) ?? new Set())])));
+  }
+  hold(types);
 }
 
 /** The installed packs' schema, with the names a tool shows and the packs it was read from */
-export interface InstalledSchema extends DatabaseSchema {
-  /** Entity types by name, the host's and the packs' */
-  entities: Record<string, string>;
-  /** Relation kinds by name */
-  relKinds: Record<string, string>;
-  /** Roles by name */
-  roles: Record<string, string>;
+export interface InstalledSchema extends DataSchema, Pick<RegisteredEars, 'earsNames'> {
   /** The packs read: every enabled pack installed in the data dir */
   packs: Array<{ id: string }>;
   /**
    * Why this schema knows no pack's names, or nothing when it read at least one pack.
    *
-   * It is a field rather than a log line because a *write* against names the schema lacks stops part way:
-   * the engine asks it whether a name is an entity type and refuses one it has never heard of, so a write
-   * fails on the first type it lacks, after whatever it wrote before. So `openAppDatabase` refuses a writable
-   * open, and only a read degrades.
+   * It is a field rather than a log line because a *write* against names the schema lacks stops part way, or is held to
+   * nothing its pack declares: so `openAppDatabase` refuses a writable open, and only a read degrades.
    *
    * **The condition is "no pack was read", not "the rows are accounted for", and the difference is a hole
    * this does not close.** Rows outlive the pack that declared their types on purpose — uninstalling
    * deletes a pack's directory, not its rows (`AppState.packVersions`) — so a dir with ten packs installed
-   * and an eleventh's rows still in it reads as complete here and is not. Closing that needs the entity
-   * types present in the data, which only hydration knows; this fires where the whole of a data dir's
+   * and an eleventh's rows still in it reads as complete here and is not. This fires where the whole of a data dir's
    * schema is missing, which is what a failed or absent install of the packs the app ships produces.
    */
   degraded?: string;
   /** Things worth telling the user that are not degradation — a `--schema-from` that turned out unnecessary */
   notes: string[];
-  getRowRules(type: string): RowRules | undefined;
-  /** What a new row of a type starts with, in the fields that whoever creates it doesn't give */
-  getRowDefaults(type: string): Readonly<Record<string, unknown>> | undefined;
 }
 
 /** The directories and files of a data dir the schema is read from */
@@ -150,7 +188,7 @@ export function readInstalledSchema(context: SchemaContext, options: { schemaFro
       : undefined;
 
   const declared = packs.map(({ manifest }) => ({ ears: _packEARS(manifest) }));
-  const { earsNames, ...ears } = createRegisteredEars(
+  const registered = createRegisteredEars(
     () => declared,
     (build) => {
       const built = build();
@@ -158,8 +196,7 @@ export function readInstalledSchema(context: SchemaContext, options: { schemaFro
     },
   );
   return {
-    ...ears,
-    ...earsNames(),
+    ...registered,
     packs: packs.map(({ manifest: { id } }) => ({ id })),
     ...(degraded !== undefined && { degraded }),
     notes,

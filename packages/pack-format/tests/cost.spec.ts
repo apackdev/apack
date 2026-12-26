@@ -34,7 +34,7 @@ async function secondsOf(work: () => unknown): Promise<number> {
 }
 
 it('reads a manifest with very many of what is asked about by its name', async () => {
-  const notes = { ...feature, entities: each({ required: [] }) };
+  const notes = { ...feature, entities: each({ fields: {} }) };
   const entities = { ...plain, features: { notes }, content: { notes: { entities: names, identity: [] } } };
   expect(await secondsOf(() => parseManifest(entities))).toBeLessThan(SECONDS);
   expect(await secondsOf(() => parseManifest({ ...plain, scripts: [script(each({}))] }))).toBeLessThan(SECONDS);

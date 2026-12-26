@@ -5,12 +5,12 @@ import { answered, forNet, type PortOutcome } from '@apackdev/state';
 import { testPack } from '@apackdev/host/testing';
 import { currentClient, untypedAsk, untypedBroadcast, untypedTell } from '@apackdev/sdk/events';
 import { startTestRuntime, takeSystemErrors, testRootEvents } from '@apackdev/sdk/testing';
-import { HOST_ENTITY_TYPES } from '../../src/app-state/index.ts';
+import { HOST_ENTITIES } from '../../src/app-state/index.ts';
 import { createAppBus, type BackendBus } from '../../src/bus/index.ts';
 import { createPackRegistry } from '../../src/packs/registry.ts';
 
 const registry = createPackRegistry();
-startTestRuntime({ entityTypes: HOST_ENTITY_TYPES, packs: registry });
+startTestRuntime({ rowRules: HOST_ENTITIES, packs: registry });
 
 const COUNTER = 'counter-pack/counter';
 const LEDGER = 'counter-pack/ledger';

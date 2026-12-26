@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   _appDataPaths,
   packDataDir,
-  _getLmdbPath,
+  _getDatabasePath,
   _getMediaPath,
   _getSecretsFilePath,
   _getRunHistoryPath,
@@ -35,7 +35,7 @@ afterEach(() => {
 describe('_appDataPaths', () => {
   it('puts every store inside the directory the app owns, not in the one Chromium shares', () => {
     expect(_appDataPaths(dataDir)).toEqual({
-      lmdb: path.join(appDir, 'ears-db'),
+      database: path.join(appDir, 'ears-db'),
       runHistory: path.join(appDir, 'run-history'),
       secretsFile: path.join(appDir, 'secrets.json'),
       media: path.join(appDir, 'media'),
@@ -47,13 +47,13 @@ describe('_appDataPaths', () => {
     for (const value of ['production', 'development', 'test', undefined]) {
       if (value === undefined) delete process.env.NODE_ENV;
       else process.env.NODE_ENV = value;
-      expect(_resolvePath('lmdb'), `NODE_ENV=${value}`).toBe(path.join(appDir, 'ears-db'));
+      expect(_resolvePath('database'), `NODE_ENV=${value}`).toBe(path.join(appDir, 'ears-db'));
     }
   });
 
   it('gives every store the layout _appDataPaths does, so the app and apack db agree', () => {
     expect({
-      lmdb: _getLmdbPath(),
+      database: _getDatabasePath(),
       runHistory: _getRunHistoryPath(),
       secretsFile: _getSecretsFilePath(),
       media: _getMediaPath(),

@@ -1,6 +1,5 @@
 // What the Developer page's feature does when it is asked to.
-import { boundEars } from '@apackdev/sdk/ears';
-import type { EARS } from '@apackdev/sdk';
+import { boundEars, type EARS } from '@apackdev/sdk/ears';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import type { PackRegistry } from '../../../packs/registry.ts';
 import { HOST } from '../../../refs.ts';
@@ -36,7 +35,7 @@ export function createDeveloperCommands(registry: Pick<PackRegistry, 'claimPackO
     deleteRow: { run: deleteRow },
     rowAsJson: {
       run({ id }) {
-        const row = boundEars().getRow(id as EARS.EntityId);
+        const row = boundEars().get(id as EARS.EntityId);
         return row ? JSON.stringify(row, null, 2) : null;
       },
     },

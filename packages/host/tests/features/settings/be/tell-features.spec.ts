@@ -4,7 +4,7 @@ import { testPack } from '@apackdev/host/testing';
 import { list, object, text } from '@apackdev/sdk/define';
 import { boundEars } from '@apackdev/sdk/ears';
 import { resetTestData, startTestRuntime, testRootEvents } from '@apackdev/sdk/testing';
-import { HOST_ENTITY_TYPES } from '../../../../src/app-state/index.ts';
+import { HOST_ENTITIES } from '../../../../src/app-state/index.ts';
 import { createSettingsStore } from '../../../../src/features/settings/be/store.ts';
 import { tellFeaturesTheirSettings } from '../../../../src/features/settings/be/tell-features.ts';
 import { settingsCatalogOf } from '../../../../src/packs/catalog.ts';
@@ -25,7 +25,7 @@ const store = createSettingsStore({
     return () => {};
   },
 });
-startTestRuntime({ settings: store, entityTypes: HOST_ENTITY_TYPES });
+startTestRuntime({ settings: store, rowRules: HOST_ENTITIES });
 
 const read = { name: 'Read', color: 'blue' };
 const write = { name: 'Write', color: 'red' };

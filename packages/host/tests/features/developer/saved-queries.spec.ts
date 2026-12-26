@@ -1,10 +1,10 @@
 import { beforeEach, expect, it } from 'vitest';
 import { resetTestData, startTestRuntime } from '@apackdev/sdk/testing';
-import { HOST_ENTITY_TYPES } from '../../../src/app-state/index.ts';
+import { HOST_ENTITIES } from '../../../src/app-state/index.ts';
 import { deleteRow } from '../../../src/features/developer/be/data.ts';
 import { findSavedQueries, saveQuery } from '../../../src/features/developer/be/saved-queries.ts';
 
-startTestRuntime({ entityTypes: HOST_ENTITY_TYPES });
+startTestRuntime({ rowRules: HOST_ENTITIES });
 beforeEach(() => resetTestData());
 
 it('keeps code by its name, one for each kind, and replaces what the name held', () => {

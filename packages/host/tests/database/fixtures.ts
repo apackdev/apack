@@ -5,10 +5,11 @@ import { writeBuild } from '../../src/testing/builds.ts';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { untypedCreate, _bindEars } from '@apackdev/sdk/ears';
+import type { Ears } from '@apackdev/sdk/ears';
+import { _factsOf } from '@apackdev/sdk/runtime/internals';
 import { _appDataPaths, _appDirOf } from '@apackdev/sdk/utils';
 import { openDatabaseStore } from '../../src/database/open.ts';
-import { readInstalledSchema, type DatabaseSchema } from '../../src/database/schema.ts';
+import { readInstalledSchema, type DataSchema } from '../../src/database/schema.ts';
 import type { PackManifest } from '@apackdev/sdk/framework';
 
 export const tempDirs: string[] = [];
@@ -44,7 +45,7 @@ export function installed(userDataDir: string, manifest: PackManifest): string {
 }
 
 /**
- * A data dir with packs installed: `core` (Note, Trace, `cites`, `starred`), and any others given. One that says whether it is
+ * A data dir with packs installed: `core` (Note, Trace, `cites`), and any others given. One that says whether it is
  * `enabled` has a record that says so.
  */
 export function dataDirWithPacks(others: ReadonlyArray<{ id: string; entities: string[]; enabled?: boolean }> = []): string {
@@ -52,7 +53,6 @@ export function dataDirWithPacks(others: ReadonlyArray<{ id: string; entities: s
   const core = {
     entities: { Note: titled, Trace: titled },
     relations: { cites: relation() },
-    roles: ['starred'],
   };
   installed(dir, testPack({ id: 'core', features: { notes: core } }).manifest);
   for (const { id, entities } of others) installed(dir, packStoring(id, ...entities));
@@ -79,37 +79,24 @@ const context = (userDataDir: string) => ({
   installedPacksFile: path.join(_appDirOf(userDataDir), 'installed-packs.json'),
 });
 
-/** Writes through a store opened on the data dir, as the app writes (the engine installed meanwhile) */
-export async function writeData(userDataDir: string, write: () => void): Promise<void> {
-  const paths = _appDataPaths(userDataDir);
-  const { database, engine } = openDatabaseStore({
-    path: paths.lmdb,
-    schema: readInstalledSchema(context(userDataDir)),
-  });
-  const previous = _bindEars(engine);
-  try {
-    write();
-  } finally {
-    _bindEars(previous);
-    database.close();
-  }
+/** Writes through a store opened on the data dir, as the app's is */
+export function writeData(userDataDir: string, write: (ears: Ears) => void = () => {}): void {
+  using store = openDatabaseStore({ path: _appDataPaths(userDataDir).database, schema: readInstalledSchema(context(userDataDir)) });
+  write(store.ears);
 }
 
-/** The names `schema` gives, and the entity types `types` besides: what a spec writing rows of its own types opens with */
-export function schemaWith(schema: DatabaseSchema, types: readonly string[]): DatabaseSchema {
-  return { ...schema, getRegisteredEntityTypes: () => new Set([...schema.getRegisteredEntityTypes(), ...types]) };
+/** `schema`, and the entity types `types` besides, whose rows hold anything */
+export function schemaWith(schema: DataSchema, types: readonly string[]): DataSchema {
+  const { entities, relations } = schema.dataRules();
+  const all = { entities: { ...entities, ...Object.fromEntries(types.map((type) => [type, {}])) }, relations };
+  return { dataRules: () => all, rowFacts: _factsOf(all) };
 }
 
-/** The database at `dir` and an engine over it, its schema declaring `types` too */
-export function openWithTypes(dir: string, types: readonly string[]) {
-  return openDatabaseStore({
+/** The database at `dir`, which has these entity types and nothing else */
+export const openWithTypes = (dir: string, types: readonly string[]) =>
+  openDatabaseStore({
     path: dir,
-    schema: {
-      getRegisteredEntityTypes: () => new Set(types),
-      getRegisteredRelationKinds: () => new Set(),
-      getRegisteredRoles: () => new Set(),
-    },
+    schema: schemaWith({ dataRules: () => ({ entities: {}, relations: {} }), rowFacts: _factsOf({ entities: {}, relations: {} }) }, types),
   });
-}
 
-export { context as schemaContext, untypedCreate };
+export { context as schemaContext };

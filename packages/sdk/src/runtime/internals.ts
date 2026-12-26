@@ -3,4 +3,5 @@
 export { unbindHost, boundHost } from './host-runtime.ts';
 export { unbindFeHost } from './fe-host.ts';
 export { _createEars, _factsOf, type EarsOptions } from '../ears/create-ears.ts';
+export { _callSite } from '../ears/calls.ts';
 export { _engineSchema } from '../ears/row-rules.ts';

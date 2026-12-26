@@ -48,10 +48,9 @@ beforeAll(() => {
           mood: text,
           pinned: { type: 'boolean', optional: true },
           icon: text,
-          contentHash: text,
         },
       },
-      Folder: { fields: { name: text, label: text, contentHash: text } },
+      Folder: { fields: { name: text, label: text } },
     },
   });
 });

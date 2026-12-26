@@ -8,7 +8,7 @@ const host = runHostFeatures(registry);
 afterAll(() => host[Symbol.dispose]());
 
 it.each([
-  ['an entity there is', () => untypedCreate('SavedQuery', { name: 'Here', kind: 'query', code: '' }).id(), true],
+  ['an entity there is', () => untypedCreate('SavedQuery', { name: 'Here', kind: 'query', code: '' }), true],
   ['one that is gone', () => 'SavedQuery-does-not-exist', false],
   ['what names no entity', () => 'nonsense', false],
   ['what is no id at all', () => 7, false],

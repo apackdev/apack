@@ -36,7 +36,7 @@ describe('a release', () => {
   });
 
   it('has its content listed', async () => {
-    const memos = { description: 'Short notes', entities: { Note: { required: ['title'] } } };
+    const memos = { description: 'Short notes', entities: { Note: { fields: { title: { type: 'string' } } } } } as const;
     const withNotes = { ...manifest, features: { memos }, content: { notes: { entities: ['Note'], identity: ['title'] } } };
     const index = { version: 1, packId: 'demo-pack', entries: [{ key: 'notes', count: 1, items: [{ key: 'First' }] }] };
     const files = { 'runtime/content/content.json': JSON.stringify(index), 'runtime/content/notes.content.json': '{"records":[]}' };

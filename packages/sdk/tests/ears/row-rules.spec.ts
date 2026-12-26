@@ -6,6 +6,8 @@ import { _openTestDatabase } from '../../src/testing/index.ts';
 
 const schemaOf = (rules: RowRules) => _engineSchema({ entities: { Note: rules }, relations: {} }).types!.Note!;
 const text = { type: 'string' } as const;
+/** As the database holds a field of a pack's, whatever the pack says of it: a stored row may be older than what it says */
+const held = { optional: true, nullable: true };
 
 it('gives every entity its times and what content is found by, and hides nothing of what it holds', () => {
   expect(schemaOf({ fields: { title: text } })).toEqual({
@@ -14,7 +16,8 @@ it('gives every entity its times and what content is found by, and hides nothing
       updatedAt: { type: 'number', optional: true },
       trashedAt: { type: 'number', optional: true },
       contentKey: { type: 'string', optional: true },
-      title: text,
+      contentHash: { type: 'string', optional: true },
+      title: { ...text, ...held },
     },
     indexes: { contentKey: { kind: 'value', fields: ['contentKey'] } },
   });
@@ -29,14 +32,14 @@ it('keeps an id as text, so that one of a row that is gone, or of a pack that is
     },
   });
   expect(fields).toMatchObject({
-    page: { type: 'string', optional: true },
-    pages: { type: 'list', of: { type: 'string' } },
-    when: { type: 'number', nullable: true },
+    page: { type: 'string', ...held },
+    pages: { type: 'list', of: { type: 'string' }, ...held },
+    when: { type: 'number', ...held },
   });
 });
 
 it('finds rows by values, by several at once, in a list and by their words', () => {
-  const { indexes, shortCode } = schemaOf({
+  const { indexes } = schemaOf({
     fields: { state: text, at: { type: 'number' }, tags: { type: 'list', of: text }, body: text },
     shortCode: 'NTE',
     indexes: ['state', ['state', 'at'], 'tags', 'createdAt'],
@@ -62,7 +65,6 @@ it('finds rows by values, by several at once, in a list and by their words', () 
     'vector:openai:text-embedding-3-small': { kind: 'vector', fields: ['body'], dims: 3 },
     embeddedBy: { kind: 'value', fields: ['embeddedBy'] },
   });
-  expect(shortCode).toBe('NTE');
 });
 
 it.each<[string, RowRules]>([

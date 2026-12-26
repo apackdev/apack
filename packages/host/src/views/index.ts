@@ -18,7 +18,7 @@
 //
 // Who subscribes is the caller's: the server link bus holds one subscription per `@apackdev/link` follow, so a window
 // closing its link ends its own, and the test harness one per watch a spec opens.
-import type { Ears } from '@elmdb/ears';
+import type { Ears } from '@apackdev/sdk/ears';
 import {
   viewKey,
   type PackRegistration,
@@ -72,9 +72,9 @@ type ViewObserver = (update: ViewUpdate) => void;
 /** A feature's view of what needs the person (`attention` of `defineFeature`), the one that is given its system */
 const ATTENTION = 'attention';
 
-/** What the views read: the engine, and the packs that declare them */
+/** What the views read: the data, and the packs that declare them */
 export interface ViewHostOptions {
-  /** The engine views run on, asked for at each start, so a test's replaced engine is the one a new watch reads */
+  /** The data that views read, asked for at each start: a test's harness has other data after a reset */
   ears: () => Ears;
   packs: {
     getPackRegistration(packId: string): PackRegistration | null;

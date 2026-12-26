@@ -27,8 +27,8 @@ const isConflict = (error: unknown): boolean => isEarsError(error) && (error.cod
 /** How often in a row a chunk is run again at once after a conflict, before it waits for the next catch-up */
 const MAX_CONFLICT_RETRIES = 8;
 
-/** The engines that have projections: a cursor has one owner */
-const installed = new WeakSet<EarsEngine>();
+/** On an engine that has projections: a cursor has one owner */
+const INSTALLED = Symbol('apack.projectionsInstalled');
 
 interface Declared {
   name: string;
@@ -198,10 +198,10 @@ export interface ProjectionRunner {
 
 /** @internal Runs the bound app's projections in the unit of every write that changes what they derive from */
 export function _installProjections({ engine, ears }: { engine: EarsEngine; ears: AppEars }): ProjectionRunner {
-  if (installed.has(engine)) {
+  if (INSTALLED in engine) {
     throw new Error("Projections are already installed on this engine; only one consumer may own an engine's cursors");
   }
-  installed.add(engine);
+  Object.defineProperty(engine, INSTALLED, { value: true });
   const known = new Map<string, Progress>();
   const progressOf = (name: string): Progress => {
     let progress = known.get(name);

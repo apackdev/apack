@@ -14,7 +14,7 @@ and gives what the other folders in its row have as well.
 | `/generated` | What the modules of `#generated` are written with, and for those alone. Every name in them comes out of the pack's own modules, so an editor has it as it is written, before anything is built | `generated/` |
 | `/framework` | What a definition comes to: the manifest (`describe.ts`), what the app registers (`registration.ts`), and what a command, a view, a projection and a system are | `framework/` |
 | `/events` | What one part of the app tells another: messages, asks, log lines, errors. **The top of `src/events/index.ts` is the page that explains it**: read it before you change anything here, in the bus or in a transport | `events/`, `logger/` |
-| `/ears` | The data: the engine this process has bound, and the functions that act on it. The SDK stores nothing: every entity, relation and role is a pack's or the host's. [TYPED-EARS.md](TYPED-EARS.md) says what the types promise | `ears/` |
+| `/ears` | The data: how it is read and written, over the database that this process has bound. elmdb is underneath, and whatever a pack needs of it has a name here (`create-ears.ts`, `query.ts`), so that no pack depends on it. The SDK stores nothing: every entity and relation is a pack's or the host's. [TYPED-EARS.md](TYPED-EARS.md) says what the types promise | `ears/` |
 | `/fe` | What a component has: its feature's views, commands and settings, its place, drafts, the shell, notices and questions, references | `fe/` |
 | `/services` | What the app does for a pack: models, secrets, run history, terminals, settings. What a script is given is put together here, since a script imports nothing. Beside them the code a person types into the data console or gives `apack db query`, which means the same in both | `services/`, `repositories/`, `database-console/` |
 | no name | The types of the settings and of the data, and what the packs registered: who plays a role, artifacts, the blocks of an answer | `types/`, `designations/`, `artifacts/`, `blocks/` |
@@ -75,7 +75,7 @@ which is built on this.
 
 | For | From `@apackdev/sdk/testing` |
 |---|---|
-| Data: an engine on a database in a temporary folder | `startTestRuntime()`, and `resetTestData()` for a new one between tests |
+| Data: a database in a temporary folder, bound | `startTestRuntime()`, and `resetTestData()` for a new one between tests. Give it the `rowRules` of what the test stores: a field that nobody declared can be neither queried nor sorted by |
 | What packs registered, without a pack | `testPacks` |
 | A model, a key | `fakeInference`, `addTestSecret` |
 | A window, its settings, what a person is told and asked | `startFeTestRuntime(…)`, with `fakeSettings` and `fakePrompts`. What a test gives nothing for throws when it is used, and says what to pass |
