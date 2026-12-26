@@ -79,7 +79,8 @@ The app that `npm run dev` starts keeps its data apart from an installed one's:
 | Windows | `%APPDATA%\apack-dev` | `logs` in that folder |
 | Linux | `~/.local/share/apack-dev`, or in `$XDG_DATA_HOME` | `logs` in that folder |
 
-`npm run db:reset -- --force` deletes that data, and the API keys stored there too unless you add `--keep-keys`.
+`npm run db:reset -- --force` deletes that data, and the API keys stored there too unless you add `--keep-keys`. It
+needs nothing of what is there to be readable, so it is also the way on from data an older version left.
 
 Started with `APACK_USER_DATA_DIR` naming a folder, the app keeps its data in there and its logs in `apack/logs` below
 it, so a new folder is a start with nothing. In a linked worktree `npm run dev` takes a folder of its own by itself, and

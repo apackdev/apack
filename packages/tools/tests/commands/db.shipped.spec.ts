@@ -12,6 +12,7 @@ import { boundEars, untypedCreate, untypedWrite } from '@apackdev/sdk/ears';
 import {
   findDatabaseWriter,
   holdDatabaseWriteLock,
+  inspectDatabase,
   openAppDatabase,
   openDatabaseStore,
   readInstalledSchema,
@@ -1394,6 +1395,76 @@ describe('apack db reset', () => {
     publishApi(dir);
     expect((await ok(['reset', '--force', '--data-dir', dir])).out).toContain('running apack starts over');
     expect((await ok(['query', 'return query.withTrashed("Document").count()', '--data-dir', dir])).out).toBe('0');
+  });
+
+  /** The rows in a data dir's database, read without its packs */
+  const rowsIn = (dir: string) => inspectDatabase(_appDataPaths(dir).lmdb, (ears) => ears.getSchemaStats().entities);
+
+  // As an apack whose packs were built another way leaves it, which is when a developer is told to reset
+  it('needs none of the installed packs, and lists the rows of one that is gone', async () => {
+    const dir = await appDataDir();
+    const packs = path.join(_appDirOf(dir), 'packs');
+    installBeside(dir, 'scribbles', { entities: { Scribble: { required: [] } } });
+    await write(dir, () => untypedCreate('Scribble', { id: id('Scribble-a') }));
+    fs.rmSync(path.join(packs, 'scribbles'), { recursive: true });
+    fs.rmSync(path.join(packs, 'default-setup', 'snapshot.json'));
+    fs.writeFileSync(path.join(_appDirOf(dir), 'installed-packs.json'), 'not a record');
+    expect((await run(['query', 'return 1', '--data-dir', dir])).error, 'no other command opens it').toBeDefined();
+
+    const dry = await ok(['reset', '--data-dir', dir]);
+    expect(dry.out).toContain('  Document: 2');
+    expect(dry.out).toContain('  Scribble: 1');
+    expect(rowsIn(dir)).toEqual({ found: expect.objectContaining({ Document: 2, Scribble: 1 }) });
+
+    expect((await ok(['reset', '--force', '--data-dir', dir])).out).toContain('Reset.');
+    expect(rowsIn(dir)).toEqual({ found: {} });
+    expect(findDatabaseWriter(dir), 'the lock is released').toBeNull();
+    expect(fs.readdirSync(packs).sort(), 'the packs stay').toEqual(['default-setup', 'journal']);
+  });
+
+  it("deletes files it can't read, for the next start to make new ones", async () => {
+    const dir = await appDataDir();
+    const { lmdb, runHistory, secretsFile } = _appDataPaths(dir);
+    writeUnreadableFiles(lmdb);
+    writeUnreadableFiles(runHistory);
+    fs.writeFileSync(secretsFile, 'not keys');
+
+    const dry = await ok(['reset', '--data-dir', dir]);
+    expect(dry.out).toMatch(/Would delete the database \(.*\):\n {2}\(can't be read: .*data\.mdb/);
+    expect(dry.out).toMatch(/Would delete the run history \(.*\)\n {2}\(can't be read: /);
+    expect(dry.out).toMatch(/Would delete the stored API keys, which no backup holds:\n {2}\(can't be read: /);
+    expect([lmdb, runHistory, secretsFile].filter((file) => fs.existsSync(file))).toHaveLength(3);
+
+    expect((await ok(['reset', '--force', '--data-dir', dir])).out).toContain('Reset.');
+    expect([lmdb, runHistory, secretsFile].filter((file) => fs.existsSync(file))).toEqual([]);
+    // As the app's next start opens it
+    await write(dir, () => untypedCreate('Document', { id: id('Document-new') }).set('title', 'New'));
+    expect(rowsIn(dir)).toEqual({ found: { Document: 1 } });
+  });
+
+  it("keeps stored keys it can't read with --keep-keys", async () => {
+    const dir = await appDataDir();
+    const { secretsFile } = _appDataPaths(dir);
+    fs.writeFileSync(secretsFile, 'not keys');
+    expect((await ok(['reset', '--keep-keys', '--force', '--data-dir', dir])).out).toMatch(
+      /Keeping the stored API keys \(--keep-keys\)\n {2}\(can't be read: /,
+    );
+    expect(fs.readFileSync(secretsFile, 'utf-8')).toBe('not keys');
+  });
+
+  it.each(['lmdb', 'runHistory'] as const)("deletes nothing beside a running app when its %s can't be read", async (store) => {
+    const dir = await appDataDir();
+    const paths = _appDataPaths(dir);
+    fs.mkdirSync(paths.media, { recursive: true });
+    writeUnreadableFiles(paths[store]);
+    holdLock(dir);
+
+    const { error, out } = await run(['reset', '--force', '--data-dir', dir]);
+    expect(error?.message).toMatch(/quit it first, since .* can't be read and has to be deleted/);
+    expect(out, 'nothing is said to be deleted').toBe('');
+    expect([paths.lmdb, paths.runHistory, paths.media].filter((file) => fs.existsSync(file))).toHaveLength(3);
+    expect(findDatabaseWriter(dir), 'the lock is released').toBeNull();
+    expect((await ok(['reset', '--data-dir', dir])).out, 'a dry run still lists it').toContain("can't be read");
   });
 });
 
