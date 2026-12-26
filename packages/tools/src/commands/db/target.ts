@@ -36,9 +36,14 @@ const TARGET_OPTIONS = {
   'schema-from': { type: 'string' },
 } satisfies ParseArgsConfig['options'];
 
-export const TARGET_USAGE = [
+/** The options that say which data dir, for a command that reads no pack */
+export const DATA_DIR_USAGE = [
   "  --data-dir <path>      A data dir, a copy of the user's for example",
   '  --profile <name>       Built-in or custom stored profile',
+].join('\n');
+
+export const TARGET_USAGE = [
+  DATA_DIR_USAGE,
   '  --schema-from <path>   Packs to read entity types from, for a data dir that publishes none: a manifest,',
   '                         a pack directory, or a directory of them (an app, a checkout)',
 ].join('\n');
@@ -168,16 +173,22 @@ export function installedPacksOf({ env, userDataDir }: DbTarget) {
   return installedPackCatalog(packsDir, packRecords(installedPacksFile, { strict: true }));
 }
 
+/** Refuses what can't be done under the app running on the target, saying `why` it has to go first */
+export const quitFirst = (target: DbTarget, running: RunningApp, why: string): Error =>
+  new Error(`apack is running on ${target.userDataDir} (${running.why}): quit it first, ${why}.${clearHint(running)}`);
+
+/** A data dir a command goes ahead on, until it is disposed of */
+export interface ClaimedTarget extends Disposable {
+  /** The app running there, which the command said it can go beside */
+  running: RunningApp | null;
+}
+
 /**
- * Opens the target's database offline, after printing which data dir it is. A command that changes the database says
- * which data dir it means, so the production app's data is never the one a forgotten flag hits. A read sees what an app
- * running there has committed, and says so.
+ * Has a command go ahead on the target's data dir, after printing which one it is, or refuses. A command that changes the
+ * database says which data dir it means, so the production app's data is never the one a forgotten flag hits, and holds the
+ * lock that such a change takes. A read sees what an app running there has committed, and says so.
  */
-export async function openTarget(
-  target: DbTarget,
-  { changes, command, allowRunningApp = false }: OpenOptions,
-  io: DbIo,
-): Promise<AppDatabase> {
+export function claimTarget(target: DbTarget, { changes, command, allowRunningApp = false }: OpenOptions, io: DbIo): ClaimedTarget {
   const write = changes !== 'nothing';
   if (write && !target.named) {
     throw new Error('Name the data dir to change: --profile <name> or --data-dir <path>');
@@ -193,9 +204,7 @@ export async function openTarget(
     if (running && changes === 'everything') {
       // Named only here: a refusal has to say how to get out of it, and the file is the way out when the app
       // that wrote it is gone. The warning below must not say it — there the app really is running.
-      throw new Error(
-        `apack is running on ${target.userDataDir} (${running.why}): quit it first, this command changes its database.${clearHint(running)}`,
-      );
+      throw quitFirst(target, running, 'this command changes its database');
     }
     if (running && changes === 'rows' && !allowRunningApp) {
       const hint =
@@ -210,10 +219,21 @@ export async function openTarget(
       );
     }
     if (running && !write) io.err(`Warning: apack is running on it (${running.why}); this reads what it has committed, as of each query`);
+    return { running, [Symbol.dispose]: () => lock?.release() };
+  } catch (error) {
+    lock?.release();
+    throw error;
+  }
+}
+
+/** Opens the target's database offline, held to what the installed packs declare, once the command may go ahead on it (`claimTarget`) */
+export async function openTarget(target: DbTarget, options: OpenOptions, io: DbIo): Promise<AppDatabase> {
+  const claim = claimTarget(target, options, io);
+  try {
     const db = await openAppDatabase({
       env: target.env,
       userDataDir: target.userDataDir,
-      readOnly: !write,
+      readOnly: options.changes === 'nothing',
       ...(target.schemaFrom !== undefined && { schemaFrom: target.schemaFrom }),
     });
     // On stderr, before the command answers: a read against an incomplete schema answers a query that names
@@ -232,19 +252,16 @@ export async function openTarget(
           + 'so name their pack with --schema-from before changing them.',
       );
     }
-    if (lock) {
-      const close = () => {
-        try {
-          db.close();
-        } finally {
-          lock.release();
-        }
-      };
-      return { ...db, close, [Symbol.dispose]: close };
-    }
-    return db;
+    const close = () => {
+      try {
+        db.close();
+      } finally {
+        claim[Symbol.dispose]();
+      }
+    };
+    return { ...db, close, [Symbol.dispose]: close };
   } catch (error) {
-    lock?.release();
+    claim[Symbol.dispose]();
     throw error;
   }
 }

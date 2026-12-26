@@ -3,12 +3,22 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { createSettingsBackupValidator } from '@apackdev/host/settings';
-import type { EARS } from '@elmdb/ears';
+import type { EARS, Ears } from '@elmdb/ears';
 import { databaseBackupStore, importDatabase, readBackup, type BackupLog } from '@apackdev/host/backup';
-import { findRunningApp, openRunHistory, resetRunHistoryInPlace, type AppDatabase } from '@apackdev/host/database';
+import { emptyDatabase, findAppDataPaths, inspectDatabase, openRunHistory, type AppDatabase } from '@apackdev/host/database';
 import { createSecretsStore } from '@apackdev/host/secrets';
-import { providerLabels } from '@apackdev/sdk/utils/pure';
-import { installedPacksOf, openTarget, parseDbArgs, TARGET_USAGE, withDatabase, type DbIo } from './target.ts';
+import { errorMessage, providerLabels } from '@apackdev/sdk/utils/pure';
+import {
+  claimTarget,
+  DATA_DIR_USAGE,
+  installedPacksOf,
+  openTarget,
+  parseDbArgs,
+  quitFirst,
+  TARGET_USAGE,
+  withDatabase,
+  type DbIo,
+} from './target.ts';
 
 const FORCE = { force: { type: 'boolean', default: false } } as const;
 const RESET_OPTIONS = { ...FORCE, 'keep-keys': { type: 'boolean', default: false } } as const;
@@ -23,12 +33,11 @@ const backupLog = (io: DbIo): BackupLog => ({
   warn: (message, detail) => io.err(`Warning: ${message}${detail ? `: ${Object.values(detail).flat().join(', ')}` : ''}`),
 });
 
-/** Entities per type in the database, for the types that have some */
-function entityCounts(db: AppDatabase): Array<[string, number]> {
-  return [...db.schema.getRegisteredEntityTypes()]
-    .sort()
-    .map((type) => [type, db.admin.getEntitiesOfType(type as EARS.Entity).length] as [string, number])
-    .filter(([, count]) => count > 0);
+/** Entities per type in the database, the trash included, whether or not an installed pack declares the type */
+function entityCounts(ears: Ears): Array<[string, number]> {
+  return Object.entries(ears.getSchemaStats().entities)
+    .filter(([, count]) => count > 0)
+    .sort(([a], [b]) => a.localeCompare(b));
 }
 
 function countLines(counts: Array<[string, number]>): string[] {
@@ -37,22 +46,26 @@ function countLines(counts: Array<[string, number]>): string[] {
 
 /**
  * The stored keys by provider and label, never their values, so what a reset deletes is named: a key is entered
- * again from the provider's own account, and the label says which account it was
+ * again from the provider's own account, and the label says which account it was. Or why the store can't be read
  */
-function keyLines(secrets: ReturnType<typeof secretsStoreAt>): string[] {
-  return secrets
-    .list()
-    .map(({ provider, label, selected }) => `  ${providerLabels[provider]} — ${label}${selected ? ' (selected)' : ''}`)
-    .sort();
+function inspectKeys(secrets: ReturnType<typeof secretsStoreAt>): { found: string[] } | { unreadable: string } {
+  try {
+    const lines = secrets
+      .list()
+      .map(({ provider, label, selected }) => `  ${providerLabels[provider]} — ${label}${selected ? ' (selected)' : ''}`);
+    return { found: lines.sort() };
+  } catch (error) {
+    return { unreadable: errorMessage(error) };
+  }
 }
 
-/** The stored API keys' file, whose keys a reset deletes; listing them needs no data key */
-function secretsStoreAt(db: AppDatabase) {
+/** The store of the API keys in `secretsFile`, which a reset deletes; listing them needs no data key */
+function secretsStoreAt(secretsFile: string) {
   const refuse = () => {
     throw new Error('apack db never reads a key value');
   };
   const vault = () => ({ backend: 'none', protection: 'unprotected' as const, get: refuse, set: refuse, delete: refuse });
-  return createSecretsStore({ filePath: db.paths.secretsFile, osVault: vault, fileVault: vault });
+  return createSecretsStore({ filePath: secretsFile, osVault: vault, fileVault: vault });
 }
 
 // ── reset ────────────────────────────────────────────────────────────────
@@ -63,11 +76,12 @@ export const RESET_USAGE = [
   "Deletes all of the app's data, as Reset apack in Settings → Your data does: the database, the run history, the pictures",
   'and files, and the stored API keys, which no backup holds: each is entered again in Settings → Providers.',
   'apack creates its default data again on its next start, and shows onboarding. A running apack does that as soon as it hears.',
+  "The packs stay, and aren't read: data that this apack or its packs can't read is deleted too.",
   '',
   'Options:',
   FORCE_USAGE,
   '  --keep-keys            Leave the stored API keys where they are, and delete only the data',
-  TARGET_USAGE,
+  DATA_DIR_USAGE,
 ].join('\n');
 
 export async function dbReset(args: string[], io: DbIo): Promise<void> {
@@ -76,39 +90,47 @@ export async function dbReset(args: string[], io: DbIo): Promise<void> {
   const force = values.force as boolean;
   const keepKeys = values['keep-keys'] as boolean;
 
-  // Without --force the database opens read-only. data.mdb may be read-only, but lock.mdb still needs
-  // writable reader registration.
-  const db = await openTarget(target, { changes: force ? 'all-rows' : 'nothing', command: 'reset' }, io);
-  const done = await withDatabase(db, async () => {
-    const secrets = secretsStoreAt(db);
-    const keys = fs.existsSync(db.paths.secretsFile) ? keyLines(secrets) : [];
-    io.out(`${force ? 'Deleting' : 'Would delete'} the database (${db.paths.lmdb}):`);
-    countLines(entityCounts(db)).forEach((line) => io.out(line));
-    const hasHistory = fs.existsSync(db.paths.runHistory);
-    if (hasHistory) io.out(`${force ? 'Deleting' : 'Would delete'} the run history (${db.paths.runHistory})`);
-    if (fs.existsSync(db.paths.media)) io.out(`${force ? 'Deleting' : 'Would delete'} the pictures and files (${db.paths.media})`);
-    if (keepKeys) {
-      io.out(`Keeping ${keys.length} stored API key(s) (--keep-keys)`);
-    } else {
-      // Named, because no backup holds them: the provider and the account's label are what it takes to enter one again
-      io.out(`${force ? 'Deleting' : 'Would delete'} ${keys.length} stored API key(s), which no backup holds:`);
-      keys.forEach((line) => io.out(line));
-    }
-    if (!force) {
-      io.out(`\n${DRY_RUN}`);
-      return null;
-    }
-    fs.rmSync(db.paths.media, { recursive: true, force: true, maxRetries: 5 });
-    // In place, since a running app holds it open. Its own database goes last: emptying that is what an app hears
-    if (hasHistory) resetRunHistoryInPlace(db.paths.runHistory);
-    if (!keepKeys) secrets.clearAll();
-    // Every entry but the database's format and schema
-    db.admin.clear();
-    return findRunningApp(target)
-      ? '\nReset. The running apack starts over with its default data.'
-      : '\nReset. apack creates its default data on its next start.';
-  });
-  if (done) io.out(done);
+  using claim = claimTarget(target, { changes: force ? 'all-rows' : 'nothing', command: 'reset' }, io);
+  const inUse = claim.running !== null;
+  const paths = findAppDataPaths(target.userDataDir);
+  const secrets = secretsStoreAt(paths.secretsFile);
+  // The databases as they are, not as the installed packs declare them: a pack that can't be read is a reason to reset
+  const data = inspectDatabase(paths.lmdb, entityCounts);
+  const history = fs.existsSync(paths.runHistory) ? inspectDatabase(paths.runHistory, () => undefined) : undefined;
+  const keys = inspectKeys(secrets);
+
+  // Before anything is deleted: files that can't be read go as a whole, which no app may have open
+  const broken = 'unreadable' in data ? paths.lmdb : history && 'unreadable' in history ? paths.runHistory : undefined;
+  if (force && claim.running && broken) throw quitFirst(target, claim.running, `since ${broken} can't be read and has to be deleted`);
+
+  const deleting = force ? 'Deleting' : 'Would delete';
+  const sayUnreadable = (found: object | undefined) => {
+    if (found && 'unreadable' in found) io.out(`  (can't be read: ${found.unreadable})`);
+  };
+  io.out(`${deleting} the database (${paths.lmdb}):`);
+  if ('found' in data) countLines(data.found).forEach((line) => io.out(line));
+  sayUnreadable(data);
+  if (history) io.out(`${deleting} the run history (${paths.runHistory})`);
+  sayUnreadable(history);
+  if (fs.existsSync(paths.media)) io.out(`${deleting} the pictures and files (${paths.media})`);
+  const howMany = 'found' in keys ? `${keys.found.length} stored API key(s)` : 'the stored API keys';
+  // Named, because no backup holds them: the provider and the account's label are what it takes to enter one again
+  io.out(keepKeys ? `Keeping ${howMany} (--keep-keys)` : `${deleting} ${howMany}, which no backup holds:`);
+  if ('found' in keys && !keepKeys) keys.found.forEach((line) => io.out(line));
+  sayUnreadable(keys);
+  if (!force) {
+    io.out(`\n${DRY_RUN}`);
+    return;
+  }
+
+  fs.rmSync(paths.media, { recursive: true, force: true, maxRetries: 5 });
+  if (history) emptyDatabase(paths.runHistory, { inUse });
+  if (!keepKeys) secrets.clearAll();
+  // The app's own database goes last: emptying that is what a running app hears
+  emptyDatabase(paths.lmdb, { inUse });
+  io.out(
+    inUse ? '\nReset. The running apack starts over with its default data.' : '\nReset. apack creates its default data on its next start.',
+  );
 }
 
 // ── clear-settings ───────────────────────────────────────────────────────
@@ -220,7 +242,7 @@ export async function dbImport(args: string[], io: DbIo): Promise<void> {
     }
     countLines(backup.counts).forEach((line) => io.out(line));
     io.out(`${force ? 'Replacing' : 'Would replace'} the current database, which holds:`);
-    countLines(entityCounts(db)).forEach((line) => io.out(line));
+    countLines(entityCounts(db.ears)).forEach((line) => io.out(line));
     if (backup.hasMedia) io.out(`${force ? 'Replacing' : 'Would replace'} ${db.paths.media}`);
     if (!force) {
       io.out(`\n${DRY_RUN}`);

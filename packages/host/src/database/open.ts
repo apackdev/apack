@@ -153,6 +153,7 @@ export interface RunsDatabase extends Disposable {
 
 /** elmdb's codes for files no open of them will read: not elmdb's, in another format, or damaged */
 const UNREADABLE_CODES: readonly unknown[] = ['NOT_A_DATABASE', 'WRONG_FORMAT', 'CORRUPTED'];
+const isUnreadable = (error: unknown): boolean => UNREADABLE_CODES.includes((error as { code?: unknown } | undefined)?.code);
 
 /**
  * The run history's database at `dir` (`runs`), held to the run history's schema. Opened to write, files that can't be
@@ -179,7 +180,7 @@ export function openRunHistory(dir: string, { readOnly, clock }: { readOnly?: bo
   try {
     return open();
   } catch (error) {
-    if (readOnly || !fs.existsSync(dir) || !UNREADABLE_CODES.includes((error as { code?: unknown })?.code)) throw error;
+    if (readOnly || !fs.existsSync(dir) || !isUnreadable(error)) throw error;
     const aside = `${dir}.unreadable-${new Date().toISOString().replace(/[:.]/g, '-')}`;
     fs.renameSync(dir, aside);
     logger.warn(`The run history at ${dir} couldn't be opened (${errorMessage(error)}): it was moved to ${aside}, and a new one started`);
@@ -188,15 +189,39 @@ export function openRunHistory(dir: string, { readOnly, clock }: { readOnly?: bo
 }
 
 /**
- * Empties the run history at `dir` where it is, beside an app that may hold it open: opened as it stands, declaring no
- * schema and moving nothing aside, since either would change it under that app
+ * What `read` finds in the database at `dir`, opened to read and knowing nothing of the installed packs, or why it can't be
+ * read: its files are none an open will read, or there are none. Any other failure throws
  */
-export function resetRunHistoryInPlace(dir: string): void {
-  const database = openDatabase({ path: dir });
+export function inspectDatabase<T>(dir: string, read: (ears: Ears) => T): { found: T } | { unreadable: string } {
   try {
-    database.reset();
-  } finally {
-    database.close();
+    const database = openDatabase({ path: dir, readOnly: true });
+    try {
+      return { found: read(createEarsEngine({ database })) };
+    } finally {
+      database.close();
+    }
+  } catch (error) {
+    if (!isUnreadable(error) && (error as { code?: unknown }).code !== 'NO_DATABASE') throw error;
+    return { unreadable: errorMessage(error) };
+  }
+}
+
+/**
+ * Empties the database at `dir`. One that can be read is emptied where it is, beside an app that may hold it open: opened as
+ * it stands, declaring no schema, since that would change it under that app. Files that can't be read are deleted, for the
+ * next start to make new ones, unless the database is `inUse`
+ */
+export function emptyDatabase(dir: string, { inUse }: { inUse: boolean }): void {
+  try {
+    const database = openDatabase({ path: dir });
+    try {
+      database.reset();
+    } finally {
+      database.close();
+    }
+  } catch (error) {
+    if (inUse || !isUnreadable(error)) throw error;
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
   }
 }
 
