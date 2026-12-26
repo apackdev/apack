@@ -11,12 +11,13 @@ const app = startMemoApp({ clock: { now: () => clock.now(), after: (ms, run) => 
 
 let opened = 0;
 /**
- * Runs `scenario` in every order, each with a window of its own and a name to begin the texts of its memos with, and
- * then the check it returned. Answers how many orders there were
+ * Runs `scenario` in every order, each with no memos, a window of its own and a name to begin the texts of its memos with,
+ * and then the check it returned. Answers how many orders there were
  */
 const inEveryOrder = (scenario: (window: ReturnType<typeof app.openWindow>, schedule: Schedule, name: string) => () => void) =>
   everyOrder((schedule) => {
     clock = schedule.clock;
+    app.empty();
     const name = `window:${++opened}`;
     const window = app.openWindow(name, scheduledPair(schedule));
     const check = scenario(window, schedule, name);

@@ -98,7 +98,8 @@ function openTemporary(
   { clock, ...options }: Omit<EarsOptions, 'engine' | 'clock'> & { clock?: EarsClock },
 ): OpenEars & { dispose(): void } {
   const { database, dispose } = databases.open({ schema: _engineSchema(rules) });
-  const engine = createEarsEngine({ database, ...(clock && { clock }) });
+  // No other process writes to it, and listening for one costs a commit that follows another at once some milliseconds
+  const engine = createEarsEngine({ database, crossProcessWake: false, ...(clock && { clock }) });
   return { engine, ears: _createEars({ engine, ...options, ...(clock && { clock }) }), dispose };
 }
 

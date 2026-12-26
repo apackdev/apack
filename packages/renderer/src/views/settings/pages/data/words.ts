@@ -19,7 +19,7 @@ export function resultOf<Result>(end: DataEnd<Result> | undefined, said?: (resul
   return 'problem' in end ? { failed: end.problem } : said?.(end.result);
 }
 
-const HELD: Record<BackupDatabase, string[]> = { lmdb: ['your content', 'your settings'], runHistory: ['your flow run history'] };
+const HELD: Record<BackupDatabase, string[]> = { database: ['your content', 'your settings'], runHistory: ['your flow run history'] };
 
 const listed = (parts: readonly string[]) => new Intl.ListFormat('en').format(parts);
 const held = ({ databases, hasMedia }: BackupSummary) =>

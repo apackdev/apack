@@ -45,29 +45,23 @@
         </section>
       </div>
 
-      <div v-else-if="shape?.kind === 'explanation'" class="min-h-0 flex-1 overflow-auto p-3">
-        <table class="w-full text-left text-sm">
-          <thead>
-            <tr class="text-xs text-fg-muted">
-              <th scope="col" class="pb-1 font-medium">Step</th>
-              <th scope="col" class="pb-1 font-medium">Index</th>
-              <th scope="col" class="pb-1 text-right font-medium">Scanned</th>
-              <th scope="col" class="pb-1 text-right font-medium">Kept</th>
-              <th scope="col" class="pb-1 text-right font-medium">Time</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="(stage, index) in shape.stages" :key="index" class="border-t border-line">
-              <td class="py-1 font-mono text-xs">{{ stage.stage }}</td>
-              <!-- Without an index it looked at every row there was -->
-              <td class="py-1 font-mono text-xs" :class="stage.index?.startsWith('none') && 'text-warning'">{{ stage.index }}</td>
-              <td class="py-1 text-right tabular-nums">{{ formatCount(stage.visited) }}</td>
-              <td class="py-1 text-right tabular-nums">{{ formatCount(stage.kept) }}</td>
-              <td class="py-1 text-right tabular-nums">{{ formatTook(stage.ms) }}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+      <dl
+        v-else-if="shape?.kind === 'plan'"
+        class="grid min-h-0 flex-1 grid-cols-[auto_1fr] content-start gap-x-6 gap-y-1 overflow-auto p-3 text-sm"
+      >
+        <dt class="text-fg-muted">Read</dt>
+        <dd class="font-mono text-xs">{{ shape.plan.accessPath }}</dd>
+        <dt class="text-fg-muted">Indexes</dt>
+        <!-- Without one it looked at every row there was -->
+        <dd v-if="shape.plan.indexes.length > 0" class="font-mono text-xs">{{ shape.plan.indexes.join(', ') }}</dd>
+        <dd v-else class="text-warning">None</dd>
+        <dt class="text-fg-muted">Rows scanned</dt>
+        <dd class="tabular-nums">{{ formatCount(shape.plan.rowsScanned) }}</dd>
+        <dt class="text-fg-muted">Links scanned</dt>
+        <dd class="tabular-nums">{{ formatCount(shape.plan.linksScanned) }}</dd>
+        <dt class="text-fg-muted">Rows found</dt>
+        <dd class="tabular-nums">{{ formatCount(shape.plan.rowsReturned) }}</dd>
+      </dl>
 
       <div v-else-if="shape" class="min-h-0 flex-1 overflow-auto p-3 text-sm">
         <DataRenderer v-if="shape.kind === 'object'" :data="shape.value" />
@@ -161,12 +155,12 @@ const words = computed(() => {
   const { count, size, result } = answer.value!;
   if (size !== undefined) {
     const what = `${formatSize(size)} of JSON${count === undefined ? '' : ` in ${formatCount(count, 'item')}`}`;
-    return `The result is too large to show: ${what}. Return less of it, for example with limit(20) or pick(['label']).`;
+    return `The result is too large to show: ${what}. Return less of it, for example with limit(20) or all(['label']).`;
   }
   const held = shape.value;
   if (!held)
     return props.kind === 'transaction' ? 'Done. The code returned nothing.' : 'The code returned nothing. Use return to see a result.';
-  if (held.kind === 'explanation') return `${formatCount(held.found, 'row')} found, ${formatCount(held.visited)} scanned`;
+  if (held.kind === 'plan') return `${formatCount(held.plan.rowsReturned, 'row')} found, ${formatCount(held.plan.rowsScanned)} scanned`;
   if (held.kind === 'object') return 'Returned an object';
   if (held.kind === 'value') return `Returned ${typeof result === 'object' ? 'null' : `a ${typeof result}`}`;
   if (items.value.length === 0) return 'Returned an empty list';

@@ -1,10 +1,10 @@
 // The running app: what the API's process opens, what it makes over that, and how it stops. `server.ts` starts one and
 // serves it; a spec starts one in a directory of its own. Importing this module starts nothing.
-import { readFileSync, statSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { ClockController } from '@apackdev/clock';
 import { createAppBus, type BackendBus } from '@apackdev/host/bus';
-import { assertNoDatabaseWriter, openDatabaseStore, openRunHistory, storedSettings, type RunsDatabase } from '@apackdev/host/database';
+import { assertNoDatabaseWriter, openDatabaseStore, openRunHistory, storedSettings, type OpenStore } from '@apackdev/host/database';
 import { createApplicationSystem, createDeveloper, createPacks, hostPack } from '@apackdev/host/features';
 import { createPackRegistry, installShippedPacks, prepareHostDataDirs, type PackRegistry } from '@apackdev/host/packs';
 import { loadAppPacks, shutDownPacks, startPacks, teardownPack, untilEnded, type StopPack } from '@apackdev/host/packs/runtime';
@@ -13,10 +13,10 @@ import { createHostRuntime } from '@apackdev/host/services';
 import { compileSettingsCatalog, tellFeaturesTheirSettings } from '@apackdev/host/settings';
 import { createViewHost, type ViewHost } from '@apackdev/host/views';
 import { PACK_SNAPSHOT_FORMAT } from '@apackdev/pack-format';
-import { resolveAppEnvironment, _getLmdbPath, _getRunHistoryPath } from '@apackdev/sdk/utils';
+import { resolveAppEnvironment, _getDatabasePath, _getRunHistoryPath } from '@apackdev/sdk/utils';
+import type { Ears } from '@apackdev/sdk/ears';
 import { createLogger, reportError } from '@apackdev/sdk/events';
 import { bindHost, type HostRuntimeServices } from '@apackdev/sdk/runtime';
-import type { EarsDatabase, EarsEngine } from '@elmdb/ears';
 import pkg from '../../../../package.json';
 import { captureConsole } from '../adapters/logging.ts';
 import { writeFatalError } from '../boot/errors.ts';
@@ -27,11 +27,10 @@ const logger = createLogger('backend');
 
 /** The running app: what it opened, what it made over that, and how it stops */
 export interface App extends AsyncDisposable {
-  readonly database: EarsDatabase;
-  /** The run history's database and the engine over it */
-  readonly runHistory: RunsDatabase;
-  /** The engine over the app's database, with its `admin`: packs are given it without */
-  readonly engine: EarsEngine;
+  /** The app's data, and the engine over its database: packs are given the first alone */
+  readonly data: OpenStore;
+  /** The run history, in a database of its own */
+  readonly runHistory: OpenStore;
   readonly packs: PackRegistry;
   /** The host's services over all of it: the settings, the user's keys, backups and the reset, and the rest */
   readonly services: HostRuntimeServices;
@@ -61,7 +60,7 @@ function readAppVersion(): string {
  * source revision and deliberate removal decide refresh; matching bytes never grant app ownership of an existing user
  * build.
  */
-async function installAppPacks(hostVersion: string, engine: EarsEngine): Promise<void> {
+async function installAppPacks(hostVersion: string, ears: Ears): Promise<void> {
   const shippedDir = process.env.SHIPPED_PACKS_DIR;
   if (!shippedDir) {
     // "This app ships no packs" and "nobody told me where they are" are different answers, and installing
@@ -74,7 +73,7 @@ async function installAppPacks(hostVersion: string, engine: EarsEngine): Promise
     installedPacksFile,
     hostVersion,
     packFormat: PACK_SNAPSHOT_FORMAT,
-    settingsOverrides: () => storedSettings(engine),
+    settingsOverrides: () => storedSettings(ears),
   });
   if (results.length === 0) console.warn(`[packs] ${shippedDir} holds no pack to install`);
   for (const result of results) {
@@ -85,14 +84,15 @@ async function installAppPacks(hostVersion: string, engine: EarsEngine): Promise
 }
 
 /**
- * What the app holds once its packs are registered: the heap, and the database's size on disk. The engine reads the
- * database rather than a copy of it, so neither grows with the other; this is the reading that says so
+ * What the app holds once its packs are registered: the heap, and the database's size on disk. The database
+ * is read where it is rather than from a copy of it, so neither grows with the other; this is the reading that says so
  */
 function bootReading(): string {
   const mb = (bytes: number) => `${(bytes / 2 ** 20).toFixed(1)} MB`;
   let onDisk: string;
   try {
-    onDisk = mb(statSync(path.join(_getLmdbPath(), 'data.mdb')).size);
+    const dir = _getDatabasePath();
+    onDisk = mb(readdirSync(dir).reduce((bytes, file) => bytes + statSync(path.join(dir, file)).size, 0));
   } catch {
     onDisk = 'unknown';
   }
@@ -149,25 +149,24 @@ export async function startApp(): Promise<App> {
     installedPacksDir: () => resolveAppEnvironment().packsDir,
     appPackSourcesDir: () => process.env.SHIPPED_PACKS_DIR,
   });
-  const { database, engine } = openDatabaseStore({
-    path: _getLmdbPath(),
+  const data = openDatabaseStore({
+    path: _getDatabasePath(),
     schema: packs,
     clock: clock.clock,
     // A where that filters thousands of rows for want of an index is a developer's to fix, so only development says so
     ...(development && { warn: (message: string) => logger.warn(message) }),
   });
-  onStop('the database', () => database.close());
+  onStop('the database', () => data.close());
   const runHistory = openRunHistory(_getRunHistoryPath(), { clock: clock.clock });
-  onStop('the run history', () => runHistory.database.close());
+  onStop('the run history', () => runHistory.close());
 
   // How a pack ends that can't go on over the data as they are, at this start or once they were reset or replaced
   const stopPack: StopPack = (packId, problem) => teardownPack(packs, packId, bus, problem);
 
-  // The host's services over them, bound as the app the SDK reaches: its loggers, its sends, `services` and the engine
+  // The host's services over them, bound as the app the SDK reaches: its loggers, its sends, `services` and the data
   const runtime = createHostRuntime({
-    database,
+    data,
     runHistory,
-    engine,
     clock: clock.clock,
     machineTheme,
     transport: { rootEvents },
@@ -181,7 +180,7 @@ export async function startApp(): Promise<App> {
   // What the packs' systems and commands run on, which runs nothing until it is started below, and the views
   const bus = createAppBus(packs, { clock: clock.clock });
   bus.onError(reportBusError);
-  const views = createViewHost({ ears: () => engine, packs, systems: bus });
+  const views = createViewHost({ ears: () => data.ears, packs, systems: bus });
   onStop('the views', () => views.close());
 
   // Before discovery: a pack an interrupted install left only as its moved-aside copy is restored,
@@ -192,11 +191,11 @@ export async function startApp(): Promise<App> {
   onStop('forwarding key changes', forwardSecretsChanges(packs));
 
   // Before discovery too, which finds what this installs
-  await installAppPacks(version, engine);
+  await installAppPacks(version, data.ears);
 
   // The stored settings are held to the installed packs' declarations before any pack's code is loaded
   packs.refreshCatalog(environment.packsDir);
-  const settingsProblems = compileSettingsCatalog(packs.settingsCatalog()).inspect(storedSettings(engine));
+  const settingsProblems = compileSettingsCatalog(packs.settingsCatalog()).inspect(storedSettings(data.ears));
   const recovering = settingsProblems.length > 0;
   if (recovering) {
     console.error('[settings] Preferences require an explicit reset before normal startup:', settingsProblems);
@@ -226,7 +225,7 @@ export async function startApp(): Promise<App> {
 
   // Each pack's onInit, the migrations (the app's, then each pack's own), their content, then what they derive from rows
   if (!recovering) {
-    await startPacks(packs, stopPack);
+    await startPacks(packs, stopPack, data.ears);
     await runtime.catchUpProjections();
   }
 
@@ -249,5 +248,5 @@ export async function startApp(): Promise<App> {
       await untilEnded('the connections to terminals', runtime.leaveTerminals());
       allOpened.dispose();
     })());
-  return { database, runHistory, engine, packs, services: runtime.services, views, bus, stop, stopNow, [Symbol.asyncDispose]: stop };
+  return { data, runHistory, packs, services: runtime.services, views, bus, stop, stopNow, [Symbol.asyncDispose]: stop };
 }

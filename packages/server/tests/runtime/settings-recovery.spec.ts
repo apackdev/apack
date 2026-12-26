@@ -2,7 +2,6 @@
 // features and no pack, until the user has repaired them and started it again
 import { loadAppPacks, startPacks } from '@apackdev/host/packs/runtime';
 import { testPack } from '@apackdev/host/testing';
-import type { EARS } from '@apackdev/sdk';
 import type { UntypedAskOutcome } from '@apackdev/sdk/events';
 import type { ViewUpdate } from '@apackdev/sdk/framework';
 import { expect, it, vi } from 'vitest';
@@ -12,14 +11,14 @@ import { installPack } from '../_support/installed-pack.ts';
 
 const fixture = vi.hoisted(() => ({ data: { app: { projects: 'invalid' }, features: { 'memo/notes': { limit: 'invalid' } } } as unknown }));
 vi.mock('@apackdev/host/database', async (importOriginal) => {
-  const { _openTestDatabase } = await import('@apackdev/sdk/testing');
+  const actual = await importOriginal<typeof import('@apackdev/host/database')>();
   return {
-    ...(await importOriginal<typeof import('@apackdev/host/database')>()),
-    openDatabaseStore: ({ schema }: import('@apackdev/host/database').DatabaseStoreOptions) => {
-      const { database, engine } = _openTestDatabase({ entityTypes: [...schema.getRegisteredEntityTypes()] });
-      // The database as the app reads it: an engine over it, holding the settings row
-      engine.admin.bulkLoadAttr('Settings-app' as EARS.EntityId, 'data' as EARS.AttrKind, fixture.data);
-      return { engine, database };
+    ...actual,
+    // The database holds the row before the app has anything check what is written to it
+    openDatabaseStore: (options: import('@apackdev/host/database').DatabaseStoreOptions) => {
+      const store = actual.openDatabaseStore(options);
+      store.ears.upsert('Settings', { id: 'Settings-app', data: fixture.data });
+      return store;
     },
   };
 });

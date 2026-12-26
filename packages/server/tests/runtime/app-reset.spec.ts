@@ -4,9 +4,8 @@
 // order). Runs the shipped pack's built runtime (npm run build:default-setup).
 import { appState } from '@apackdev/host/app-state';
 import { HOST } from '@apackdev/host/bus';
-import { transact, untypedQuery, untypedWrite } from '@apackdev/sdk/ears';
+import { destroy, transact, untypedQuery, type EARS } from '@apackdev/sdk/ears';
 import { getAppVersion } from '@apackdev/sdk/utils';
-import type { EARS } from '@elmdb/ears';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { startApp, type App } from '../../src/runtime/index.ts';
 import { rootEvents } from '../../src/transport/emitter.ts';
@@ -25,7 +24,7 @@ const storedSettings = () => app.services.settings.getOverrides();
 
 /** The pages' ids and titles, sorted */
 const pages = () =>
-  (untypedQuery('Document').pickAll() as Array<{ id: EARS.EntityId; title?: string }>)
+  (untypedQuery.of('Document').all() as Array<{ id: EARS.EntityId; title?: string }>)
     .map(({ id, title }) => ({ id, title }))
     .sort((a, b) => a.id.localeCompare(b.id));
 
@@ -45,7 +44,7 @@ describe('services.appData.reset()', () => {
     });
     expect(storedSettings()).not.toEqual(fresh.settings);
     const [deleted] = fresh.pages;
-    transact(() => untypedWrite(deleted.id).destroy());
+    transact(() => destroy(deleted.id));
     expect(pages()).not.toContainEqual(deleted);
 
     await services.appData.reset();

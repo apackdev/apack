@@ -76,7 +76,6 @@ const contents = computed(() => {
   return [
     { kind: 'entity type', names: named('entities') },
     { kind: 'relation kind', names: all.flatMap(({ relations = {} }) => Object.keys(relations)) },
-    { kind: 'role', names: all.flatMap(({ roles = [] }) => roles) },
     { kind: 'step', names: named('steps') },
     { kind: 'artifact', names: named('artifacts') },
     { kind: 'block', names: named('blocks') },

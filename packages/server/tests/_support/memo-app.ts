@@ -8,7 +8,7 @@ import { createPackRegistry } from '@apackdev/host/packs';
 import { testPack } from '@apackdev/host/testing';
 import { clientEnd } from '@apackdev/host/transport/client-end';
 import { createViewHost } from '@apackdev/host/views';
-import { boundEars, untypedCreate, untypedQuery } from '@apackdev/sdk/ears';
+import { boundEars, destroy, transact, untypedCreate, untypedQuery } from '@apackdev/sdk/ears';
 import { currentClient, untypedBroadcast, untypedSendToWindow } from '@apackdev/sdk/events';
 import type { CommandScope, ViewUpdate } from '@apackdev/sdk/framework';
 import { startTestRuntime, testRootEvents, type TestRuntimeStartOptions } from '@apackdev/sdk/testing';
@@ -43,10 +43,11 @@ export interface Waiting {
 
 export function startMemoApp(options: Pick<TestRuntimeStartOptions, 'clock'> = {}) {
   const packs = createPackRegistry();
-  startTestRuntime({ ...options, packs, entityTypes: ['Memo'] });
+  startTestRuntime({ ...options, packs, rowRules: { Memo: { fields: { text: { type: 'string' } } } } });
   const texts = () =>
-    untypedQuery('Memo')
-      .pick(['text'])
+    untypedQuery
+      .of('Memo')
+      .all(['text'])
       .map(({ text }) => String(text));
   /** Keeps a memo, unless there is one that says the same, and says so to every window */
   const keep = (text: string, { refuse }: { refuse(kind: 'taken', message: string): Error }) => {
@@ -88,6 +89,8 @@ export function startMemoApp(options: Pick<TestRuntimeStartOptions, 'clock'> = {
   return {
     views,
     waiting,
+    /** Deletes every memo there is */
+    empty: () => transact(() => untypedQuery.of('Memo').ids().forEach(destroy)),
     /** Opens a window: the renderer's end of a link that the app serves as `name` */
     openWindow(name: string, [here, there]: readonly [Transport, Transport] = memoryPair()) {
       /** What the API does once the port has closed, since none is dialled again (`tool-server.ts`) */

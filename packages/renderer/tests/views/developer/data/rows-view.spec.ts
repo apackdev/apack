@@ -36,7 +36,6 @@ const rowOf = ({ id }: { id: string }): DataRow | null =>
         type: 'Thread',
         isInTrash: false,
         fields: [{ name: 'label', value: `Name of ${id}` }],
-        roles: [],
         links: [{ kind: 'contains', direction: 'out', count: 3, rows: [{ id: 'Message-1', type: 'Message', title: 'Hello' }] }],
         ...besides,
       }
@@ -210,13 +209,12 @@ describe('a row beside the table', () => {
   it('says what of it is in the trash, and of what only the start is shown', async () => {
     besides = {
       isInTrash: true,
-      roles: ['root_flow'],
       fields: [{ name: 'content', value: 'Once upon a time', size: 90_000 }],
       links: [{ kind: 'contains', direction: 'in', count: 1, rows: [{ id: 'Thread-2', type: 'Thread', isInTrash: true, weight: 7 }] }],
     };
     const { root } = await view({ id: 'Thread-3' });
     const [about, links] = [root.querySelector('section dl')!, root.querySelector('section ul')!];
-    expect(about.previousElementSibling!.textContent).toBe('In the trashroot_flow');
+    expect(about.previousElementSibling!.textContent).toBe('In the trash');
     expect(about.textContent).toContain('Only the beginning of 90,000 characters is shown.');
     expect(links.textContent!.replace(/\s+/g, ' ')).toContain('Thread-2In the trash7');
   });

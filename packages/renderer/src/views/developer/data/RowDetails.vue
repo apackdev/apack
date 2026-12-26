@@ -12,10 +12,7 @@
 
     <LoadState :of="view" what="the row" />
     <div v-if="row" class="min-h-0 flex-1 overflow-y-auto">
-      <div v-if="row.isInTrash || row.roles.length > 0" class="flex flex-wrap gap-1 px-3 pt-3">
-        <Badge v-if="row.isInTrash" tone="warning">In the trash</Badge>
-        <Badge v-for="role in row.roles" :key="role" tone="accent">{{ role }}</Badge>
-      </div>
+      <div v-if="row.isInTrash" class="px-3 pt-3"><Badge tone="warning">In the trash</Badge></div>
       <dl class="space-y-3 p-3 text-sm">
         <div v-for="field in row.fields" :key="field.name">
           <dt class="mb-0.5 text-xs text-fg-subtle">{{ field.name }}</dt>

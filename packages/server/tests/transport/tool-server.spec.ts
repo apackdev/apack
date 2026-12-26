@@ -6,6 +6,7 @@ import * as net from 'node:net';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { dial, join, port as portTransport, type Port } from '@apackdev/link';
+import { HOST_ENTITIES } from '@apackdev/host/app-state';
 import { createAppBus, HOST } from '@apackdev/host/bus';
 import { createPacks, hostPack } from '@apackdev/host/features';
 import { createPackRegistry } from '@apackdev/host/packs';
@@ -13,7 +14,7 @@ import { connectToolClient } from '@apackdev/host/transport/tool-client';
 import { inspectApiRuntimeFile, readApiRuntimeFile, runtimeFilePath } from '@apackdev/host/transport/tool-socket';
 import { createViewHost } from '@apackdev/host/views';
 import { bindHost, createRootEvents } from '@apackdev/sdk/runtime';
-import { _createTestEngine } from '@apackdev/sdk/testing';
+import { _openTestDatabase } from '@apackdev/sdk/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createLifecycleBridge, type UtilityMessagePort } from '../../src/boot/lifecycle.ts';
 import type { LinkBusDeps } from '../../src/transport/link-bus.ts';
@@ -86,7 +87,7 @@ async function serve(options: Pick<HostTransportOptions, 'appEnv' | 'env'>, app:
     linkBus: {
       packs: createPackRegistry(),
       bus: answering as never,
-      views: createViewHost({ ears: _createTestEngine, packs: createPackRegistry() }),
+      views: createViewHost({ ears: () => _openTestDatabase().ears, packs: createPackRegistry() }),
       rootEvents,
       ...app,
     },
@@ -186,15 +187,15 @@ describe('the tool socket', () => {
 
   it('serves a tool the app’s own features, as a window is', async () => {
     const packs = createPackRegistry();
-    const engine = _createTestEngine();
+    const { ears } = _openTestDatabase({ rowRules: HOST_ENTITIES });
     const rootEvents = createRootEvents();
-    bindHost({ transport: { rootEvents }, ears: engine, packs, services: {} } as never);
+    bindHost({ transport: { rootEvents }, ears, packs, services: {} } as never);
     vi.stubEnv('APACK_ENV', 'test');
     vi.stubEnv('APACK_USER_DATA_DIR', directory());
     packs.registerPack(hostPack({ packs: createPacks(packs, { send: (event) => bus.send(event as never) }) }));
     const bus = createAppBus(packs).start();
     undo.add(() => bus.stop());
-    const views = createViewHost({ ears: () => engine, packs });
+    const views = createViewHost({ ears: () => ears, packs });
     undo.add(() => views.close());
     const { appDir } = await serve({ appEnv: 'development' }, { packs, bus, views, rootEvents });
     await using tool = await connectToolClient({ appDir });

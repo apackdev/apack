@@ -4,29 +4,32 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { testPack } from '@apackdev/host/testing';
 import { state } from '@apackdev/state';
-import { transact, untypedCreate, untypedQuery } from '@apackdev/sdk/ears';
-import { resolveAppEnvironment, _getLmdbPath, _getRunHistoryPath } from '@apackdev/sdk/utils';
+import { isEarsError, transact, untypedCreate, untypedQuery } from '@apackdev/sdk/ears';
+import { resolveAppEnvironment, _getDatabasePath } from '@apackdev/sdk/utils';
 import { reportError } from '@apackdev/sdk/events';
-import type { EarsDatabase } from '@elmdb/ears';
+import type { OpenStore } from '@apackdev/host/database';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { startApp, type App } from '../../src/runtime/index.ts';
 import { rootEvents } from '../../src/transport/emitter.ts';
 import { useDataDir } from '../_support/data-dir.ts';
 
 // The databases the app opened, which a start that fails never hands over. They are the real ones
-const opened = vi.hoisted(() => [] as EarsDatabase[]);
+const opened = vi.hoisted(() => [] as OpenStore[]);
+/** Why the run history can't be opened, when a case says so */
+const runHistory = vi.hoisted(() => ({ refusal: undefined as Error | undefined }));
 vi.mock('@apackdev/host/database', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@apackdev/host/database')>();
   return {
     ...actual,
     openDatabaseStore: (...args: Parameters<typeof actual.openDatabaseStore>) => {
       const store = actual.openDatabaseStore(...args);
-      opened.push(store.database);
+      opened.push(store);
       return store;
     },
     openRunHistory: (...args: Parameters<typeof actual.openRunHistory>) => {
+      if (runHistory.refusal) throw runHistory.refusal;
       const history = actual.openRunHistory(...args);
-      opened.push(history.database);
+      opened.push(history);
       return history;
     },
   };
@@ -36,17 +39,27 @@ useDataDir('app');
 const { log } = console;
 afterEach(() => void opened.splice(0));
 
+function isOpen(store: OpenStore): boolean {
+  try {
+    store.engine.lastCommit();
+    return true;
+  } catch (error) {
+    if (isEarsError(error) && error.code === 'CLOSED') return false;
+    throw error;
+  }
+}
+
 /** What the process holds of an app: its open databases, and the console it took over */
-const held = () => ({ open: opened.filter((database) => database.isOpen).length, console: console.log !== log });
+const held = () => ({ open: opened.filter(isOpen).length, console: console.log !== log });
 const NOTHING = { open: 0, console: false };
 
 describe('a start that fails', () => {
   it("says why when the app's database can't be opened, and leaves the file and the process as they were", async () => {
-    const file = path.join(_getLmdbPath(), 'data.mdb');
+    const file = path.join(_getDatabasePath(), 'data');
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, 'something else '.repeat(1000));
 
-    await expect(startApp()).rejects.toThrow(/data\.mdb isn't a file this LMDB reads/);
+    await expect(startApp()).rejects.toThrow('not a valid database');
 
     expect(held()).toEqual(NOTHING);
     expect(fs.readFileSync(file, 'utf8')).toBe('something else '.repeat(1000));
@@ -54,17 +67,30 @@ describe('a start that fails', () => {
   });
 
   it.each([
-    { cannot: 'open the run history', directoryOf: _getRunHistoryPath, databases: 1 },
-    { cannot: 'read the installed packs', directoryOf: () => resolveAppEnvironment().packsDir, databases: 2 },
-  ])('closes what it had opened when it cannot $cannot, and the next start works', async ({ directoryOf, databases }) => {
-    const directory = directoryOf();
-    fs.rmSync(directory, { recursive: true, force: true });
-    fs.mkdirSync(path.dirname(directory), { recursive: true });
-    fs.writeFileSync(directory, 'a file where the directory goes');
-
-    await expect(startApp())
-      .rejects.toThrow(/exists|not a directory/)
-      .finally(() => fs.rmSync(directory));
+    {
+      cannot: 'open the run history',
+      databases: 1,
+      says: 'the disk is full',
+      prevent: () => {
+        runHistory.refusal = new Error('the disk is full');
+        return () => void (runHistory.refusal = undefined);
+      },
+    },
+    {
+      cannot: 'read the installed packs',
+      databases: 2,
+      says: /exists|not a directory/,
+      prevent: () => {
+        const { packsDir } = resolveAppEnvironment();
+        fs.rmSync(packsDir, { recursive: true, force: true });
+        fs.mkdirSync(path.dirname(packsDir), { recursive: true });
+        fs.writeFileSync(packsDir, 'a file where the directory goes');
+        return () => fs.rmSync(packsDir);
+      },
+    },
+  ])('closes what it had opened when it cannot $cannot, and the next start works', async ({ prevent, says, databases }) => {
+    const allow = prevent();
+    await expect(startApp()).rejects.toThrow(says).finally(allow);
 
     expect(opened).toHaveLength(databases);
     expect(held()).toEqual(NOTHING);
@@ -104,7 +130,7 @@ describe('stopping the app', () => {
   it('stops the systems, then the packs, and closes the data after them, once', async () => {
     await using app = await startApp();
     const said: string[] = [];
-    const data = () => (app.database.isOpen && app.runHistory.database.isOpen ? 'open' : 'closed');
+    const data = () => (isOpen(app.data) && isOpen(app.runHistory) ? 'open' : 'closed');
     runPack(
       app,
       () => void said.push(`its system stopped, data ${data()}`),
@@ -130,7 +156,7 @@ describe('stopping the app', () => {
 
     expect(held()).toEqual(NOTHING);
     await using _again = await startApp();
-    expect(untypedQuery.withTrashed('SavedQuery').ids().toSorted()).toEqual(['SavedQuery-its-pack', 'SavedQuery-its-system']);
+    expect(untypedQuery.of('SavedQuery').ids().toSorted()).toEqual(['SavedQuery-its-pack', 'SavedQuery-its-system']);
   });
 
   it('gives up on one that never ends and does nothing, says so, and closes the data', async () => {
@@ -173,7 +199,7 @@ describe('stopping the app', () => {
   it("stops the rest when one part fails to, and says which didn't", async () => {
     await using app = await startApp();
     const logged = errorsLogged();
-    const close = vi.spyOn(app.runHistory.database, 'close').mockImplementation(() => {
+    const close = vi.spyOn(app.runHistory, 'close').mockImplementation(() => {
       throw new Error('the disk is gone');
     });
 
@@ -181,8 +207,8 @@ describe('stopping the app', () => {
 
     expect(logged).toEqual([{ message: 'Stopping the run history failed', why: 'the disk is gone' }]);
     expect(held()).toEqual({ ...NOTHING, open: 1 });
-    expect(app.database.isOpen).toBe(false);
+    expect(isOpen(app.data)).toBe(false);
     close.mockRestore();
-    app.runHistory.database.close();
+    app.runHistory.close();
   });
 });

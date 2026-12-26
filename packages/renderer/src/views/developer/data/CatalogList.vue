@@ -68,7 +68,7 @@ const nodes = computed(() => {
       'relation',
       'Links',
       Network,
-      relations.map(({ kind, count }) => ({ kind: 'relation', name: kind, count })),
+      relations.map((name) => ({ kind: 'relation', name })),
     ),
   ].filter(({ children }) => !query.value.trim() || children.length > 0);
 });

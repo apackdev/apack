@@ -1,4 +1,4 @@
-// The app's start binds the app the SDK reaches: its root event bus, its version, the engine, the registered packs and
+// The app's start binds the app the SDK reaches: its root event bus, its version, the data, the registered packs and
 // the host services over the databases it opened
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -17,18 +17,18 @@ import { useDataDir } from '../_support/data-dir.ts';
 const dataDir = useDataDir('bound-runtime');
 const app = await startApp();
 afterAll(() => app.stop());
-const { engine, packs, services } = app;
+const { data, packs, services } = app;
 /** The app version the start binds: the root package.json's */
 const APP_VERSION: string = JSON.parse(fs.readFileSync(path.resolve(__dirname, '..', '..', '..', '..', 'package.json'), 'utf8')).version;
 
 describe('the bound app', () => {
-  it("is the API's bus and version, and the engine it created, bound", () => {
+  it("is the API's bus and version, and the data it opened, bound", () => {
     expect(boundHost().transport.rootEvents).toBe(rootEvents);
     expect(getAppVersion()).toBe(APP_VERSION);
-    expect(boundHost().ears).toBe(engine);
+    expect(boundHost().ears).toBe(data.ears);
     expect(boundHost().packs).toBe(packs);
     expect(boundHost().services).toBe(services);
-    expect(boundEars()).toBe(engine);
+    expect(boundEars()).toBe(data.ears);
   });
 
   it('has the host services over the opened store', async () => {
@@ -72,7 +72,7 @@ describe('the bound app', () => {
     app.bus.send({ type: 'ACTIVATE_PACK', packId: 'door-pack', systemIds });
     const heard: unknown[] = [];
     const settled = async () => {
-      await engine.admin.watchesSettled();
+      await data.engine.watches.settledAsync();
       await new Promise((resolve) => setImmediate(resolve));
     };
     const following = app.views.watch({ ref: 'door-pack/bell', view: 'attention' }, (update) => heard.push(update.ok && update.value));

@@ -16,9 +16,9 @@ same place in the other. Imports here are relative.
 
 ## The app (`src/runtime/index.ts`)
 
-`startApp()` starts the app in the data folder the process was told of and returns it as one `App`: `database`,
-`runHistory`, `engine`, `packs`, `services`, `views`, `bus`, `stop()`. It is one function, with the reason for a step's
-place beside the step.
+`startApp()` starts the app in the data folder the process was told of and returns it as one `App`: `data` and
+`runHistory` (each its database's engine and what is in it), `packs`, `services`, `views`, `bus`, `stop()`. It is one
+function, with the reason for a step's place beside the step.
 
 - **Importing a module opens, binds and starts nothing.** Whoever needs a part is given it: the transport by
   `server.ts`, a spec from its own `App`.
