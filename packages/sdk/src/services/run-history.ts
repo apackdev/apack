@@ -1,5 +1,5 @@
-import type { Ears, EngineSchema } from '@elmdb/ears';
-import type { EARS } from '../types/entities.ts';
+import type { Ears } from '../ears/index.ts';
+import type { DataRules } from '../ears/row-rules.ts';
 import { truncateResult } from '../utils/truncate-result.ts';
 import { createLogger } from '../logger/logger.ts';
 
@@ -51,7 +51,7 @@ export interface StepRunNode extends RunNodeBase {
 /**
  * One node of a run's record: a flow, or a step it took, told apart by `kind`. A run is a tree of them, linked by
  * `parentId`. It is an entity of the run history's own database (`services.runHistory`, the `runs` database), never one of
- * the app's engine, and what it records is bounded for display: nothing runs on it.
+ * the app's data, and what it records is bounded for display: nothing runs on it.
  */
 export type RunNode = FlowRunNode | StepRunNode;
 
@@ -79,8 +79,8 @@ export interface RunPage {
 
 /**
  * The run history: every flow run's tree of nodes, appended while it runs and kept after it ends. It is in a database of
- * its own on purpose — a run is a log, never part of a unit of the user's data — so a write here is never undone by a
- * `transact` on the app's engine that throws, and none waits on one.
+ * its own on purpose: a run is a log, never part of a unit of the user's data. So nothing is written here while such a unit
+ * is open, which could still be undone: whoever records what happens in one does it `afterCommit`.
  */
 export interface RunHistory {
   /**
@@ -125,19 +125,34 @@ function bounded<T extends RunNodePatch & { event?: FlowRunNode['event'] }>(fiel
 }
 
 /**
- * @internal The run history's database's schema: one entity type, its nodes, with the fields every node holds and an
- * index for each way the history looks nodes up — a node's children, a run's nodes, by status and kind, and a
- * flow's runs
+ * @internal What the run history's database is held to: one entity, its nodes, found by each way the history looks them
+ * up, which is a node's children, a run's nodes, by status and kind, and a flow's runs
  */
-export const _RUN_HISTORY_SCHEMA: EngineSchema = {
-  types: {
+export const _RUN_HISTORY_RULES: DataRules = {
+  entities: {
     RunNode: {
-      required: ['kind', 'label', 'status', 'startedAt', 'rootId'],
-      indexes: ['parentId', 'rootId', 'status', 'kind', 'flowId'],
+      fields: {
+        kind: { type: 'enum', values: ['flow', 'step'] },
+        label: { type: 'string' },
+        status: { type: 'enum', values: ['active', 'completed', 'failed', 'stopped'] satisfies RunStatus[] },
+        startedAt: { type: 'number' },
+        completedAt: { type: 'number', optional: true },
+        rootId: { type: 'string' },
+        parentId: { type: 'string', optional: true },
+        input: { type: 'any', optional: true },
+        result: { type: 'any', optional: true, nullable: true },
+        error: { type: 'string', optional: true },
+        flowId: { type: 'string', optional: true },
+        triggerId: { type: 'string', optional: true },
+        event: { type: 'any', optional: true },
+        stepId: { type: 'string', optional: true },
+        type: { type: 'string', optional: true },
+        progress: { type: 'string', optional: true },
+      },
+      indexes: ['parentId', 'rootId', 'status', ['kind', 'parentId'], 'flowId'],
     },
   },
   relations: {},
-  roles: [],
 };
 
 /** A clock for run node ids: base-36 time then a counter for those made in one millisecond, so ids sort as made */
@@ -165,94 +180,64 @@ function paged(ids: readonly RunNodeId[], { reverse = false, limit, cursor }: Ru
   return limit === undefined ? [...after] : after.slice(0, limit);
 }
 
-/**
- * @internal The run history over the engine of its own database (`runs`): the host's on disk, a test's in a temporary
- * directory. Each node is a `RunNode` entity whose fields are the node's; nothing about the history is a unit of the
- * user's data, so no `transact` on the app's engine reaches it
- */
+/** @internal The run history in the data of its own database (`runs`): the host's on disk, a test's in a temporary directory */
 export function _createRunHistory(runs: Ears): RunHistory {
   const newId = idClock(() => runs.now());
-  const node = (id: RunNodeId) => runs.getRow(id as EARS.EntityId) as unknown as RunNode | undefined;
+  const nodes = () => runs.query.of('RunNode');
+  /** A row without what the data keeps of every row, which a node doesn't hold */
+  const nodeOf = ({ entityType: _type, createdAt: _created, updatedAt: _updated, ...fields }: Record<string, unknown>): RunNode =>
+    fields as unknown as RunNode;
   /** The nodes with these ids, in the order given */
-  const rows = (ids: readonly RunNodeId[]): RunNode[] =>
-    ids.length === 0 ? [] : stripped(runs.query.ids(ids as unknown as readonly EARS.EntityId[]).pickAll());
-  /** A row without the engine's own fields, which a node doesn't hold */
-  const stripped = (found: readonly Record<string, unknown>[]): RunNode[] =>
-    found.map(({ entityType: _type, createdAt: _created, updatedAt: _updated, ...fields }) => fields as unknown as RunNode);
-  const where = (field: string, value: unknown): RunNodeId[] =>
-    runs
-      .query('RunNode')
-      .where(field, value as never)
-      .ids() as unknown as RunNodeId[];
+  const rows = (ids: readonly RunNodeId[]): RunNode[] => runs.query.ids(ids).all().map(nodeOf);
+  const idsWhere = (field: string, value: string) => nodes().where(field, value).ids() as RunNodeId[];
 
   const history: RunHistory = {
     start(fields) {
       const id = newId();
-      const parent = fields.parentId === undefined ? undefined : node(fields.parentId);
+      const parent = fields.parentId === undefined ? undefined : history.get(fields.parentId);
       const started = bounded({ ...fields, id, rootId: parent?.rootId ?? id, status: 'active', startedAt: runs.now() } as RunNode);
       if (fields.parentId !== undefined && !parent) {
         logger.warn(`Dropped run node ${id}: its parent ${fields.parentId} isn't in the run history`);
-      } else {
-        const { id: _id, ...row } = started;
-        runs.create('RunNode', { ...row, id: id as unknown as EARS.EntityId });
-      }
+      } else runs.create('RunNode', { ...started });
       return started;
     },
     finish(id, status, details = {}) {
-      const existing = node(id);
-      if (!existing || existing.status !== 'active') return;
-      runs.write(id as unknown as EARS.EntityId).setMany({ ...bounded(details), status, completedAt: runs.now() });
+      if (history.get(id)?.status !== 'active') return;
+      runs.update(id, { ...bounded(details), status, completedAt: runs.now() });
     },
     update(id, patch) {
-      const existing = node(id);
-      if (!existing || existing.status !== 'active') return;
-      runs.write(id as unknown as EARS.EntityId).setMany(bounded(patch) as Record<string, unknown>);
+      if (history.get(id)?.status !== 'active') return;
+      runs.update(id, { ...bounded(patch) });
     },
-    get: (id) => (node(id) ? stripped([runs.getRow(id as unknown as EARS.EntityId)!])[0] : undefined),
-    findChildren: (id, page = {}) => rows(paged(where('parentId', id), page)),
+    get(id) {
+      const row = runs.get(id);
+      return row ? nodeOf(row) : undefined;
+    },
+    findChildren: (id, page = {}) => rows(paged(idsWhere('parentId', id), page)),
     tree(id) {
       const root = history.get(id);
       if (!root) return undefined;
       // The whole run at once, by the root that every node of it names
-      const childrenOf = new Map<string, RunNode[]>();
-      for (const each of rows(where('rootId', root.rootId))) {
-        if (each.parentId === undefined) continue;
-        const siblings = childrenOf.get(each.parentId);
-        if (siblings) siblings.push(each);
-        else childrenOf.set(each.parentId, [each]);
-      }
+      const childrenOf = Map.groupBy(rows(idsWhere('rootId', root.rootId)), ({ parentId }) => parentId);
       const grow = (parent: RunNode): RunTree => ({ ...parent, children: (childrenOf.get(parent.id) ?? []).map(grow) });
       return grow(root);
     },
     findRuns: ({ flowId, limit, cursor } = {}) => {
-      if (flowId !== undefined) {
-        const ids = runs.query('RunNode').where('flowId', flowId).ids() as unknown as RunNodeId[];
-        return rows(paged(ids, { reverse: true, limit, cursor })) as FlowRunNode[];
-      }
-      // Read a page at a time until enough are runs that nothing else started: the whole history for the newest few would
-      // cost what it holds
-      const ids = paged(where('kind', 'flow'), { reverse: true, cursor });
-      const found: RunNode[] = [];
-      const page = limit ?? ids.length;
-      for (let from = 0; from < ids.length && found.length < page; from += page) {
-        found.push(...rows(ids.slice(from, from + page)).filter(({ parentId }) => parentId === undefined));
-      }
-      return found.slice(0, page) as FlowRunNode[];
+      const ids = flowId === undefined ? roots() : idsWhere('flowId', flowId);
+      return rows(paged(ids, { reverse: true, limit, cursor })) as FlowRunNode[];
     },
     stopActive() {
       const now = runs.now();
       runs.transact(() => {
-        for (const id of where('status', 'active'))
-          runs.write(id as unknown as EARS.EntityId).setMany({ status: 'stopped', completedAt: now });
+        for (const id of idsWhere('status', 'active')) runs.update(id, { status: 'stopped', completedAt: now });
       });
     },
     prune({ before }) {
       let removed = 0;
-      const roots = rows(runs.query('RunNode').where('kind', 'flow').lacks('parentId').ids() as unknown as RunNodeId[]);
       runs.transact(() => {
-        for (const root of roots) {
+        for (const root of rows(roots())) {
           if (root.status === 'active' || (root.completedAt ?? root.startedAt) >= before) continue;
-          for (const id of where('rootId', root.id)) runs.write(id as unknown as EARS.EntityId).destroy();
+          for (const id of idsWhere('rootId', root.id)) runs.destroy(id);
           removed++;
         }
       });
@@ -260,5 +245,7 @@ export function _createRunHistory(runs: Ears): RunHistory {
     },
     watch: (...watching) => runs.watch(...watching),
   };
+  /** The runs that nothing else started */
+  const roots = () => nodes().where('kind', 'flow').where('parentId', { isNull: true }).ids() as RunNodeId[];
   return history;
 }

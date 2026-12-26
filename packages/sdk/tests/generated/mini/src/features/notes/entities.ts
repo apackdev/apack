@@ -28,5 +28,3 @@ export const Note = entity(
 export type Note = RowOf<typeof Note>;
 
 export const relations = { mentions: relation(), follows: relation({ weighted: true }) };
-export const roles = ['daily'] as const;
-export const ranks = { linked: { types: ['Note'], relations: ['follows'] } };

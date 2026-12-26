@@ -16,7 +16,6 @@
   },
   "dependencies": {
     "@apackdev/sdk": "*",
-    "@elmdb/ears": "0.1.0",
     "semver": "^7.8.6",
     "zod": "^4.6.7"
   },

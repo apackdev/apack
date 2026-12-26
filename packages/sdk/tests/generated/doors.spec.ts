@@ -8,7 +8,7 @@ import { describePack, registrationOf } from '../../src/framework/index.ts';
 import type { FeatureRef } from '../../src/ids/index.ts';
 import type { SettingsTarget } from '../../src/types/settings.ts';
 import { resetTestData, setTestWriteUnitEnforcement, startTestRuntime, testPacks, testRootEvents } from '../../src/testing/index.ts';
-import { create, getAttr, newId, query, transact, update, upsert, write } from './mini/src/__generated__/ears.ts';
+import { create, get, getField, link, newId, query, transact, update, upsert } from './mini/src/__generated__/ears.ts';
 import { ask, broadcast, emitFlowEvent, sendToSurface, sendToWindow, tell } from './mini/src/__generated__/events.ts';
 import { state as windowState, type PackNet } from './mini/src/__generated__/fe.ts';
 import { ref } from './mini/src/__generated__/ref.ts';
@@ -29,11 +29,9 @@ const { ears } = registrationOf(pack, describePack(pack, { version: '1.0.0' }));
 startTestRuntime({
   entityTypes: Object.values(ears!.entities),
   relationKinds: Object.values(ears!.relKinds),
-  roles: Object.values(ears!.roles),
   rowRules: ears!.rowRules,
   rowDefaults: ears!.defaults,
   relationRules: ears!.relationRules,
-  ranks: ears!.ranks,
   settings: new Proxy({} as never, {
     get: (_target, member) =>
       ({
@@ -59,48 +57,45 @@ beforeEach(() => {
 
 describe('data', () => {
   it('creates a row with what it is given and the defaults of the rest', () => {
-    const id = create('Memo', { label: 'First' }).id();
+    const id = create('Memo', { label: 'First' });
     expectTypeOf(id).toEqualTypeOf<IdOf<'Memo'>>();
-    expect(query.ids(id).pickOne()).toMatchObject({ label: 'First', category: 'General', shortCode: 'MEM-1' });
-    expect(query.ids(create('Memo', { label: 'Second', category: 'Work' }).id()).pickOne()).toMatchObject({ category: 'Work' });
+    expect(get(id)).toMatchObject({ label: 'First', category: 'General', shortCode: 'MEM-1' });
+    expect(get(create('Memo', { label: 'Second', category: 'Work' }))).toMatchObject({ category: 'Work' });
     // `null` is a value like another where the field takes it
-    expect(query.ids(create('Note', { title: 'x' }).id()).pickOne()).toMatchObject({ status: 'open', position: 0, icon: null, meta: {} });
+    expect(get(create('Note', { title: 'x' }))).toMatchObject({ status: 'open', position: 0, icon: null, meta: {} });
   });
 
   it('gives the defaults to a row an upsert creates, and leaves alone the one it finds', () => {
     upsert('Memo', { id: memo, label: 'First' });
-    expect(query.ids(memo).pickOne()).toMatchObject({ category: 'General' });
-    write(memo).set('category', 'Work');
+    expect(get(memo)).toMatchObject({ category: 'General' });
+    update(memo, { category: 'Work' });
     upsert('Memo', { id: memo, label: 'Renamed' });
-    expect(query.ids(memo).pickOne()).toMatchObject({ label: 'Renamed', category: 'Work' });
+    expect(get(memo)).toMatchObject({ label: 'Renamed', category: 'Work' });
   });
 
   it('changes the fields it is given, and clears one given as null', () => {
-    const id = create('Memo', { label: 'First', schema: '{}' }).id();
+    const id = create('Memo', { label: 'First', schema: '{}' });
     update(id, { label: 'Second', category: undefined });
-    expect(query.ids(id).pickOne()).toMatchObject({ label: 'Second', category: 'General', schema: '{}' });
+    expect(get(id)).toMatchObject({ label: 'Second', category: 'General', schema: '{}' });
     update(id, { schema: null });
-    expect(query.ids(id).pickOne()).not.toHaveProperty('schema');
+    expect(get(id)).not.toHaveProperty('schema');
   });
 
   it('keeps null in a field that takes it', () => {
-    const id = create('Note', { title: 'x', icon: 'Star', pinned: true }).id();
+    const id = create('Note', { title: 'x', icon: 'Star', pinned: true });
     update(id, { icon: null, pinned: null });
-    expect(query.ids(id).pickOne()).toMatchObject({ icon: null });
-    expect(query.ids(id).pickOne()).not.toHaveProperty('pinned');
+    expect(get(id)).toMatchObject({ icon: null });
+    expect(get(id)).not.toHaveProperty('pinned');
   });
 
   it('refuses what the pack does not declare', () => {
-    expectTypeOf(getAttr<'Note', 'title'>).returns.toEqualTypeOf<string | undefined>();
+    expectTypeOf(getField<'Note', 'title'>).returns.toEqualTypeOf<string | undefined>();
     expectTypeOf(newId('Memo')).toEqualTypeOf<IdOf<'Memo'>>();
     const right = () => {
-      expectTypeOf(query('Note').where('status', 'open').orderBy('title').pickAll()[0]!.shortCode).toEqualTypeOf<`NTE-${number}`>();
-      query('Note').out('follows');
-      expectTypeOf(query('Note').withRole('daily').ids()).toEqualTypeOf<IdOf<'Note'>[]>();
-      query('Note').ranked('linked');
-      write(note).link('follows', note, { weight: 2 });
-      write(note).link('mentions', memo);
-      write(note).grant('daily');
+      expectTypeOf(query.of('Note').where('status', 'open').orderBy('title').all()[0]!.shortCode).toEqualTypeOf<`NTE-${number}`>();
+      expectTypeOf(query.of('Note').out('follows', 'Note').ids()).toEqualTypeOf<IdOf<'Note'>[]>();
+      link(note, 'follows', note, { weight: 2 });
+      link(note, 'mentions', memo, { info: 'why' });
       update(memo, {});
     };
     const wrong = () => {
@@ -115,32 +110,30 @@ describe('data', () => {
       // @ts-expect-error a name no entity has
       create('Memoo', { label: 'x' });
       // @ts-expect-error a name no entity has
-      query('Nota');
+      query.of('Nota');
       // @ts-expect-error not a field
-      query('Note').where('titel', 'x');
+      query.of('Note').where('titel', 'x');
       // @ts-expect-error not one of its options
-      write(note).set('status', 'opened');
+      query.of('Note').where('status', { in: ['opened'] });
+      // @ts-expect-error an id where a name goes
+      query.of(note);
+      // @ts-expect-error not one of its options
+      update(note, { status: 'opened' });
       // @ts-expect-error a relation nobody declared
-      write(note).link('follow', note);
-      // @ts-expect-error a relation that carries no weight
-      write(note).link('mentions', memo, { weight: 2 });
-      // @ts-expect-error a role nobody declared
-      write(note).grant('weekly');
+      link(note, 'follow', note);
       // @ts-expect-error in a query too
-      query('Note').withRole('weekly');
-      // @ts-expect-error a role that arrives as data may be none of them
-      write(note).grantExclusive(String(note), []);
-      // @ts-expect-error a rank nobody declared
-      query('Note').ranked('link');
+      query.of('Note').out('follow');
+      // @ts-expect-error a relation that carries no weight
+      link(note, 'mentions', memo, { weight: 2 });
       // @ts-expect-error not a field
       update(note, { titel: 'x' });
       // @ts-expect-error a wrong value
       update(note, { title: 1 });
       // @ts-expect-error a field that is always there can't be cleared
       update(note, { title: null });
-      // @ts-expect-error the engine's own
+      // @ts-expect-error the data's own
       update(note, { createdAt: 1 });
-      // @ts-expect-error the engine's own
+      // @ts-expect-error the data's own
       update(note, { shortCode: 'NTE-1' });
     };
     expect([right, wrong]).toHaveLength(2);
@@ -247,7 +240,7 @@ describe('what flows start on', () => {
     const messages = await sent(() =>
       transact(() => {
         emitFlowEvent('notes.sorted');
-        expect(create('Memo', { label: 'x' }).id()).toBeTruthy();
+        expect(create('Memo', { label: 'x' })).toBeTruthy();
       }),
     );
     expect(messages).toMatchObject([{ event: { name: 'notes.sorted', payload: {} } }]);
@@ -297,14 +290,14 @@ describe('settings', () => {
     setTestWriteUnitEnforcement(true);
     settingsOf('notes').set({ path: ['chat', 'quick'], value: false });
     expect(settingsWrites).toEqual([{ target: { kind: 'feature', featureRef: 'mini/notes' }, path: ['chat', 'quick'], value: false }]);
-    expect(query('Memo').count()).toBe(1);
+    expect(query.of('Memo').count()).toBe(1);
     expect(() =>
       transact(() => {
         settingsOf('notes').set({ path: ['chat', 'quick'], value: true });
         throw new Error('changed its mind');
       }),
     ).toThrow('changed its mind');
-    expect(query('Memo').count()).toBe(1);
+    expect(query.of('Memo').count()).toBe(1);
   });
 
   it('resets all of them, or the one a path names', () => {

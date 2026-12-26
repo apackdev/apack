@@ -16,8 +16,6 @@ export function _manifestProblems(manifest: PackManifest): string[] {
 const SHARED = {
   entities: 'entity',
   relations: 'relation',
-  roles: 'role',
-  ranks: 'rank',
   services: 'service',
   flowEvents: 'flow event',
   steps: 'step',

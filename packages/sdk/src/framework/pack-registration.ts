@@ -4,7 +4,7 @@
  */
 
 import type { AnyState } from '@apackdev/state';
-import type { RankDeclaration, RelationRules, RowRules } from '@elmdb/ears';
+import type { RelationRules, RowRules } from '../ears/row-rules.ts';
 import type { BlockDefinition } from '../blocks/types.ts';
 import type { FlowDefinition } from '../define/flow.ts';
 import type { ParamSchema } from '../define/script.ts';
@@ -48,13 +48,10 @@ export interface PackLifecycleHooks {
 export interface PackEARS {
   entities: Record<string, string>;
   relKinds: Record<string, string>;
-  roles: Record<string, string>;
-  /** What a row of each entity is held to: the fields it needs, what each takes, its indexes and its short code's prefix */
+  /** What a row of each entity is held to: what each field takes, its indexes and its short code's prefix */
   rowRules?: Record<string, RowRules>;
   /** What a link of each kind that has a rule is held to */
   relationRules?: Record<string, RelationRules>;
-  /** The rank indexes, by name */
-  ranks?: Record<string, RankDeclaration>;
   /** What a new row of an entity starts with where it doesn't say, by entity type */
   defaults?: Record<string, Readonly<Record<string, unknown>>>;
 }

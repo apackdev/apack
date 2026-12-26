@@ -1,7 +1,6 @@
 // The one port between the SDK and the app it runs in: the resources a running app owns, bound once per
 // process. Behaviour over them (sends, logging, error reports, `services`) is SDK code.
-import type { CallReport, Ears } from '@elmdb/ears';
-import { _bindEars } from '../ears/index.ts';
+import { _bindEars, type AppEars, type CallReport } from '../ears/index.ts';
 import { setSecretValueMatcher } from '../utils/redact.ts';
 import type { RootEvents } from './root-events.ts';
 import type { AppDataService } from '../services/app-data.ts';
@@ -48,7 +47,7 @@ export interface HostCallReports {
 }
 
 /**
- * Counting the calls the app's engines make to their databases (`EarsAdmin.calls`, one count per engine): started,
+ * Counting what is asked of the app's two databases (`AppEars.calls`, a count for each): started,
  * then read while it runs or stopped
  */
 export interface HostCallCounting {
@@ -66,8 +65,8 @@ export interface HostDiagnostics {
 export interface HostRuntime {
   /** The app's event bus */
   transport: { rootEvents: RootEvents };
-  /** The app's engine, without `admin`: binding makes it the one `@apackdev/sdk/ears`'s operations act on */
-  ears: Ears;
+  /** The app's data: binding makes it what the operations of `@apackdev/sdk/ears` act on */
+  ears: AppEars;
   /** The registered packs, read-only: their services and everything else they registered */
   packs: PackRegistryView;
   /** The running app's version (`getAppVersion()`) */

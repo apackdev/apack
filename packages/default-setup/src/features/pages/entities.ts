@@ -36,7 +36,6 @@ export const Document = entity(
   {
     indexed: ['type', 'tags', 'links'],
     search: { title: 3, tags: 2, description: 1, content: 1 },
-    changeOrder: true,
     shortCode: 'DOC',
   },
 );

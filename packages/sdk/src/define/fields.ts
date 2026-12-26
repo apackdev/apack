@@ -1,7 +1,8 @@
 // The fields an entity's rows and a feature's settings are made of. Each builder says what a value is once, and three
 // things follow from it: the TypeScript type, what the database holds a row to, and the JSON Schema a settings page is
 // drawn and checked from. Everything here is plain data, so a definition can be read without running anything.
-import type { EARS, FieldRule, FieldType } from '@elmdb/ears';
+import type { FieldRule, FieldType } from '../ears/row-rules.ts';
+import type { EARS } from '../ears/types.ts';
 
 /** The id of an entity of one type: `IdOf<'Prompt'>`. Without a type, of any */
 export type IdOf<E extends string = string> = EARS.EntityId<E>;
@@ -169,7 +170,7 @@ export function list<T, D extends readonly NoInfer<T>[] | undefined = undefined>
 ): Field<T[], false, Has<D>> {
   const { min, max, control } = options;
   return field(
-    // An element that may be null is held to nothing: the engine's list has elements of one type
+    // An element that may be null is held to nothing: the database's list has elements of one type
     { type: 'list', of: of.rule.nullable ? { type: 'any' } : (of.rule as FieldType) },
     { type: 'array', items: of.schema, minItems: min, maxItems: max, 'x-control': control },
     options,

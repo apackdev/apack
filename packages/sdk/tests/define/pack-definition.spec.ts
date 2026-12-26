@@ -44,7 +44,6 @@ const notes = defineFeature({
   description: 'Notes',
   entities: { Note },
   relations: { holds: relation({ acyclic: true }) },
-  roles: ['daily'],
   settings: { greeting: text({ default: 'Hello', label: 'Greeting' }) },
   settingsLayout: [{ title: 'Words', fields: ['greeting'] }, { component: './Preview.vue' }],
   views: { byId },
@@ -137,7 +136,6 @@ describe('describePack', () => {
           description: 'Notes',
           entities: {
             Note: {
-              required: ['title'],
               shortCode: 'NTE',
               indexes: ['title'],
               fields: { title: { type: 'string' }, body: { type: 'string', optional: true } },
@@ -145,7 +143,6 @@ describe('describePack', () => {
             },
           },
           relations: { holds: { acyclic: true } },
-          roles: ['daily'],
           settings: {
             title: 'Notes',
             schema: {
@@ -320,11 +317,10 @@ describe('describePack', () => {
 
   it('refuses a part that speaks of another one which is not there, or can not be used as it says', () => {
     const types = { note: { category: 'papers', icon: 'File', svgElements: [] } } as const;
-    const Kept = entity({ title: text() }, { changeOrder: true });
-    const index = { from: ['Note', 'Kept', 'Prompt'], apply: () => {} };
+    const index = { from: ['Note', 'Prompt'], apply: () => {} };
     const loose = defineFeature({
       description: 'x',
-      entities: { Note, Kept },
+      entities: { Note },
       references: { types, categories: { notes: { label: 'Notes', icon: 'File', useItems: './items.ts' } } },
       projections: { index },
     });
@@ -344,7 +340,6 @@ describe('describePack', () => {
       "content.papers becomes Nota, an entity the pack doesn't store",
       'features.loose.references.types.note is in the category "papers", which isn\'t there',
       'settings.shared.layout[0] shows "sise", which is no setting of it',
-      "features.loose.projections.index is made from Note, whose changes aren't kept in order: give it `changeOrder: true`",
       "features.loose.projections.index is made from Prompt, an entity the pack doesn't store",
     ]);
   });
@@ -417,7 +412,6 @@ describe('describePack', () => {
     expect(problemsOf(clashing)).toEqual([
       'The entity "Note" is declared twice: features.notes.entities, features.twin.entities',
       'The relation "holds" is declared twice: features.notes.relations, features.twin.relations',
-      'The role "daily" is declared twice: features.notes.roles, features.twin.roles',
       'The service "count" is declared twice: features.notes.services, features.twin.services',
       'The flow event "note.added" is declared twice: features.notes.flowEvents, features.twin.flowEvents',
       'The step "stamp" is declared twice: features.notes.steps, features.twin.steps',
@@ -534,8 +528,7 @@ describe('registrationOf', () => {
       ears: {
         entities: { Note: 'Note' },
         relKinds: { HOLDS: 'holds' },
-        roles: { DAILY: 'daily' },
-        rowRules: { Note: { required: ['title'], shortCode: 'NTE' } },
+        rowRules: { Note: { shortCode: 'NTE' } },
         relationRules: { holds: { acyclic: true } },
         defaults: { Note: { title: 'Untitled' } },
       },

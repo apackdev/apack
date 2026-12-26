@@ -1,6 +1,6 @@
 // The events the app itself sends every feature, and those its own features take: in types, and as values that a send is
 // checked against while the app runs.
-import type { EARS } from '@elmdb/ears';
+import type { EARS } from '../ears/types.ts';
 import type { HelpTarget } from '../framework/pack-help.ts';
 import { eventTypes } from './event-types.ts';
 

@@ -1,6 +1,5 @@
 // A pack's definition, read as data. A build writes what `describePack` answers as the pack's manifest, and imports what
 // `frontendModulesOf` lists into its frontend bundle.
-import type { RowRules } from '@elmdb/ears';
 import { defaultsOf, objectSchema } from '../define/fields.ts';
 import type { Entity } from '../define/entity.ts';
 import type { AnyFeature, Artifact, Block, References, SettingsPart } from '../define/feature.ts';
@@ -63,7 +62,7 @@ export function describePack(pack: Pack, from: PackPackage, known: readonly stri
     ...textlessScripts(pack),
     ..._manifestProblems(manifest),
     ...asksOfTwo(pack),
-    ...projectionsOutOfStep(pack),
+    ...projectionsOfOthers(pack),
     ...unknownToFlows(pack),
   ];
   if (problems.length > 0) throw new PackDefinitionError(manifest.id, problems);
@@ -89,21 +88,15 @@ const asksOfTwo = ({ definition }: Pack): string[] =>
     });
   });
 
-/** The projections made from what the pack doesn't store, or whose changes the database doesn't keep in order: they are kept in step by those */
-function projectionsOutOfStep({ definition }: Pack): string[] {
+/** The projections made from what the pack doesn't store: their own rows would follow those of a pack that may not be there */
+function projectionsOfOthers({ definition }: Pack): string[] {
   const features = Object.entries(definition.features);
-  const own = features.flatMap(([, { definition: feature }]) => Object.entries(feature.entities ?? {}));
-  const rules = new Map<string, RowRules>(own.map(([type, entity]) => [type, entity.rules] as const));
+  const own = new Set(features.flatMap(([, { definition: feature }]) => Object.keys(feature.entities ?? {})));
   return features.flatMap(([id, { definition: feature }]) =>
     Object.entries(feature.projections ?? {}).flatMap(([name, { from }]) =>
       from
-        .filter((type) => !rules.get(type)?.changeOrder)
-        .map((type) => {
-          const why = rules.has(type)
-            ? "whose changes aren't kept in order: give it `changeOrder: true`"
-            : "an entity the pack doesn't store";
-          return `features.${id}.projections.${name} is made from ${type}, ${why}`;
-        }),
+        .filter((type) => !own.has(type))
+        .map((type) => `features.${id}.projections.${name} is made from ${type}, an entity the pack doesn't store`),
     ),
   );
 }
@@ -240,7 +233,7 @@ function describeFeature(
   takeFrom: (file: string | undefined) => Take,
 ): FeatureManifest {
   const at = ['features', featureId];
-  const { description, designation, entities, relations, roles, ranks } = definition;
+  const { description, designation, entities, relations } = definition;
   const { settings, settingsLayout, settingsForm, settingsIcon } = definition;
   const take = takeFrom(file);
   return {
@@ -248,8 +241,6 @@ function describeFeature(
     designation,
     entities: each(entities, describeEntity),
     relations: each(relations, ({ weighted, ...rules }) => ({ ...rules, ...(weighted && { weighted }) })),
-    roles,
-    ranks,
     settings: settings && {
       ...describeSettings(
         { fields: settings, layout: settingsLayout, form: settingsForm, title: definition.surface?.label ?? inWords(featureId) },

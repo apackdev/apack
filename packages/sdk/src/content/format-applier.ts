@@ -3,9 +3,19 @@ import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { ContentManifest } from '../framework/pack-manifest.ts';
-import type { EARS } from '../types/entities.ts';
-import { boundEars as ears, transact, untypedCreate, untypedWrite, untypedQuery as query } from '../ears/index.ts';
-import { RESERVED_ATTRIBUTES, type QueryBuilder } from '@elmdb/ears';
+import {
+  RESERVED_FIELDS,
+  boundEars as ears,
+  destroy,
+  restore,
+  transact,
+  untypedCreate,
+  untypedGet,
+  untypedLink,
+  untypedQuery as query,
+  untypedUpdate,
+  type EARS,
+} from '../ears/index.ts';
 import {
   _getMediaPath,
   loadJSON,
@@ -28,7 +38,7 @@ interface FormatApplierOptions extends ContentManifest {
 }
 
 /** Which item a row was written from. No field that the user can change is part of it, so a row that was renamed keeps it */
-const CONTENT_KEY = 'contentKey' as EARS.AttrKind;
+const CONTENT_KEY = 'contentKey';
 const MEDIA_LINK_RE = /!\[([^\]]*)\]\((media\/([^)]+))\)/g;
 
 /** What the log says of an item */
@@ -42,8 +52,8 @@ const SAID: Record<Resolution, string> = {
   kept: 'skipped (existing)',
 };
 
-/** Only a new row can be given these. From then on the engine keeps them itself */
-const GIVEN_ONCE: ReadonlySet<string> = new Set(RESERVED_ATTRIBUTES);
+/** Only a new row can be given these. From then on the data keeps them itself */
+const GIVEN_ONCE: ReadonlySet<string> = new Set(RESERVED_FIELDS);
 
 const without = (item: ContentItem, names: ReadonlySet<string>): Record<string, unknown> =>
   Object.fromEntries(Object.entries(item).filter(([name]) => !names.has(name)));
@@ -59,7 +69,7 @@ const fieldsOf = (item: ContentItem) => without(rowOf(item), GIVEN_ONCE);
  * added is no edit of the item
  */
 function hashFields(id: EARS.EntityId, fields: string[]): Record<string, string> {
-  const row = ears().getRow(id);
+  const row = untypedGet(id);
   const hash = (value: unknown) =>
     crypto
       .createHash('sha256')
@@ -94,7 +104,7 @@ interface ContentRow {
  */
 function contentRow(entityType: string | undefined, contentKey: string): ContentRow | undefined {
   if (!entityType) return undefined;
-  return (query.withTrashed(entityType) as QueryBuilder).where(CONTENT_KEY, contentKey).pickAll()[0] as ContentRow | undefined;
+  return (query.of(entityType, { includeTrashed: true }).where(CONTENT_KEY, contentKey).first() ?? undefined) as ContentRow | undefined;
 }
 
 /**
@@ -138,9 +148,10 @@ export function createFormatApplier(options: FormatApplierOptions): ContentAppli
       const findUsersOwn = (item: ContentItem, parentId?: EARS.EntityId): ContentRow | undefined => {
         const [first, ...rest] = identity.filter((name) => name !== 'parent');
         if (first === undefined) throw new Error(`Content "${key}" needs "identity": the fields that say which row an item is`);
-        const named = query(item.entity as EARS.Entity)
+        const named = query
+          .of(item.entity as EARS.Entity)
           .where(first, item[first])
-          .pickAll() as Array<Record<string, unknown> & ContentRow>;
+          .all() as Array<Record<string, unknown> & ContentRow>;
         return named.find(
           (row) =>
             row.contentKey === undefined
@@ -166,7 +177,7 @@ export function createFormatApplier(options: FormatApplierOptions): ContentAppli
         try {
           transact(() => {
             untypedCreate(entity, { ...rowOf(restoreMedia(item, id, mediaDir, ctx.log)), id, contentKey });
-            if (parentId) untypedWrite(parentId).link(relKind, id);
+            if (parentId) untypedLink(parentId, relKind, id);
           });
         } catch (error) {
           if (mediaDir) fs.rmSync(path.join(_getMediaPath(), id), { recursive: true, force: true });
@@ -183,9 +194,9 @@ export function createFormatApplier(options: FormatApplierOptions): ContentAppli
       const update = ({ id, trashedAt }: ContentRow, item: ContentItem, applied: AppliedItem | undefined, contentKey: string) => {
         const fields = fieldsOf(restoreMedia(item, id, mediaDir, ctx.log));
         transact(() => {
-          if (trashedAt !== undefined) untypedWrite(id).restore();
-          const row = untypedWrite(id).setMany({ ...fields, contentKey });
-          for (const field of Object.keys(applied?.parts ?? {})) if (!(field in fields)) row.delete(field);
+          if (trashedAt !== undefined) restore(id);
+          const gone = Object.keys(applied?.parts ?? {}).filter((field) => !(field in fields));
+          untypedUpdate(id, { ...fields, contentKey, ...Object.fromEntries(gone.map((field) => [field, null])) });
         });
         recordWritten(id, item, contentKey);
       };
@@ -249,7 +260,7 @@ export function createFormatApplier(options: FormatApplierOptions): ContentAppli
             ctx.log(`  ${key} kept (no longer shipped, but it or an item in it was edited): ${contentKey}`);
             continue;
           }
-          if (live) untypedWrite(live.id).destroy();
+          if (live) destroy(live.id);
           record.removed.add(contentKey);
           ctx.log(`  ${key} removed (no longer shipped): ${contentKey}`);
         }
@@ -265,7 +276,7 @@ export function createFormatApplier(options: FormatApplierOptions): ContentAppli
 
 /** Removes every row of the entity types, the trashed ones too: whoever made it and wherever it is */
 function wipe(entities: readonly string[]): void {
-  for (const entity of entities) for (const id of query.withTrashed(entity).ids()) untypedWrite(id).destroy();
+  for (const entity of entities) for (const id of query.of(entity, { includeTrashed: true }).ids()) destroy(id);
 }
 
 /** `file` lies under `root`, both already resolved: a `..` step or another root puts it outside */

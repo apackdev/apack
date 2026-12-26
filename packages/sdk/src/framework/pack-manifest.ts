@@ -4,7 +4,7 @@
 // It is the pack's definition (`@apackdev/sdk/define`) as data, with `true` where that names code: `describePack` makes it.
 // What is in the file is written out here and cut from no definition, because programs read it that know nothing of how a
 // pack is written: a definition can change without the file, and whoever changes the file does it here.
-import type { RankDeclaration, RelationRules, RowRules } from '@elmdb/ears';
+import type { RelationRules, RowRules } from '../ears/row-rules.ts';
 import type { ReferenceSvgElement } from '../define/feature.ts';
 import type { PaletteEntry } from '../define/offers.ts';
 import type { ParamSchema, ParamsSchema } from '../define/script.ts';
@@ -64,8 +64,6 @@ export interface FeatureManifest {
   readonly entities?: Readonly<Record<string, EntityManifest>>;
   /** The relation kinds it declares, with what each holds its links to */
   readonly relations?: Readonly<Record<string, RelationRules & { readonly weighted?: true }>>;
-  readonly roles?: readonly string[];
-  readonly ranks?: Readonly<Record<string, RankDeclaration>>;
   readonly settings?: SettingsDefinition;
   readonly views?: readonly string[];
   readonly commands?: readonly string[];

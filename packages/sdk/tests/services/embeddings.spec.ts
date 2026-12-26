@@ -1,7 +1,7 @@
-// embedPending: the chunks a write leaves pending in a vector index, embedded through services.inference with the
-// model the index names, and found by near; a change to a field the index reads leaves the entity pending again.
+// embedPending: the rows whose text is embedded as nothing yet, embedded through services.inference with the model that
+// their entity names, and found by near; a change to a field that the embedding is made from leaves the row pending again.
 import { describe, expect, it } from 'vitest';
-import { boundEars } from '../../src/ears/index.ts';
+import { boundHost } from '../../src/runtime/host-runtime.ts';
 import { embedPending, embedSearchText } from '../../src/services/index.ts';
 import { fakeInference, startTestRuntime } from '../../src/testing/index.ts';
 
@@ -19,46 +19,49 @@ const inference = fakeInference('', {
 startTestRuntime({
   entityTypes: ['Card', 'Other'],
   rowRules: {
-    Card: { required: [], embed: { from: ['text'], chunk: 'paragraph', model: 'openai:text-embedding-3-small', dims: 3 } },
-    Other: { required: [], embed: { from: ['text'], model: 'cohere:embed-english-v3.0', dims: 3 } },
+    Card: {
+      fields: { text: { type: 'string' } },
+      embed: { from: ['text'], chunk: 'paragraph', model: 'openai:text-embedding-3-small', dims: 3 },
+    },
+    Other: { fields: { text: { type: 'string' } }, embed: { from: ['text'], model: 'cohere:embed-english-v3.0', dims: 3 } },
   },
   serviceOverrides: new Map([['inference', inference]]),
 });
 
 describe('embedPending', () => {
-  it("embeds what a write left pending with the index's model, then near finds it, until its text changes", async () => {
-    const ears = boundEars();
-    const card = ears.create('Card', { text: 'an apple\n\na boat' }).id();
-    const other = ears.create('Other', { text: 'stars' }).id();
-    expect(ears.query('Card').near([1, 0, 0]).ids()).toEqual([]);
+  it("embeds what a write left pending with the entity's model, then near finds it, until its text changes", async () => {
+    const ears = boundHost().ears;
+    const card = ears.create('Card', { text: 'an apple\n\na boat' });
+    const other = ears.create('Other', { text: 'stars' });
+    expect(ears.query.of('Card').near([1, 0, 0]).ids()).toEqual([]);
 
-    expect(await embedPending()).toEqual({ stored: 3, stale: 0 });
+    expect(await embedPending()).toEqual({ stored: 2, stale: 0 });
     expect(inference.calls.filter((call) => call.kind === 'embedding')).toEqual([
       { kind: 'embedding', model: 'openai:text-embedding-3-small', values: ['an apple', 'a boat'] },
       { kind: 'embedding', model: 'cohere:embed-english-v3.0', values: ['stars'] },
     ]);
-    expect(ears.query('Card').near([0, 1, 0]).ids()).toEqual([card]);
-    expect(ears.query('Other').near([0, 0, 1]).ids()).toEqual([other]);
+    expect(ears.query.of('Card').near([0, 1, 0]).ids()).toEqual([card]);
+    expect(ears.query.of('Other').near([0, 0, 1]).ids()).toEqual([other]);
 
-    ears.write(card).set('text', 'stars\n\na boat');
-    // The paragraph that changed is pending; the one that didn't keeps its embedding
-    expect(ears.pendingEmbeddings('Card').chunks.map(({ chunk, text }) => [chunk, text])).toEqual([[0, 'stars']]);
+    ears.update(card, { text: 'stars\n\na boat' });
+    expect(ears.query.of('Card').near([0, 1, 0]).ids(), 'what it was embedded as goes with its text').toEqual([]);
+    expect(ears.embeddings.pending('Card', 10)).toEqual([{ id: card, texts: ['stars', 'a boat'] }]);
     expect(await embedPending({ types: ['Card'] })).toEqual({ stored: 1, stale: 0 });
-    expect(ears.query('Card').near([0, 0, 1], { k: 1 }).ids()).toEqual([card]);
+    expect(ears.query.of('Card').near([0, 0, 1], { k: 1 }).ids()).toEqual([card]);
     expect(await embedPending()).toEqual({ stored: 0, stale: 0 });
   });
 
-  it("embeds a search's text with the model the type's vector index names", async () => {
+  it("embeds a search's text with the model the entity names", async () => {
     expect(await embedSearchText('Other', 'a boat')).toEqual([0, 1, 0]);
     expect(inference.calls.at(-1)).toEqual({ kind: 'embedding', model: 'cohere:embed-english-v3.0', values: ['a boat'] });
   });
 
-  it('embeds again a chunk whose text changed while its batch was being embedded', async () => {
-    const ears = boundEars();
-    const card = ears.create('Card', { text: 'an apple' }).id();
+  it('embeds again a row whose text changed while its batch was being embedded', async () => {
+    const ears = boundHost().ears;
+    const card = ears.create('Card', { text: 'an apple' });
     whileEmbedding = () => {
       whileEmbedding = undefined;
-      ears.write(card).set('text', 'a boat');
+      ears.update(card, { text: 'a boat' });
     };
     expect(await embedPending({ types: ['Card'] })).toEqual({ stored: 1, stale: 1 });
     // Its embedding is the boat's, made from its new text

@@ -1,36 +1,33 @@
 /**
  * The runners of code that is written against the app's database. It is the body of a function that returns its
- * result; a query sees the read helpers, a transaction the read and write helpers, all acting on the installed
- * engine. The console of the app's Developer page and `apack db query`/`exec` run theirs with them, so the same
+ * result; a query sees the read helpers, a transaction the read and write helpers, all acting on the data this process
+ * has bound. The console of the app's Developer page and `apack db query`/`exec` run theirs with them, so the same
  * code means the same thing in both.
  *
  * @packageDocumentation
  */
 import { boundHost, type HostCallReports, type HostDiagnostics } from '../runtime/host-runtime.ts';
 import type { EarsNames } from '../runtime/packs-view.ts';
-import { EARS as EARS_NAMES } from '../types/index.ts';
 import {
-  boundEars,
   catalog,
+  destroy,
+  restore,
   transact,
-  untypedQuery,
+  trash,
   untypedCreate,
+  untypedGet,
+  untypedGetField,
+  untypedLink,
+  untypedQuery,
+  untypedUnlink,
+  untypedUnlinkAll,
+  untypedUpdate,
   untypedUpsert,
-  untypedWrite,
-  getRow,
-  getRoles,
-  getRelation,
-  findRelations,
-  removeRelation,
-  getSchemaStats,
 } from '../ears/index.ts';
-import { defineEars } from '@elmdb/ears';
 import { createLogger } from '../logger/logger.ts';
 import { errorMessage } from '../utils/shared.ts';
 
 const logger = createLogger('database-console');
-
-const { getAttr } = /*#__PURE__*/ defineEars(boundEars);
 
 /** The running app's diagnostics, refusing in an app without them */
 function diagnostics(): HostDiagnostics {
@@ -52,21 +49,22 @@ export const engineCalls = {
 
 const readHelpers = {
   query: untypedQuery,
-  getRow,
-  getAttr,
-  getRoles,
-  getRelation,
-  findRelations,
+  get: untypedGet,
+  getField: untypedGetField,
   catalog,
-  getSchemaStats,
   engineCalls,
 };
 
 const writeHelpers = {
   create: untypedCreate,
   upsert: untypedUpsert,
-  write: untypedWrite,
-  removeRelation,
+  update: untypedUpdate,
+  trash,
+  restore,
+  destroy,
+  link: untypedLink,
+  unlink: untypedUnlink,
+  unlinkAll: untypedUnlinkAll,
 };
 
 /** What query code sees besides `EARS`. Nothing here may write: a query is run without asking whoever it is run for */
@@ -92,7 +90,7 @@ function isProbe(property: string): boolean {
  * A name the database cannot account for is an error, not a number.
  *
  * A namespace that read `undefined` for a name nothing declares would pass that on as though it were a type.
- * The engine refuses `query(undefined)` too, but only as an unknown type with no name in it; the namespace is the
+ * The database refuses `query.of(undefined)` too, but only as an unknown type with no name in it; the namespace is the
  * one layer that knows which name was asked for, so it is where the error can name it, list what is known and
  * carry the caller's `hint` (the CLI's `--schema-from`).
  *
@@ -119,8 +117,8 @@ function accountedFor<T extends object>(what: string, names: T, hint?: string): 
 }
 
 /**
- * `EARS` for console code: the engine's types, with the entity types, relation kinds and roles that `names` declares.
- * Console code queries the whole database, so it names every installed pack's, not only those of the pack running it.
+ * `EARS` for console code: the entity types and relation kinds that `names` declares, as `EARS.Entity.Document` and
+ * `EARS.RelKind.CONTAINS`. Console code queries the whole database, so it names every installed pack's, not only those of the pack running it.
  *
  * `hint` is how a caller says what would supply the missing names — the CLI's `--schema-from`, for a data dir
  * whose rows outlived their pack. The app's console has no such answer and passes none, which is why this is
@@ -128,10 +126,8 @@ function accountedFor<T extends object>(what: string, names: T, hint?: string): 
  */
 export function consoleEars(names: EarsNames, { hint }: { hint?: string } = {}): ConsoleScope['EARS'] {
   return {
-    ...EARS_NAMES,
     Entity: accountedFor('an entity type', names.entities, hint),
     RelKind: accountedFor('a relation kind', names.relKinds, hint),
-    RoleKind: accountedFor('a role', names.roles, hint),
   };
 }
 
@@ -159,80 +155,25 @@ export async function runQueryCode(code: string, scope: ConsoleScope): Promise<u
   }
 }
 
-/** What a builder does beyond writing: `id` and `row` read, so they answer after the unit too */
-function isBuilderRead(member: string | symbol): boolean {
-  return member === 'id' || member === 'row';
-}
-
 /**
  * The write helpers for one run of transaction code, closed by `close()` as its unit ends. Code the run left behind, a
- * timer or the rest of an async function, may still call them and whatever builder it holds. Such a call writes nothing
- * and logs an error rather than throwing: nothing is left to catch it by then, and in the app an uncaught error ends the
- * API process (`packages/server/src/boot/errors.ts`).
+ * timer or the rest of an async function, may still call them. Such a call writes nothing, answers `undefined` and logs
+ * an error rather than throwing: nothing is left to catch it by then, and in the app an uncaught error ends the API
+ * process (`packages/server/src/boot/errors.ts`).
  */
-function closableWriteHelpers(): { helpers: typeof writeHelpers; close: () => void } {
+function closableWriteHelpers(): { helpers: Record<string, unknown>; close: () => void } {
   let open = true;
-
-  const dropped = (what: string): void => {
-    logger.error(
-      `${what} ran after its transaction ended, so it wrote nothing: only what transaction code does before it returns is in the transaction`,
-    );
-  };
-
-  /** What a helper hands back once closed: there is no entity behind it, so its reads answer `undefined` */
-  const noEntity: object = new Proxy(
-    {},
-    {
-      get(_target, member) {
-        if (typeof member === 'symbol' || isProbe(member)) return undefined;
-        if (isBuilderRead(member)) return () => undefined;
-        return () => {
-          dropped(`write builder's ${member}`);
-          return member === 'destroy' ? undefined : noEntity;
-        };
-      },
-    },
-  );
-
-  /** A builder that writes only while the run is open, chaining as the builder it wraps does */
-  const closing = (builder: object): object => {
-    const wrapper: object = new Proxy(builder, {
-      get(target, member) {
-        const value: unknown = Reflect.get(target, member);
-        if (typeof value !== 'function' || isBuilderRead(member)) return value;
-        return (...args: unknown[]): unknown => {
-          if (!open) {
-            dropped(`write builder's ${String(member)}`);
-            return member === 'destroy' ? undefined : wrapper;
-          }
-          const result: unknown = Reflect.apply(value, target, args);
-          return result === target ? wrapper : result;
-        };
-      },
-    });
-    return wrapper;
-  };
-
-  const startsBuilder =
-    <Args extends unknown[]>(name: string, helper: (...args: Args) => object) =>
-    (...args: Args): object => {
-      if (open) return closing(helper(...args));
-      dropped(name);
-      return noEntity;
+  const closing =
+    (name: string, helper: (...args: never[]) => unknown) =>
+    (...args: never[]): unknown => {
+      if (open) return helper(...args);
+      logger.error(
+        `${name} ran after its transaction ended, so it wrote nothing: only what transaction code does before it returns is in the transaction`,
+      );
+      return undefined;
     };
-
-  const helpers = {
-    create: startsBuilder('create', untypedCreate as (...args: unknown[]) => object),
-    upsert: startsBuilder('upsert', untypedUpsert as (...args: unknown[]) => object),
-    write: startsBuilder('write', untypedWrite as (...args: unknown[]) => object),
-    removeRelation: (...args: Parameters<typeof removeRelation>): void => {
-      if (open) removeRelation(...args);
-      else dropped('removeRelation');
-    },
-  } as typeof writeHelpers;
-
   return {
-    helpers,
+    helpers: Object.fromEntries(Object.entries(writeHelpers).map(([name, helper]) => [name, closing(name, helper)])),
     close: () => {
       open = false;
     },
@@ -242,8 +183,8 @@ function closableWriteHelpers(): { helpers: typeof writeHelpers; close: () => vo
 /**
  * Runs transaction code with the read and write helpers as one unit (`transact`): code that throws part way keeps
  * none of its writes, and its error's message starts "Transaction failed:". The code is synchronous: `await` doesn't
- * parse, and a returned promise is refused, since an await would split the unit. The write helpers and the builders
- * they return close as the unit ends, so code that runs later writes nothing (`closableWriteHelpers`).
+ * parse, and a returned promise is refused, since an await would split the unit. The write helpers close as the unit
+ * ends, so code that runs later writes nothing (`closableWriteHelpers`).
  */
 export async function runTransactionCode(code: string, scope: ConsoleScope): Promise<unknown> {
   const { helpers, close } = closableWriteHelpers();

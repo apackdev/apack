@@ -1,7 +1,6 @@
 // Features: what a pack does, each in one file. A feature's file says what it stores, what its pages read and what they
 // may ask it to do, so an editor completes the names wherever they are used and a wrong one doesn't compile.
 import type { AnyState, Shape, ShapeOf, State, Value } from '@apackdev/state';
-import type { RankDeclaration } from '@elmdb/ears';
 import type { BlockBEFacet } from '../blocks/types.ts';
 import type { ContractAsks, IncomingOnlyEventsOf, NormalizeAsks } from '../events/index.ts';
 import type { CommandAsk, CommandScope } from '../framework/commands.ts';
@@ -150,11 +149,8 @@ export interface FeatureDefinition<
   description: string;
   /** What it stores, by type name (`entity`). Each is exported under that name from `entities.ts`, or from this file */
   entities?: E;
-  /** The kinds of link it makes between entities (`relation`), and the roles it gives them */
+  /** The kinds of link it makes between entities (`relation`) */
   relations?: Readonly<Record<string, Relation>>;
-  roles?: readonly string[];
-  /** Orders entities by how linked they are, for `query(type).ranked(name)` */
-  ranks?: Readonly<Record<string, RankDeclaration>>;
   /** What the user can set, each with what it starts as. The settings page is drawn from these, and goes by the surface's label */
   settings?: S;
   /** The settings page in parts, in this order. Without one, every setting in the order it is declared */

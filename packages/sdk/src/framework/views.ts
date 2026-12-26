@@ -11,7 +11,7 @@
 //
 // Frontend-safe: nothing here imports but types, so what follows a view in a window and what runs it in the host share the wire
 // types and the argument key without either reaching the other.
-import type { Ears } from '@elmdb/ears';
+import type { Ears } from '../ears/types.ts';
 
 /** One view: its arguments, as the window passes them, to what it reads. A view with no arguments takes none. */
 export type ViewRead = (args: never) => unknown;

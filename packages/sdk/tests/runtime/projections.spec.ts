@@ -2,16 +2,32 @@
 // the database says changed since each last read: what's derived commits with what caused it, a failure undoes both, a
 // write to anything else doesn't run them, and nothing but a first run, a new version or an unknowable answer derives
 // everything again, a chunk per unit like any backlog.
+// oxlint-disable-next-line apack/test-waits -- the other process has to write between two reads that are synchronous
+import { execFileSync } from 'node:child_process';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import type { EARS, EarsEngine } from '@elmdb/ears';
-import { _openTestDatabase, catchUpTestProjections, resetTestData, startTestRuntime, testPacks } from '../../src/testing/index.ts';
+import { createEarsEngine, EarsError } from '@elmdb/ears';
+import { openDatabase } from '@elmdb/ears/database';
+import {
+  _openTestDatabase,
+  _testData,
+  catchUpTestProjections,
+  resetTestData,
+  startTestRuntime,
+  testPacks,
+} from '../../src/testing/index.ts';
 // oxlint-disable-next-line apack/reserved -- what this tests
 import { _installProjections } from '../../src/runtime/projections.ts';
-import { boundEars, untypedCreate, untypedQuery, untypedWrite } from '../../src/ears/index.ts';
+import { destroy, untypedCreate, untypedLink, untypedQuery, untypedUpdate, type AppEars, type EARS } from '../../src/ears/index.ts';
+import { _createEars, _factsOf } from '../../src/ears/create-ears.ts';
 import { onLog } from '../../src/logger/logger.ts';
 
-/** What a projection is made from: a type kept in change order */
-const PAPER = { entityTypes: ['Paper'], rowRules: { Paper: { required: ['name'], changeOrder: true } } };
+/** What a projection is made from */
+const PAPER = {
+  entityTypes: ['Paper'],
+  rowRules: {
+    Paper: { fields: { name: { type: 'string' }, description: { type: 'string', optional: true } } },
+  } as const,
+};
 startTestRuntime({ ...PAPER, entityTypes: ['Paper', 'Clip'], relationKinds: ['cites'] });
 
 const applied: string[][] = [];
@@ -48,8 +64,10 @@ afterEach(async () => {
   testPacks.projections.length = 0;
 });
 
-const engine = () => boundEars() as EarsEngine;
-const aPaper = () => untypedCreate('Paper', { name: 'c' }).id() as EARS.EntityId;
+const aPaper = () => untypedCreate('Paper', { name: 'c' });
+/** Writes as another process does, or anything else that no projection runs in */
+const pastProjections = (write: () => void) => _testData().ears.transact(write, { runBeforeCommit: false });
+const papers = () => untypedQuery.of('Paper');
 const everyApplied = () => applied.flat();
 
 it('derives everything on its first run, and only what changed after', async () => {
@@ -70,14 +88,14 @@ it('derives everything on its first run, and only what changed after', async () 
   expect(resets, 'a write applies its own, and leaves a first run to a catch-up').toBe(0);
   await catchUpTestProjections();
   expect(resets).toBe(10);
-  expect(new Set(fresh), 'every one, the first included').toEqual(new Set(untypedQuery('Paper').ids()));
+  expect(new Set(fresh), 'every one, the first included').toEqual(new Set(papers().ids()));
   applied.length = 0;
-  untypedWrite(second).set('name', 'renamed');
+  untypedUpdate(second, { name: 'renamed' });
   expect(applied).toEqual([[second]]);
 });
 
 it('derives everything again a chunk per unit, and a write meanwhile applies its own and is met again', async () => {
-  engine().admin.transactWithoutHook(() => {
+  pastProjections(() => {
     for (let i = 0; i < 1200; i++) untypedCreate('Paper', { name: `held ${i}` });
   });
   await catchUpTestProjections();
@@ -92,25 +110,26 @@ it('derives everything again a chunk per unit, and a write meanwhile applies its
     applied.every((chunk) => chunk.length <= 500),
     'no unit applies more than a chunk',
   ).toBe(true);
-  expect(new Set(everyApplied()), 'every one, and the write made during it').toEqual(new Set(untypedQuery('Paper').ids()));
+  expect(new Set(everyApplied()), 'every one, and the write made during it').toEqual(new Set(papers().ids()));
   expect(everyApplied().filter((id) => id === mine).length, 'by the write, and again by the pass').toBeGreaterThanOrEqual(2);
 });
 
 it('applies, once through a pass, what changed during it: a destroy of one it had already derived included', async () => {
-  engine().admin.transactWithoutHook(() => {
+  pastProjections(() => {
     for (let i = 0; i < 1200; i++) untypedCreate('Paper', { name: `held ${i}` });
   });
   await catchUpTestProjections();
-  const [earliest] = [...untypedQuery('Paper').ids()] as EARS.EntityId[];
+  const [earliest] = papers().ids() as [EARS.EntityId];
   projection.version = 2;
   applied.length = 0;
   const passing = catchUpTestProjections();
   // The pass's first unit resets, and its next applies the earliest chunk, before this runs
   await new Promise((resolve) => setTimeout(resolve, 0));
   expect(everyApplied(), 'already derived by the pass').toContain(earliest);
+  expect(everyApplied().length, 'and not yet all').toBeLessThan(1000);
   const before = applied.length;
-  engine().admin.transactWithoutHook(() => {
-    untypedWrite(earliest).destroy();
+  pastProjections(() => {
+    destroy(earliest);
   });
   await passing;
   await catchUpTestProjections();
@@ -118,11 +137,11 @@ it('applies, once through a pass, what changed during it: a destroy of one it ha
 });
 
 it('reaches the end of a pass once when it writes the type it derives from, applying each once', async () => {
-  engine().admin.transactWithoutHook(() => {
+  pastProjections(() => {
     for (let i = 0; i < 1200; i++) untypedCreate('Paper', { name: `held ${i}` });
   });
   await catchUpTestProjections();
-  const count = untypedQuery('Paper').count();
+  const count = papers().count();
   const writing: string[] = [];
   const rewriting = {
     from: ['Paper'],
@@ -130,7 +149,7 @@ it('reaches the end of a pass once when it writes the type it derives from, appl
     apply(ids: readonly string[]) {
       writing.push(...ids);
       if (writing.length > 3 * count) throw new Error('meeting its own writes again');
-      for (const id of ids) untypedWrite(id as EARS.EntityId).set('description', 'derived');
+      for (const id of ids) untypedUpdate(id as EARS.EntityId, { description: 'derived' });
     },
   };
   testPacks.projections.push({ name: 'test/feature/rewriting', projection: rewriting });
@@ -141,32 +160,43 @@ it('reaches the end of a pass once when it writes the type it derives from, appl
   expect(writing, 'and nothing after').toEqual([]);
 });
 
-it("takes a chunk's unit for its own only once it commits, so a commit that takes its sequence after a refusal is applied", async () => {
-  engine().admin.transactWithoutHook(() => {
+/** Has `around` run each unit of the data while `during` does: a commit that is refused, or meets another process's */
+async function withUnits(ears: AppEars, around: <T>(unit: () => T) => T, during: () => Promise<void>): Promise<void> {
+  const { commit } = ears;
+  const spy = vi.spyOn(ears, 'commit').mockImplementation((fn, options) => around(() => commit(fn, options)));
+  try {
+    await during();
+  } finally {
+    spy.mockRestore();
+  }
+}
+
+it("takes a chunk's unit for its own only once it commits, so a commit that takes its number after a refusal is applied", async () => {
+  pastProjections(() => {
     for (let i = 0; i < 1200; i++) untypedCreate('Paper', { name: `backlog ${i}` });
   });
-  const admin = engine().admin as unknown as { transactWithoutHook: <T>(fn: () => T) => T };
-  const original = admin.transactWithoutHook.bind(admin);
   let refuse = true;
-  // The first chunk's unit refused as it commits, as a replacement elsewhere or a full disk would
-  admin.transactWithoutHook = <T>(fn: () => T): T =>
-    original(() => {
-      const value = fn();
-      if (refuse) {
-        refuse = false;
-        throw new Error('the commit was refused');
-      }
-      return value;
-    });
-  try {
-    await catchUpTestProjections();
-  } finally {
-    admin.transactWithoutHook = original;
-  }
+  // The first chunk refused as it commits, as a full disk would
+  const { ears } = _testData();
+  await withUnits(
+    ears,
+    (unit) =>
+      !refuse
+        ? unit()
+        : ears.transact(
+            () => {
+              refuse = false;
+              unit();
+              throw new Error('the commit was refused');
+            },
+            { runBeforeCommit: false },
+          ),
+    () => catchUpTestProjections(),
+  );
   applied.length = 0;
-  // The next commit takes the sequence the refused unit would have had
+  // The next commit takes the number the refused unit would have had
   let later: EARS.EntityId | undefined;
-  original(() => {
+  pastProjections(() => {
     later = aPaper();
   });
   await catchUpTestProjections();
@@ -184,7 +214,7 @@ it('applies in the write what the write changed, and nothing for a write to anyt
 it('undoes the write when it fails', () => {
   failing = true;
   expect(() => aPaper()).toThrow('the projection failed');
-  expect(untypedQuery('Paper').count()).toBe(1);
+  expect(papers().count()).toBe(1);
 });
 
 it('has nothing to catch up on after writes it ran in', async () => {
@@ -195,16 +225,8 @@ it('has nothing to catch up on after writes it ran in', async () => {
   expect([resets, applied.length]).toEqual([0, 0]);
 });
 
-it('applies a write it never saw, an admin load, without deriving everything', async () => {
-  const loaded = 'Paper-loaded' as EARS.EntityId;
-  engine().admin.bulkLoadAttr(loaded, 'name' as EARS.AttrKind, 'loaded');
-  expect(applied, 'no hook sees a load').toEqual([]);
-  await catchUpTestProjections();
-  expect([resets, everyApplied()]).toEqual([0, [loaded]]);
-});
-
 it('catches up on a backlog in chunks, and a write behind one applies only its own', async () => {
-  engine().admin.transactWithoutHook(() => {
+  pastProjections(() => {
     for (let i = 0; i < 1200; i++) untypedCreate('Paper', { name: `backlog ${i}` });
   });
   const mine = aPaper();
@@ -223,23 +245,98 @@ it('derives everything again when its version changes', async () => {
   projection.version = 2;
   await catchUpTestProjections();
   expect(resets).toBe(1);
-  expect(everyApplied(), 'every one again').toEqual([...untypedQuery('Paper').ids()]);
+  expect(everyApplied(), 'every one again').toEqual([...papers().ids()]);
   applied.length = 0;
   await catchUpTestProjections();
   expect([resets, applied.length], 'once').toEqual([1, 0]);
 });
 
+it('starts a full pass over that ended with its process, and one left to another process goes on there', async () => {
+  const isolated = _openTestDatabase(PAPER);
+  const make = (ears: AppEars, count: number) =>
+    ears.transact(() => Array.from({ length: count }, (_, i) => ears.create('Paper', { name: `held ${i}` })), { runBeforeCommit: false });
+  const ids = make(isolated.ears, 700);
+  const first = _installProjections(isolated);
+  const passing = first.catchUp();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect([resets, everyApplied().length], 'part of the way').toEqual([1, 500]);
+
+  // Another engine over the same database, as another process has: it takes the pass over, from the start
+  applied.length = 0;
+  const again = createEarsEngine({ database: openDatabase({ path: isolated.engine.admin.path }) });
+  const second = _installProjections({
+    engine: again,
+    ears: _createEars({ engine: again, rows: _factsOf({ entities: {}, relations: {} }) }),
+  });
+  const passingAgain = second.catchUp();
+  await passing;
+  expect([resets, everyApplied().length], 'the first leaves it alone').toEqual([2, 0]);
+  await passingAgain;
+  expect(resets).toBe(2);
+  expect(new Set(everyApplied())).toEqual(new Set(ids));
+  applied.length = 0;
+  await first.catchUp();
+  expect([resets, applied.length], 'and has nothing to do once it is done').toEqual([2, 0]);
+  again.admin.close();
+});
+
+it('misses no commit of another process that comes while it reads what changed', async () => {
+  const { engine } = _testData();
+  const id = 'Paper-elsewhere';
+  const elsewhere = () =>
+    execFileSync(process.execPath, [
+      '--input-type=module',
+      '-e',
+      `import { openEngine } from ${JSON.stringify(import.meta.resolve('@elmdb/ears/database'))};
+       openEngine({ path: process.argv[1] }).create('Paper', { name: 'elsewhere', createdAt: 1, updatedAt: 1 }, ${JSON.stringify(id)});`,
+      engine.admin.path,
+    ]);
+  pastProjections(() => {
+    aPaper();
+  });
+  const { changedSince } = engine.admin;
+  let isRead = false;
+  const reading = vi.spyOn(engine.admin, 'changedSince').mockImplementation((...asked) => {
+    const changed = changedSince(...asked);
+    if (!isRead) elsewhere();
+    isRead = true;
+    return changed;
+  });
+  try {
+    await catchUpTestProjections();
+    await catchUpTestProjections();
+  } finally {
+    reading.mockRestore();
+  }
+  expect(papers().ids()).toContain(id);
+  expect(everyApplied()).toContain(id);
+});
+
+it('keeps up with what it does not follow, so that it can be told what it missed later', async () => {
+  const { engine, ears } = _testData();
+  const behind = () =>
+    engine.lastCommit() - (engine.admin.cursor('projection:test/feature/derived').value!.position as { sequence: number }).sequence;
+  for (let i = 0; i < 1100; i++) ears.create('Clip', { title: 'd' });
+  // By itself, once the writes gave the turn back
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(behind()).toBeLessThan(200);
+  expect([resets, applied.length], 'without deriving anything').toEqual([0, 0]);
+  const now = engine.lastCommit();
+  await catchUpTestProjections();
+  expect(engine.lastCommit(), 'and writes nothing when it is close').toBe(now);
+});
+
 it('hears a relation at either end, and a destroy', async () => {
   const [a, b] = [aPaper(), aPaper()];
   applied.length = 0;
-  engine().admin.transactWithoutHook(() => {
-    untypedWrite(a).link('cites' as EARS.RelKind, b);
+  pastProjections(() => {
+    untypedLink(a, 'cites', b);
   });
   await catchUpTestProjections();
   expect(everyApplied().sort()).toEqual([a, b].sort());
   applied.length = 0;
-  engine().admin.transactWithoutHook(() => {
-    untypedWrite(b).destroy();
+  pastProjections(() => {
+    destroy(b);
   });
   await catchUpTestProjections();
   expect(everyApplied()).toContain(b);
@@ -249,7 +346,7 @@ it('keeps catching up the others when one fails, and its cursor where it was', a
   const other = { ...projection, apply: () => {} };
   testPacks.projections.push({ name: 'test/feature/other', projection: other });
   failing = true;
-  engine().admin.transactWithoutHook(() => {
+  pastProjections(() => {
     aPaper();
   });
   await expect(catchUpTestProjections()).resolves.toBeUndefined();
@@ -259,152 +356,115 @@ it('keeps catching up the others when one fails, and its cursor where it was', a
   expect(applied.length, 'the one that failed still had it to apply').toBe(1);
 });
 
-it('stops catching up silently when the database is closed mid-pass', async () => {
-  const { database, engine: isolated } = _openTestDatabase(PAPER);
-  const runner = _installProjections(isolated);
-  // Register a second projection and track how many transactWithoutHook calls fire: hitting CLOSED on the first
-  // projection must return immediately without logging an error or attempting the remaining projections.
-  testPacks.projections.push({ name: 'test/feature/second', projection: { ...projection } });
-  const transactSpy = vi.spyOn(isolated.admin, 'transactWithoutHook');
-  const loggedErrors: string[] = [];
+/** What is logged as an error while `during` runs */
+async function errorsOf(during: () => Promise<void>): Promise<string[]> {
+  const logged: string[] = [];
   const offLog = onLog((event) => {
-    if (event.level === 'error') loggedErrors.push(event.message);
+    if (event.level === 'error') logged.push(event.message);
   });
-  const consoleErrors = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const printed = vi.spyOn(console, 'error').mockImplementation(() => {});
   try {
-    database.close();
-    await expect(runner.catchUp()).resolves.toBeUndefined();
-    expect(transactSpy).toHaveBeenCalledTimes(1);
-    expect(loggedErrors).toEqual([]);
-    expect(consoleErrors).not.toHaveBeenCalled();
+    await during();
   } finally {
     offLog();
-    consoleErrors.mockRestore();
-    transactSpy.mockRestore();
+    printed.mockRestore();
   }
+  return logged;
+}
+
+it('stops catching up without a word when the database is closed, at the first projection that finds it so', async () => {
+  const isolated = _openTestDatabase(PAPER);
+  const runner = _installProjections(isolated);
+  testPacks.projections.push({ name: 'test/feature/second', projection: { ...projection } });
+  let units = 0;
+  const logged = await errorsOf(() =>
+    withUnits(
+      isolated.ears,
+      (unit) => {
+        units++;
+        return unit();
+      },
+      async () => {
+        isolated.engine.admin.close();
+        await runner.catchUp();
+      },
+    ),
+  );
+  expect([units, logged]).toEqual([1, []]);
 });
 
 it('refuses installing projections twice on the same engine', () => {
-  const { database, engine: isolated } = _openTestDatabase(PAPER);
-  try {
-    _installProjections(isolated);
-    expect(() => _installProjections(isolated)).toThrow(/already installed/i);
-  } finally {
-    database.close();
-  }
+  const isolated = _openTestDatabase(PAPER);
+  _installProjections(isolated);
+  expect(() => _installProjections(isolated)).toThrow(/already installed/i);
 });
 
-it('immediately retries CURSOR_MOVED and WRITE_CONFLICT without logging an error', async () => {
+it('runs a chunk again at once when another process committed under it, and says nothing of it', async () => {
   const created = [aPaper(), aPaper()];
   applied.length = 0;
-  engine().admin.transactWithoutHook(() => {
-    untypedWrite(created[0]!).set('name', 'retry-1');
-    untypedWrite(created[1]!).set('name', 'retry-2');
+  pastProjections(() => {
+    untypedUpdate(created[0]!, { name: 'retry-1' });
+    untypedUpdate(created[1]!, { name: 'retry-2' });
   });
-
-  const admin = engine().admin as unknown as { transactWithoutHook: <T>(fn: () => T) => T };
-  const original = admin.transactWithoutHook.bind(admin);
-  const injected = ['CURSOR_MOVED', 'WRITE_CONFLICT'];
-  let attempts = 0;
-  admin.transactWithoutHook = <T>(fn: () => T): T => {
-    attempts++;
-    const code = injected.shift();
-    if (code) throw Object.assign(new Error(`simulated ${code}`), { code });
-    return original(fn);
-  };
-
-  const loggedErrors: string[] = [];
-  const offLog = onLog((event) => {
-    if (event.level === 'error') loggedErrors.push(event.message);
-  });
-  const consoleErrors = vi.spyOn(console, 'error').mockImplementation(() => {});
-  try {
-    await catchUpTestProjections();
-    expect(attempts).toBeGreaterThanOrEqual(3);
-    expect(everyApplied()).toEqual(expect.arrayContaining(created));
-    expect(loggedErrors).toEqual([]);
-    expect(consoleErrors).not.toHaveBeenCalled();
-  } finally {
-    admin.transactWithoutHook = original;
-    offLog();
-    consoleErrors.mockRestore();
-  }
+  const conflicts = (['CURSOR_MOVED', 'WRITE_CONFLICT'] as const).map((code) => new EarsError(code, `simulated ${code}`));
+  const logged = await errorsOf(() =>
+    withUnits(
+      _testData().ears,
+      (unit) => {
+        const conflict = conflicts.shift();
+        if (conflict) throw conflict;
+        return unit();
+      },
+      () => catchUpTestProjections(),
+    ),
+  );
+  expect([conflicts, logged]).toEqual([[], []]);
+  expect(everyApplied()).toEqual(expect.arrayContaining(created));
 });
 
-it('bounds consecutive conflict retries, logs once on exhaustion, and lets other projections catch up', async () => {
+it('gives a chunk up after eight conflicts in a row, says so once, and lets the other projections catch up', async () => {
   const otherApplied: string[] = [];
   testPacks.projections.push({
     name: 'test/feature/other',
+    projection: { from: ['Paper'], apply: (ids) => void otherApplied.push(...ids) },
+  });
+  const item = aPaper();
+  otherApplied.length = 0;
+  pastProjections(() => untypedUpdate(item, { name: 'starved' }));
+  let attempts = 0;
+  const logged = await errorsOf(() =>
+    withUnits(
+      _testData().ears,
+      (unit) => {
+        if (attempts === 9) return unit();
+        attempts++;
+        throw new EarsError('CURSOR_MOVED', 'another process again');
+      },
+      () => catchUpTestProjections(),
+    ),
+  );
+  expect(attempts, 'once, and eight times more').toBe(9);
+  expect(logged).toHaveLength(1);
+  expect(otherApplied).toContain(item);
+});
+
+it('hears in the same unit what the ones before it wrote, and not what those after it or itself did', () => {
+  const heard: Record<string, string[][]> = { first: [], second: [] };
+  const made: EARS.EntityId[] = [];
+  testPacks.projections.length = 0;
+  const making = (name: string) => ({
+    name: `test/feature/${name}`,
     projection: {
       from: ['Paper'],
-      apply(ids) {
-        otherApplied.push(...ids);
+      apply(ids: readonly string[]) {
+        heard[name]!.push([...ids]);
+        if (heard[name]!.length === 1) made.push(untypedCreate('Paper', { name: `made by ${name}` }));
       },
     },
   });
-  const item = aPaper();
-  applied.length = 0;
-  otherApplied.length = 0;
-  engine().admin.transactWithoutHook(() => {
-    untypedWrite(item).set('name', 'starved');
-  });
-
-  const admin = engine().admin as unknown as { transactWithoutHook: <T>(fn: () => T) => T };
-  const original = admin.transactWithoutHook.bind(admin);
-  let firstProjectionAttempts = 0;
-  admin.transactWithoutHook = <T>(fn: () => T): T => {
-    if (firstProjectionAttempts < 9) {
-      firstProjectionAttempts++;
-      throw Object.assign(new Error('persistent CURSOR_MOVED'), { code: 'CURSOR_MOVED' });
-    }
-    return original(fn);
-  };
-
-  const loggedErrors: string[] = [];
-  const offLog = onLog((event) => {
-    if (event.level === 'error') loggedErrors.push(event.message);
-  });
-  const consoleErrors = vi.spyOn(console, 'error').mockImplementation(() => {});
-  try {
-    await catchUpTestProjections();
-    // 1 initial attempt + 8 immediate retries = 9 attempts, then breaks and lets the next projection run
-    expect(firstProjectionAttempts).toBe(9);
-    expect(loggedErrors).toHaveLength(1);
-    expect(otherApplied).toContain(item);
-  } finally {
-    admin.transactWithoutHook = original;
-    offLog();
-    consoleErrors.mockRestore();
-  }
-});
-
-it('runs a composed beforeCommit guard before projections and rolls back on refusal', () => {
-  const { database, engine: isolated } = _openTestDatabase(PAPER);
-  const seen: string[] = [];
-  let shouldRefuse = true;
-  try {
-    _installProjections(isolated, {
-      wants: (type) => type === 'Paper',
-      run: () => {
-        seen.push('guard');
-        if (shouldRefuse) throw new Error('guard refused');
-      },
-    });
-    applied.length = 0;
-    expect(() => {
-      isolated.create('Paper', { id: 'Paper-blocked' as never, name: 'bad' });
-    }).toThrow('guard refused');
-    expect(seen).toEqual(['guard']);
-    expect(applied).toEqual([]);
-    expect(isolated.getRow('Paper-blocked' as never)).toBeUndefined();
-
-    shouldRefuse = false;
-    isolated.create('Paper', { id: 'Paper-ok' as never, name: 'good' });
-    expect(seen).toEqual(['guard', 'guard']);
-    expect(isolated.getRow('Paper-ok' as never)).toBeDefined();
-  } finally {
-    database.close();
-  }
+  testPacks.projections.push(making('first'), making('second'));
+  const written = aPaper();
+  expect(heard).toEqual({ first: [[written]], second: [[written, made[0]]] });
 });
 
 it('preserves projection own-units when inWrite rolls back in beforeCommit and clears them only after commit', async () => {
@@ -422,7 +482,7 @@ it('preserves projection own-units when inWrite rolls back in beforeCommit and c
       apply(ids) {
         seenByA.push([...ids]);
         if (!createdByA) {
-          createdByA = untypedCreate('Paper', { name: 'written-by-proj-a' }).id() as EARS.EntityId;
+          createdByA = untypedCreate('Paper', { name: 'written-by-proj-a' });
         }
       },
       reset() {},
@@ -447,9 +507,7 @@ it('preserves projection own-units when inWrite rolls back in beforeCommit and c
   // and proj-b throws in the same beforeCommit, rolling back the transaction.
   failB = true;
   expect(() => {
-    engine().transact(() => {
-      untypedCreate('Paper', { name: 'will-roll-back' });
-    });
+    aPaper();
   }).toThrow('proj-b failed in beforeCommit');
 
   // After rollback, `own` must STILL contain `here` so proj-a does not re-apply `createdByA` on the next committed write.

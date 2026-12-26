@@ -10,7 +10,7 @@ import {
   type IdOf,
   type RowOf,
 } from '../../../../../../src/define/index.ts';
-import { create, query, update } from '../../__generated__/ears.ts';
+import { create, get, query, update } from '../../__generated__/ears.ts';
 import { ask, tell } from '../../__generated__/events.ts';
 
 export const Memo = entity({ label: text(), category: text({ default: 'General' }), schema: optional(text()) }, { shortCode: 'MEM' });
@@ -21,16 +21,16 @@ export const memos = defineFeature({
   entities: { Memo },
   settings: { sort: choice({ options: ['label', 'category'], default: 'label' }) },
   views: {
-    all: () => query('Memo').orderBy('label').pickAll(),
-    byId: ({ id }: { id: IdOf<'Memo'> }) => query.ids(id).pickOne() ?? null,
+    all: () => query.of('Memo').orderBy('label').all(),
+    byId: ({ id }: { id: IdOf<'Memo'> }) => get(id),
   },
   commands: {
-    add: ({ label }: { label: string }) => create('Memo', { label }).id(),
+    add: ({ label }: { label: string }) => create('Memo', { label }),
     change: ({ id, changes }: { id: IdOf<'Memo'>; changes: ChangesOf<typeof Memo> }) => {
       update(id, changes);
     },
     rename: ({ id, label }: { id: IdOf<'Memo'>; label: string }, { refuse }: CommandScope<'not-found'>) => {
-      if (!query.ids(id).pickOne()) throw refuse('not-found', 'gone');
+      if (!get(id)) throw refuse('not-found', 'gone');
       update(id, { label });
       tell('notes', { type: 'NOTE.CLOSE' });
     },

@@ -2,7 +2,7 @@
 // writes one from the pack's definition, so what is refused here was damaged, changed by hand, or built by another version.
 import type { ParamSchema, ParamsSchema } from '@apackdev/sdk/define';
 import { parseShortcut, type Shortcut } from '@apackdev/sdk/utils/pure';
-import type { FieldType } from '@elmdb/ears';
+import type { FieldType } from '@apackdev/sdk/ears';
 import { z } from 'zod';
 import { byName, listOf } from './collections.ts';
 
@@ -57,26 +57,15 @@ const fieldType: z.ZodType<FieldType> = z.lazy(() =>
 );
 
 const entity = z.strictObject({
-  required: names,
   fields: byName(fieldType.and(z.object({ optional: flag, nullable: flag }))).optional(),
   defaults: data.optional(),
   shortCode: text.optional(),
-  indexes: names.optional(),
-  search: z.strictObject({ fields: byName(z.number()), stem: text.optional() }).optional(),
+  indexes: listOf(z.union([text, names])).optional(),
+  search: byName(z.int().positive()).optional(),
   embed: z
     .strictObject({ from: names, chunk: z.enum(['whole', 'paragraph', 'heading']).optional(), model: text, dims: z.number() })
     .optional(),
   substrings: names.optional(),
-  changeOrder: flag,
-});
-
-const rank = z.strictObject({
-  types: names,
-  relations: names,
-  direction: z.enum(['out', 'in', 'both']).optional(),
-  weights: flag,
-  damping: z.number().optional(),
-  tolerance: z.number().optional(),
 });
 
 const settings = z.strictObject({
@@ -139,9 +128,7 @@ const feature = z.strictObject({
   description: text,
   designation: text.optional(),
   entities: byName(entity).optional(),
-  relations: byName(z.strictObject({ acyclic: flag, key: names.optional(), weighted: yes })).optional(),
-  roles: names.optional(),
-  ranks: byName(rank).optional(),
+  relations: byName(z.strictObject({ acyclic: flag, weighted: yes })).optional(),
   settings: settings.optional(),
   views: names.optional(),
   commands: names.optional(),

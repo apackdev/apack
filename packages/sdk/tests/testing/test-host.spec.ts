@@ -1,14 +1,13 @@
 // startTestRuntime's in-memory app: what systems, services and steps call outside the app
-import { boundEars as ears } from '@apackdev/sdk/ears';
+import { boundEars as ears, untypedCreate } from '@apackdev/sdk/ears';
 import * as os from 'node:os';
 import { describe, expect, it, vi } from 'vitest';
-import { entityIds, dropAttribute, resetTestData, startTestRuntime, takeSystemErrors, testRootEvents } from '../../src/testing/index.ts';
+import { resetTestData, startTestRuntime, takeSystemErrors, testRootEvents } from '../../src/testing/index.ts';
 import { untypedBroadcast, untypedTell } from '../../src/events/index.ts';
 import { testPacks, testPacksView } from '../../src/testing/packs.ts';
 import { getAppVersion } from '../../src/env/index.ts';
 import { createLogger, reportError } from '../../src/logger/index.ts';
 import { boundHost, unbindHost } from '../../src/runtime/host-runtime.ts';
-import { untypedCreate } from '@apackdev/sdk/ears';
 
 process.env.APACK_ENV ??= 'test';
 process.env.APACK_USER_DATA_DIR ??= os.tmpdir();
@@ -54,17 +53,14 @@ describe('the test host', () => {
     vi.restoreAllMocks();
   });
 
-  it('has a test version, the engine, and an appData that resets the database', async () => {
+  it('has a test version, the data, and an appData that resets the database', async () => {
     expect(getAppVersion()).toBe('0.0.0-test');
-    const id = untypedCreate('Memo').set('text', 'hello').id();
-    expect(ears().getRow(id)?.text).toBe('hello');
-    expect(entityIds()).toContain(id);
-    dropAttribute(id, 'text');
-    expect(ears().getRow(id)?.text).toBeUndefined();
+    const id = untypedCreate('Memo', { text: 'hello' });
+    expect(ears().get(id)?.text).toBe('hello');
     const before = ears();
     await boundHost().services.appData.reset();
-    expect(entityIds()).toEqual([]);
-    // A reset replaces the engine, closing the database the one replaced was on
+    expect(ears().query.allEntities().ids()).toEqual([]);
+    // A reset replaces the data, closing the database it was on
     expect(ears()).not.toBe(before);
     expect(() => before.query.ids(id).exists()).toThrow(expect.objectContaining({ code: 'CLOSED' }));
     await expect(boundHost().services.appData.exportBackup('/tmp')).rejects.toThrow("isn't supported in unit tests");
@@ -87,7 +83,7 @@ describe('the test host', () => {
     startTestRuntime();
 
     expect(boundHost().transport.rootEvents).toBe(testRootEvents);
-    expect(entityIds()).toEqual([]);
+    expect(ears().query.allEntities().ids()).toEqual([]);
     const info = vi.spyOn(console, 'info').mockImplementation(() => {});
     createLogger('memos').info('once');
     expect(info).toHaveBeenCalledTimes(1);

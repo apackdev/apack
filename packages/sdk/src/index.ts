@@ -3,8 +3,7 @@ export type { HostLifecycleEvents } from './framework/index.ts';
 
 // Types
 export {
-  EARS,
-  _withSdkIndexes,
+  type EARS,
   type AppProject,
   type AppSettings,
   settingsTargetPath,

@@ -5,7 +5,7 @@ import { bindHost, type HostRuntime } from '../runtime/host-runtime.ts';
 import type { PackRegistryView } from '../runtime/packs-view.ts';
 import { testPacksView } from './packs.ts';
 import { createRootEvents, type RootEvents } from '../runtime/root-events.ts';
-import type { EarsClock, EarsDatabase, EarsEngine } from '@elmdb/ears';
+import type { AppEars, EarsClock, OpenEars } from '../ears/index.ts';
 import type { SystemErrorEvent } from '../logger/index.ts';
 import { _createRunHistory, type RunHistory } from '../services/run-history.ts';
 import { _openTestRunHistory } from './run-history.ts';
@@ -54,12 +54,17 @@ export function resetTestHostState(): void {
   testSecrets = [];
   ownedSecrets.clear();
   onboarded = false;
-  testHistory?.database.close();
-  testHistory = undefined;
+  closeTestHistory();
 }
 
 /** The test runtime's run history and its database, opened at its first use */
-let testHistory: { database: EarsDatabase; history: RunHistory } | undefined;
+let testHistory: (OpenEars & { history: RunHistory }) | undefined;
+
+function closeTestHistory(): void {
+  testHistory?.engine.admin.close();
+  testHistory = undefined;
+}
+
 /** The clock passed to the bound test runtime, threaded into lazy `testRunHistory()` opens and secret timestamps */
 let testClock: EarsClock | undefined;
 const testNow = (): number => (testClock ? testClock.now() : Date.now());
@@ -67,8 +72,8 @@ const testNow = (): number => (testClock ? testClock.now() : Date.now());
 /** The test runtime's run history, on a temporary database: what `services.runHistory` is until `resetTestData` replaces it */
 export const testRunHistory = (): RunHistory => {
   if (!testHistory) {
-    const { database, engine } = _openTestRunHistory({ clock: testClock });
-    testHistory = { database, history: _createRunHistory(engine) };
+    const opened = _openTestRunHistory({ clock: testClock });
+    testHistory = { ...opened, history: _createRunHistory(opened.ears) };
   }
   return testHistory.history;
 };
@@ -143,8 +148,8 @@ const unsupported = (name: string) => () =>
   Promise.reject(new Error(`appData.${name} isn't supported in unit tests: there is no stored data to back up`));
 
 export interface TestRuntimeOptions {
-  /** The in-memory engine, which a reset replaces */
-  engine: () => EarsEngine;
+  /** The test's data, which a reset replaces */
+  ears: () => AppEars;
   /** Backs `appData.reset` */
   resetData: () => void;
   /** The registered packs the SDK's lookups read, under `testPacks`; none by default */
@@ -162,11 +167,11 @@ export interface TestRuntimeOptions {
 }
 
 /**
- * Binds the in-memory app: `testRootEvents` as its bus, the in-memory engine, `testPacks` over `packs`, and the app's
+ * Binds the in-memory app: `testRootEvents` as its bus, the test's data, `testPacks` over `packs`, and the app's
  * services in memory.
  */
 export function bindTestRuntime({
-  engine,
+  ears,
   resetData,
   packs,
   appVersion = '0.0.0-test',
@@ -176,15 +181,14 @@ export function bindTestRuntime({
   clock,
 }: TestRuntimeOptions): HostRuntime {
   if (testClock !== clock) {
-    testHistory?.database.close();
-    testHistory = undefined;
+    closeTestHistory();
   }
   testClock = clock;
   const runtime: HostRuntime = {
     transport: { rootEvents: testRootEvents },
-    // The current engine: a reset replaces it
+    // The current data: a reset replaces it
     get ears() {
-      return engine();
+      return ears();
     },
     packs: testPacksView(packs),
     appVersion,

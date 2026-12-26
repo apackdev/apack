@@ -2,8 +2,7 @@
 // and keeps using that clock across resetTestData().
 import * as os from 'node:os';
 import { describe, expect, it } from 'vitest';
-import type { EarsClock } from '@elmdb/ears';
-import { boundEars, untypedCreate } from '../../src/ears/index.ts';
+import { boundEars, untypedCreate, type EarsClock } from '../../src/ears/index.ts';
 import { addTestSecret, resetTestData, startTestRuntime, testRunHistory } from '../../src/testing/index.ts';
 
 process.env.APACK_ENV ??= 'test';
@@ -20,8 +19,8 @@ startTestRuntime({ entityTypes: ['Memo'], clock });
 
 describe('startTestRuntime({ clock })', () => {
   it('drives both the app engine and testRunHistory() across resetTestData()', () => {
-    const id = untypedCreate('Memo', { text: 'one' }).id();
-    expect(boundEars().getRow(id)?.createdAt).toBe(wallMs);
+    const id = untypedCreate('Memo', { text: 'one' });
+    expect(boundEars().get(id)?.createdAt).toBe(wallMs);
 
     const run1 = testRunHistory().start({ kind: 'flow', label: 'first', flowId: 'Flow-1' });
     expect(run1.startedAt).toBe(wallMs);
@@ -33,8 +32,8 @@ describe('startTestRuntime({ clock })', () => {
     // resetTestData() replaces both databases while preserving the configured clock
     resetTestData();
     wallMs += 6_000;
-    const id2 = untypedCreate('Memo', { text: 'two' }).id();
-    expect(boundEars().getRow(id2)?.createdAt).toBe(wallMs);
+    const id2 = untypedCreate('Memo', { text: 'two' });
+    expect(boundEars().get(id2)?.createdAt).toBe(wallMs);
 
     const run2 = testRunHistory().start({ kind: 'flow', label: 'second', flowId: 'Flow-2' });
     expect(run2.startedAt).toBe(wallMs);

@@ -183,7 +183,6 @@ Every row also has `id`, `entityType`, `createdAt` and `updatedAt`. What `entity
 | `indexed` | Fields that `where` looks up |
 | `search`, `embed` | Finding by words, and by meaning |
 | `shortCode: 'DOC'` | Numbers each row, `DOC-12`, for people to call it by |
-| `changeOrder` | An entity that a [projection](#data-over-time) follows. Each write costs a little more |
 
 A link between rows is a `relation`, which is followed from either end. `acyclic` refuses a circle, and `weighted` gives
 each link a place among the others:

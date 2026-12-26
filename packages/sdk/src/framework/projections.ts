@@ -4,8 +4,8 @@
 // A write in this process runs a projection in its own transaction, so a row and what's derived from it commit together,
 // like a database index. Anything else, a commit from another process (which can't run pack code) or one made while the
 // projecting pack wasn't registered, is caught up on from what the database says changed since the projection last
-// read, a chunk at a time. The database keeps that for an entity that sets `changeOrder`, which costs a write to it about a
-// fifth more; a pack with a projection made from any other is refused.
+// read, a chunk at a time. A projection is made from its own pack's entities: a pack with one made from any other is
+// refused.
 //
 // `apply` and `reset` read and write the engine like any backend code, and are run again without warning: `apply` with
 // ids it has seen. They hold the write lock, so they stay quick: `apply` is given a chunk of ids at a time.
