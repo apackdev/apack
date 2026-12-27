@@ -14,7 +14,7 @@ it reached `master` with #677 on 2026-12-21. The five bugs of PR 2 were looked f
 |---|---|
 | S1, apack-link | done: apack-link#43 to #46 |
 | S2, apack-state | done: that repository holds no `docs/planned/` any more |
-| S3a, S3b, elmdb 3 | [the elmdb 3 plan](../../plans/elmdb-v3-cutover-and-read-efficiency.md), open |
+| S3a, S3b, elmdb 3 | the move is done; [what is left](../../plans/storage-next.md) |
 
 **Integration branch:** `feat/state-cutover-hardening` (branched off `feat/phase2-state-cutover`). All Wave PRs
 (PR 1–PR 13) target `feat/state-cutover-hardening`, which merges into `feat/phase2-state-cutover` once accepted.
@@ -281,5 +281,5 @@ Parallel sibling-repo PRs (independent of #677):
 |---|---|---|---|
 | **PR S1** | `apackdev/apack-link` | P2 ergonomics: `[Symbol.dispose]()`, `Link.drain()`, `stream(duplex, { initialBytes })`, `Sending` symmetry | No |
 | **PR S2** | `apackdev/apack-state` | Archive/mark shipped the 4 completed P1/P2 docs in `docs/planned/` (`state-invariants`, `local-work-streaming-and-policies`, `wire-correlation-ids`, `whole-app-graph-verification`); P3 (`drain(handle)`, flight recorder, `run` combinators) stays on-demand | No |
-| **PR S3a** | `apackdev/elmdb` + `hardwood` | Verify the [v3 candidate](https://github.com/apackdev/elmdb/pull/299) against the [consumer proofs](../../plans/elmdb-v3-cutover-and-read-efficiency.md#execution-order), including transaction isolation, batch reads, watches, cursor advancement and recovery. Resolve gaps and publish matching packages. | No |
-| **PR S3b** | `apackdev/apack-state` + `apackdev/apack` | Exercise the pinned State conflict harness on memory and v3. Separately prove [Store conformance](../../plans/elmdb-v3-cutover-and-read-efficiency.md#state-store-conformance) with all seven `checkStore` results on the redesigned watermark adapter. Run two-process, replacement and loss cases on both kernels. In apack follow the [cutover plan](../../plans/elmdb-v3-cutover-and-read-efficiency.md) for the history owner, projections, generated pack, recovery and one coordinated release pin. | No |
+| **PR S3a** | `apackdev/elmdb` + `hardwood` | Verify the [v3 candidate](https://github.com/apackdev/elmdb/pull/299) against the [consumer proofs](../../plans/storage-next.md), including transaction isolation, batch reads, watches, cursor advancement and recovery. Resolve gaps and publish matching packages. | No |
+| **PR S3b** | `apackdev/apack-state` + `apackdev/apack` | Exercise the pinned State conflict harness on memory and v3. Separately prove [Store conformance](../../plans/storage-next.md#machines-on-real-data) with all seven `checkStore` results on the redesigned watermark adapter. Run two-process, replacement and loss cases on both kernels. In apack follow the [plan for the data](../../plans/storage-next.md) for the history owner, projections, generated pack, recovery and one coordinated release pin. | No |

@@ -135,7 +135,7 @@ apack separates the desktop host from the features it runs:
   functions by which its features ask and tell each other (`#generated/…`). The built pack says what it holds, so the
   app can list it without running it.
 - **Shared data and services.** EARS provides the entity-attribute-relation graph, persisted by
-  [elmdb](https://github.com/apackdev/elmdb), an engine over LMDB. What needs the app itself is a service of the host:
+  [elmdb](https://github.com/apackdev/elmdb), a database written in Rust. What needs the app itself is a service of the host:
   calling models, the user's API keys, terminals, the history of runs.
 - **Extensible presentation.** Vue powers the shell and pack views, over one UI kit and one theme. Packs contribute
   frontend surfaces, editors, message blocks and artifact viewers. Settings are declared, with their words and what

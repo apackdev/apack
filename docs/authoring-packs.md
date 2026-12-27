@@ -84,7 +84,7 @@ first one small.
 ```ts
 // tests/packs/bundled-ui-pack/src/features/scribbles/feature.ts
 import { defineFeature, entity, text, type ChangesOf, type CommandScope, type IdOf, type ServicesOf } from '@apackdev/sdk/define';
-import { create, query, transact, update, write } from '#generated/ears.ts';
+import { create, destroy, get, query, transact, update } from '#generated/ears.ts';
 // …
 export const Scribble = entity({ title: text(), body: text({ default: '' }) }, { search: ['title', 'body'] });
 
@@ -102,23 +102,25 @@ export const scribbles = defineFeature({
   views: {
     all: () => {
       const { order } = settingsOf('scribbles').get();
-      const scribbles = query('Scribble');
-      return (order === 'title' ? scribbles.orderBy('title') : scribbles.orderBy('updatedAt', 'desc')).pick(['title']);
+      const scribbles = query.of('Scribble');
+      const inOrder = order === 'title' ? scribbles.orderBy('title', 'asc', { locale: 'en' }) : scribbles.orderBy('updatedAt', 'desc');
+      return inOrder.all(['title']);
     },
-    byId: ({ id }: { id: IdOf<'Scribble'> }) => query.ids(id).pickOne() ?? null,
+    byId: ({ id }: { id: IdOf<'Scribble'> }) => get(id),
   },
   commands: {
-    add: () => create('Scribble', { title: 'Untitled' }).id(),
+    add: () => create('Scribble', { title: 'Untitled' }),
     save: (
       { id, changes }: { id: IdOf<'Scribble'>; changes: ChangesOf<typeof Scribble> },
       { refuse }: CommandScope<'not-found' | 'untitled'>,
     ) => {
-      if (!query.ids(id).exists()) throw refuse('not-found', 'This scribble was deleted');
+      const scribble = get(id);
+      if (!scribble) throw refuse('not-found', 'This scribble was deleted');
       if (changes.title?.trim() === '') throw refuse('untitled', 'A scribble needs a title');
 // …
     },
     remove: ({ id }: { id: IdOf<'Scribble'> }) => {
-      write(id).destroy();
+      destroy(id);
     },
   },
 ```
@@ -127,7 +129,7 @@ Only `description` has to be there. As a feature grows, its parts move into file
 
 | File | Holds |
 |---|---|
-| `entities.ts` | What it stores, each entity exported under its name as a value and as a type (`RowOf`); its `relations`, `roles` and `ranks` |
+| `entities.ts` | What it stores, each entity exported under its name as a value and as a type (`RowOf`); its `relations` |
 | `settings.ts` | What a person sets. Always a file of its own |
 | `flow-events.ts` | What happens here that a flow can start on |
 | `page.vue` | Its page, and `fe/` for the components in it |
@@ -144,7 +146,7 @@ doesn't compile.
 
 | `#generated/` | Runs in | |
 |---|---|---|
-| `ears.ts` | the backend | The data: `query`, `create`, `update`, `write`, `transact` |
+| `ears.ts` | the backend | The data: `query`, `get`, `create`, `update`, `link`, `destroy`, `transact` |
 | `settings.ts` | the backend | `settingsOf`, `packSettingsOf`, and `ownSecrets`, which no other pack can read |
 | `events.ts` | both | `ask`, `tell`, `emitFlowEvent`; from the backend `broadcast` and `sendToWindow`, from a window `sendToSurface` |
 | `state.ts` | the backend | `state`, which defines a machine |
@@ -180,12 +182,13 @@ Every row also has `id`, `entityType`, `createdAt` and `updatedAt`. What `entity
 
 | Option | For |
 |---|---|
-| `indexed` | Fields that `where` looks up |
-| `search`, `embed` | Finding by words, and by meaning |
+| `indexed` | Fields that `where` looks up. A list of fields in it is one index over all of them: the first ones by a value, the last one also by a range or as the order |
+| `search`, `substrings`, `embed` | Finding by words, by any part of a text, and by meaning |
 | `shortCode: 'DOC'` | Numbers each row, `DOC-12`, for people to call it by |
 
-A link between rows is a `relation`, which is followed from either end. `acyclic` refuses a circle, and `weighted` gives
-each link a place among the others:
+A row that belongs to one other keeps that one's id in a field (`id('Thread')`), indexed with what its rows are sorted by. A
+link between rows that anything may share is a `relation`, which is followed from either end. `acyclic` refuses a circle, and
+`weighted` gives each link a place among the others:
 
 ```ts
 // packages/default-setup/src/features/pages/entities.ts
@@ -195,27 +198,42 @@ export const relations = {
 };
 ```
 
-An entity's name is `PascalCase`, a field's `lowerCamelCase`, a relation's and a role's `snake_case`. **All packs that
-are on share one set of names** for entities, relations, roles, services, flow events, artifacts and message blocks. A
-pack with a name that is taken isn't loaded, and Settings → Installed packs says whose it is. Among the shipped pack's
+An entity's name is `PascalCase`, a field's `lowerCamelCase`, a relation's `snake_case`. **All packs that are on share
+one set of names** for entities, relations, services, flow events, artifacts and message blocks. A pack with a name that is taken isn't loaded, and Settings → Installed packs says whose it is. Among the shipped pack's
 are `Thread`, `Document` and `Script`.
 
 ```ts
 // tests/packs/bundled-ui-pack/tests/data.spec.ts
-  const milk = create('Scribble', { title: 'Milk', body: 'Two litres' }).id();
-  const bread = create('Scribble', { title: 'Bread' }).row();
-  expect(bread).toMatchObject({ title: 'Bread', body: '' });
+  const milk = create('Scribble', { title: 'Milk', body: 'Two litres' });
+  const bread = create('Scribble', { title: 'Bread' });
+  expect(get(bread)).toMatchObject({ title: 'Bread', body: '' });
 
   update(milk, { title: 'Oat milk' });
-  expect(query.ids(milk).pickOne()).toMatchObject({ title: 'Oat milk', body: 'Two litres' });
+  expect(query.ids(milk).first()).toMatchObject({ title: 'Oat milk', body: 'Two litres' });
 
-  expect(query('Scribble').where('title', 'Bread').ids()).toEqual([bread.id]);
-  expect(query('Scribble').orderBy('title', 'desc').limit(1).pick(['title'])).toMatchObject([{ id: milk, title: 'Oat milk' }]);
-  expect(query('Scribble').search('litres').ids()).toEqual([milk]);
+  expect(query.of('Scribble').where('title', 'Bread').ids()).toEqual([bread]);
+  expect(query.of('Scribble').orderBy('title', 'desc').limit(1).all(['title'])).toMatchObject([{ id: milk, title: 'Oat milk' }]);
+  expect(query.of('Scribble').search('litres').ids()).toEqual([milk]);
 
-  write(bread.id).destroy();
-  expect(query('Scribble').count()).toBe(1);
+  destroy(bread);
+  expect(query.of('Scribble').count()).toBe(1);
 ```
+
+A query starts from an entity (`query.of('Scribble')`), from several (`query.ofTypes`) or from ids (`query.ids`), without the
+rows in the trash unless it says `{ includeTrashed: true }`. Each step narrows or orders what the one before it left, and the
+last one answers:
+
+| | |
+|---|---|
+| `where(field, value)`, `where(field, { gte: 1, lt: 5 })` | Rows whose field is that. Beside the ranges there are `ne`, `in`, `startsWith`, `contains`, `regex`, `isNull` and `isPresent` |
+| `hasLink`, `hasNoLink` | Rows that have such a link, or none |
+| `out`, `in`, `descendants`, `ancestors` | The rows that a relation leads to, over one link or over any number |
+| `search(text)`, `near`, `like`, `hybrid` | By words, by meaning, or by both, the best first |
+| `filter(row => …)` | What no other step can say. It reads whole rows, so it comes after the steps that leave few |
+| `orderBy`, `offset`, `limit` | Without `orderBy` rows come as they were created, those of `ids` as they were given, and links in the order they were made. Text goes by its code points, which has `Zebra` before `apple`: give `{ locale: 'en' }` for a list that a person reads |
+| `all()`, `first()`, `ids()`, `count()`, `exists()` | The answer. `all(['title'])` and `first(['title'])` read those fields alone, and `first` is `null` where there is none |
+| `groupBy`, `groupCounts`, `hits`, `outEdges`, `inEdges` | Ids or counts by the value of a field; what a search found and where in the text; the links themselves |
+| `explain()` | How the database looks it up, and how many rows it reads for it |
 
 - **Reads and writes are synchronous. Never `await` one.**
 - A new row is given whole: every field without a default that may not be absent. `update` changes the fields it is
@@ -228,8 +246,8 @@ are `Thread`, `Document` and `Script`.
   command is one already, and so is each step of a machine. Elsewhere in the backend a write outside of one is refused.
   In a spec a write may stand alone, and each write of `services.data`, which scripts have, is a unit of its own.
 - One query answers many rows. A loop that reads one row at a time crosses into the database each time.
-- [What the types promise](../packages/sdk/TYPED-EARS.md) says when a name or an id is checked, and [the database's own
-  guide](https://github.com/apackdev/elmdb/blob/legacy/docs/architecture/ears.md) has every query and write.
+- [What the types promise](../packages/sdk/TYPED-EARS.md) says when a name or an id is checked. `QueryBuilder` and
+  `TypedEars` (`@apackdev/sdk/ears`) have every query and write, with what each takes.
 
 ## Views, commands and news
 
@@ -466,8 +484,9 @@ export const flowsSystem: SystemOf<Contract, FlowsShape> = state<
     };
   },
   on: {
+    // A run is in the history from its start, and the history takes nothing while this step's unit is open
     FLOW_EVENT: ({ name, payload, flow }) => {
-      engine?.emit({ name, payload }, flow);
+      afterCommit(() => engine?.emit({ name, payload }, flow));
     },
 // …
     DATA_REPLACED: () => {
@@ -529,13 +548,13 @@ What a feature offers to the rest of the app is data in `feature.ts`. No feature
     palette: [{ id: 'new', title: 'New scribble', event: { type: 'PAGE.RUN', name: 'new' } }],
 // …
   search: ({ text, limit }) => {
-    const found = text ? query('Scribble').search(text) : query('Scribble').orderBy('updatedAt', 'desc');
-    const scribbles = found.limit(limit).pick(['title']);
+    const found = text ? query.of('Scribble').search(text) : query.of('Scribble').orderBy('updatedAt', 'desc');
+    const scribbles = found.limit(limit).all(['title']);
     return scribbles.map(({ id, title }) => ({ id, title, open: { type: 'OPEN_ENTITY', id } }));
   },
   flowEvents,
   services: {
-    scribbles: { write: (title: string, body: string) => transact(() => create('Scribble', { title, body }).id()) },
+    scribbles: { write: (title: string, body: string) => transact(() => create('Scribble', { title, body })) },
   },
 });
 
@@ -701,9 +720,9 @@ export const projections = {
   links: {
     from: ['Document'],
     apply(ids: readonly string[]) {
-      for (const { id, content, links } of query.withTrashed.ids(ids as readonly PageId[]).pick(['content', 'links'])) {
+      for (const { id, content, links } of query.ids(ids as readonly PageId[], { includeTrashed: true }).all(['content', 'links'])) {
         const linked = linksIn(content).filter((other) => other !== id);
-        if (linked.join() !== links.join()) write(id, { touch: false }).set('links', linked);
+        if (linked.join() !== links.join()) update(id, { links: linked }, { touch: false });
       }
     },
   },

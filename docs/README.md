@@ -41,8 +41,8 @@ For this host's shared external OrbStack data location, safe relocation and veri
 [Docker storage guide](references/guides/docker-storage.md).
 
 For the work each backend operation may ask of the database, which specs count and hold, see
-[storage measurements](references/storage-measurements.md) and the
-[elmdb cutover plan](plans/elmdb-v3-cutover-and-read-efficiency.md).
+[storage measurements](references/storage-measurements.md). What is left to do about the data is in
+[a plan of its own](plans/storage-next.md).
 
 A terminal's process is owned by a Rust broker outside the app, installed as a package from its own repository: see
 [the terminal broker](references/broker.md).

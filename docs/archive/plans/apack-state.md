@@ -118,8 +118,8 @@ changes are kept few and the branch is brought up to `master` often.
   that crosses two of them is two releases and a pin.
 - **A transaction ends at the database.** A step is whole over data, rows and what is sent. Git, files, models and
   the run history keep their own time. The [storage fixtures](../../references/storage-measurements.md) exercise
-  a Brain flow on today's runtime and verify that the log survives app rollback. Repeat both with the
-  [v3 history owner](../../plans/elmdb-v3-cutover-and-read-efficiency.md#keep-the-execution-log-independent) and the new State runtime.
+  a Brain flow on today's runtime and verify that the log survives app rollback. Repeat both with
+  [the run history on elmdb 3](../../plans/storage-next.md#the-run-history) and the new State runtime.
 - **Compile errors are deep**, and how long the compiler takes over 49 machines' worth of these types is not
   measured.
 
