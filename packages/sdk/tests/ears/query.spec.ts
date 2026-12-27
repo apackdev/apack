@@ -300,6 +300,13 @@ describe('links', () => {
     expect(names(notes().hasNoLink({ dir: 'both' }).ids())).toEqual(['d', 'e']);
   });
 
+  it('are not looked for when the row at the other end is missing', () => {
+    for (const targetId of [undefined, null as never]) {
+      expect(() => notes().hasLink({ dir: 'in', targetId })).toThrow('hasLink() was given no row as its targetId');
+      expect(() => notes().hasNoLink({ dir: 'in', targetId })).toThrow('hasNoLink() was given no row as its targetId');
+    }
+  });
+
   it('are answered themselves, with what they carry', () => {
     expect(from('top').outEdges('has', 'Folder')).toEqual([
       { relKind: 'has', sourceId: 'Folder-top', targetId: 'Folder-mid', weight: 1, info: 'first' },
