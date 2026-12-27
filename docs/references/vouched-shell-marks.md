@@ -3,9 +3,9 @@
 How a terminal's command records are kept from being forged by what is printed into the terminal. This is the app's half
 and the contract with [the broker](broker.md), which runs the shells and reads what they print; what an OSC is, and
 which process does what, is said there. The broker's half is in its own repository:
-[`marks.rs`](https://github.com/apackdev/apack-terminal/blob/ac12bf08ea75d22ca683322b80ff7e66feecebf5/crates/apack-core/src/marks.rs),
+[`marks.rs`](https://github.com/apackdev/apack-terminal/blob/f5681660ab3b83e9e0afd34fe5c9d2e3f7b644ef/crates/apack-core/src/marks.rs),
 and what its
-[design](https://github.com/apackdev/apack-terminal/blob/ac12bf08ea75d22ca683322b80ff7e66feecebf5/docs/architecture/design.md)
+[design](https://github.com/apackdev/apack-terminal/blob/f5681660ab3b83e9e0afd34fe5c9d2e3f7b644ef/docs/architecture/design.md)
 says of shell markers.
 
 ## What it is for
@@ -48,7 +48,7 @@ boundary against local programs.
 4. **Free text is last**, so nothing a command line or a path holds can sit where the number or the key is read from. In
    the line and the directory a percent sign and each control character up to 0x1F, and DEL (0x7F), are percent-encoded,
    so none can end the sequence it is carried in. The control characters 0x80 to 0x9F go out as they are. They broke no
-   mark when that was measured, on 2026-11-12 with version 1 of the broker; the case that would hold it [is still to be
+   mark when that was measured, on 2026-11-12 with the broker before this one; the case that would hold it [is still to be
    written](../plans/terminal-follow-ups.md).
 5. **An unvouched status never has the type of a status.** A record's `outcome` is one tagged value (`CommandOutcome`):
    `running`, `exited` with a code, `unknown` with why (`noStatus`, `superseded`, `sessionEnded`), or `claimed` with
@@ -105,7 +105,7 @@ Known limits, each stated where the hook is written:
 
 - The broker's suite: its rules in
   `crates/apack-core/src/session_tests.rs` and in the simulation beside it (`crates/apack-sim`), a fuzz target of their
-  own (`v2_marks`), and a case against the real binary.
+  own (`marks`), and a case against the real binary.
 - [`shell-marks.spec.ts`](../../packages/default-setup/tests/features/terminal/be/shell-marks.spec.ts) runs the shells
   that are installed, bash and zsh where it was written, for real: every keyed mark carries the key and the next number,
   a command's child has no key in its environment, and the fields are where the grammar says for a line holding `;`, the

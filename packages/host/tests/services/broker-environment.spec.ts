@@ -108,8 +108,8 @@ describe('where the broker listens', () => {
    * another version would answer the new app nothing, or what it can't read, for as long as it holds the address
    */
   it('is an address of its own for each version of the protocol', () => {
-    expect(path.basename(socketPath('darwin', DATA_DIR))).toBe(`v${PROTOCOL_VERSION}.sock`);
-    expect(socketPath('win32', DATA_DIR)).toMatch(new RegExp(`-v${PROTOCOL_VERSION}$`));
+    expect(path.basename(socketPath('darwin', DATA_DIR))).toBe(`broker-${PROTOCOL_VERSION}.sock`);
+    expect(socketPath('win32', DATA_DIR)).toMatch(new RegExp(`-${PROTOCOL_VERSION}$`));
   });
 });
 

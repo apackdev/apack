@@ -13,8 +13,7 @@ it is there and refuse without it, naming the package
 ([`broker-installed.mjs`](../../scripts/lib/broker-installed.mjs)). `APACK_TERMINAL_BINARY` runs a build of your own.
 
 What is linked here of that repository is linked at the commit that the `overrides` name, and so in [vouched
-marks](vouched-shell-marks.md): `npm run deps:pin` names the documents to change when it takes another commit. Its
-`master` describes version 1, which this app no longer runs.
+marks](vouched-shell-marks.md): `npm run deps:pin` names the documents to change when it takes another commit.
 
 ## Who holds what
 
@@ -227,11 +226,12 @@ the client of `@apackdev/terminal-view`, which the host runs in Node
 ([`connection.ts`](../../packages/host/src/broker/connection.ts)) and the package's own view in a window. Both come with
 one release, the one the overrides name, and there is no third copy of any of it here.
 
-**Its number is 2, and is part of the socket's name.** A broker goes on for as long as a session does that it was asked
-to keep, through an update of the app too, and one that speaks another version could be neither used nor replaced at its
-address. Under a name of its own it is never met: the new app starts its own, and the old one ends with what it keeps. A
-broker of another build, which a local checkout (`deps:local`) or `APACK_TERMINAL_BINARY` can name, refuses the greeting
-where its number differs.
+**Its number is part of the socket's name.** A broker goes on for as long as a session does that it was asked to keep,
+through an update of the app too, and one that speaks another version could be neither used nor replaced at its address.
+Under a name of its own it is never met: the new app starts its own, and the old one ends with what it keeps. A broker of
+another build, which a local checkout (`deps:local`) or `APACK_TERMINAL_BINARY` can name, refuses the greeting where its
+number differs. The number stays 1 until a release has users, so until then two builds whose protocols differ do meet:
+end the terminals that the older one keeps before you run the other.
 
 ## What bounds a program that prints without end
 
@@ -242,7 +242,7 @@ to 32 of a kind in a second. The host asks for no session's raw output, so none 
 
 **One session's flood is not another's.** Each turn of the broker reads so much of a session and parses it for so long,
 and then goes on to the next
-([design](https://github.com/apackdev/apack-terminal/blob/ac12bf08ea75d22ca683322b80ff7e66feecebf5/docs/architecture/design.md)).
+([design](https://github.com/apackdev/apack-terminal/blob/f5681660ab3b83e9e0afd34fe5c9d2e3f7b644ef/docs/architecture/design.md)).
 
 ## What a pack can ask
 
@@ -263,7 +263,7 @@ dir, and the reason is a hard limit: `sockaddr_un.sun_path` holds 104 bytes on m
 long home directory, a synced folder or a long profile name is longer than that. A path that still does not
 fit is refused naming the limit.
 
-On Windows it is a named pipe, `\\.\pipe\apack-terminal-<hash>-v2`, because the transport refuses a
+On Windows it is a named pipe, `\\.\pipe\apack-terminal-<hash>-<protocol>`, because the transport refuses a
 filesystem path there outright. The hash is the same one and does the same job: a pipe name is one flat
 namespace for the machine, so it is what keeps one app's broker apart from another's.
 
@@ -281,7 +281,7 @@ went and not to whom, and what isn't the app's broker would be sent every key ty
 Windows pipe gets grants read access to Everyone, so the broker creates its listener with one of its own — the starting
 account and `SYSTEM`, in a protected DACL — and refuses to listen rather than fall back if it cannot be built. The
 broker owns that decision and has read it back off a live pipe:
-[`docs/architecture/windows-pipe-access.md`](https://github.com/apackdev/apack-terminal/blob/ac12bf08ea75d22ca683322b80ff7e66feecebf5/docs/architecture/windows-pipe-access.md)
+[`docs/architecture/windows-pipe-access.md`](https://github.com/apackdev/apack-terminal/blob/f5681660ab3b83e9e0afd34fe5c9d2e3f7b644ef/docs/architecture/windows-pipe-access.md)
 in its repository.
 
 ## Owning a process tree
@@ -349,9 +349,9 @@ Nothing tells what runs on a target, whose lines end in `\r` for that reason. A 
 ## What is not there yet
 
 - **The app on Windows.** The broker's own suite passes there on its CI, with the pipe, the job objects and the bundled
-  ConPTY. The app itself ran there once, on 2026-11-08, from source and with version 1 of the broker
+  ConPTY. The app itself ran there once, on 2026-11-08, from source and with the broker before this one
   ([evidence](../archive/references/evidence/terminal-ownership.md#the-app-on-windows-end-to-end--2026-11-08)). No run
-  of it with version 2 is on record, so nobody has seen a window draw a terminal there since, nor ever one on a target.
+  of it with this one is on record, so nobody has seen a window draw a terminal there since, nor ever one on a target.
   A case of that suite says of ConPTY that it takes pictures and what a program says it is doing (OSC 7501) out before
   the broker sees them, so neither is to be expected there. See the [Windows development VM
   guide](guides/windows-development-vm.md).

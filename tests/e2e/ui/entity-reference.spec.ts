@@ -25,7 +25,7 @@ test('a reference in a stored thread message opens its page in another feature',
     fs.writeFileSync(
       path.join(directory, 'exported-threads.json'),
       JSON.stringify({
-        version: 2,
+        version: 1,
         threads: [
           {
             id: threadId,

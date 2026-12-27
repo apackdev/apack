@@ -69,6 +69,8 @@ export interface FakeView {
   /** The commands the session's shell is said to have marked, and the ones whose output was selected */
   readonly commands: CommandRecord[];
   readonly selectedOutputs: number[];
+  /** The commands whose output the history no longer has, so that there is none to select */
+  readonly outOfHistory: Set<number>;
   /** The shell has marked these by now. As a real view does, it writes them in the one list it has, and hands that over each time */
   reportCommands(...commands: CommandRecord[]): void;
   /** Its host has room for this many cells, as a real view measures it */
@@ -215,6 +217,7 @@ export function viewModule(): Record<string, unknown> {
     current = 0;
     readonly commands: CommandRecord[] = [];
     readonly selectedOutputs: number[] = [];
+    readonly outOfHistory = new Set<number>();
     /** Whether a selection is copied as the pointer is let go, as the view was last told */
     copyOnSelect: boolean;
 
@@ -341,9 +344,9 @@ export function viewModule(): Record<string, unknown> {
       this.current = ((this.current - 1 + direction + held) % held) + 1;
       this.options.onFound?.(this.found);
     }
-    selectOutput(command: CommandRecord): boolean {
+    async selectOutput(command: CommandRecord): Promise<boolean> {
       this.selectedOutputs.push(command.id);
-      return command.outputLine !== null;
+      return command.outputLine !== null && !this.outOfHistory.has(command.id);
     }
 
     reportFit(cols: number, rows: number): void {

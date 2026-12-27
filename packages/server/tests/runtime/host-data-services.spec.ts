@@ -53,7 +53,7 @@ describe('services.appData', () => {
         appVersion: '0.4.1',
       });
       const metadata = JSON.parse(fs.readFileSync(path.join(backup, 'metadata.json'), 'utf-8'));
-      expect(metadata).toMatchObject({ appVersion: '0.4.1', storageFormats: { database: 'elmdb/3' } });
+      expect(metadata).toMatchObject({ appVersion: '0.4.1', storageFormats: { database: 'elmdb/1' } });
     } finally {
       version.current = undefined;
     }

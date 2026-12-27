@@ -154,8 +154,8 @@ it.each([
   ['nothing', () => undefined, "There's no exported-threads.json"],
   ['what is no JSON', () => '{', "Couldn't read exported-threads.json"],
   ['what holds no threads', () => '{}', 'exported-threads.json has no threads'],
-  ['what holds something else', () => '{"version":2,"threads":[null]}', 'exported-threads.json has no threads'],
-  ['threads of another version', () => '{"version":1,"threads":[]}', 'a different version of apack'],
+  ['what holds something else', () => '{"version":1,"threads":[null]}', 'exported-threads.json has no threads'],
+  ['threads of another version', () => '{"version":2,"threads":[]}', 'a different version of apack'],
 ])('takes in %s, and says so', (_, content, why) => {
   const text = content();
   if (text !== undefined) fs.writeFileSync(path.join(folder, 'exported-threads.json'), text);

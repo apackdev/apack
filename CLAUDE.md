@@ -185,13 +185,14 @@ from a registry.**
 - **Stored developer data is not a compatibility requirement.** The app reads no old format, and says nothing of a row
   that was stored before a field had its name and so lacks it: reset your own data then. The lead developer's is converted
   by hand, on a copy. The settings of a disabled or uninstalled pack are kept: that is how the app works.
-- **Storage formats are 1 until a release has users.** A change to how data is stored edits format 1 in place: no bump, no
-  upgrade step. The first release that ships to people other than us locks it. From then on a change to what people have
-  stored is a [migration](packages/host/src/migrations/CLAUDE.md).
-- The terminal broker's `PROTOCOL_VERSION` is no number of ours: it comes with `@apackdev/terminal-view`, in one release
-  with the broker. The broker's address has it, so one of another version that still runs is never met
-  ([broker](docs/references/broker.md)). `PACK_SNAPSHOT_FORMAT` and `PACK_LAYOUT_VERSION`, for what a built pack says of
-  itself and where its files lie, are not yours to bump.
+- **Every version is 1 until a release has users**, here and in the libraries of ours: what the data, a backup or an export
+  is stored as, what a built pack says of itself and where its files lie (`PACK_SNAPSHOT_FORMAT`, `PACK_LAYOUT_VERSION`),
+  and the terminal broker's `PROTOCOL_VERSION`, which comes with `@apackdev/terminal-view`. A change edits the format in
+  place: no bump, no upgrade step. The first release that ships to people other than us locks them. From then on a change
+  to what people have stored is a [migration](packages/host/src/migrations/CLAUDE.md). Until then the packages' own
+  versions are the only ones that move.
+- **Nothing is named for a generation**: no `FooV2`, no `foo-v2.ts`, no "elmdb 3" or "version 2 of the broker". Say what
+  tells two things apart, and where one replaced the other, delete the other.
 
 ## Release metadata
 
@@ -278,7 +279,7 @@ made there and arrives with `npm run deps:pin -- <repo> <commit>`. To work on bo
 takes a sibling checkout, which must be built; `deps:released` undoes it. Never commit a `file:` override: CI cannot
 resolve it.
 
-The database is elmdb 3: [its decisions](https://github.com/apackdev/elmdb/blob/main/docs/v3/api-decisions.md) say what each
+The database is elmdb: [its decisions](https://github.com/apackdev/elmdb/blob/main/docs/architecture/api-decisions.md) say what each
 call does and why. The main branch of apack-state tells of a rewrite this app doesn't install. What it installs is described
 on the branch `legacy`: [state machines](https://github.com/apackdev/apack-state/blob/legacy/docs/design.md). What it installs
 of apack-terminal is on that repository's `master`: [the terminal broker](docs/references/broker.md) links to what describes

@@ -824,6 +824,10 @@ describe('what a program printed', () => {
     // The one still running has printed only part of what it will
     expect(view.selectedOutputs).toEqual([4]);
     expect(view.copies).toBe(1);
+
+    view.outOfHistory.add(4);
+    expect(await attachment.copyLastOutput(), 'output that has left the history was said to be copied').toBe(false);
+    expect(view.copies).toBe(1);
   });
 });
 

@@ -28,10 +28,9 @@ export const PACK_LAYOUT = {
 
 /**
  * The version of this layout, which a build states and the app compares: one that puts its files elsewhere would lack
- * something and nobody would hear of it. It moves with a path above once there are packs that aren't built with the app
- * they are installed in.
+ * something and nobody would hear of it. It is 1 until a release has users, and from then on moves with a path above.
  */
-export const PACK_LAYOUT_VERSION = 2;
+export const PACK_LAYOUT_VERSION = 1;
 
 /**
  * Whether `name` is a file macOS or Windows writes into a folder shown in a file browser. Looking at a folder is

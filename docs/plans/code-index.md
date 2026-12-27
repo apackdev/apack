@@ -184,7 +184,7 @@ Nothing is added to a prompt unasked.
   naming it, not exported, not an event handler.
 
 The ranking is computed per request, since one that starts from seeds has nothing to store ahead of them. Whether it meets
-its budget at this graph's size is to be measured on elmdb 3. No `rank` index is declared here, since a save changes edges
+its budget at this graph's size is to be measured on elmdb as it is now. No `rank` index is declared here, since a save changes edges
 and each change would cost work to bring it up to date.
 
 ## Budgets

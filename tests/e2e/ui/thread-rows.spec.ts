@@ -23,7 +23,7 @@ test('writes in one line when a thread was last used, with the year where it was
   };
   await app.waitForSurface(THREADS);
   try {
-    fs.writeFileSync(path.join(directory, 'exported-threads.json'), JSON.stringify({ version: 2, threads: [thread] }));
+    fs.writeFileSync(path.join(directory, 'exported-threads.json'), JSON.stringify({ version: 1, threads: [thread] }));
     expect(await app.ask(THREADS, 'import', { directory })).toMatchObject({ ok: true, value: { count: 1 } });
     await app.navigate(THREADS);
     await app.sendEvent({ type: 'SEND_TO_SURFACE', surface: THREADS, events: [{ type: 'VIEW_LIST' }] });
