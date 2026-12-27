@@ -226,11 +226,12 @@ the client of `@apackdev/terminal-view`, which the host runs in Node
 ([`connection.ts`](../../packages/host/src/broker/connection.ts)) and the package's own view in a window. Both come with
 one release, the one the overrides name, and there is no third copy of any of it here.
 
-**Its number is 2, and is part of the socket's name.** A broker goes on for as long as a session does that it was asked
-to keep, through an update of the app too, and one that speaks another version could be neither used nor replaced at its
-address. Under a name of its own it is never met: the new app starts its own, and the old one ends with what it keeps. A
-broker of another build, which a local checkout (`deps:local`) or `APACK_TERMINAL_BINARY` can name, refuses the greeting
-where its number differs.
+**Its number is part of the socket's name.** A broker goes on for as long as a session does that it was asked to keep,
+through an update of the app too, and one that speaks another version could be neither used nor replaced at its address.
+Under a name of its own it is never met: the new app starts its own, and the old one ends with what it keeps. A broker of
+another build, which a local checkout (`deps:local`) or `APACK_TERMINAL_BINARY` can name, refuses the greeting where its
+number differs. The number stays 1 until a release has users, so until then two builds whose protocols differ do meet:
+end the terminals that the older one keeps before you run the other.
 
 ## What bounds a program that prints without end
 
