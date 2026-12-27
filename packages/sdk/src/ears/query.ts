@@ -286,12 +286,13 @@ export function createQuery({ engine, rulesOf, read, answer }: QuerySource): Typ
       };
     };
 
-    const linked = ({ relKinds, dir = 'out', targetId }: LinkFilter = {}): QueryFilter => ({
-      op: 'hasLink',
-      ...(relKinds && { relKinds: [...relKinds] }),
-      dir,
-      ...(targetId !== undefined && { targetId }),
-    });
+    const linked = (operation: string, link: LinkFilter = {}): QueryFilter => {
+      const { relKinds, dir = 'out', targetId } = link;
+      if ('targetId' in link && (targetId === undefined || targetId === null)) {
+        throw new TypeError(`${operation}() was given no row as its targetId: leave the key out for a link with any row`);
+      }
+      return { op: 'hasLink', ...(relKinds && { relKinds: [...relKinds] }), dir, ...(targetId !== undefined && { targetId }) };
+    };
 
     /** The rows' fields named, or all of them */
     const rows = (stage: Stage, fields?: readonly string[]): Row[] => {
@@ -302,8 +303,14 @@ export function createQuery({ engine, rulesOf, read, answer }: QuerySource): Typ
 
     return {
       where: (field: string, is: unknown) => next(where(field, is)),
-      hasLink: (link?: LinkFilter) => next((stage) => only(stage, [linked(link)])),
-      hasNoLink: (link?: LinkFilter) => next((stage) => only(stage, [{ op: 'not', filter: linked(link) }])),
+      hasLink: (link?: LinkFilter) => {
+        const filter = linked('hasLink', link);
+        return next((stage) => only(stage, [filter]));
+      },
+      hasNoLink: (link?: LinkFilter) => {
+        const filter = linked('hasNoLink', link);
+        return next((stage) => only(stage, [{ op: 'not', filter }]));
+      },
       ofType: (type: string) =>
         next((stage) => {
           if (!stage.ids || stage.slice) return { ...narrow(stage, (query) => query.ofTypes([type])), types: [type] };

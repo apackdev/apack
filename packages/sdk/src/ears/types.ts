@@ -130,7 +130,10 @@ export interface LinkFilter<Kind extends string = string> {
   relKinds?: readonly Kind[];
   /** The links out of the row, those into it, or either: `out` when absent */
   dir?: 'out' | 'in' | 'both';
-  /** What is at the other end: any row when absent. A row in the trash counts for no link */
+  /**
+   * What is at the other end: any row when absent. A row in the trash counts for no link. A query throws when the key is
+   * there and holds `undefined`, since that may be an id that wasn't found, and every link would match
+   */
   targetId?: EARS.EntityId;
 }
 
