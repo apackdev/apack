@@ -239,11 +239,11 @@ export type AnyFeature = Feature<
  *   entities: { Prompt },
  *   settings: { sort: choice({ options: { name: 'Name', changed: 'Last changed' }, default: 'name', label: 'Order' }) },
  *   views: {
- *     all: () => query('Prompt').pickAll(),
- *     byId: ({ id }: { id: IdOf<'Prompt'> }) => query.ids(id).pickOne() ?? null,
+ *     all: () => query.of('Prompt').all(),
+ *     byId: ({ id }: { id: IdOf<'Prompt'> }) => query.ids(id).first(),
  *   },
  *   commands: {
- *     add: ({ label }: { label: string }) => create('Prompt', { label }).id(),
+ *     add: ({ label }: { label: string }) => create('Prompt', { label }),
  *     rename: ({ id, label }: { id: IdOf<'Prompt'>; label: string }, { refuse }: CommandScope<'not-found'>) => {
  *       if (!query.ids(id).exists()) throw refuse('not-found', 'That prompt was deleted');
  *       update(id, { label });

@@ -49,8 +49,8 @@ export const memos = defineFeature({
   description: 'Fixture memos',
   entities: { Memo },
   steps: { stamp },
-  views: { all: () => query('Memo').pickAll() },
-  commands: { add: ({ title }: { title: string }) => create('Memo', { title }).id() },
+  views: { all: () => query.of('Memo').all() },
+  commands: { add: ({ title }: { title: string }) => create('Memo', { title }) },
   surface: { label: 'Memos', icon: 'NotebookPen', page: './page.vue' },
 });
 `,

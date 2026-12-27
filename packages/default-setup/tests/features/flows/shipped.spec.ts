@@ -73,7 +73,9 @@ describe('one that sums up the open threads', () => {
   const thread = (topic: string, said: string[], more: { status?: string; archived?: boolean } = {}) =>
     transact(() => {
       const thread = create('Thread', { topic, instructions: '', status: 'Open', timestamp: 1, ...more });
-      for (const [index, text] of said.entries()) {
+      // Stored in another order than they were said in, and one that waits
+      create('Message', { thread, text: 'waits', sender: 'user', status: 'queued', timestamp: 9 });
+      for (const [index, text] of said.entries().toArray().toReversed()) {
         create('Message', { thread, place: index + 1, text, sender: index % 2 === 0 ? 'user' : 'assistant', timestamp: index });
       }
     });
@@ -92,7 +94,7 @@ describe('one that sums up the open threads', () => {
     await settles(() => expect(told()).toEqual([['Your open threads this morning', 'Roof: five things were said']]));
     const asked = toldTo(work.fakes) + JSON.stringify(work.fakes.journal().map((entry) => entry.asked));
     expect(asked).toContain('# Roof\\nassistant: two\\nuser: three\\nassistant: four\\nuser: five');
-    expect(asked).not.toMatch(/user: one|planted|flooded/);
+    expect(asked).not.toMatch(/user: one|waits|planted|flooded/);
   });
 
   it('says nothing when none is open', async () => {

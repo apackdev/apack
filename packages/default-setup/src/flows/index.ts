@@ -64,7 +64,9 @@ const openThreads = defineFlow({
           label: 'Read the latest messages in open threads',
           code: `const open = params.steps.latest.rows.filter(({ status }) => status !== 'Done');
 const said = open.map(({ id, topic }) => {
-  const last = services.data.query.of('Message').where('thread', id).orderBy('createdAt', 'desc').limit(4).all(['sender', 'text']).toReversed();
+  // One that waits to be sent has no place yet
+  const messages = services.data.query.of('Message').where('thread', id).where('place', { gte: 0 });
+  const last = messages.orderBy('place', 'desc').limit(4).all(['sender', 'text']).toReversed();
   return ['# ' + topic, ...last.map(({ sender, text }) => sender + ': ' + text.slice(0, 1000))].join('\\n');
 });
 return said.join('\\n\\n');`,
