@@ -20,6 +20,7 @@ import {
   PROTOCOL_VERSION,
   SubFlags,
   type BrokerSessionSource,
+  type RecordingState,
   type SessionSummary,
   type SpawnSpec,
   type TerminalClient,
@@ -398,6 +399,15 @@ function onceChecked(tell: (event: TerminalEvent) => void, clock: TerminalClock)
   };
 }
 
+/**
+ * Says in the log that a session's recording has a gap. Its owner isn't told: the broker goes on trying by itself, and
+ * nothing an owner could do would bring back what the recording missed.
+ */
+function logRecording(id: string, state: RecordingState): void {
+  if (state === 'failed') logger.warn(`The recording of terminal session ${id} can't be written. It misses what is printed until it can`);
+  else if (state === 'active') logger.info(`The recording of terminal session ${id} is written again`);
+}
+
 /** A session as its owner holds it */
 function expose(
   client: TerminalClient,
@@ -437,6 +447,7 @@ function expose(
       onSearchDelta() {},
       onEvent(event) {
         if (event.kind === 'exited') end(event.exitCode, event.signal);
+        else if (event.kind === 'recording') logRecording(known.id, event.state);
         else if (event.kind !== 'streamClosed') told(event);
         // The broker is gone and its sessions with it, unless it is this process that goes, which ends none
         else if (leaving()) over.resolve();

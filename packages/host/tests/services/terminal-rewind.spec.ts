@@ -20,7 +20,16 @@ async function momentsOf(record: string, ...files: string[]) {
       if (kind === 'rewind') return { kind: 'rewound', session: 1, durationMs: 1_000, atMs: 1_000 };
       if (kind !== 'listSessions') return undefined;
       const size = { cols: 80, rows: 24 };
-      const nobody = { alive: false, kept: false, title: '', cwd: null, pid: null, foreground: null, droppedEvents: 0 };
+      const nobody = {
+        alive: false,
+        kept: false,
+        title: '',
+        cwd: null,
+        pid: null,
+        foreground: null,
+        droppedEvents: 0,
+        recording: 'off' as const,
+      };
       return { kind: 'sessionsList', sessions: [{ id: 1, size, rewound: true, createdMs: BEGUN, ...nobody }] };
     }),
   );

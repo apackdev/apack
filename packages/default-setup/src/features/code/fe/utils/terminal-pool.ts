@@ -750,7 +750,7 @@ class TerminalPool {
   private async copyLastOutput(entry: PoolEntry): Promise<boolean> {
     const view = entry.view;
     const last = view && lastWithOutput(view.commands);
-    if (!view || !last || !view.selectOutput(last)) return false;
+    if (!view || !last || !(await view.selectOutput(last))) return false;
     return view.copy();
   }
 

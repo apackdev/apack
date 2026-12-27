@@ -68,6 +68,17 @@ describe("when a session's holder is told of it", () => {
     expect(held.events).toEqual([{ kind: 'title', title: 'soon' }]);
   });
 
+  it("isn't of its recording, which the broker goes on trying to write by itself", async () => {
+    const { held } = await opened(() => [
+      ATTACHED,
+      { kind: 'recording', state: 'failed' },
+      { kind: 'recording', state: 'active' },
+      { kind: 'exited', exitCode: 0, signal: null, survivors: [] },
+    ]);
+    expect(await held.hasEnded()).toEqual({ code: 0, signal: null });
+    expect(held.events).toEqual([]);
+  });
+
   /** What the broker's list has of the session, whose program was quicker than whoever wanted to hear it */
   const LISTED: SessionSummary = {
     id: 1,
@@ -81,6 +92,7 @@ describe("when a session's holder is told of it", () => {
     foreground: null,
     createdMs: 5,
     droppedEvents: 0,
+    recording: 'off',
   };
   /** That a program was done at `sinceMs`, by the clock that the session began at 5 of */
   const done = (id: string, sinceMs: number, app: string | null = null): ProgramStatusRecord => ({
