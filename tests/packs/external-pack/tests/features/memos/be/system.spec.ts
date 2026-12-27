@@ -22,8 +22,9 @@ describe('memos system', () => {
     expect(memoQueries.all().map((memo) => memo.text)).toContain('from a unit test');
     // `entities.ts` numbers a memo, so create did
     expect(
-      query('Memo')
-        .pickAll()
+      query
+        .of('Memo')
+        .all()
         .find((memo) => memo.text === 'from a unit test')?.shortCode,
     ).toMatch(/^MEM-\d+$/);
   });

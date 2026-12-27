@@ -25,9 +25,9 @@ it('shows what is written as it is saved', async () => {
 it('lists them in the order the user chose', async () => {
   const app = await startApp();
   await scribble('Bread');
-  await scribble('Apples');
+  await scribble('apples');
   settingsOf('scribbles').set({ path: ['order'], value: 'title' });
-  expect(await app.watchView('scribbles', 'all').next()).toMatchObject({ value: [{ title: 'Apples' }, { title: 'Bread' }] });
+  expect(await app.watchView('scribbles', 'all').next()).toMatchObject({ value: [{ title: 'apples' }, { title: 'Bread' }] });
 });
 
 it('is found by its words, and the one written last comes first while none is typed', async () => {

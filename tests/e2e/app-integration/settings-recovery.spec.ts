@@ -6,8 +6,7 @@ import { launchApp, waitForAppReady, removeDataDir, type LaunchedApp } from '@ap
 import { readSettingsOverrides } from '@apackdev/host/database';
 import { installPackFromLocal } from '@apackdev/host/packs';
 import { resolveAppEnvironment } from '@apackdev/sdk/utils';
-import { type EARS } from '@elmdb/ears';
-import { untypedCreate } from '@apackdev/sdk/ears';
+import type { EARS } from '@apackdev/sdk/ears';
 import { writeData } from '../../../packages/host/tests/database/fixtures.ts';
 
 const root = path.resolve(import.meta.dirname, '../../..');
@@ -27,10 +26,13 @@ test('repairs invalid persisted settings in the app and starts packs only after 
     // Model an existing profile: its installed declaration must be discoverable even when saved
     // preferences make refreshing the shipped pack refuse before startup recovery.
     await installPackFromLocal(path.join(root, 'packages/default-setup'), resolveAppEnvironment({ env: 'test', userDataDir }).packsDir);
-    await writeData(userDataDir, () => {
-      untypedCreate('Settings', { id: 'Settings-app' as EARS.EntityId }).set('data', {
-        app: { projects: 'invalid' },
-        features: { ...unavailable, 'default-setup/code': { defaultBaseDirectory: 123 } },
+    writeData(userDataDir, (ears) => {
+      ears.create('Settings', {
+        id: 'Settings-app' as EARS.EntityId,
+        data: {
+          app: { projects: 'invalid' },
+          features: { ...unavailable, 'default-setup/code': { defaultBaseDirectory: 123 } },
+        },
       });
     });
     const page = await launch();
