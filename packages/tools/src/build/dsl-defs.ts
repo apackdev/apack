@@ -16,7 +16,7 @@ const isPackageSpecifier = (id: string): boolean => !/^[.#\0]/.test(id) && !path
 /**
  * Rollup renames a symbol whose name is taken (`Foo$1`), often by a global the declarations shadow anyway; those
  * suffixes only confuse completions, so they're dropped. A name two bundled declarations share keeps its suffixes:
- * dropping them would merge the declarations (the engine's `EARS` namespace with the SDK's), and the first one
+ * dropping them would merge the declarations (the SDK's namespace `EARS` with the value console code has), and the first one
  * would answer for both.
  */
 export function withoutRenameSuffixes(code: string): string {

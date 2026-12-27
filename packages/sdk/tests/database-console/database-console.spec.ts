@@ -219,23 +219,18 @@ describe('a name the database cannot account for', () => {
     testPacks.earsRelKinds.set('MENTIONS', 'mentions');
   });
 
-  const ears = () => installedEars() as Record<string, Record<string, string>>;
-
   it('says what is known, and what would supply the rest', () => {
-    expect(() => ears().Entity.Bookmark).toThrow(/^"Bookmark" is not an entity type this database can account for\./);
-    expect(() => ears().Entity.Bookmark).toThrow(/Known: .*\bMemo\b/);
-    expect(() => ears().RelKind.REFERENCES).toThrow('"REFERENCES" is not a relation kind this database can account for');
+    expect(() => installedEars().Entity.Bookmark).toThrow(/^"Bookmark" is not an entity type this database can account for\./);
+    expect(() => installedEars().Entity.Bookmark).toThrow(/Known: .*\bMemo\b/);
+    expect(() => installedEars().RelKind.REFERENCES).toThrow('"REFERENCES" is not a relation kind this database can account for');
 
-    const withHint = consoleEars({ entities: { Memo: 'Memo' }, relKinds: {} }, { hint: 'Try --schema-from.' }) as Record<
-      string,
-      Record<string, string>
-    >;
+    const withHint = consoleEars({ entities: { Memo: 'Memo' }, relKinds: {} }, { hint: 'Try --schema-from.' });
     expect(() => withHint.Entity.Bookmark).toThrow('Try --schema-from.');
   });
 
   // `db script` is handed this object raw, so everything a script does with it has to keep working
   it('can still be enumerated, spread and serialised', () => {
-    const EARS_SCOPE = ears();
+    const EARS_SCOPE = installedEars();
     expect(Object.keys(EARS_SCOPE.Entity)).toContain('Memo');
     expect({ ...EARS_SCOPE.Entity }.Memo).toBe('Memo');
     expect(JSON.parse(JSON.stringify(EARS_SCOPE.Entity)).Memo).toBe('Memo');
@@ -245,8 +240,8 @@ describe('a name the database cannot account for', () => {
 
   // Asking whether a name is there is a question, and awaiting a result must not look like asking for one
   it('answers a probe rather than throwing', async () => {
-    expect('Bookmark' in ears().Entity).toBe(false);
-    expect('Memo' in ears().Entity).toBe(true);
-    await expect(Promise.resolve(ears().Entity)).resolves.toBeDefined();
+    expect('Bookmark' in installedEars().Entity).toBe(false);
+    expect('Memo' in installedEars().Entity).toBe(true);
+    await expect(Promise.resolve(installedEars().Entity)).resolves.toBeDefined();
   });
 });

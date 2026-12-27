@@ -4,7 +4,10 @@
  * the pack's `dsl.database.globals` names them all (`tests/defs/database-console-globals.spec.ts`).
  */
 
-export { EARS } from '@apackdev/sdk';
+import { consoleEars } from '@apackdev/sdk/services';
+
+/** The names of every installed pack's entities and relations. Only an app knows which there are, so here there are none */
+export const EARS = consoleEars({ entities: {}, relKinds: {} });
 export type { BaseEntity, Edge, QueryBuilder } from '@apackdev/sdk/ears';
 
 // Read, by the names of the pack's entities

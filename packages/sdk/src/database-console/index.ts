@@ -73,12 +73,15 @@ export const READ_HELPER_NAMES: readonly string[] = Object.keys(readHelpers);
 /** The helpers only a transaction sees: a query naming one fails with "<name> is not defined" */
 export const WRITE_HELPER_NAMES: readonly string[] = Object.keys(writeHelpers);
 
-/**
- * The names console code sees besides the helpers: `EARS`, the entity types and relation kinds of the data it
- * runs on (a pack's generated `EARS`, or one built from the installed packs' manifests)
- */
+/** The entity types and relation kinds of the data that console code runs on, by their names: `EARS.Entity.Document` */
+export interface ConsoleEars {
+  readonly Entity: Readonly<Record<string, string>>;
+  readonly RelKind: Readonly<Record<string, string>>;
+}
+
+/** What console code sees besides the helpers */
 export interface ConsoleScope {
-  EARS: object;
+  EARS: ConsoleEars;
 }
 
 /** A probe, not a name: `await`, `JSON.stringify` and a console's inspection all ask for these by name */
@@ -124,7 +127,7 @@ function accountedFor<T extends object>(what: string, names: T, hint?: string): 
  * whose rows outlived their pack. The app's console has no such answer and passes none, which is why this is
  * the caller's sentence and not a string written here.
  */
-export function consoleEars(names: EarsNames, { hint }: { hint?: string } = {}): ConsoleScope['EARS'] {
+export function consoleEars(names: EarsNames, { hint }: { hint?: string } = {}): ConsoleEars {
   return {
     Entity: accountedFor('an entity type', names.entities, hint),
     RelKind: accountedFor('a relation kind', names.relKinds, hint),
@@ -132,7 +135,7 @@ export function consoleEars(names: EarsNames, { hint }: { hint?: string } = {}):
 }
 
 /** `EARS` for console code in a running app: every registered pack's, from the app's registry */
-export function installedEars(): ConsoleScope['EARS'] {
+export function installedEars(): ConsoleEars {
   return consoleEars(boundHost().packs.earsNames());
 }
 

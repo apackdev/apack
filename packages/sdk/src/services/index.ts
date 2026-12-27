@@ -152,6 +152,7 @@ export {
   engineCalls,
   READ_HELPER_NAMES,
   WRITE_HELPER_NAMES,
+  type ConsoleEars,
   type ConsoleScope,
   consoleEars,
   installedEars,
