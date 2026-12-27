@@ -38,6 +38,7 @@ const column = (page: ReturnType<typeof rowsOf>, field = 'title') => {
 describe('what the database holds', () => {
   it('is every type with how many rows it has and what they have, and every kind of link', () => {
     const memo = add('Memo', { title: 'One', rank: 1 });
+    boundEars().trash(add('Memo', { title: 'Thrown away' }));
     boundEars().link(memo, 'tagged', add('Tag', { name: 'red' }));
 
     const { types, relations } = readCatalog();
@@ -45,6 +46,7 @@ describe('what the database holds', () => {
     expect(types.find(({ name }) => name === 'Memo')).toMatchObject({ rows: 1, fields: expect.arrayContaining(['title', 'rank']) });
     expect(types.find(({ name }) => name === 'Tag')).toMatchObject({ rows: 1 });
     expect(relations).toEqual(['follows', 'tagged']);
+    expect(rowsOf().total, 'the list says another number of rows than their table').toBe(1);
   });
 });
 

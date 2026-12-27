@@ -172,11 +172,11 @@ describe('engineCalls', () => {
 });
 
 describe('catalog', () => {
-  it('counts the rows of each entity, those in the trash too, and names their fields and the links there may be', async () => {
+  it('counts the rows of each entity, those in the trash apart, and names their fields and the links there may be', async () => {
     untypedCreate('Memo', { label: 'a' });
     trash(untypedCreate('Memo', { label: 'b' }));
     await expect(runQueryCode('return catalog()', scope)).resolves.toEqual({
-      types: [{ name: 'Memo', count: 2, fields: ['createdAt', 'label', 'trashedAt', 'updatedAt'] }],
+      types: [{ name: 'Memo', count: 1, trashed: 1, fields: ['createdAt', 'label', 'trashedAt', 'updatedAt'] }],
       relations: ['contains'],
     });
   });
@@ -194,7 +194,7 @@ describe('the EARS console code sees', () => {
 
   it("names a registered pack's entity type, not only the pack whose console it is", async () => {
     startTestRuntime({ entityTypes: ['Memo', 'Note'], rowRules: MEMO_ROWS });
-    expect(() => (installedEars() as { Entity: Record<string, string> }).Entity.Memo).toThrow(/not an entity type/);
+    expect(() => installedEars().Entity.Memo).toThrow(/not an entity type/);
 
     // As the pack's registration declares it
     testPacks.earsEntities.set('Memo', 'Memo');

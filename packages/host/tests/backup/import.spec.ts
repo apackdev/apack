@@ -84,7 +84,11 @@ function appData(f: Awaited<ReturnType<typeof fixture>>, packs = createPackRegis
 
 it('names the pack whose rows it brings back while that doesn’t run, and only the type of rows no pack declared', async () => {
   const f = await fixture();
-  f.notes.transact(() => f.notes.create('Relic'));
+  f.notes.transact(() => {
+    f.notes.create('Relic');
+    // One in the trash comes back as well, so it counts
+    f.notes.trash(f.notes.create('Relic'));
+  });
   const packs = createPackRegistry();
   // Installed and turned off, so nothing registered what it stores
   const { packsDir } = schemaContext(f.current);
@@ -98,7 +102,7 @@ it('names the pack whose rows it brings back while that doesn’t run, and only 
   const backup = await service.exportBackup(tempDir('settings-backup-made-'), { name: 'made here' });
   expect((await service.importBackup(backup)).unknownEntityTypes).toEqual([
     { type: 'Note', count: 1, pack: 'Notebook' },
-    { type: 'Relic', count: 1 },
+    { type: 'Relic', count: 2 },
   ]);
   expect(f.notes.query.of('Note').ids()).toEqual(['Note-current']);
 });

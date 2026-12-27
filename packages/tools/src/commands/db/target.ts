@@ -312,8 +312,8 @@ export async function withDatabase<T>(db: AppDatabase, use: () => Promise<T> | T
 export const entityCounts = (ears: Ears): Array<[type: string, count: number]> =>
   ears
     .catalog()
-    .types.filter(({ count }) => count > 0)
-    .map(({ name, count }): [string, number] => [name, count])
+    .types.map(({ name, count, trashed }): [string, number] => [name, count + trashed])
+    .filter(([, count]) => count > 0)
     .sort(([a], [b]) => a.localeCompare(b));
 
 /**

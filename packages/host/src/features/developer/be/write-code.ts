@@ -82,7 +82,7 @@ One of these comes last, and answers a plain value:
 
 get(id)                             every field of a row, or null, in the trash too
 getField(id, 'field')
-catalog()                           { types: [{ name, count, fields }], relations }`;
+catalog()                           { types: [{ name, count, trashed, fields }], relations }`;
 
 const WRITING = `create('Thread', { topic: 'Example' })     a new row, with every field its type needs. Answers its id. The database gives it
                                            its id, createdAt, updatedAt and, where its type has one, shortCode

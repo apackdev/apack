@@ -8,7 +8,7 @@ import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { boundEars, destroy, untypedCreate, untypedLink, untypedUpdate, type EARS } from '@apackdev/sdk/ears';
+import { boundEars, destroy, trash, untypedCreate, untypedLink, untypedUpdate, type EARS } from '@apackdev/sdk/ears';
 import {
   findDatabaseWriter,
   holdDatabaseWriteLock,
@@ -1426,7 +1426,9 @@ describe('apack db reset', () => {
   /** How many rows of each entity a data dir's database has, read without its packs */
   const rowsIn = (dir: string) =>
     inspectDatabase(_appDataPaths(dir).database, (ears) =>
-      Object.fromEntries(ears.catalog().types.flatMap(({ name, count }) => (count > 0 ? [[name, count]] : []))),
+      Object.fromEntries(
+        ears.catalog().types.flatMap(({ name, count, trashed }) => (count + trashed > 0 ? [[name, count + trashed]] : [])),
+      ),
     );
 
   // As an apack whose packs were built another way leaves it, which is when a developer is told to reset
@@ -1434,7 +1436,11 @@ describe('apack db reset', () => {
     const dir = await appDataDir();
     const packs = path.join(_appDirOf(dir), 'packs');
     installBeside(dir, 'scribbles', { Scribble: {} });
-    await write(dir, () => untypedCreate('Scribble', { id: id('Scribble-a') }));
+    await write(dir, () => {
+      untypedCreate('Scribble', { id: id('Scribble-a') });
+      // One in the trash goes as well, so it counts
+      trash(untypedCreate('Scribble', { id: id('Scribble-b') }));
+    });
     fs.rmSync(path.join(packs, 'scribbles'), { recursive: true });
     fs.rmSync(path.join(packs, 'default-setup', 'snapshot.json'));
     fs.writeFileSync(path.join(_appDirOf(dir), 'installed-packs.json'), 'not a record');
@@ -1442,8 +1448,8 @@ describe('apack db reset', () => {
 
     const dry = await ok(['reset', '--data-dir', dir]);
     expect(dry.out).toContain('  Document: 2');
-    expect(dry.out).toContain('  Scribble: 1');
-    expect(rowsIn(dir)).toEqual({ found: expect.objectContaining({ Document: 2, Scribble: 1 }) });
+    expect(dry.out).toContain('  Scribble: 2');
+    expect(rowsIn(dir)).toEqual({ found: expect.objectContaining({ Document: 2, Scribble: 2 }) });
 
     expect((await ok(['reset', '--force', '--data-dir', dir])).out).toContain('Reset.');
     expect(rowsIn(dir)).toEqual({ found: {} });

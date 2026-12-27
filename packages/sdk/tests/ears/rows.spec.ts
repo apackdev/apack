@@ -272,6 +272,7 @@ it('takes any field of an entity that declares none', () => {
   expect(ears.catalog().types.find(({ name }) => name === 'Loose')).toEqual({
     name: 'Loose',
     count: 1,
+    trashed: 0,
     fields: ['createdAt', 'updatedAt', 'any', 'other'],
   });
 });

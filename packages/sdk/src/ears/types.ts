@@ -433,8 +433,8 @@ export interface Watching {
 
 /** What the data has in it */
 export interface Catalog {
-  /** Every entity, with how many rows it has, those in the trash too, and the fields they may have */
-  types: Array<{ name: string; count: number; fields: string[] }>;
+  /** Every entity, with how many rows `query.of` finds of it, how many more are in the trash, and the fields they may have */
+  types: Array<{ name: string; count: number; trashed: number; fields: string[] }>;
   /** Every kind of link */
   relations: string[];
 }

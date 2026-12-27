@@ -350,7 +350,8 @@ export function readBackup(dir: string, entityTypes: Iterable<string> = [], vali
     validate?.(ears);
     const held = ears
       .catalog()
-      .types.filter(({ count }) => count > 0)
+      .types.map(({ name, count, trashed }) => ({ name, count: count + trashed }))
+      .filter(({ count }) => count > 0)
       .toSorted((a, b) => a.name.localeCompare(b.name));
     return {
       counts: held.flatMap(({ name, count }) => (known.has(name) ? [[name, count] as [string, number]] : [])),

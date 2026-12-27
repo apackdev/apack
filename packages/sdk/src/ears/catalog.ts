@@ -13,19 +13,20 @@ export function catalogOf(engine: EarsEngine): Catalog {
   return {
     types: Object.entries(types).map(([name, { fields = {}, additionalFields }]) => {
       const rows = () => engine.query.of(name, { includeTrashed: true });
-      const count = rows().count();
-      const inTrash = count - engine.query.of(name).count();
+      const all = rows().count();
+      const count = engine.query.of(name).count();
+      const trashed = all - count;
       const holds = (field: string) =>
-        field === 'trashedAt' ? inTrash > 0 : engine.query.of(name).where(field, { isPresent: true }).exists();
+        field === 'trashedAt' ? trashed > 0 : engine.query.of(name).where(field, { isPresent: true }).exists();
       const declared = Object.keys(fields).filter((field) => field !== EMBEDDED_BY && (!RARE.includes(field) || holds(field)));
       const sampled = additionalFields
         ? rows()
-            .offset(Math.max(0, count - SAMPLED))
+            .offset(Math.max(0, all - SAMPLED))
             .limit(SAMPLED)
             .all()
             .flatMap((row) => Object.keys(row.fields))
         : [];
-      return { name, count, fields: [...new Set([...declared, ...sampled])] };
+      return { name, count, trashed, fields: [...new Set([...declared, ...sampled])] };
     }),
     relations: Object.keys(relations),
   };
