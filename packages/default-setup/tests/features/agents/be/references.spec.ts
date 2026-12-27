@@ -52,7 +52,7 @@ it('holds an image as it is, and leaves out one that is gone', async () => {
 describe('something of the app s', () => {
   it('is a page with what it says', () => {
     const page = create('Document', { title: 'Shopping', content: 'apples' });
-    expect(textOf(context('page', page.id()))).toBe('--- Page: Shopping ---\napples\n---');
+    expect(textOf(context('page', page))).toBe('--- Page: Shopping ---\napples\n---');
     expect(textOf(context('page', 'Document-gone', 'Shopping'))).toBe('[Page: Shopping (not found)]');
   });
 
@@ -69,7 +69,7 @@ describe('something of the app s', () => {
 
   it('is a folder on disk by where it is', () => {
     const linked = create('Document', { title: 'Linked', path: '/work/linked' });
-    expect(textOf(context('page', linked.id()))).toBe('[Folder: Linked → /work/linked]');
+    expect(textOf(context('page', linked))).toBe('[Folder: Linked → /work/linked]');
   });
 });
 

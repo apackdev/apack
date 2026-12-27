@@ -102,7 +102,7 @@ it('remembers each file once, and forgets those opened longest ago', async () =>
   await opened('one.ts');
   await opened('one.ts');
 
-  const remembered = query('RecentFile').pick(['path']);
+  const remembered = query.of('RecentFile').all(['path']);
   expect(remembered).toHaveLength(REMEMBERED);
   expect(remembered.filter((row) => row.path === at('one.ts'))).toHaveLength(1);
   expect(remembered.some((row) => row.path === '/before/0')).toBe(false);

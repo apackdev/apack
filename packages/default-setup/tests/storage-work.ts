@@ -1,4 +1,4 @@
-import { boundEars, type EarsEngine } from '@apackdev/sdk/ears';
+import { boundEars } from '@apackdev/sdk/ears';
 import { setTestWriteUnitEnforcement, testCalls } from '@apackdev/sdk/testing';
 
 /** Allow direct fixture seeding, then require production write units for the measured writer. */
@@ -11,36 +11,98 @@ export function enforceWriterUnits() {
   };
 }
 
-/** Observers swallow exceptions. Cross-check coverage against an independent call report. */
+type Method = (...args: unknown[]) => unknown;
+
+/** One read of the data, as it was asked and what it answered */
+interface Read {
+  /** The query's last step, or `get` or `getField` */
+  name: string;
+  args: readonly unknown[];
+  answer: unknown;
+  /** How the database runs what the query asks for, to be asked once nothing is counted any more */
+  explain?: () => { rowsScanned: number };
+}
+
+/** The steps of a query that read. Every other one answers a query again */
+const READS: readonly string[] = [
+  'ids',
+  'all',
+  'first',
+  'count',
+  'exists',
+  'groupBy',
+  'groupCounts',
+  'hits',
+  'outEdges',
+  'inEdges',
+  'explain',
+];
+
+/**
+ * Tells `heard` of each read there is until the function it answers is called. The pack's own functions look up what is
+ * bound at each call, so what is put in its place here hears them all, whatever steps a query was made of.
+ */
+function hearReads(heard: (read: Read) => void): () => void {
+  const ears = boundEars();
+  const originals = Object.getOwnPropertyDescriptors(ears);
+  let isInRead = false;
+  // A read within another is part of it, as the call report has it
+  const tell = (name: string, args: unknown[], ask: () => unknown, explain?: Read['explain']) => {
+    if (isInRead) return ask();
+    isInRead = true;
+    let answer: unknown;
+    try {
+      return (answer = ask());
+    } finally {
+      isInRead = false;
+      heard({ name, args, answer, explain });
+    }
+  };
+  // Where a query starts, `ids` is what it starts from, and no read
+  const query = (asked: object, reads: readonly string[] = READS): object =>
+    new Proxy(asked, {
+      get(target, name: string) {
+        const step: Method = Reflect.get(target, name);
+        if (typeof step !== 'function') return step;
+        if (!reads.includes(name)) return (...args: unknown[]) => query(step(...args) as object);
+        const explain: Read['explain'] = Reflect.get(target, 'explain');
+        return (...args: unknown[]) => tell(name, args, () => step(...args), explain);
+      },
+    });
+  const lookups = Object.fromEntries(
+    (['get', 'getField'] as const).map((name) => {
+      const read = ears[name] as Method;
+      return [name, { ...originals[name], value: (...args: unknown[]) => tell(name, args, () => read(...args)) }];
+    }),
+  );
+  Object.defineProperties(ears, { ...lookups, query: { ...originals.query, value: query(ears.query, []) } });
+  return () => {
+    Object.defineProperties(ears, { query: originals.query, get: originals.get, getField: originals.getField });
+  };
+}
+
+/** Text as it is written down, in UTF-8 bytes: an answer's size, whichever of the forms a query answers in it has */
+const bytesOf = (answer: unknown) => Buffer.byteLength(JSON.stringify(answer instanceof Map ? [...answer] : answer) ?? '');
+
+/** What was heard is held against the call report, which counts for itself: a read that went past would be a free one. */
 export function startStorage() {
   const calls = testCalls();
-  const { admin } = boundEars() as EarsEngine;
-  let observed = 0;
-  let readResponseBytes = 0;
-  const off = admin.observe({
-    start(operation) {
-      return (result) => {
-        if (operation.kind !== 'read') return;
-        if (result.responseBytes > 0) observed++;
-        readResponseBytes += result.responseBytes;
-      };
-    },
+  const queries: NonNullable<Read['explain']>[] = [];
+  let heard = 0;
+  let answerBytes = 0;
+  const off = hearReads(({ answer, explain }) => {
+    heard++;
+    answerBytes += bytesOf(answer);
+    if (explain) queries.push(explain);
   });
-  try {
-    calls.start();
-  } catch (error) {
-    off();
-    throw error;
-  }
+  calls.start();
   return () => {
     off();
     const report = calls.stop();
     const { read, unit, write } = report.totals;
-    if (observed !== read.calls) {
-      throw new Error(`EARS read response bytes unavailable for ${read.calls - observed} of ${read.calls} reads`);
-    }
-    const work = { readCalls: read.calls, readOps: read.ops, units: unit.calls, writeOps: unit.ops + write.ops, readResponseBytes };
-    return { work, report };
+    if (heard !== read.calls) throw new Error(`The answers of ${read.calls - heard} of ${read.calls} reads are unavailable`);
+    const work = { readCalls: read.calls, units: unit.calls, writeOps: unit.writes + write.writes, answerBytes };
+    return { work, report, queries };
   };
 }
 
@@ -57,39 +119,30 @@ export function measureStorage<T>(run: () => T) {
 }
 
 interface QueryResults {
+  /** Rows as they were answered, with the fields that were asked for: none for their ids alone, and `undefined` for all */
   rows(rows: { id: string }[], fields?: readonly string[]): void;
-  edges?(edges: { kind: string }[]): void;
+  edges?(edges: { relKind: string }[]): void;
 }
 
-/**
- * The released EARS observer omits values. Its builders share engine-local getters for bound
- * terminals, even after limit/reverse creates a new builder. Count the actual answers here,
- * including repeated rows. Never retain results or replace the query factory. Fail on API drift.
- */
+/** Hands `results` the rows and the links that `run` reads, a row read twice both times. */
 export function withQueryResults<T>(results: QueryResults, run: () => T): T {
-  const prototype = Object.getPrototypeOf(boundEars().query.ids([]));
-  const originals: PropertyDescriptorMap = {};
+  const rows = (found: unknown, fields?: unknown) => results.rows(found as { id: string }[], fields as string[] | undefined);
+  const off = hearReads(({ name, args, answer }) => {
+    if (answer === null || answer === undefined) return;
+    if (name === 'all') rows(answer, args[0]);
+    else if (name === 'first') rows([answer], args[0]);
+    else if (name === 'get') rows([answer]);
+    else if (name === 'getField') rows([{ id: args[0], [args[1] as string]: answer }], [args[1]]);
+    else if (name === 'ids')
+      rows(
+        (answer as string[]).map((id) => ({ id })),
+        [],
+      );
+    else if (name === 'outEdges' || name === 'inEdges') results.edges?.(answer as { relKind: string }[]);
+  });
   try {
-    for (const name of ['pick', 'pickAll', 'pickOne', 'outEdges']) {
-      const descriptor = Object.getOwnPropertyDescriptor(prototype, name);
-      if (!descriptor?.get) throw new Error(`Missing EARS v1 terminal getter: ${name}`);
-      originals[name] = descriptor;
-      const get = descriptor.get;
-      Object.defineProperty(prototype, name, {
-        ...descriptor,
-        get() {
-          const terminal = get.call(this);
-          return (...args: unknown[]) => {
-            const answer = terminal(...args);
-            if (name === 'outEdges') results.edges?.(answer);
-            else if (answer) results.rows(name === 'pickOne' ? [answer] : answer, args[0] as string[] | undefined);
-            return answer;
-          };
-        },
-      });
-    }
     return run();
   } finally {
-    Object.defineProperties(prototype, originals);
+    off();
   }
 }

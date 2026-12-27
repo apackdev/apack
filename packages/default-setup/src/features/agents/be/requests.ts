@@ -50,7 +50,7 @@ export interface AskedOfUser {
 
 /** What a block asks, if it is still open */
 export function findOpenRequest(messageId: IdOf, blockId: IdOf): AskedOfUser | undefined {
-  const turnId = query.ids(messageId).ofType('Message').pickOne(['turn'])?.turn;
+  const turnId = query.ids(messageId).ofType('Message').first(['turn'])?.turn;
   const turn = turnId && turnById(turnId);
   const open = turn?.requests.find((each) => each.blockId === blockId);
   const request = open && requestIn(blockId);
@@ -58,7 +58,7 @@ export function findOpenRequest(messageId: IdOf, blockId: IdOf): AskedOfUser | u
 }
 
 function requestIn(blockId: IdOf): AgentRequest | undefined {
-  const props = query.ids(blockId).ofType('Block').pickOne(['props'])?.props as RequestBlockProps | undefined;
+  const props = query.ids(blockId).ofType('Block').first(['props'])?.props as RequestBlockProps | undefined;
   return props?.request;
 }
 

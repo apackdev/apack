@@ -5,7 +5,7 @@ import * as path from 'node:path';
 import { definePack } from '@apackdev/sdk/define';
 import { registerPack, startApp, takeSystemErrors, unregisterPack } from '@apackdev/tools/testing/harness';
 import { afterEach, expect, it } from 'vitest';
-import { query, transact, write } from '#generated/ears.ts';
+import { destroy, query, transact } from '#generated/ears.ts';
 import type { PageId } from '#features/pages/entities.ts';
 import { followPacks } from '#features/pages/pack-pages.ts';
 import { views } from '#features/pages/views.ts';
@@ -27,7 +27,7 @@ function stop(id: string) {
 }
 afterEach(() => running.forEach(stop));
 
-const idOf = (title: string): PageId => query.withTrashed('Document').where('title', title).ids()[0];
+const idOf = (title: string): PageId => query.of('Document', { includeTrashed: true }).where('title', title).ids()[0];
 const page = (title: string) => views.byId({ id: idOf(title) })!;
 
 /** The app with a pack that ships these pages, once they are there */
@@ -70,7 +70,7 @@ it("go when the pack ships none any more, and stay when it doesn't run", async (
 it('come into data that never had them', async () => {
   const { send } = await installed();
   transact(() => {
-    for (const id of [...query('Document').ids(), ...query('PackPages').ids()]) write(id).destroy();
+    for (const id of query.ofTypes(['Document', 'PackPages']).ids()) destroy(id);
   });
   send({ type: 'DATA_REPLACED' });
   // This pack's own too, which these specs leave out otherwise

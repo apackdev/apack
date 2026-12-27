@@ -2,7 +2,7 @@ import { expect, it, vi } from 'vitest';
 import { boundEars } from '@apackdev/sdk/ears';
 import { startApp, type TestView } from '@apackdev/tools/testing/harness';
 import { addSession, addTurn, changeTurn } from '#features/agents/be/repository.ts';
-import { transact, write } from '#generated/ears.ts';
+import { transact, update } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { ref } from '#generated/ref.ts';
 import { chatCommands, threadCommands } from '#features/threads/be/repository/index.ts';
@@ -15,15 +15,13 @@ import { enforceWriterUnits, startStorage } from '../../../storage-work.ts';
 function seedChat() {
   return transact(() => {
     const threadId = threadCommands.create({ topic: 'Paged chat', instructions: '' }).id;
-    const say = (text: string, sender: 'assistant' | 'user') => {
-      const { id } = chatCommands.addMessage({ threadId, text, sender, skipRelink: true });
+    const say = (text: string, sender: 'assistant' | 'user', status?: 'queued') => {
+      const { id } = chatCommands.addMessage({ threadId, text, sender, status });
       return { id, text, sender };
     };
     const history = Array.from({ length: 2 * MESSAGE_PAGE_SIZE }, (_, i) => say(`Message ${i}`, i % 2 ? 'assistant' : 'user'));
     const queued = ['first', 'second', 'third'].map((text) => {
-      const message = say(text, 'user');
-      chatCommands.updateMessageState({ messageId: message.id, updates: { status: 'queued' } });
-      return { ...message, status: 'queued' };
+      return { ...say(text, 'user', 'queued'), status: 'queued' };
     });
     return { threadId, history, queued };
   });
@@ -168,10 +166,10 @@ it('says what the thread is set to and what its agent does, and follows a turn t
   const threadId = created.id;
   const message = chatCommands.addMessage({ threadId, sender: 'user', text: 'Start' });
   const turn = transact(() => {
-    write(threadId).setMany({ agent: 'codex', plan: true });
+    update(threadId, { agent: 'codex', plan: true });
     const session = addSession({ thread: threadId, provider: 'codex', cwd: '/a/folder' });
     const id = addTurn({ thread: threadId, session, message: message.id, state: 'running', requests: [], startedAt: 1 });
-    write(threadId).set('turn', id);
+    update(threadId, { turn: id });
     return id;
   });
   const page = app.watchView<ChatPage | null>('threads', 'chat', { threadId, limit: MESSAGE_PAGE_SIZE });
@@ -196,12 +194,12 @@ it('says which folder its agent works in, which for one that is new to the threa
   expect(await next()).toBeUndefined();
 
   transact(() => {
-    write(threadId).set('agent', 'codex');
+    update(threadId, { agent: 'codex' });
     const session = addSession({ thread: threadId, provider: 'codex', cwd: '/a/folder' });
-    write(threadId).set('turn', addTurn({ thread: threadId, session, state: 'done', requests: [], endedAt: 1 }));
+    update(threadId, { turn: addTurn({ thread: threadId, session, state: 'done', requests: [], endedAt: 1 }) });
   });
   expect(await next()).toBe('/a/folder');
-  transact(() => write(threadId).set('agent', 'claude-code'));
+  transact(() => update(threadId, { agent: 'claude-code' }));
   expect(await next()).toBe('/a/folder');
   transact(() => addSession({ thread: threadId, provider: 'claude-code', cwd: '/another' }));
   expect(await next()).toBe('/another');

@@ -2,7 +2,7 @@
 // of them, which each forgets as it takes its next turn (`cut.ts`). The files can go back too. Or nothing is taken back,
 // and an agent sums up what was said from the message on, which is then hidden under what it made of it (`summary.ts`).
 import { errorMessage } from '@apackdev/sdk/utils/pure';
-import { query, transact, write } from '#generated/ears.ts';
+import { query, transact, update } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { emitFlowEvent, tell } from '#generated/events.ts';
 import { chatCommands } from '#features/threads/be/repository/index.ts';
@@ -39,8 +39,7 @@ export function revert(
     for (const { id, goal } of sessionsOf(threadId)) if (goal?.first && gone.has(goal.first)) changeSession(id, { goal: undefined });
     removeTurns([...gone]);
     const last = cut.kept.at(-1);
-    if (last) write(threadId).set('turn', last.id);
-    else write(threadId).delete('turn');
+    update(threadId, { turn: last?.id ?? null });
 
     // Held until nothing runs any more of the turn that was under way: the next one would run into it
     holdThread(threadId, () => ({
@@ -59,7 +58,7 @@ export function revert(
 export function summarize({ threadId, messageId }: TurnBackArgs, scope: Refusing<'gone' | 'nothing'>): void {
   const last = cutAt({ threadId, messageId }, scope).dropped.findLast(({ ref }) => ref !== undefined);
   if (!last) throw scope.refuse('nothing', 'Nothing to summarize: no agent has replied since that message');
-  const { text } = query.ids(messageId).ofType('Message').pickOne(['text'])!;
+  const { text } = query.ids(messageId).ofType('Message').first(['text'])!;
   transact(() => {
     stop({ threadId });
     addTurn({

@@ -6,8 +6,8 @@ import { startPages } from '../../_support/pages.ts';
 
 it('finds the pages that have the words, with what opens each and where the words are', async () => {
   await startPages();
-  const plans = create('Document', { title: 'Garden plans', icon: '🌱', content: '# Spring\n\nPlant the **tomatoes** early' }).id();
-  const untitled = create('Document', { content: 'tomatoes, basil' }).id();
+  const plans = create('Document', { title: 'Garden plans', icon: '🌱', content: '# Spring\n\nPlant the **tomatoes** early' });
+  const untitled = create('Document', { content: 'tomatoes, basil' });
   create('Document', { title: 'Taxes', content: 'due in April' });
 
   const found = search({ text: 'tomat', limit: 5 });

@@ -18,7 +18,7 @@ function begin() {
 }
 
 type Work = ReturnType<typeof measureStorage>['work'];
-const counters = ['readCalls', 'readOps', 'units', 'writeOps'] as const;
+const counters = ['readCalls', 'units', 'writeOps'] as const;
 type Budget = Pick<Work, (typeof counters)[number]>;
 
 function checkWork(name: string, work: Work, budget: Budget) {
@@ -47,21 +47,20 @@ it.each([10, 50, 100])('keeps %i tools in order through a question and a late re
     );
   };
   const result = (output: string) => reply.use('tool-0', { status: 'ok', details: { output } });
-  measure('result', () => result('first'), { readCalls: 2, readOps: 3, units: 1, writeOps: 1 });
+  measure('result', () => result('first'), { readCalls: 2, units: 1, writeOps: 1 });
   check('streaming', 'first');
-  measure('pause', () => reply.pause(), { readCalls: 7, readOps: 8, units: 2, writeOps: 3 });
-  measure('late result', () => result('again'), { readCalls: 4, readOps: 5, units: 2, writeOps: 2 });
+  measure('pause', () => reply.pause(), { readCalls: 7, units: 2, writeOps: 3 });
+  measure('late result', () => result('again'), { readCalls: 4, units: 2, writeOps: 2 });
   check('waiting', 'again');
-  measure('answer', () => reply.goOn(), { readCalls: 1, readOps: 2, units: 1, writeOps: 1 });
+  measure('answer', () => reply.goOn(), { readCalls: 1, units: 1, writeOps: 1 });
   check('streaming', 'again');
   measure('end', () => reply.end({ outcome: 'done' }), {
     readCalls: 4 * size + 11,
-    readOps: 7 * size + 13,
     units: size + 1,
     writeOps: 3 * size + 2,
   });
   check('done', 'again');
-  expect(query('ToolEntry').ids()).toEqual([]);
+  expect(query.of('ToolEntry').ids()).toEqual([]);
 });
 
 it('folds the 32nd piece of a text, and has the last one found once it is over', ({ onTestFinished }) => {
@@ -74,17 +73,17 @@ it('folds the 32nd piece of a text, and has the last one found once it is over',
   // Its message is there with the first thing it does
   reply.use('tool', { tool: 'Read', summary: 'a.ts', status: 'ok' });
   const id = messageId();
-  const total = { readCalls: 0, readOps: 0, units: 0, writeOps: 0 };
+  const total = { readCalls: 0, units: 0, writeOps: 0 };
   const measure = (run: () => void) => {
     const { work } = measureStorage(run);
     for (const key of counters) total[key] += work[key];
     return work;
   };
 
-  const append = { readCalls: 4, readOps: 5, units: 1, writeOps: 2 };
-  const fold = { readCalls: 72, readOps: 138, units: 1, writeOps: 67 };
+  const append = { readCalls: 4, units: 1, writeOps: 2 };
+  const fold = { readCalls: 72, units: 1, writeOps: 67 };
   let expected = '';
-  const pieces = () => query('MessageText').ids();
+  const pieces = () => query.of('MessageText').ids();
   for (let i = 1; i <= 33; i++) {
     const part = i === 33 ? 'finalword' : `chunk${i} `;
     expected += part;
@@ -101,9 +100,12 @@ it('folds the 32nd piece of a text, and has the last one found once it is over',
   const completedAt = Date.now();
   reply.end({ outcome: 'done' });
   // All of it together, so that a cheaper fold can't hide what it moved to the other pieces
-  checkWork('text.all', { ...total } as Work, { readCalls: 200, readOps: 298, units: 33, writeOps: 131 });
+  checkWork('text.all', { ...total } as Work, { readCalls: 200, units: 33, writeOps: 131 });
   expect(pieces()).toEqual([]);
   expect(query.ids(id).outEdges('has_message_text', 'MessageText')).toEqual([]);
-  expect(query.ids(id).pickOne(['text', 'responseTimestamp'] as const)).toMatchObject({ text: expected, responseTimestamp: completedAt });
+  expect(query.ids(id).ofType('Message').first(['text', 'responseTimestamp'])).toMatchObject({
+    text: expected,
+    responseTimestamp: completedAt,
+  });
   expect(chatQueries.searchMessages('finalword')).toMatchObject([{ messageId: id, sender: 'assistant' }]);
 });

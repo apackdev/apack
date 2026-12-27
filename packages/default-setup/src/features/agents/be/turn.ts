@@ -8,7 +8,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { createLogger, reportError } from '@apackdev/sdk/events';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
-import { query, transact, write } from '#generated/ears.ts';
+import { query, transact, update } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { emitFlowEvent, tell } from '#generated/events.ts';
 import { chatCommands } from '#features/threads/be/repository/index.ts';
@@ -131,7 +131,7 @@ export function startTurn(id: IdOf, { allowed }: { allowed?: AllowedAlready } = 
     changeSession(before.id, movedByWorktree(before));
     const session = sessionById(before.id)!;
     const cwd = session.cwd ?? (session.asksFolder ? undefined : cliService.workingFolder());
-    write(turn.thread).set('turn', id);
+    update(turn.thread, { turn: id });
     if (turn.message) chatCommands.updateMessageState({ messageId: turn.message, updates: { status: null } });
     if (!cwd) {
       changeSession(session.id, { asksFolder: undefined });
@@ -178,7 +178,11 @@ export function goOnWith(thread: IdOf, open: OpenRequest, answer: RequestAnswer)
 /** Takes back what waits for a thread to be free: the agent is never told it */
 export function cancelQueued(turns: readonly Turn[]): void {
   transact(() => {
-    for (const { message } of turns) if (message) write(message).set('status', 'cancelled').delete('turn');
+    for (const { message } of turns) {
+      if (!message) continue;
+      chatCommands.updateMessageState({ messageId: message, updates: { status: 'cancelled' } });
+      update(message, { turn: null });
+    }
     removeTurns(turns.map(({ id }) => id));
   });
 }
@@ -354,7 +358,7 @@ async function begin(turn: Turn, provider: AgentProvider, sink: TurnSink): Promi
     if (ref === undefined) throw new Error(`Nothing to compact: ${provider.name} has no session in this thread`);
     return provider.compact({ ...at, ref, words: turn.text }, sink);
   }
-  const message = turn.message && query.ids(turn.message).ofType('Message').pickOne(['text', 'references']);
+  const message = turn.message && query.ids(turn.message).ofType('Message').first(['text', 'references']);
   const attached = readAttached(message ? message.references : undefined);
   const words = turn.text ?? (message ? message.text : '');
   return provider.start(

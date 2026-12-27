@@ -1,5 +1,5 @@
 // The pages that were visited, one row for each however often it was, and what of them fits an address being typed.
-import { create, query, write } from '#generated/ears.ts';
+import { create, destroy, query, update } from '#generated/ears.ts';
 import { isLasting, pageKey, shownAddress } from '../address.ts';
 
 /** How many pages are remembered. Those visited longest ago are forgotten for the ones after. */
@@ -16,7 +16,7 @@ export interface Suggestion extends Required<PageLooks> {
   url: string;
 }
 
-const visitOf = (url: string) => query('BrowserVisit').where('key', pageKey(url)).pickOne();
+const visitOf = (url: string) => query.of('BrowserVisit').where('key', pageKey(url)).first();
 
 /** Counts a visit to a page, whose address was typed or was gone to from another page */
 export function countVisit(url: string, isTyped: boolean, visitedAt: number): void {
@@ -28,7 +28,7 @@ export function countVisit(url: string, isTyped: boolean, visitedAt: number): vo
     forgetOldest();
     return;
   }
-  write(known.id).setMany({
+  update(known.id, {
     // Of a page's addresses the whole one is kept, which is the longest
     ...(url.length > known.url.length && { url }),
     visits: known.visits + 1,
@@ -40,23 +40,24 @@ export function countVisit(url: string, isTyped: boolean, visitedAt: number): vo
 /** Keeps what a visited page says of itself, which it says after it was gone to */
 export function describeVisit(url: string, looks: PageLooks): void {
   const known = visitOf(url);
-  if (known) write(known.id).setMany(looks);
+  if (known) update(known.id, looks);
 }
 
 function forgetOldest(): void {
-  const excess = query('BrowserVisit').count() - REMEMBERED;
+  const excess = query.of('BrowserVisit').count() - REMEMBERED;
   if (excess <= 0) return;
-  for (const id of query('BrowserVisit').orderBy('visitedAt').limit(excess).ids()) write(id).destroy();
+  for (const id of query.of('BrowserVisit').orderBy('visitedAt').limit(excess).ids()) destroy(id);
 }
 
 export function forgetVisits(): void {
-  for (const id of query('BrowserVisit').ids()) write(id).destroy();
+  for (const id of query.of('BrowserVisit').ids()) destroy(id);
 }
 
 /** The visited pages whose address or title has what is typed in it, the likeliest first */
 export function suggestPages(typed: string, now: number, limit = SUGGESTED): Suggestion[] {
-  return query('BrowserVisit')
-    .pick(['url', 'title', 'icon', 'visits', 'typed', 'visitedAt'])
+  return query
+    .of('BrowserVisit')
+    .all(['url', 'title', 'icon', 'visits', 'typed', 'visitedAt'])
     .map((page) => ({ page, score: fitOf(page, typed) * (page.visits + page.typed) * recency(now - page.visitedAt) }))
     .filter(({ score }) => score > 0)
     .sort((one, other) => other.score - one.score)

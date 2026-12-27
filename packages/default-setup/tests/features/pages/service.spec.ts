@@ -60,7 +60,7 @@ it('says a page to whoever can’t open it: its text and its tasks, or where a f
   pages.add({ title: '', completed: true }, { target: pack });
   expect(pages.asText(trip)).toBe('--- Page: Trip ---\nTwo days.\n\n- [ ] Pack\n  - [x] Untitled\n- [x] Book\n---');
   expect(pages.asText(pack)).toBe('--- Page: Pack ---\n- [x] Untitled\n---');
-  const folder = create('Document', { title: 'Linked', path: '/work/linked' }).id();
+  const folder = create('Document', { title: 'Linked', path: '/work/linked' });
   expect(pages.asText(folder)).toBe('[Folder: Linked → /work/linked]');
   pages.trash([trip]);
   expect(pages.asText(trip)).toBeUndefined();

@@ -2,7 +2,7 @@
 import { afterCommit } from '@apackdev/sdk/ears';
 import type { CommandScope } from '@apackdev/sdk/framework';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
-import { query, write } from '#generated/ears.ts';
+import { query, update } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { broadcast, emitFlowEvent } from '#generated/events.ts';
 import { AgentNotFound } from './agent-process.ts';
@@ -67,7 +67,7 @@ export const agentCommands = {
   /** Keeps what the composer of a thread is set to, for what is said in it next */
   choose({ threadId, agent, plan }: ChooseArgs, { refuse }: CommandScope<'gone'>): void {
     if (!query.ids(threadId).exists()) throw refuse('gone', 'This thread was deleted');
-    write(threadId).setMany({ agent, plan });
+    update(threadId, { agent, plan });
   },
 
   /** Changes what an agent is set to in a thread */
@@ -123,6 +123,6 @@ function showUnlessAsked(threadId: IdOf, { client }: Pick<CommandScope, 'client'
 
 /** Tells the flows what the user said */
 function tellFlowsOfMessage({ threadId, messageId }: Sent, { text, references }: SendArgs): void {
-  const { agent, plan } = query.ids(threadId).ofType('Thread').pickOne(['agent', 'plan'])!;
+  const { agent, plan } = query.ids(threadId).ofType('Thread').first(['agent', 'plan'])!;
   emitFlowEvent('user.message', { threadId, messageId, text, agent: agent!, plan: plan!, ...(references && { references }) });
 }

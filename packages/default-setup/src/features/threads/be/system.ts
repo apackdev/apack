@@ -2,7 +2,7 @@
 import type { IdOf, SystemOf } from '@apackdev/sdk/define';
 import type { ContractAsks, IncomingOnlyEventsOf, NormalizeAsks } from '@apackdev/sdk/events';
 import type { HostLifecycleEvents } from '@apackdev/sdk/framework';
-import { query, write } from '#generated/ears.ts';
+import { query, update } from '#generated/ears.ts';
 import { emitFlowEvent } from '#generated/events.ts';
 import { state } from '#generated/state.ts';
 import type { Contract } from './contract.ts';
@@ -29,7 +29,7 @@ export const threadsSystem: SystemOf<Contract> = state<
       const message = chatQueries.messageById(id);
       if (!message) return;
       chatCommands.updateMessageBlockResponse({ messageId: id, response });
-      if (message.autoHide) write(id).set('asideText', generateAsideText(message, response));
+      if (message.autoHide) update(id, { asideText: generateAsideText(message, response) });
       emitFlowEvent('interactive.message.response', { messageId: id, threadId: threadId as IdOf, response });
     },
     TOGGLE_COMPACTED: ({ markerId, compacted }) => {

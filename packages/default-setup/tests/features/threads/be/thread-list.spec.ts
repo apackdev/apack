@@ -4,7 +4,7 @@ import { startApp } from '@apackdev/tools/testing/harness';
 import { listThreads, tagsInUse, type ThreadList, type ThreadListArgs } from '#features/threads/be/thread-list.ts';
 import { addSession, addTurn } from '#features/agents/be/repository.ts';
 import type { Turn } from '#features/agents/entities.ts';
-import { transact, write } from '#generated/ears.ts';
+import { transact, update } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { threadCommands, threadQueries } from '#features/threads/be/repository/index.ts';
 import type { ThreadEntity } from '#features/threads/be/types.ts';
@@ -23,15 +23,15 @@ function thread(topic: string, { made = 1, visited, said, under, turn, ...fields
     const { id } = threadCommands.create({ topic, instructions: 'What it is about' });
     if (turn) {
       const session = addSession({ thread: id, provider: 'codex' });
-      write(id).set('turn', addTurn({ thread: id, session, state: turn, requests: [], endedAt: made }));
+      update(id, { turn: addTurn({ thread: id, session, state: turn, requests: [], endedAt: made }) });
     }
-    write(id).setMany({
+    update(id, {
       ...fields,
       timestamp: made,
       ...(visited && { lastVisitedTimestamp: visited }),
       ...(said && { lastMessageTimestamp: said }),
     });
-    if (!said) write(id).delete('lastMessageTimestamp');
+    if (!said) update(id, { lastMessageTimestamp: null });
     if (under) threadCommands.addLinks(under, [{ relation: 'parent_of', id }]);
     return id;
   });

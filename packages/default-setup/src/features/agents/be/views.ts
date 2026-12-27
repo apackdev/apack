@@ -87,7 +87,7 @@ export const agentViews = {
   sessions: ({ threadId }: { threadId: IdOf }): SessionInfo[] => {
     const turns = turnsOf(threadId);
     const last = turns.at(-1);
-    const plans = plansNext(query.ids(threadId).ofType('Thread').pickOne(['plan']));
+    const plans = plansNext(query.ids(threadId).ofType('Thread').first(['plan']));
     return sessionsOf(threadId)
       .toSorted((a, b) => a.createdAt - b.createdAt)
       .map((session) => {
@@ -122,10 +122,10 @@ export const agentViews = {
   waiting: (): WaitingRequest[] =>
     turnsIn('waiting')
       .flatMap(({ thread, session, requests }) => {
-        const topic = query.ids(thread).ofType('Thread').pickOne(['topic'])?.topic ?? '';
+        const topic = query.ids(thread).ofType('Thread').first(['topic'])?.topic ?? '';
         const agent = sessionById(session)!.provider;
         return requests.map(({ kind, messageId, blockId }) => {
-          const message = query.ids(messageId).ofType('Message').pickOne(['text', 'timestamp']);
+          const message = query.ids(messageId).ofType('Message').first(['text', 'timestamp']);
           const title = inOneLine(message?.text ?? '');
           return { threadId: thread, topic, agent, kind, messageId, blockId, title, since: message?.timestamp ?? 0 };
         });
@@ -139,7 +139,7 @@ export const agentViews = {
     return {
       ...usage,
       threads: threads.map((sum) => {
-        const { topic = '', shortCode = '' } = query.ids(sum.thread).ofType('Thread').pickOne(['topic', 'shortCode']) ?? {};
+        const { topic = '', shortCode = '' } = query.ids(sum.thread).ofType('Thread').first(['topic', 'shortCode']) ?? {};
         return { ...sum, topic, shortCode };
       }),
     };

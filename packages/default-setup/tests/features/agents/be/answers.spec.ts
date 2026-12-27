@@ -17,9 +17,9 @@ const work = agentsAtWork();
 /** The plans of a thread, in the order they were made */
 const planContentsOf = (thread: IdOf) =>
   query
-    .ids(thread)
-    .out('has', 'Artifact')
-    .pick(['content'] as const)
+    .of('Artifact')
+    .where('thread', thread)
+    .all(['content'])
     .map(({ content }) => content as PlanArtifactContent);
 /** How far each of them is */
 const plansOf = (thread: IdOf) => planContentsOf(thread).map(({ notes, status }) => `${notes}: ${status}`);
@@ -202,7 +202,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       work.fakes.release('wonder');
       await one.quiet();
       expect(one.shown().slice(-2)).toEqual([expect.stringMatching(/^asked: Canceled — /), 'assistant: blue it is']);
-      const { props } = query.ids(asked.open.blockId).ofType('Block').pickOne(['props'])!;
+      const { props } = query.ids(asked.open.blockId).ofType('Block').first(['props'])!;
       expect(props).toMatchObject({ closed: true });
     });
 
@@ -332,7 +332,7 @@ it('says how many questions it has where they are several, as the block shows ea
       const id = addTurn({ thread: one.thread, session: one.session().id, state: 'waiting', requests: [] });
       const request = { kind: 'question' as const, questions: questions.map((question) => ({ id: question, question, options: [] })) };
       const { messageId } = putRequest(turnById(id)!, 'ask-1', request);
-      return query.ids(messageId).ofType('Message').pickOne(['text'])!.text;
+      return query.ids(messageId).ofType('Message').first(['text'])!.text;
     });
   expect(asked('Which colour?')).toBe('Which colour?');
   expect(asked('Which colour?', 'How big?')).toBe('The agent has 2 questions');
@@ -358,14 +358,14 @@ describe('a secret', () => {
       return id;
     });
     const [open] = turnById(turn)!.requests;
-    return { one, turn, open, props: () => query.ids(open.blockId).ofType('Block').pickOne(['props'])!.props };
+    return { one, turn, open, props: () => query.ids(open.blockId).ofType('Block').first(['props'])!.props };
   };
 
   it('is kept nowhere', () => {
     const { turn, open, props } = waiting();
     transact(() => settleRequest(turnById(turn)!, open, { kind: 'input', values: { name: 'me', key: 'hunter2' } }));
     expect(props()).toMatchObject({ closed: true, answer: { kind: 'input', values: { name: 'me' } } });
-    expect(JSON.stringify(query('Message').pickAll()) + JSON.stringify(props())).not.toContain('hunter2');
+    expect(JSON.stringify(query.of('Message').all()) + JSON.stringify(props())).not.toContain('hunter2');
   });
 
   it('reaches the agent that asked for it, with what else was filled in, and is in no row then either', async () => {
@@ -378,7 +378,7 @@ describe('a secret', () => {
     expect(await one.quiet()).toMatchObject({ state: 'done' });
     expect(one.shown().at(-1)).toBe('assistant: I was given: secret, where');
     expect(toldTo(work.fakes)).toMatch(/hunter2.*The south/s);
-    expect(JSON.stringify([query('Message').pickAll(), query('Block').pickAll(), query('Turn').pickAll()])).not.toContain('hunter2');
+    expect(JSON.stringify([query.of('Message').all(), query.of('Block').all(), query.of('Turn').all()])).not.toContain('hunter2');
   });
 
   it('is asked for no more once the app was restarted, since only the agent that asked could be told it', () => {

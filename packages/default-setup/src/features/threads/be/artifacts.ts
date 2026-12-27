@@ -10,18 +10,14 @@ const NAMED = ['title', 'artifactType', 'color', 'createdAt'] as const;
 
 /** What was made in a thread, the latest first */
 export const listArtifacts = (threadId: IdOf): ArtifactRow[] =>
-  query('Artifact')
-    .linkedWith(threadId)
-    .pick(NAMED)
-    .toSorted((a, b) => b.createdAt - a.createdAt)
-    .map(rowOf);
+  query.of('Artifact').where('thread', threadId).orderBy('createdAt', 'desc').all(NAMED).map(rowOf);
 
 /** One of them whole, `null` once it is gone */
 export function readArtifact(id: IdOf): ArtifactItem | null {
   const artifact = query
     .ids(id)
     .ofType('Artifact')
-    .pickOne([...NAMED, 'content'] as const);
+    .first([...NAMED, 'content']);
   return artifact ? { ...rowOf(artifact), content: artifact.content, metadata: { createdAt: artifact.createdAt } } : null;
 }
 

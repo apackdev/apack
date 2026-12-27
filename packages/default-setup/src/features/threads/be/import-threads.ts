@@ -3,10 +3,9 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { IdOf } from '@apackdev/sdk/define';
-import { untypedQuery } from '@apackdev/sdk/ears';
 import { restoreMediaRefs } from '@apackdev/sdk/utils';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
-import { transact, write } from '#generated/ears.ts';
+import { get, transact, update } from '#generated/ears.ts';
 import { settingsOf } from '#generated/settings.ts';
 import { EXPORT_FILE, EXPORT_VERSION, MESSAGE_FIELDS, type ExportedMessage, type ExportedThread } from './export-types.ts';
 import { chatCommands, threadCommands } from './repository/index.ts';
@@ -23,7 +22,7 @@ export function importThreads(folder: string): { created: number; errors: string
 
   for (const thread of read.threads) {
     try {
-      if (untypedQuery.withTrashed.ids(thread.id as IdOf).exists()) {
+      if (get(thread.id)) {
         errors.push(`"${thread.topic}" is already in apack, so it was skipped`);
       } else {
         // One that can't be taken in to its end is not there in part
@@ -75,7 +74,7 @@ function takeIn(thread: ExportedThread, folder: string): string[] {
     status: statuses.some(({ label }) => label === thread.status) ? thread.status : undefined,
     tags: thread.tags?.filter((tag) => tags.some(({ name }) => name === tag)),
   });
-  write(id).setMany({ agent, plan });
+  update(id, { agent, plan });
   for (const message of thread.messages) takeInMessage(id, message, folder);
 
   return thread.artifacts.flatMap(({ title = '', ...artifact }) => {
@@ -90,13 +89,13 @@ function takeIn(thread: ExportedThread, folder: string): string[] {
 
 function takeInMessage(threadId: IdOf, message: ExportedMessage, folder: string): void {
   const said = Object.fromEntries(MESSAGE_FIELDS.map((field) => [field, message[field]])) as unknown as ExportedMessage;
-  const { id } = chatCommands.addMessage({ ...said, threadId, blocks: message.blocks?.map(asOver), skipRelink: true });
+  const { id } = chatCommands.addMessage({ ...said, threadId, blocks: message.blocks?.map(asOver) });
   // Its pictures are kept with it, and it has another id here
   const { text, references } = said;
   const shown = restoreMediaRefs(text, id, folder);
-  if (shown !== text) write(id).set('text', shown);
+  if (shown !== text) update(id, { text: shown });
   const images = references?.images?.map((image) => ({ ...image, url: restoreMediaRefs(image.url, id, folder) }));
-  if (images) write(id).set('references', { ...references, images });
+  if (images) update(id, { references: { ...references, images } });
 }
 
 /** Nothing waits here for an answer that an agent waited for where the thread is from */

@@ -64,9 +64,10 @@ const openTabs = async (window: BrowserWindow, ...urls: string[]) => {
   return ids;
 };
 const visits = () =>
-  query('BrowserVisit')
+  query
+    .of('BrowserVisit')
     .orderBy('url')
-    .pick(['url', 'title', 'visits', 'typed'])
+    .all(['url', 'title', 'visits', 'typed'])
     .map(({ id: _id, ...visit }) => visit);
 
 it('has an empty tab once it is shown with none, and none in place of the last that is closed', async () => {

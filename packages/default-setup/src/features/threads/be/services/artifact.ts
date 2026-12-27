@@ -5,7 +5,7 @@
  * which run again after each of these writes, so nothing here tells a window anything.
  */
 
-import { getAttr, transact } from '#generated/ears.ts';
+import { getField, transact } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 
 import { chatCommands } from '../repository/index.ts';
@@ -35,7 +35,7 @@ function create(options: CreateArtifactOptions): { artifactId: IdOf } {
 
 /** An artifact's content as it is stored, or nothing when there is no such artifact */
 function contentOf(artifactId: IdOf): unknown {
-  return getAttr(artifactId, 'content');
+  return getField(artifactId, 'content');
 }
 
 /** Patches an artifact's title and/or content in place, for one that changes after it was made */

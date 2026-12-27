@@ -17,7 +17,7 @@ const pagesOf = (files: Record<string, string>, pack = 'setup'): FolderPage[] =>
 
 const GUIDE = { 'guide/index.md': 'All of it', 'guide/start.md': 'Begin here', 'guide/end.md': 'That is all', 'tips.md': 'Some' };
 
-const idOf = (title: string): PageId => query.withTrashed('Document').where('title', title).ids()[0];
+const idOf = (title: string): PageId => query.of('Document', { includeTrashed: true }).where('title', title).ids()[0];
 const page = (title: string) => views.byId({ id: idOf(title) })!;
 
 /** The app with a page of the user's and a pack's pages */
@@ -77,9 +77,9 @@ describe('the pages of a pack', () => {
 
   it('are nobody’s edit when nothing changed', async () => {
     await installed();
-    const before = query('Document').pickAll();
+    const before = query.of('Document').all();
     applyShipped('setup', pagesOf(GUIDE));
-    expect(query('Document').pickAll()).toEqual(before);
+    expect(query.of('Document').all()).toEqual(before);
   });
 });
 

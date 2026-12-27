@@ -13,7 +13,7 @@ export const agentOfNewThreads = (): AgentProvider => firstThatIsOn(settings().d
 export const agentOfShortAnswers = (): AgentProvider => firstThatIsOn(settings().oneOffAgent, settings().defaultAgent, lastAgent());
 
 /** Whether the next turn of a thread plans: as the thread is set to, or else as new ones start */
-export const plansNext = (thread?: { plan?: boolean }): boolean => thread?.plan ?? settings().plansFirst;
+export const plansNext = (thread?: { plan?: boolean } | null): boolean => thread?.plan ?? settings().plansFirst;
 
 /** The first of them the app has and the user has not turned off, or else whichever there is */
 function firstThatIsOn(...ids: Array<string | undefined>): AgentProvider {

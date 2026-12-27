@@ -3,7 +3,7 @@
 import type { ChangesOf, CommandScope } from '@apackdev/sdk/define';
 import { truncateResult } from '@apackdev/sdk/utils/pure';
 import { errorMessage, isEqual } from '@apackdev/sdk/utils/pure';
-import { create, query, update, write } from '#generated/ears.ts';
+import { create, destroy, query, update } from '#generated/ears.ts';
 import { settingsOf } from '#generated/settings.ts';
 import type { Script } from './entities.ts';
 import { takeIn, writeExport, type ImportArgs, type ImportRefusals } from './files.ts';
@@ -17,28 +17,28 @@ import { runScript } from './run/run.ts';
 type Changes = Omit<ChangesOf<typeof Script>, 'overrides'>;
 
 export const add = ({ kind, label, ...more }: Pick<ScriptFields, 'kind' | 'label'> & Partial<ScriptFields>): string =>
-  create('Script', { category: 'General', params: NO_PARAMS, code: '', ...more, kind, label }).id();
+  create('Script', { category: 'General', params: NO_PARAMS, code: '', ...more, kind, label });
 
 export function change({ id, changes }: { id: string; changes: Changes }, { refuse }: CommandScope<'not-found'>): void {
   const script = findScript(id);
   if (!script) throw refuse('not-found', 'This script was deleted');
-  update(script.rowId ?? create('Script', { ...fieldsOf(script), overrides: { id, code: script.code } }).id(), changes);
+  update(script.rowId ?? create('Script', { ...fieldsOf(script), overrides: { id, code: script.code } }), changes);
 }
 
 export function duplicate({ id }: { id: string }, { refuse }: CommandScope<'not-found'>): string {
   const script = findScript(id);
   if (!script) throw refuse('not-found', 'This script was deleted');
-  return create('Script', { ...fieldsOf(script), label: `${script.label} (copy)` }).id();
+  return create('Script', { ...fieldsOf(script), label: `${script.label} (copy)` });
 }
 
 /** Deletes what the user made: a script of their own is gone, and one made of a shipped script is what its pack ships again */
 export function remove({ ids }: { ids: string[] }): void {
-  for (const { id, rowId } of findScripts()) if (rowId && ids.includes(id)) write(rowId).destroy();
+  for (const { id, rowId } of findScripts()) if (rowId && ids.includes(id)) destroy(rowId);
 }
 
 /** Calls a category by another name in every script of the user's. What a pack ships stays where the pack puts it */
 export function renameCategory({ from, to }: { from: string; to: string }): void {
-  for (const { id } of query('Script').where('category', from).pickAll()) update(id, { category: to });
+  for (const id of query.of('Script').where('category', from).ids()) update(id, { category: to });
   const settings = settingsOf('scripts');
   const color = settings.get().categoryColors[from];
   if (color !== undefined) settings.set({ path: ['categoryColors', to], value: color });

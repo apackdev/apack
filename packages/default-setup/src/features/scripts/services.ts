@@ -1,7 +1,19 @@
 // What scripts call as `services.data` and `services.scripts`.
 import type { IdOf } from '@apackdev/sdk/define';
 import { WRITE_HELPER_NAMES } from '@apackdev/sdk/services';
-import { transact, untypedCreate, untypedQuery, untypedUpdate, untypedWrite } from '@apackdev/sdk/ears';
+import {
+  destroy,
+  restore,
+  transact,
+  trash,
+  untypedCreate,
+  untypedLink,
+  untypedQuery,
+  untypedUnlink,
+  untypedUnlinkAll,
+  untypedUpdate,
+  type WeightedLinkOptions,
+} from '@apackdev/sdk/ears';
 import { untypedAsk } from '@apackdev/sdk/events';
 import { findScripts, servicesFor } from './find.ts';
 import { runScript, type ScriptRunOptions } from './run/run.ts';
@@ -14,21 +26,37 @@ const CONSOLE = 'host/developer';
  * `transact` is kept together, or not at all when that throws
  */
 export const data = {
-  /** `services.data.query('Thread').where('status', 'open').pickAll()` */
+  /** `services.data.query.of('Thread').where('status', 'open').all()` */
   query: untypedQuery,
   /** Creates a row, and answers its id */
-  create: (type: string, fields: Record<string, unknown>): IdOf => transact(() => untypedCreate(type, fields).id()),
+  create: (type: string, fields: Record<string, unknown>): IdOf => transact(() => untypedCreate(type, fields)),
   /** Changes the fields given and no other. `null` clears one that may be absent */
   update(id: string, changes: Record<string, unknown>): void {
     transact(() => untypedUpdate(id as IdOf, changes));
   },
   /** Deletes a row, and every link to it or from it */
   remove(id: string): void {
-    transact(() => untypedWrite(id as IdOf).destroy());
+    transact(() => destroy(id as IdOf));
   },
-  /** Writes what else there is of a row, its links for one: `services.data.write(id, (row) => row.link('part_of', list))` */
-  write(id: string, change: (row: ReturnType<typeof untypedWrite>) => void): void {
-    transact(() => change(untypedWrite(id as IdOf)));
+  /** Puts a row in the trash, where it keeps its links and no query finds it */
+  trash(id: string): void {
+    transact(() => trash(id as IdOf));
+  },
+  /** Takes a row out of the trash again */
+  restore(id: string): void {
+    transact(() => restore(id as IdOf));
+  },
+  /** Links a row to another: `services.data.link(id, 'part_of', list)` */
+  link(source: string, kind: string, target: string, options?: WeightedLinkOptions): void {
+    transact(() => untypedLink(source as IdOf, kind, target as IdOf, options));
+  },
+  /** Takes a link away */
+  unlink(source: string, kind: string, target: string): void {
+    transact(() => untypedUnlink(source as IdOf, kind, target as IdOf));
+  },
+  /** Takes away every link that leaves a row, of one kind or of all */
+  unlinkAll(source: string, kind?: string): void {
+    transact(() => untypedUnlinkAll(source as IdOf, kind));
   },
   transact,
   /**

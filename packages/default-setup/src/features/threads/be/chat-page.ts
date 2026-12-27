@@ -22,7 +22,7 @@ const FIELDS = [
 
 /** The thread with its last `limit` messages and the queued ones, or `null` once it is gone */
 export function chatPage(threadId: IdOf, limit: number): ChatPage | null {
-  const thread = query.ids(threadId).ofType('Thread').pickOne(FIELDS);
+  const thread = query.ids(threadId).ofType('Thread').first(FIELDS);
   if (!thread) return null;
   const { lastVisitedTimestamp: _visited, turn: latest, ...shown } = thread;
   const turn = latest && turnById(latest);
@@ -46,7 +46,7 @@ export function chatPage(threadId: IdOf, limit: number): ChatPage | null {
 export function shownMessage(id: IdOf): ShownMessage | null {
   const message = chatQueries.messageById(id);
   if (message?.sender === 'marker') {
-    const summed = query.ids(id).out('compacts', 'Message').pick(['compacted']);
+    const summed = query.ids(id).out('compacts', 'Message').all(['compacted']);
     return { ...message, isOpen: summed.some(({ compacted }) => !compacted) };
   }
   const turn = message?.sender === 'assistant' && message.turn ? turnById(message.turn) : undefined;

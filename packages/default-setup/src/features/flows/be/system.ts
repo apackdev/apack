@@ -5,6 +5,7 @@ import type { ContractAsks, IncomingOnlyEventsOf, NormalizeAsks } from '@apackde
 import type { HostLifecycleEvents } from '@apackdev/sdk/framework';
 import { createLogger } from '@apackdev/sdk/events';
 import { answered } from '@apackdev/state';
+import { afterCommit } from '#generated/ears.ts';
 import { emitFlowEvent } from '#generated/events.ts';
 import { settingsOf } from '#generated/settings.ts';
 import { state } from '#generated/state.ts';
@@ -58,8 +59,9 @@ export const flowsSystem: SystemOf<Contract, FlowsShape> = state<
     };
   },
   on: {
+    // A run is in the history from its start, and the history takes nothing while this step's unit is open
     FLOW_EVENT: ({ name, payload, flow }) => {
-      engine?.emit({ name, payload }, flow);
+      afterCommit(() => engine?.emit({ name, payload }, flow));
     },
     NOTICE: ({ title, text, run }, { data }) => ({ data: { notices: withNotice(data.notices, { title, text, run }) } }),
     CLIENT_CONNECTED: (_event, { data }) => {
@@ -85,9 +87,11 @@ export const flowsSystem: SystemOf<Contract, FlowsShape> = state<
     }),
   },
   answers: {
-    runNow: ({ flow, trigger, payload }, { refuse }) => {
+    runNow: async ({ flow, trigger, payload }, { refuse }) => {
       const started = flow.triggers.find(({ id }) => id === trigger);
       if (!started) throw refuse('not-found', 'The trigger was deleted');
+      // As for an event: the run starts once this step's unit is closed
+      await new Promise<void>(afterCommit);
       return engine!.runNow(flow, started, payload);
     },
     stop: ({ run }) => engine!.stop(run),

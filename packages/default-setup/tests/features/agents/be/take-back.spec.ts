@@ -9,7 +9,7 @@ import { changeSession } from '#features/agents/be/repository.ts';
 import { takeBack } from '#features/agents/be/take-back.ts';
 import { noteUserChange } from '#features/code/be/services/user-changes.ts';
 import type { TurnTakenBack } from '#features/threads/be/types.ts';
-import { getAttr, transact } from '#generated/ears.ts';
+import { getField, transact } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { rememberFolder } from '#features/code/be/last-folder.ts';
 import { settingsOf } from '#generated/settings.ts';
@@ -45,7 +45,7 @@ async function diffOf(one: Chat, script: string, meanwhile?: () => unknown): Pro
 /** Asks for a turn to be taken back, and answers what came of it */
 async function takingBack(artifactId: IdOf, overwrite?: string[]): Promise<TurnTakenBack | undefined> {
   await takeBack({ artifactId, overwrite }, scope);
-  return (getAttr(artifactId, 'content') as { turn: { taken?: TurnTakenBack } }).turn.taken;
+  return (getField(artifactId, 'content') as { turn: { taken?: TurnTakenBack } }).turn.taken;
 }
 
 it('puts back what the turn changed and deleted, and removes what it made', async () => {

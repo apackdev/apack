@@ -135,6 +135,8 @@ it('renders current block bindings inside conversation node views and drops disa
   const message: Message = {
     id: 'Message-block',
     entityType: 'Message',
+    thread: 'Thread-1',
+    place: 0,
     timestamp: 0,
     createdAt: 0,
     sender: 'assistant',
@@ -178,6 +180,8 @@ it('keeps a message body mounted when its aside is expanded and collapsed', asyn
   const message: Message = {
     id: 'Message-viewer',
     entityType: 'Message',
+    thread: 'Thread-1',
+    place: 0,
     timestamp: 0,
     createdAt: 0,
     sender: 'assistant',

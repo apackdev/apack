@@ -1,6 +1,6 @@
 // What the windows read of the pages, and which of them hear of a change.
 import { describe, expect, it } from 'vitest';
-import { create, query, write } from '#generated/ears.ts';
+import { create, destroy, get, query, transact, trash, update } from '#generated/ears.ts';
 import { linksIn } from '#features/pages/links.ts';
 import type { PageId } from '#features/pages/entities.ts';
 import { pagesService } from '#features/pages/service.ts';
@@ -16,7 +16,7 @@ const value = async <T>(watched: { next(): Promise<{ ok: boolean; value?: T }> }
 describe('typing in a page', () => {
   it('reaches the windows that show it, and neither the tree nor the others', async () => {
     const { run, watch, settle } = await startPages();
-    const [first, second] = [create('Document', { content: 'one' }).id(), create('Document', { content: 'two' }).id()];
+    const [first, second] = [create('Document', { content: 'one' }), create('Document', { content: 'two' })];
     const [tree, one, other] = [watch('tree'), watch('byId', { id: first }), watch('byId', { id: second })];
     await Promise.all([tree.next(), one.next(), other.next()]);
     await answered(run.save({ id: second, field: 'content', text: 'two, typed', base: 'two' }));
@@ -32,7 +32,7 @@ describe('typing in a page', () => {
 
   it('reaches the page a link in it leads to', async () => {
     const { run, watch } = await startPages();
-    const [from, to] = [create('Document', { title: 'From' }).id(), create('Document', { title: 'To' }).id()];
+    const [from, to] = [create('Document', { title: 'From' }), create('Document', { title: 'To' })];
     const backlinks = watch('backlinks', { id: to });
     expect(await value(backlinks)).toEqual([]);
     const text = `See ${linkTo(to, 'there')} and ${linkTo(from, 'here')}`;
@@ -42,12 +42,31 @@ describe('typing in a page', () => {
     await answered(run.save({ id: from, field: 'content', text: 'See there', base: text }));
     expect(await value(backlinks)).toEqual([]);
   });
+
+  it('reaches no page whose id only begins like that of the one it leads to', async () => {
+    await startPages();
+    const [one, twelve] = ['Document-1', 'Document-12'] as PageId[];
+    for (const id of [one, twelve]) create('Document', { id });
+    create('Document', { title: 'To 1', content: linkTo(one, 'x') });
+    create('Document', { title: 'To 12', content: linkTo(twelve, 'x') });
+    expect([one, twelve].map((id) => views.backlinks({ id }).map(({ title }) => title))).toEqual([['To 1'], ['To 12']]);
+  });
+});
+
+it('titles are sorted as people sort them, with capitals or without', async () => {
+  await startPages();
+  const to = create('Document', { title: 'd' });
+  for (const title of ['b', 'C', 'a']) create('Document', { title, tags: ['x'], content: linkTo(to, 'x') });
+  const titlesOf = (pages: { title: string }[]) => pages.map(({ title }) => title);
+  expect(titlesOf(views.references())).toEqual(['a', 'b', 'C', 'd']);
+  expect(titlesOf(views.backlinks({ id: to }))).toEqual(['a', 'b', 'C']);
+  expect(titlesOf(views.search({ text: '', tag: 'x' }))).toEqual(['a', 'b', 'C']);
 });
 
 describe('a page that is open', () => {
   it('is still there in the trash, which it says, and nothing once it is gone', async () => {
     const { run, watch } = await startPages();
-    const id = create('Document', { title: 'Doomed', content: 'text' }).id();
+    const id = create('Document', { title: 'Doomed', content: 'text' });
     const open = watch('byId', { id });
     expect(await value(open)).not.toHaveProperty('trashedAt');
     await answered(run.trash({ ids: [id] }));
@@ -61,19 +80,19 @@ describe('the pages opened last', () => {
   it('come latest first, as many as are asked for', async () => {
     const { run } = await startPages();
     const [oldest] = [3, 9, 7, undefined].map((seenAt) =>
-      create('Document', { title: String(seenAt), seenAt, createdAt: 5, updatedAt: 5 }).id(),
+      create('Document', { title: String(seenAt), seenAt, createdAt: 5, updatedAt: 5 }),
     );
     expect(views.recent({ limit: 2 }).map(({ title }) => title)).toEqual(['9', '7']);
     await answered(run.seen({ id: oldest }));
     expect(views.recent({ limit: 9 }).map(({ title }) => title)).toEqual(['3', '9', '7']);
-    expect(query.ids(oldest).pickOne()?.updatedAt, 'to open a page is no edit').toBe(5);
+    expect(get(oldest)?.updatedAt, 'to open a page is no edit').toBe(5);
   });
 });
 
 describe('what a text can refer to', () => {
   it('is every page that is not in the trash: those open last first, then by their titles', async () => {
     const { run } = await startPages();
-    const [gone] = ['Gone', 'Shopping', 'Plans'].map((title) => create('Document', { title }).id());
+    const [gone] = ['Gone', 'Shopping', 'Plans'].map((title) => create('Document', { title }));
     create('Document', { title: 'Taxes', seenAt: 3 });
     create('Document', { title: 'Diary', seenAt: 9 });
     await answered(run.trash({ ids: [gone] }));
@@ -101,7 +120,7 @@ describe('a search', () => {
 
   it('doesn’t find the address of a link', async () => {
     await startPages();
-    const to = create('Document', { title: 'Plans' }).id();
+    const to = create('Document', { title: 'Plans' });
     create('Document', { title: 'Home', content: `${linkTo(to, 'my plans')} and [the web](https://example.com/page)` });
     expect(titles('page')).toEqual([]);
     expect(titles('plans').toSorted()).toEqual(['Home', 'Plans']);
@@ -117,6 +136,13 @@ describe('a search', () => {
     expect(titles('')).toEqual([]);
   });
 
+  it('takes no tag for another that is a part of it', async () => {
+    await startPages();
+    for (const tag of ['work', 'workshop']) create('Document', { title: `about ${tag}`, tags: [tag] });
+    expect(titles('', 'work')).toEqual(['about work']);
+    expect(titles('about', 'work')).toEqual(['about work']);
+  });
+
   it('answers whatever is typed', async () => {
     await startPages();
     create('Document', { title: 'What is it?', content: 'a "quote", and more: 50% (or less)' });
@@ -127,7 +153,7 @@ describe('a search', () => {
 
   it('finds none in the trash', async () => {
     const { run } = await startPages();
-    const id = create('Document', { title: 'Doomed' }).id();
+    const id = create('Document', { title: 'Doomed' });
     await answered(run.trash({ ids: [id] }));
     expect(titles('doomed')).toEqual([]);
   });
@@ -136,7 +162,7 @@ describe('a search', () => {
 describe('the slash commands', () => {
   it('are the pages of that type, by the word they are typed by, with what they say and refer to', async () => {
     await startPages();
-    const style = create('Document', { title: 'Style' }).id();
+    const style = create('Document', { title: 'Style' });
     const content = `Sum up … in this ${linkTo(style, 'style')}`;
     create('Document', { title: '/Sum it up', description: 'In a few lines', content, type: 'command' });
     create('Document', { title: 'greet', type: 'command' });
@@ -159,7 +185,7 @@ describe('the tags', () => {
   it('are those that pages have, each with how many', async () => {
     const { run } = await startPages();
     for (const tags of [['b', 'a'], ['a'], []]) create('Document', { tags });
-    await answered(run.trash({ ids: [create('Document', { tags: ['a', 'gone'] }).id()] }));
+    await answered(run.trash({ ids: [create('Document', { tags: ['a', 'gone'] })] }));
     expect(views.tags()).toEqual([
       { name: 'a', count: 2 },
       { name: 'b', count: 1 },
@@ -172,7 +198,7 @@ describe('what the pages cost to read', () => {
     await startPages();
     const top = pagesService.add({ title: 'Page of all' });
     const reads = [10, 60].map((count) => {
-      while (query('Document').count() < count) pagesService.add({ title: 'Page', content: 'text' }, { target: top });
+      while (query.of('Document').count() < count) pagesService.add({ title: 'Page', content: 'text' }, { target: top });
       return [() => views.tree(), () => views.search({ text: 'page' })].map((read: () => unknown) => measureStorage(read).work.readCalls);
     });
     expect(reads[1]).toEqual(reads[0]);
@@ -191,14 +217,24 @@ describe('the links of a page', () => {
         ' ',
       );
       const what = next(6);
-      if (!query.withTrashed.ids(id).exists()) create('Document', { id, content });
-      else if (what === 0) write(id).destroy();
-      else if (what === 1) write(id).trash();
-      else write(id).set('content', content);
-      for (const page of query.withTrashed('Document').pickAll()) {
+      if (!get(id)) create('Document', { id, content });
+      else if (what === 0) destroy(id);
+      else if (what === 1) trash(id);
+      else update(id, { content });
+      for (const page of query.of('Document', { includeTrashed: true }).all()) {
         expect(page.links).toEqual(linksIn(page.content).filter((link) => link !== page.id));
       }
     }
-    expect(query.withTrashed('Document').count()).toBeGreaterThan(2);
+    expect(query.of('Document', { includeTrashed: true }).count()).toBeGreaterThan(2);
+  });
+
+  it('are written only when the text makes others', async () => {
+    await startPages();
+    const link = linkTo('Document-1' as PageId, 'x');
+    const id = create('Document', { content: link });
+    const writes = [`${link} and more`, 'none'].map(
+      (content) => measureStorage(() => transact(() => update(id, { content }))).work.writeOps,
+    );
+    expect(writes).toEqual([1, 2]);
   });
 });

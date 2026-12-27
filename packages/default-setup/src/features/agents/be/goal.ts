@@ -27,7 +27,7 @@ function goalPrompt({ text, turns }: Pick<AgentGoal, 'text' | 'turns'>): string 
 export function goOnWithGoal({ session: sessionId, thread, reply }: Turn): void {
   const goal = sessionById(sessionId)?.goal;
   if (goal?.state !== 'active') return;
-  const said = reply && query.ids(reply).ofType('Message').pickOne(['text'])?.text;
+  const said = reply && query.ids(reply).ofType('Message').first(['text'])?.text;
   // Before its first turn it was never told of this goal, and speaks of the one it had
   if (goal.turns > 0 && said && REACHED.test(said)) {
     changeSession(sessionId, { goal: { ...goal, state: 'reached' } });

@@ -44,8 +44,8 @@ const names = (pages: readonly { id: string }[]) => pages.map(({ id }) => nameOf
 describe('the order of the tree', () => {
   const row = (name: string) => ({ id: idOf(name) });
   const place = (source: string, target: string, weight: number): Place => ({
-    source: source === TOP ? TOP : idOf(source),
-    target: idOf(target),
+    sourceId: source === TOP ? TOP : idOf(source),
+    targetId: idOf(target),
     weight,
   });
 

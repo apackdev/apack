@@ -7,7 +7,7 @@ import { byRole, mount, press, settle, unmountAll } from '@apackdev/sdk/testing/
 import { formatDateTime } from '@apackdev/ui/format';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { effectScope, nextTick } from 'vue';
-import { query } from '#generated/ears.ts';
+import { get, query } from '#generated/ears.ts';
 import { settingsOf } from '#generated/settings.ts';
 import { followPacks } from '#features/pages/pack-pages.ts';
 import type { PageId } from '#features/pages/entities.ts';
@@ -46,7 +46,7 @@ afterEach(() => {
   broken.clear();
 });
 
-const stored = (id: PageId) => query.withTrashed.ids(id).pickOne();
+const stored = (id: PageId) => get(id);
 /** What the keys go to, by its name */
 const focused = () => document.activeElement?.getAttribute('aria-label');
 const chosen = () =>
@@ -88,7 +88,7 @@ describe('a page', () => {
     await press('Enter');
     await expect.poll(focused).toBe('Page text');
     textField().editor!.commands.insertContent('First, a list');
-    const [plans] = query('Document').ids();
+    const [plans] = query.of('Document').ids();
     await expect.poll(() => stored(plans)!.content).toBe('First, a list');
     await expect.poll(shown).toContain('Saved');
   });
@@ -284,7 +284,7 @@ describe('the tree', () => {
 
     await choose(rowOf('Taxes'), 'Add to favorites');
     await expect
-      .poll(() => query('Document').where('favorite', true).pick(['title']))
+      .poll(() => query.of('Document').where('favorite', true).all(['title']))
       .toMatchObject([{ title: 'Plans' }, { title: 'Taxes' }]);
     await choose(rowOf('Plans'), 'Delete');
     await expect.poll(() => names()).toEqual(['Home', 'Shopping']);
@@ -307,7 +307,7 @@ describe('the tree', () => {
     await expect.poll(() => names()).toEqual(['Garden']);
     expect(shown()).not.toContain('Drop Markdown or text files');
     await expect.poll(() => titleField().value).toBe('Garden');
-    expect(stored(query('Document').ids()[0])!.content).toBe('# To do\n\nPaint');
+    expect(stored(query.of('Document').ids()[0])!.content).toBe('# To do\n\nPaint');
     await expect
       .poll(() => prompts.notices)
       .toMatchObject([{ title: 'Only Markdown and text files can become pages', text: 'Skipped 1 file.' }]);
@@ -367,7 +367,7 @@ describe('a page that is deleted', () => {
     click(byRole('button', 'Empty trash…'));
     await expect.poll(shown).toContain('Trash is empty');
 
-    expect([stored(plans), stored(untitled)]).toEqual([undefined, undefined]);
+    expect([stored(plans), stored(untitled)]).toEqual([null, null]);
     const asked = { title: 'Permanently delete “Plans”?', text: "This also deletes 1 subpage and can't be undone." };
     expect(prompts.confirmations).toMatchObject([asked, asked, { title: 'Permanently delete 1 page?' }]);
   });
@@ -405,7 +405,7 @@ describe('a page that a pack ships', () => {
     await press('Escape');
 
     textField().editor!.commands.setContent('Mine');
-    const [tips] = query('Document').ids();
+    const [tips] = query.of('Document').ids();
     await expect.poll(() => stored(tips)!.content).toBe('Mine');
     await choose(menu, 'Reset…');
     await expect.poll(() => textField().textContent).toBe('Some');

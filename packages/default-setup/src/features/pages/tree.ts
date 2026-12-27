@@ -13,9 +13,9 @@ export interface PageEntry extends Pick<Document, (typeof ENTRY_FIELDS)[number]>
 
 /** An edge of `has_page`: a page's place under another, or under `TOP` */
 export interface Place {
-  source: string;
-  target: string;
-  weight?: number;
+  sourceId: string;
+  targetId: string;
+  weight: number;
 }
 
 export const titleOf = (page: { title: string }): string => page.title.trim() || 'Untitled';
@@ -37,13 +37,13 @@ export function inTreeOrder<Row extends { id: PageId }>(rows: readonly Row[], pl
   const byId = new Map<string, Row>(rows.map((row) => [row.id, row]));
   const under = new Map<string, Row[]>();
   const placed = new Set<Row>();
-  for (const { source, target } of places.toSorted((a, b) => (a.weight ?? 0) - (b.weight ?? 0))) {
-    const row = byId.get(target);
-    if (!row || (source !== TOP && !byId.has(source))) continue;
+  for (const { sourceId, targetId } of places.toSorted((a, b) => a.weight - b.weight)) {
+    const row = byId.get(targetId);
+    if (!row || (sourceId !== TOP && !byId.has(sourceId))) continue;
     placed.add(row);
-    const siblings = under.get(source);
+    const siblings = under.get(sourceId);
     if (siblings) siblings.push(row);
-    else under.set(source, [row]);
+    else under.set(sourceId, [row]);
   }
   const list: (Row & { parent?: PageId })[] = [];
   const add = (row: Row, parent?: PageId) => {

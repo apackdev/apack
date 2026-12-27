@@ -9,7 +9,7 @@ import {
   type RunTree,
 } from '@apackdev/sdk/services';
 import type { ParamSchema } from '@apackdev/sdk/define';
-import { untypedQuery } from '@apackdev/sdk/ears';
+import { afterCommit, untypedQuery } from '@apackdev/sdk/ears';
 import { getFlowEvents } from '@apackdev/sdk/framework';
 import { isPlainObject, isTruncated } from '@apackdev/sdk/utils/pure';
 import { sampleOf } from '../model/shapes.ts';
@@ -17,7 +17,8 @@ import type { RunLog } from './runner.ts';
 
 export const historyLog: RunLog = {
   start: (entry) => services.runHistory.start(entry as RunNodeStart),
-  update: (id, details) => services.runHistory.update(id as RunNodeId, details),
+  // A step's code may say how far it is within a `transact` of its own, and the history takes nothing while that is open
+  update: (id, details) => afterCommit(() => services.runHistory.update(id as RunNodeId, details)),
   finish: (id, end, details) => services.runHistory.finish(id as RunNodeId, end, details),
 };
 
@@ -92,10 +93,10 @@ function eventAbout(schema: ParamSchema): unknown {
   const known = Object.entries(properties).map(([name, { 'x-entity': types }]) => {
     const row =
       types
-      && untypedQuery([...types])
+      && untypedQuery
+        .ofTypes([...types])
         .orderBy('updatedAt', 'desc')
-        .limit(1)
-        .pickAll()[0];
+        .first();
     if (!row) return {};
     return {
       ...Object.fromEntries(Object.keys(properties).flatMap((field) => (field in row ? [[field, row[field]]] : []))),

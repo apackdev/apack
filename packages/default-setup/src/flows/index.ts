@@ -23,7 +23,7 @@ const agentFailed = defineFlow({
                   id: 'thread',
                   type: 'action',
                   label: 'Look up its thread',
-                  code: "const thread = services.data.query.ids(params.event.threadId).pickOne(['topic']);\nreturn thread?.topic ?? 'a deleted thread';",
+                  code: "const thread = services.data.query.ids(params.event.threadId).first(['topic']);\nreturn thread?.topic ?? 'a deleted thread';",
                 },
                 {
                   id: 'tell',
@@ -64,7 +64,7 @@ const openThreads = defineFlow({
           label: 'Read the latest messages in open threads',
           code: `const open = params.steps.latest.rows.filter(({ status }) => status !== 'Done');
 const said = open.map(({ id, topic }) => {
-  const last = services.data.query.ids(id).out('contains', 'Message').reverse().limit(4).pick(['sender', 'text']).reverse();
+  const last = services.data.query.of('Message').where('thread', id).orderBy('createdAt', 'desc').limit(4).all(['sender', 'text']).toReversed();
   return ['# ' + topic, ...last.map(({ sender, text }) => sender + ': ' + text.slice(0, 1000))].join('\\n');
 });
 return said.join('\\n\\n');`,

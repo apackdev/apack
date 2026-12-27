@@ -91,7 +91,7 @@ describe("the code explorer's directory", () => {
     app = await startApp({ systems: ['code'] });
     await app.settle();
     expect(both()).toEqual([last, last]);
-    expect(query('LastFolder').count()).toBe(1);
+    expect(query.of('LastFolder').count()).toBe(1);
   });
 
   it('is where new threads work, whether the user opened it, made it the default one or starts in it', async () => {
