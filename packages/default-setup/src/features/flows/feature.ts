@@ -6,7 +6,7 @@ import { attention, palette, search } from '#features/flows/offers.ts';
 import { eventToTry, lastRuns, run, runs } from '#features/flows/run/history.ts';
 import { flows as flowsService } from '#features/flows/services.ts';
 import { all, byId, catalog } from '#features/flows/views.ts';
-import { flowsSystem } from './be/system.ts';
+import { flowsSystem, runNow } from './be/system.ts';
 import { settings } from './settings.ts';
 
 export const flows = defineFeature({
@@ -16,7 +16,7 @@ export const flows = defineFeature({
   settings,
   flowEvents,
   views: { all, byId, catalog, runs, run, lastRuns, eventToTry },
-  commands: { add, save, rename, setEnabled, duplicate, remove, importFiles, exportTo },
+  commands: { add, save, rename, setEnabled, duplicate, remove, importFiles, exportTo, runNow },
   system: flowsSystem,
   attention,
   search,

@@ -2,11 +2,14 @@
 // where whoever runs the code asks for units.
 import { describe, expect, it, vi } from 'vitest';
 import {
+  _assertNoUnit,
   _bindEars,
   _registerEnforcedWriteUnitReader,
   afterCommit,
   savepoint,
+  WriteInsideUnitError,
   WriteOutsideUnitError,
+  WROTE_INSIDE_A_STEP,
   WROTE_OUTSIDE_A_STEP,
   type AppEars,
   type EARS,
@@ -78,6 +81,47 @@ describe('a write outside a unit', () => {
     expect(() => note(ears, 'b')).toThrow(WriteOutsideUnitError);
     expect(ears.requireUnits(false)).toBe(true);
     note(ears, 'b');
+  });
+});
+
+describe('a write that is no part of a unit', () => {
+  it('is refused by name inside of one, however deep, and not once that is over', () => {
+    const { ears } = open();
+    const write = () => ears.assertNoUnit('log');
+    write();
+    ears.transact(() => {
+      expect(write).toThrow(WriteInsideUnitError);
+      expect(write).toThrow(`${WROTE_INSIDE_A_STEP}: Cannot call log()`);
+      expect(() => ears.transact(write)).toThrow(WriteInsideUnitError);
+      expect(write).toThrow(WriteInsideUnitError);
+    });
+    expect(() =>
+      ears.transact(() => {
+        throw new Error('boom');
+      }),
+    ).toThrow('boom');
+    write();
+  });
+
+  it('goes by the data that is bound, as what waits for a commit does, and with none there is no unit', () => {
+    const { ears } = open();
+    const write = () => _assertNoUnit('log');
+    const before = _bindEars(undefined);
+    try {
+      ears.transact(write);
+      _bindEars(ears);
+      expect(() => ears.transact(write)).toThrow(WriteInsideUnitError);
+      let said = false;
+      ears.transact(() =>
+        afterCommit(() => {
+          write();
+          said = true;
+        }),
+      );
+      expect(said).toBe(true);
+    } finally {
+      _bindEars(before);
+    }
   });
 });
 

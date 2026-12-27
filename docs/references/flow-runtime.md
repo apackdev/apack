@@ -19,8 +19,8 @@ ships and one a person made (`packages/sdk/src/define/flow.ts`). The files here 
 
 - **An event**, by its name. A feature says what it sends in `flowEvents`, and sends it with `emitFlowEvent`, which
   waits until the write it is said in is committed. A script sends one with `services.flows.emit(name, payload)`, to all
-  flows or to one. Every flow that is on and has a trigger for it starts. `app.started` comes once for each start of the
-  app, when its first window is open.
+  flows or to one, and it waits in the same way. Every flow that is on and has a trigger for it starts. `app.started`
+  comes once for each start of the app, when its first window is open.
 - **A schedule**, a cron expression in the computer's own time zone. `$.event` is then `{ at, date, time }`: the moment
   as a number, the day (`2026-12-23`) and the time of day (`09:00`). The clock looks at least once a minute, since a
   timer stands still while the computer sleeps. One that came several times during sleep starts the flow once, on
@@ -90,6 +90,11 @@ person began has the event it was run as if it had come, with `isByHand` beside 
 "Run manually" of it. A `run-flow` step has the other flow's run under it, which they call "Run by another flow". What is
 too long is cut, and says so. Runs are kept for 30 days (`packages/host/src/services/run-history.ts`). The screens
 read it by views, so an open run is shown as it goes on.
+
+What a run did stays when a write that it made is undone, so nothing of it is written inside a unit of the app's data:
+the history refuses that (`WriteInsideUnitError`). What is told in a unit waits for it to commit, and goes with it when
+it is undone: an event then starts no run, and what a step says of how far it is isn't recorded. Run now is an `async`
+command, which runs in no unit, and answers once the run is in the history.
 
 ## Shipped flows
 

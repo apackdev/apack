@@ -191,8 +191,9 @@ so a test runs it on fakes. `machine.ts` says where it is, and each concern's ha
 - **The database is held to the definitions of the packs that run** (`holdToRules`, `database/schema.ts`), again each time
   one is registered, and before its code runs. What a pack that is gone had stays, its rows found as before. A field that
   became another kind is refused while a row has anything in it.
-- Two databases are open: the data and the run history. **elmdb refuses a write to one while the thread is in a unit of
-  the other**, so what is written to the history because of a write to the data waits for that to commit (`afterCommit`).
+- Two databases are open: the data and the run history, whose runs stay when the step that caused them is undone. elmdb
+  takes no write to one while the thread is in a unit of the other, and **the history refuses it by name**
+  (`WriteInsideUnitError`): what is recorded because of a write to the data waits for that to commit (`afterCommit`).
 - A backup is checked whole before anything of the person's is touched, and the old data stays until the new is
   accepted. Half a backup is never taken for one: `metadata.json` is written last.
 - A tool may read beside a running app. One that writes takes `db-write.lock`, and an app that starts meanwhile refuses

@@ -3,29 +3,6 @@
 **Status: open.** The app, the tools and the shipped pack run on elmdb 3. This is what is left to do about the data, by
 subject. Each part can be done by itself, and none waits for another unless it says so.
 
-## The run history
-
-The history is a database of its own, since what a run did has to stay when the step that caused it is undone. elmdb
-refuses a write to one database while the thread is in a unit of another
-([why](https://github.com/apackdev/elmdb/blob/main/docs/v3/api-decisions.md)), so nothing of a run can be recorded while
-a unit of the app's data is open. Today each caller sees to that by itself: [the flows'
-system](../../packages/default-setup/src/features/flows/be/system.ts) starts a run after the step that asked for it has
-committed, and [the run's log](../../packages/default-setup/src/features/flows/run/history.ts) records a step's progress
-after the unit it was told in.
-
-What is left is to say that rule once, and to refuse what breaks it:
-
-- **A run starts after the commit that asks for it.** An event told in a unit that is undone starts nothing.
-- **"Run now" is asked outside a unit**, and is answered once the run is in the history.
-- **Progress told inside a `transact` is recorded when that commits**, and dropped with it when it is undone.
-- **The history refuses a write inside a unit of the app's data by name**, as a write outside a unit is refused
-  (`WriteOutsideUnitError`), so that a caller reads what to do instead of an engine's error.
-
-It keeps its own database and gets no thread of its own: an owner on another thread would let a step wait for its answer,
-at the price of a queue, frames, a supervisor and a way for each of them to fail. Test it on two real databases: a run
-started in a step that throws, progress in a `transact` that throws, a stop while a step still works, and a start after a
-kill. Take the refusal out once to see its test fail.
-
 ## Backups and restoring them
 
 - **One answer to what a backup holds.** The preview (`readBackupSummary`) goes by what `metadata.json` says, a restore
