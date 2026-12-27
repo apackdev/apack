@@ -1,5 +1,5 @@
 // Runs the flows, for as long as this system runs: it tells the engine which flows there are and what happens.
-import type { SystemOf } from '@apackdev/sdk/define';
+import type { CommandScope, FlowDefinition, SystemOf } from '@apackdev/sdk/define';
 import { boundEars } from '@apackdev/sdk/ears';
 import type { ContractAsks, IncomingOnlyEventsOf, NormalizeAsks } from '@apackdev/sdk/events';
 import type { HostLifecycleEvents } from '@apackdev/sdk/framework';
@@ -22,6 +22,20 @@ const logger = createLogger('flows');
 
 /** The engine of the system that is running */
 let engine: FlowEngine | undefined;
+
+/**
+ * Runs one trigger of a flow as it is on the screen, saved or not, as if this had just happened. Answers the id of the run,
+ * which is in the history by then. It is `async` so that it runs in no unit: the history takes no write inside of one
+ */
+export async function runNow(
+  { flow, trigger, payload }: { flow: FlowDefinition; trigger: string; payload: unknown },
+  { refuse }: CommandScope<'not-found'>,
+): Promise<string> {
+  const started = flow.triggers.find(({ id }) => id === trigger);
+  if (!started) throw refuse('not-found', 'The trigger was deleted');
+  if (!engine) throw new Error("Flows aren't running");
+  return engine.runNow(flow, started, payload);
+}
 
 interface FlowsShape {
   data: {
@@ -87,13 +101,6 @@ export const flowsSystem: SystemOf<Contract, FlowsShape> = state<
     }),
   },
   answers: {
-    runNow: async ({ flow, trigger, payload }, { refuse }) => {
-      const started = flow.triggers.find(({ id }) => id === trigger);
-      if (!started) throw refuse('not-found', 'The trigger was deleted');
-      // As for an event: the run starts once this step's unit is closed
-      await new Promise<void>(afterCommit);
-      return engine!.runNow(flow, started, payload);
-    },
     stop: ({ run }) => engine!.stop(run),
     seen: ({ run }, { data }) => answered(null, { data: { notices: withoutSeen(data.notices, run) } }),
   },

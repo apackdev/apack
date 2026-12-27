@@ -58,7 +58,13 @@ export type {
   WritableField,
   WriteOptions,
 } from './types.ts';
-export { _registerEnforcedWriteUnitReader, WROTE_OUTSIDE_A_STEP, WriteOutsideUnitError } from './write-unit.ts';
+export {
+  _registerEnforcedWriteUnitReader,
+  WROTE_INSIDE_A_STEP,
+  WROTE_OUTSIDE_A_STEP,
+  WriteInsideUnitError,
+  WriteOutsideUnitError,
+} from './write-unit.ts';
 
 let bound: AppEars | undefined;
 
@@ -87,6 +93,9 @@ export function _boundAppEars(): AppEars {
 
 /** The data this process has bound; throws when there is none */
 export const boundEars = (): Ears => _boundAppEars();
+
+/** Throws inside a unit of the bound data, for what `afterCommit` would have wait. With no data there is none @internal */
+export const _assertNoUnit = (operation: string): void => bound?.assertNoUnit(operation);
 
 /** Every operation, on whatever is bound as it is called */
 const operations: TypedEars<UntypedSchema> = {

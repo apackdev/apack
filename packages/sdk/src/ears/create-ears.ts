@@ -60,6 +60,8 @@ export interface AppEars extends Ears {
   changedBy(run: () => void): ReadonlySet<string>;
   /** Whether writes outside a unit are refused; answers whether they were */
   requireUnits(required: boolean): boolean;
+  /** Throws `WriteInsideUnitError` inside a unit: for a write to somewhere else, which would stay when the unit is undone */
+  assertNoUnit(operation: string): void;
   readonly embeddings: Embeddings;
   /** Counts what is asked of the database */
   readonly calls: CallCounting;
@@ -376,6 +378,7 @@ export function _createEars({ engine, rows, clock = Date, unitsOnly = false, fre
     },
 
     requireUnits: units.enforce,
+    assertNoUnit: units.assertNone,
     embeddings: createEmbeddings({ engine, rulesOf: rows.rulesOf, write: (run) => write('embed', run) }),
     calls: counting,
   };

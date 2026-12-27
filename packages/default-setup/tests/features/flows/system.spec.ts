@@ -1,16 +1,16 @@
 // The flows as the app runs them: what starts one, what it does, and what a window sees of that.
 import { definePack, type AttentionItem, type FlowDocument, type FlowStep, type FlowTrigger } from '@apackdev/sdk/define';
 import { onLog } from '@apackdev/sdk/events';
-import { settles } from '@apackdev/sdk/testing';
+import { settles, takeSystemErrors } from '@apackdev/sdk/testing';
 import { registerPack, startApp, unregisterPack, type TestApp } from '@apackdev/tools/testing/harness';
 import { beforeEach, describe, expect, it, onTestFinished } from 'vitest';
 import { eventToTry, lastRuns, run, runs } from '#features/flows/run/history.ts';
 import { flows } from '#features/flows/services.ts';
 import { pagesService } from '#features/pages/service.ts';
-import { create, query } from '#generated/ears.ts';
+import { create, query, transact } from '#generated/ears.ts';
 import { ask } from '#generated/events.ts';
 import { settingsOf } from '#generated/settings.ts';
-import { answered } from '../../_support/asks.ts';
+import { answered, refused } from '../../_support/asks.ts';
 
 let app: TestApp;
 beforeEach(async () => {
@@ -57,6 +57,35 @@ describe('something that happens', () => {
         { stepId: 'more', status: 'completed', result: 5 },
       ],
     });
+  });
+
+  it('starts nothing when the unit it was told in is undone, wherever that was, and a run when it is kept', async () => {
+    const id = await on('Listen', [code('from', 'return params.event.from;')]);
+    /** What the runs so far heard from, the last first. They take turns, so what was told before the one waited for is here too */
+    const heard = () => runs({ flow: id, limit: 9 }).map((ran) => run({ id: ran.id })!.result);
+    // From a command, from a run's step and from neither, an event reaches the flows by another way each time
+    const tellTwice = (from: string) => `
+      const { data, flows } = services;
+      try { data.transact(() => { flows.emit('rang', { from: '${from}, undone' }); throw new Error('boom'); }); } catch {}
+      data.transact(() => flows.emit('rang', { from: '${from}' }));`;
+
+    const script = { kind: 'action' as const, label: 'Tell', category: '', params: { type: 'object' as const, properties: {} } };
+    await answered(ask('scripts', 'run', { script: { ...script, code: tellTwice('a command') }, params: {} }));
+    await settles(() => expect(heard()).toContain('a command'));
+
+    await on('Teller', [code('tell', tellTwice('a step'))], { event: 'called' });
+    flows.emit('called');
+    await settles(() => expect(heard()).toContain('a step'));
+
+    expect(() =>
+      transact(() => {
+        flows.emit('rang', { from: 'neither, undone' });
+        throw new Error('boom');
+      }),
+    ).toThrow('boom');
+    transact(() => flows.emit('rang', { from: 'neither' }));
+    await settles(() => expect(heard()).toContain('neither'));
+    expect(heard()).toEqual(['neither', 'a step', 'a command']);
   });
 
   it('may be for one flow alone, by a script', async () => {
@@ -163,8 +192,21 @@ describe('a flow that is going on', () => {
   });
 });
 
-// The run history is a database of its own, which takes no write while a unit of the app's data is open
 describe('what a step says of how far it is', () => {
+  it('goes with the unit it was said in when that is undone', async () => {
+    const id = await on('Tries', [
+      code(
+        'try',
+        `progress('Before');
+        try { services.data.transact(() => { progress('Never happened'); throw new Error('boom'); }); } catch {}
+        return 'over it';`,
+      ),
+    ]);
+    flows.emit('rang');
+    await settles(() => expect(of(id)).toEqual(['completed']));
+    expect(run({ id: runs({ flow: id, limit: 1 })[0]!.id })!.children).toMatchObject([{ progress: 'Before', result: 'over it' }]);
+  });
+
   it('is kept with it, said within a unit of its own too, or as it is stopped', async () => {
     const id = await on('Halves', [
       code('half', "services.data.transact(() => progress('Half of it')); return 'all';"),
@@ -191,6 +233,28 @@ describe('running one now', () => {
     await settles(() => expect(of(id)).toEqual(['stopped']));
     expect(await answered(ask('flows', 'stop', { run: started }))).toBe(false);
     expect(await ask('flows', 'runNow', { flow, trigger: 'gone', payload: {} })).toMatchObject({ failure: { kind: 'not-found' } });
+  });
+
+  it('answers once the run is in the history, and inside a unit says what is wrong, whether or not that is kept', async () => {
+    const flow = { id: 'Flow-new' as const, ...document('Mine', [endless]) };
+    const now = () => ask('flows', 'runNow', { flow, trigger: 'start', payload: {} });
+    const inHistory = now().then((outcome) => outcome.ok && run({ id: outcome.value }));
+    expect(await inHistory).toMatchObject({ label: 'Mine', status: 'active' });
+
+    const asked: ReturnType<typeof now>[] = [];
+    transact(() => void asked.push(now()));
+    expect(() =>
+      transact(() => {
+        asked.push(now());
+        throw new Error('boom');
+      }),
+    ).toThrow('boom');
+    for (const outcome of asked) {
+      expect(await refused(outcome)).toMatchObject({ kind: 'failed', message: expect.stringContaining('WROTE_INSIDE_A_STEP') });
+    }
+    // It is a mistake in the code that asks, so whoever wrote that reads of it in the log too
+    expect(takeSystemErrors()).toHaveLength(2);
+    expect(of(flow.id)).toEqual(['active']);
   });
 });
 

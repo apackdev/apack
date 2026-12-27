@@ -1,4 +1,4 @@
-import type { Ears } from '../ears/index.ts';
+import { _assertNoUnit, type Ears } from '../ears/index.ts';
 import type { DataRules } from '../ears/row-rules.ts';
 import { truncateResult } from '../utils/truncate-result.ts';
 import { createLogger } from '../logger/logger.ts';
@@ -79,8 +79,9 @@ export interface RunPage {
 
 /**
  * The run history: every flow run's tree of nodes, appended while it runs and kept after it ends. It is in a database of
- * its own on purpose: a run is a log, never part of a unit of the user's data. So nothing is written here while such a unit
- * is open, which could still be undone: whoever records what happens in one does it `afterCommit`.
+ * its own on purpose: a run is a log, which stays when the step that caused it is undone. So no write here is part of a unit of
+ * the app's data. One that is made while such a unit is open is refused (`WriteInsideUnitError`), and whoever records what
+ * happens in a unit does it `afterCommit`.
  */
 export interface RunHistory {
   /**
@@ -190,9 +191,14 @@ export function _createRunHistory(runs: Ears): RunHistory {
   /** The nodes with these ids, in the order given */
   const rows = (ids: readonly RunNodeId[]): RunNode[] => runs.query.ids(ids).all().map(nodeOf);
   const idsWhere = (field: string, value: string) => nodes().where(field, value).ids() as RunNodeId[];
-  /** Changes a node that is still active. A unit of its own, since what a step of a machine writes has to be in one */
-  const change = (id: RunNodeId, fields: Record<string, unknown>) =>
-    runs.transact(() => {
+  /** One write, in a unit of its own and in none of the app's data */
+  const write = (operation: keyof RunHistory, run: () => void) => {
+    _assertNoUnit(`runHistory.${operation}`);
+    runs.transact(run);
+  };
+  /** Changes a node that is still active */
+  const change = (operation: keyof RunHistory, id: RunNodeId, fields: Record<string, unknown>) =>
+    write(operation, () => {
       if (history.get(id)?.status === 'active') runs.update(id, fields);
     });
 
@@ -203,14 +209,14 @@ export function _createRunHistory(runs: Ears): RunHistory {
       const started = bounded({ ...fields, id, rootId: parent?.rootId ?? id, status: 'active', startedAt: runs.now() } as RunNode);
       if (fields.parentId !== undefined && !parent) {
         logger.warn(`Dropped run node ${id}: its parent ${fields.parentId} isn't in the run history`);
-      } else runs.transact(() => runs.create('RunNode', { ...started }));
+      } else write('start', () => runs.create('RunNode', { ...started }));
       return started;
     },
     finish(id, status, details = {}) {
-      change(id, { ...bounded(details), status, completedAt: runs.now() });
+      change('finish', id, { ...bounded(details), status, completedAt: runs.now() });
     },
     update(id, patch) {
-      change(id, { ...bounded(patch) });
+      change('update', id, { ...bounded(patch) });
     },
     get(id) {
       const row = runs.get(id);
@@ -231,13 +237,13 @@ export function _createRunHistory(runs: Ears): RunHistory {
     },
     stopActive() {
       const now = runs.now();
-      runs.transact(() => {
+      write('stopActive', () => {
         for (const id of idsWhere('status', 'active')) runs.update(id, { status: 'stopped', completedAt: now });
       });
     },
     prune({ before }) {
       let removed = 0;
-      runs.transact(() => {
+      write('prune', () => {
         for (const root of rows(roots())) {
           if (root.status === 'active' || (root.completedAt ?? root.startedAt) >= before) continue;
           for (const id of idsWhere('rootId', root.id)) runs.destroy(id);

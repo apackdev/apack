@@ -2,18 +2,36 @@
 // the test runtime's in a temporary directory — so every case runs against both, and the test double can't drift from
 // what the app runs
 import * as fs from 'node:fs';
+import { createRequire } from 'node:module';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
-import { _registerEnforcedWriteUnitReader, type EARS } from '@apackdev/sdk/ears';
+import {
+  _bindEars,
+  _registerEnforcedWriteUnitReader,
+  afterCommit,
+  transact,
+  untypedCreate,
+  untypedQuery,
+  WriteInsideUnitError,
+  WROTE_INSIDE_A_STEP,
+  type EARS,
+} from '@apackdev/sdk/ears';
+import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import type { RunHistory, RunNode, RunNodeId, RunNodeStart } from '@apackdev/sdk/services';
 import { _openTestRunHistory } from '@apackdev/sdk/testing';
 import { openRunHistory, type OpenStore } from '../../src/database/open.ts';
 import { createRunHistory, RUN_HISTORY_RETENTION_MS } from '../../src/services/run-history.ts';
+import { openNotes } from '../_support/notes-database.ts';
+
+/** What lets a plain Node process run this package's source */
+const TSX = pathToFileURL(createRequire(import.meta.url).resolve('tsx/esm')).href;
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'run-history-'));
 const open: Array<Pick<OpenStore, 'engine'>> = [];
 afterEach(() => {
+  _bindEars(undefined);
   for (const { engine } of open.splice(0)) engine.admin.close();
 });
 afterAll(() => fs.rmSync(root, { recursive: true, force: true }));
@@ -24,6 +42,18 @@ const onDisk = (dir = path.join(fs.mkdtempSync(path.join(root, 'case-')), 'run-h
   open.push(runs);
   return runs;
 };
+
+/** The app's data at a directory of its own, beside the run history, bound as the app binds it */
+function bindNotes(dir = path.join(fs.mkdtempSync(path.join(root, 'case-')), 'data')): void {
+  const data = openNotes(dir);
+  open.push(data);
+  _bindEars(data.ears);
+}
+const notes = () =>
+  untypedQuery
+    .of('Note')
+    .all()
+    .map(({ title }) => title);
 
 const STORES: Record<string, () => RunHistory> = {
   'on disk': () => createRunHistory(onDisk().ears),
@@ -165,6 +195,48 @@ describe.each(Object.keys(STORES))('the run history %s', (where) => {
     }
   });
 
+  it('refuses by name each write inside a unit of the app’s data, and keeps none', () => {
+    bindNotes();
+    const history = fresh();
+    const run = node(history, { kind: 'flow' });
+    const writes: Partial<Record<keyof RunHistory, () => unknown>> = {
+      start: () => history.start({ kind: 'flow', label: 'Another' }),
+      update: () => history.update(run, { progress: 'half' }),
+      finish: () => history.finish(run, 'completed'),
+      stopActive: () => history.stopActive(),
+      prune: () => history.prune({ before: Number.MAX_SAFE_INTEGER }),
+    };
+    for (const [name, write] of Object.entries(writes)) {
+      expect(() => transact(write), name).toThrow(WriteInsideUnitError);
+      expect(() => transact(() => transact(write)), name).toThrow(`${WROTE_INSIDE_A_STEP}: Cannot call runHistory.${name}()`);
+    }
+    expect(history.findRuns()).toEqual([history.get(run)]);
+    expect(history.get(run)).toMatchObject({ status: 'active' });
+    expect(history.get(run)).not.toHaveProperty('progress');
+    // It can be read there, and written once the unit is over
+    expect(transact(() => history.get(run)?.label)).toBe('flow');
+    history.finish(run, 'completed');
+    expect(history.get(run)?.status).toBe('completed');
+  });
+
+  it('has what waited for a unit of the app’s data to commit, and nothing of one that was undone', () => {
+    bindNotes();
+    const history = fresh();
+    const record = (label: string) => {
+      untypedCreate('Note', { title: label });
+      afterCommit(() => history.start({ kind: 'flow', label }));
+      expect(history.findRuns().map((run) => run.label)).not.toContain(label);
+    };
+    transact(() => record('kept'));
+    expect(() =>
+      transact(() => {
+        record('undone');
+        throw new Error('boom');
+      }),
+    ).toThrow('boom');
+    expect([notes(), history.findRuns().map((run) => run.label)]).toEqual([['kept'], ['kept']]);
+  });
+
   it('marks every node still active as stopped', () => {
     const history = fresh();
     const session = node(history, { kind: 'flow' });
@@ -233,6 +305,23 @@ describe("the app's run history", () => {
     first.close();
 
     expect(createRunHistory(onDisk(dir).ears).get(left)?.status).toBe('stopped');
+  });
+
+  it('has, after the app was killed, what was recorded by then as stopped, and nothing of the unit that was cut short', async () => {
+    const dir = fs.mkdtempSync(path.join(root, 'case-'));
+    const killed = new URL('../_support/killed-while-recording.ts', import.meta.url);
+    const args = ['--conditions=@apackdev/source', '--import', TSX, fileURLToPath(killed), dir];
+    await expect(execFileWhileWorking(process.execPath, args)).rejects.toMatchObject({ stderr: '' });
+
+    bindNotes(path.join(dir, 'data'));
+    expect(notes()).toEqual(['kept']);
+    const history = createRunHistory(onDisk(path.join(dir, 'runs')).ears);
+    const runs = history.findRuns();
+    expect(runs).toMatchObject([{ label: 'Goes on', status: 'stopped' }]);
+    expect(history.tree(runs[0]!.id)!.children).toMatchObject([
+      { stepId: 'say', status: 'completed', result: 'Said' },
+      { stepId: 'wait', status: 'stopped' },
+    ]);
   });
 
   it('orders and pages by id when ids were not made in that order, as after the clock was set back', () => {
