@@ -47,7 +47,7 @@ async function prepare(app: AppDriver, name: string) {
   const threads = richThreads(name);
   const directory = mkdtempSync(path.join(tmpdir(), 'apack-paging-'));
   try {
-    writeFileSync(path.join(directory, 'exported-threads.json'), JSON.stringify({ version: 2, threads }));
+    writeFileSync(path.join(directory, 'exported-threads.json'), JSON.stringify({ version: 1, threads }));
     await app.navigate('default-setup/threads');
     const imported = await app.ask('default-setup/threads', 'import', { directory });
     expect(imported).toEqual({ ok: true, value: { count: threads.length, errors: [] } });

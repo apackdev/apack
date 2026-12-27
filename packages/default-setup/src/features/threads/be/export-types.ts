@@ -3,7 +3,8 @@ import type { Artifact, Message } from '../entities.ts';
 import type { BlockConfig, ThreadEntity, ThreadRelation } from './types.ts';
 
 export const EXPORT_FILE = 'exported-threads.json';
-export const EXPORT_VERSION = 2;
+/** 1 until a release has users: a change to what is written here is made in place */
+export const EXPORT_VERSION = 1;
 
 export interface ExportedThreads {
   version: number;

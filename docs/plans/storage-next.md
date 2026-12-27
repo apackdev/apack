@@ -1,6 +1,6 @@
 # What the data still needs
 
-**Status: open.** The app, the tools and the shipped pack run on elmdb 3. This is what is left to do about the data, by
+**Status: open.** The app, the tools and the shipped pack run on elmdb. This is what is left to do about the data, by
 subject. Each part can be done by itself, and none waits for another unless it says so.
 
 ## Backups and restoring them
@@ -24,7 +24,7 @@ subject. Each part can be done by itself, and none waits for another unless it s
 ## Machines on real data
 
 `@apackdev/state` states what it needs of a store, and has run its conflict cases over one in memory alone. Run them over
-elmdb 3 too: keys that are there and that aren't, a row put into a range that was read, a write that has nothing to do with
+elmdb too: keys that are there and that aren't, a row put into a range that was read, a write that has nothing to do with
 what was read, and a second process that writes between two steps. A machine of its next version starts a step on what may
 not be on disk yet, so that version needs the cases for a lost end as well
 (`transactWithReceipt(fn, { holds })` is what guards the next write).

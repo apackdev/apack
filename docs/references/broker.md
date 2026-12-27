@@ -13,8 +13,7 @@ it is there and refuse without it, naming the package
 ([`broker-installed.mjs`](../../scripts/lib/broker-installed.mjs)). `APACK_TERMINAL_BINARY` runs a build of your own.
 
 What is linked here of that repository is linked at the commit that the `overrides` name, and so in [vouched
-marks](vouched-shell-marks.md): `npm run deps:pin` names the documents to change when it takes another commit. Its
-`master` describes version 1, which this app no longer runs.
+marks](vouched-shell-marks.md): `npm run deps:pin` names the documents to change when it takes another commit.
 
 ## Who holds what
 
@@ -263,7 +262,7 @@ dir, and the reason is a hard limit: `sockaddr_un.sun_path` holds 104 bytes on m
 long home directory, a synced folder or a long profile name is longer than that. A path that still does not
 fit is refused naming the limit.
 
-On Windows it is a named pipe, `\\.\pipe\apack-terminal-<hash>-v2`, because the transport refuses a
+On Windows it is a named pipe, `\\.\pipe\apack-terminal-<hash>-<protocol>`, because the transport refuses a
 filesystem path there outright. The hash is the same one and does the same job: a pipe name is one flat
 namespace for the machine, so it is what keeps one app's broker apart from another's.
 
@@ -349,9 +348,9 @@ Nothing tells what runs on a target, whose lines end in `\r` for that reason. A 
 ## What is not there yet
 
 - **The app on Windows.** The broker's own suite passes there on its CI, with the pipe, the job objects and the bundled
-  ConPTY. The app itself ran there once, on 2026-11-08, from source and with version 1 of the broker
+  ConPTY. The app itself ran there once, on 2026-11-08, from source and with the broker before this one
   ([evidence](../archive/references/evidence/terminal-ownership.md#the-app-on-windows-end-to-end--2026-11-08)). No run
-  of it with version 2 is on record, so nobody has seen a window draw a terminal there since, nor ever one on a target.
+  of it with this one is on record, so nobody has seen a window draw a terminal there since, nor ever one on a target.
   A case of that suite says of ConPTY that it takes pictures and what a program says it is doing (OSC 7501) out before
   the broker sees them, so neither is to be expected there. See the [Windows development VM
   guide](guides/windows-development-vm.md).

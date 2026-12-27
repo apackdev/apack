@@ -556,7 +556,7 @@ export async function fill(app: AppDriver, page: Page): Promise<LookData> {
   await add('threads', async () => {
     const directory = path.join(root, 'threads');
     fs.mkdirSync(directory);
-    fs.writeFileSync(path.join(directory, 'exported-threads.json'), JSON.stringify({ version: 2, threads: threads() }));
+    fs.writeFileSync(path.join(directory, 'exported-threads.json'), JSON.stringify({ version: 1, threads: threads() }));
     const outcome = await app.ask('default-setup/threads', 'import', { directory });
     // What it had to leave out of those that came in
     if (outcome.ok) missing.push(...(outcome.value as { errors: string[] }).errors);

@@ -48,7 +48,7 @@ boundary against local programs.
 4. **Free text is last**, so nothing a command line or a path holds can sit where the number or the key is read from. In
    the line and the directory a percent sign and each control character up to 0x1F, and DEL (0x7F), are percent-encoded,
    so none can end the sequence it is carried in. The control characters 0x80 to 0x9F go out as they are. They broke no
-   mark when that was measured, on 2026-11-12 with version 1 of the broker; the case that would hold it [is still to be
+   mark when that was measured, on 2026-11-12 with the broker before this one; the case that would hold it [is still to be
    written](../plans/terminal-follow-ups.md).
 5. **An unvouched status never has the type of a status.** A record's `outcome` is one tagged value (`CommandOutcome`):
    `running`, `exited` with a code, `unknown` with why (`noStatus`, `superseded`, `sessionEnded`), or `claimed` with

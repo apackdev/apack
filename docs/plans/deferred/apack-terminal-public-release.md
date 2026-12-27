@@ -2,7 +2,7 @@
 
 Status: deferred by decision, 2026-11-12. Nothing here is started or scheduled. [The plan for the terminal's first
 version](../../archive/plans/apack-terminal-v1.md), "that plan" below, is apack-only and does not include any of this.
-It is carried out, and the app runs version 2 of [the broker](../../references/broker.md) since 2026-12-24.
+It is carried out, and the app runs [a broker written anew](../../references/broker.md) since 2026-12-24.
 
 The files named below are those of the broker's own repository, `apackdev/apack-terminal`, unless a link leads to one
 here.
@@ -23,11 +23,11 @@ Each item is a separate task when the time comes. Sizes are judgement, not measu
    first version frozen as public. (Small.)
 2. **A black-box conformance suite.** A language-neutral set of tests that drives the binary over the socket, so a
    client written by someone else can be checked against the same behaviour. Built from the existing binary
-   test vectors (`node/wire-vectors-v2.json`) and the protocol document. (Medium.)
+   test vectors (`node/wire-vectors.json`) and the protocol document. (Medium.)
 3. **A specification a stranger can read.** Today `docs/architecture/protocol.md` is internal prose. Public would
    need a reference that stands alone: every request and event, its fields, its errors, and the state machine
    for sessions and waits. (Medium.)
-4. **A libghostty-vt anybody can build again.** Mostly done with version 2: the job that makes a release builds it from
+4. **A libghostty-vt anybody can build again.** Mostly done: the job that makes a release builds it from
    source for Linux and Windows (`.github/workflows/binaries.yml`), and nothing is made out of band. What is left is
    that the source is named by a commit and not by a release of Ghostty's. (Small.)
 5. **Packaging.** The npm packages are published nowhere, though their manifests don't say `private`: a release of the

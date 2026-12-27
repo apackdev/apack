@@ -29,7 +29,8 @@ ask this package, so that none of them says something else of the same pack. Wha
 - A manifest is checked by one schema in code (`src/manifest-schema.ts`), which the type checker holds to the SDK's
   `PackManifest`, part for part. Only a build writes one, so what the schema refuses was damaged, changed by hand or built
   by another version. What a pack may not say of itself is the SDK's to know (`_manifestProblems`).
-- `PACK_SNAPSHOT_FORMAT` and `PACK_LAYOUT_VERSION` are not yours to bump (the root guide, "Backward compatibility").
+- `PACK_SNAPSHOT_FORMAT` and `PACK_LAYOUT_VERSION` are 1 until a release has users (the root guide, "Backward
+  compatibility").
 
 `npm run typecheck:pack-format` checks the types, and `npm run spec -- packages/pack-format/src/<file>` runs the specs a
 file reaches.

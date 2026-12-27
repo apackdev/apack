@@ -74,18 +74,19 @@ const SOCKET_PATH_MAX = 100;
  *
  * **The protocol's version is part of the name.** A broker runs on for as long as a session it was asked to keep does,
  * through an update of the app too, and one that speaks another version could be neither used nor replaced at its address.
- * Under a name of its own it is not met: it goes when what it keeps ends.
+ * Under a name of its own it is not met: it goes when what it keeps ends. The version is 1 until a release has users, so
+ * until then two builds whose protocols differ do meet: end the terminals an older one keeps before you run the other.
  */
 export function socketPath(platform: NodeJS.Platform = process.platform, dataDir = resolveAppEnvironment().userDataDir): string {
   const name = hash('sha256', dataDir, 'hex').slice(0, 12);
   // **Windows has no Unix socket here, it has a named pipe**, and the transport refuses a filesystem path
   // outright (*expected a named pipe path*). A pipe name is one flat namespace for the machine, so the data
   // dir's hash is what keeps one app's broker apart from another's, exactly as the directory does below.
-  if (platform === 'win32') return `\\\\.\\pipe\\apack-terminal-${name}-v${PROTOCOL_VERSION}`;
+  if (platform === 'win32') return `\\\\.\\pipe\\apack-terminal-${name}-${PROTOCOL_VERSION}`;
 
   const directory = path.join(os.tmpdir(), `apack-term-${name}`);
   mkdirSync(directory, { recursive: true, mode: 0o700 });
-  const socket = path.join(directory, `v${PROTOCOL_VERSION}.sock`);
+  const socket = path.join(directory, `broker-${PROTOCOL_VERSION}.sock`);
   if (Buffer.byteLength(socket) > SOCKET_PATH_MAX) {
     throw new Error(
       `The path of the terminal broker's socket is ${Buffer.byteLength(socket)} bytes long, and a Unix socket allows `

@@ -2,7 +2,7 @@
 
 Status: deferred by decision, 2026-11-12. Nothing here is started or scheduled. It was left out of [the plan for the
 terminal's first version](../../archive/plans/apack-terminal-v1.md), "that plan" below, which is carried out. The app
-runs version 2 of [the broker](../../references/broker.md#a-terminal-somewhere-else) since 2026-12-24, and it left
+runs [a broker written anew](../../references/broker.md#a-terminal-somewhere-else) since 2026-12-24, and it left
 targets as they were.
 
 Why deferred: the owner did not need it for that version. Whether anyone uses remote targets in practice is not yet
