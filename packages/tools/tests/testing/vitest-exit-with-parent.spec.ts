@@ -47,7 +47,7 @@ describe('a vitest worker whose vitest is gone', () => {
 });
 
 describe('a vitest worker that vitest stops', () => {
-  // What a spec's temporary databases close in, and so what removes their LMDB lock semaphores
+  // What a spec's temporary databases close in, and so what removes their folders
   /** Stops a worker with SIGTERM, answering how it ended and whether its exit handlers ran */
   async function stopped(name: string, during: string[] = []) {
     const mark = path.join(dir, `${name}-exit-handlers-ran`);

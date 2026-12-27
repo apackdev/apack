@@ -65,14 +65,14 @@ describe('services.appData', () => {
     const backup = await services.appData.exportBackup(dir, { name: 'unknown' });
     const metadataPath = path.join(backup, 'metadata.json');
     const metadata = JSON.parse(fs.readFileSync(metadataPath, 'utf-8'));
-    fs.writeFileSync(metadataPath, JSON.stringify({ ...metadata, databases: ['database', 'unknownLmdb'] }));
-    fs.mkdirSync(path.join(backup, 'unknownLmdb'));
+    fs.writeFileSync(metadataPath, JSON.stringify({ ...metadata, databases: ['database', 'unknownStore'] }));
+    fs.mkdirSync(path.join(backup, 'unknownStore'));
     transact(() => untypedCreate('SavedQuery', { id: 'SavedQuery-kept', name: 'still here', kind: 'query', code: '' }));
 
     // A partial restore of a backup a newer apack made would cost the user their data to learn that
     const refused = services.appData.importBackup(backup);
-    await expect(refused).rejects.toThrow("The backup holds data this apack doesn't have: unknownLmdb");
-    await expect(refused).rejects.toMatchObject({ name: 'UnknownBackupDatabasesError', databases: ['unknownLmdb'] });
+    await expect(refused).rejects.toThrow("The backup holds data this apack doesn't have: unknownStore");
+    await expect(refused).rejects.toMatchObject({ name: 'UnknownBackupDatabasesError', databases: ['unknownStore'] });
     expect(untypedQuery.ids('SavedQuery-kept').first(['name'])).toMatchObject({ name: 'still here' });
 
     // The app asks the user first, and imports it without that store when they say to

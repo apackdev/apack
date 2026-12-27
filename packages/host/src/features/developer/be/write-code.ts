@@ -65,12 +65,12 @@ These follow, and what they answer can be narrowed again:
   .where('field', value)            it is the value
   .where('field', { … })            one or more of eq, ne, in: […], gt, gte, lt, lte, startsWith, contains, regex: 'pattern',
                                     isNull: true (it has none), isPresent: true. contains is a part of a text, or an item of a list
-  .hasLink({ relKinds: ['contains'], dir: 'out', targetId: id })   it has such a link. dir is 'out' unless you say 'in' or 'both',
+  .hasLink({ relKinds: ['parent_of'], dir: 'out', targetId: id })  it has such a link. dir is 'out' unless you say 'in' or 'both',
                                     and without targetId it is to any row. .hasNoLink is the opposite
   .ofType('Thread')
   .filter((row) => …)               a test of the whole row, which reads every row before it
-  .out('contains', 'Message')       the rows it is linked to. .in('contains', 'Thread'): the rows linked to it
-  .descendants('contains')  .ancestors('contains')    all that such links lead to, over any number of them
+  .out('parent_of', 'Document')     the rows it is linked to. .in('parent_of', 'Document'): the rows linked to it
+  .descendants('parent_of')  .ancestors('parent_of')  all that such links lead to, over any number of them
   .orderBy('field', 'desc')  .offset(20)  .limit(20)
 
 One of these comes last, and answers a plain value:
@@ -78,7 +78,7 @@ One of these comes last, and answers a plain value:
   .first()  .first(['label'])       the first row, or null
   .ids()  .count()  .exists()
   .groupCounts('field')             a Map from each value to how many rows have it. .groupBy('field'): to their ids
-  .outEdges('contains')             the links themselves, { relKind, sourceId, targetId, weight, info }. .inEdges the other way round
+  .outEdges('parent_of')            the links themselves, { relKind, sourceId, targetId, weight, info }. .inEdges the other way round
 
 get(id)                             every field of a row, or null, in the trash too
 getField(id, 'field')
@@ -88,8 +88,8 @@ const WRITING = `create('Thread', { topic: 'Example' })     a new row, with ever
                                            its id, createdAt, updatedAt and, where its type has one, shortCode
 upsert('Thread', { id, topic })            the row with that id written, or made when there is none
 update(id, { field: value, other: null })  writes those fields. null clears one
-link(id, 'contains', otherId)              link(id, 'contains', otherId, { info, weight }) gives the link something to carry
-unlink(id, 'contains', otherId)            unlinkAll(id, 'contains'): all of a kind that go out from it
+link(id, 'parent_of', otherId)             link(id, 'parent_of', otherId, { info, weight }) gives the link something to carry
+unlink(id, 'parent_of', otherId)           unlinkAll(id, 'parent_of'): all of a kind that go out from it
 trash(id)  restore(id)
 destroy(id)                                deletes it for good, with its links`;
 

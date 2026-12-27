@@ -17,10 +17,10 @@ import {
 import { toPretty } from './output.ts';
 
 /**
- * What the database refuses with once another process changed its schema or replaced its data after this one opened it: the
- * app did, as it may on starting again. Nothing was written, and what the session had read is gone
+ * What the database refuses with once another process replaced its data after this one opened it, as a reset does. Nothing
+ * was written, and what the session had read is gone
  */
-const CHANGED_UNDER_IT: readonly unknown[] = ['SCHEMA_CHANGED', 'DATA_REPLACED'];
+const REPLACED_UNDER_IT = 'DATA_REPLACED';
 
 const OPTIONS = {
   write: { type: 'boolean', default: false },
@@ -98,7 +98,7 @@ export async function dbRepl(args: string[], io: DbIo, input: NodeJS.ReadableStr
             answer = await run(code, scope);
           } catch (error) {
             const { cause } = error as { cause?: { code?: unknown } };
-            if (!CHANGED_UNDER_IT.includes(cause?.code)) throw error;
+            if (cause?.code !== REPLACED_UNDER_IT) throw error;
             dbClosed = true;
             db.close();
             try {

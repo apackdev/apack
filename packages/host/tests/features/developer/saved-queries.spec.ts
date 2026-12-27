@@ -10,12 +10,12 @@ beforeEach(() => resetTestData());
 it('keeps code by its name, one for each kind, and replaces what the name held', () => {
   const kept = saveQuery({ name: 'Unread', kind: 'query', code: 'return 1' });
   saveQuery({ name: 'Unread', kind: 'transaction', code: 'return 2' });
-  saveQuery({ name: 'All', kind: 'query', code: 'return 3' });
+  saveQuery({ name: 'all', kind: 'query', code: 'return 3' });
 
   expect(saveQuery({ name: 'Unread', kind: 'query', code: 'return 4' })).toBe(kept);
 
   expect(findSavedQueries().map(({ name, kind, code }) => [name, kind, code])).toEqual([
-    ['All', 'query', 'return 3'],
+    ['all', 'query', 'return 3'],
     ['Unread', 'query', 'return 4'],
     ['Unread', 'transaction', 'return 2'],
   ]);

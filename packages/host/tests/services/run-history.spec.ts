@@ -5,7 +5,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
-import type { EARS } from '@apackdev/sdk/ears';
+import { _registerEnforcedWriteUnitReader, type EARS } from '@apackdev/sdk/ears';
 import type { RunHistory, RunNode, RunNodeId, RunNodeStart } from '@apackdev/sdk/services';
 import { _openTestRunHistory } from '@apackdev/sdk/testing';
 import { openRunHistory, type OpenStore } from '../../src/database/open.ts';
@@ -149,6 +149,20 @@ describe.each(Object.keys(STORES))('the run history %s', (where) => {
     await watching.caughtUp({ soon: true });
     expect(heard).toEqual([[], ['Greet']]);
     watching.stop();
+  });
+
+  // What a flow and a step do runs in the bus, which asks a unit of every write
+  it('is written where a write has to be in a unit', () => {
+    const history = STORES[where]!();
+    const forget = _registerEnforcedWriteUnitReader(() => true);
+    try {
+      const run = node(history, { kind: 'flow' });
+      history.update(run, { progress: 'half' });
+      history.finish(run, 'completed');
+      expect(history.get(run)).toMatchObject({ status: 'completed', progress: 'half' });
+    } finally {
+      forget();
+    }
   });
 
   it('marks every node still active as stopped', () => {

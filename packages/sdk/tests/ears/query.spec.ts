@@ -62,6 +62,8 @@ describe('where', () => {
     ['any of several', 'state', { in: ['done', 'open'] }, ['a', 'b', 'c', 'e']],
     ['any of none', 'state', { in: [] }, []],
     ['a range', 'size', { gt: 1, lte: 3 }, ['a', 'd']],
+    ['every bound given', 'size', { gt: 1, gte: 1, lt: 5, lte: 3 }, ['a', 'd']],
+    ['being without it, or with it', 'size', { isNull: false, isPresent: true }, ['a', 'b', 'c', 'd']],
     ['anything else, rows without it too', 'state', { ne: 'open' }, ['b', 'd']],
     ['being there', 'size', { isPresent: true }, ['a', 'b', 'c', 'd']],
     ['how text starts', 'title', { startsWith: 'Red' }, ['a']],
@@ -84,6 +86,8 @@ describe('where', () => {
 
   it('refuses to compare with nothing, or with a field that no row has', () => {
     expect(() => notes().where('size', undefined as never)).toThrow("where('size') was given nothing to compare with");
+    expect(() => notes().where('size', { gt: undefined })).toThrow('where(\'size\') was given nothing to compare "gt" with');
+    expect(() => notes().where('size', { above: 1 } as never)).toThrow(`where('size') can't compare by "above"`);
     expect(() => notes().where('sise', 1).ids()).toThrow('sise');
   });
 
@@ -186,6 +190,69 @@ describe('ids', () => {
   });
 });
 
+describe('entities that hold a field of one name as different kinds, as those of two packs may', () => {
+  let both: AppEars;
+  const task = (suffix: string) => `Task-${suffix}` as Id;
+  const page = (suffix: string) => `Page-${suffix}` as Id;
+  const all = () => both.query.ids([task('b'), page('a'), task('a'), 'Nothing-a' as Id]);
+
+  beforeAll(() => {
+    const search = { title: 1 };
+    ({ ears: both } = _openTestDatabase({
+      entityTypes: ['Task', 'Page'],
+      relationKinds: ['has'],
+      rowRules: {
+        Task: { fields: { title: { type: 'string' }, state: { type: 'enum', values: ['open', 'done'] } }, search },
+        Page: { fields: { title: { type: 'string' }, state: { type: 'number' } }, search },
+      },
+    }));
+    both.create('Task', { id: task('a'), title: 'red fish', state: 'open' });
+    both.create('Task', { id: task('b'), title: 'blue fish', state: 'done' });
+    both.create('Page', { id: page('a'), title: 'red fish', state: 2 });
+    both.link(page('a'), 'has', task('b'));
+    both.link(page('a'), 'has', task('a'));
+  });
+
+  it('are read from ids and links by the entity that each is of', () => {
+    const tasks = all().ofType('Task');
+    expect(tasks.all(['state'])).toEqual([
+      { id: task('b'), state: 'done' },
+      { id: task('a'), state: 'open' },
+    ]);
+    expect(tasks.where('state', 'open').ids()).toEqual([task('a')]);
+    expect(tasks.orderBy('state', 'desc').ids()).toEqual([task('a'), task('b')]);
+    expect(tasks.groupCounts('state')).toEqual(
+      new Map([
+        ['done', 1],
+        ['open', 1],
+      ]),
+    );
+    expect(both.query.ids(page('a')).first(['state'])).toEqual({ id: page('a'), state: 2 });
+    expect(both.query.ids(page('a')).out('has').where('state', { ne: 'open' }).ids()).toEqual([task('b')]);
+    expect(both.query.ids(page('a')).descendants('has').all(['state'])).toHaveLength(2);
+  });
+
+  it('are searched by the index of the one that is asked for, their scores kept', () => {
+    const found = all().ofType('Task').search('red').hits();
+    expect(found).toMatchObject([{ id: task('a'), score: expect.any(Number) }]);
+    expect(both.query.of('Task').search('fish').ofType('Task').hits()).toHaveLength(2);
+  });
+
+  it('are nothing to a query without ids, whatever it asks', () => {
+    for (const none of [both.query.ids([]), both.query.ids('Nothing-a' as Id), all().ofType('Task').where('state', 'open').out('has')]) {
+      expect(none.where('state', 1).orderBy('state').offset(1).limit(2).all(['state'])).toEqual([]);
+      expect(none.search('red').hits()).toEqual([]);
+      expect(none.ofType('Task').first()).toBeNull();
+      expect([none.count(), none.exists(), none.groupBy('state').size, none.groupCounts('state').size]).toEqual([0, false, 0, 0]);
+      expect(none.explain()).toMatchObject({ accessPath: 'Empty', rowsScanned: 0 });
+    }
+  });
+
+  it('are refused together, since no value could be compared with both', () => {
+    expect(() => all().where('state', 'open').ids()).toThrow('scope the query to types that agree');
+  });
+});
+
 describe('links', () => {
   const from = (...suffixes: string[]) => ears.query.ids(suffixes.map((suffix) => `Folder-${suffix}` as Id));
 
@@ -282,8 +349,10 @@ describe('search', () => {
 });
 
 it('says how the rows are found: by the index of the fields asked for, or by reading every row', () => {
-  const byIndex = notes().where('state', 'open').where('size', { gt: 1 });
-  expect(byIndex.explain()).toMatchObject({ indexes: ['state+size'], rowsReturned: byIndex.count() });
+  // All that is asked of the rows goes to the database at once, whichever comes first, or it would read each open note
+  for (const byIndex of [notes().where('state', 'open').where('size', 3), notes().where('size', 3).where('state', 'open')]) {
+    expect(byIndex.explain()).toMatchObject({ indexes: ['state+size'], rowsScanned: 0, rowsReturned: 1 });
+  }
   const byRow = notes().where('title', { startsWith: 'A' });
   expect(byRow.explain()).toEqual({
     accessPath: expect.any(String),

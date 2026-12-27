@@ -111,7 +111,13 @@ export function _createEars({ engine, rows, clock = Date, unitsOnly = false, fre
   const units = createWriteUnits(unitsOnly);
   const { counting, recorder } = createCallCounting();
   const answer = freeze ? frozen : <T>(value: T): T => value;
-  const read = <T>(ask: () => T): T => recorder.call('read', ask);
+  // Opened to be read alone, the engine goes on from what others have committed only when it is asked for the last commit
+  const isReadOnly = engine.admin.readOnly;
+  const read = <T>(ask: () => T): T =>
+    recorder.call('read', () => {
+      if (isReadOnly) engine.lastCommit();
+      return ask();
+    });
 
   const inUnit = <T>(run: () => T, options?: UnitOptions): { value: T; sequence: number | null } =>
     units.run(() => {

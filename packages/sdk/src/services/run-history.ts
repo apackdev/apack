@@ -190,6 +190,11 @@ export function _createRunHistory(runs: Ears): RunHistory {
   /** The nodes with these ids, in the order given */
   const rows = (ids: readonly RunNodeId[]): RunNode[] => runs.query.ids(ids).all().map(nodeOf);
   const idsWhere = (field: string, value: string) => nodes().where(field, value).ids() as RunNodeId[];
+  /** Changes a node that is still active. A unit of its own, since what a step of a machine writes has to be in one */
+  const change = (id: RunNodeId, fields: Record<string, unknown>) =>
+    runs.transact(() => {
+      if (history.get(id)?.status === 'active') runs.update(id, fields);
+    });
 
   const history: RunHistory = {
     start(fields) {
@@ -198,16 +203,14 @@ export function _createRunHistory(runs: Ears): RunHistory {
       const started = bounded({ ...fields, id, rootId: parent?.rootId ?? id, status: 'active', startedAt: runs.now() } as RunNode);
       if (fields.parentId !== undefined && !parent) {
         logger.warn(`Dropped run node ${id}: its parent ${fields.parentId} isn't in the run history`);
-      } else runs.create('RunNode', { ...started });
+      } else runs.transact(() => runs.create('RunNode', { ...started }));
       return started;
     },
     finish(id, status, details = {}) {
-      if (history.get(id)?.status !== 'active') return;
-      runs.update(id, { ...bounded(details), status, completedAt: runs.now() });
+      change(id, { ...bounded(details), status, completedAt: runs.now() });
     },
     update(id, patch) {
-      if (history.get(id)?.status !== 'active') return;
-      runs.update(id, { ...bounded(patch) });
+      change(id, { ...bounded(patch) });
     },
     get(id) {
       const row = runs.get(id);

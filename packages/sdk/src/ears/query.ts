@@ -1,7 +1,7 @@
 // The queries: elmdb's own where it has the step, and the steps it hasn't (walks in the order links were made, a value
 // among a list's) worked out here from its answers. Such a step reads the ids so far and goes on from those it found, so
 // what follows it is a query of the database again.
-import type { EarsEngine, QueryBuilder as Native } from '@elmdb/ears';
+import type { EarsEngine, QueryBuilder as Native, QueryFilter } from '@elmdb/ears';
 import { EMBEDDED_BY, SEARCH_INDEX, embedIndex, isTextList, type RowRules } from './row-rules.ts';
 import { entityTypeOf } from './row-ids.ts';
 import type {
@@ -53,6 +53,27 @@ function planOf(ran: unknown): QueryPlan {
 /** How many a search by meaning answers unless told otherwise */
 const NEAREST = 10;
 
+/** What a query of no ids is: nothing, whatever is asked of it. No type says what a field of it would be */
+const NOTHING = {
+  ofTypes: () => NOTHING,
+  whereAll: () => NOTHING,
+  orderBy: () => NOTHING,
+  offset: () => NOTHING,
+  limit: () => NOTHING,
+  search: () => NOTHING,
+  near: () => NOTHING,
+  like: () => NOTHING,
+  fuse: () => NOTHING,
+  ids: () => [],
+  all: () => [],
+  hits: () => [],
+  count: () => 0,
+  exists: () => false,
+  groupBy: () => [],
+  groupCounts: () => [],
+  explain: () => ({ explain: { access_path: 'Empty', chosen_indexes: [], rows_scanned: 0, links_scanned: 0, rows_returned: 0 } }),
+} as unknown as Native;
+
 const listOf = <T>(one: T | readonly T[]): readonly T[] => (Array.isArray(one) ? (one as readonly T[]) : [one as T]);
 
 /** Where elmdb keeps what a field held before it was declared as another kind of value */
@@ -78,6 +99,8 @@ function isSame(a: unknown, b: unknown): boolean {
 /** A query part of the way: what the database is asked so far, and what is still to be asked of it */
 interface Stage {
   query: Native;
+  /** What narrows its rows and the database wasn't told yet: all of it at once, or it finds no index of several fields */
+  filters?: readonly QueryFilter[];
   /** The types its rows are of, where they are known */
   types?: readonly string[];
   /** The ids it starts from, while nothing narrowed them. Rows in the trash, and ids of none, are among them */
@@ -92,6 +115,36 @@ interface Stage {
 
 type Step = (stage: Stage) => Stage;
 
+/** What a condition is in the database's words: a bound from below and one from above are one range there */
+function filtersOf(field: string, condition: Condition<unknown>): QueryFilter[] {
+  const { eq, ne, in: values, gt, gte, lt, lte, startsWith, contains, regex, isNull, isPresent, ...unknown } = condition;
+  const [name] = Object.keys(unknown);
+  if (name !== undefined) throw new TypeError(`where('${field}') can't compare by "${name}"`);
+  const missing = Object.entries(condition).find(([, value]) => value === undefined);
+  if (missing) throw new TypeError(`where('${field}') was given nothing to compare "${missing[0]}" with`);
+
+  const lows = [...(gt === undefined ? [] : [[gt, false]]), ...(gte === undefined ? [] : [[gte, true]])];
+  const highs = [...(lt === undefined ? [] : [[lt, false]]), ...(lte === undefined ? [] : [[lte, true]])];
+  const ranges = (lows.length > highs.length ? lows : highs).map((_bound, at) => ({
+    op: 'range',
+    field,
+    ...(lows[at] && { low: lows[at] }),
+    ...(highs[at] && { high: highs[at] }),
+  }));
+  const isNot = (filter: { op: string; field: string }, holds: boolean) => (holds ? filter : { op: 'not', filter });
+  return [
+    ...(eq === undefined ? [] : [{ op: 'eq', field, value: eq }]),
+    ...(ne === undefined ? [] : [{ op: 'ne', field, value: ne }]),
+    ...(values === undefined ? [] : [{ op: 'in', field, values }]),
+    ...ranges,
+    ...(startsWith === undefined ? [] : [{ op: 'startsWith', field, prefix: startsWith }]),
+    ...(contains === undefined ? [] : [{ op: 'contains', field, needle: contains }]),
+    ...(regex === undefined ? [] : [{ op: 'regex', field, pattern: regex }]),
+    ...(isNull === undefined ? [] : [isNot({ op: 'isNull', field }, isNull)]),
+    ...(isPresent === undefined ? [] : [isNot({ op: 'isPresent', field }, isPresent)]),
+  ] as QueryFilter[];
+}
+
 export function createQuery({ engine, rulesOf, read, answer }: QuerySource): TypedQuery<UntypedSchema> {
   /** Everything a query knows: whether it reaches the trash, how it starts, and its steps */
   interface Plan {
@@ -100,26 +153,37 @@ export function createQuery({ engine, rulesOf, read, answer }: QuerySource): Typ
     steps: readonly Step[];
   }
 
+  /** Whether the database has the type. One whose pack is gone is in its schema alone */
+  const isKnown = (type: string) => rulesOf(type) !== undefined || Object.hasOwn(engine.admin.getSchema().types ?? {}, type);
+
+  /** The rows with these ids. Their types are said, since two types may hold a field of one name as different kinds */
   const fromIds = (ids: readonly Id[], includeTrashed: boolean): Stage => {
     const each = [...new Set(ids)];
-    const all = engine.query.ids(each);
-    return { query: includeTrashed ? all : all.where('trashedAt', { isNull: true }), ids: each };
+    const types = [...new Set(each.map(entityTypeOf))].filter(isKnown);
+    if (types.length === 0) return { query: NOTHING, ids: each };
+    const all = engine.query.ids(each).ofTypes(types);
+    return { query: includeTrashed ? all : all.whereAll([{ op: 'isNull', field: 'trashedAt' }]), ids: each };
   };
 
-  /** The stage with the part of its rows that is wanted asked for */
-  const cut = (stage: Stage): Stage => {
-    if (!stage.slice) return stage;
+  /** The stage with all of it asked of the database: what narrows its rows, and then the part of them that is wanted */
+  const cut = ({ filters, ...stage }: Stage): Stage => {
+    let query = filters ? stage.query.whereAll(filters) : stage.query;
+    if (!stage.slice) return { ...stage, query };
     const { offset, limit } = stage.slice;
-    let { query } = stage;
     if (offset > 0) query = query.offset(offset);
     if (limit !== undefined) query = query.limit(limit);
     return { query, isCut: true, ...(stage.types && { types: stage.types }), ...(stage.isScored && { isScored: true }) };
   };
 
-  /** What narrows the rows, asked of the database */
+  /** What narrows the rows, or puts them in another order, asked of the database */
   const narrow = (stage: Stage, by: (query: Native) => Native): Stage => {
     const { ids: _ids, ...rest } = cut(stage);
     return { ...rest, query: by(rest.query) };
+  };
+  /** The rows for which these hold too */
+  const only = (stage: Stage, filters: readonly QueryFilter[]): Stage => {
+    const { ids: _ids, ...rest } = stage.slice ? cut(stage) : stage;
+    return { ...rest, filters: [...(rest.filters ?? []), ...filters] };
   };
 
   const idsOf = (stage: Stage): Id[] => cut(stage).query.ids() as Id[];
@@ -201,17 +265,17 @@ export function createQuery({ engine, rulesOf, read, answer }: QuerySource): Typ
       if (is === undefined) {
         throw new TypeError(`where('${field}') was given nothing to compare with: { isNull: true } finds the rows without it`);
       }
-      if (Array.isArray(is)) return (stage) => narrow(stage, (query) => query.where(field, { eq: is }));
-      const contains = (is as Condition<unknown> | null)?.contains;
-      if (typeof is !== 'object' || is === null || contains === undefined) {
-        return (stage) => narrow(stage, (query) => query.where(field, is as never));
+      const condition: Condition<unknown> = typeof is !== 'object' || is === null || Array.isArray(is) ? { eq: is } : is;
+      const { contains, ...rest } = condition;
+      if (contains === undefined) {
+        const filters = filtersOf(field, condition);
+        return (stage) => only(stage, filters);
       }
-      const { contains: _contains, ...rest } = is as Condition<unknown>;
+      const others = filtersOf(field, rest);
       return (stage) => {
-        const others = Object.keys(rest).length > 0 ? narrow(stage, (query) => query.where(field, rest as never)) : stage;
-        const lists = listsIn(others, field);
+        const lists = listsIn(stage, field);
         const text = typeof contains === 'string' && lists !== 'some';
-        const near = narrow(others, (query) => query.where(field, text ? { contains } : { isPresent: true }));
+        const near = only(stage, [...others, ...filtersOf(field, text ? { contains } : { isPresent: true })]);
         if (lists === 'none') return near;
         // elmdb finds the lists with a text that this is part of: which of them has the very value is seen here
         return sift(near, [field], (row) => {
@@ -222,7 +286,8 @@ export function createQuery({ engine, rulesOf, read, answer }: QuerySource): Typ
       };
     };
 
-    const linked = ({ relKinds, dir = 'out', targetId }: LinkFilter = {}) => ({
+    const linked = ({ relKinds, dir = 'out', targetId }: LinkFilter = {}): QueryFilter => ({
+      op: 'hasLink',
       ...(relKinds && { relKinds: [...relKinds] }),
       dir,
       ...(targetId !== undefined && { targetId }),
@@ -237,18 +302,13 @@ export function createQuery({ engine, rulesOf, read, answer }: QuerySource): Typ
 
     return {
       where: (field: string, is: unknown) => next(where(field, is)),
-      hasLink: (link?: LinkFilter) => next((stage) => narrow(stage, (query) => query.hasLink(linked(link)))),
-      hasNoLink: (link?: LinkFilter) => next((stage) => narrow(stage, (query) => query.whereNot({ op: 'hasLink', ...linked(link) }))),
+      hasLink: (link?: LinkFilter) => next((stage) => only(stage, [linked(link)])),
+      hasNoLink: (link?: LinkFilter) => next((stage) => only(stage, [{ op: 'not', filter: linked(link) }])),
       ofType: (type: string) =>
         next((stage) => {
-          const ids = stage.ids && !stage.slice ? stage.ids : idsOf(stage);
-          return {
-            ...fromIds(
-              ids.filter((id) => entityTypeOf(id) === type),
-              includeTrashed,
-            ),
-            types: [type],
-          };
+          if (!stage.ids || stage.slice) return { ...narrow(stage, (query) => query.ofTypes([type])), types: [type] };
+          const ids = stage.ids.filter((id) => entityTypeOf(id) === type);
+          return { ...fromIds(ids, includeTrashed), types: [type] };
         }),
       filter: (holds: (row: never) => boolean) => next((stage) => sift(stage, undefined, holds as (row: Row) => boolean)),
 

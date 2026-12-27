@@ -11,7 +11,10 @@ export const SAVED_QUERY_FIELDS = {
 
 /** Every one of them, by name */
 export function findSavedQueries(): SavedQuery[] {
-  return boundEars().query.of(SAVED_QUERY_ENTITY).orderBy('name').all(['name', 'kind', 'code']) as unknown as SavedQuery[];
+  return boundEars()
+    .query.of(SAVED_QUERY_ENTITY)
+    .orderBy('name', 'asc', { locale: 'en' })
+    .all(['name', 'kind', 'code']) as unknown as SavedQuery[];
 }
 
 /** Keeps `code` under `name`, instead of what that name held before */

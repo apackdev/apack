@@ -50,7 +50,7 @@ export function firstCode(kind: CodeRequest['kind'], catalog: DataCatalog): stri
 ${newest(type, 10)}
 // The parts of a query, in this order:
 //   filter          where('label', 'Main')  where('label', { contains: 'Ma' })  where('label', { isNull: true })
-//   follow links    out('contains')  in('contains')  ofType('Message')
+//   follow links    out('parent_of')  in('parent_of')  ofType('Document')
 //   sort and limit  orderBy('label', 'desc')  offset(20)  limit(20)
 //   return          all()  all(['label'])  first()  ids()  count()  exists()  explain()
 `;
@@ -60,7 +60,7 @@ return query.of(${quoted(type)}).orderBy('createdAt', 'desc').first();
 // Ways to write:
 //   const id = create(${quoted(type)}, { … })
 //   update(id, { field: value, cleared: null })
-//   link(id, 'contains', other)  unlink(id, 'contains', other)
+//   link(id, 'parent_of', other)  unlink(id, 'parent_of', other)
 //   trash(id)  restore(id)  destroy(id)
 `;
 }

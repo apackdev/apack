@@ -9,8 +9,8 @@
 // resolving each module from packages/server as the API does:
 //   elmdb             opens a database in a temp dir, writes its schema, closes, opens it again and reads it back
 //   @elmdb/ears       opens a database through EARS, the copy the API loads (it leaves EARS external to its bundle),
-//                     writes an entity and answers a query for it: EARS' own dependencies (msgpackr) and its `elmdb`
-//                     peer resolving to the binding above, in the packaged layout
+//                     writes an entity and answers a query for it: EARS' `elmdb` peer resolves to the binding above, in
+//                     the packaged layout
 //   @napi-rs/keyring  loads its binding, without touching the credential store
 //
 //   apack-terminal    runs the broker `@apackdev/terminal` answers from its platform package, with the ConPTY
@@ -71,10 +71,11 @@ async function main() {
   const { Database } = load('elmdb');
   const at = path.join(dataDir, 'elmdb');
   let db = Database.open(at);
-  db.setSchema({ $schema: 'https://elmdb.dev/schema/1.json', roles: {}, relations: {}, types: { Smoke: { fields: {}, additionalFields: 'allow', indexes: {} } } });
+  const schema = { types: { Smoke: { fields: { title: { type: 'string' } }, indexes: { byTitle: { kind: 'value', fields: ['title'] } } } }, relations: {} };
+  db.setSchema(schema);
   db.close();
   db = Database.open(at, { readOnly: true });
-  const read = db.schema;
+  const read = db.getSchema();
   db.close();
   if (!read?.types?.Smoke) throw new Error('elmdb read back the schema ' + JSON.stringify(read) + ' after reopening');
   console.log('elmdb: wrote, closed, reopened and read back');
@@ -84,14 +85,13 @@ async function main() {
   const { pathToFileURL } = require('node:url');
   const { openDatabase } = await import(pathToFileURL(load.resolve('@elmdb/ears/database')).href);
   const { createEarsEngine } = await import(pathToFileURL(load.resolve('@elmdb/ears')).href);
-  const database = openDatabase({ path: path.join(dataDir, 'ears'), schema: { types: { Smoke: { required: [], indexes: ['title'] } }, relations: {}, roles: [] } });
+  const engine = createEarsEngine({ database: openDatabase({ path: path.join(dataDir, 'ears'), schema }) });
   try {
-    const engine = createEarsEngine({ database });
-    const id = engine.create('Smoke').set('title', 'smoke').id();
-    const found = engine.query('Smoke').where('title', 'smoke').ids();
+    const id = engine.create('Smoke', { title: 'smoke' });
+    const found = engine.query.of('Smoke').where('title', 'smoke').ids();
     if (found.length !== 1 || found[0] !== id) throw new Error('EARS answered ' + JSON.stringify(found) + ' for the entity ' + id + ' it wrote');
   } finally {
-    database.close();
+    engine.admin.close();
   }
   console.log('@elmdb/ears: opened a database, wrote and answered a query');
 

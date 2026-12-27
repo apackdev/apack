@@ -210,7 +210,7 @@ describe('host package boundaries', () => {
           .map((entry) => path.join(SRC, 'features', feature.name, entry.name)),
       );
     const reached = new Set([path.join(SRC, 'fe', 'index.ts'), ...featureContracts].flatMap((file) => [...runtimeClosure(file)]));
-    const forbidden = /^(node:|fs(?:\/|$)|crypto$|lmdb(?:\/|$)|@elmdb\/ears(?:\/|$)|@trpc\/)/;
+    const forbidden = /^(node:|fs(?:\/|$)|crypto$|elmdb(?:\/|$)|@elmdb\/|@trpc\/)/;
     const imports = [...reached].flatMap((file) => [
       ...importsOf(file)
         .filter((imported) => !imported.typeOnly && forbidden.test(imported.specifier))

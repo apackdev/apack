@@ -1,7 +1,7 @@
 // What a dev session holds while it runs, and the order it lets go of it.
 //
 // **Two phases, because one step cannot be synchronous and the process `exit` handler can only do work that
-// is.** Removing a throwaway data dir while the app still has LMDB's files and its own log dir open is noisy
+// is.** Removing a throwaway data dir while the app still has its databases and its own log dir open is noisy
 // on macOS, and on Windows an EBUSY that leaves the directory half removed — so the app goes first and the
 // directory follows it. `releaseNow` is what `exit` can do; `release` is every other way a session ends.
 //
