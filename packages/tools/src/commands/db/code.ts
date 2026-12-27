@@ -30,9 +30,9 @@ const usage = (command: 'query' | 'exec') =>
     `Usage: apack db ${command} <code> | --file <path> [options]`,
     '',
     command === 'query'
-      ? "Runs read-only query code with the read helpers of the app's Developer page (query, getRow, findRelations, getSchemaStats, ...)."
-      : "Runs transaction code with the read and write helpers of the app's Developer page (create, upsert, write, ...). When apack is running on the data dir, routes through the running app's local tool socket.",
-    'The code is a function body: return the result (`return query(EARS.Entity.Thread).pickAll()`).',
+      ? "Runs read-only query code with the read helpers of the app's Developer page (query, get, getField, catalog, ...)."
+      : "Runs transaction code with the read and write helpers of the app's Developer page (create, update, link, ...). When apack is running on the data dir, routes through the running app's local tool socket.",
+    'The code is a function body: return the result (`return query.of(EARS.Entity.Thread).all()`).',
     '',
     'Options:',
     '  -f, --file <path>      Read the code from a file',

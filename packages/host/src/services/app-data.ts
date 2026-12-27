@@ -2,7 +2,8 @@
 import * as fsp from 'node:fs/promises';
 import type { ProjectionRunner } from '@apackdev/sdk/runtime';
 import { AppDataBusyError, type AppDataService, type RunHistory, type SettingsAdmin } from '@apackdev/sdk/services';
-import type { EarsDatabase, EarsEngine } from '@elmdb/ears';
+import type { OpenEars } from '@apackdev/sdk/ears';
+import { holdToRules } from '../database/schema.ts';
 import { databaseBackupStore, exportDatabase, readBackupSummary, importDatabase, type BackupStores } from '../backup/index.ts';
 import { secretsStore } from '../secrets/index.ts';
 import { _getMediaPath, getAppVersion } from '@apackdev/sdk/utils';
@@ -18,8 +19,7 @@ import { createSettingsBackupValidator } from '../features/settings/be/backup.ts
  * job, and telling the app is not.
  */
 export function createAppData({
-  database,
-  engine,
+  data: { engine, ears },
   history,
   registry,
   settings,
@@ -27,11 +27,9 @@ export function createAppData({
   onReplaced,
   projections,
 }: {
-  database: EarsDatabase;
-  /** The engine reading `database`, through which it is emptied and replaced, so the engine's watches hear of it */
-  engine: EarsEngine;
+  data: OpenEars;
   /** The run history and its database, which a backup copies and a reset empties with the app's */
-  history: { service: RunHistory; database: EarsDatabase; engine: EarsEngine };
+  history: { service: RunHistory; engine: OpenEars['engine'] };
   registry: PackRegistry;
   settings: SettingsAdmin;
   stopPack: StopPack;
@@ -39,7 +37,7 @@ export function createAppData({
   /** The engine's projections, caught up once the data is replaced */
   projections: ProjectionRunner;
 }): AppDataService & { replacedElsewhere(): Promise<void> } {
-  const stores: BackupStores = { lmdb: databaseBackupStore(database, engine), runHistory: databaseBackupStore(history.database) };
+  const stores: BackupStores = { database: databaseBackupStore(engine), runHistory: databaseBackupStore(history.engine) };
   let being: 'backed up' | 'replaced' | undefined;
   /** One thing at a time with all of the data: a backup copies the media that a replacement takes away */
   async function alone<T>(as: 'backed up' | 'replaced', operation: () => Promise<T>): Promise<T> {
@@ -58,8 +56,8 @@ export function createAppData({
       using claim = registry.claimAllPackOperations();
       if (!claim) throw new AppDataBusyError("A pack is being installed or changed. Try again when that's done.");
       // Yield out of any caller's synchronous `@apackdev/state` step (`host.transact`) before running
-      // whole-store operations (`engine.admin.clear()`, `adoptReplacement()`, `importDatabase()`) that
-      // require no open EARS unit.
+      // whole-store operations (`engine.admin.clear()`, `adoptReplacement()`, `importDatabase()`), which are
+      // refused while a unit is open.
       await Promise.resolve();
       return await operation();
     });
@@ -81,12 +79,11 @@ export function createAppData({
           // Before the rest, since it is what may fail: the packs still run then, over data that is whole
           await fsp.rm(_getMediaPath(), { recursive: true, force: true, maxRetries: 5 });
           await untilEnded('the packs', shutDownPacks(registry.getLifecycleHooks()));
-          // The engine reads the database, so emptying the database empties the engine, in one unit; its schema stays
           engine.admin.clear();
-          history.database.reset();
+          history.engine.admin.clear();
           // Stored API keys go too, with their data keys, after the database is emptied, since the settings system hears of it
           secretsStore.clearAll();
-          await startPacks(registry, stopPack, engine);
+          await startPacks(registry, stopPack, ears);
           await projections.catchUp();
         }),
       );
@@ -107,16 +104,17 @@ export function createAppData({
             (app === undefined || engine.admin.adoptReplacement(app))
             && (runs === undefined || history.engine.admin.adoptReplacement(runs));
           if (!adopted) throw new Error('Another process replaced the data again while this app started over');
+          holdToRules(engine, registry.dataRules());
           // Their stored keys may have gone with it, and this process's store hears only its own changes
           secretsStore.changedElsewhere();
-          await startPacks(registry, stopPack, engine);
+          await startPacks(registry, stopPack, ears);
           await projections.catchUp();
         }),
       );
     },
     exportBackup: (targetPath, { name, withRunHistory } = {}) =>
       alone('backed up', () =>
-        exportDatabase(withRunHistory ? stores : { lmdb: stores.lmdb }, targetPath, {
+        exportDatabase(withRunHistory ? stores : { database: stores.database }, targetPath, {
           name,
           mediaPath: _getMediaPath(),
           appVersion: getAppVersion(),
@@ -125,14 +123,16 @@ export function createAppData({
       ),
     async importBackup(backupPath, options) {
       return exclusive(async () => {
-        const entityTypes = registry.getRegisteredEntityTypes();
+        const rules = registry.dataRules();
         const validate = createSettingsBackupValidator(registry.settingsCatalog());
         return importDatabase(stores, backupPath, _getMediaPath(), {
           ...options,
-          entityTypes,
+          entityTypes: Object.keys(rules.entities),
           validate,
           withReplacement: replaceData,
           accept: async () => {
+            // The backup came with what its data was held to when it was made
+            holdToRules(engine, rules);
             // What a restored history left running can't be running now
             history.service.stopActive();
             // Run declared versioned data changes after restore, before notifying consumers. As at a start, a pack of which

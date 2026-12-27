@@ -219,12 +219,13 @@ describe('what scripts call', () => {
     await expect(services.scripts.run('Say it', { words: 'hi' })).rejects.toThrow('Several scripts are named "Say it"');
   });
 
+  const fields = { kind: 'action', label: 'By a script', category: 'General', params: say.params, code: '' };
+
   it('reads and writes the app’s data, each write kept or, in one unit, all or none', () => {
     const { data } = services;
-    const fields = { kind: 'action', label: 'By a script', category: 'General', params: say.params, code: '' };
     const id = data.create('Script', fields);
     data.update(id, { label: 'Renamed' });
-    expect(data.query('Script').where('label', 'Renamed').pickAll()).toMatchObject([{ id }]);
+    expect(data.query.of('Script').where('label', 'Renamed').all()).toMatchObject([{ id }]);
     expect(() =>
       data.transact(() => {
         data.remove(id);
@@ -232,15 +233,42 @@ describe('what scripts call', () => {
       }),
     ).toThrow('Changed my mind');
     expect(() =>
-      data.write(id, (row) => {
-        row.set('label', 'Half done');
+      data.transact(() => {
+        data.update(id, { label: 'Half done' });
         throw new Error('Not this either');
       }),
     ).toThrow('Not this either');
     expect(mine()).toMatchObject([{ label: 'Renamed' }]);
-    data.write(id, (row) => row.set('label', 'Done'));
+    data.transact(() => data.update(id, { label: 'Done' }));
     expect(mine()).toMatchObject([{ label: 'Done' }]);
     data.remove(id);
     expect(mine()).toEqual([]);
+  });
+
+  it('links rows, takes links away, and puts a row in the trash and out of it', () => {
+    const { data } = services;
+    const [one, other] = ['One', 'Other'].map((label) => data.create('Script', { ...fields, label })) as [string, string];
+    const linked = () =>
+      data.query
+        .of('Script')
+        .hasLink({ relKinds: ['duplicates'] })
+        .ids();
+    data.link(one, 'duplicates', other, { info: { why: 'both do nothing' } });
+    expect(data.query.of('Script').outEdges('duplicates')).toMatchObject([
+      { sourceId: one, targetId: other, info: { why: 'both do nothing' } },
+    ]);
+    data.unlink(one, 'duplicates', other);
+    expect(linked()).toEqual([]);
+    data.link(one, 'duplicates', other);
+    data.link(other, 'duplicates', one);
+    data.unlinkAll(one, 'duplicates');
+    expect(linked()).toEqual([other]);
+
+    data.trash(one);
+    expect(data.query.of('Script').ids()).toEqual([other]);
+    // What is in the trash counts for no link, and has its links again once it is back
+    expect(linked()).toEqual([]);
+    data.restore(one);
+    expect(linked()).toEqual([other]);
   });
 });

@@ -14,7 +14,7 @@ export type { OnboardingService } from './onboarding.ts';
 export { AppDataBusyError, BackupExistsError, UnknownBackupDatabasesError } from './app-data.ts';
 export {
   _createRunHistory,
-  _RUN_HISTORY_SCHEMA,
+  _RUN_HISTORY_RULES,
   type RunHistory,
   type RunPage,
   type RunStatus,
@@ -152,6 +152,7 @@ export {
   engineCalls,
   READ_HELPER_NAMES,
   WRITE_HELPER_NAMES,
+  type ConsoleEars,
   type ConsoleScope,
   consoleEars,
   installedEars,

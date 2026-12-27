@@ -19,7 +19,6 @@ describe('a name that a pack before has', () => {
   it.each<[what: string, claim: Omit<TestPack, 'id'>, by?: 'pack']>([
     ['Entity type "Memo"', { features: { memos: { entities: { Memo } } } }],
     ['Relation kind "cites"', { features: { memos: { relations: { cites: relation() } } } }],
-    ['Role "daily"', { features: { memos: { roles: ['daily'] } } }],
     ['Service "count"', { features: { memos: { services: { count: () => 1 } } } }],
     ['Flow event "memo.added"', { features: { memos: { flowEvents: { 'memo.added': object({ title: text() }) } } } }],
     ['Artifact "card"', { features: { memos: { artifacts: { card: { icon: 'StickyNote', fe: './card.vue' } } } } }],
@@ -49,19 +48,7 @@ describe('a name that a pack before has', () => {
     });
   });
 
-  it('is refused for a rank index and the prefix of a short code too', () => {
-    const ranked = (type: string) => ({
-      features: {
-        memos: {
-          entities: { [type]: Memo },
-          relations: { [`${type.toLowerCase()}_of`]: relation() },
-          ranks: { newest: { types: [type], relations: [`${type.toLowerCase()}_of`] } },
-        },
-      },
-    });
-    expect(problemsOf(pack('first', ranked('Memo')), pack('second', ranked('Card')))).toEqual({
-      second: 'Rank index "newest" is claimed by both "first/memos" and "second/memos"',
-    });
+  it('is refused for the prefix of a short code too', () => {
     const numbered = (type: string) => ({ features: { memos: { entities: { [type]: entity({ title: text() }, { shortCode: 'MEM' }) } } } });
     expect(problemsOf(pack('first', numbered('Memo')), pack('second', numbered('Card')))).toEqual({
       second: 'Short code prefix "MEM" is claimed by both "first/memos" and "second/memos"',
@@ -69,12 +56,12 @@ describe('a name that a pack before has', () => {
   });
 
   it('is nobody’s for a pack that is refused for another of its names', () => {
-    const both = pack('second', { features: { memos: { entities: { Memo }, roles: ['daily'] } } });
+    const both = pack('second', { features: { memos: { entities: { Memo }, relations: { cites: relation() } } } });
     expect(
       problemsOf(
         pack('first', { features: { memos: { entities: { Memo } } } }),
         both,
-        pack('third', { features: { memos: { roles: ['daily'] } } }),
+        pack('third', { features: { memos: { relations: { cites: relation() } } } }),
       ),
     ).toEqual({
       second: 'Entity type "Memo" is claimed by both "first/memos" and "second/memos"',

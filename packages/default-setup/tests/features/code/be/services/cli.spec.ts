@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppGitRepository } from '#features/sourceControl/be/app-git-repository.ts';
 import * as githubFeature from '#features/pullRequests/be/on-github.ts';
-import { query, write } from '#generated/ears.ts';
+import { destroy, query } from '#generated/ears.ts';
 import { settingsOf } from '#generated/settings.ts';
 import { rememberFolder } from '#features/code/be/last-folder.ts';
 import { cliService } from '#features/code/be/services/cli.ts';
@@ -48,7 +48,7 @@ describe('cliService repository lifecycle', () => {
     expect(await cliService.git.readCurrentBranch()).toBe('main-/repo-a');
     expect(await cliService.git.readCurrentBranch({ cwd: '/named' })).toBe('main-/named');
 
-    for (const id of query('LastFolder').ids()) write(id).destroy();
+    for (const id of query.of('LastFolder').ids()) destroy(id);
     expect(cliService.workingFolder()).toBe('/default');
     expect(await cliService.git.readCurrentBranch()).toBe('main-/default');
 

@@ -102,15 +102,11 @@ export function _packEARS(manifest: Pick<PackManifest, 'features'>): PackEARS {
   const features: readonly FeatureManifest[] = Object.values(manifest.features);
   const entities = features.flatMap((feature) => Object.entries(feature.entities ?? {}));
   const relations = features.flatMap((feature) => Object.entries(feature.relations ?? {}));
-  /** As `EARS.RelKind.CITES` and `EARS.RoleKind.DAILY` name them */
-  const constants = (names: readonly string[]) => Object.fromEntries(names.map((name) => [name.toUpperCase(), name]));
   return {
     entities: Object.fromEntries(entities.map(([type]) => [type, type])),
-    relKinds: constants(relations.map(([kind]) => kind)),
-    roles: constants(features.flatMap((feature) => feature.roles ?? [])),
+    relKinds: Object.fromEntries(relations.map(([kind]) => [kind.toUpperCase(), kind])),
     rowRules: Object.fromEntries(entities.map(([type, { defaults: _defaults, ...rules }]) => [type, rules])),
     relationRules: Object.fromEntries(relations),
-    ranks: Object.assign({}, ...features.map((feature) => feature.ranks ?? {})),
     defaults: Object.fromEntries(entities.flatMap(([type, { defaults }]) => (defaults ? [[type, defaults]] : []))),
   };
 }

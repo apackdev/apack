@@ -2,13 +2,13 @@
 // done nothing.
 import type { ChangesOf, CommandScope, NewOf } from '@apackdev/sdk/define';
 import { mergeText } from '@apackdev/sdk/utils/pure';
-import { create, now, query, write } from '#generated/ears.ts';
+import { create, now, query, update } from '#generated/ears.ts';
 import { settingsOf } from '#generated/settings.ts';
 import { readPageFile } from './codec.ts';
 import { changePage, tellOf, userChanged } from './changes.ts';
 import type { Document, PageId } from './entities.ts';
 import { addPage, checkPlace, DELETED, movePages, put } from './places.ts';
-import { destroy, putInTrash, takeOut, withWhatWentAlong } from './trash.ts';
+import { destroyPages, everyTrashed, putInTrash, takeOut, withWhatWentAlong } from './trash.ts';
 import type { PagePlace } from './tree.ts';
 
 /** The texts of a page, which are saved as they are typed */
@@ -33,7 +33,7 @@ export const commands = {
         text,
         nameWithoutEnd(name),
       ).page;
-      return create('Document', { title, content, type, icon, tags, completed, description, favorite, hideCompleted }).id();
+      return create('Document', { title, content, type, icon, tags, completed, description, favorite, hideCompleted });
     });
     put(ids, { target, position }, tree);
     for (const id of ids) tellOf('page.created', id);
@@ -49,14 +49,16 @@ export const commands = {
     { refuse }: CommandScope<{ 'not-found': {}; changed: { text: string } }>,
   ): { text: string } => {
     // Also in the trash, where what was typed when the page went there would be lost otherwise
-    const page = query.withTrashed.ids(id).pickOne([field]);
+    const page = query.ids(id, { includeTrashed: true }).first([field]);
     if (!page) throw refuse('not-found', DELETED);
     const stored = page[field] ?? '';
     const merged = mergeText(base, stored, text);
     if (merged === undefined) throw refuse('changed', 'This page changed while you were editing it', { text: stored });
     if (merged !== stored) {
-      if (!merged && field === 'description') write(id).delete(field);
-      else write(id).set(field, merged);
+      const changes: ChangesOf<typeof Document> = {};
+      if (field === 'description') changes.description = merged || null;
+      else changes[field] = merged;
+      update(id, changes);
       userChanged(id);
     }
     return { text: merged };
@@ -71,7 +73,7 @@ export const commands = {
 
   /** Notes that a page was opened */
   seen: ({ id }: { id: PageId }): void => {
-    if (query.ids(id).exists()) write(id, { touch: false }).set('seenAt', now());
+    if (query.ids(id).exists()) update(id, { seenAt: now() }, { touch: false });
   },
 
   move: ({ ids, ...place }: { ids: PageId[] } & PagePlace, scope: CommandScope<'invalid'>): void => movePages(ids, place, scope),
@@ -80,14 +82,15 @@ export const commands = {
   trash: ({ ids }: { ids: PageId[] }): void => putInTrash(ids),
 
   restore: ({ ids }: { ids: PageId[] }, { refuse }: CommandScope<'not-found'>): void => {
-    if (ids.some((id) => !query.withTrashed.ids(id).exists())) throw refuse('not-found', "Permanently deleted pages can't be restored");
+    if (ids.some((id) => !query.ids(id, { includeTrashed: true }).exists()))
+      throw refuse('not-found', "Permanently deleted pages can't be restored");
     takeOut(ids);
   },
 
   /** Deletes pages that are in the trash for good, each with what went there with it */
-  destroy: ({ ids }: { ids: PageId[] }): void => destroy(withWhatWentAlong(ids)),
+  destroy: ({ ids }: { ids: PageId[] }): void => destroyPages(withWhatWentAlong(ids)),
 
-  emptyTrash: (): void => destroy(new Set(query.trashed('Document').ids())),
+  emptyTrash: (): void => destroyPages(new Set(everyTrashed().ids())),
 
   /** Gives a tag another name on every page that has it. One that has the new name already keeps one of them */
   renameTag: ({ name, to }: { name: string; to: string }, { refuse }: CommandScope<'invalid'>): void => {
@@ -114,8 +117,8 @@ const nameWithoutEnd = (name: string): string => name.replace(/\.[^.]+$/, '');
 
 function replaceTag(name: string, by: string | undefined): void {
   const replaced = (tags: readonly string[]) => [...new Set(tags.flatMap((tag) => (tag === name ? (by ?? []) : tag)))];
-  for (const { id, tags } of query.withTrashed('Document').where('tags', name).pick(['tags'])) {
-    write(id, { touch: false }).set('tags', replaced(tags));
+  for (const { id, tags } of query.of('Document', { includeTrashed: true }).where('tags', { contains: name }).all(['tags'])) {
+    update(id, { tags: replaced(tags) }, { touch: false });
   }
   const held = settingsOf('pages');
   const { tags } = held.get();

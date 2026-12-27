@@ -24,7 +24,7 @@ import {
   type SpawnSpec,
   type TerminalClient,
 } from '@apackdev/terminal-view';
-import type { EarsClock } from '@elmdb/ears';
+import type { EarsClock } from '@apackdev/sdk/ears';
 import { createLogger } from '@apackdev/sdk/events';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { resolveAppEnvironment, withoutAppProcessEnv } from '@apackdev/sdk/utils';

@@ -16,8 +16,6 @@ export function _manifestProblems(manifest: PackManifest): string[] {
 const SHARED = {
   entities: 'entity',
   relations: 'relation',
-  roles: 'role',
-  ranks: 'rank',
   services: 'service',
   flowEvents: 'flow event',
   steps: 'step',
@@ -136,6 +134,8 @@ function* claims(manifest: PackManifest): Generator<[said: string, place: string
     for (const part of Object.keys(SHARED) as Array<keyof typeof SHARED>) {
       for (const name of namesIn(feature[part])) yield [`The ${SHARED[part]} "${name}" is declared`, `${at}.${part}`];
     }
+    for (const [type, { shortCode }] of Object.entries(feature.entities ?? {}))
+      if (shortCode) yield [`The short code "${shortCode}" is declared`, `${at}.entities.${type}`];
     for (const [part, kind] of REFERENCES) {
       for (const name of namesIn(feature.references?.[part]))
         yield [`The reference ${kind} "${name}" is declared`, `${at}.references.${part}`];

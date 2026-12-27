@@ -1,5 +1,5 @@
 import { bool, choice, entity, id, json, list, nullable, number, optional, relation, type RowOf, text } from '@apackdev/sdk/define';
-import type { BlockResponse, MessageReferences, StoredBlock } from './be/types.ts';
+import type { BlockResponse, MessageReferences, StoredBlock, ToolActivityEntry } from './be/types.ts';
 
 /**
  * The fields a thread declares. Its short code is not one of them: the engine numbers it from the
@@ -23,18 +23,22 @@ export const Thread = entity(
     /** The agent's turn under way, or the last there was: one still waiting for it to be over is not this one yet */
     turn: optional(id()),
   },
-  {
-    indexed: ['pinned'],
-    shortCode: 'THR',
-  },
+  { shortCode: 'THR' },
 );
 export type Thread = RowOf<typeof Thread>;
 
 export const Message = entity(
   {
+    /** The thread it is said in */
+    thread: id(),
+    /**
+     * Its place among what is said there, the later the higher. One that waits for its turn has none yet, and is shown
+     * after all that have one (`be/repository/messages.ts`)
+     */
+    place: optional(number()),
     /**
      * What the message says. Two indexes read it: the one of its words that `searchMessages` ranks by (`search`), and the
-     * one of its letters that `containing` and `matching` answer from (`substrings`), which has no caller here and is
+     * one of its letters that `where('text', { contains })` answers from (`substrings`), which has no caller here and is
      * there for the console of the Developer page. Both stay cheap because a reply is appended to, as `MessageText` rows,
      * and written here whole only now and then: until a turn is over they lack what is not here yet
      */
@@ -66,7 +70,7 @@ export const Message = entity(
     turn: optional(id()),
   },
   {
-    indexed: ['status'],
+    indexed: [['thread', 'place']],
     search: ['text'],
     substrings: ['text'],
   },
@@ -80,15 +84,15 @@ export type Message = RowOf<typeof Message>;
  * `BlockConfig` is what one is made of, `StoredBlock` what a read answers. That a thread *blocks* another is the relation
  * `blocks`, which has nothing to do with this.
  */
-export const Block = entity(
-  {
-    type: text(),
-    props: json<Record<string, unknown>>(),
-  },
-  {
-    indexed: ['type'],
-  },
-);
+export const Block = entity({
+  type: text(),
+  props: json<Record<string, unknown>>(),
+  /**
+   * What went into each tool's use and came of it, by the agent's id of it, once the block has stopped growing. It is
+   * beside `props`, since a message is read with those and any of this may be a whole file
+   */
+  entryDetails: optional(json<Record<string, ToolActivityEntry['details']>>()),
+});
 export type Block = RowOf<typeof Block>;
 
 /**
@@ -131,21 +135,24 @@ export const ToolEntry = entity({
 });
 export type ToolEntry = RowOf<typeof ToolEntry>;
 
-export const Artifact = entity({
-  /** Optional display colour, set when the artifact is created. */
-  color: optional(text()),
-  title: optional(text()),
-  /** What its viewer draws, in the shape its `artifactType` names */
-  content: json<unknown>(),
-  artifactType: text(),
-});
+export const Artifact = entity(
+  {
+    /** The thread it was made in */
+    thread: optional(id()),
+    /** Optional display colour, set when the artifact is created. */
+    color: optional(text()),
+    title: optional(text()),
+    /** What its viewer draws, in the shape its `artifactType` names */
+    content: json<unknown>(),
+    artifactType: text(),
+  },
+  {
+    indexed: [['thread', 'createdAt']],
+  },
+);
 export type Artifact = RowOf<typeof Artifact>;
 
 export const relations = {
-  /** A thread's messages, and from each of them back to its thread */
-  contains: relation(),
-  has: relation(),
-  relates_to: relation(),
   /** A thread's own threads. They are a tree */
   parent_of: relation({ acyclic: true }),
   forked_from: relation(),

@@ -106,15 +106,13 @@ describe('an entity', () => {
         meta: json<{ model: string }>(),
         chat: object({ quick: bool() }),
       },
-      { indexed: ['pinned'], search: ['topic'], stem: 'en', substrings: ['topic'], changeOrder: true, shortCode: 'THR' },
+      { indexed: ['pinned', ['status', 'createdAt']], search: ['topic'], substrings: ['topic'], shortCode: 'THR' },
     );
     expect(rules).toEqual({
-      required: ['chat', 'icon', 'meta', 'sizes', 'status', 'tags', 'topic'],
       shortCode: 'THR',
-      indexes: ['pinned'],
-      search: { fields: { topic: 1 }, stem: 'en' },
+      indexes: ['pinned', ['status', 'createdAt']],
+      search: { topic: 1 },
       substrings: ['topic'],
-      changeOrder: true,
       fields: {
         topic: { type: 'string' },
         status: { type: 'enum', values: ['done', 'open'] },
@@ -122,7 +120,7 @@ describe('an entity', () => {
         icon: { type: 'string', nullable: true },
         parent: { type: 'ref', to: ['Note', 'Thread'], optional: true },
         tags: { type: 'list', of: { type: 'string' } },
-        // What the engine can't say of a list's elements, it doesn't check
+        // What the data can't say of a list's elements, it doesn't check
         sizes: { type: 'list', of: { type: 'any' } },
         meta: { type: 'any' },
         chat: { type: 'any' },
@@ -132,12 +130,13 @@ describe('an entity', () => {
 
   it('weighs what it searches as it is told to', () => {
     expect(entity({ title: text(), content: text() }, { search: { title: 3, content: 1 } }).rules.search).toEqual({
-      fields: { title: 3, content: 1 },
+      title: 3,
+      content: 1,
     });
   });
 
   it('is linked by relations that say only what holds of them', () => {
     expect(relation()).toEqual({ weighted: false });
-    expect(relation({ acyclic: true, key: ['role'], weighted: true })).toEqual({ acyclic: true, key: ['role'], weighted: true });
+    expect(relation({ acyclic: true, weighted: true })).toEqual({ acyclic: true, weighted: true });
   });
 });

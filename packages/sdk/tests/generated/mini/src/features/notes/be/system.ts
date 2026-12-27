@@ -1,7 +1,7 @@
 import type { SystemOf } from '../../../../../../../src/define/index.ts';
 import type { ContractAsks, IncomingOnlyEventsOf, NormalizeAsks } from '../../../../../../../src/events/index.ts';
 import type { HostLifecycleEvents } from '../../../../../../../src/framework/index.ts';
-import { query } from '../../../__generated__/ears.ts';
+import { get, query } from '../../../__generated__/ears.ts';
 import { ask, broadcast, tell } from '../../../__generated__/events.ts';
 import { settingsOf } from '../../../__generated__/settings.ts';
 import { state } from '../../../__generated__/state.ts';
@@ -24,13 +24,13 @@ export const notesSystem: SystemOf<Contract> = state<
   },
   answers: {
     rename: async ({ id, title }, { refuse }) => {
-      const note = query.ids(id).pickOne();
+      const note = get(id);
       if (!note) throw refuse('not-found', 'gone', { id });
       const saved = await ask('memos', 'rename', { id: 'x-y', label: title });
       if (!saved.ok) throw new Error(saved.failure.message);
       return note;
     },
-    count: () => query('Note').count(),
+    count: () => query.of('Note').count(),
     export: async (_args, { progress }) => {
       progress({ done: 1 });
     },

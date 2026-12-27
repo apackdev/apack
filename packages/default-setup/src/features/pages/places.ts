@@ -1,7 +1,7 @@
 // Where pages stand among the others, as it is written: one `has_page` edge into each, weighted from 1 on under a parent.
 // A page in the trash keeps its place, so that it comes back to it.
 import type { CommandScope, NewOf } from '@apackdev/sdk/define';
-import { create, query, write } from '#generated/ears.ts';
+import { create, link, query, unlink } from '#generated/ears.ts';
 import { tellOf } from './changes.ts';
 import { TOP, type Document, type PageId } from './entities.ts';
 import type { FolderPage } from './folder.ts';
@@ -12,7 +12,7 @@ type Parent = PageId | typeof TOP;
 type Refusing = Pick<CommandScope<'invalid'>, 'refuse'>;
 
 const parentOf = (id: PageId): Parent | undefined =>
-  query.withTrashed.ids(id).in('has_page', ['Document', 'PageTree']).first() as Parent | undefined;
+  query.ids(id, { includeTrashed: true }).in('has_page', ['Document', 'PageTree']).limit(1).ids()[0];
 
 /** Whether a page stands somewhere: at the top, or under a page that isn't in the trash */
 export function hasPlace(id: PageId): boolean {
@@ -32,7 +32,7 @@ export const DELETED = 'This page was deleted';
 
 export function addPage(page: NewOf<typeof Document>, place: PagePlace, scope: Refusing): PageId {
   const tree = checkPlace([], place, scope);
-  const id = create('Document', page).id();
+  const id = create('Document', page);
   put([id], place, tree);
   tellOf('page.created', id);
   return id;
@@ -74,7 +74,7 @@ export function putAsFiled(filed: readonly FolderPage[], place: PagePlace, { wit
       continue;
     }
     // Looked up now, since the pages before these were moved
-    const above = new Set<string>(query.withTrashed.ids(parent).ancestors('has_page', 'Document').ids());
+    const above = new Set<string>(query.ids(parent, { includeTrashed: true }).ancestors('has_page', 'Document').ids());
     const goes = (id: PageId) => !above.has(id) && (withStanding || homeless.has(id));
     arrange(parent, tree, (siblings) =>
       placedAsFiled(
@@ -89,11 +89,11 @@ export function putAsFiled(filed: readonly FolderPage[], place: PagePlace, { wit
 function arrange(parent: Parent, tree: PageTree, order: (siblings: PageId[]) => PageId[]): void {
   if (parent === TOP && !query.ids(TOP).exists()) create('PageTree', { id: TOP });
   const places = new Map<PageId, number | undefined>(
-    query.withTrashed
-      .ids<'Document' | 'PageTree'>(parent)
+    query
+      .ids<'Document' | 'PageTree'>(parent, { includeTrashed: true })
       .outEdges('has_page', 'Document')
-      .toSorted((a, b) => a.weight! - b.weight!)
-      .map((place) => [place.target, place.weight]),
+      .toSorted((a, b) => a.weight - b.weight)
+      .map((place) => [place.targetId, place.weight]),
   );
   // One that something else left without a place is shown at the end of the top, so that is where it stands
   if (parent === TOP) for (const { id } of tree.under()) if (!places.has(id)) places.set(id, undefined);
@@ -102,7 +102,7 @@ function arrange(parent: Parent, tree: PageTree, order: (siblings: PageId[]) => 
     const place = places.get(id);
     if (place === index + 1) continue;
     const from = place === undefined ? parentOf(id) : undefined;
-    if (from) write(from).unlink('has_page', id);
-    write(parent).link('has_page', id, { weight: index + 1 });
+    if (from) unlink(from, 'has_page', id);
+    link(parent, 'has_page', id, { weight: index + 1 });
   }
 }

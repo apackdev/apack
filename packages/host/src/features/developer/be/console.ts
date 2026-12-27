@@ -27,7 +27,7 @@ export async function runCode({ kind, code, isUnlimited = false, limit }: CodeRe
       : await (isUnlimited ? runQueryCode(code, scope) : withinTime(queryTime, () => runQueryCode(code, scope)));
   const ms = performance.now() - startedAt;
   if (kind === 'query' && isUnrun(result)) {
-    throw new Error("This query wasn't run. End it with what it should return: pickAll(), pick([…]), ids(), count() or explain().");
+    throw new Error("This query wasn't run. End it with what it should return: all(), all([…]), first(), ids(), count() or explain().");
   }
   return { ...answerOf(result, limit), ms };
 }
@@ -45,7 +45,7 @@ function withinTime<T>(ms: number, work: () => T): T {
 
 /** Whether a result is a query that was put together and never asked */
 const isUnrun = (result: unknown) =>
-  typeof result === 'object' && result !== null && 'pickAll' in result && typeof result.pickAll === 'function';
+  typeof result === 'object' && result !== null && 'explain' in result && typeof result.explain === 'function';
 
 /** `result` as JSON holds it, and as much of it as fits when there is a `limit` */
 function answerOf(result: unknown, limit = Infinity): Omit<CodeAnswer, 'ms'> {

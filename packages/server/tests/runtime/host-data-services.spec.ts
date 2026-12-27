@@ -1,5 +1,4 @@
-// The pack-facing replacements for @apackdev/host in pack code: relation reads in @elmdb/ears,
-// and the host-implemented services.appData, as the API's host init registers it.
+// `services.appData` over the app that is running: its backups, what an import brings back, and the reset.
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -7,6 +6,8 @@ import { appState } from '@apackdev/host/app-state';
 import { testPack } from '@apackdev/host/testing';
 import { entity, text } from '@apackdev/sdk/define';
 import { transact, untypedCreate, untypedQuery, untypedUpsert } from '@apackdev/sdk/ears';
+import { createEarsEngine } from '@elmdb/ears';
+import { openDatabase } from '@elmdb/ears/database';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { startApp } from '../../src/runtime/index.ts';
 import { useDataDir } from '../_support/data-dir.ts';
@@ -21,7 +22,11 @@ vi.mock('@apackdev/sdk/utils', async (importOriginal) => {
 useDataDir('host-data-services');
 const app = await startApp();
 afterAll(() => app.stop());
-const { engine, packs, services } = app;
+const {
+  data: { engine },
+  packs,
+  services,
+} = app;
 const { settings: settingsAdmin } = services;
 
 describe('services.appData', () => {
@@ -42,13 +47,13 @@ describe('services.appData', () => {
       // What made it, so a backup folder says where it came from without opening its databases
       expect(await services.appData.readBackupSummary(backup)).toEqual({
         timestamp: expect.any(Number),
-        databases: ['lmdb'],
+        databases: ['database'],
         size: expect.any(Number),
         hasMedia: false,
         appVersion: '0.4.1',
       });
       const metadata = JSON.parse(fs.readFileSync(path.join(backup, 'metadata.json'), 'utf-8'));
-      expect(metadata).toMatchObject({ appVersion: '0.4.1', storageFormats: { lmdb: 'elmdb/1' } });
+      expect(metadata).toMatchObject({ appVersion: '0.4.1', storageFormats: { database: 'elmdb/3' } });
     } finally {
       version.current = undefined;
     }
@@ -60,23 +65,23 @@ describe('services.appData', () => {
     const backup = await services.appData.exportBackup(dir, { name: 'unknown' });
     const metadataPath = path.join(backup, 'metadata.json');
     const metadata = JSON.parse(fs.readFileSync(metadataPath, 'utf-8'));
-    fs.writeFileSync(metadataPath, JSON.stringify({ ...metadata, databases: ['lmdb', 'unknownLmdb'] }));
-    fs.mkdirSync(path.join(backup, 'unknownLmdb'));
+    fs.writeFileSync(metadataPath, JSON.stringify({ ...metadata, databases: ['database', 'unknownStore'] }));
+    fs.mkdirSync(path.join(backup, 'unknownStore'));
     transact(() => untypedCreate('SavedQuery', { id: 'SavedQuery-kept', name: 'still here', kind: 'query', code: '' }));
 
     // A partial restore of a backup a newer apack made would cost the user their data to learn that
     const refused = services.appData.importBackup(backup);
-    await expect(refused).rejects.toThrow("The backup holds data this apack doesn't have: unknownLmdb");
-    await expect(refused).rejects.toMatchObject({ name: 'UnknownBackupDatabasesError', databases: ['unknownLmdb'] });
-    expect(untypedQuery.ids('SavedQuery-kept').pickOne(['name'])).toMatchObject({ name: 'still here' });
+    await expect(refused).rejects.toThrow("The backup holds data this apack doesn't have: unknownStore");
+    await expect(refused).rejects.toMatchObject({ name: 'UnknownBackupDatabasesError', databases: ['unknownStore'] });
+    expect(untypedQuery.ids('SavedQuery-kept').first(['name'])).toMatchObject({ name: 'still here' });
 
     // The app asks the user first, and imports it without that store when they say to
     expect(await services.appData.importBackup(backup, { skipUnknownDatabases: true })).toEqual({
-      databases: ['lmdb'],
+      databases: ['database'],
       missingDatabases: [],
       unknownEntityTypes: [],
     });
-    expect(untypedQuery.ids('SavedQuery-kept').pickOne(['name'])).toBeUndefined();
+    expect(untypedQuery.ids('SavedQuery-kept').first(['name'])).toBeNull();
   });
 
   it('restores current preferences, onboarding completion and unavailable feature overrides', async () => {
@@ -128,7 +133,7 @@ describe('services.appData', () => {
     );
     const bookmark = transact(() => {
       untypedCreate('Tag', { name: 'reading' });
-      return untypedCreate('Bookmark', { url: 'https://example.com' }).id();
+      return untypedCreate('Bookmark', { url: 'https://example.com' });
     });
     await new Promise((resolve) => setTimeout(resolve, 0));
     const backup = await services.appData.exportBackup(dir, { name: 'with-pack' });
@@ -141,8 +146,7 @@ describe('services.appData', () => {
       const result = await services.appData.importBackup(backup);
       expect(result.unknownEntityTypes).toContainEqual({ type: 'Bookmark', count: 1, pack: 'Bookmarks' });
       expect(result.unknownEntityTypes.map(({ type }) => type)).not.toContain('Tag');
-      // The row is there, found by id: with no pack declaring the type, a query by type is refused
-      expect(untypedQuery.ids(bookmark).pickOne(['url'])).toMatchObject({ url: 'https://example.com' });
+      expect(untypedQuery.ids(bookmark).first(['url'])).toMatchObject({ url: 'https://example.com' });
     } finally {
       packs.unregisterPack('tags');
     }
@@ -153,13 +157,12 @@ describe('services.appData', () => {
     async (data) => {
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'app-data-invalid-settings-'));
       dirs.push(dir);
-      const settingsId = 'Settings-app';
-      // Bypass live beforeCommit settings validation to create a corrupted backup fixture on disk.
-      engine.admin.bulkLoadAttr(settingsId as never, 'data' as never, data);
-      await new Promise((resolve) => setTimeout(resolve, 0));
+      // The app refuses to commit such settings, so they are written into the backup
       const backup = await services.appData.exportBackup(dir, { name: 'invalid' });
-      // Seed valid live data independently before testing import refusal.
-      engine.admin.bulkLoadAttr(settingsId as never, 'data' as never, {});
+      const copy = createEarsEngine({ database: openDatabase({ path: path.join(backup, 'database') }) });
+      const now = Date.now();
+      copy.upsert('Settings', { id: 'Settings-app', data, createdAt: now, updatedAt: now });
+      copy.admin.close();
       transact(() => settingsAdmin.set({ kind: 'app' }, ['personal', 'name'], 'Keep live'));
       const before = settingsAdmin.getSnapshot();
       const heard: string[] = [];
@@ -181,7 +184,7 @@ describe('services.appData', () => {
     const backup = await services.appData.exportBackup(dir, { name: 'sparse', withRunHistory: true });
     fs.rmSync(path.join(backup, 'runHistory'), { recursive: true, force: true });
 
-    expect(await services.appData.importBackup(backup)).toMatchObject({ databases: ['lmdb'], missingDatabases: ['runHistory'] });
+    expect(await services.appData.importBackup(backup)).toMatchObject({ databases: ['database'], missingDatabases: ['runHistory'] });
     expect(services.runHistory.get(id)).toMatchObject({ label: 'Before the import' });
   });
 

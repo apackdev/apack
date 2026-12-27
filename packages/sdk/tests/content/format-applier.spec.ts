@@ -1,25 +1,33 @@
 // How a pack's items become rows and what becomes of them from version to version: what the pack still writes, what is the
 // user's by now, what an import does, and an item that the database refuses.
-import { boundEars as ears, untypedWrite } from '@apackdev/sdk/ears';
+import {
+  boundEars as ears,
+  destroy,
+  packEars,
+  trash,
+  untypedCreate,
+  untypedLink,
+  untypedUpdate,
+  type EARS,
+  type UntypedSchema,
+} from '@apackdev/sdk/ears';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { dropAttribute, resetTestData, startTestRuntime, testPacks } from '../../src/testing/index.ts';
+import { resetTestData, startTestRuntime, testPacks } from '../../src/testing/index.ts';
 import { createFormatApplier } from '../../src/content/format-applier.ts';
 import { _getMediaPath, applyRecord, importCompiledContent, type ApplyContext, type ImportMode } from '../../src/utils/index.ts';
 import type { ContentItem } from '../../src/content/item-types.ts';
-import type { EARS } from '../../src/types/entities.ts';
-import { defineEars, type UntypedSchema } from '@elmdb/ears';
 
 type Memo = { id: EARS.EntityId; name: string; body: string; pinned?: boolean; mood?: string; contentHash?: string };
 type Folder = { id: EARS.EntityId; name: string; label?: string; contentKey?: string };
-/** The fixture's entities, typed by their shapes as a pack's facade types its own */
-const typed = defineEars<UntypedSchema & { shapes: { Memo: Memo; Folder: Folder }; names: 'Memo' | 'Folder' }>(ears);
-const memos = (name: string) => typed.query('Memo').where('name', name).pickAll();
-const memo = (name: string) => memos(name)[0];
-const edit = (name: string, fields: Partial<Memo>) => ears().write(memo(name).id).setMany(fields);
-const isStored = (id: EARS.EntityId) => ears().query.withTrashed.ids(id).exists();
+/** The fixture's entities, typed by their shapes as a pack's door types its own */
+const { query } = packEars<UntypedSchema & { shapes: { Memo: Memo; Folder: Folder }; names: 'Memo' | 'Folder' }>();
+const memos = (name: string) => query.of('Memo').where('name', name).all();
+const memo = (name: string) => memos(name)[0]!;
+const edit = (name: string, fields: Partial<Memo>) => untypedUpdate(memo(name).id, fields);
+const isStored = (id: EARS.EntityId) => ears().query.ids(id, { includeTrashed: true }).exists();
 
 const dirs: string[] = [];
 let dataDir: string;
@@ -32,7 +40,18 @@ beforeAll(() => {
     entityTypes: ['Memo', 'Folder'],
     relationKinds: ['contains'],
     // What the database refuses: a memo without a body, and a mood or a label that is no text
-    rowRules: { Memo: { required: ['body'], fields: { mood: text } }, Folder: { required: [], fields: { label: text } } },
+    rowRules: {
+      Memo: {
+        fields: {
+          name: text,
+          body: { type: 'string' },
+          mood: text,
+          pinned: { type: 'boolean', optional: true },
+          icon: text,
+        },
+      },
+      Folder: { fields: { name: text, label: text } },
+    },
   });
 });
 beforeEach(() => resetTestData());
@@ -206,8 +225,8 @@ describe('an item that the user deleted', () => {
       ]),
     );
     const extra = memo('Extra').id;
-    untypedWrite(memo('Intro').id).destroy();
-    untypedWrite(extra).trash();
+    destroy(memo('Intro').id);
+    trash(extra);
 
     const next = compiled('pack-a', [
       { name: 'Intro', body: 'Hello again', version: 'v2' },
@@ -223,7 +242,7 @@ describe('an item that the user deleted', () => {
   it('comes back where the user imports it', () => {
     const app = followed();
     app.apply(compiled('pack-a', [{ name: 'Intro', body: 'Hello' }]));
-    untypedWrite(memo('Intro').id).destroy();
+    destroy(memo('Intro').id);
 
     expect(importing(compiled('pack-a', [{ name: 'Intro', body: 'Hello' }]), 'keep-existing')).toEqual(created);
     expect(memo('Intro').body).toBe('Hello');
@@ -232,7 +251,7 @@ describe('an item that the user deleted', () => {
 
 describe('a row that no pack wrote', () => {
   it('is the user’s, and an item of its name is neither written to it nor made beside it', () => {
-    ears().create('Memo' as EARS.Entity, { name: 'Intro', body: 'theirs' });
+    untypedCreate('Memo', { name: 'Intro', body: 'theirs' });
 
     const app = followed();
     expect(app.apply(compiled('pack-a', [{ name: 'Intro', body: 'Hello' }]))).toEqual(skipped);
@@ -242,7 +261,7 @@ describe('a row that no pack wrote', () => {
 
   it('is found although another pack has a row of that name before it', () => {
     followed().apply(compiled('pack-b', [{ id: 'Memo-a', name: 'Intro', body: 'Hello from b' }]));
-    ears().create('Memo' as EARS.Entity, { id: 'Memo-b', name: 'Intro', body: 'theirs' });
+    untypedCreate('Memo', { id: 'Memo-b', name: 'Intro', body: 'theirs' });
     expect(memos('Intro').map(({ id }) => id)).toEqual(['Memo-a', 'Memo-b']);
 
     expect(followed().apply(compiled('pack-a', [{ name: 'Intro', body: 'Hello' }]))).toEqual(skipped);
@@ -250,7 +269,7 @@ describe('a row that no pack wrote', () => {
   });
 
   it('is that of an item only where every field agrees that says which row it is', () => {
-    ears().create('Memo' as EARS.Entity, { name: 'Intro', mood: 'glad', body: 'theirs' });
+    untypedCreate('Memo', { name: 'Intro', mood: 'glad', body: 'theirs' });
     const byMoodToo = createFormatApplier({ key: 'memos', entities: ['Memo'], identity: ['name', 'mood'] });
 
     const items = ['calm', 'glad'].map((mood) => ({ name: 'Intro', mood, body: 'Hello' }));
@@ -260,13 +279,7 @@ describe('a row that no pack wrote', () => {
   });
 
   it('is so in any folder, where the pack doesn’t tell its items apart by theirs', () => {
-    const folder = ears()
-      .create('Folder' as EARS.Entity, { name: 'mine' })
-      .id();
-    const own = ears()
-      .create('Memo' as EARS.Entity, { name: 'Intro', body: 'theirs' })
-      .id();
-    untypedWrite(folder).link('contains', own);
+    untypedLink(untypedCreate('Folder', { name: 'mine' }), 'contains', untypedCreate('Memo', { name: 'Intro', body: 'theirs' }));
 
     expect(followed().apply(compiled('pack-a', [{ name: 'Intro', body: 'Hello' }]))).toEqual(skipped);
     expect(memos('Intro').map((row) => row.body)).toEqual(['theirs']);
@@ -275,7 +288,7 @@ describe('a row that no pack wrote', () => {
   it('is also one whose hash was taken away, for good', () => {
     const app = followed();
     app.apply(compiled('pack-a', [{ name: 'Intro', body: 'Hello' }]));
-    dropAttribute(memo('Intro').id, 'contentHash');
+    untypedUpdate(memo('Intro').id, { contentHash: null });
 
     expect(app.apply(compiled('pack-a', [{ name: 'Intro', body: 'Hello again', version: 'v2' }]))).toEqual(skipped);
     expect(memo('Intro').body).toBe('Hello');
@@ -293,8 +306,8 @@ describe('an import', () => {
       ]),
     );
     edit('Intro', { mood: 'mine' });
-    untypedWrite(memo('Extra').id).trash();
-    ears().create('Memo' as EARS.Entity, { name: 'Own', body: 'theirs' });
+    trash(memo('Extra').id);
+    untypedCreate('Memo', { name: 'Own', body: 'theirs' });
   }
   const whole = (version: string) =>
     compiled('pack-a', [
@@ -361,7 +374,7 @@ describe('an item that the pack no longer ships', () => {
     const app = followed();
     app.apply(both());
     const { id } = memo('Extra');
-    untypedWrite(id).trash();
+    trash(id);
 
     app.apply(introOnly());
     expect(isStored(id)).toBe(true);
@@ -412,12 +425,12 @@ describe('two packs that ship an item of one name', () => {
 });
 
 describe('a folder of items', () => {
-  const folders = () => typed.query('Folder').where('name', 'internal').pickAll();
+  const folders = () => query.of('Folder').where('name', 'internal').all();
   const contents = (folder: Folder) =>
     ears()
       .query.ids(folder.id)
-      .out('contains', 'Memo' as EARS.Entity)
-      .pick(['name'])
+      .out('contains', 'Memo')
+      .all(['name'])
       .map((row) => row.name as string)
       .sort();
 
@@ -442,8 +455,8 @@ describe('a folder of items', () => {
 
     expect(app.apply(labeled('renamed'))).toMatchObject({ updated: 1 });
     expect(folders()).toHaveLength(1);
-    expect(folders()[0].label).toBe('renamed');
-    expect(contents(folders()[0])).toEqual(['guide.md', 'welcome.md']);
+    expect(folders()[0]!.label).toBe('renamed');
+    expect(contents(folders()[0]!)).toEqual(['guide.md', 'welcome.md']);
   });
 
   it('is each pack’s own, so that none writes into another’s', () => {
@@ -457,7 +470,7 @@ describe('a folder of items', () => {
   // The pack still ships what is in it, whatever stopped the apply above
   it.each([
     ['the import was to keep it', () => undefined, () => tree('pack-a', ['welcome.md', 'guide.md']), { mode: 'keep-existing' }],
-    ['the user threw it away', () => untypedWrite(folders()[0].id).trash(), () => tree('pack-a', ['welcome.md', 'guide.md']), {}],
+    ['the user threw it away', () => trash(folders()[0]!.id), () => tree('pack-a', ['welcome.md', 'guide.md']), {}],
     ['the database refused its new version', () => undefined, () => labeled(5), {}],
   ] satisfies Array<[string, () => unknown, () => string, Partial<ApplyContext>]>)(
     'loses nothing of what is in it where %s',
@@ -475,8 +488,8 @@ describe('a folder of items', () => {
 
   // In the trash or gone there is no folder to put it in, and it would stand beside the others
   it.each([
-    ['the user deleted it', () => untypedWrite(folders()[0].id).destroy(), {}],
-    ['the user threw it away', () => untypedWrite(folders()[0].id).trash(), {}],
+    ['the user deleted it', () => destroy(folders()[0]!.id), {}],
+    ['the user threw it away', () => trash(folders()[0]!.id), {}],
     ['an import keeps what is there', () => undefined, { mode: 'keep-existing' }],
   ] satisfies Array<[string, () => unknown, Partial<ApplyContext>]>)('gets nothing new where %s', (_why, before, options) => {
     const app = followed();
@@ -490,30 +503,27 @@ describe('a folder of items', () => {
     const app = followed();
     app.apply(tree('pack-a', ['welcome.md']));
     app.apply(tree('pack-a', ['welcome.md', 'guide.md']));
-    expect(contents(folders()[0])).toEqual(['guide.md', 'welcome.md']);
+    expect(contents(folders()[0]!)).toEqual(['guide.md', 'welcome.md']);
   });
 
   it('that the user renamed keeps its name, and gets what is new', () => {
     const app = followed();
     app.apply(tree('pack-a', ['welcome.md']));
-    ears().write(folders()[0].id).setMany({ name: 'My notes' });
+    untypedUpdate(folders()[0]!.id, { name: 'My notes' });
 
     app.apply(tree('pack-a', ['welcome.md', 'guide.md'], { contentHash: 'internal-pack-a-v2' }));
     expect(folders()).toEqual([]);
-    expect(contents(typed.query('Folder').where('name', 'My notes').pickAll()[0])).toEqual(['guide.md', 'welcome.md']);
+    expect(contents(query.of('Folder').where('name', 'My notes').first()!)).toEqual(['guide.md', 'welcome.md']);
   });
 
   describe('that an item is known by, beside its name', () => {
     const writes = createFormatApplier({ key: 'memos', entities: ['Memo', 'Folder'], identity: ['name', 'parent'] });
-    const theirs = () =>
-      ears()
-        .create('Memo' as EARS.Entity, { name: 'welcome.md', body: 'theirs' })
-        .id();
+    const theirs = () => untypedCreate('Memo', { name: 'welcome.md', body: 'theirs' });
 
     it('has a memo of the pack’s although the user has one of its name elsewhere', () => {
       theirs();
       followed(writes).apply(tree('pack-a', ['welcome.md']));
-      expect(contents(folders()[0])).toEqual(['welcome.md']);
+      expect(contents(folders()[0]!)).toEqual(['welcome.md']);
       expect(
         memos('welcome.md')
           .map((row) => row.body)
@@ -522,10 +532,7 @@ describe('a folder of items', () => {
     });
 
     it('has no other beside the user’s own there', () => {
-      const folder = ears()
-        .create('Folder' as EARS.Entity, { name: 'internal' })
-        .id();
-      untypedWrite(folder).link('contains', theirs());
+      untypedLink(untypedCreate('Folder', { name: 'internal' }), 'contains', theirs());
 
       followed(writes).apply(tree('pack-a', ['welcome.md', 'guide.md']));
       expect(folders().map(contents)).toEqual([['guide.md', 'welcome.md']]);
@@ -540,7 +547,7 @@ describe('a folder of items', () => {
 
     app.apply(contentFolder('pack-a', []));
     expect(memo('guide.md').body).toBe('mine');
-    expect(contents(folders()[0])).toEqual(['guide.md']);
+    expect(contents(folders()[0]!)).toEqual(['guide.md']);
   });
 
   /** One beside its folder would be taken for the item from then on, and never be put where it belongs */
@@ -557,13 +564,13 @@ describe('a folder of items', () => {
 
 describe('an import that deletes everything first', () => {
   const folderNames = () =>
-    ears()
-      .query('Folder' as EARS.Entity)
-      .pick(['name'])
-      .map((row) => row.name as string);
+    query
+      .of('Folder')
+      .all(['name'])
+      .map((row) => row.name);
   const seed = () => {
-    ears().create('Folder' as EARS.Entity, { name: 'old folder' });
-    ears().create('Memo' as EARS.Entity, { name: 'old memo', body: 'mine' });
+    untypedCreate('Folder', { name: 'old folder' });
+    untypedCreate('Memo', { name: 'old memo', body: 'mine' });
   };
 
   it('deletes every row of the entry’s types, whoever made it, the types that it has no item of too', () => {
@@ -636,7 +643,7 @@ describe('an item that the database refuses', () => {
   it('leaves one that the user threw away in the trash, although it was to come back', () => {
     followed().apply(compiled('demo', [{ name: 'Intro', body: 'Hello' }]));
     const { id } = memo('Intro');
-    untypedWrite(id).trash();
+    trash(id);
 
     const refusable = compiled('demo', [{ name: 'Intro', body: 'Hello v2', mood: 5, version: 'v2' }]);
     expect(importing(refusable, 'replace-on-collision')).toEqual(refused);

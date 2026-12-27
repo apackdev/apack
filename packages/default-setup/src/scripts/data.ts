@@ -29,19 +29,17 @@ export const findRows = defineAction({
   output: { rows: json({ label: 'Rows' }), count: number({ label: 'Count' }) },
   run({ params, services }) {
     const { type, where, search, sort, isDescending, limit } = params;
-    let found = services.data.query(type);
-    if (search) found = found.search(search);
+    let found = services.data.query.of(type);
     for (const [field, value] of Object.entries(where)) {
-      if (value === null) found = found.lacks(field);
-      else if (value !== false) found = found.where(field, value);
-      else {
-        // Most rows that are not something don't say so: they don't have the field
-        const are = new Set(services.data.query(type).where(field, true).ids());
-        found = found.within(found.ids().filter((id) => !are.has(id)));
-      }
+      // Most rows that are not something don't say so: they don't have the field
+      found = found.where(field, value === false ? { ne: true } : { eq: value });
     }
-    if (sort || !search) found = found.orderBy(sort ?? 'createdAt', isDescending ? 'desc' : 'asc');
-    const rows = found.limit(limit).pickAll();
+    if (search) found = found.search(search);
+    const direction = isDescending ? 'desc' : 'asc';
+    // The field may be text, which people expect in the order of a dictionary
+    if (sort) found = found.orderBy(sort, direction, { locale: 'en' });
+    else if (!search) found = found.orderBy('createdAt', direction);
+    const rows = found.limit(limit).all();
     return { rows, count: rows.length };
   },
 });
@@ -54,7 +52,7 @@ export const createRow = defineAction({
   params: { type: text({ label: 'Type', suggestions: TYPES }), fields },
   run({ params, services }) {
     const id = services.data.create(params.type, params.fields);
-    return services.data.query.ids(id).pickOne();
+    return services.data.query.ids(id).first();
   },
 });
 
@@ -79,12 +77,12 @@ export const changeRow = defineAction({
     const id = params.id as IdOf | undefined;
     if (id && query.ids(id).exists()) {
       update(id, fields);
-      return { ...query.ids(id).pickOne(), updated: true };
+      return { ...query.ids(id).first(), updated: true };
     }
     if (ifMissing === 'skip') return { updated: false };
     if (ifMissing === 'fail') throw new Error(id ? `There is no row with the ID ${id}` : 'No row was given');
     if (!type) throw new Error('Set the type of the new row');
-    return { ...query.ids(create(type, fields)).pickOne(), updated: false, created: true };
+    return { ...query.ids(create(type, fields)).first(), updated: false, created: true };
   },
 });
 

@@ -7,7 +7,7 @@ export * from './pure.ts';
 
 // --- Paths (direct) ---
 export {
-  _getLmdbPath,
+  _getDatabasePath,
   _getRunHistoryPath,
   _getSecretsFilePath,
   _getMediaPath,

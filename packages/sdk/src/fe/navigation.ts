@@ -1,5 +1,6 @@
 /// <reference lib="dom" />
-import { entityTypeOf, type EARS } from '@elmdb/ears';
+import { entityTypeOf } from '../ears/row-ids.ts';
+import type { EARS } from '../ears/types.ts';
 /** Canonical entity wire type, available through the frontend SDK. */
 export { entityTypeOf };
 import type { System } from '@apackdev/state';

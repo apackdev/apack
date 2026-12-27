@@ -4,7 +4,7 @@ import { state } from '@apackdev/state';
 import { testPack } from '@apackdev/host/testing';
 import { startTestRuntime, takeSystemErrors } from '@apackdev/sdk/testing';
 import { afterEach, expect, it } from 'vitest';
-import { HOST_ENTITY_TYPES } from '../../src/app-state/index.ts';
+import { HOST_ENTITIES } from '../../src/app-state/index.ts';
 import { createAppBus } from '../../src/bus/index.ts';
 import { createPackRegistry } from '../../src/packs/registry.ts';
 
@@ -12,7 +12,7 @@ type Leave = { type: 'LEAVE' };
 const WORKER = 'memo/worker';
 
 const registry = createPackRegistry();
-startTestRuntime({ entityTypes: HOST_ENTITY_TYPES, packs: registry });
+startTestRuntime({ rowRules: HOST_ENTITIES, packs: registry });
 afterEach(() => {
   registry.unregisterPack('memo');
   expect(takeSystemErrors()).toEqual([]);

@@ -1,7 +1,7 @@
 // A thread that goes on from a point of another. It holds what was said there up to a message, and each agent that was in
 // on that has a session of its own there, which remembers as much.
 import { errorMessage } from '@apackdev/sdk/utils/pure';
-import { transact, write } from '#generated/ears.ts';
+import { transact, update } from '#generated/ears.ts';
 import { emitFlowEvent } from '#generated/events.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { chatCommands, threadQueries, threadCommands } from '#features/threads/be/repository/index.ts';
@@ -66,7 +66,7 @@ export function fork({ threadId, messageId }: ForkArgs, { refuse }: Refusing<'go
       changeTurn(turns.get(id)!, { message: copyOf(message), reply: copyOf(reply), compactsFrom: copyOf(compactsFrom) });
     }
     const last = cut.kept.at(-1);
-    if (last) write(thread).set('turn', turns.get(last.id)!);
+    if (last) update(thread, { turn: turns.get(last.id)! });
     // Some of it may have been under way there, and nothing goes on with the copy
     completeMessages(threadQueries.messages(thread), 'stopped');
 
@@ -90,7 +90,7 @@ function startThreadLike(source: IdOf): IdOf {
   });
   threadCommands.linkFork(source, id);
   threadCommands.markAsVisited(id);
-  write(id).setMany({ agent, plan });
+  update(id, { agent, plan });
   return id;
 }
 

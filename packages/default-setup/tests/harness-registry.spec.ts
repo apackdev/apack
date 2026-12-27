@@ -12,8 +12,8 @@ describe("the test file's registry", () => {
     try {
       expect(getDesignated('journal')).toBe('journal-pack/journal');
       // What it stores is taken by the test's database too
-      const id = untypedCreate('Entry', { text: 'Rain' }).id();
-      expect(untypedQuery.ids(id).pickOne()).toMatchObject({ text: 'Rain' });
+      const id = untypedCreate('Entry', { text: 'Rain' });
+      expect(untypedQuery.ids(id).first()).toMatchObject({ text: 'Rain' });
     } finally {
       unregisterPack('journal-pack');
     }

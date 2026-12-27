@@ -3,18 +3,19 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { createSettingsBackupValidator } from '@apackdev/host/settings';
-import type { EARS, Ears } from '@elmdb/ears';
 import { databaseBackupStore, importDatabase, readBackup, type BackupLog } from '@apackdev/host/backup';
-import { emptyDatabase, findAppDataPaths, inspectDatabase, openRunHistory, type AppDatabase } from '@apackdev/host/database';
+import { emptyDatabase, findAppDataPaths, inspectDatabase, openRunHistory } from '@apackdev/host/database';
 import { createSecretsStore } from '@apackdev/host/secrets';
 import { errorMessage, providerLabels } from '@apackdev/sdk/utils/pure';
 import {
   claimTarget,
   DATA_DIR_USAGE,
+  entityCounts,
   installedPacksOf,
   openTarget,
   parseDbArgs,
   quitFirst,
+  rowsOf,
   TARGET_USAGE,
   withDatabase,
   type DbIo,
@@ -33,16 +34,8 @@ const backupLog = (io: DbIo): BackupLog => ({
   warn: (message, detail) => io.err(`Warning: ${message}${detail ? `: ${Object.values(detail).flat().join(', ')}` : ''}`),
 });
 
-/** Entities per type in the database, the trash included, whether or not an installed pack declares the type */
-function entityCounts(ears: Ears): Array<[string, number]> {
-  return Object.entries(ears.getSchemaStats().entities)
-    .filter(([, count]) => count > 0)
-    .sort(([a], [b]) => a.localeCompare(b));
-}
-
-function countLines(counts: Array<[string, number]>): string[] {
-  return counts.length > 0 ? counts.map(([type, count]) => `  ${type}: ${count}`) : ['  (no entities)'];
-}
+const countLines = (counts: ReadonlyArray<[type: string, count: number]>): string[] =>
+  counts.length > 0 ? counts.map(([type, count]) => `  ${type}: ${count}`) : ['  (no entities)'];
 
 /**
  * The stored keys by provider and label, never their values, so what a reset deletes is named: a key is entered
@@ -95,19 +88,19 @@ export async function dbReset(args: string[], io: DbIo): Promise<void> {
   const paths = findAppDataPaths(target.userDataDir);
   const secrets = secretsStoreAt(paths.secretsFile);
   // The databases as they are, not as the installed packs declare them: a pack that can't be read is a reason to reset
-  const data = inspectDatabase(paths.lmdb, entityCounts);
+  const data = inspectDatabase(paths.database, entityCounts);
   const history = fs.existsSync(paths.runHistory) ? inspectDatabase(paths.runHistory, () => undefined) : undefined;
   const keys = inspectKeys(secrets);
 
   // Before anything is deleted: files that can't be read go as a whole, which no app may have open
-  const broken = 'unreadable' in data ? paths.lmdb : history && 'unreadable' in history ? paths.runHistory : undefined;
+  const broken = 'unreadable' in data ? paths.database : history && 'unreadable' in history ? paths.runHistory : undefined;
   if (force && claim.running && broken) throw quitFirst(target, claim.running, `since ${broken} can't be read and has to be deleted`);
 
   const deleting = force ? 'Deleting' : 'Would delete';
   const sayUnreadable = (found: object | undefined) => {
     if (found && 'unreadable' in found) io.out(`  (can't be read: ${found.unreadable})`);
   };
-  io.out(`${deleting} the database (${paths.lmdb}):`);
+  io.out(`${deleting} the database (${paths.database}):`);
   if ('found' in data) countLines(data.found).forEach((line) => io.out(line));
   sayUnreadable(data);
   if (history) io.out(`${deleting} the run history (${paths.runHistory})`);
@@ -127,7 +120,7 @@ export async function dbReset(args: string[], io: DbIo): Promise<void> {
   if (history) emptyDatabase(paths.runHistory, { inUse });
   if (!keepKeys) secrets.clearAll();
   // The app's own database goes last: emptying that is what a running app hears
-  emptyDatabase(paths.lmdb, { inUse });
+  emptyDatabase(paths.database, { inUse });
   io.out(
     inUse ? '\nReset. The running apack starts over with its default data.' : '\nReset. apack creates its default data on its next start.',
   );
@@ -147,23 +140,8 @@ export const CLEAR_SETTINGS_USAGE = [
   TARGET_USAGE,
 ].join('\n');
 
-export interface SettingsRow {
-  id: string;
-  label?: string;
-  /** Top-level keys of its stored data (the user's changes from the defaults) */
-  dataKeys: string[];
-}
-
-function describeSettingsRow(db: AppDatabase, id: EARS.EntityId): SettingsRow {
-  // A listed Settings row is in the engine
-  const attributes = db.ears.getRow(id)!;
-  const data = attributes.data;
-  return {
-    id,
-    ...(typeof attributes.label === 'string' && { label: attributes.label }),
-    dataKeys: data && typeof data === 'object' && !Array.isArray(data) ? Object.keys(data) : [],
-  };
-}
+/** The top-level keys of what a Settings row stores: what the person changed from the defaults */
+const keysOf = (data: unknown): string[] => (data && typeof data === 'object' && !Array.isArray(data) ? Object.keys(data) : []);
 
 export async function dbClearSettings(args: string[], io: DbIo): Promise<void> {
   const { values, positionals, target } = parseDbArgs(args, FORCE, CLEAR_SETTINGS_USAGE);
@@ -173,21 +151,21 @@ export async function dbClearSettings(args: string[], io: DbIo): Promise<void> {
   // Without --force nothing is destroyed, so the database opens read-only
   const db = await openTarget(target, { changes: force ? 'everything' : 'nothing', command: 'clear-settings' }, io);
   const done = await withDatabase(db, () => {
-    const rows = db.admin.getEntitiesOfType(SETTINGS_ENTITY as EARS.Entity).map((id) => describeSettingsRow(db, id));
+    const rows = rowsOf(db.ears, SETTINGS_ENTITY)?.all() ?? [];
     if (rows.length === 0) {
       io.out('No Settings rows: nothing to destroy.');
       return null;
     }
     io.out(`${force ? 'Destroying' : 'Would destroy'} ${rows.length} Settings row(s):`);
     for (const row of rows) {
-      io.out(`  ${row.id}${row.label ? `  label: ${row.label}` : ''}  stored keys: ${row.dataKeys.join(', ') || '(none)'}`);
+      io.out(`  ${row.id}  stored keys: ${keysOf(row.data).join(', ') || '(none)'}`);
     }
     if (!force) {
       io.out(`\n${DRY_RUN}`);
       return null;
     }
     db.ears.transact(() => {
-      for (const row of rows) db.ears.write(row.id as EARS.EntityId).destroy();
+      for (const { id } of rows) db.ears.destroy(id);
     });
     return `\nDestroyed ${rows.length} Settings row(s). apack recreates the defaults on its next start.`;
   });
@@ -220,7 +198,7 @@ export async function dbImport(args: string[], io: DbIo): Promise<void> {
   const done = await withDatabase(db, async () => {
     // The backup is checked before anything changes
     const validate = createSettingsBackupValidator(installedPacksOf(target).settings());
-    const backup = readBackup(backupDir, db.schema.getRegisteredEntityTypes(), validate);
+    const backup = readBackup(backupDir, Object.keys(db.schema.earsNames().entities), validate);
     const skipUnknown = values['skip-unknown'] as boolean;
     if (backup.unknownDatabases.length > 0 && !skipUnknown) {
       throw new Error(
@@ -250,17 +228,13 @@ export async function dbImport(args: string[], io: DbIo): Promise<void> {
     }
     // Its progress lines go to stderr with everything else that isn't the result, so `apack db import > file` holds
     // only what the command was asked for
-    const runHistory = openRunHistory(db.paths.runHistory);
-    try {
-      await importDatabase(
-        { lmdb: databaseBackupStore(db.database), runHistory: databaseBackupStore(runHistory.database) },
-        backupDir,
-        db.paths.media,
-        { skipUnknownDatabases: skipUnknown, log: backupLog(io), validate },
-      );
-    } finally {
-      runHistory.database.close();
-    }
+    using runHistory = openRunHistory(db.paths.runHistory);
+    await importDatabase(
+      { database: databaseBackupStore(db.engine), runHistory: databaseBackupStore(runHistory.engine) },
+      backupDir,
+      db.paths.media,
+      { skipUnknownDatabases: skipUnknown, log: backupLog(io), validate },
+    );
     return '\nImported.';
   });
   if (done) io.out(done);

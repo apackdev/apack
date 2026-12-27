@@ -10,8 +10,21 @@
  * correctly on the harness's in-memory engine.
  */
 import { expectTypeOf, describe, it, expect, beforeEach } from 'vitest';
-import { untypedCreate, type QueryBuilder, type ShapeOf, type WriteBuilder } from '@apackdev/sdk/ears';
-import { query, create, upsert, newId, write, type PackSchema, type PackShapes } from '#generated/ears.ts';
+import { untypedCreate, type ShapeOf } from '@apackdev/sdk/ears';
+import {
+  query,
+  get,
+  getField,
+  create,
+  upsert,
+  update,
+  link,
+  unlink,
+  unlinkAll,
+  newId,
+  type PackSchema,
+  type PackShapes,
+} from '#generated/ears.ts';
 import type { Thread, Message } from '#features/threads/entities.ts';
 import { resetTestData } from '@apackdev/sdk/testing';
 import { createLogger, type Logger } from '@apackdev/sdk/events';
@@ -32,24 +45,12 @@ const script = {
 // weak — `unknown`, a wrong shape or an over-wide union all pass them.
 
 describe('Type inference — EARS runtime', () => {
-  it('create() returns a WriteBuilder of the type it was given', () => {
-    expectTypeOf(untypedCreate<'Script'>).returns.toEqualTypeOf<WriteBuilder<'Script'>>();
+  it('create() returns an id of the type it was given', () => {
+    expectTypeOf(untypedCreate<'Script'>).returns.toEqualTypeOf<IdOf<'Script'>>();
   });
 
   it('newId() brands the id with a declared entity type', () => {
     expectTypeOf(newId('Script')).toEqualTypeOf<IdOf<'Script'>>();
-  });
-
-  it('QueryBuilder.map() is generic over its return type', () => {
-    const builder = {} as QueryBuilder;
-    expectTypeOf(() => builder.map((id) => String(id))).returns.toEqualTypeOf<string[]>();
-  });
-
-  it('WriteBuilder fluent methods return WriteBuilder', () => {
-    const builder = {} as WriteBuilder;
-    expectTypeOf(builder.set).returns.toEqualTypeOf<WriteBuilder>();
-    expectTypeOf(builder.setMany).returns.toEqualTypeOf<WriteBuilder>();
-    expectTypeOf(builder.link).returns.toEqualTypeOf<WriteBuilder>();
   });
 });
 
@@ -57,24 +58,26 @@ describe('Type inference — typed EARS helpers', () => {
   const scriptId = 'Script-1' as IdOf<'Script'>;
 
   it('the row with a branded id reads the declared shape', () => {
-    expectTypeOf(() => query.ids(scriptId).pickOne()!.code).returns.toEqualTypeOf<string>();
+    expectTypeOf(() => query.ids(scriptId).first()!.code).returns.toEqualTypeOf<string>();
   });
 
   it('a query by type, and by a field, reads the declared shape', () => {
     // Wrapped in functions: only their types are checked
-    expectTypeOf(() => query('Flow').pickAll()[0].label).returns.toEqualTypeOf<string>();
-    expectTypeOf(() => query('Thread').where('status', 'active').pickAll()[0].topic).returns.toEqualTypeOf<string>();
+    expectTypeOf(() => query.of('Flow').all()[0].label).returns.toEqualTypeOf<string>();
+    expectTypeOf(() => query.of('Thread').where('status', 'active').all()[0].topic).returns.toEqualTypeOf<string>();
     const check = () => {
       // @ts-expect-error not a field of Thread
-      query('Thread').where('statsu', 'active').pickAll();
+      query.of('Thread').where('statsu', 'active').all();
       // @ts-expect-error a field's value is checked as where checks it
-      query('Thread').where('topic', 42).pickAll();
+      query.of('Thread').where('topic', 42).all();
+      // @ts-expect-error and so is what it is compared with
+      query.of('Thread').where('topic', { in: [42] });
     };
     expectTypeOf(check).toBeFunction();
   });
 
   it("create may leave out the short code a shape numbers, which reads back as its type's", () => {
-    const written = create('Script', { ...script, label: 'test' }).row();
+    const written = get(create('Script', { ...script, label: 'test' }))!;
     expectTypeOf(written.shortCode).toEqualTypeOf<`SCR-${number}`>();
     expect(written.shortCode).toMatch(/^SCR-\d+$/);
     // Type-level only: the engine refuses these rows at runtime too
@@ -127,103 +130,90 @@ describe('Type inference — typed EARS helpers', () => {
   it('names only declared relation kinds, in a link and in a read or walk over links', () => {
     // Type-level only: never called
     const check = (pageId: IdOf<'Document'>, otherId: IdOf, fromData: string) => {
-      write(pageId).link('relates_to', otherId).unlink('relates_to', otherId);
-      query.ids(pageId).out('contains', 'Message');
-      expectTypeOf(query.ids(pageId).outEdges(['relates_to', 'contains'])[0].kind).toEqualTypeOf<'relates_to' | 'contains'>();
+      link(pageId, 'duplicates', otherId);
+      unlink(pageId, 'duplicates', otherId);
+      query.ids(pageId).out('has_block', 'Block');
+      expectTypeOf(query.ids(pageId).outEdges(['duplicates', 'has_block'])[0].relKind).toEqualTypeOf<'duplicates' | 'has_block'>();
       // @ts-expect-error not a declared relation kind
-      write(pageId).link('relates_t', otherId);
+      link(pageId, 'duplicate', otherId);
+      // @ts-expect-error in taking one away too
+      unlink(pageId, 'duplicate', otherId);
+      // @ts-expect-error and all of a kind
+      unlinkAll(pageId, 'duplicate');
       // @ts-expect-error in a walk too
-      query.ids(pageId).out('contians');
+      query.ids(pageId).out('has_blok');
       // @ts-expect-error and in a filter
-      query('Document').linkedTo('relates_t', otherId);
-      // @ts-expect-error and in the graph walks
-      query.ids(pageId).both('contians');
-      // @ts-expect-error a path's kinds too
-      query.ids(pageId).pathTo(otherId, 'relates_t');
-      // @ts-expect-error and a count of edges
-      query.ids(pageId).degrees('relates_t');
+      query.of('Document').hasLink({ relKinds: ['duplicate'] });
+      // @ts-expect-error and in its opposite
+      query.of('Document').hasNoLink({ relKinds: ['duplicate'] });
+      // @ts-expect-error and in the walks over any number of links
+      query.ids(pageId).descendants('has_blok');
+      // @ts-expect-error up a tree too
+      query.ids(pageId).ancestors('has_blok');
+      // @ts-expect-error and in a read of links
+      query.ids(pageId).inEdges('duplicate');
       // @ts-expect-error a direction is out, in or both
-      query.ids(pageId).pathTo(otherId, 'relates_to', { direction: 'up' });
-      // @ts-expect-error a rank's kinds too
-      query('Document').rank('relates_t');
-      // @ts-expect-error and the weak components'
-      query('Document').weakComponents('relates_t');
-      // @ts-expect-error a rank's seeds are ids
-      query('Document').rank('relates_to', { seeds: [42] });
-      // A seed may carry a weight, and a rank may leave weights out
-      query('Document').rank('relates_to', { seeds: [pageId, { id: pageId, weight: 2 }], weights: false });
-      write(pageId).link('has_page', otherId, { weight: 2 });
+      query.of('Document').hasLink({ relKinds: ['duplicates'], dir: 'up' });
+      link(pageId, 'has_page', otherId, { weight: 2 });
       // @ts-expect-error a weight is a weighted kind's
-      write(pageId).link('relates_to', otherId, { weight: 2 });
+      link(pageId, 'duplicates', otherId, { weight: 2 });
       expectTypeOf<PackSchema['weightedKinds']>().toEqualTypeOf<'has_page'>();
-      // @ts-expect-error a rank index is one a pack declares, and this pack declares none
-      query('Document').ranked('pageRank');
-      expectTypeOf<PackSchema['rankIndexes']>().toEqualTypeOf<never>();
-      expectTypeOf(
-        query('Document')
-          .rank('relates_to', { seeds: [pageId] })
-          .ids(),
-      ).toEqualTypeOf<IdOf<'Document'>[]>();
-      expectTypeOf(query('Document').weakComponents('relates_to')).toEqualTypeOf<IdOf<'Document'>[][]>();
-      // @ts-expect-error and the strong components'
-      query('Document').strongComponents('relates_t');
-      expectTypeOf(query('Document').strongComponents('relates_to')).toEqualTypeOf<IdOf<'Document'>[][]>();
-      // @ts-expect-error and the communities'
-      query('Document').communities('relates_t');
-      expectTypeOf(query('Document').communities('relates_to', { resolution: 0.5 })).toEqualTypeOf<IdOf<'Document'>[][]>();
-      // @ts-expect-error a topological order's kinds too
-      query('Document').topological('relates_t');
-      expectTypeOf(query('Document').topological('relates_to').ids()).toEqualTypeOf<IdOf<'Document'>[]>();
-      // @ts-expect-error a similar's kinds too
-      query('Document').similar(pageId, 'relates_t');
-      expectTypeOf(query('Document').similar(pageId, 'relates_to').ids()).toEqualTypeOf<IdOf<'Document'>[]>();
-      expectTypeOf(query.ids(pageId).both('contains', 'Message').ids()).toEqualTypeOf<IdOf<'Message'>[]>();
-      expectTypeOf(query.ids(pageId).descendants('contains', 'Document', { depth: 2 }).ids()).toEqualTypeOf<IdOf<'Document'>[]>();
-      expectTypeOf(query.ids(pageId).degrees('relates_to')).toEqualTypeOf<Map<IdOf<'Document'>, number>>();
+      expectTypeOf(query.ids(pageId).in('has_block', 'Message').ids()).toEqualTypeOf<IdOf<'Message'>[]>();
+      expectTypeOf(query.ids(pageId).descendants('has_page', 'Document', { depth: 2 }).ids()).toEqualTypeOf<IdOf<'Document'>[]>();
       // @ts-expect-error a kind that arrives as data may be none of them
-      write(pageId).link(fromData, otherId);
+      link(pageId, fromData, otherId);
     };
     expectTypeOf(check).toBeFunction();
   });
 
-  it('write names only declared fields, checks their values, and takes an options argument', () => {
+  it('update names only declared fields, checks their values, and takes an options argument', () => {
     // Type-level only: never called, since no entity has this id
     const check = () => {
-      write(scriptId, { touch: false }).setMany({ label: 'renamed' });
-      write(scriptId).set('label', 'renamed').delete('description');
+      update(scriptId, { label: 'renamed' }, { touch: false });
+      update(scriptId, { label: 'renamed', description: null });
       // @ts-expect-error wrong type for a declared field
-      write(scriptId).setMany({ label: 42 });
+      update(scriptId, { label: 42 });
       // @ts-expect-error not a field of Script
-      write(scriptId).setMany({ labl: 'renamed' });
-      // @ts-expect-error not a field of Script
-      write(scriptId).set('labl', 'renamed');
-      // @ts-expect-error not a field of Script
-      write(scriptId).delete('labl');
-      // @ts-expect-error a required field is replaced with set, never removed
-      write(scriptId).delete('label');
-      // @ts-expect-error the engine writes updatedAt
-      write(scriptId).set('updatedAt', 1);
+      update(scriptId, { labl: 'renamed' });
+      // @ts-expect-error nor one to clear
+      update(scriptId, { labl: null });
+      // @ts-expect-error a required field is replaced, never cleared
+      update(scriptId, { label: null });
+      // @ts-expect-error the data writes updatedAt
+      update(scriptId, { updatedAt: 1 });
       // A plain id names no entity type, so its writes are unchecked
-      write('Script-x' as IdOf).set('anything', 1);
+      update('Script-x' as IdOf, { anything: 1 });
     };
     expectTypeOf(check).toBeFunction();
   });
 
-  it('a field picked by a branded id is typed by its shape, and none answers undefined', () => {
-    expectTypeOf(query.ids(scriptId).pickOne(['code'])?.code).toEqualTypeOf<string | undefined>();
+  it('a field picked by a branded id is typed by its shape, and may be absent with its row', () => {
+    expectTypeOf(query.ids(scriptId).first(['code'])).toEqualTypeOf<({ id: IdOf<'Script'> } & Pick<PackShapes['Script'], 'code'>) | null>();
+    expectTypeOf(getField(scriptId, 'code')).toEqualTypeOf<string | undefined>();
+    // @ts-expect-error not a field of Script
+    const check = () => getField(scriptId, 'notAField');
+    expectTypeOf(check).toBeFunction();
   });
 
-  it('pick picks the requested fields', () => {
-    expectTypeOf(query('Script').pick(['label', 'code'])[0]).toEqualTypeOf<
+  it('all picks the requested fields', () => {
+    expectTypeOf(query.of('Script').all(['label', 'code'])[0]).toEqualTypeOf<
       { id: IdOf<'Script'> } & Pick<PackShapes['Script'], 'label' | 'code'>
     >();
+    // Type-level only: the database refuses it as it runs too
     // @ts-expect-error not a field of Script
-    query('Script').pick(['notAField']);
+    const check = () => query.of('Script').all(['notAField']);
+    expectTypeOf(check).toBeFunction();
   });
 
-  it('where takes an element of a declared list field', () => {
+  it('where takes an element that a declared list field contains', () => {
     // Type-level only
-    const check = () => query('Document').where('links', 'Document-x');
+    const check = () => {
+      query.of('Document').where('links', { contains: 'Document-x' });
+      // @ts-expect-error an element isn't the list
+      query.of('Document').where('links', 'Document-x');
+      // @ts-expect-error an element is what the field's list holds
+      query.of('Document').where('links', { contains: 42 });
+    };
     expectTypeOf(check).toBeFunction();
   });
 });
@@ -249,24 +239,24 @@ describe('Type inference — Logger and utilities', () => {
 describe('Generic flow — runtime verification', () => {
   beforeEach(() => resetTestData());
 
-  it("create's row() and pickOne() read the entity back typed by its id, with no shape to name", () => {
-    const entity = create('Script', { ...script, label: 'TypedAction', category: 'test' }).row();
+  it('get() and first() read the entity back typed by the id create() answers, with no shape to name', () => {
+    const entity = get(create('Script', { ...script, label: 'TypedAction', category: 'test' }))!;
     expectTypeOf(entity.code).toEqualTypeOf<string>();
 
-    const found = query.ids(entity.id).pickOne();
-    expectTypeOf(found).toEqualTypeOf<ShapeOf<PackShapes, 'Script'> | undefined>();
+    const found = query.ids(entity.id).first();
+    expectTypeOf(found).toEqualTypeOf<ShapeOf<PackShapes, 'Script'> | null>();
     expect(found).toEqual(entity);
     // An id with no type in it is narrowed by ofType, which checks the entity's type rather than asserting it
     const plain: IdOf = entity.id;
-    expect(query.ids(plain).ofType('Script').pickOne()?.label).toBe('TypedAction');
-    expect(query.ids(plain).ofType('Flow').pickOne()).toBeUndefined();
+    expect(query.ids(plain).ofType('Script').first()?.label).toBe('TypedAction');
+    expect(query.ids(plain).ofType('Flow').first()).toBeNull();
   });
 
   it('a query by type returns every row of it', () => {
     create('Script', { ...script, label: 'A1' });
     create('Script', { ...script, label: 'A2' });
 
-    const all = query('Script').pickAll();
+    const all = query.of('Script').all();
     expect(all).toHaveLength(2);
     expect(all[0].label).toBeDefined();
     expect(all[0].code).toBeDefined();
@@ -276,43 +266,35 @@ describe('Generic flow — runtime verification', () => {
     create('Script', { ...script, label: 'CatA', category: 'alpha' });
     create('Script', { ...script, label: 'CatB', category: 'beta' });
 
-    const results = query('Script').where('category', 'alpha').pickAll();
+    const results = query.of('Script').where('category', 'alpha').all();
     expect(results).toHaveLength(1);
     expect(results[0].label).toBe('CatA');
     expect(results[0].category).toBe('alpha');
   });
 
-  it('query() fluent chain produces typed results', () => {
+  it('a query answers ids, a count and whether there is any', () => {
     create('Script', { ...script, label: 'Chain' });
 
-    const ids = query('Script').ids();
+    const ids = query.of('Script').ids();
     expect(Array.isArray(ids)).toBe(true);
     expect(ids.length).toBe(1);
 
-    const count = query('Script').count();
+    const count = query.of('Script').count();
     expect(typeof count).toBe('number');
     expect(count).toBe(1);
 
-    const exists = query('Script').exists();
+    const exists = query.of('Script').exists();
     expect(typeof exists).toBe('boolean');
     expect(exists).toBe(true);
   });
 
-  it('query().map() returns correctly typed array', () => {
-    // The row map() then walks
-    create('Script', { ...script, label: 'MapTest' });
-
-    const labels = query('Script').map((entityId) => `prefix-${entityId}`);
-    expect(labels).toHaveLength(1);
-    expect(labels[0]).toContain('prefix-Script-');
-  });
-
-  it('create() fluent chain writes the entity it created', () => {
-    const id = untypedCreate('Script', { ...script, label: 'TxChain', status: 'active' }).id();
+  it('untypedCreate() writes the entity whose id it answers, and refuses as it runs what the types would', () => {
+    const id = untypedCreate('Script', { ...script, label: 'Untyped' });
 
     expect(id).toMatch(/^Script-/);
-    const label = query.ids(id).pickOne(['label'] as const);
-    expect(label).toMatchObject({ label: 'TxChain' });
+    expect(query.ids(id).first(['label'])).toMatchObject({ label: 'Untyped' });
+    expect(() => untypedCreate('Script', { ...script, label: 'Other', status: 'active' })).toThrow('status');
+    expect(query.of('Script').ids()).toEqual([id]);
   });
 
   it('loadJSON<T> preserves generic type', () => {

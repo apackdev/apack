@@ -1,6 +1,6 @@
-import type { EARS } from '@elmdb/ears';
 // The window's client to the API as the app shell uses it: the SDK's part (sending to backend systems) and what only
 // the shell reads. The renderer implements it over its API client; tests pass a fake.
+import type { EARS } from '@apackdev/sdk/ears';
 import type { Message } from '@apackdev/sdk/events';
 import type { FeClient } from '@apackdev/sdk/runtime';
 

@@ -4,14 +4,15 @@ import { boundEars, untypedUpsert } from '@apackdev/sdk/ears';
 import { number } from '@apackdev/sdk/define';
 import { resetTestData, startTestRuntime, takeSystemErrors } from '@apackdev/sdk/testing';
 import { testPack } from '@apackdev/host/testing';
-import { HOST_ENTITY_TYPES } from '../../../../src/app-state/index.ts';
-import { createSettingsStore, SETTINGS_ENTITY } from '../../../../src/features/settings/be/store.ts';
+import { HOST_ENTITIES } from '../../../../src/app-state/index.ts';
+import { SETTINGS_ENTITY, SETTINGS_ROW } from '../../../../src/database/settings-row.ts';
+import { createSettingsStore } from '../../../../src/features/settings/be/store.ts';
 import { createPackRegistry } from '../../../../src/packs/registry.ts';
 import { runHostFeatures } from '../../host-features.ts';
 
 const registry = createPackRegistry();
 const store = createSettingsStore({ ears: boundEars, catalog: registry.settingsCatalog, onCatalogChanged: registry.onCatalogChanged });
-startTestRuntime({ packs: registry, settings: store, entityTypes: HOST_ENTITY_TYPES });
+startTestRuntime({ packs: registry, settings: store, rowRules: HOST_ENTITIES });
 let host: ReturnType<typeof runHostFeatures>;
 
 const panel = { kind: 'feature', featureRef: 'demo/panel' } as const;
@@ -84,7 +85,7 @@ it('replaces and resets the whole document', async () => {
 
 // Last: the store stays in recovery until the app starts again
 it('shows settings that need repair as such, and repairs the ones the user names', async () => {
-  untypedUpsert(SETTINGS_ENTITY, { id: `${SETTINGS_ENTITY}-app`, data: { features: { 'demo/panel': { count: 'many' } } } } as never);
+  untypedUpsert(SETTINGS_ENTITY, { id: SETTINGS_ROW, data: { features: { 'demo/panel': { count: 'many' } } } });
   store.enterRecovery();
   const followed = host.follow('settings', 'snapshot');
   await Promise.resolve();

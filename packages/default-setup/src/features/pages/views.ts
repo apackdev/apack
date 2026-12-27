@@ -68,30 +68,31 @@ const byName = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base'
 export const views = {
   /** Every page as the tree shows it, in the order it is drawn */
   tree: (): PageEntry[] =>
-    inTreeOrder(query('Document').pick(ENTRY_FIELDS), query(['Document', 'PageTree']).outEdges('has_page', 'Document')),
+    inTreeOrder(query.of('Document').all(ENTRY_FIELDS), query.ofTypes(['Document', 'PageTree']).outEdges('has_page', 'Document')),
 
   /** A page to show. One in the trash still is, and says since when. `null` is one that is gone for good */
   byId: ({ id }: { id: PageId }): OpenPage | null => {
-    const page = query.withTrashed.ids(id).pickOne(SHOWN);
+    const page = query.ids(id, { includeTrashed: true }).first(SHOWN);
     if (!page) return null;
-    const packs = query('PackPages').pick(['written']);
+    const packs = query.of('PackPages').all(['written']);
     const written = packs.map((pack) => pack.written[id]).find((hash) => hash !== undefined);
     return { ...page, isChanged: written !== undefined && written !== hashOf(page) };
   },
 
   /** The pages whose text links to one */
-  backlinks: ({ id }: { id: PageId }): ListedPage[] => query('Document').where('links', id).orderBy('title').pick(LISTED),
+  backlinks: ({ id }: { id: PageId }): ListedPage[] =>
+    query.of('Document').where('links', { contains: id }).orderBy('title', 'asc', { locale: 'en' }).all(LISTED),
 
   /** The pages that have the words of `text`, or the tag, or both: the best first */
   search: ({ text, tag }: { text: string; tag?: string }): FoundPage[] => {
-    const among = tag === undefined ? query('Document') : query('Document').where('tags', tag);
+    const among = tag === undefined ? query.of('Document') : query.of('Document').where('tags', { contains: tag });
     if (!text.trim())
       return tag === undefined
         ? []
         : among
-            .orderBy('title')
+            .orderBy('title', 'asc', { locale: 'en' })
             .limit(MOST_FOUND)
-            .pick(SEARCHED)
+            .all(SEARCHED)
             .map((page) => asFound(page));
     return among
       .search(text, { prefix: true })
@@ -109,29 +110,37 @@ export const views = {
 
   /** Every page as a text can refer to it: those that were open last first, then by their titles */
   references: () =>
-    query('Document')
-      .orderBy('title')
-      .pick(['title', 'shortCode', 'seenAt'])
+    query
+      .of('Document')
+      .orderBy('title', 'asc', { locale: 'en' })
+      .all(['title', 'shortCode', 'seenAt'])
       .toSorted((a, b) => (b.seenAt ?? 0) - (a.seenAt ?? 0)),
 
   /** The pages that were open last, the latest first */
   recent: ({ limit }: { limit: number }): (ListedPage & { seenAt: number })[] =>
-    query('Document')
-      .has('seenAt')
+    query
+      .of('Document')
+      .where('seenAt', { isPresent: true })
       .orderBy('seenAt', 'desc')
       .limit(limit)
-      .pick([...LISTED, 'seenAt'])
+      .all([...LISTED, 'seenAt'])
       .map((page) => ({ ...page, seenAt: page.seenAt! })),
 
   /** What is in the trash, the latest first. Pages that went there with the one they are under aren't listed */
   trash: (): TrashedPage[] => {
-    const pages = query.trashed('Document').pick([...LISTED, 'trashedAt']);
+    const pages = query
+      .of('Document', { includeTrashed: true })
+      .where('trashedAt', { isPresent: true })
+      .all([...LISTED, 'trashedAt']);
     const byId = new Map<string, (typeof pages)[number]>(pages.map((page) => [page.id, page]));
     const parents = new Map<string, string>(
       query
-        .trashed('Document')
+        .ids(
+          pages.map(({ id }) => id),
+          { includeTrashed: true },
+        )
         .outEdges('has_page', 'Document')
-        .map(({ source, target }) => [target, source]),
+        .map(({ sourceId, targetId }) => [targetId, sourceId]),
     );
     const wentWith = (page: (typeof pages)[number]): (typeof pages)[number] => {
       const parent = byId.get(parents.get(page.id) ?? '');
@@ -144,9 +153,10 @@ export const views = {
 
   /** The slash commands, by the names they are typed by */
   commands: (): PageCommand[] =>
-    query('Document')
+    query
+      .of('Document')
       .where('type', 'command')
-      .pick(['title', 'description', 'content'])
+      .all(['title', 'description', 'content'])
       .flatMap(({ id, title, description, content }) => {
         const name = commandName(title);
         return name ? [{ id, name, content, references: referencesIn(content), ...(description && { description }) }] : [];
@@ -156,8 +166,9 @@ export const views = {
   /** The tags pages have, with how many have each */
   tags: (): { name: string; count: number }[] => {
     const counts = Map.groupBy(
-      query('Document')
-        .pick(['tags'])
+      query
+        .of('Document')
+        .all(['tags'])
         .flatMap(({ tags }) => tags),
       (tag) => tag,
     );
@@ -167,8 +178,9 @@ export const views = {
   /** How many of the pages that each pack ships are deleted, by the pack's id. They can be brought back */
   deletedOfPacks: (): Record<string, number> =>
     Object.fromEntries(
-      query('PackPages')
-        .pick(['written'])
+      query
+        .of('PackPages')
+        .all(['written'])
         .map(({ id, written }) => {
           const ids = Object.keys(written) as PageId[];
           return [packOf(id), ids.length - query.ids(ids).count()];
@@ -176,7 +188,7 @@ export const views = {
     ),
 
   /** How often the text of a file in a folder on disk was saved from one of the windows */
-  fileSaves: ({ id }: { id: PageId }): number => query.ids(id).pickOne(['fileSaves'])?.fileSaves ?? 0,
+  fileSaves: ({ id }: { id: PageId }): number => query.ids(id).first(['fileSaves'])?.fileSaves ?? 0,
 };
 
 type SearchedPage = Pick<Document, (typeof SEARCHED)[number]> & { id: PageId };

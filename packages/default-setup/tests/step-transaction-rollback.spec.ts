@@ -28,8 +28,8 @@ describe('multi-row step transaction rollback across default-setup systems', () 
 
     expect(outcome.ok).toBe(false);
     expect(copied).toBe(1);
-    expect(query('Thread').ids()).toEqual([source.id]);
-    expect(query('Message').ids()).toEqual([msg.id]);
+    expect(query.of('Thread').ids()).toEqual([source.id]);
+    expect(query.of('Message').ids()).toEqual([msg.id]);
     takeSystemErrors();
   });
 
@@ -56,7 +56,7 @@ describe('multi-row step transaction rollback across default-setup systems', () 
       app.stateSystem.send(probe, { type: 'WRITE_BROADCAST_AND_THROW' });
       await app.settle();
 
-      expect(query('Document').count()).toBe(0);
+      expect(query.of('Document').count()).toBe(0);
       expect(app.emitted('threads').filter((e) => e.type === 'SHOW_THREAD')).toEqual([]);
       expect(takeSystemErrors().length).toBeGreaterThan(0);
     } finally {

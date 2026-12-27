@@ -9,14 +9,14 @@ import type { FolderPage } from './folder.ts';
 import { putAsFiled } from './places.ts';
 import { hashOf, shippedChanges, type ShippedText } from './shipped.ts';
 import { readPages } from './transfer.ts';
-import { destroy, takeOut } from './trash.ts';
+import { destroyPages, takeOut } from './trash.ts';
 
 const logger = createLogger('pages');
 
 const SHIPPED = ['title', 'content', 'type', 'icon', 'description', 'tags'] as const satisfies (keyof ShippedText)[];
 
 const writtenOf = (pack: string): Map<PageId, string> => {
-  const { written = {} } = query.ids(packPagesOf(pack)).pickOne(['written']) ?? {};
+  const { written = {} } = query.ids(packPagesOf(pack)).first(['written']) ?? {};
   return new Map(Object.entries(written)) as Map<PageId, string>;
 };
 const noteWritten = (pack: string, written: ReadonlyMap<PageId, string>): void =>
@@ -76,9 +76,9 @@ export function applyShipped(pack: string, shipped: readonly FolderPage[]): void
   if (shipped.length === 0 && written.size === 0) return;
   const ids = new Set([...shipped.map(({ id }) => id), ...written.keys()]);
   const pages = new Map(
-    query.withTrashed
-      .ids([...ids])
-      .pick(SHIPPED)
+    query
+      .ids([...ids], { includeTrashed: true })
+      .all(SHIPPED)
       .map((page) => [page.id, page]),
   );
   const changes = shippedChanges(shipped, written, pages);
@@ -87,7 +87,7 @@ export function applyShipped(pack: string, shipped: readonly FolderPage[]): void
     create('Document', { ...fields, id });
   }
   for (const { id, page } of changes.update) update(id, asShipped(page));
-  if (changes.remove.length > 0) destroy(new Set(changes.remove));
+  if (changes.remove.length > 0) destroyPages(new Set(changes.remove));
   putAsFiled(shipped, { position: 'inside' }, { withStanding: false });
   noteWritten(pack, changes.written);
 }
@@ -101,7 +101,7 @@ export function resetShipped(pack: string, { id, page }: FolderPage): void {
 /** Brings back the pages of a pack that the user deleted. Those in the trash come back as they are */
 export function restoreShipped(pack: string, shipped: readonly FolderPage[]): void {
   const ids = shipped.map(({ id }) => id);
-  takeOut(query.trashed.ids(ids).ids());
+  takeOut(ids);
   const there = new Set(query.ids(ids).ids());
   const written = [...writtenOf(pack)].filter(([id]) => there.has(id));
   noteWritten(pack, new Map(written));

@@ -17,10 +17,11 @@ const registry = createPackRegistry();
 startTestRuntime({ packs: registry, ...PAGES });
 
 let host: ReturnType<typeof runHostFeatures>;
-const page = (title: string) => untypedCreate('Document', { title }).id();
+const page = (title: string) => untypedCreate('Document', { title });
 const titles = () =>
-  untypedQuery('Document')
-    .pick(['title'])
+  untypedQuery
+    .of('Document')
+    .all(['title'])
     .map(({ title }) => title);
 
 beforeEach(() => {
@@ -34,7 +35,7 @@ describe('code from the console', () => {
 
   it('answers with what it returned and how long it took', async () => {
     page('Work');
-    expect(await run('query', "return query('Document').pick(['title'])")).toEqual({
+    expect(await run('query', "return query.of('Document').all(['title'])")).toEqual({
       ok: true,
       value: { result: [{ id: expect.any(String), title: 'Work' }], count: 1, ms: expect.any(Number) },
     });
@@ -62,7 +63,7 @@ describe('code from the console', () => {
     const write = "create('Document', { title: 'Lost' })";
     const replacing = registry.claimAllPackOperations()!;
     expect(await run('transaction', write)).toMatchObject({ ok: false, failure: { kind: 'busy' } });
-    expect(await run('query', "return query('Document').count()")).toMatchObject({ ok: true, value: { result: 0 } });
+    expect(await run('query', "return query.of('Document').count()")).toMatchObject({ ok: true, value: { result: 0 } });
 
     replacing.release();
     // Two at once, each its own, and neither of them left in the way of a backup

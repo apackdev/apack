@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import * as path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { runtimeFilePath } from '@apackdev/host/transport/tool-socket';
-import { resolveAppEnvironment, _getLmdbPath } from '@apackdev/sdk/utils';
+import { resolveAppEnvironment, _getDatabasePath } from '@apackdev/sdk/utils';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import { describe, expect, it } from 'vitest';
 import { useDataDir } from './_support/data-dir.ts';
@@ -27,7 +27,7 @@ function runServer(first = '') {
 }
 
 it("says why the app didn't start, in the line main reads, and exits with 1", async () => {
-  const file = path.join(_getLmdbPath(), 'data.mdb');
+  const file = path.join(_getDatabasePath(), 'data');
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, 'something else '.repeat(1000));
 
@@ -35,7 +35,7 @@ it("says why the app didn't start, in the line main reads, and exits with 1", as
 
   const fatal = stderr.split('\n').filter((line) => line.startsWith('{"__fatal":'));
   expect(fatal.map((line) => JSON.parse(line))).toEqual([
-    { __fatal: true, message: expect.stringContaining("isn't a file this LMDB reads"), stack: expect.any(String), source: 'startApp' },
+    { __fatal: true, message: expect.stringContaining('not a valid database'), stack: expect.any(String), source: 'startApp' },
   ]);
   expect(code).toBe(1);
   fs.rmSync(path.dirname(file), { recursive: true });

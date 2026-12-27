@@ -46,7 +46,7 @@ export async function dbBackup(args: string[], io: DbIo): Promise<void> {
       // A data dir the app never ran a flow in has no run history yet
       using runHistory = fs.existsSync(db.paths.runHistory) ? openRunHistory(db.paths.runHistory, { readOnly: true }) : undefined;
       backup = await exportDatabase(
-        { lmdb: databaseBackupStore(db.database), ...(runHistory && { runHistory: databaseBackupStore(runHistory.database) }) },
+        { database: databaseBackupStore(db.engine), ...(runHistory && { runHistory: databaseBackupStore(runHistory.engine) }) },
         stage,
         {
           name: 'backup',

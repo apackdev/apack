@@ -80,9 +80,9 @@ facts are read from its manifest, and its code is bound to them by name (`packs/
 other hasn't, the pack doesn't run. A pack that can't be loaded has the reason recorded, which Settings → Installed packs
 shows, and the others load.
 
-**A name that packs share is one pack's** (`packs/claims.ts`): of an entity, a relation, a role, a rank, a short code, a
-service, a flow event, an artifact, a message block, a reference, a designation, a script language, an extension of the
-editor or the app, and of what a surface opens. The manifests are asked, before any code of the pack runs or it takes
+**A name that packs share is one pack's** (`packs/claims.ts`): of an entity, a relation, a short code, a service, a
+flow event, an artifact, a message block, a reference, a designation, a script language, an extension of the editor or
+the app, and of what a surface opens. The manifests are asked, before any code of the pack runs or it takes
 the place of a build that works. Of two that are there as the app starts, the one that comes with the app keeps the
 name, else the first by id. One that is turned off claims nothing.
 
@@ -129,7 +129,7 @@ no step of a machine: what a command tells goes out once its unit is committed, 
   system. Once a window has connected, each is asked to publish after it (`SEND_STATE`), so a system handles one of the
   three only for what publishing can't put right.
 - A pack with a frontend hears that a window is there once that window has loaded it (`clientReady`).
-- One watch of the engine runs for each distinct view that is followed, however many windows follow it, and starts again
+- One watch of the data runs for each distinct view that is followed, however many windows follow it, and starts again
   when a pack's registration changes. A feature's `attention` is read again as its machine changes too, which is why the
   views are handed the systems (`createViewHost`).
 - **A client's event is logged by its type, target and sender, never its payload** (`bus/client-events.ts`): a
@@ -185,8 +185,14 @@ so a test runs it on fakes. `machine.ts` says where it is, and each concern's ha
 
 ## The data, in the app and beside it
 
-- **The host never imports `elmdb`**: it is handed a database. An engine's `admin` (emptying it, loading it whole,
-  writing past the rules) is held by whoever made the engine, and packs get the rest.
+- **The host never imports `elmdb`**: `@elmdb/ears/database` opens a database for it (`database/open.ts`). It keeps the
+  engine over one, whose `admin` can empty it, replace it and change its schema. Packs get the SDK's functions, and no
+  service, event or view hands them the engine.
+- **The database is held to the definitions of the packs that run** (`holdToRules`, `database/schema.ts`), again each time
+  one is registered, and before its code runs. What a pack that is gone had stays, its rows found as before. A field that
+  became another kind is refused while a row has anything in it.
+- Two databases are open: the data and the run history. **elmdb refuses a write to one while the thread is in a unit of
+  the other**, so what is written to the history because of a write to the data waits for that to commit (`afterCommit`).
 - A backup is checked whole before anything of the person's is touched, and the old data stays until the new is
   accepted. Half a backup is never taken for one: `metadata.json` is written last.
 - A tool may read beside a running app. One that writes takes `db-write.lock`, and an app that starts meanwhile refuses

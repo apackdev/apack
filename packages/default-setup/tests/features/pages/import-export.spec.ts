@@ -3,7 +3,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { create, query } from '#generated/ears.ts';
+import { create, get, query } from '#generated/ears.ts';
 import type { PageId } from '#features/pages/entities.ts';
 import { filesIn, folderOf } from '../../_support/folders.ts';
 import { answered, refused } from '../../_support/asks.ts';
@@ -12,9 +12,10 @@ import { drawn, startPages } from '../../_support/pages.ts';
 /** All that is stored of the pages but when it was, by title */
 const stored = () =>
   Object.fromEntries(
-    query('Document')
+    query
+      .of('Document')
       .orderBy('title')
-      .pickAll()
+      .all()
       .map(({ createdAt: _made, updatedAt: _changed, seenAt: _seen, shortCode: _code, ...page }) => [page.title, page]),
   );
 
@@ -43,7 +44,7 @@ describe('an export', () => {
     const { directory, ...written } = await answered(run.exportPages({ into }));
     expect(written).toEqual({ pages: 7, pictures: 0, problems: [] });
     expect(path.dirname(directory)).toBe(into);
-    await answered(run.trash({ ids: query('Document').ids() }));
+    await answered(run.trash({ ids: query.of('Document').ids() }));
     await answered(run.emptyTrash());
     expect(await answered(run.importPages({ from: directory }))).toEqual({ added: 7, changed: 0, same: 0, pictures: 0, problems: [] });
     expect([stored(), drawn()]).toEqual([before, order]);
@@ -86,7 +87,7 @@ describe('an import', () => {
     expect(await refused(run.importPages({ from: folderOf(EXAMPLE), target: id, position: 'inside' }))).toMatchObject({
       kind: 'invalid',
     });
-    expect(query('Document').count()).toBe(1);
+    expect(query.of('Document').count()).toBe(1);
   });
 
   it('changes a page that is here already to what its file says, and leaves the rest of it', async () => {
@@ -95,14 +96,14 @@ describe('an import', () => {
     await answered(run.importPages({ from }));
     const plans = 'Document-plans' as PageId;
     await answered(run.change({ id: plans, changes: { favorite: true, icon: '🗺️' } }));
-    const before = query.ids(plans).pickOne()!;
+    const before = get(plans)!;
     expect(await answered(run.importPages({ from })), 'the same folder again').toMatchObject({ added: 0, changed: 0, same: 4 });
-    expect(query.ids(plans).pickOne()).toEqual(before);
+    expect(get(plans)).toEqual(before);
 
     fs.writeFileSync(path.join(from, 'plans/index.md'), '---\nid: Document-plans\ntitle: All plans\n---\n\nNone left\n');
     fs.writeFileSync(path.join(from, 'more.md'), 'New here');
     expect(await answered(run.importPages({ from }))).toMatchObject({ added: 1, changed: 1, same: 3 });
-    expect(query.ids(plans).pickOne()).toMatchObject({ title: 'All plans', content: 'None left', favorite: true, icon: '🗺️' });
+    expect(get(plans)).toMatchObject({ title: 'All plans', content: 'None left', favorite: true, icon: '🗺️' });
     expect(drawn()).toBe('All plans(Now Later) Ideas more');
   });
 
@@ -156,6 +157,6 @@ describe('an import', () => {
     expect(await refused(run.importPages({ from, target: 'Document-gone' as PageId, position: 'after' }))).toMatchObject({
       kind: 'invalid',
     });
-    expect(query('Document').count()).toBe(1);
+    expect(query.of('Document').count()).toBe(1);
   });
 });

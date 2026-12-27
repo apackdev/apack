@@ -10,8 +10,9 @@ import { fitOf, suggestPages } from './visits.ts';
  */
 export function findPages({ text, limit }: SearchArgs): SearchHit[] {
   const typed = text.trim();
-  const bookmarks = query('BrowserBookmark')
-    .pick(['url', 'title'])
+  const bookmarks = query
+    .of('BrowserBookmark')
+    .all(['url', 'title'])
     .map((page) => ({ page, fit: fitOf(page, typed) }))
     .filter(({ fit }) => fit > 0)
     .sort((one, other) => other.fit - one.fit)

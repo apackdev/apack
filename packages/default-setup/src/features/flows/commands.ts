@@ -2,7 +2,7 @@
 // keeps the document it was made from.
 import type { CommandScope, FlowDefinition, FlowDocument } from '@apackdev/sdk/define';
 import { errorMessage, isEqual } from '@apackdev/sdk/utils/pure';
-import { create, now, update, write } from '#generated/ears.ts';
+import { create, destroy, now, update } from '#generated/ears.ts';
 import { takeIn, writeExport, type ImportArgs, type ImportRefusals } from '#features/scripts/files.ts';
 import { isShippedId } from '#features/scripts/model/parse.ts';
 import type { Flow } from './entities.ts';
@@ -13,7 +13,7 @@ import { flowFile, flowsIn } from './model/transfer.ts';
 type Refuse<Kind extends string> = Pick<CommandScope<Kind>, 'refuse'>;
 
 /** Makes a flow, which is off until it is turned on */
-export const add = ({ document }: { document: FlowDocument }): string => create('Flow', documentOf(document)).id();
+export const add = ({ document }: { document: FlowDocument }): string => create('Flow', documentOf(document));
 
 /**
  * Stores a flow whole, over the revision it was made from, and answers the new one. Changed by somebody else since, it is
@@ -49,7 +49,7 @@ export function remove({ ids }: { ids: string[] }): void {
     const { id, origin, enabled, rowId, shipped } = flow;
     if (!rowId || origin === 'shipped' || !ids.includes(id)) continue;
     if (enabled && shipped) store(flow, shipped, shipped);
-    else write(rowId).destroy();
+    else destroy(rowId);
   }
 }
 
@@ -84,8 +84,7 @@ function flowBy(id: string, { refuse }: Refuse<'not-found'>): FlowItem {
 }
 
 /** The row of a flow, made for a shipped one that has none yet */
-const rowOf = (flow: FlowItem): Flow['id'] =>
-  flow.rowId ?? create('Flow', { ...documentOf(flow), overrides: shippedAs(flow.id, flow) }).id();
+const rowOf = (flow: FlowItem): Flow['id'] => flow.rowId ?? create('Flow', { ...documentOf(flow), overrides: shippedAs(flow.id, flow) });
 
 const shippedAs = (id: string, document: FlowDocument): FlowDefinition => ({ id, ...documentOf(document) });
 

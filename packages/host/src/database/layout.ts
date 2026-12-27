@@ -10,6 +10,6 @@ import { _appDataPaths, type _AppDataPaths } from '@apackdev/sdk/utils';
  */
 export function findAppDataPaths(userDataDir: string): _AppDataPaths {
   const paths = _appDataPaths(userDataDir);
-  if (!fs.existsSync(paths.lmdb)) throw new Error(`No apack database in ${userDataDir}`);
+  if (!fs.existsSync(paths.database)) throw new Error(`No apack database in ${userDataDir}`);
   return paths;
 }

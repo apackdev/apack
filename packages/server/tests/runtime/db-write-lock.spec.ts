@@ -2,7 +2,7 @@
 // that change from this process's memory. See @apackdev/host/database's write lock.
 import * as fs from 'node:fs';
 import { holdDatabaseWriteLock } from '@apackdev/host/database';
-import { _getLmdbPath } from '@apackdev/sdk/utils';
+import { _getDatabasePath } from '@apackdev/sdk/utils';
 import { expect, it } from 'vitest';
 import { startApp } from '../../src/runtime/index.ts';
 import { useDataDir } from '../_support/data-dir.ts';
@@ -15,7 +15,7 @@ it('refuses to start while a tool holds the database, naming it, and opens nothi
     await expect(startApp()).rejects.toThrow(
       new RegExp(`The database in ${dataDir} is being changed by apack db reset \\(pid ${process.pid}\\)`),
     );
-    expect(fs.existsSync(_getLmdbPath())).toBe(false);
+    expect(fs.existsSync(_getDatabasePath())).toBe(false);
   } finally {
     lock.release();
   }

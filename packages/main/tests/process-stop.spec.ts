@@ -73,8 +73,8 @@ const alive = (pid: number): boolean => {
 
 describe('stopping the API process', () => {
   /**
-   * The claim the reload rests on. The departing API holds the port the next one prefers and the LMDB
-   * store it is about to open, so "the shutdown message was sent" is not the answer a caller can act on.
+   * The claim the reload rests on. The departing API holds the port the next one prefers and the
+   * database it is about to open, so "the shutdown message was sent" is not the answer a caller can act on.
    */
   it('resolves only once the child has actually gone', async () => {
     const child = obedient();

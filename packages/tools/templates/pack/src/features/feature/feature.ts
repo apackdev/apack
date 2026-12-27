@@ -7,13 +7,13 @@ export const __FEATURE__ = defineFeature({
   entities: { __ENTITY__ },
   // What its page shows: read again after every change to what it reads
   views: {
-    all: () => query('__ENTITY__').orderBy('createdAt', 'desc').pick(['title', 'body']),
+    all: () => query.of('__ENTITY__').orderBy('createdAt', 'desc').all(['title', 'body']),
   },
   // What it can be asked. One that throws has changed nothing
   commands: {
     add: ({ title }: { title: string }, { refuse }: CommandScope<'untitled'>) => {
       if (!title.trim()) throw refuse('untitled', 'Give it a title');
-      return create('__ENTITY__', { title: title.trim() }).id();
+      return create('__ENTITY__', { title: title.trim() });
     },
   },
   surface: { label: __LABEL__, icon: __ICON__, page: './page.vue' },

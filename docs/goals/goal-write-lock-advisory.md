@@ -49,7 +49,7 @@ Never:
   metadata.
 - change the typed EARS types' behaviour (packages/sdk/TYPED-EARS.md) to make a call site compile.
 - add backward-compat shims or loosen a failing assertion instead of investigating.
-- use `proper-lockfile` or any heartbeat-based lock. Its heartbeat lapses under the synchronous LMDB
+- use `proper-lockfile` or any heartbeat-based lock. Its heartbeat lapses under the synchronous database
   work the lock protects, producing the exact double-writer it prevents (Decision 5).
 - let locking fail open. If the lock cannot be taken or read, a write must be refused (Decision 6).
 - remove `lockIsHeld`. The app's own `app.lock` marker is not a lock to take, only a statement that a
@@ -72,9 +72,8 @@ Background, Decisions and Spike results say what was there on 2026-09-20. Three 
   socket that nobody answers on is an error that says so. What still goes by the pid alone is `findRunningApp`,
   `apack pack dev`'s wait for an app to start, and `apack profiles`.
 
-Measured 2026-09-20, in case it looks like a shortcut: `lmdb-js`'s `tryLock`/`hasLock` are **not** a
-cross-process lock — two processes both take one on the same env. The database is elmdb's now, whose binding offers
-none, so the dependency Phase 0 settled on is not already in the tree.
+The database is no shortcut: elmdb's binding offers no lock for others to take, so the dependency that Phase 0 settled on
+is not already in the tree.
 
 ## Background
 
@@ -150,9 +149,9 @@ but no longer serving, which no pid check can. The pack watcher already works th
    pid. A file with no lock behind it is a leftover, not a holder.
 
 5. **No heartbeat locks.** `proper-lockfile` and anything else that renews an mtime lapses under the
-   synchronous LMDB work the lock protects, producing the double-writer it exists to prevent.
+   synchronous database work the lock protects, producing the double-writer it exists to prevent.
 
-6. **Locking fails closed**, for the commands that take the lock; a command changing rows takes none, since LMDB orders its commits with everything else writing. If the addon will not load, or the filesystem will not honour the lock, a
+6. **Locking fails closed**, for the commands that take the lock; a command changing rows takes none, since the database orders its commits with everything else writing. If the addon will not load, or the filesystem will not honour the lock, a
    write is refused with an error saying why. The current scheme degrades to a pid guess; the new one
    must not degrade silently to nothing.
 
@@ -172,8 +171,7 @@ holds, and the two that were risks turned out not to be.
 What was measured, not assumed:
 
 - **N-API.** Built with `cmake-napi`, loaded by `require-addon`, no install or build script. The same
-  camp as `lmdb`, which `electron-builder.mjs:115` already relies on ("lmdb uses NAPI prebuilds, only
-  nothing needs rebuild").
+  camp as elmdb's binding, for which `electron-builder.mjs` already rebuilds nothing.
 - **Prebuilds** for 13 platforms, covering all four the bar named: `darwin-arm64`, `darwin-x64`,
   `linux-x64`, `win32-x64`.
 - **Loads under Electron 37.2.4 (ABI 136) with no rebuild.**
@@ -325,8 +323,8 @@ What an advisory lock would still buy, exactly:
 
 Against: a permanent native dependency in the **published** CLI, which reaches fewer platforms than the
 code it would replace. The spike shows the dependency is cheaper than it was thought to be — prebuilt, no
-build tools, the right primitive on each platform, and `apack db` already pulls `lmdb`, a native module
-distributed the same way. But it has no musl build, so `apack db` would stop working on Alpine, where
+build tools, the right primitive on each platform, and `apack db` already pulls elmdb's binding, a native module
+distributed the same way. But the lock has no musl build, so `apack db` would stop working on Alpine, where
 `openSync(file, 'wx')` works today. That is the decisive point: the trade is not a better lock for a worse
 one, it is a loud recoverable failure on every platform exchanged for no failure on most and a hard failure
 on the rest.

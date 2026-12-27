@@ -19,8 +19,7 @@ import { startTestRuntime } from '@apackdev/sdk/testing';
 import { importCompiledContent } from '@apackdev/sdk/utils';
 import { state } from '@apackdev/state';
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
-import { HOST_ENTITY_TYPES } from '../../src/app-state/index.ts';
-import { engineSchemaOf } from '../../src/database/schema.ts';
+import { HOST_ENTITIES } from '../../src/app-state/index.ts';
 import { hostPack } from '../../src/features/registration.ts';
 import { createPackRegistry, type LoadedPack, type PackRegistry } from '../../src/packs/registry.ts';
 import { HOST } from '../../src/refs.ts';
@@ -58,7 +57,6 @@ const everything = (id: string, name: string, over: Partial<AnyFeature['definiti
         designation: name,
         entities: { [name]: entity({ title: text() }) },
         relations: { [`${name}_of`]: relation() },
-        roles: [`${name}_role`],
         settings: { sort: text({ default: name }) },
         system: machine,
         surface,
@@ -78,9 +76,8 @@ const found = (id: string, name: string) => ({
   system: registry.systemIds().includes(`${id}/memos` as never),
   surface: registry.surfaceIds().includes(`${id}/memos` as never),
   designation: hasDesignation(name) && getDesignated(name) === `${id}/memos`,
-  entity: registry.getRegisteredEntityTypes().has(name),
-  relation: registry.getRegisteredRelationKinds().has(`${name}_of`),
-  role: registry.getRegisteredRoles().has(`${name}_role`),
+  entity: Object.hasOwn(registry.dataRules().entities, name),
+  relation: Object.hasOwn(registry.dataRules().relations, `${name}_of`),
   settings: Object.hasOwn(getSettingsCatalog().features, `${id}/memos`),
   service: Object.hasOwn(registry.getRegisteredServices(), name),
   flowEvent: getFlowEvents().has(`${name}.added`),
@@ -231,34 +228,68 @@ it('gives two packs with a feature of one name an address each, and nobody a bar
   expect(registry.getRegisteredPackSystemIds('other-pack')).toEqual([]);
 });
 
-describe('the names of the database', () => {
+describe('the entities and relations of the database', () => {
+  const memos = testPack({
+    id: 'memo-pack',
+    features: { memos: { entities: { Memo }, relations: { cites: relation({ acyclic: true }) } } },
+  });
+
   it('are the app’s, and what the registered packs add to them', () => {
-    expect([...registry.getRegisteredEntityTypes()]).toEqual(HOST_ENTITY_TYPES);
-    registry.registerPack(testPack({ id: 'memo-pack', features: { memos: { entities: { Memo }, relations: { cites: relation() } } } }));
-    expect([...registry.getRegisteredEntityTypes()]).toEqual([...HOST_ENTITY_TYPES, 'Memo']);
-    expect(registry.earsNames()).toMatchObject({
-      entities: { AppState: 'AppState', Memo: 'Memo' },
-      relKinds: { CITES: 'cites' },
-      roles: {},
+    expect(registry.dataRules()).toEqual({ entities: HOST_ENTITIES, relations: {} });
+    registry.registerPack(memos);
+    expect(registry.dataRules()).toEqual({
+      entities: { ...HOST_ENTITIES, Memo: { fields: { title: { type: 'string' } } } },
+      relations: { cites: { acyclic: true } },
     });
+    expect(registry.earsNames()).toMatchObject({ entities: { AppState: 'AppState', Memo: 'Memo' }, relKinds: { CITES: 'cites' } });
   });
 
-  it('have the rank indexes that packs declare, in the schema the engine is given', () => {
-    const ranks = { memoRank: { types: ['Memo'], relations: ['cites'] } };
-    registry.registerPack(
-      testPack({ id: 'memo-pack', features: { memos: { entities: { Memo }, relations: { cites: relation() }, ranks } } }),
-    );
-    expect(engineSchemaOf(registry).ranks).toEqual(ranks);
-  });
-
-  it('hold what a row and a new row of a type start from', () => {
+  it('say what a row is held to and what a new one starts from', () => {
     const Card = entity({ title: text(), size: choice({ options: ['small', 'large'], default: 'small' }) });
     registry.registerPack(testPack({ id: 'card-pack', features: { cards: { entities: { Card } } } }));
-    expect(registry.getRowRules('Card')).toMatchObject({ required: expect.arrayContaining(['title']) });
-    expect(registry.getRowDefaults('Card')).toEqual({ size: 'small' });
+    const { rulesOf, defaultsOf } = registry.rowFacts;
+    expect(rulesOf('Card')?.fields).toMatchObject({ size: { type: 'enum', values: ['large', 'small'] } });
+    expect(defaultsOf('Card')).toEqual({ size: 'small' });
     registry.unregisterPack('card-pack');
-    expect(registry.getRowRules('Card')).toBeUndefined();
-    expect(registry.getRowDefaults('Card')).toBeUndefined();
+    expect([rulesOf('Card'), defaultsOf('Card')]).toEqual([undefined, undefined]);
+  });
+
+  it('are what the data is held to as a pack is registered or replaced, and not as it goes', () => {
+    const held: string[][] = [];
+    const stop = registry.holdData(() => held.push(Object.keys(registry.dataRules().entities)));
+    registry.registerPack(installed(memos));
+    registry.replacePack(installed(testPack({ id: 'memo-pack', features: { memos: { entities: { Memo, Tag: Memo } } } }), 'second'));
+    registry.unregisterPack('memo-pack');
+    const own = Object.keys(HOST_ENTITIES);
+    expect(held).toEqual([
+      [...own, 'Memo'],
+      [...own, 'Memo', 'Tag'],
+    ]);
+    stop();
+    registry.registerPack(memos);
+    expect(held).toHaveLength(2);
+  });
+
+  it('keep a pack out that the data can’t be held to, and the one before in its place', () => {
+    const told = vi.fn();
+    const refuse = () => {
+      throw new Error('Its rows hold text');
+    };
+    registry.onRegistrationChanged(told);
+    const stop = registry.holdData(refuse);
+    expect(() => registry.registerPack(memos)).toThrow('Its rows hold text');
+    expect(registry.getPackRegistration('memo-pack')).toBeNull();
+    expect(registry.catalog.getSnapshot().packs).toEqual([]);
+    expect(registry.dataRules().entities).not.toHaveProperty('Memo');
+    stop();
+
+    registry.registerPack(installed(memos));
+    registry.holdData(refuse);
+    const next = installed(testPack({ id: 'memo-pack', features: { memos: { entities: { Tag: Memo } } } }), 'second');
+    expect(() => registry.replacePack(next)).toThrow('Its rows hold text');
+    expect(registry.loadedPacks()).toMatchObject([{ build: { revision: 'first' } }]);
+    expect(Object.keys(registry.dataRules().entities)).toContain('Memo');
+    expect(told).toHaveBeenCalledOnce();
   });
 });
 

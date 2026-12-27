@@ -52,7 +52,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const catalog: DataCatalog = { types: [{ name: 'Thread', rows: 3, fields: ['label'] }], relations: [], roles: [] };
+const catalog: DataCatalog = { types: [{ name: 'Thread', rows: 3, fields: ['label'] }], relations: [] };
 
 async function console(kind: Kind = 'query', saved: SavedQuery[] = []) {
   const followed: string[] = [];
@@ -87,7 +87,7 @@ const ran = () => feature.asked.filter(([command]) => command === 'runCode').map
 describe('the code runs', () => {
   it('by the button, by ⌘Enter and by F5, and starts with some that works on what is there', async () => {
     const { editor } = await console();
-    expect(editor().value).toContain("query('Thread')");
+    expect(editor().value).toContain("query.of('Thread')");
     await run();
     editor().focus();
     expect(await press('Enter', { ctrlKey: true })).toBe(false);
@@ -199,15 +199,17 @@ describe('what came back is shown', () => {
   });
 
   it('how the rows were found, with a warning where there was no index to find them by', async () => {
-    const stage = { visited: 900, kept: 3, ms: 1 };
-    answer = () => ({
-      result: { ids: ['Thread-1'], visited: 900, ms: 2, stages: [{ stage: 'where', index: 'none: all rows', ...stage }] },
-      ms: 2,
-    });
+    const plan = { accessPath: 'PrimaryScan', indexes: [] as string[], rowsScanned: 900, linksScanned: 0, rowsReturned: 1 };
+    answer = () => ({ result: plan, ms: 2 });
     const { root, result } = await console();
     await run();
     expect(result()).toContain('1 row found, 900 scanned');
-    expect(root.querySelector('.text-warning')!.textContent).toBe('none: all rows');
+    expect(root.querySelector('dl .text-warning')!.textContent).toBe('None');
+
+    plan.indexes.push('state');
+    await run();
+    expect(result()).toContain('state');
+    expect(root.querySelector('dl .text-warning')).toBeNull();
   });
 
   it('rows a page at a time, one of them whole beside them, and those that were deleted no more', async () => {
@@ -291,7 +293,7 @@ describe('code for the editor', () => {
       .find((button) => button.textContent!.includes('Newest rows'))!
       .click();
     await settle();
-    expect(editor().value).toContain("query('Thread')");
+    expect(editor().value).toContain("query.of('Thread')");
     byRole('button', 'Clear').click();
     await settle();
     expect(editor().value).toBe('');

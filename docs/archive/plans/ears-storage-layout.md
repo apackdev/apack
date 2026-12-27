@@ -644,8 +644,8 @@ Done, 2026-10-24, with two of its follow-ups:
   4,054.70 → 38.40 ms; bulk load of 100k relations 144.50 → 126.41 ms.
 - **Relations have their own operations:** `getRelation`, `findRelations`, `updateRelation` and `removeRelation`, the last
   two refusing an id no relation has (`NO_SUCH_RELATION`). A relation's id is an `EARS.RelationId`, which `write`
-  refuses at compile time (`WriteTarget`). Relations through `write`, the alternative, is deferred in
-  [deferred/relation-write-builder.md](../../plans/deferred/relation-write-builder.md).
+  refuses at compile time (`WriteTarget`). Relations through `write` was the alternative. Neither is
+  there any more: a link of elmdb 3 is known by its ends and its kind, and has no id.
 - The third follow-up, numbering rows out of the entity index, is Step 3's `['s', key]`.
 
 ## Out of scope

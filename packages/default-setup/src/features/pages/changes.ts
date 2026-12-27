@@ -8,15 +8,15 @@ import { titleOf } from './tree.ts';
 
 /** Tells the flows of a page, as it is now. Not of one that is gone */
 export function tellOf(event: 'page.created' | 'page.changed', pageId: PageId): void {
-  const page = query.ids(pageId).pickOne(['title']);
+  const page = query.ids(pageId).first(['title']);
   if (page) emitFlowEvent(event, { pageId, title: titleOf(page) });
 }
 
 /** Changes a page that is there, and tells the flows of each tag it didn't have */
 export function changePage(pageId: PageId, changes: ChangesOf<typeof Document>): void {
-  const before = query.ids(pageId).pickOne(['tags'])!;
+  const before = query.ids(pageId).first(['tags'])!;
   update(pageId, changes);
-  const { title, tags } = query.ids(pageId).pickOne(['title', 'tags'])!;
+  const { title, tags } = query.ids(pageId).first(['title', 'tags'])!;
   for (const tag of tags) if (!before.tags.includes(tag)) emitFlowEvent('page.tagged', { pageId, title: titleOf({ title }), tag });
 }
 

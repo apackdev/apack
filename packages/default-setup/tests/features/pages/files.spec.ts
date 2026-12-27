@@ -2,7 +2,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { query } from '#generated/ears.ts';
+import { get, query } from '#generated/ears.ts';
 import type { PageId } from '#features/pages/entities.ts';
 import { filesIn, folderOf } from '../../_support/folders.ts';
 import { answered, refused } from '../../_support/asks.ts';
@@ -16,7 +16,7 @@ async function linked(files: Record<string, string>) {
   return { ...pages, folder, id };
 }
 
-const page = (id: PageId) => query.withTrashed.ids(id).pickOne();
+const page = (id: PageId) => get(id);
 
 describe('a folder on disk', () => {
   it('stands among the pages under its own name, where it is put', async () => {
@@ -37,7 +37,7 @@ describe('a folder on disk', () => {
       message: "“a.md” isn't a folder",
     });
     expect((await refused(run.linkFolder({ directory: folder, target: id, position: 'inside' }))).kind).toBe('invalid');
-    expect(query('Document').count()).toBe(1);
+    expect(query.of('Document').count()).toBe(1);
   });
 
   it('says that it is gone, and is found again where it went', async () => {

@@ -18,13 +18,14 @@ export const pagesService = {
   /** A page by its id or its short code, `DOC-12` */
   find: (idOrCode: string): Document | undefined =>
     idOrCode.startsWith('Document-')
-      ? query.ids(idOrCode as PageId).pickOne()
-      : query('Document')
+      ? (query.ids(idOrCode as PageId).first() ?? undefined)
+      : (query
+          .of('Document')
           .where('shortCode', idOrCode.toUpperCase() as Document['shortCode'])
-          .pickOne(),
+          .first() ?? undefined),
 
   /** The pages of this title, wherever they are */
-  findByTitle: (title: string): Document[] => query('Document').where('title', title).pickAll(),
+  findByTitle: (title: string): Document[] => query.of('Document').where('title', title).all(),
 
   /** The page the titles lead to from the top: `findByPath(['Work', 'Plans'])` is `Plans` under `Work` */
   findByPath(titles: readonly string[]): Document | undefined {
@@ -34,7 +35,7 @@ export const pagesService = {
       id = tree.under(id).find((page) => titleOf(page) === title)?.id;
       if (!id) return undefined;
     }
-    return id && query.ids(id).pickOne();
+    return (id && query.ids(id).first()) ?? undefined;
   },
 
   /** The pages under one, or at the top, in the user's order */
@@ -42,18 +43,12 @@ export const pagesService = {
     const ids = treeOf(views.tree())
       .under(under)
       .map(({ id }) => id);
-    const pages = new Map(
-      query
-        .ids(ids)
-        .pickAll()
-        .map((page) => [page.id, page]),
-    );
-    return ids.map((id) => pages.get(id)!);
+    return query.ids(ids).all();
   },
 
   /** What a page says to whoever can't open it: its text and the tasks under it, or where a folder on disk is */
   asText(id: PageId): string | undefined {
-    const page = query.ids(id).pickOne(['title', 'content', 'path']);
+    const page = query.ids(id).first(['title', 'content', 'path']);
     if (!page) return undefined;
     const title = titleOf(page);
     if (page.path !== undefined) return `[Folder: ${title} → ${page.path}]`;

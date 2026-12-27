@@ -230,6 +230,7 @@ describe('the board', () => {
     await settles(() => expect(announced()).toBe('Plan, Open'));
     expect(document.activeElement?.closest('section')?.getAttribute('aria-label')).toBe('Open');
     await press('ArrowRight', { altKey: true });
-    await settles(() => expect(stored(id).status).toBe('In Progress'));
+    await settles(() => expect(announced()).toBe('Plan, In Progress'));
+    expect(stored(id).status).toBe('In Progress');
   });
 });

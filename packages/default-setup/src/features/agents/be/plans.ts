@@ -1,8 +1,7 @@
 // A plan an agent made, kept as an artifact of its thread: a draft until the user has answered it.
 import { createLogger } from '@apackdev/sdk/events';
-import { untypedWrite } from '@apackdev/sdk/ears';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
-import { transact } from '#generated/ears.ts';
+import { query, transact, update } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { chatCommands } from '#features/threads/be/repository/index.ts';
 import { cliService } from '#features/code/be/services/cli.ts';
@@ -24,7 +23,8 @@ export function keepPlan(thread: IdOf, notes: string): IdOf {
 }
 
 export function changePlan(plan: IdOf, change: Partial<PlanArtifactContent>): void {
-  untypedWrite(plan).merge('content', change);
+  const { content } = query.ids(plan).ofType('Artifact').first(['content'])!;
+  update(plan, { content: { ...(content as PlanArtifactContent), ...change } });
 }
 
 /** Notes the branch a plan was made on and the pull request of it, once they are read; a plan can be answered before */

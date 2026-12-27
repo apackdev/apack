@@ -144,7 +144,7 @@ describe('deleting a thread', () => {
     expect(await app.asked('delete', { ids: [one.thread] })).toEqual(done);
 
     expect(byId(one.thread)).toBeUndefined();
-    expect(query('Message').ids()).toEqual([]);
+    expect(query.of('Message').ids()).toEqual([]);
     expect([turnsOf(one.thread), sessionsOf(one.thread)]).toEqual([[], []]);
     expect(isHeld(one.thread)).toBe(false);
     expect(await app.asked('delete', { ids: [one.thread] }), 'one another window deleted is as it should be').toEqual(done);

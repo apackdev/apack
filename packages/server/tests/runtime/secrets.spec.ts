@@ -7,7 +7,6 @@ import { secretsStore } from '@apackdev/host/secrets';
 import type { Message } from '@apackdev/sdk/events';
 import { createLogger, reportError } from '@apackdev/sdk/events';
 import { _getSecretsFilePath } from '@apackdev/sdk/utils';
-import type { EARS } from '@elmdb/ears';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { startApp } from '../../src/runtime/index.ts';
 import { rootEvents } from '../../src/transport/emitter.ts';
@@ -26,7 +25,10 @@ afterAll(async () => {
   await app.stop();
   vi.restoreAllMocks();
 });
-const { engine, services } = app;
+const {
+  data: { ears },
+  services,
+} = app;
 
 const KEY = 'sk-proj-SPECKEY1234567890abcdefghij';
 
@@ -42,11 +44,9 @@ describe('the app’s services', () => {
 
   it('delete the stored keys when the app’s data is reset, once the database is emptied', async () => {
     secretsStore.add('openai', 'Work', KEY);
-    engine.transact(() =>
-      engine.create('SavedQuery', { id: 'SavedQuery-before-reset' as EARS.EntityId, name: 'gone by then', kind: 'query', code: '' }),
-    );
+    ears.transact(() => ears.create('SavedQuery', { id: 'SavedQuery-before-reset', name: 'gone by then', kind: 'query', code: '' }));
     const rowAtChange: boolean[] = [];
-    const stop = secretsStore.onChange(() => rowAtChange.push(engine.getRow('SavedQuery-before-reset' as EARS.EntityId) !== undefined));
+    const stop = secretsStore.onChange(() => rowAtChange.push(ears.get('SavedQuery-before-reset') !== null));
     try {
       await services.appData.reset();
     } finally {

@@ -5,7 +5,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { effectScope } from 'vue';
-import { _createTestEngine, testRootEvents } from '../../src/testing/index.ts';
+import { _openTestDatabase, testRootEvents } from '../../src/testing/index.ts';
 import { untypedQuery, untypedCreate } from '@apackdev/sdk/ears';
 import { bindHost, unbindHost, boundHost, type HostRuntime } from '../../src/runtime/host-runtime.ts';
 import { createRootEvents, _rootEvents } from '../../src/runtime/root-events.ts';
@@ -23,10 +23,10 @@ import { testPacksView } from '../../src/testing/packs.ts';
 const unused = () => {
   throw new Error('unused');
 };
-const engine = _createTestEngine({ entityTypes: ['Memo'] });
+const { ears } = _openTestDatabase({ entityTypes: ['Memo'] });
 const runtime: HostRuntime = {
   transport: { rootEvents: createRootEvents() },
-  ears: engine,
+  ears,
   packs: testPacksView(),
   appVersion: '1.2.3',
   services: {
@@ -98,10 +98,10 @@ describe('with no app bound', () => {
       ['services.secrets', () => boundHost().services.secrets.list()],
     ];
     for (const [name, use] of [
-      ['untypedQuery', () => untypedQuery('Memo')],
+      ['untypedQuery', () => untypedQuery.of('Memo')],
       ['untypedCreate', () => untypedCreate('Memo')],
     ] as const) {
-      expect(use, name).toThrow('No EARS engine is bound');
+      expect(use, name).toThrow('No data is bound');
     }
     for (const [name, use] of needsApp) expect(use, name).toThrow('bindHost');
   });
@@ -170,13 +170,13 @@ describe('bindHost', () => {
     expect(() => bindHost(runtime)).toThrow('already bound');
   });
 
-  it("binds the app's engine for the SDK's engine operations, until unbound", () => {
+  it("binds the app's data for the SDK's operations on it, until unbound", () => {
     bindHost(runtime);
-    const id = untypedCreate('Memo').set('title', 'bound').id();
-    expect(engine.query.ids(id).pickOne()).toMatchObject({ title: 'bound' });
-    expect(untypedQuery('Memo').ids()).toEqual([id]);
+    const id = untypedCreate('Memo', { title: 'bound' });
+    expect(ears.get(id)).toMatchObject({ title: 'bound' });
+    expect(untypedQuery.of('Memo').ids()).toEqual([id]);
     unbindHost();
-    expect(() => untypedQuery('Memo')).toThrow('No EARS engine is bound');
+    expect(() => untypedQuery.of('Memo')).toThrow('No data is bound');
   });
 
   it("reads the bound app's services on each call", () => {

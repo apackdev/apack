@@ -47,11 +47,11 @@ export async function repositoryFolder(): Promise<RepositoryFolder> {
 /** The thread's diff artifacts, oldest first */
 export const diffsOf = (threadId: IdOf): { id: IdOf; content: DiffArtifactContent }[] =>
   query
-    .ids(threadId)
-    .out('has', 'Artifact')
-    .pick(['artifactType', 'content'] as const)
-    .filter(({ artifactType }) => artifactType === 'diff')
-    .map(({ id, content }) => ({ id: id as IdOf, content: content as DiffArtifactContent }));
+    .of('Artifact')
+    .where('thread', threadId)
+    .where('artifactType', 'diff')
+    .all(['content'])
+    .map(({ id, content }) => ({ id, content: content as DiffArtifactContent }));
 
 /** What each file's patch adds and takes away, by the file's path */
 export const linesOf = ({ files }: DiffArtifactContent) =>

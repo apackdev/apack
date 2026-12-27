@@ -26,13 +26,13 @@ const document = (label: string, steps: FlowStep[], on: FlowTrigger['on'] = { ev
 });
 /** Makes a flow that is on, and waits until the app has seen it */
 async function on(...flow: Parameters<typeof document>): Promise<string> {
-  const id = create('Flow', { ...document(...flow), enabled: true }).id();
+  const id = create('Flow', { ...document(...flow), enabled: true });
   await seen();
   return id;
 }
 /** Waits until the flows that run are those that are stored now: one made last starts on an event */
 async function seen(): Promise<void> {
-  const probe = create('Flow', { ...document('Probe', [], { event: 'seen?' }), enabled: true }).id();
+  const probe = create('Flow', { ...document('Probe', [], { event: 'seen?' }), enabled: true });
   await settles(() => {
     flows.emit('seen?');
     expect(runs({ flow: probe, limit: 1 })).toHaveLength(1);
@@ -88,7 +88,7 @@ describe('something that happens', () => {
       pagesService.add({ title: 'Plans' });
       await settles(() => expect(of(id)).toEqual(['completed']));
       expect(lines).toEqual([`"Take notes" doesn't start again on "page.created", which its own run led to`]);
-      expect(query('Document').orderBy('title').pickAll()).toMatchObject([{ title: 'Notes on Plans' }, { title: 'Plans' }]);
+      expect(query.of('Document').orderBy('title').all()).toMatchObject([{ title: 'Notes on Plans' }, { title: 'Plans' }]);
     });
 
     it('nor by an event that a script sent, though it went by way of another flow', async () => {
@@ -163,9 +163,27 @@ describe('a flow that is going on', () => {
   });
 });
 
+// The run history is a database of its own, which takes no write while a unit of the app's data is open
+describe('what a step says of how far it is', () => {
+  it('is kept with it, said within a unit of its own too, or as it is stopped', async () => {
+    const id = await on('Halves', [
+      code('half', "services.data.transact(() => progress('Half of it')); return 'all';"),
+      code('wait', "return new Promise(() => signal.addEventListener('abort', () => progress('Putting it back')));"),
+    ]);
+    flows.emit('rang');
+    const steps = () => run({ id: runs({ flow: id, limit: 1 })[0]!.id })!.children;
+    await settles(() => expect(['completed', 'failed']).toContain(steps()[0]!.status));
+    expect(steps()[0]).toMatchObject({ status: 'completed', progress: 'Half of it', result: 'all' });
+    await settles(() => expect(steps()[1]).toMatchObject({ status: 'active' }));
+    await answered(ask('flows', 'stop', { run: runs({ flow: id, limit: 1 })[0]!.id }));
+    await settles(() => expect(steps()[1]!.status).toBe('stopped'));
+    expect(steps()[1]).toMatchObject({ progress: 'Putting it back' });
+  });
+});
+
 describe('running one now', () => {
   it('runs what is on the screen, saved or not, and can be stopped', async () => {
-    const id = create('Flow', document('Mine', [])).id();
+    const id = create('Flow', document('Mine', []));
     const flow = { id, ...document('Mine', [code('say', 'return params.event.words;'), endless]) };
     const started = await answered(ask('flows', 'runNow', { flow, trigger: 'start', payload: { words: 'hi' } }));
     await settles(() => expect(run({ id: started })!.children).toMatchObject([{ result: 'hi' }, { status: 'active' }]));
@@ -188,7 +206,7 @@ describe('what needs the person', () => {
 
   it('is what a step tells them, from wherever in the run, until they look at it', async () => {
     const list = told();
-    const inner = create('Flow', document('Inner', [code('tell', "await 0; services.flows.notify('Inner done');")])).id();
+    const inner = create('Flow', document('Inner', [code('tell', "await 0; services.flows.notify('Inner done');")]));
     const id = await on('Outer', [
       code('tell', "services.flows.notify('Half way', 'So far');"),
       { id: 'inner', type: 'run-flow', flow: inner },
@@ -253,7 +271,7 @@ describe('what a window sees of the runs', () => {
     const waits = { flow: 'Flow-new', trigger: 'start', event: 'thread.status.changed' };
     expect(eventToTry(waits)).toEqual({ payload: { threadId: 'Thread id', status: 'Status' }, isReal: false });
     const thread = (status: string, updatedAt: number) =>
-      create('Thread', { topic: 'Roof', instructions: '', status, timestamp: 1, updatedAt }).id();
+      create('Thread', { topic: 'Roof', instructions: '', status, timestamp: 1, updatedAt });
     const threadId = thread('Done', 2);
     thread('Open', 1);
     expect(eventToTry(waits)).toEqual({ payload: { threadId, status: 'Done' }, isReal: false });

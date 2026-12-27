@@ -1,12 +1,29 @@
-// The names and rules that the app's database is held to: the host's and every registered pack's.
-import type { RankDeclaration } from '@elmdb/ears';
+// The entities and relations that the app's database is held to: the host's and every registered pack's.
+import type { DataRules, RowFacts, RowRules } from '@apackdev/sdk/ears';
 import type { PackEARS } from '@apackdev/sdk/framework';
-import { HOST_ENTITY_TYPES } from '../app-state/index.ts';
+import type { EarsNames } from '@apackdev/sdk/runtime';
+import { HOST_ENTITIES } from '../app-state/index.ts';
 
-const OF_THE_APP: PackEARS = { entities: Object.fromEntries(HOST_ENTITY_TYPES.map((type) => [type, type])), relKinds: {}, roles: {} };
+export interface RegisteredEars {
+  /** Their names, as the code of the data console says them */
+  earsNames(): EarsNames;
+  /** Every one of them, with its rules */
+  dataRules(): DataRules;
+  /** What is known of the rows of an entity */
+  readonly rowFacts: RowFacts;
+}
+
+const OF_THE_APP: PackEARS = {
+  entities: Object.fromEntries(Object.keys(HOST_ENTITIES).map((type) => [type, type])),
+  relKinds: {},
+  rowRules: HOST_ENTITIES,
+};
 
 /** Each answer is built from what `registered` answers, again whenever `derived` says that has changed */
-export function createRegisteredEars(registered: () => Iterable<{ readonly ears?: PackEARS }>, derived: <T>(build: () => T) => () => T) {
+export function createRegisteredEars(
+  registered: () => Iterable<{ readonly ears?: PackEARS }>,
+  derived: <T>(build: () => T) => () => T,
+): RegisteredEars {
   /** What the app and the packs have in one part, by name */
   const all = <T>(part: (ears: PackEARS) => Readonly<Record<string, T>> | undefined) =>
     derived((): ReadonlyMap<string, T> => {
@@ -15,25 +32,16 @@ export function createRegisteredEars(registered: () => Iterable<{ readonly ears?
     });
   const entities = all((ears) => ears.entities);
   const relKinds = all((ears) => ears.relKinds);
-  const roles = all((ears) => ears.roles);
-  const rowRules = all((ears) => ears.rowRules);
+  const rowRules = all<RowRules>((ears) => ears.rowRules);
   const rowDefaults = all((ears) => ears.defaults);
   const relationRules = all((ears) => ears.relationRules);
-  const ranks = all((ears) => ears.ranks);
-  const typesIn = (names: () => ReadonlyMap<string, string>) => derived((): ReadonlySet<string> => new Set(names().values()));
 
   return {
-    earsNames: () => ({
-      entities: Object.fromEntries(entities()),
-      relKinds: Object.fromEntries(relKinds()),
-      roles: Object.fromEntries(roles()),
-    }),
-    getRegisteredEntityTypes: typesIn(entities),
-    getRegisteredRelationKinds: typesIn(relKinds),
-    getRegisteredRoles: typesIn(roles),
-    getRowRules: (type: string) => rowRules().get(type),
-    getRowDefaults: (type: string) => rowDefaults().get(type),
-    getRelationRules: (kind: string) => relationRules().get(kind),
-    getRankIndexes: derived((): Readonly<Record<string, RankDeclaration>> => Object.fromEntries(ranks())),
+    earsNames: () => ({ entities: Object.fromEntries(entities()), relKinds: Object.fromEntries(relKinds()) }),
+    dataRules: derived(() => ({
+      entities: Object.fromEntries([...entities().values()].map((type) => [type, rowRules().get(type) ?? {}])),
+      relations: Object.fromEntries([...relKinds().values()].map((kind) => [kind, relationRules().get(kind) ?? {}])),
+    })),
+    rowFacts: { rulesOf: (type) => rowRules().get(type), defaultsOf: (type) => rowDefaults().get(type) },
   };
 }

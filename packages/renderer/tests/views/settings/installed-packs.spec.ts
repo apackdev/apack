@@ -101,7 +101,7 @@ describe('what is said of a pack', () => {
           designation: 'notes',
           system: true,
           services: ['memos'],
-          entities: { Memo: { required: [] }, Pile: { required: [] } },
+          entities: { Memo: { fields: {} }, Pile: { fields: {} } },
           relations: { memo_of: {} },
         },
       },

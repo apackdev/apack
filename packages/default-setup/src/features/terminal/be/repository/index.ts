@@ -1,4 +1,4 @@
-import { create, write, query } from '#generated/ears.ts';
+import { create, query, trash, update } from '#generated/ears.ts';
 
 import type { IdOf } from '@apackdev/sdk/define';
 
@@ -9,7 +9,7 @@ const logger = createLogger('code');
 
 export const terminalQueries = {
   byId: (id: IdOf): Terminal | undefined => {
-    return query.ids(id).ofType('Terminal').pickOne() ?? undefined;
+    return query.ids(id).ofType('Terminal').first() ?? undefined;
   },
 
   /**
@@ -18,14 +18,14 @@ export const terminalQueries = {
    * second record of whether a terminal exists.
    */
   all: (): Terminal[] => {
-    return query('Terminal').pickAll();
+    return query.of('Terminal').all();
   },
 };
 
 export const terminalCommands = {
   /** Records a terminal the service started, under the id it took for it (`newId`) */
   create: (terminal: Pick<Terminal, 'title' | 'shell' | 'cwd' | 'session' | 'recorded' | 'target'> & { id: IdOf<'Terminal'> }): IdOf => {
-    return create('Terminal', terminal).id();
+    return create('Terminal', terminal);
   },
 
   /**
@@ -41,7 +41,7 @@ export const terminalCommands = {
       return;
     }
 
-    write(id).setMany({ session, recorded });
+    update(id, { session, recorded });
   },
 
   rename: (id: IdOf, customTitle: string): void => {
@@ -50,16 +50,14 @@ export const terminalCommands = {
       return;
     }
 
-    write(id).setMany({
-      customTitle,
-    });
+    update(id, { customTitle });
   },
 
   /** Records how far into `session`'s status records the person has looked */
   recordStatusSeen: (id: IdOf, session: string, changed: number): void => {
     if (!query.ids(id).exists()) return;
 
-    write(id).setMany({ statusSeenSession: session, statusSeenChanged: changed });
+    update(id, { statusSeenSession: session, statusSeenChanged: changed });
   },
 
   updateCwd: (id: IdOf, cwd: string, title?: string): void => {
@@ -69,7 +67,7 @@ export const terminalCommands = {
     }
 
     // Update title if provided (when no customTitle is set)
-    write(id).setMany({ cwd, ...(title && { title }) });
+    update(id, { cwd, ...(title && { title }) });
   },
 
   /**
@@ -82,6 +80,6 @@ export const terminalCommands = {
     // absent is what this call is for
     if (!query.ids(id).exists()) return;
 
-    write(id).trash();
+    trash(id);
   },
 };

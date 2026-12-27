@@ -120,7 +120,7 @@ test('a script is checked by what it is given, and a file only for what does not
 
 test('a query is offered what there is to ask for, and runs from its editor', async ({ app, appPage }) => {
   await openConsole(app, appPage);
-  await typeOver(appPage, /^Query/, "return query('Thr");
+  await typeOver(appPage, /^Query/, "return query.of('Thr");
   await appPage.keyboard.press('Control+Space');
   await expect(appPage.locator('.suggest-widget').getByRole('option', { name: /^Thread/ })).toBeVisible();
   await appPage.keyboard.press('Escape');

@@ -7,26 +7,10 @@
 // parameter is constrained by what checking it would have to read a feature for.
 import type { AnyState, AskFailure, AskShape, EventsOf, Outcome, ShapeOf as StateShapeOf, Value } from '@apackdev/state';
 import type { vueBinding } from '@apackdev/state/vue';
-import type {
-  BaseEntity,
-  CreateFields,
-  EARS,
-  EarsSchema,
-  EntityNameArg,
-  EntityShapes,
-  OptionalField,
-  RowArg,
-  RowIdentity,
-  ShapeOf,
-  ShortCodeIdentity,
-  TypedEars,
-  WritableField,
-  WriteBuilder,
-} from '@elmdb/ears';
 import type { Entity, NewOf, Relation, RowOf } from '../define/entity.ts';
 import type { FeatureAsks, FeatureEvents, SettingFieldsOf, SystemAsks, ViewsOf } from '../define/feature.ts';
 import type { Held } from '../define/fields.ts';
-import type { afterCommit, savepoint } from '../ears/index.ts';
+import type { BaseEntity, EarsSchema, TypedEars } from '../ears/types.ts';
 import type {
   AskOptions,
   HostSurfaceEvents,
@@ -52,49 +36,22 @@ type ValueOf<T> = T[keyof T];
 export type EntitiesIn<Module> = {
   [Name in keyof Module as Name extends Capitalize<Name & string> ? (Module[Name] extends Entity ? Name : never) : never]: Module[Name];
 };
-/** The relations, roles and ranks a module exports, as `relations`, `roles` and `ranks` */
+/** The relations a module exports, as `relations` */
 export type RelationsIn<Module> = Module extends { readonly relations: infer Relations } ? Relations : {};
-export type RolesIn<Module> = Module extends { readonly roles: readonly (infer Role extends string)[] } ? Role : never;
-export type RanksIn<Module> = Module extends { readonly ranks: infer Ranks } ? keyof Ranks & string : never;
 
 type WeightedIn<Relations> = ValueOf<{ [Kind in keyof Relations]: Relations[Kind] extends Relation<true> ? Kind : never }>;
 
-/** What a pack's data is checked against: what a stored row is, and what a new one takes, where a default fills in */
-export interface PackEarsSchema extends EarsSchema {
-  created: EntityShapes;
-}
-
-/** The schema of a pack that has these */
-export interface SchemaOf<Entities, Relations, Role extends string, Rank extends string> extends PackEarsSchema {
+/** The schema of a pack that has these: what a stored row is, and what a new one takes, where a default fills in */
+export interface SchemaOf<Entities, Relations> extends EarsSchema {
   shapes: { [Name in keyof Entities]: RowOf<Entities[Name]> };
   created: { [Name in keyof Entities]: BaseEntity & NewOf<Entities[Name]> };
   names: keyof Entities & string;
   relKinds: keyof Relations & string;
   weightedKinds: WeightedIn<Relations> & string;
-  roles: Role;
-  rankIndexes: Rank;
 }
-
-type NewRow<D extends PackEarsSchema, E extends string> = CreateFields<D['created'], E> & RowIdentity & ShortCodeIdentity<D['shapes'], E>;
-
-/** What `update` takes for an entity: any of its fields, and `null` to clear one that may be absent */
-export type Changes<D extends EarsSchema, E extends string> = {
-  [K in WritableField<D['shapes'], E> & keyof ShapeOf<D['shapes'], E>]?:
-    | ShapeOf<D['shapes'], E>[K]
-    | (K extends OptionalField<D['shapes'], E> ? null : never);
-};
 
 /** A pack's data, by the names of its entities */
-export interface PackEars<D extends PackEarsSchema> extends Omit<TypedEars<D>, 'create' | 'upsert'> {
-  /** Creates an entity. A field with a default may be left out: `create('Prompt', { label }).id()` */
-  create<E extends string>(type: EntityNameArg<D['names'], E>, ...row: RowArg<D['created'], E, NewRow<D, E>>): WriteBuilder<E, D>;
-  /** Writes a row to the entity that has its `id`, or creates one with it: `create`'s row, and the `id` */
-  upsert<E extends string>(type: EntityNameArg<D['names'], E>, row: NewRow<D, E> & { id: EARS.EntityId }): WriteBuilder<E, D>;
-  /** Changes the fields given and no other: `update(id, { label })`. `null` clears one that may be absent */
-  update<E extends string>(id: EARS.EntityId<E>, changes: Changes<D, E>): WriteBuilder<E, D>;
-  afterCommit: typeof afterCommit;
-  savepoint: typeof savepoint;
-}
+export interface PackEars<D extends EarsSchema> extends TypedEars<D> {}
 
 // ── The settings: `#generated/settings` ──────────────────────────────────────
 

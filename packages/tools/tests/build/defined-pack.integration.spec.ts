@@ -49,8 +49,8 @@ export const memos = defineFeature({
   description: 'Fixture memos',
   entities: { Memo },
   steps: { stamp },
-  views: { all: () => query('Memo').pickAll() },
-  commands: { add: ({ title }: { title: string }) => create('Memo', { title }).id() },
+  views: { all: () => query.of('Memo').all() },
+  commands: { add: ({ title }: { title: string }) => create('Memo', { title }) },
   surface: { label: 'Memos', icon: 'NotebookPen', page: './page.vue' },
 });
 `,
@@ -146,7 +146,7 @@ it('is built whole, and the app runs what it defines', async () => {
   const { loaded } = loadAppPacks(registry);
   expect(loaded.map(({ manifest }) => manifest.id)).toEqual(['demo-pack']);
   expect(registry.surfaceIds()).toContain('demo-pack/memos');
-  expect(registry.getRegisteredEntityTypes()).toContain('Memo');
+  expect(registry.dataRules().entities).toHaveProperty('Memo');
   expect(Object.keys(registry.getPackRegistration('demo-pack')?.features?.memos?.commands ?? {})).toEqual(['add']);
   expect([...registry.scripts().keys()]).toEqual(['demo-pack/greet']);
   expect(

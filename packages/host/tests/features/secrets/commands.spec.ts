@@ -9,7 +9,7 @@ import { state } from '@apackdev/state';
 import { startTestRuntime, testRootEvents } from '@apackdev/sdk/testing';
 import { _getSecretsFilePath } from '@apackdev/sdk/utils';
 import { testPack } from '@apackdev/host/testing';
-import { HOST_ENTITY_TYPES } from '../../../src/app-state/index.ts';
+import { HOST_ENTITIES } from '../../../src/app-state/index.ts';
 import { createPackRegistry } from '../../../src/packs/registry.ts';
 import { forwardSecretsChanges, secretsStore } from '../../../src/secrets/index.ts';
 import { runHostFeatures } from '../host-features.ts';
@@ -32,7 +32,7 @@ process.env.APACK_USER_DATA_DIR = dataDir;
 
 const KEY = 'sk-proj-SPECKEY1234567890abcdefghij';
 const registry = createPackRegistry();
-startTestRuntime({ packs: registry, entityTypes: HOST_ENTITY_TYPES });
+startTestRuntime({ packs: registry, rowRules: HOST_ENTITIES });
 const host = runHostFeatures(registry);
 
 let followed: ReturnType<typeof host.follow>;

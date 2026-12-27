@@ -2,24 +2,25 @@
 // the same view and arguments share one engine watch, the last to leave stops it, and the registry changing is what
 // a view's code changing is.
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { EarsEngine } from '@elmdb/ears';
+import type { EARS, OpenEars } from '@apackdev/sdk/ears';
 import { testPack, type TestPack } from '@apackdev/host/testing';
 import { defineFlow } from '@apackdev/sdk/define';
 import { state } from '@apackdev/state';
 import type { ViewUpdate, WatchedElsewhere } from '@apackdev/sdk/framework';
-import { _createTestEngine } from '@apackdev/sdk/testing';
+import { _openTestDatabase } from '@apackdev/sdk/testing';
 import { createBus, type BackendBus } from '../../src/bus/index.ts';
 import { createPackRegistry } from '../../src/packs/registry.ts';
 import { createViewHost, feedView, hostView, type ViewHost } from '../../src/views/index.ts';
 
-let engine: EarsEngine;
+let engine: OpenEars['engine'];
+let ears: OpenEars['ears'];
 let packs: ReturnType<typeof createPackRegistry>;
 let views: ViewHost;
 
 beforeEach(() => {
-  engine = _createTestEngine({ entityTypes: ['Note'] });
+  ({ engine, ears } = _openTestDatabase({ rowRules: { Note: { fields: { title: { type: 'string' } } } } }));
   packs = createPackRegistry();
-  views = createViewHost({ ears: () => engine, packs });
+  views = createViewHost({ ears: () => ears, packs });
   return () => views.close();
 });
 
@@ -34,12 +35,12 @@ const notesPack = (prefix = '', more: TestPack['features'] = {}) =>
       notes: {
         views: {
           titles: () =>
-            engine
-              .query('Note')
-              .ids()
-              .map((id) => `${prefix}${String(engine.getAttr(id, 'title'))}`),
-          byId: ({ id }: { id: string }) => engine.getAttr(id as never, 'title') ?? null,
-          found: ({ id }: { id: string }) => engine.getAttr(id as never, 'title'),
+            ears.query
+              .of('Note')
+              .all(['title'])
+              .map(({ title }) => `${prefix}${String(title)}`),
+          byId: ({ id }: { id: EARS.EntityId }) => ears.getField(id, 'title') ?? null,
+          found: ({ id }: { id: EARS.EntityId }) => ears.getField(id, 'title'),
           broken: () => {
             throw new Error('the view threw');
           },
@@ -63,46 +64,46 @@ function subscribe(view: string, args?: unknown) {
 
 /** Every commit before the call delivered, and the deliveries' own microtasks run */
 const settled = async () => {
-  await engine.admin.watchesSettled();
+  await engine.watches.settledAsync();
   await new Promise((resolve) => setTimeout(resolve, 0));
 };
 
 describe('views', () => {
   it("hands each subscriber its own view's result, and each changed result after it", async () => {
     packs.registerPack(notesPack());
-    const note = engine.create('Note', { title: 'one' }).id();
+    const note = ears.create('Note', { title: 'one' });
     const list = subscribe('titles');
     const open = subscribe('byId', { id: note });
     await settled();
     expect(list.last()).toMatchObject({ ok: true, value: ['one'] });
     expect(open.last()).toMatchObject({ ok: true, value: 'one' });
 
-    engine.create('Note', { title: 'two' });
+    ears.create('Note', { title: 'two' });
     await settled();
-    expect(list.last()).toMatchObject({ ok: true, value: ['one', 'two'], commit: engine.lastCommit() });
+    expect(list.last()).toMatchObject({ ok: true, value: ['one', 'two'], commit: ears.lastCommit() });
     expect(open.heard, 'a note the open view never read changes nothing it shows').toHaveLength(1);
   });
 
   it('tells that a view finds nothing any more, where a row it read is gone', async () => {
     packs.registerPack(notesPack());
-    const note = engine.create('Note', { title: 'one' }).id();
+    const note = ears.create('Note', { title: 'one' });
     const open = subscribe('found', { id: note });
     await settled();
     expect(open.last()).toMatchObject({ ok: true, value: 'one' });
 
-    engine.write(note).destroy();
+    ears.destroy(note);
     await settled();
     expect(open.last()).toMatchObject({ ok: true, value: undefined });
   });
 
   it('shares one engine watch between subscribers asking for the same view and arguments, whatever their key order', async () => {
     packs.registerPack(notesPack());
-    const note = engine.create('Note', { title: 'one' }).id();
+    const note = ears.create('Note', { title: 'one' });
     const first = subscribe('byId', { id: note, extra: 1 });
     const second = subscribe('byId', { extra: 1, id: note });
     await settled();
     expect(views.stats()).toEqual({ views: 1, subscriptions: 2 });
-    expect(engine.admin.watchStats().watches).toBe(1);
+    expect(engine.watches.activeCount).toBe(1);
     expect(first.last()).toMatchObject({ ok: true, value: 'one' });
     expect(second.last()).toMatchObject({ ok: true, value: 'one' });
 
@@ -110,7 +111,7 @@ describe('views', () => {
     const late = subscribe('byId', { id: note, extra: 1 });
     await settled();
     expect(late.last()).toMatchObject({ ok: true, value: 'one' });
-    expect(engine.admin.watchStats().watches).toBe(1);
+    expect(engine.watches.activeCount).toBe(1);
   });
 
   it('stops the engine watch when the last subscriber leaves, and not before', async () => {
@@ -119,20 +120,20 @@ describe('views', () => {
     const second = subscribe('titles');
     await settled();
     first.stop();
-    expect(engine.admin.watchStats().watches).toBe(1);
-    engine.create('Note', { title: 'after' });
+    expect(engine.watches.activeCount).toBe(1);
+    ears.create('Note', { title: 'after' });
     await settled();
     expect(first.heard, 'nothing reaches a subscriber that left').toHaveLength(1);
     expect(second.last()).toMatchObject({ ok: true, value: ['after'] });
 
     second.stop();
     expect(views.stats()).toEqual({ views: 0, subscriptions: 0 });
-    expect(engine.admin.watchStats()).toEqual({ watches: 0, keys: 0, ranges: 0 });
+    expect(engine.watches.activeCount).toBe(0);
   });
 
   it("runs a pack's views again on its new code when the pack is replaced, and errors while it is gone", async () => {
     packs.registerPack(notesPack());
-    engine.create('Note', { title: 'one' });
+    ears.create('Note', { title: 'one' });
     const list = subscribe('titles');
     await settled();
     expect(list.last()).toMatchObject({ ok: true, value: ['one'] });
@@ -147,7 +148,7 @@ describe('views', () => {
     packs.registerPack(notesPack());
     await settled();
     expect(list.last()).toMatchObject({ ok: true, value: ['one'] });
-    expect(engine.admin.watchStats().watches).toBe(1);
+    expect(engine.watches.activeCount).toBe(1);
   });
 
   it('reads every view again when any pack changes, since one may list what they all ship, and delivers what differs', async () => {
@@ -164,12 +165,12 @@ describe('views', () => {
   });
 
   it('reads a view of another database again when that one changes, numbered by the app’s own commits', async () => {
-    const runs = _createTestEngine({ entityTypes: ['Run'] });
+    const { ears: runs } = _openTestDatabase({ rowRules: { Run: { fields: { label: { type: 'string' } } } } });
     const labels = () =>
-      runs
-        .query('Run')
-        .pickAll()
-        .map((run) => (run as { label?: string }).label);
+      runs.query
+        .of('Run')
+        .all(['label'])
+        .map(({ label }) => label);
     packs.registerPack(
       testPack({
         id: 'notes',
@@ -180,10 +181,10 @@ describe('views', () => {
     await list.caughtUp(true);
     expect(list.last()).toMatchObject({ ok: true, value: [] });
 
-    engine.create('Note', { title: 'one' });
+    ears.create('Note', { title: 'one' });
     runs.create('Run', { label: 'first' });
     await list.caughtUp(true);
-    expect(list.last()).toEqual({ ok: true, value: ['first'], commit: engine.lastCommit() });
+    expect(list.last()).toEqual({ ok: true, value: ['first'], commit: ears.lastCommit() });
   });
 
   it('delivers what a view threw, and why a request names no view, as errors that keep the subscription', async () => {
@@ -200,13 +201,13 @@ describe('views', () => {
 
   it('exposes caughtUp(then, soon) backed by elmdb watches, late-join delivery, reload, and stop', async () => {
     packs.registerPack(notesPack());
-    engine.create('Note', { title: 'one' });
+    ears.create('Note', { title: 'one' });
     const list = subscribe('titles');
     await list.caughtUp(true);
     expect(list.last()).toMatchObject({ ok: true, value: ['one'] });
 
     // A write followed immediately by caughtUp(true) delivers the updated view before caughtUp resolves.
-    engine.create('Note', { title: 'two' });
+    ears.create('Note', { title: 'two' });
     await list.caughtUp(true);
     expect(list.last()).toMatchObject({ ok: true, value: ['one', 'two'] });
 
@@ -319,7 +320,7 @@ describe('views', () => {
       { ok: true, value: [1] },
       { ok: true, value: [1, 2] },
       { ok: false, error: 'the file is gone' },
-      { ok: true, value: [1, 2, 3], commit: engine.lastCommit() },
+      { ok: true, value: [1, 2, 3], commit: ears.lastCommit() },
     ]);
     expect(beside.heard).toEqual(one.heard);
     expect(other.heard).toEqual([]);
@@ -356,10 +357,10 @@ describe('what needs the person', () => {
   const attention = ({ data }: { data: { ringing: string | null } }) => {
     // Somebody rings, and nobody has seen who
     if (data.ringing === '?') return undefined;
-    const names = engine
-      .query('Note')
-      .ids()
-      .map((id) => String(engine.getAttr(id, 'title')));
+    const names = ears.query
+      .of('Note')
+      .all(['title'])
+      .map(({ title }) => title);
     return data.ringing === null ? [] : [{ who: data.ringing, isKnown: names.includes(data.ringing) }];
   };
   const doorPack = testPack({
@@ -383,7 +384,7 @@ describe('what needs the person', () => {
     views.close();
     packs.registerPack(doorPack);
     bus = createBus({ registry: packs, onOutgoing: () => {}, listen: () => () => {} });
-    views = createViewHost({ ears: () => engine, packs, systems: bus });
+    views = createViewHost({ ears: () => ears, packs, systems: bus });
     return () => bus.stop();
   });
 
@@ -393,11 +394,11 @@ describe('what needs the person', () => {
     await settled();
     expect(bell.last()).toEqual([]);
 
-    const before = engine.lastCommit();
+    const before = ears.lastCommit();
     bus.getSystem('door/bell')!.send({ type: 'RING', who: 'Ada' });
     await settled();
     expect(bell.last()).toEqual([{ who: 'Ada', isKnown: false }]);
-    expect(engine.lastCommit()).toBe(before);
+    expect(ears.lastCommit()).toBe(before);
 
     bus.getSystem('door/bell')!.send({ type: 'ANSWER' });
     await settled();
@@ -409,10 +410,10 @@ describe('what needs the person', () => {
     const bell = follow('door/bell');
     bus.getSystem('door/bell')!.send({ type: 'RING', who: 'Ada' });
     await settled();
-    engine.create('Note', { title: 'Ada' });
+    ears.create('Note', { title: 'Ada' });
     await settled();
     expect(bell.last()).toEqual([{ who: 'Ada', isKnown: true }]);
-    expect(engine.admin.watchStats().watches, 'one watch, however often the system changed').toBe(1);
+    expect(engine.watches.activeCount, 'one watch, however often the system changed').toBe(1);
   });
 
   it('is nothing while the system is not running, and is told once it is', async () => {

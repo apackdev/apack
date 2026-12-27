@@ -71,9 +71,7 @@ function addMessagesToThread({
   messages: Array<Pick<NewMessage, 'text' | 'sender' | 'forkable'>>;
 }): void {
   transact(() => {
-    for (const [at, message] of messages.entries()) {
-      chatCommands.addMessage({ threadId, ...message, skipRelink: at < messages.length - 1 });
-    }
+    for (const message of messages) chatCommands.addMessage({ threadId, ...message });
   });
 }
 

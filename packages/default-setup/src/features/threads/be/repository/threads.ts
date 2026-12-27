@@ -1,20 +1,21 @@
 // Threads themselves: what each says of itself, and its making and its end.
 import { RepositoryError, RepositoryErrorCode } from '@apackdev/sdk/services';
 import type { IdOf } from '@apackdev/sdk/define';
-import { create, query, transact, write } from '#generated/ears.ts';
+import { create, destroy, getField, link, query, transact, update } from '#generated/ears.ts';
 import { settingsOf } from '#generated/settings.ts';
 import type { ThreadCreateData, ThreadDetailView, ThreadEntity, ThreadLink } from '../types.ts';
-import { linkedThreads, linkThreads, removeLinks, replaceLinks, setParent } from './links.ts';
+import { linkedThreads, linkThreads, replaceLinks, setParent } from './links.ts';
 import { assertExists, deleteMessage, messageIdsOf, messagesOfThread } from './messages.ts';
 
-const byId = (id: IdOf): ThreadEntity | undefined => query.ids(id).ofType('Thread').pickOne() ?? undefined;
+const byId = (id: IdOf): ThreadEntity | undefined => query.ids(id).ofType('Thread').first() ?? undefined;
 
 export const threadQueries = {
   byId,
   /** Every thread that is not archived */
   all: (): ThreadEntity[] =>
-    query('Thread')
-      .pickAll()
+    query
+      .of('Thread')
+      .all()
       .filter(({ archived }) => !archived),
   messages: messagesOfThread,
   linkedThreads,
@@ -71,7 +72,7 @@ export const threadCommands = {
       if (!topic?.trim()) throw new RepositoryError('Topic is required', RepositoryErrorCode.VALIDATION_ERROR);
       const timestamp = Date.now();
       const status = chosen || settingsOf('threads').get().statuses[0]?.label || '';
-      const { id, shortCode } = create('Thread', {
+      const id = create('Thread', {
         ...(given && { id: given as IdOf<'Thread'> }),
         createdAt: createdAt ?? timestamp,
         status,
@@ -81,9 +82,9 @@ export const threadCommands = {
         instructions,
         tags,
         ...(pinned && { pinned }),
-      }).row();
+      });
       linkThreads(id, links);
-      return { id, shortCode, timestamp, status };
+      return { id, shortCode: getField(id, 'shortCode')!, timestamp, status };
     }),
 
   /** Adds links to those it has. One that is refused has none of them added */
@@ -92,7 +93,7 @@ export const threadCommands = {
   /** Changes a thread. Links that are refused stay as they were, and its other fields are changed all the same */
   update(id: IdOf, { linkedThreads: links, ...fields }: ThreadChange): void {
     assertExists(id, 'Thread');
-    write(id).setMany(fields);
+    update(id, fields);
     if (links) transact(() => replaceLinks(id, links));
   },
 
@@ -101,7 +102,7 @@ export const threadCommands = {
   },
 
   linkFork(source: IdOf, fork: IdOf): void {
-    write(fork).link('forked_from', source);
+    link(fork, 'forked_from', source);
   },
   forkCount: (source: IdOf): number => query.ids(source).in('forked_from', 'Thread').count(),
 
@@ -112,9 +113,8 @@ export const threadCommands = {
     const thread = byId(id);
     if (!thread) throw new RepositoryError(`Thread ${id} not found`, RepositoryErrorCode.NOT_FOUND);
     if (thread.pinned) throw new RepositoryError(`Cannot delete pinned thread ${id}`, RepositoryErrorCode.VALIDATION_ERROR);
-    for (const message of query.ids(id).out('contains', 'Message').ids()) deleteMessage(message);
-    removeLinks(id);
-    for (const artifact of query.all().linkedWith(id).ofType('Artifact').ids()) write(artifact).destroy();
-    write(id).destroy();
+    for (const message of messageIdsOf(id)) deleteMessage(message);
+    for (const artifact of query.of('Artifact').where('thread', id).ids()) destroy(artifact);
+    destroy(id);
   },
 } as const;

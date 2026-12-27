@@ -13,9 +13,8 @@
  * reaped by process group (`scripts/lib/watched-spawn.ts`); this covers a vitest started any other way.
  *
  * Tinypool stops a worker with SIGTERM, which Node's default answers by dying without its `exit` handlers or its native
- * modules' cleanup hooks: a database a spec's temporary runtime holds is never closed, and on macOS each one left open
- * keeps its LMDB lock's named semaphores until the machine restarts, in a table that fills. A worker told to stop
- * exits instead, through those handlers.
+ * modules' cleanup hooks: a database a spec's temporary runtime holds is never closed, and its folder stays on the disk,
+ * which fills. A worker told to stop exits instead, through those handlers.
  *
  * Every host package's config lists it, and a pack's has it through `isolatedDataDir()` (`definePackTestConfig`). A
  * worker loads it once per file, so it installs its listeners once.

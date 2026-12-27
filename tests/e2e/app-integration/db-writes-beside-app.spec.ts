@@ -30,7 +30,7 @@ async function pageInTree(app: AppDriver, appPage: Page, title: string): Promise
 
 /** Code that gives the page called `from` the title `to` */
 const rename = (from: string, to: string) =>
-  `write(query(EARS.Entity.Document).where('title', ${JSON.stringify(from)}).ids()[0]).set('title', ${JSON.stringify(to)})`;
+  `update(query.of(EARS.Entity.Document).where('title', ${JSON.stringify(from)}).ids()[0], { title: ${JSON.stringify(to)} })`;
 
 test('a write from apack db exec shows in the running app, without a restart', async ({ app, appPage, electronApp }) => {
   await pageInTree(app, appPage, 'Written in the app');
@@ -45,8 +45,7 @@ test('a write from apack db exec shows in the running app, without a restart', a
 test('an invalid settings row from apack db exec is refused, and the app carries on', async ({ app, electronApp }) => {
   await app.waitForState('running.connected');
   const dataDir = await electronApp.evaluate(() => process.env.APACK_USER_DATA_DIR);
-  const stored = async () =>
-    (await apackDb(dataDir!, 'query', "return JSON.stringify(getRow('Settings-app')?.data ?? null)")).stdout.trim();
+  const stored = async () => (await apackDb(dataDir!, 'query', "return JSON.stringify(get('Settings-app')?.data ?? null)")).stdout.trim();
   const before = await stored();
 
   const refused = await apackDb(dataDir!, 'exec', "upsert(EARS.Entity.Settings, { id: 'Settings-app', data: 'not settings' })").then(
@@ -68,8 +67,8 @@ test('a tool killed right after committing is heard, with nothing committed in t
   fs.writeFileSync(
     script,
     `export default ({ db, EARS }) => {
-    const [id] = db.ears.query(EARS.Entity.Document).where('title', 'Before the tool').ids();
-    db.ears.write(id).set('title', 'After a killed tool');
+    const [id] = db.ears.query.of(EARS.Entity.Document).where('title', 'Before the tool').ids();
+    db.ears.update(id, { title: 'After a killed tool' });
     process.kill(process.pid, 'SIGKILL');
   };`,
   );

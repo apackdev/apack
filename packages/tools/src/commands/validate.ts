@@ -111,15 +111,13 @@ function named(kinds: Readonly<Record<string, object | undefined>>): [kind: stri
 }
 
 const partsOf = ({ settings, ...feature }: FeatureManifest) => {
-  const { views, commands, entities, relations, roles, ranks, projections, services, flowEvents, steps, artifacts, blocks } = feature;
+  const { views, commands, entities, relations, projections, services, flowEvents, steps, artifacts, blocks } = feature;
   return named({
     views,
     commands,
     settings: settings?.schema.properties as object | undefined,
     entities,
     relations,
-    roles,
-    ranks,
     projections,
     services,
     'flow events': flowEvents,

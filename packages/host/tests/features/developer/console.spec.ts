@@ -11,32 +11,32 @@ beforeEach(() => resetTestData());
 
 const query = (code: string, more: Partial<CodeRequest> = {}) => runCode({ kind: 'query', code, ...more });
 const transaction = (code: string) => runCode({ kind: 'transaction', code });
-const addPage = (title: string) => boundEars().create('Document', { title }).id();
+const addPage = (title: string) => boundEars().create('Document', { title });
 
 describe('running code', () => {
   it('answers what a query returns, and how long it took', async () => {
     addPage('Main');
-    const { result, count, ms } = await query("return query('Document').pick(['title']).map((page) => page.title)");
+    const { result, count, ms } = await query("return query.of('Document').all(['title']).map((page) => page.title)");
     expect({ result, count }).toEqual({ result: ['Main'], count: 1 });
     expect(ms).toBeGreaterThan(0);
   });
 
   it('lets a transaction write and a query only read', async () => {
-    const write = "return create('Document', { title: 'New' }).id()";
+    const write = "return create('Document', { title: 'New' })";
     await expect(query(write)).rejects.toThrow('create is not defined');
     const { result } = await transaction(write);
-    expect(boundEars().query('Document').ids()).toEqual([result]);
+    expect(boundEars().query.of('Document').ids()).toEqual([result]);
   });
 
   it('says that a query was put together and never asked, rather than showing an empty object', async () => {
-    await expect(query("return query('Document').limit(3)")).rejects.toThrow("This query wasn't run.");
+    await expect(query("return query.of('Document').limit(3)")).rejects.toThrow("This query wasn't run.");
   });
 
   it('stops a query that would hold up the app for good', async () => {
     await expect(runCode({ kind: 'query', code: 'while (true) {}' }, 100)).rejects.toThrow(QueryTooLongError);
     // The engine still answers and takes writes
     addPage('After');
-    await expect(query("return query('Document').count()")).resolves.toMatchObject({ result: 1 });
+    await expect(query("return query.of('Document').count()")).resolves.toMatchObject({ result: 1 });
   });
 
   it('waits for a query that waits itself', async () => {
@@ -115,11 +115,10 @@ describe('how a result is shown', () => {
 
   it('is how the database found the rows, for an explained query', async () => {
     addPage('Main');
-    const { result } = await query("return query('Document').orderBy('title').explain()");
+    const { result } = await query("return query.of('Document').orderBy('title').explain()");
     expect(show(result)).toMatchObject({
-      kind: 'explanation',
-      found: 1,
-      stages: expect.arrayContaining([expect.objectContaining({ stage: expect.any(String) })]),
+      kind: 'plan',
+      plan: { rowsScanned: 1, rowsReturned: 1 },
     });
   });
 });

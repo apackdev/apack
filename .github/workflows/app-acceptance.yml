@@ -101,7 +101,7 @@ jobs:
           else
             npm run test:e2e
           fi
-      - name: Real LMDB import and rollback
+      - name: Real import and rollback of a backup
         if: ${{ !cancelled() && inputs.suite == 'all' && steps.preparation.outcome == 'success' }}
         run: >-
           node scripts/with-source.mjs node node_modules/vitest/vitest.mjs run

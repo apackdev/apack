@@ -5,7 +5,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
-import { transact, write } from '#generated/ears.ts';
+import { transact, update } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { cliService } from '#features/code/be/services/cli.ts';
 import { realPathOf } from '#features/code/be/utils/real-path.ts';
@@ -353,7 +353,7 @@ const everyAgents: Readonly<Record<string, SlashCommand>> = {
         // A session stays where it was started
         const { provider, addDirs, settings } = session;
         const { id: other } = threadCommands.create({ topic: `New session in ${path.basename(folder)}`, instructions: '' });
-        write(other).setMany({ agent: provider, plan: threadQueries.byId(thread)!.plan });
+        update(other, { agent: provider, plan: threadQueries.byId(thread)!.plan });
         addSession({ thread: other, provider, cwd: folder, addDirs, settings });
         show(other);
         return `Started **${topicOf(other)}**. ${whatElse}`;

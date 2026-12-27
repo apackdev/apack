@@ -44,7 +44,6 @@ export function describe(root: string, pack: Pack, problems: readonly string[] =
 const NAMED_PARTS = [
   'entities',
   'relations',
-  'ranks',
   'settings',
   'views',
   'commands',

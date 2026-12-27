@@ -72,7 +72,7 @@ export const Turn = entity(
     endedAt: optional(number()),
   },
   {
-    indexed: ['thread', 'session', 'state'],
+    indexed: [['thread', 'index'], 'state'],
   },
 );
 export type Turn = RowOf<typeof Turn>;

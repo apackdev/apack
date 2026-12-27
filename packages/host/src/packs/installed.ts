@@ -7,7 +7,7 @@
  * update check found. A pack with no row is installed all the same; development installs can write
  * the directory without recording an update source.
  *
- * Lives outside LMDB because packs must register before EARS hydration. It is not a registry: a registry
+ * It is a file beside the database because the packs are registered before that is opened. It is not a registry: a registry
  * is the in-process collection packs register into (`createPackRegistry()`), and this is the record on
  * disk.
  */

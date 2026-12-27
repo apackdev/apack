@@ -708,11 +708,9 @@ export async function bundlePackFE({ packDir, outputDir, entryPoint, build, rele
          * 12.8s of CPU, against 0.3s compiling every SFC — so turning it off for the non-release build
          * measures -19% (2026-10-08; the profile and the A/B are in `docs/archive/references/pipeline-lessons.md`).
          *
-         * What fails is `fe-bundler-host-registry.integration.spec.ts`, and the reason reaches every pack:
-         * a pack's `#generated/ears` pairs the EARS constants with a `#__PURE__`-annotated `defineEars()` call, so
-         * without the shake a frontend importing only a constant carries that call into the renderer and
-         * runs it. Off is a divergence in what *executes* between a dev build and a release, and the dev
-         * build is the one that spec and the E2E suite cover.
+         * Without the shake a frontend that takes one name of a module carries, and runs, all that this module
+         * imports: `#generated/ears.ts` too, whose data a window hasn't got. Off is a divergence in what *executes*
+         * between a dev build and a release, and the dev build is the one that the specs and the E2E suite cover.
          */
         treeshake: { propertyReadSideEffects: false },
       },

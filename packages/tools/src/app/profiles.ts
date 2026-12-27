@@ -176,8 +176,8 @@ export interface OpenedProfile {
 /**
  * Ends the process holding a data dir and waits for the dir to come free.
  *
- * **SIGTERM, never SIGKILL**: the holder's own handler closes the app it has and lets LMDB shut down, where
- * a kill leaves the store to recover on next boot. And **what is waited for is the data dir**, not the
+ * **SIGTERM, never SIGKILL**: the holder's own handler closes the app it has, and with it the databases, where
+ * a kill leaves them to recover on next boot. And **what is waited for is the data dir**, not the
  * signal being delivered or even the process going — a second Electron started before the dir clears is
  * the failure this exists to prevent, and `dataDirInUse` is what says the dir is still held.
  *

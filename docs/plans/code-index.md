@@ -8,8 +8,8 @@ what a change reaches, where a symbol is used and what matters around a file, an
 
 1. **It is derived, so it has a database of its own.** Everything in it can be rebuilt from git and the working tree. It
    is deleted without loss, is in no backup, and doesn't share a writer with the user's data.
-2. **The graph holds pairs; the sites stay with the file.** One edge per caller and callee, whose weight `rank` reads. A
-   line moving writes nothing.
+2. **The graph holds pairs; the sites stay with the file.** One edge per caller and callee, whose weight the ranking
+   (`ppr`) reads. A line moving writes nothing.
 3. **A symbol's identity is its name, not its row.** Ids are derived, a file is diffed rather than replaced, and a save
    leaves other files' edges into it alone.
 4. **Parsing is content-addressed by git,** and the extractor's version is derived from what it runs.
@@ -35,8 +35,8 @@ Definitions are counted by syntax, so these size the design and aren't the index
 
 What follows from it:
 
-- **Site-level edges would be the largest thing in the database.** A relation is four keys (its row, `d/o`, `d/n`, `d/b`),
-  so about 636,000 keys for calls alone, and an `at` in the edge rewrites every edge below a changed line.
+- **Site-level edges would be the largest thing in the database.** A link is four keys (its row, one for each
+  end, one for its kind), so about 636,000 keys for calls alone, and an `at` in the edge rewrites every edge below a changed line.
 - **Name matching can't be trusted on a member call.** Over half the sites have a receiver the syntax can't type. "One
   definition with that name" would link every `array.map()` to a project's own `map`.
 - **Control flow here crosses events.** A callers walk stops at each `tell` and `ask`, and neither a parser nor a compiler
@@ -49,7 +49,7 @@ What follows from it:
   `packages/sdk/src/services/code-index.ts` and consumers in default-setup's code feature (`services.codeIndex`). A pack
   can't open a database (`APP_ONLY_EXPORTS`), and this is infrastructure rather than a feature.
 - **A database of its own**, as `openRunHistory` is: `code-index` in the data dir, with an engine of its own and a schema
-  built with `toElmdbSchema`. Outside `databaseBackupStore`, so a backup never carries the user's source; `appData.reset()`
+  of its own declarations. Outside `databaseBackupStore`, so a backup never carries the user's source; `appData.reset()`
   deletes it.
 - **One worker owns it.** A `worker_thread` parses, resolves, writes and answers, so the API's event loop only passes
   messages. elmdb refuses a second open of a path within a process, so the API never opens it.
@@ -67,7 +67,7 @@ What follows from it:
 
 - **A symbol's id** is a hash of `project`, `qualifiedName` and, for a repeated name, its ordinal among them. A file is
   diffed against its symbols: a definition whose hashes didn't move writes nothing, and its range is read through `local`
-  from the blob. Destroying a symbol takes its incoming edges with it (`remove_all_of`), which is why a save never replaces
+  from the blob. Destroying a symbol takes its incoming edges with it, which is why a save never replaces
   one that still exists.
 - **`extractor`** is a hash, taken at build, of the grammars, the query files and the extraction and hashing source. A
   blob parsed by another is parsed again. Nothing has to remember to raise it.
@@ -86,8 +86,8 @@ What follows from it:
 | `imports` | `CodeFile` → `CodeFile` | | `{ layer }` |
 | `inherits` | `CodeSymbol` → `CodeSymbol` | | `{ layer, how }` |
 
-- **One edge per pair**, which is elmdb's default identity, with no `key`. `link` merges, so a pair's edge is written from
-  its sites and a repeat costs nothing. Its weight is the sum of its sites' confidence, and its `layer` the strongest.
+- **One edge per pair** and kind, which is what elmdb keeps. A pair's edge is written from its sites, and linking it again
+  writes only what is new. Its weight is the sum of its sites' confidence, and its `layer` the strongest.
 - **The evidence** for an edge is read from `CodeFile.resolved` joined to the blob's sites, so showing it costs a read and
   storing it costs no edge.
 - **`layer`** is `compiler`, `extracted` (the far end in the same file) or `inferred` (resolved across files).
@@ -170,7 +170,7 @@ Nothing is added to a prompt unasked.
 - **Semantic diff:** what a branch range or staged change did per definition (added, removed, signature, body), from the
   base and head blobs alone, with no graph of the base. A reformat is no change.
 - **Callers, callees and uses**, each with its layer and evidence.
-- **Code map:** the definitions most relevant to the open file, by `rank` seeded from its symbols, over `calls`,
+- **Code map:** the definitions most relevant to the open file, by `ppr` seeded from its symbols, over `calls`,
   `references` and `inherits`, leaving out test files by default.
 - **Attach to a message:** a symbol with its callers and callees, or a code map, within a size the user sees. It adds to an
   agent browsing files rather than replacing it: Codebase-Memory's paper measures an agent on a graph alone at 0.83 against
@@ -179,13 +179,13 @@ Nothing is added to a prompt unasked.
   apart. A signature change follows every caller; a body change, only the tests behind it.
 - **Event edges** (`emits`, `handles`): `tell`, `ask` and `broadcast` with a literal name, and a machine's `on` and
   `answers` keys, so a walk crosses the app's real boundaries and says where one was dynamic.
-- **Modules:** `communities` over `calls`.
+- **Modules:** `leiden` over `calls`.
 - **Unused definitions:** only where coverage is complete: no pending files, the compiler layer current, no unresolved site
   naming it, not exported, not an event handler.
 
-`rank` is computed per request, since a seeded rank has nothing to store ahead of its seeds (elmdb `docs/roadmap/rank-index.md`).
-At this graph's size it should meet its budget: `rank` read 11.3 ms over 10,000 documents and 50,000 edges (2026-10-31). No
-rank index is declared here, since a save changes edges and each change would cost a drain.
+The ranking is computed per request, since one that starts from seeds has nothing to store ahead of them. Whether it meets
+its budget at this graph's size is to be measured on elmdb 3. No `rank` index is declared here, since a save changes edges
+and each change would cost work to bring it up to date.
 
 ## Budgets
 

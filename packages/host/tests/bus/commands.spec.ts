@@ -8,12 +8,12 @@ import { currentClient, untypedAsk, untypedTell } from '@apackdev/sdk/events';
 import type { CommandScope } from '@apackdev/sdk/framework';
 import { resetTestData, startTestRuntime, takeSystemErrors, testCalls, testRootEvents } from '@apackdev/sdk/testing';
 import { testPack } from '@apackdev/host/testing';
-import { HOST_ENTITY_TYPES } from '../../src/app-state/index.ts';
+import { HOST_ENTITIES } from '../../src/app-state/index.ts';
 import { createAppBus, type BackendBus } from '../../src/bus/index.ts';
 import { createPackRegistry } from '../../src/packs/registry.ts';
 
 const registry = createPackRegistry();
-startTestRuntime({ entityTypes: [...HOST_ENTITY_TYPES, 'Memo'], packs: registry });
+startTestRuntime({ entityTypes: ['Memo'], rowRules: HOST_ENTITIES, packs: registry });
 
 const PACK = 'memo-pack';
 /** A feature that is commands and nothing else */
@@ -65,10 +65,11 @@ const memoCommands = {
     return 3;
   },
   list: () =>
-    untypedQuery('Memo')
-      .pickAll()
+    untypedQuery
+      .of('Memo')
+      .all()
       .map(({ text }) => text),
-  jot: ({ text }: { text: string }) => untypedCreate('Memo', { text }).id(),
+  jot: ({ text }: { text: string }) => untypedCreate('Memo', { text }),
   jotTwo: ({ texts, room }: { texts: readonly [string, string]; room: boolean }, { refuse }: CommandScope) => {
     for (const text of texts) untypedCreate('Memo', { text });
     if (!room) throw refuse('full', 'There is no room for two');
@@ -81,13 +82,13 @@ const memoCommands = {
   /** Writes in a unit of its own after waiting, and answers with the row */
   save: async ({ text }: { text: string }) => {
     await Promise.resolve();
-    return transact(() => untypedCreate('Memo', { text }).id());
+    return transact(() => untypedCreate('Memo', { text }));
   },
   saveOutsideAUnit: async ({ text }: { text: string }) => {
     await Promise.resolve();
-    return untypedCreate('Memo', { text }).id();
+    return untypedCreate('Memo', { text });
   },
-  saveBeforeWaiting: async ({ text }: { text: string }) => untypedCreate('Memo', { text }).id(),
+  saveBeforeWaiting: async ({ text }: { text: string }) => untypedCreate('Memo', { text }),
   whoAsked: (_args: object, { client }: CommandScope) => ({ given: client ?? null, handling: currentClient() ?? null }),
   given: (args: object) => args,
   note: () => {

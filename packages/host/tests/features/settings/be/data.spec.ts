@@ -15,8 +15,8 @@ import { createPackRegistry } from '../../../../src/packs/registry.ts';
 import { runHostFeatures } from '../../host-features.ts';
 
 const FOLDER = path.resolve('/backups');
-const SUMMARY: BackupSummary = { timestamp: 1, databases: ['lmdb'], size: 10, hasMedia: false };
-const RESTORED: RestoredBackup = { databases: ['lmdb'], missingDatabases: [], unknownEntityTypes: [] };
+const SUMMARY: BackupSummary = { timestamp: 1, databases: ['database'], size: 10, hasMedia: false };
+const RESTORED: RestoredBackup = { databases: ['database'], missingDatabases: [], unknownEntityTypes: [] };
 
 const registry = createPackRegistry();
 /** What the app does with its data in the running case, and what it was asked for */
@@ -157,7 +157,7 @@ describe('a backup', () => {
 describe('restoring', () => {
   it('answers what came back', async () => {
     const restored: RestoredBackup = {
-      databases: ['lmdb'],
+      databases: ['database'],
       missingDatabases: ['runHistory'],
       unknownEntityTypes: [{ type: 'Bookmark', count: 3, pack: 'Bookmarks' }],
     };

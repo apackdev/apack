@@ -23,14 +23,13 @@ const { rootEvents } = await import('../../src/transport/emitter.ts');
 // The app's bus on the api's transport, as src/runtime/index.ts binds it (the services reach the store only when called)
 const { bindHost } = await import('@apackdev/sdk/runtime');
 const { createHostRuntime } = await import('@apackdev/host/services');
-const { _createTestEngine } = await import('@apackdev/sdk/testing');
+const { HOST_ENTITIES } = await import('@apackdev/host/app-state');
+const { _openTestDatabase } = await import('@apackdev/sdk/testing');
 const { untypedBroadcast } = await import('@apackdev/sdk/events');
-type EarsDatabase = import('@elmdb/ears').EarsDatabase;
 bindHost(
   createHostRuntime({
     runHistory: _openTestRunHistory(),
-    database: { isOpen: true } as EarsDatabase,
-    engine: _createTestEngine(),
+    data: _openTestDatabase({ rowRules: HOST_ENTITIES }),
     transport: { rootEvents },
     appVersion: '1.0.0',
     packs: registry,

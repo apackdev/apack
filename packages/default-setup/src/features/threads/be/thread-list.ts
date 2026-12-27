@@ -69,8 +69,8 @@ const FIELDS = [
 type Stored = Pick<ThreadEntity, 'id' | (typeof FIELDS)[number]> & { chatState: ChatState };
 
 export function listThreads({ filter = {}, order = 'used', pinnedFirst = false, limit }: ThreadListArgs): ThreadList {
-  const all = filter.ids ? query.ids(filter.ids).ofType('Thread') : query('Thread');
-  const stored = (filter.isRoot ? all.unlinkedFrom('parent_of') : all).pick(FIELDS);
+  const all = filter.ids ? query.ids(filter.ids).ofType('Thread') : query.of('Thread');
+  const stored = (filter.isRoot ? all.hasNoLink({ relKinds: ['parent_of'], dir: 'in' }) : all).all(FIELDS);
   const found = withChatState(stored).filter(holdsFor(filter));
   const at = TIMES[order];
   const isFirst = ({ pinned }: Stored) => Number(pinnedFirst && pinned === true);
@@ -80,8 +80,9 @@ export function listThreads({ filter = {}, order = 'used', pinnedFirst = false, 
 
 /** Every tag that is on a thread, by name */
 export function tagsInUse(): string[] {
-  const tags = query('Thread')
-    .pick(['tags'] as const)
+  const tags = query
+    .of('Thread')
+    .all(['tags'])
     .flatMap((thread) => thread.tags ?? []);
   return [...new Set(tags)].toSorted((a, b) => a.localeCompare(b));
 }

@@ -1,9 +1,7 @@
-// `query` names one thing: the engine's read operation, `ears.query(...)`, and the names built from it. A reader
-// of an LMDB partition is `read`, a data dir's engine is `db.ears`, and a lookup that finds entities is `find…`
-// (EARS' guide, `docs/architecture/ears.md` in elmdb, the naming rule). This holds that over every name the three
-// packages export (EARS through its built declarations, the SDK and the host through their source), and every member
-// of an exported type, since a member is where another meaning would come in, and over the names the console injects,
-// which are the library's own rather than a shorter second set.
+// `query` names one thing: the read operation of the data, `query.of(…)`, and the names built from it. A reader of a
+// database is `read`, a data dir's data is `db.ears`, and a lookup that finds entities is `find…`. This holds that over every
+// name the SDK and the host export, and every member of an exported type, since a member is where another meaning would come
+// in, and over the names the console injects, which are the SDK's own rather than a shorter second set.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import ts from 'typescript';
@@ -12,20 +10,17 @@ import { READ_HELPER_NAMES, WRITE_HELPER_NAMES } from '@apackdev/sdk/services';
 import { population } from '@apackdev/sdk/testing';
 
 const PACKAGES = path.resolve(__dirname, '..', '..');
-/** Each package's directory, relative to `packages/`: EARS is installed from elmdb's release */
-const OWNERS = { '@elmdb/ears': '../node_modules/@elmdb/ears', '@apackdev/sdk': 'sdk', '@apackdev/host': 'host' };
+/** Each package's directory, relative to `packages/` */
+const OWNERS = { '@apackdev/sdk': 'sdk', '@apackdev/host': 'host' };
 
 /** The names that are the operation, each with why */
 const THE_OPERATION: Record<string, string> = {
-  query: 'the operation itself (`Ears.query`, `TypedEars.query`)',
-  Query: 'its type',
-  QueryEntries: 'its entry points (live, `withTrashed`, `trashed`)',
-  QueryBuilder: 'what it returns',
-  QueryExplanation: 'what its `explain()` answers: how the database ran it',
-  QueryStage: 'one stage of its plan, in that explanation',
+  query: 'the operation itself (`Ears.query`)',
   TypedQuery: "its type, checked against a pack's entities",
-  TypedQueryEntries: "its entry points, checked against a pack's entities",
-  untypedQuery: "the bound engine's, unchecked",
+  QueryBuilder: 'what it returns',
+  QueryOptions: 'how one begins: whether the trash is in it',
+  QueryPlan: 'what its `explain()` answers: how the database ran it',
+  untypedQuery: "the bound data's, unchecked",
   runQueryCode: 'runs console code that may only query',
   queryFields: "a trigger's fields that the operation reads (`TriggerFacet`)",
   SavedQuery: 'code of the console a person kept, to run again',
@@ -89,11 +84,11 @@ let scanned: ReturnType<typeof scanExports> | undefined;
 const scan = () => (scanned ??= scanExports());
 
 describe('the word query', () => {
-  it("names only the engine's read operation in what ears, the SDK and the host export", () => {
+  it('names only the read operation in what the SDK and the host export', () => {
     const { names, exported } = scan();
     population('exported names', [...exported], { atLeast: 100 });
     // The operation is there to be found, so a scan that reads nothing cannot pass
-    expect(names).toContain('@elmdb/ears: Ears.query');
+    expect(names).toContain('@apackdev/sdk/ears: Ears.query');
     const other = names.filter((n) => !(n.split(/[:.]\s*/).at(-1)! in THE_OPERATION));
     expect(other).toEqual([]);
   });

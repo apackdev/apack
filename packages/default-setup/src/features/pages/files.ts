@@ -1,8 +1,8 @@
 // What the windows ask of the folders on disk among the pages. Their files have no rows: the page of a folder says where it
 // is, and counts what was done in it from here, so that every window knows to read there again.
 import * as path from 'node:path';
-import type { CommandScope } from '@apackdev/sdk/define';
-import { query, transact, update, write } from '#generated/ears.ts';
+import type { ChangesOf, CommandScope } from '@apackdev/sdk/define';
+import { query, transact, update } from '#generated/ears.ts';
 import { noteUserChange } from '#features/code/be/services/user-changes.ts';
 import {
   createFile,
@@ -20,7 +20,7 @@ import {
   type DiskProblem,
   type FileText,
 } from './disk.ts';
-import type { PageId } from './entities.ts';
+import type { Document, PageId } from './entities.ts';
 import { addPage } from './places.ts';
 import type { PagePlace } from './tree.ts';
 
@@ -48,7 +48,7 @@ export const fileCommands = {
     const found = await onDisk(scope, () => directoryAt(directory));
     transact(() => {
       const before = folderOf(id, scope);
-      const isNamedAfterIt = query.withTrashed.ids(id).pickOne(['title'])?.title === nameOf(before);
+      const isNamedAfterIt = query.ids(id, { includeTrashed: true }).first(['title'])?.title === nameOf(before);
       update(id, { path: found, ...(isNamedAfterIt && { title: nameOf(found) }) });
     });
   },
@@ -98,7 +98,7 @@ const nameOf = (directory: string): string => path.basename(directory) || direct
 
 /** The folder a page shows. One in the trash still does, so that what was typed in a file of it is stored */
 function folderOf(id: PageId, { refuse }: DiskScope): string {
-  const folder = query.withTrashed.ids(id).pickOne(['path'])?.path;
+  const folder = query.ids(id, { includeTrashed: true }).first(['path'])?.path;
   if (folder === undefined) throw refuse('not-found', 'This folder is no longer in Pages');
   return folder;
 }
@@ -125,7 +125,9 @@ async function changing<T>(ids: readonly PageId[], scope: DiskScope, work: () =>
 
 const count = (ids: readonly PageId[], what: 'fileChanges' | 'fileSaves'): void =>
   transact(() => {
-    for (const { id, ...counted } of query.withTrashed.ids([...new Set(ids)]).pick([what])) {
-      write(id, { touch: false }).set(what, (counted[what] ?? 0) + 1);
+    for (const { id, ...counted } of query.ids([...new Set(ids)], { includeTrashed: true }).all([what])) {
+      const changes: ChangesOf<typeof Document> = {};
+      changes[what] = (counted[what] ?? 0) + 1;
+      update(id, changes, { touch: false });
     }
   });

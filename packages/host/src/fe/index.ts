@@ -71,7 +71,6 @@ export {
   type ResultShape,
   type RowsRequest,
   type SavedQuery,
-  type Stage,
 } from '../features/developer/data.ts';
 export { codeFor, examplesOf, firstCode, type CatalogItem, type CodeExample } from '../features/developer/starters.ts';
 export { filterMatches, parseFilter, type TextFilter } from '../features/developer/filter.ts';

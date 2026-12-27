@@ -1,7 +1,8 @@
 // What the threads' views cost, at two sizes of one fixture: work that stays the same as the data grows, held by
 // crossings to elmdb (`testCalls`) and by what a view re-runs on. docs/archive/references/evidence/ears-query-efficiency.md has
 // the readings before and after.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { boundEars } from '@apackdev/sdk/ears';
 import { startApp } from '@apackdev/tools/testing/harness';
 import { testCalls } from '@apackdev/sdk/testing';
 import { measureStorage, withQueryResults } from '../../../storage-work.ts';
@@ -11,7 +12,7 @@ import { chatPage } from '#features/threads/be/chat-page.ts';
 import { searchThreads } from '#features/threads/be/find.ts';
 import { chatService } from '#features/threads/be/services/chat.ts';
 import { listThreads } from '#features/threads/be/thread-list.ts';
-import { query, transact, write } from '#generated/ears.ts';
+import { query, transact, update } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import type { Message } from '#features/threads/entities.ts';
 
@@ -21,8 +22,7 @@ const TOOL_OUTPUT_BYTES = 4096;
 const toolOutput = (path: string) => path.padEnd(TOOL_OUTPUT_BYTES, 'x');
 
 function seedMessage(threadId: IdOf, text: string, sender: 'user' | 'assistant' | 'marker', status?: 'queued') {
-  const { id, timestamp } = chatCommands.addMessage({ threadId, text, sender, skipRelink: true });
-  if (status) chatCommands.updateMessageState({ messageId: id, updates: { status } });
+  const { id, timestamp } = chatCommands.addMessage({ threadId, text, sender, status });
   return { id, text, sender, status, timestamp };
 }
 
@@ -47,7 +47,7 @@ function populate(size: number) {
     const threads = Array.from({ length: 40 * size }, (_, i) => {
       const topic = `Thread ${i}`;
       const { id } = threadCommands.create({ topic, instructions: '' });
-      write(id).set('timestamp', now - (40 * size - i));
+      update(id, { timestamp: now - (40 * size - i) });
       return { id, topic };
     });
     const big = threads[0]!.id;
@@ -55,7 +55,7 @@ function populate(size: number) {
       const text = m % 10 === 0 ? `the deploy ${m} went out` : `message ${m}`;
       const message = seedMessage(big, text, m % 2 || m % 20 === 10 ? 'assistant' : 'user');
       message.timestamp = now - (300 * size - m) * 3_600_000;
-      write(message.id).set('timestamp', message.timestamp);
+      update(message.id, { timestamp: message.timestamp });
       return message;
     });
     for (let k = 0; k < 5; k++) messages.push(seedMessage(big, 'deploy summary', 'marker'));
@@ -63,7 +63,7 @@ function populate(size: number) {
     const other = threads[1]!;
     const recent = seedMessage(other.id, 'the deploy 999 went out', 'assistant');
     recent.timestamp = now - 3_600_000;
-    write(recent.id).set('timestamp', recent.timestamp);
+    update(recent.id, { timestamp: recent.timestamp });
     for (const { id } of threads.slice(2)) say(id, 'hello');
     threadCommands.setParent(threads[1]!.id, [threads[2]!.id]);
     threadCommands.update(threads.at(-1)!.id, { archived: true });
@@ -84,25 +84,24 @@ function counted<T>(read: () => T) {
     answer,
     work,
     report: { totals },
+    queries,
   } = measureStorage(read);
   expect(totals.unit.calls + totals.write.calls, 'a direct query opened a write unit').toBe(0);
   expect(work.readCalls).toBeGreaterThan(0);
-  return { answer, reads: work.readCalls, work };
+  return { answer, reads: work.readCalls, work, queries };
 }
 
-/** Track returned message rows before slicing, including the repeated prefix on a retry. */
+/** Track the messages that reads answer before the page is cut from them. It is made of their ids, and reads nothing they say. */
 function measuredPage(id: IdOf, messages: ReturnType<typeof seedMessage>[]) {
   const seeded = new Set<string>(messages.map((message) => message.id));
   let messageRows = 0;
-  let selectedFields = 0;
   const page = withQueryResults(
     {
       rows(rows, fields) {
         for (const row of rows) {
           if (!seeded.has(row.id)) continue;
-          expect(fields, 'page projection').toEqual(['status']);
+          expect(fields, 'page projection').toEqual([]);
           messageRows++;
-          selectedFields += fields!.length;
         }
       },
     },
@@ -112,8 +111,11 @@ function measuredPage(id: IdOf, messages: ReturnType<typeof seedMessage>[]) {
   const queued = messages.filter((m) => m.status === 'queued').length;
   expect(messageRows).toBeGreaterThanOrEqual(visibleIds);
   expect(messageRows).toBeLessThanOrEqual(queued <= 3 ? 54 : 54 + 108);
-  const work = { ...page.work, messageRows, selectedFields, visibleIds, overfetch: messageRows - visibleIds };
-  return { ...page, work };
+  // The rows that each query has the database go through, asked now that nothing is counted
+  const scanned = page.queries.reduce((sum, explain) => sum + explain().rowsScanned, 0);
+  // No more than it answers, however long the thread: a page that no index leads to is looked for among all messages
+  expect(scanned, `scanned for ${messages.length} messages`).toBeLessThanOrEqual(messageRows);
+  return page;
 }
 
 /** A message with `tools` tool entries on its activity block, as a streamed turn leaves one */
@@ -122,10 +124,9 @@ function withToolActivity(threadId: IdOf, tools: number, ordinal = 0) {
     threadId,
     text: 'working',
     sender: 'assistant',
-    skipRelink: true,
     blocks: [{ type: 'tool-activity', props: { state: 'done' } }],
   });
-  const blockId = query.ids(id).outEdges('has_block', 'Block')[0]!.target;
+  const blockId = query.ids(id).outEdges('has_block', 'Block')[0]!.targetId;
   // The same external tool ID may occur in different blocks. Make an incorrect join visible.
   const entries = Array.from({ length: tools }, (_, tool) => {
     const summary = `message-${ordinal}/file-${tool}.ts`;
@@ -198,7 +199,7 @@ describe('what reading one message costs as its blocks grow', () => {
         expect(props?.entries).toEqual(message.blocks[0]!.props.entries);
       }
       // A reader can fetch and discard details. Even one full output per message is too much.
-      expect(work.readResponseBytes).toBeLessThan(expected.length * TOOL_OUTPUT_BYTES);
+      expect(work.answerBytes).toBeLessThan(expected.length * TOOL_OUTPUT_BYTES);
       return reads;
     };
 
@@ -220,7 +221,7 @@ describe('what reading one message costs as its blocks grow', () => {
     const read = (name: string) => {
       const result = counted(() => chatQueries.messageById(message.id));
       // A read that fetches every detail to answer the summaries exceeds this
-      expect(result.work.readResponseBytes, name).toBeLessThan(entries.length * TOOL_OUTPUT_BYTES);
+      expect(result.work.answerBytes, name).toBeLessThan(entries.length * TOOL_OUTPUT_BYTES);
       expect(result.answer).toMatchObject(message);
       expect(result.answer?.blocks?.[0]?.props.entries).toEqual(entries);
       expect(chatQueries.entryDetails(blockId)).toEqual(details);
@@ -241,7 +242,9 @@ describe('what a view costs as the data grows', () => {
 
       const page = measuredPage(big, messages);
       expect(page.answer).toMatchObject({ id: big, topic: 'Thread 0', ...expectedPage(messages) });
-      expect(page.reads).toBe(2);
+      // The thread, its last messages, and those that wait: an order by place has these at its other end, with all of the
+      // thread between them
+      expect(page.reads).toBe(3);
 
       const roots = counted(() => listThreads({ filter: { archived: false, isRoot: true }, order: 'created', limit: 20 }));
       const withoutParent = listed.filter(({ parentId }) => parentId === undefined);
@@ -269,10 +272,10 @@ describe('what a view costs as the data grows', () => {
           .reverse()
           .map((m) => hit(m, big, 'Thread 0')),
       ]);
-      expect(search.reads, 'the matches, asked again once for the markers, then threads and topics').toBe(4);
+      expect(search.reads, 'all the matches, the text of those that are shown, and the names of their threads').toBe(3);
       const everywhere = counted(() => searchThreads({ text: 'deploy', limit: 20 }));
       expect(everywhere.answer).toHaveLength(20);
-      expect(everywhere.reads, 'and the threads, whose names have it in none').toBe(5);
+      expect(everywhere.reads, 'and the threads, whose names have it in none').toBe(4);
 
       // Both transcript callers share a reader, so compare each with the seeded messages, including markers.
       const transcript = counted(() => threadQueries.messages(big));
@@ -307,6 +310,23 @@ describe('what a view costs as the data grows', () => {
     expect(chatPage(id, historySize), 'queued IDs alone do not set hasMore').toMatchObject(expectedPage(messages, historySize));
   });
 
+  it.each([1, 50])('pages %i messages and all that wait, and those of them that are cancelled as said', async (limit) => {
+    await startApp({ systems: ['threads'] });
+    const { id } = threadCommands.create({ topic: 'Queue', instructions: '' });
+    const messages = [seedMessage(id, 'asked', 'user'), seedMessage(id, 'answered', 'assistant')];
+    for (let q = 1; q <= limit + 5; q++) messages.push(seedMessage(id, `queued ${q}`, 'user', 'queued'));
+    expect(chatPage(id, limit)).toMatchObject(expectedPage(messages, limit));
+
+    for (const message of messages.slice(3)) {
+      chatCommands.updateMessageState({ messageId: message.id, updates: { status: 'cancelled' } });
+      message.status = undefined;
+    }
+    const page = expectedPage(messages, limit);
+    expect(page).toMatchObject({ hasMore: true, messageIds: { length: limit + 1 } });
+    expect(chatPage(id, limit)).toMatchObject(page);
+    expect(chatPage(id, limit + 6), 'all but the one that waits').toMatchObject({ ...expectedPage(messages, limit + 6), hasMore: false });
+  });
+
   it('pages a thread shorter than its limit whole, an empty one empty, and keeps the queued last after a bulk add', async () => {
     await startApp({ systems: ['threads'] });
     const empty = threadCommands.create({ topic: 'Empty', instructions: '' }).id as IdOf;
@@ -314,15 +334,15 @@ describe('what a view costs as the data grows', () => {
 
     const short = threadCommands.create({ topic: 'Short', instructions: '' }).id as IdOf;
     const first = say(short, 'one');
-    const waiting = say(short, 'waiting');
-    chatCommands.updateMessageState({ messageId: waiting, updates: { status: 'queued' } });
+    const waiting = seedMessage(short, 'waiting', 'user', 'queued').id;
     // More than a page of two reads back from the end, so a queued message left behind them would be missed
     const imported = Array.from({ length: 8 }, (_, i) => ({ text: `imported ${i}`, sender: 'user' as const }));
     chatService.addMessagesToThread({ threadId: short, messages: imported });
     // The bulk command returns no IDs. Resolve the unique texts without relying on the page's order.
     const byText = new Map(
-      query('Message')
-        .pick(['text'] as const)
+      query
+        .of('Message')
+        .all(['text'])
         .map((m) => [m.text, m.id]),
     );
     const importedIds = imported.map((m) => byText.get(m.text));
@@ -336,51 +356,44 @@ describe('what a view costs as the data grows', () => {
     });
   });
 
-  it("moves a thread's queued messages after each message added, in their order, wherever they were, and no other thread's", async () => {
+  it('keeps messages that wait last, in the order they were queued, whatever is added after them, and those of no other thread', async () => {
     await startApp({ systems: ['threads'] });
     const thread = threadCommands.create({ topic: 'Queue', instructions: '' }).id as IdOf;
     const other = threadCommands.create({ topic: 'Other', instructions: '' }).id as IdOf;
-    const order = (id: IdOf) => query.ids(id).out('contains', 'Message').ids();
-    const queue = (id: IdOf) => chatCommands.updateMessageState({ messageId: id, updates: { status: 'queued' } });
+    const order = (id: IdOf) => chatPage(id, PAGE_SIZE)?.messageIds;
+    const queue = (id: IdOf, text: string) => seedMessage(id, text, 'user', 'queued').id;
 
-    const early = say(thread, 'early');
+    const early = queue(thread, 'early');
     const rest = Array.from({ length: 30 }, (_, i) => say(thread, `message ${i}`));
-    // Queued in place, as no write of the app leaves one: it is still found, however far back
-    write(early).set('status', 'queued');
-    const [first, second] = [say(thread, 'first'), say(thread, 'second')];
-    queue(first);
-    queue(second);
-    const elsewhere = say(other, 'elsewhere');
-    queue(elsewhere);
+    const [first, second] = [queue(thread, 'first'), queue(thread, 'second')];
+    say(other, 'here already');
+    queue(other, 'elsewhere');
     const otherBefore = order(other);
     const reply = chatCommands.addMessage({ threadId: thread, text: 'reply', sender: 'assistant' }).id as IdOf;
     expect(order(thread)).toEqual([...rest, reply, early, first, second]);
     expect(order(other)).toEqual(otherBefore);
 
     const marker = chatCommands.createMarkerMessage({ threadId: thread, text: 'summary' }).id;
-    expect(order(thread).slice(-4)).toEqual([marker, early, first, second]);
+    expect(order(thread)?.slice(-4)).toEqual([marker, early, first, second]);
   });
 
   it('runs the chat page again for a change on the page, not for one to a message before it', async () => {
     const { big, messages } = populate(1);
     const app = await startApp({ systems: ['threads'] });
+    using watched = vi.spyOn(boundEars(), 'watch');
     const chat = app.watchView<{ messageIds: string[] } | null>('threads', 'chat', { threadId: big, limit: PAGE_SIZE });
     expect(await chat.next()).toMatchObject({ ok: true, value: expectedPage(messages) });
-    const last = messages.findLast((m) => m.sender === 'assistant')!;
-    // Both writes in one turn, each one commit: a commit into what the page read while it waits to run is one whose
-    // state it skips, so the count says whether the first write was one
+    const waits = messages.findLast((m) => m.status === 'queued')!;
     testCalls().start();
+    const runs = () => testCalls().report().totals.watchRuns.calls;
     transact(() => chatCommands.updateMessageState({ messageId: messages[0]!.id, updates: { status: 'cancelled' } }));
-    transact(() => chatCommands.updateMessageState({ messageId: last.id, updates: { status: 'queued' } }));
-    const update = await chat.next();
-    const { watches } = testCalls().stop();
-    expect(update).toMatchObject({
+    await watched.mock.results[0]!.value.caughtUp();
+    expect(runs(), 'the first message is far before the page, which reads none of it').toBe(0);
+    transact(() => chatCommands.updateMessageState({ messageId: waits.id, updates: { status: 'cancelled' } }));
+    expect(await chat.next()).toMatchObject({
       ok: true,
-      value: expectedPage([...messages.filter((m) => m.id !== last.id), { ...last, status: 'queued' }]),
+      value: expectedPage([...messages.filter((m) => m.id !== waits.id), { ...waits, status: undefined }]),
     });
-    expect(
-      watches.map((w) => w.skipped),
-      'the first message is far before the page, which reads none of it',
-    ).toEqual([0]);
+    expect(runs()).toBe(1);
   });
 });

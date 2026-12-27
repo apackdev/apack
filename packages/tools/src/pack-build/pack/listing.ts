@@ -70,7 +70,7 @@ function declaresRows(file: string): boolean {
   const definition = definitionIn(parsed(file), 'defineFeature');
   // A definition that isn't written out here may have anything
   if (!definition || definition.properties.some(ts.isSpreadAssignment)) return true;
-  return ['entities', 'relations', 'roles', 'ranks'].some((name) => part(definition, name) !== undefined);
+  return ['entities', 'relations'].some((name) => part(definition, name) !== undefined);
 }
 
 /** What `pack.ts` says of the pack in so many words */

@@ -7,7 +7,7 @@ import { BY_HAND, type FlowCatalog } from './model/catalog.ts';
 import { flowItems, type FlowItem } from './model/items.ts';
 import type { RunnableScript } from '#features/scripts/run/run.ts';
 
-export const findFlows = (): FlowItem[] => flowItems(getShippedFlows(), query('Flow').pickAll());
+export const findFlows = (): FlowItem[] => flowItems(getShippedFlows(), query.of('Flow').all());
 
 /** A flow by the id that its runs and other flows know it by, or by that of the user's row */
 export const findFlow = (id: string): FlowItem | undefined => findFlows().find((flow) => flow.id === id || flow.rowId === id);

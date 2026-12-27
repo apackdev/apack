@@ -13,7 +13,7 @@ beforeEach(() => startApp({ systems: [] }));
 const run = (id: string, params: Record<string, unknown>) => scripts.run(`${packId}/${id}`, params);
 /** Each newer than the one before it, which the clock doesn't say of two rows of one millisecond */
 const thread = (topic: string, more: { status?: string; archived?: boolean } = {}) =>
-  create('Thread', { ...open, topic, createdAt: query('Thread').count() + 1, ...more }).id();
+  create('Thread', { ...open, topic, createdAt: query.of('Thread').count() + 1, ...more });
 /** What a new thread holds */
 const open = { topic: 'Roof', instructions: '', status: 'Open', timestamp: 1 };
 const topics = (found: unknown) => (found as { rows: { topic: string }[] }).rows.map(({ topic }) => topic);
@@ -31,9 +31,9 @@ describe('rows', () => {
   });
 
   it('are in the order that is asked for, and no more than that', async () => {
-    for (const topic of ['Roof', 'Garden', 'Cellar']) thread(topic);
-    expect(topics(await run('find-rows', { type: 'Thread', limit: 2 }))).toEqual(['Cellar', 'Garden']);
-    expect(topics(await run('find-rows', { type: 'Thread', sort: 'topic', isDescending: false }))).toEqual(['Cellar', 'Garden', 'Roof']);
+    for (const topic of ['Roof', 'garden', 'Cellar']) thread(topic);
+    expect(topics(await run('find-rows', { type: 'Thread', limit: 2 }))).toEqual(['Cellar', 'garden']);
+    expect(topics(await run('find-rows', { type: 'Thread', sort: 'topic', isDescending: false }))).toEqual(['Cellar', 'garden', 'Roof']);
   });
 
   it('are found by words, the best first', async () => {
@@ -52,7 +52,7 @@ describe('rows', () => {
       status: 'Done',
       updated: true,
     });
-    await expect(run('create-row', { type: 'Threat', fields: {} })).rejects.toThrow('not a registered entity type');
+    await expect(run('create-row', { type: 'Threat', fields: {} })).rejects.toThrow("unknown type 'Threat'");
   });
 
   it('that aren’t there to be changed are what the flow says they are: a failure, nothing, or new', async () => {
@@ -65,22 +65,22 @@ describe('rows', () => {
       updated: false,
       created: true,
     });
-    expect(query('Thread').count()).toBe(1);
+    expect(query.of('Thread').count()).toBe(1);
   });
 });
 
 describe('a question to the data', () => {
   it('is answered with what the agent’s query finds, and the query', async () => {
     thread('Roof');
-    work.fakes.answerOneShotsWith("return query('Thread').pick(['topic'])");
+    work.fakes.answerOneShotsWith("return query.of('Thread').all(['topic'])");
     expect(await run('ask-data', { question: 'Which threads are there?' })).toEqual({
-      query: "return query('Thread').pick(['topic'])",
-      rows: [{ id: query('Thread').ids()[0], topic: 'Roof' }],
+      query: "return query.of('Thread').all(['topic'])",
+      rows: [{ id: query.of('Thread').ids()[0], topic: 'Roof' }],
     });
   });
 
   it('is put to a model where one is named', async () => {
-    const { calls } = mockInference("return query('Thread').count()");
+    const { calls } = mockInference("return query.of('Thread').count()");
     expect(await run('ask-data', { question: 'How many threads?', model: 'openai:gpt-5' })).toMatchObject({ rows: 0 });
     expect(calls).toMatchObject([{ model: 'openai:gpt-5', messages: [{ text: 'How many threads?' }] }]);
   });
@@ -90,8 +90,8 @@ describe('a question to the data', () => {
     await expect(run('ask-data', { question: 'Make one', model: 'openai:gpt-5' })).rejects.toThrow(
       /it would change data \(create\).*\n\nreturn create\('Thread'/,
     );
-    mockInference("return query('Thread').of()");
-    await expect(run('ask-data', { question: 'Any?', model: 'openai:gpt-5' })).rejects.toThrow(/of is not a function[^]*\.of\(\)/);
+    mockInference("return query.of('Thread').nearby()");
+    await expect(run('ask-data', { question: 'Any?', model: 'openai:gpt-5' })).rejects.toThrow(/nearby is not a function[^]*\.nearby\(\)/);
     await expect(run('ask-data', { question: 'Any?', model: 'my cousin' })).rejects.toThrow(
       "Couldn't write a query: “my cousin” isn't a model",
     );

@@ -21,7 +21,7 @@ it('counts the visits to a page by any of its addresses, and keeps what it said 
   await run('page', { id, icon: 'icon' });
   await goTo('https://www.example.com/', 'followed');
 
-  expect(query('BrowserVisit').pick(['url', 'title', 'icon', 'visits', 'typed'])).toMatchObject([
+  expect(query.of('BrowserVisit').all(['url', 'title', 'icon', 'visits', 'typed'])).toMatchObject([
     { url: 'https://www.example.com/', title: 'Example', icon: 'icon', visits: 2, typed: 1 },
   ]);
 });
@@ -33,7 +33,7 @@ it('counts no visit to an address that failed, nor to one that leads nowhere aga
   await run('page', { id, url: 'about:blank', visit: 'followed' });
   await run('page', { id, url: 'data:text/html,hi', visit: 'typed' });
 
-  expect(query('BrowserVisit').count()).toBe(0);
+  expect(query.of('BrowserVisit').count()).toBe(0);
 });
 
 it('suggests the page whose address begins with what is typed, then has it, then whose title has it', async () => {
@@ -72,9 +72,9 @@ it('remembers five thousand pages, and forgets the one visited longest ago for t
   const id = await run('open', { window: 'main' });
   await run('page', { id, url: 'https://example.com/new', visit: 'followed' });
 
-  expect(query('BrowserVisit').count()).toBe(5000);
-  expect(query('BrowserVisit').where('url', 'https://example.com/1234').count()).toBe(0);
+  expect(query.of('BrowserVisit').count()).toBe(5000);
+  expect(query.of('BrowserVisit').where('url', 'https://example.com/1234').count()).toBe(0);
 
   await run('forgetVisits');
-  expect(query('BrowserVisit').count()).toBe(0);
+  expect(query.of('BrowserVisit').count()).toBe(0);
 });

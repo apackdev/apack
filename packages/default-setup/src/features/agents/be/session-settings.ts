@@ -18,7 +18,7 @@ export const needsWorktree = (session: AgentSession): boolean => session.worktre
 /** A session as its provider is given it, but for what the agent calls it. It has to have a folder by now */
 export function inputOf(session: AgentSession): Omit<SessionInput, 'ref'> {
   const { id, thread, cwd, addDirs = [] } = session;
-  const instructions = query.ids(thread).ofType('Thread').pickOne(['instructions'])?.instructions;
+  const instructions = query.ids(thread).ofType('Thread').first(['instructions'])?.instructions;
   return {
     cwd: cwd!,
     addDirs,

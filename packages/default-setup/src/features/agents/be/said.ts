@@ -1,8 +1,8 @@
 // What was said in a thread, as an agent is told of it that was not there: what was said with another agent since it
 // last spoke, or all of it where its session is new.
 import { buildTranscript } from '@apackdev/sdk/utils/pure';
-import { query } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
+import { messagesIn } from '#features/threads/be/repository/messages.ts';
 import { namesOfAttached } from './references.ts';
 import { turnsOf } from './repository.ts';
 import { USER_SAYS } from './session-name.ts';
@@ -36,10 +36,7 @@ export function toldBefore(turn: Turn, session: AgentSession): { unheard?: strin
 /** What the user told the thread's agents and what they answered, in order, up to a turn */
 function linesBefore({ id, thread }: Turn): Line[] {
   const turns = new Map(turnsOf(thread).map((turn) => [turn.id, turn]));
-  const messages = query
-    .ids(thread)
-    .out('contains', 'Message')
-    .pick(['text', 'sender', 'status', 'isCommand', 'autoHide', 'references', 'turn'] as const);
+  const messages = messagesIn(thread, ['text', 'sender', 'status', 'isCommand', 'autoHide', 'references', 'turn']);
   let lines: Line[] = [];
   for (const [at, { text, sender, status, isCommand, autoHide, references, turn: turnId }] of messages.entries()) {
     if (turnId === id || sender === 'system' || status || isCommand || autoHide) continue;

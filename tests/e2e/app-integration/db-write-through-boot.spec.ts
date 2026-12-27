@@ -8,7 +8,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { test, expect } from '@playwright/test';
 import { launchApp, waitForAppReady, removeDataDir, type LaunchedApp } from '@apackdev/tools/testing';
-import { LINKED_PAGES, linksOf, PAGE_FIELDS } from './linked-pages.ts';
+import { LINKED_PAGES, linksOf } from './linked-pages.ts';
 
 const root = path.resolve(import.meta.dirname, '../../..');
 const CLI = path.join(root, 'packages/tools/bin/apack.mjs');
@@ -52,7 +52,7 @@ test('an app starts while a script writes rows, and both come through', async ()
       export default async ({ db, EARS, log }) => {
         let written = 0;
         while (!fs.existsSync(${JSON.stringify(stop)})) {
-          db.ears.create(EARS.Entity.Document, { ${PAGE_FIELDS}, title: 'written through boot ' + written });
+          db.ears.create(EARS.Entity.Document, { title: 'written through boot ' + written });
           written++;
           if (written === 1) log('writing');
           await new Promise((resolve) => setTimeout(resolve, 5));
@@ -89,7 +89,7 @@ test('an app starts while a script writes rows, and both come through', async ()
     await expect(page.getByRole('heading', { name: 'Settings need attention' })).toHaveCount(0);
     const counted = await apackDb(
       'query',
-      "return query(EARS.Entity.Document).pick(['title']).filter((page) => page.title.startsWith('written through boot')).length",
+      "return query.of(EARS.Entity.Document).all(['title']).filter((page) => page.title.startsWith('written through boot')).length",
     );
     expect(counted, 'every commit landed').toBe(written);
   } finally {

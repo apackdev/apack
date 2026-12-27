@@ -93,11 +93,10 @@ export function testPacksView(registered?: PackRegistryView): PackRegistryView {
     surfaceDefaults: () => registered?.surfaceDefaults() ?? {},
     help: () => registered?.help() ?? { articles: [] },
     earsNames: () => {
-      const base = registered?.earsNames() ?? { entities: {}, relKinds: {}, roles: {} };
+      const base = registered?.earsNames() ?? { entities: {}, relKinds: {} };
       return {
         entities: { ...base.entities, ...Object.fromEntries(testPacks.earsEntities) },
         relKinds: { ...base.relKinds, ...Object.fromEntries(testPacks.earsRelKinds) },
-        roles: base.roles,
       };
     },
   };

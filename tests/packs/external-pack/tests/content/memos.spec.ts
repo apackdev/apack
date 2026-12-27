@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { importContent } from '@apackdev/tools/testing/harness';
-import { query, transact, write } from '#generated/ears.ts';
+import { query, transact, update } from '#generated/ears.ts';
 import { memoQueries } from '../../src/features/memos/be/repository.ts';
 
 describe('memo content', () => {
@@ -28,8 +28,8 @@ describe('memo content', () => {
   it('is written over what somebody made of it when that is to be replaced, and only then', async () => {
     await importContent({ keys: ['memos'] });
     const text = () => memoQueries.all().map((memo) => memo.text);
-    const [memo] = query('Memo').pickAll();
-    transact(() => write(memo!.id).set('text', 'mine'));
+    const [memo] = query.of('Memo').ids();
+    transact(() => update(memo!, { text: 'mine' }));
     expect(await importContent({ keys: ['memos'], mode: 'keep-existing' })).toEqual({ memos: { created: 0, updated: 0, skipped: 1 } });
     expect(text()).toEqual(['mine']);
     expect(await importContent({ keys: ['memos'], mode: 'replace-on-collision' })).toEqual({

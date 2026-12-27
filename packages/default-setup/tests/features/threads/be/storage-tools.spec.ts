@@ -1,5 +1,5 @@
-import { expect, it, vi } from 'vitest';
-import { boundEars, type EarsEngine } from '@apackdev/sdk/ears';
+import { expect, it } from 'vitest';
+import { boundEars } from '@apackdev/sdk/ears';
 import { updateMessageToolEntry } from '#features/threads/be/services/chat.ts';
 import { query } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
@@ -7,7 +7,7 @@ import { blocksOf } from '#features/threads/be/repository/blocks.ts';
 import { threadCommands, chatCommands, chatQueries } from '#features/threads/be/repository/index.ts';
 import { enforceWriterUnits, measureStorage, withQueryResults } from '../../../storage-work.ts';
 
-// Count earlier entries that came back, including pickOne for an update by known ID.
+// Count earlier entries that came back, including the one that an update by known ID reads.
 function measure(entryRows: ReadonlySet<IdOf>, run: () => void) {
   const picked = { priorBatches: 0, priorEntryIds: 0, priorFieldJsonBytes: 0, entryEdges: 0 };
   const { work } = withQueryResults(
@@ -22,7 +22,7 @@ function measure(entryRows: ReadonlySet<IdOf>, run: () => void) {
         if (picked.priorEntryIds > before) picked.priorBatches++;
       },
       edges(edges) {
-        for (const edge of edges) if (edge.kind === 'has_entry') picked.entryEdges++;
+        for (const edge of edges) if (edge.relKind === 'has_entry') picked.entryEdges++;
       },
     },
     () => measureStorage(run),
@@ -55,28 +55,28 @@ it.each([10, 50, 100])('appends %i distinct tools and patches one in place', (si
   });
   expect(entryRows.size).toBe(size);
   const displayed = () => blocksOf(messageId)[0]!.props.entries;
-  // Calibrate the same production childrenOf / rowsByIdOf path used by append.
+  // Calibrate the same production childrenOf path used by append.
   const assembled = measure(entryRows, () => expect(displayed()).toMatchObject(entries));
   expect(assembled).toMatchObject({ priorBatches: 1, priorEntryIds: size, entryEdges: size });
 
   // Exercise both counters independently so a broken probe cannot report a free append.
   const control = measure(entryRows, () => {
     const edges = query.ids(blockId).outEdges('has_entry', 'ToolEntry');
-    query.ids(edges.map((edge) => edge.target)).pick(['entryId']);
+    query.ids(edges.map((edge) => edge.targetId)).all(['entryId']);
   });
   expect(control).toMatchObject({ priorBatches: 1, priorEntryIds: size, entryEdges: size });
   expect(control.priorFieldJsonBytes).toBeGreaterThan(0);
-  const direct = measure(entryRows, () => query.ids([...entryRows]).pick(['entryId']));
+  const direct = measure(entryRows, () => query.ids([...entryRows]).all(['entryId']));
   const chained = () => query.ids([...entryRows]).limit(size);
-  expect(measure(entryRows, () => chained().pick(['entryId']))).toEqual(direct);
+  expect(measure(entryRows, () => chained().all(['entryId']))).toEqual(direct);
   expect(direct.priorEntryIds).toBe(size);
-  const full = measure(entryRows, () => chained().pickAll());
+  const full = measure(entryRows, () => chained().all());
   expect(full.priorEntryIds).toBe(size);
   expect(full.priorFieldJsonBytes).toBeGreaterThan(1024 * size);
-  expect(full.readResponseBytes).toBeGreaterThan(direct.readResponseBytes + 1024 * size);
-  const single = measure(entryRows, () => chained().pickOne(['entryId']));
+  expect(full.answerBytes).toBeGreaterThan(direct.answerBytes + 1024 * size);
+  const single = measure(entryRows, () => chained().first(['entryId']));
   expect(single).toMatchObject({ priorBatches: 1, priorEntryIds: 1, readCalls: 1 });
-  expect(single.readResponseBytes).toBeLessThan(direct.readResponseBytes);
+  expect(single.answerBytes).toBeLessThan(direct.answerBytes);
 
   // At most one pass over prior rows and two over their edges per append. An indexed
   // lookup can remove both passes. Pulling full details into the batch exceeds the byte budget.
@@ -84,7 +84,7 @@ it.each([10, 50, 100])('appends %i distinct tools and patches one in place', (si
   expect(append.priorEntryIds).toBeLessThanOrEqual(prior);
   expect(append.entryEdges).toBeLessThanOrEqual(2 * prior);
   expect(append.priorFieldJsonBytes).toBeLessThanOrEqual(256 * append.priorEntryIds);
-  // Three edge queries, one summary batch and the engine checking the block before linking.
+  // The block's links, the summaries they lead to, and its links again for the place of the new one.
   expect(append.units).toBe(size);
   expect(append.writeOps).toBeLessThanOrEqual(2 * size);
   expect(append.readCalls).toBeLessThanOrEqual(5 * size);
@@ -104,33 +104,22 @@ it.each([10, 50, 100])('appends %i distinct tools and patches one in place', (si
   expect(update.readCalls).toBeLessThanOrEqual(2);
 });
 
-it('detaches both probes on failure and distinguishes an empty operation from missing data', () => {
-  const prototype = Object.getPrototypeOf(query.ids([]));
-  const before = Object.getOwnPropertyDescriptors(prototype);
-  const { admin } = boundEars() as EarsEngine;
-  const observe = admin.observe.bind(admin);
-  const detached = vi.fn();
-  using spy = vi.spyOn(admin, 'observe').mockImplementationOnce((observer) => {
-    const off = observe(observer);
-    return () => {
-      off();
-      detached();
-    };
-  });
+it('detaches its probe on failure and distinguishes an empty operation from missing data', () => {
+  const before = Object.getOwnPropertyDescriptors(boundEars());
+  // A query that was there before the probe is one that it can't hear
+  const { query: unheard } = boundEars();
   const none = new Set<IdOf>();
   expect(() =>
     measure(none, () => {
       throw new Error('interrupted');
     }),
   ).toThrow('interrupted');
-  expect(detached).toHaveBeenCalledOnce();
-  spy.mockImplementationOnce(() => () => {});
-  expect(() => measure(none, () => query('ToolEntry').pickAll())).toThrow('bytes unavailable');
-  expect(Object.getOwnPropertyDescriptors(prototype)).toEqual(before);
+  expect(Object.getOwnPropertyDescriptors(boundEars())).toEqual(before);
+  expect(() => measure(none, () => unheard.of('ToolEntry').all())).toThrow('1 of 1 reads are unavailable');
+  expect(Object.getOwnPropertyDescriptors(boundEars())).toEqual(before);
   expect(measure(none, () => {})).toEqual({
     readCalls: 0,
-    readOps: 0,
-    readResponseBytes: 0,
+    answerBytes: 0,
     units: 0,
     writeOps: 0,
     priorBatches: 0,

@@ -1,6 +1,6 @@
 // apack db script: a script file run against the data dir's database, for work a console one-liner can't do (it
 // imports what it likes, and keeps its own helpers). The database is handed to it, rather than left for it to open:
-// the published CLI carries its own copy of the engine, so a script importing @elmdb/ears would get a second one.
+// the published CLI carries its own copy of the engine, so a script that opened the database itself would need a second one.
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -36,19 +36,19 @@ export const SCRIPT_USAGE = [
   "called with the open database and returns its result, printed like a query's:",
   '',
   '  export default async ({ db, EARS, args, log }) => {',
-  '    const threads = db.ears.query(EARS.Entity.Thread).ids();',
+  '    const threads = db.ears.query.of(EARS.Entity.Thread).ids();',
   '    log(`${threads.length} threads`);',
-  '    return threads.map((id) => db.ears.getRow(id));',
+  '    return threads.map((id) => db.ears.get(id));',
   '  };',
   '',
-  '  db     the open database: ears (query, create, upsert, write, the finders), schema, paths',
+  '  db     the open database: ears (query, get, create, update, link, ...), schema, paths',
   '  EARS   the entity types and relation kinds of the packs installed in the data dir',
   '  args   what follows -- on the command line',
   "  log    prints a line, like the script's own output",
   '',
   'Options:',
   '  --read-only            Open the database without writing',
-  "  --admin                Also db.admin and db.database, for schema changes and resets: holds the data dir's lock, and needs apack closed on it",
+  "  --admin                Also db.engine, whose admin changes the schema and empties the data: holds the data dir's lock, and needs apack closed on it",
   ALLOW_RUNNING_APP_USAGE,
   '  -o, --output <format>  pretty (default), json or csv, for what the script returns',
   '  --out <file>           Write that result to a file',

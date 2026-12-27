@@ -1,8 +1,9 @@
 // Where a thread is cut, when it is taken back or another one goes on from the middle of it: which of its turns stay, and
 // what that leaves each agent of its session.
 import { errorMessage } from '@apackdev/sdk/utils/pure';
-import { query, transact } from '#generated/ears.ts';
+import { transact } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
+import { messagesIn } from '#features/threads/be/repository/messages.ts';
 import * as chat from '#features/threads/be/services/chat.ts';
 import type { AgentProvider, SessionLeft } from './provider.ts';
 import { changeSession, changeTurn, sessionById, sessionsOf, turnsOf } from './repository.ts';
@@ -18,10 +19,7 @@ export interface ThreadCut {
 
 /** Cuts a thread at one of its messages, which goes too where it is cut `before` it. Nothing where it has no such message */
 export function cutThread(thread: IdOf, messageId: IdOf, side: 'before' | 'after'): ThreadCut | undefined {
-  const messages = query
-    .ids(thread)
-    .out('contains', 'Message')
-    .pick(['turn'] as const);
+  const messages = messagesIn(thread, ['turn']);
   const at = messages.findIndex(({ id }) => id === messageId);
   if (at < 0) return undefined;
   const gone = new Set(messages.slice(side === 'before' ? at : at + 1).map(({ turn }) => turn));

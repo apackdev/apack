@@ -39,11 +39,11 @@ export const memos = defineFeature({
   description: 'Fixture memos',
   entities: { Memo },
   settings,
-  views: { titles: () => query('Memo').pickAll().map((memo) => settingsOf('memos').get().prefix + memo.title) },
+  views: { titles: () => query.of('Memo').all().map((memo) => settingsOf('memos').get().prefix + memo.title) },
   commands: {
     add: ({ title }: { title: string }, { refuse }: CommandScope<'taken'>) => {
-      const id = create('Memo', { title }).id();
-      if (query('Memo').where('title', title).pickAll().length > 1) throw refuse('taken', 'There is one called that');
+      const id = create('Memo', { title });
+      if (query.of('Memo').where('title', title).count() > 1) throw refuse('taken', 'There is one called that');
       return id;
     },
   },

@@ -7,7 +7,7 @@ import { settles } from '@apackdev/sdk/testing';
 import { byRole, fakePrompts, settle } from '@apackdev/sdk/testing/fe';
 import { startApp, startShell, type TestShell } from '@apackdev/tools/testing/harness';
 import threadsState from '#features/threads/fe/state.ts';
-import { query, transact, write } from '#generated/ears.ts';
+import { query, transact, update } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { threadCommands, threadQueries } from '#features/threads/be/repository/index.ts';
 import { addSession, addTurn } from '#features/agents/be/repository.ts';
@@ -69,9 +69,9 @@ export function thread(topic: string, fields: Stored & { under?: IdOf; turn?: Tu
     const { id } = threadCommands.create({ topic, instructions: '' });
     if (turn) {
       const session = addSession({ thread: id, provider: 'codex' });
-      write(id).set('turn', addTurn({ thread: id, session, state: turn, requests: [] }));
+      update(id, { turn: addTurn({ thread: id, session, state: turn, requests: [] }) });
     }
-    write(id).setMany({ timestamp: ++made, lastMessageTimestamp: made, ...stored });
+    update(id, { timestamp: ++made, lastMessageTimestamp: made, ...stored });
     if (under) threadCommands.addLinks(under, [{ relation: 'parent_of', id }]);
     return id;
   });
@@ -81,7 +81,7 @@ export const stored = (id: IdOf) => threadQueries.byId(id)!;
 
 /** The one thread there is of this name, as it is stored */
 export function storedAs(topic: string) {
-  const all = query('Thread').pickAll();
+  const all = query.of('Thread').all();
   const found = all.filter((one) => one.topic === topic);
   if (found.length !== 1)
     throw new Error(`${found.length} threads are called "${topic}", of ${JSON.stringify(all.map((one) => one.topic))}`);

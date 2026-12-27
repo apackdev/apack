@@ -2,13 +2,12 @@
 // and, where that follows the computer, from the computer's own theme. The broker here is the case's own, so that what it is
 // asked to start can be read.
 import { createPackRegistry } from '../../src/packs/registry.ts';
-import { HOST_ENTITY_TYPES } from '../../src/app-state/index.ts';
+import { HOST_ENTITIES } from '../../src/app-state/index.ts';
 import { createHostRuntime } from '../../src/services/index.ts';
 import { brokerKey, socketPath, type Theme } from '../../src/services/terminal.ts';
-import { _createTestEngine, _openTestRunHistory, testRootEvents } from '@apackdev/sdk/testing';
+import { _openTestDatabase, _openTestRunHistory, testRootEvents } from '@apackdev/sdk/testing';
 import type { AppSettings } from '@apackdev/sdk';
 import type { TerminalSessionOptions } from '@apackdev/sdk/services';
-import type { EarsDatabase } from '@elmdb/ears';
 import { expect, it } from 'vitest';
 import { proven, scriptedBroker } from '../_support/scripted-broker.ts';
 import { afterwards, holder, ownDataFolder } from '../_support/terminal-service.ts';
@@ -29,9 +28,8 @@ async function host(machineTheme?: () => Theme) {
   );
   afterwards(() => broker.close());
   const { ears, services, leaveTerminals } = createHostRuntime({
-    database: { isOpen: true } as EarsDatabase,
     runHistory: _openTestRunHistory(),
-    engine: _createTestEngine({ entityTypes: [...HOST_ENTITY_TYPES] }),
+    data: _openTestDatabase({ rowRules: HOST_ENTITIES }),
     transport: { rootEvents: testRootEvents },
     appVersion: '1.2.3',
     packs: createPackRegistry(),

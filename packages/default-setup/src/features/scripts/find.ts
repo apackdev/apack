@@ -6,7 +6,7 @@ import { query } from '#generated/ears.ts';
 import { packId } from '#generated/ref.ts';
 import { scriptItems, type ScriptItem } from './model/items.ts';
 
-export const findScripts = (): ScriptItem[] => scriptItems(getShippedScripts(), query('Script').pickAll());
+export const findScripts = (): ScriptItem[] => scriptItems(getShippedScripts(), query.of('Script').all());
 
 /** A script by the id that flows know it by, or by that of the user's row */
 export const findScript = (id: string): ScriptItem | undefined => findScripts().find((script) => script.id === id || script.rowId === id);

@@ -1,5 +1,5 @@
 // The sessions an agent has of its own, from the app or a terminal: which there are, and a thread that goes on with one.
-import { query, write } from '#generated/ears.ts';
+import { query, update } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { threadCommands, chatCommands } from '#features/threads/be/repository/index.ts';
 import type { AgentProvider, SessionSummary, SessionTranscript } from './provider.ts';
@@ -11,9 +11,7 @@ const LOOKED_THROUGH = 200;
 
 /** Which of an agent's sessions a thread goes on with, by what the agent calls each */
 export function threadsBySession(agent: AgentProvider): Map<string, IdOf> {
-  const rows = query('AgentSession')
-    .where('provider', agent.id)
-    .pick(['ref', 'thread'] as const);
+  const rows = query.of('AgentSession').where('provider', agent.id).all(['ref', 'thread']);
   return new Map(rows.flatMap(({ ref, thread }) => (ref === undefined ? [] : [[agent.sessions.nameOf(ref), thread]])));
 }
 
@@ -36,10 +34,10 @@ export const isUnused = (thread: IdOf): boolean => turnsOf(thread).length === 0;
 /** Starts a thread that goes on with a session, in the unit of whoever calls it */
 export function startThreadWith(agent: AgentProvider, session: SessionTranscript, topic: string, tags: string[] = []): IdOf {
   const { id: thread } = threadCommands.create({ topic, instructions: '', tags });
-  write(thread).set('agent', agent.id);
+  update(thread, { agent: agent.id });
   takeOver(addSession({ thread, provider: agent.id }), thread, session);
   // A list of the threads that were last used has it where it was
-  write(thread).set('lastVisitedTimestamp', session.turns.at(-1)?.at ?? session.updatedAt ?? Date.now());
+  update(thread, { lastVisitedTimestamp: session.turns.at(-1)?.at ?? session.updatedAt ?? Date.now() });
   return thread;
 }
 
@@ -51,9 +49,9 @@ export function takeOver(id: AgentSession['id'], thread: IdOf, { ref, cwd, updat
     // Its start is left out, for how long it took isn't known
     const turn = addTurn({ thread, session: id, state: 'done', requests: [], ref: name, endedAt: at });
     const add = (sender: 'user' | 'assistant', text: string) =>
-      chatCommands.addMessage({ threadId: thread, text, sender, turn, timestamp: at, skipRelink: true }).id;
+      chatCommands.addMessage({ threadId: thread, text, sender, turn, timestamp: at }).id;
     changeTurn(turn, { message: user ? add('user', user) : undefined, reply: reply ? add('assistant', reply) : undefined });
     last = turn;
   }
-  if (last) write(thread).set('turn', last);
+  if (last) update(thread, { turn: last });
 }

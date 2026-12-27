@@ -1,17 +1,19 @@
-// What is said in a thread. A message is a row the thread links to, and the order of those links is the order it is said in;
-// a message that waits for its turn stands last. What it says is put together of that row and those below it (`blocks.ts`,
-// `message-text.ts`), so a message is read here and never picked from its row, whose text may lack its end.
+// What is said in a thread. A message says which thread it is in and has its place among those there, in the order they were
+// said; one that waits for its turn gets a place once it is its turn, and is shown last until then. What it says is put
+// together of its row and those below it (`blocks.ts`, `message-text.ts`), so a message is read here and never picked from its
+// row, whose text may lack its end.
 import { RepositoryError, RepositoryErrorCode } from '@apackdev/sdk/services';
 import type { IdOf } from '@apackdev/sdk/define';
-import { create, query, write } from '#generated/ears.ts';
+import { create, destroy, query, update } from '#generated/ears.ts';
 import type { Message } from '../../entities.ts';
 import type { BlockConfig, BlockResponse, MessageReferences, StoredBlock } from '../types.ts';
-import { blocksOf, blocksOfMessages, createBlocks, discardBlocks } from './blocks.ts';
-import { splice, type Segment } from './children.ts';
-import { discardMessageText, segmentsOfMessages } from './message-text.ts';
+import { blocksAt, createBlocks, discardBlocks } from './blocks.ts';
+import { segmentsAt, splice } from './children.ts';
+import { discardMessageText } from './message-text.ts';
 
 const FIELDS = [
-  'id',
+  'thread',
+  'place',
   'text',
   'sender',
   'timestamp',
@@ -36,53 +38,56 @@ const FIELDS = [
 
 /** One message, whole; `null` once it is gone */
 export function messageById(messageId: IdOf): Message | null {
-  const row = query.ids(messageId).pickOne(FIELDS);
-  if (!row) return null;
-  return wholeMessage(row as Partial<Message>, blocksOf(messageId), segmentsOfMessages([messageId]).get(messageId));
+  const row = query.ids(messageId).ofType('Message').first(FIELDS);
+  return row && wholeMessages([row])[0];
 }
 
 /** A thread's messages, whole and in the order they are shown, in as many reads however many there are */
-export function messagesOfThread(threadId: IdOf): Message[] {
-  const rows = query.ids(threadId).out('contains', 'Message').pick(FIELDS) as Array<Partial<Message> & { id: IdOf }>;
-  const ids = rows.map(({ id }) => id);
-  const blocks = blocksOfMessages(ids);
-  const segments = segmentsOfMessages(ids);
-  return queuedLast(rows.map((row) => wholeMessage(row, blocks.get(row.id), segments.get(row.id))));
-}
+export const messagesOfThread = (threadId: IdOf): Message[] => wholeMessages(messagesIn(threadId, FIELDS));
 
 /** What was said in one turn of an agent */
 export const messagesOfTurn = (threadId: IdOf, turn: IdOf): Message[] =>
   messagesOfThread(threadId).filter((message) => message.turn === turn);
 
-function wholeMessage(row: Partial<Message>, blocks: StoredBlock[] = [], segments: Segment[] = []): Message {
-  return {
+/** Messages with what is in rows below theirs. One look at their links says what that is, and nothing is read of what isn't there */
+function wholeMessages(rows: ReadonlyArray<Pick<Message, 'id' | (typeof FIELDS)[number]>>): Message[] {
+  if (rows.length === 0) return [];
+  const links = query.ids(rows.map(({ id }) => id)).outEdges(['has_block', 'has_message_text'], ['Block', 'MessageText']);
+  const blocks = blocksAt(links.filter(({ relKind }) => relKind === 'has_block'));
+  const segments = segmentsAt(
+    links.filter(({ relKind }) => relKind === 'has_message_text'),
+    'MessageText',
+  );
+  return rows.map((row) => ({
     ...row,
     entityType: 'Message',
-    ...(segments.length > 0 && { text: splice(row.text, segments) }),
-    ...(blocks.length > 0 && { blocks }),
-  } as Message;
+    ...(segments.has(row.id) && { text: splice(row.text, segments.get(row.id)!) }),
+    ...(blocks.has(row.id) && { blocks: blocks.get(row.id) }),
+  }));
 }
 
-/** The ids of a thread's messages, in the order they are shown. It reads nothing they say, so a view of it rests while one is written */
-export const messageIdsOf = (threadId: IdOf): IdOf[] =>
-  queuedLast(query.ids(threadId).out('contains', 'Message').pick(['status'])).map(({ id }) => id);
+const allIn = (threadId: IdOf) => query.of('Message').where('thread', threadId);
+const saidIn = (threadId: IdOf) => allIn(threadId).where('place', { gte: 0 });
+const waitingIn = (threadId: IdOf) => allIn(threadId).where('place', { isNull: true });
+
+/** A thread's messages with these of their fields, in the order they are shown */
+export function messagesIn<const F extends readonly (keyof Message & string)[]>(threadId: IdOf, fields: F) {
+  return [...saidIn(threadId).orderBy('place').all(fields), ...waitingIn(threadId).all(fields)];
+}
+
+/** Their ids. It reads nothing they say, so a view of it rests while one is written */
+export const messageIdsOf = (threadId: IdOf): IdOf[] => [...saidIn(threadId).orderBy('place').ids(), ...waitingIn(threadId).ids()];
 
 /**
  * The same of the last `limit` messages and those that wait, and whether there are others before them. The thread is read
  * back from its end, only as far as that takes: opening a long one costs its page
  */
 export function messagePage(threadId: IdOf, limit: number): { messageIds: IdOf[]; hasMore: boolean } {
-  for (let count = limit + 4; ; count *= 2) {
-    const last = query.ids(threadId).out('contains', 'Message').reverse().limit(count).pick(['status']).reverse();
-    const said = last.filter(({ status }) => status !== 'queued');
-    if (said.length <= limit && last.length === count) continue;
-    const page = [...said.slice(-limit), ...last.filter(({ status }) => status === 'queued')];
-    return { messageIds: page.map(({ id }) => id), hasMore: said.length > limit };
-  }
-}
-
-function queuedLast<T extends { status?: Message['status'] }>(messages: readonly T[]): T[] {
-  return [...messages.filter(({ status }) => status !== 'queued'), ...messages.filter(({ status }) => status === 'queued')];
+  const last = saidIn(threadId)
+    .orderBy('place', 'desc')
+    .limit(limit + 1)
+    .ids();
+  return { messageIds: [...last.slice(0, limit).reverse(), ...waitingIn(threadId).ids()], hasMore: last.length > limit };
 }
 
 // ─── Writing ────────────────────────────────────────────────────────
@@ -108,8 +113,6 @@ export interface NewMessage {
   turn?: IdOf;
   /** When it was said, for one that was said elsewhere (epoch ms). Now, where it is absent */
   timestamp?: number;
-  /** Whether those that wait are left where they are: for each but the last of many that are added */
-  skipRelink?: boolean;
 }
 
 export interface AddedMessage {
@@ -123,18 +126,17 @@ export interface AddedMessage {
 
 const SENDERS: readonly string[] = ['user', 'assistant', 'system', 'marker'] satisfies Array<Message['sender']>;
 
-export function addMessage({ threadId, blocks, skipRelink, timestamp = Date.now(), ...said }: NewMessage): AddedMessage {
+export function addMessage({ threadId, blocks, timestamp = Date.now(), ...said }: NewMessage): AddedMessage {
   assertExists(threadId, 'Thread');
   const { sender } = said;
   if (!SENDERS.includes(sender)) {
     throw new RepositoryError(`Invalid sender type. Must be one of: ${SENDERS.join(', ')}`, RepositoryErrorCode.VALIDATION_ERROR);
   }
   const text = said.text.trim();
-  const id: IdOf = create('Message', { ...present(said), text, sender, timestamp, createdAt: timestamp }).id();
-  linkLast(threadId, id);
-  write(threadId).set('lastMessageTimestamp', timestamp);
+  const place = said.status === 'queued' ? undefined : nextPlaceIn(threadId);
+  const id = create('Message', { ...present(said), thread: threadId, place, text, sender, timestamp, createdAt: timestamp });
+  update(threadId, { lastMessageTimestamp: timestamp });
   const stored = blocks && createBlocks(id, blocks);
-  if (!skipRelink) relinkQueued(threadId, id);
   return { id, threadId, text, sender, timestamp, ...(stored && { blocks: stored }) };
 }
 
@@ -145,45 +147,33 @@ function present<T extends object>(fields: T): Partial<T> {
   ) as Partial<T>;
 }
 
-function linkLast(threadId: IdOf, messageId: IdOf): void {
-  write(threadId).link('contains', messageId);
-  write(messageId).link('contains', threadId);
-}
-
-function moveToEnd(threadId: IdOf, messageId: IdOf): void {
-  write(threadId).unlink('contains', messageId);
-  write(messageId).unlink('contains', threadId);
-  linkLast(threadId, messageId);
-}
-
-/** Moves the messages that wait after those that were added, in their order, but for `except`, which was added last */
-export function relinkQueued(threadId: IdOf, except?: IdOf): void {
-  const queued = query('Message')
-    .where('status', 'queued')
-    .linkedTo('contains', threadId)
-    .ids()
-    .filter((id) => id !== except);
-  if (!queued.length) return;
-  // Read from the end, which they are at
-  const inOrder = query.ids(threadId).out('contains', 'Message').reverse().within(queued).limit(queued.length).ids().reverse();
-  for (const id of inOrder) moveToEnd(threadId, id);
+/** The place after all that was said in a thread by now */
+export function nextPlaceIn(threadId: IdOf): number {
+  const last = allIn(threadId).orderBy('place', 'desc').first(['place']);
+  return (last?.place ?? -1) + 1;
 }
 
 export type MessageChange = Partial<
   Pick<Message, 'text' | 'blockResponse' | 'responseTimestamp' | 'forkable' | 'status' | 'compacted' | 'asideText'>
 >;
 
-/** Changes a message: a field given as `undefined` is taken away, and one that is not given is left as it is */
+/**
+ * Changes a message: a field given as `undefined` is taken away, and one that is not given is left as it is. One that waited
+ * and doesn't any more is said now, after all that was said meanwhile
+ */
 export function updateMessageState({ messageId, updates }: { messageId: IdOf; updates: MessageChange }): void {
-  assertExists(messageId, 'Message');
+  const { thread, place } = query.ids(messageId).ofType('Message').first(['thread', 'place']) ?? {};
+  if (!thread) throw notFound('Message', messageId);
+  const { text, ...others } = updates;
   // What was appended to the text is in the one it is given
-  if (updates.text !== undefined) discardMessageText(messageId);
-  write(messageId).setMany(updates);
-  for (const field of Object.keys(updates) as Array<keyof MessageChange>) {
-    if (field !== 'text' && updates[field] === undefined) write(messageId).delete(field);
-  }
-  if (updates.status !== 'queued') return;
-  for (const { target: threadId } of query.ids(messageId).outEdges('contains', 'Thread')) moveToEnd(threadId, messageId);
+  if (text !== undefined) discardMessageText(messageId);
+  const cleared = Object.keys(others).filter((field) => others[field as keyof typeof others] === undefined);
+  const isPlaced = 'status' in updates ? updates.status !== 'queued' : place !== undefined;
+  update(messageId, {
+    ...updates,
+    ...Object.fromEntries(cleared.map((field) => [field, null])),
+    ...(isPlaced !== (place !== undefined) && { place: isPlaced ? nextPlaceIn(thread) : null }),
+  });
 }
 
 /** Keeps what the user answered to a message's blocks */
@@ -196,9 +186,11 @@ export function deleteMessage(messageId: IdOf): void {
   if (!query.ids(messageId).ofType('Message').exists()) return;
   discardBlocks(messageId, 'destroy');
   discardMessageText(messageId);
-  write(messageId).destroy();
+  destroy(messageId);
 }
 
 export function assertExists(id: IdOf, type: 'Thread' | 'Message'): void {
-  if (!query.ids(id).ofType(type).exists()) throw new RepositoryError(`${type} ${id} not found`, RepositoryErrorCode.NOT_FOUND);
+  if (!query.ids(id).ofType(type).exists()) throw notFound(type, id);
 }
+
+const notFound = (type: string, id: IdOf) => new RepositoryError(`${type} ${id} not found`, RepositoryErrorCode.NOT_FOUND);

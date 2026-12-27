@@ -6,7 +6,7 @@ import { settingsOf } from '#generated/settings.ts';
 import { services } from '@apackdev/sdk/services';
 import { ref } from '#generated/ref.ts';
 
-const stored = () => untypedQuery.ids('Settings-app' as IdOf).pickOne(['data'])?.data;
+const stored = () => untypedQuery.ids('Settings-app' as IdOf).first(['data'])?.data;
 
 describe('feature settings identities', () => {
   it('keeps what a feature sets under its name in the app', () => {

@@ -1,39 +1,21 @@
 // Entities: the rows a pack stores, said once. From one declaration come the row's TypeScript type, what the database
 // holds a write to, and what a new row starts with.
-import type { BaseEntity, RelationRules, RowRules, SearchDeclaration } from '@elmdb/ears';
+import type { RelationRules, RowRules } from '../ears/row-rules.ts';
+import type { BaseEntity } from '../ears/types.ts';
 import type { EmbeddingModelId } from '../services/models.ts';
 import type { DefaultedKeys, Field, Fields, Held, May, Must, OptionalKeys, Simplify } from './fields.ts';
 
-/** A language the database knows the stems of, by its ISO 639-1 code */
-type StemLanguage =
-  | 'ar'
-  | 'da'
-  | 'de'
-  | 'el'
-  | 'en'
-  | 'es'
-  | 'fi'
-  | 'fr'
-  | 'hu'
-  | 'it'
-  | 'nl'
-  | 'no'
-  | 'pt'
-  | 'ro'
-  | 'ru'
-  | 'sv'
-  | 'ta'
-  | 'tr';
-
 /** How an entity's rows are found, and numbered. `K` is the names of its fields */
 export interface EntityOptions<K extends string = string, P extends string | undefined = string | undefined> {
-  /** Fields that `where(field, value)` finds rows by without reading every row of the type. Any field can be asked for */
-  indexed?: readonly K[];
-  /** What `query(type).search(text)` reads, most relevant first: fields that count alike, or each with its weight */
+  /**
+   * Fields that `where` finds rows by without reading every row of the type; any field can be asked for. Several that
+   * are asked for together are one entry, in the order from the one compared with a value to the one ordered by:
+   * `['label', ['folder', 'position']]`. A list is looked up by `{ contains }`, when it is of text or ids
+   */
+  indexed?: readonly (K | Stamp | readonly (K | Stamp)[])[];
+  /** What `query.of(type).search(text)` reads, most relevant first: fields that count alike, or each with its weight, a whole number */
   search?: readonly K[] | Readonly<Partial<Record<K, number>>>;
-  /** The language `search` also finds a word's other forms in: with `en`, "running" finds "runs" */
-  stem?: StemLanguage;
-  /** What `containing(text)` and `matching(pattern)` read, letter by letter: ids, paths, messages, code */
+  /** What `where(field, { contains })` and `{ regex }` find letter by letter: ids, paths, messages, code */
   substrings?: readonly K[];
   /** What `near`, `like` and `hybrid` rank rows by: the meaning of these fields' text */
   embed?: {
@@ -45,11 +27,12 @@ export interface EntityOptions<K extends string = string, P extends string | und
     /** How many numbers the model answers with */
     readonly dims: number;
   };
-  /** Kept in the order they last changed. A projection made `from` this entity needs it; a write costs a fifth more */
-  changeOrder?: boolean;
   /** Numbers each row `<prefix>-<n>`, in its `shortCode`: three capital letters no other entity of the app has */
   shortCode?: P;
 }
+
+/** The times every row has, which rows are ordered by as by a field of their own */
+type Stamp = 'createdAt' | 'updatedAt';
 
 /** An entity type, before it has a name: the key a feature lists it under names it */
 export interface Entity<F extends Fields = Fields, P extends string | undefined = string | undefined> {
@@ -74,31 +57,28 @@ export interface Entity<F extends Fields = Fields, P extends string | undefined 
  *
  * List it in the feature that owns it, `entities: { Prompt }`, and export it under the same name: `#generated/ears`
  * then knows `create('Prompt', …)` and what each field takes. Every row also has `id`, `entityType`, `createdAt` and
- * `updatedAt`, which are the engine's to write.
+ * `updatedAt`, which the data writes itself.
  */
 export function entity<F extends Fields, const P extends string | undefined = undefined>(
   fields: F,
   options: EntityOptions<NoInfer<keyof F & string>, P> = {},
 ): Entity<F, P> {
-  const { indexed, search, stem, substrings, embed, changeOrder, shortCode } = options;
-  const names = Object.keys(fields);
+  const { indexed, search, substrings, embed, shortCode } = options;
   return {
     fields,
     shortCode: shortCode as P,
     rules: {
-      required: names.filter((name) => !fields[name]!.optional).toSorted(),
+      fields: Object.fromEntries(Object.entries(fields).map(([name, { rule }]) => [name, rule])),
       ...(shortCode !== undefined && { shortCode }),
       ...(indexed?.length && { indexes: indexed }),
-      ...(search && { search: { fields: searchWeights(search), ...(stem && { stem }) } }),
+      ...(search && { search: searchWeights(search) }),
       ...(embed && { embed }),
       ...(substrings?.length && { substrings }),
-      ...(changeOrder && { changeOrder }),
-      ...(names.length > 0 && { fields: Object.fromEntries(names.map((name) => [name, fields[name]!.rule])) }),
     },
   };
 }
 
-function searchWeights(search: readonly string[] | Readonly<Partial<Record<string, number>>>): SearchDeclaration['fields'] {
+function searchWeights(search: readonly string[] | Readonly<Partial<Record<string, number>>>): Readonly<Record<string, number>> {
   return Array.isArray(search) ? Object.fromEntries(search.map((name: string) => [name, 1])) : (search as Record<string, number>);
 }
 
@@ -114,14 +94,14 @@ export interface Relation<Weighted extends boolean = boolean> extends RelationRu
  * export const relations = { has: relation(), contains: relation({ acyclic: true }) };
  * ```
  *
- * `acyclic` refuses a link that would close a circle, as in a tree of folders. Two entities are joined once by a kind,
- * or once for each value of the `key` fields of the link's info. A `weighted` link carries a number that ranks read.
+ * A kind joins two entities once each way. `acyclic` refuses a link that would close a circle, as in a tree of folders.
+ * A `weighted` link carries a number.
  */
 export function relation<const Weighted extends boolean = false>(
-  rules: { acyclic?: boolean; key?: readonly string[]; weighted?: Weighted } = {},
+  rules: { acyclic?: boolean; weighted?: Weighted } = {},
 ): Relation<Weighted> {
-  const { acyclic, key, weighted } = rules;
-  return { ...(acyclic && { acyclic }), ...(key?.length && { key }), weighted: (weighted ?? false) as Weighted };
+  const { acyclic, weighted } = rules;
+  return { ...(acyclic && { acyclic }), weighted: (weighted ?? false) as Weighted };
 }
 
 // ── What an entity's rows are, as types ──────────────────────────────────────

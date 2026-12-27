@@ -6,14 +6,14 @@ import { state } from '@apackdev/state';
 import { startTestRuntime, testRootEvents } from '@apackdev/sdk/testing';
 import type { Message } from '@apackdev/sdk/events';
 import { createAppBus, type BackendBus } from '../../src/bus/index.ts';
-import { appState, HOST_ENTITY_TYPES } from '../../src/app-state/index.ts';
+import { appState, HOST_ENTITIES } from '../../src/app-state/index.ts';
 import { hostPack } from '../../src/features/registration.ts';
 import { PACK_LAYOUT } from '../../src/packs/layout.ts';
 import { createPackRegistry } from '../../src/packs/registry.ts';
 
 const registry = createPackRegistry();
 const { registerPack, unregisterPack } = registry;
-startTestRuntime({ entityTypes: HOST_ENTITY_TYPES, packs: registry });
+startTestRuntime({ rowRules: HOST_ENTITIES, packs: registry });
 // The app's state, which the application surface's CLIENT_CONNECTED reports
 appState.update({ hasOnboarded: true });
 

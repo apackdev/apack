@@ -29,7 +29,7 @@ it('copies the stores it is given and the media, and says what it holds and how 
   fs.writeFileSync(path.join(media, 'notes', 'picture.png'), 'x'.repeat(5_000));
   const folder = path.join(tempDir('backups-'), 'not', 'there yet');
 
-  const backup = await exportDatabase({ lmdb: store('d'.repeat(20_000)), runHistory: store('the runs') }, folder, {
+  const backup = await exportDatabase({ database: store('d'.repeat(20_000)), runHistory: store('the runs') }, folder, {
     name: 'before the move',
     mediaPath: media,
     appVersion: '1.2.0',
@@ -42,7 +42,7 @@ it('copies the stores it is given and the media, and says what it holds and how 
   const summary = await readBackupSummary(backup);
   expect(summary).toEqual({
     timestamp: expect.any(Number),
-    databases: ['lmdb', 'runHistory'],
+    databases: ['database', 'runHistory'],
     size: expect.any(Number),
     hasMedia: true,
     appVersion: '1.2.0',
@@ -54,7 +54,7 @@ it('copies the stores it is given and the media, and says what it holds and how 
 it('says whose each entity type is, of the packs that are installed', async () => {
   const titled = entity({ title: text() });
   const folder = tempDir('backups-');
-  const backup = await exportDatabase({ lmdb: store('data') }, folder, {
+  const backup = await exportDatabase({ database: store('data') }, folder, {
     mediaPath: path.join(folder, 'no media'),
     log,
     packs: [
@@ -70,10 +70,10 @@ it('says whose each entity type is, of the packs that are installed', async () =
 
 it('makes a folder called by the time when it is given no name, of one store and no media', async () => {
   const folder = tempDir('backups-');
-  const backup = await exportDatabase({ lmdb: store('data') }, folder, { mediaPath: path.join(folder, 'no media'), log });
+  const backup = await exportDatabase({ database: store('data') }, folder, { mediaPath: path.join(folder, 'no media'), log });
   expect(path.basename(backup)).toMatch(/^apack-backup-\d{4}-\d\d-\d\dT/);
-  expect(fs.readdirSync(backup).sort()).toEqual(['lmdb', 'metadata.json']);
-  expect(await readBackupSummary(backup)).toMatchObject({ databases: ['lmdb'], hasMedia: false });
+  expect(fs.readdirSync(backup).sort()).toEqual(['database', 'metadata.json']);
+  expect(await readBackupSummary(backup)).toMatchObject({ databases: ['database'], hasMedia: false });
 });
 
 it('is no backup to anyone until it is whole', async () => {
@@ -86,7 +86,7 @@ it('is no backup to anyone until it is whole', async () => {
     },
   };
   const folder = tempDir('backups-');
-  const backup = await exportDatabase({ lmdb: watched }, folder, { mediaPath: path.join(folder, 'no media'), log });
+  const backup = await exportDatabase({ database: watched }, folder, { mediaPath: path.join(folder, 'no media'), log });
   expect(seen).toEqual([null]);
   expect(await readBackupSummary(backup)).not.toBeNull();
 });
@@ -94,11 +94,11 @@ it('is no backup to anyone until it is whole', async () => {
 it('leaves an earlier backup of the same name as it is', async () => {
   const folder = tempDir('backups-');
   const options = { name: 'weekly', mediaPath: path.join(folder, 'no media'), log };
-  const first = await exportDatabase({ lmdb: store('the first'), runHistory: store('the runs') }, folder, options);
+  const first = await exportDatabase({ database: store('the first'), runHistory: store('the runs') }, folder, options);
 
-  await expect(exportDatabase({ lmdb: store('the second') }, folder, options)).rejects.toThrow(BackupExistsError);
-  expect(held(first, 'lmdb')).toBe('the first');
-  expect(await readBackupSummary(first)).toMatchObject({ databases: ['lmdb', 'runHistory'] });
+  await expect(exportDatabase({ database: store('the second') }, folder, options)).rejects.toThrow(BackupExistsError);
+  expect(held(first, 'database')).toBe('the first');
+  expect(await readBackupSummary(first)).toMatchObject({ databases: ['database', 'runHistory'] });
 });
 
 it('takes away what it had copied when it fails, and nothing beside it', async () => {
@@ -107,7 +107,7 @@ it('takes away what it had copied when it fails, and nothing beside it', async (
   const before = fs.readdirSync(folder);
   const full = new Error('no space left on the device');
   await expect(
-    exportDatabase({ lmdb: store('data'), runHistory: store(full) }, folder, { mediaPath: path.join(folder, 'no media'), log }),
+    exportDatabase({ database: store('data'), runHistory: store(full) }, folder, { mediaPath: path.join(folder, 'no media'), log }),
   ).rejects.toBe(full);
   expect(fs.readdirSync(folder)).toEqual(before);
 });

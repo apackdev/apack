@@ -113,7 +113,7 @@ it("gives a copied block its own row and keeps its entries' details", () => {
     sender: 'assistant',
     blocks: [{ type: 'tool-activity', props: { state: 'done' } }],
   });
-  const blockId = query.ids(messageId).outEdges('has_block', 'Block')[0]!.target;
+  const blockId = query.ids(messageId).outEdges('has_block', 'Block')[0]!.targetId;
   chatCommands.writeToolEntry({
     blockId,
     entry: { id: 'tool-1', tool: 'Read', summary: 'a.ts', status: 'ok', details: { output: 'the whole file' } },
@@ -131,7 +131,7 @@ it("gives a copied block its own row and keeps its entries' details", () => {
     sender: 'assistant',
     blocks: copied,
   });
-  const newBlock = query.ids(forked).outEdges('has_block', 'Block')[0]!.target;
+  const newBlock = query.ids(forked).outEdges('has_block', 'Block')[0]!.targetId;
 
   expect(newBlock, 'a new row').not.toBe(blockId);
   const props = chatQueries.messageById(forked)?.blocks?.[0]?.props;
@@ -150,7 +150,7 @@ it('takes what a message holds with it when it is deleted, and leaves the others
       sender: 'assistant',
       blocks: [{ type: 'tool-activity', props: { state: 'done' } }],
     });
-    const blockId = query.ids(id).outEdges('has_block', 'Block')[0]!.target;
+    const blockId = query.ids(id).outEdges('has_block', 'Block')[0]!.targetId;
     chatCommands.writeToolEntry({ blockId, entry: { id: `tool-${text}`, tool: 'Read', summary: 'a.ts', status: 'ok' } });
     chatCommands.appendMessageBlockText({ blockId, at: 0, text: 'thinking' });
     chatCommands.appendMessageText({ messageId: id, at: text.length, text: ' more' });
@@ -159,7 +159,7 @@ it('takes what a message holds with it when it is deleted, and leaves the others
 
   chatCommands.deleteMessage(gone.id);
 
-  expect(query('Message').ids()).toEqual([kept.id]);
-  expect(query('Block').ids()).toEqual([kept.blockId]);
-  for (const type of ['ToolEntry', 'BlockText', 'MessageText'] as const) expect(query(type).ids(), type).toHaveLength(1);
+  expect(query.of('Message').ids()).toEqual([kept.id]);
+  expect(query.of('Block').ids()).toEqual([kept.blockId]);
+  for (const type of ['ToolEntry', 'BlockText', 'MessageText'] as const) expect(query.of(type).ids(), type).toHaveLength(1);
 });

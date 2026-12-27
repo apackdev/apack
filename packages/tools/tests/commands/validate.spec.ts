@@ -169,11 +169,14 @@ it('calls a pack it could not check whole neither valid nor invalid, which has a
 });
 
 it('holds the source and the tests to the pack rules, less those the pack allows', async () => {
-  write(root, { 'src/extensions/log.ts': "console.log('sample');\n", 'tests/log.spec.ts': "import { EARS } from '@elmdb/ears';\n" });
+  write(root, {
+    'src/extensions/log.ts': "console.log('sample');\n",
+    'tests/log.spec.ts': "import { createEarsEngine } from '@elmdb/ears';\n",
+  });
   const codes = async () => (await validatePack(root)).diagnostics.map(({ code }) => code);
-  expect(await codes()).toEqual(['rule.backend-console', 'rule.ears-imports']);
+  expect(await codes()).toEqual(['rule.backend-console', 'rule.elmdb-imports']);
   write(root, pack("checks: { allow: ['backend-console'] }"));
-  expect(await codes()).toEqual(['rule.ears-imports']);
+  expect(await codes()).toEqual(['rule.elmdb-imports']);
 });
 
 it('says what a machine of a feature cannot do, and which feature the pack leaves out', async () => {

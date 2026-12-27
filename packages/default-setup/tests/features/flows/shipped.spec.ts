@@ -8,7 +8,7 @@ import { runs } from '#features/flows/run/history.ts';
 import { flows } from '#features/flows/services.ts';
 import { all, byId } from '#features/flows/views.ts';
 import { pagesService } from '#features/pages/service.ts';
-import { create, transact, write } from '#generated/ears.ts';
+import { create, transact } from '#generated/ears.ts';
 import { ask } from '#generated/events.ts';
 import { packId } from '#generated/ref.ts';
 import { flows as shipped } from '../../../src/flows/index.ts';
@@ -50,7 +50,7 @@ it('are off, wait for what the app tells of, and have nothing wrong with them', 
 });
 
 describe('one that tells of an agent that failed', () => {
-  const threadId = () => create('Thread', { topic: 'Roof', instructions: '', status: 'Open', timestamp: 1 }).id();
+  const threadId = () => create('Thread', { topic: 'Roof', instructions: '', status: 'Open', timestamp: 1 });
 
   it('says in which thread, and why', async () => {
     const turn = { threadId: threadId(), turnId: 'Turn-1', agent: 'codex', outcome: 'failed' };
@@ -72,10 +72,11 @@ describe('one that tells of an agent that failed', () => {
 describe('one that sums up the open threads', () => {
   const thread = (topic: string, said: string[], more: { status?: string; archived?: boolean } = {}) =>
     transact(() => {
-      const id = create('Thread', { topic, instructions: '', status: 'Open', timestamp: 1, ...more }).id();
-      for (const [index, text] of said.entries()) {
-        const message = create('Message', { text, sender: index % 2 === 0 ? 'user' : 'assistant', timestamp: index }).id();
-        write(id).link('contains', message);
+      const thread = create('Thread', { topic, instructions: '', status: 'Open', timestamp: 1, ...more });
+      // Stored in another order than they were said in, and one that waits
+      create('Message', { thread, text: 'waits', sender: 'user', status: 'queued', timestamp: 9 });
+      for (const [index, text] of said.entries().toArray().toReversed()) {
+        create('Message', { thread, place: index + 1, text, sender: index % 2 === 0 ? 'user' : 'assistant', timestamp: index });
       }
     });
   const runIt = async () => {
@@ -93,7 +94,7 @@ describe('one that sums up the open threads', () => {
     await settles(() => expect(told()).toEqual([['Your open threads this morning', 'Roof: five things were said']]));
     const asked = toldTo(work.fakes) + JSON.stringify(work.fakes.journal().map((entry) => entry.asked));
     expect(asked).toContain('# Roof\\nassistant: two\\nuser: three\\nassistant: four\\nuser: five');
-    expect(asked).not.toMatch(/user: one|planted|flooded/);
+    expect(asked).not.toMatch(/user: one|waits|planted|flooded/);
   });
 
   it('says nothing when none is open', async () => {

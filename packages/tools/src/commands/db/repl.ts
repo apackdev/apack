@@ -14,9 +14,13 @@ import {
   type DbIo,
 } from './target.ts';
 
-/** What elmdb's refusal says when another process changed the schema after this handle opened */
-const SCHEMA_CHANGED_MESSAGE = 'Another process changed the database schema';
 import { toPretty } from './output.ts';
+
+/**
+ * What the database refuses with once another process replaced its data after this one opened it, as a reset does. Nothing
+ * was written, and what the session had read is gone
+ */
+const REPLACED_UNDER_IT = 'DATA_REPLACED';
 
 const OPTIONS = {
   write: { type: 'boolean', default: false },
@@ -27,7 +31,7 @@ export const REPL_USAGE = [
   'Usage: apack db repl [--write] [options]',
   '',
   'Runs each line you enter as query code (with --write, as transaction code) and prints its result. A line is a',
-  'function body: `return query(EARS.Entity.Thread).count()`. .exit (or Ctrl+D) closes the database and exits.',
+  'function body: `return query.of(EARS.Entity.Thread).count()`. .exit (or Ctrl+D) closes the database and exits.',
   "With --write while apack is running, routes each line through the running app's local tool socket.",
   '',
   'Options:',
@@ -93,13 +97,8 @@ export async function dbRepl(args: string[], io: DbIo, input: NodeJS.ReadableStr
           try {
             answer = await run(code, scope);
           } catch (error) {
-            // The app declared a schema after this session opened, as it may on restarting, or the data was replaced
-            // under it: nothing was written, and what it had read is gone
-            const replaced = [error, (error as { cause?: unknown }).cause].some(
-              (each) => (each as { code?: unknown } | undefined)?.code === 'DATA_REPLACED',
-            );
-            const stale = (error as Error).message.includes(SCHEMA_CHANGED_MESSAGE) || replaced;
-            if (!stale) throw error;
+            const { cause } = error as { cause?: { code?: unknown } };
+            if (cause?.code !== REPLACED_UNDER_IT) throw error;
             dbClosed = true;
             db.close();
             try {

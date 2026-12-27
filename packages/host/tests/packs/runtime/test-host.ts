@@ -3,7 +3,7 @@
 // registry the runtime registers packs in, bound for the SDK's lookups. Import it before the modules under test.
 import { boundEars } from '@apackdev/sdk/ears';
 import { startTestRuntime } from '@apackdev/sdk/testing';
-import { HOST_ENTITY_TYPES } from '../../../src/app-state/index.ts';
+import { HOST_ENTITIES } from '../../../src/app-state/index.ts';
 import { createSettingsStore } from '../../../src/features/settings/be/store.ts';
 import { createPackRegistry } from '../../../src/packs/registry.ts';
 
@@ -20,4 +20,4 @@ export const settings = createSettingsStore({
   onCatalogChanged: registry.onCatalogChanged,
 });
 
-startTestRuntime({ appVersion: TEST_APP_VERSION, entityTypes: HOST_ENTITY_TYPES, packs: registry, settings });
+startTestRuntime({ appVersion: TEST_APP_VERSION, rowRules: HOST_ENTITIES, packs: registry, settings });

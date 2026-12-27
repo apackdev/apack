@@ -1,6 +1,6 @@
 // What a person does to pages, asked as a window asks it, and what the pages are then.
 import { describe, expect, it } from 'vitest';
-import { create, query, write } from '#generated/ears.ts';
+import { create, get, link, query, restore, trash } from '#generated/ears.ts';
 import { settingsOf } from '#generated/settings.ts';
 import type { PageId } from '#features/pages/entities.ts';
 import type { PagePlace } from '#features/pages/tree.ts';
@@ -23,7 +23,7 @@ async function make({ run }: Pages, line: string): Promise<Record<string, PageId
   return ids;
 }
 
-const row = (id: PageId) => query.withTrashed.ids(id).pickOne();
+const row = (id: PageId) => get(id);
 const linkTo = (id: PageId, label: string) => `[${label}](apack-ref://page/${id})`;
 
 describe('a new page', () => {
@@ -46,12 +46,12 @@ describe('a new page', () => {
 
   it('is refused where only files go, and beside a page that is gone', async () => {
     const pages = await startPages();
-    const disk = create('Document', { title: 'Disk', path: '/tmp/disk' }).id();
+    const disk = create('Document', { title: 'Disk', path: '/tmp/disk' });
     const { Gone } = await make(pages, 'Gone');
     await answered(pages.run.trash({ ids: [Gone] }));
     expect((await refused(pages.run.add({ target: disk }))).message).toBe('“Disk” is a folder on disk and can only contain files');
     expect((await refused(pages.run.add({ target: Gone, position: 'after' }))).kind).toBe('invalid');
-    expect(query('Document').count()).toBe(1);
+    expect(query.of('Document').count()).toBe(1);
   });
 
   it('is made of each file, with what its front matter says', async () => {
@@ -115,7 +115,7 @@ describe('a move', () => {
   it('works beside a page that something else made without a place', async () => {
     const pages = await startPages();
     const { Home } = await make(pages, 'Home');
-    const [first, second] = [create('Document', { title: 'First' }).id(), create('Document', { title: 'Second' }).id()];
+    const [first, second] = [create('Document', { title: 'First' }), create('Document', { title: 'Second' })];
     expect(drawn()).toBe('Home First Second');
     await answered(pages.run.move({ ids: [Home], target: first, position: 'after' }));
     expect(drawn()).toBe('First Home Second');
@@ -123,10 +123,10 @@ describe('a move', () => {
     expect(drawn()).toBe('First(Second) Home');
 
     // Also one whose parent something else trashed without it
-    write(first).trash();
+    trash(first);
     expect(drawn()).toBe('Home Second');
     await answered(pages.run.move({ ids: [Home], target: second, position: 'after' }));
-    write(first).restore();
+    restore(first);
     expect(drawn()).toBe('First Second Home');
   });
 });
@@ -163,7 +163,7 @@ describe('what is typed', () => {
 
   it('is no edit when it is what is there', async () => {
     const { run } = await startPages();
-    const id = create('Document', { content: 'one', createdAt: 5, updatedAt: 5 }).id();
+    const id = create('Document', { content: 'one', createdAt: 5, updatedAt: 5 });
     await answered(run.save({ id, field: 'content', text: 'one', base: 'one' }));
     await answered(run.save({ id, field: 'content', text: 'one', base: 'something older' }));
     expect(row(id)?.updatedAt).toBe(5);
@@ -229,6 +229,15 @@ describe('the trash', () => {
     expect(drawn()).toBe('Home(Plans(Later))');
   });
 
+  it('gives back all that went there with a page, also from under one that something else gave back before', async () => {
+    const pages = await startPages();
+    const { Plans, Now } = await make(pages, 'Plans(Now(Deep))');
+    await answered(pages.run.trash({ ids: [Plans] }));
+    restore(Now);
+    await answered(pages.run.restore({ ids: [Plans] }));
+    expect(drawn()).toBe('Plans(Now(Deep))');
+  });
+
   it('gives a page back at the top when what it was under is not there', async () => {
     const pages = await startPages();
     const { Plans, Now, Later } = await make(pages, 'Home(Plans(Now Later)) Ideas');
@@ -250,7 +259,7 @@ describe('the trash', () => {
     const before = row(Ideas)?.updatedAt;
 
     await answered(pages.run.destroy({ ids: [Plans] }));
-    expect([Plans, Now].map(row)).toEqual([undefined, undefined]);
+    expect([Plans, Now].map(row)).toEqual([null, null]);
     expect(row(Ideas)).toMatchObject({ content: `See now and ${linkTo(Ideas, 'ideas')}`, updatedAt: before });
     expect((await refused(pages.run.restore({ ids: [Plans] }))).kind).toBe('not-found');
     await answered(pages.run.restore({ ids: [Old] }));
@@ -269,11 +278,11 @@ describe('the trash', () => {
 
 it('the trash keeps pages for a week, and is cleared of older ones when the app starts', async () => {
   const day = 24 * 60 * 60 * 1000;
-  const [old, under, young] = ['Old', 'Under', 'Young'].map((title) => create('Document', { title }).id());
-  write(old).link('has_page', under, { weight: 1 });
+  const [old, under, young] = ['Old', 'Under', 'Young'].map((title) => create('Document', { title }));
+  link(old, 'has_page', under, { weight: 1 });
   create('Document', { title: 'Home', content: `${linkTo(old, 'old')} ${linkTo(young, 'young')}` });
-  write(old).trash(Date.now() - 8 * day);
-  for (const id of [under, young]) write(id).trash(Date.now() - 6 * day);
+  trash(old, Date.now() - 8 * day);
+  for (const id of [under, young]) trash(id, Date.now() - 6 * day);
 
   const { run } = await startPages();
   expect(
@@ -282,7 +291,7 @@ it('the trash keeps pages for a week, and is cleared of older ones when the app 
       .map(({ title }) => title)
       .toSorted(),
   ).toEqual(['Under', 'Young']);
-  expect(query('Document').pickOne(['content'])?.content).toBe(`old ${linkTo(young, 'young')}`);
+  expect(query.of('Document').first(['content'])?.content).toBe(`old ${linkTo(young, 'young')}`);
   await answered(run.restore({ ids: [under] }));
   expect(drawn()).toBe('Home Under');
 });

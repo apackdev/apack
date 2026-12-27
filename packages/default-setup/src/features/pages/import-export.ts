@@ -1,7 +1,7 @@
 // What the windows ask to write pages into a folder on disk, and to take them in from one.
 import { isDeepStrictEqual } from 'node:util';
 import type { ChangesOf } from '@apackdev/sdk/define';
-import { create, query, transact, update, write } from '#generated/ears.ts';
+import { create, query, restore, transact, update } from '#generated/ears.ts';
 import { directoryAt } from './disk.ts';
 import type { Document, PageId } from './entities.ts';
 import { onDisk, type DiskScope } from './files.ts';
@@ -40,8 +40,9 @@ export const importExportCommands = {
   exportPages: async ({ ids, into }: { ids?: PageId[]; into: string }, scope: DiskScope): Promise<WrittenFolder> => {
     const tree = treeOf(views.tree());
     const pages = new Map(
-      query('Document')
-        .pick(FILED)
+      query
+        .of('Document')
+        .all(FILED)
         .map((page) => [page.id, page]),
     );
     const branchOf = ({ id }: { id: PageId }): PageBranch => ({ page: pages.get(id)!, under: tree.under(id).map(branchOf) });
@@ -71,9 +72,9 @@ export const importExportCommands = {
 function takeIn(filed: readonly FolderPage[], place: PagePlace): Pick<TakenIn, 'added' | 'changed' | 'same'> {
   const ids = filed.map(({ id }) => id);
   const here = new Map(
-    query.withTrashed
-      .ids(ids)
-      .pick([...FILED, 'trashedAt'])
+    query
+      .ids(ids, { includeTrashed: true })
+      .all([...FILED, 'trashedAt'])
       .map((page) => [page.id, page]),
   );
   let [added, changed] = [0, 0];
@@ -89,7 +90,7 @@ function takeIn(filed: readonly FolderPage[], place: PagePlace): Pick<TakenIn, '
     const canTake = (field: (typeof FILED)[number]) => says.includes(field) && (field !== 'path' || before.path !== undefined);
     const said = FILED.filter((field) => canTake(field) && !isDeepStrictEqual(page[field], before[field]));
     if (said.length > 0) update(id, Object.fromEntries(said.map((field) => [field, page[field]])) as ChangesOf<typeof Document>);
-    if (before.trashedAt !== undefined) write(id).restore();
+    if (before.trashedAt !== undefined) restore(id);
     if (said.length > 0 || before.trashedAt !== undefined) changed++;
   }
   putAsFiled(filed, place, { withStanding: true });

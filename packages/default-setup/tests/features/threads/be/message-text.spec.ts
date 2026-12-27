@@ -17,7 +17,7 @@ const thread = () => threadCommands.create({ topic: 'Turn', instructions: '' }).
  * over the `Thinking…` placeholder.
  */
 function streaming(threadId: IdOf, prefix: string, tail: string) {
-  const { id } = chatCommands.addMessage({ threadId, text: prefix, sender: 'assistant', skipRelink: true });
+  const { id } = chatCommands.addMessage({ threadId, text: prefix, sender: 'assistant' });
   chatCommands.appendMessageText({ messageId: id, at: prefix.length, text: tail });
   return id;
 }
@@ -62,7 +62,7 @@ describe('a message whose text is still arriving', () => {
 
     expect(chatCommands.foldStrandedMessageText()).toBe(1);
 
-    expect(query.ids(id).pickOne(['text'] as const)?.text).toBe('cut short');
+    expect(query.ids(id).ofType('Message').first(['text'])?.text).toBe('cut short');
     // And nothing to fold the second time
     expect(chatCommands.foldStrandedMessageText()).toBe(0);
   });
@@ -85,7 +85,7 @@ describe('a message whose text is still arriving', () => {
     chatCommands.updateMessageState({ messageId: id, updates: { text: '' } });
 
     expect(chatQueries.messageById(id)?.text).toBe('');
-    expect(query('MessageText').ids()).toEqual([]);
+    expect(query.of('MessageText').ids()).toEqual([]);
   });
 
   /** A segment is a turn's working state and never the user's, so it goes with the message */
@@ -93,10 +93,10 @@ describe('a message whose text is still arriving', () => {
     await startApp({ systems: ['threads'] });
     const threadId = thread();
     streaming(threadId, 'going', ' away');
-    expect(query('MessageText').ids()).toHaveLength(1);
+    expect(query.of('MessageText').ids()).toHaveLength(1);
 
     threadCommands.delete(threadId);
 
-    expect(query('MessageText').ids()).toEqual([]);
+    expect(query.of('MessageText').ids()).toEqual([]);
   });
 });

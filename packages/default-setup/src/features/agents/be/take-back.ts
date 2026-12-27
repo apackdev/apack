@@ -4,7 +4,7 @@
 import { createLogger } from '@apackdev/sdk/events';
 import type { CommandScope } from '@apackdev/sdk/framework';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
-import { getAttr, transact } from '#generated/ears.ts';
+import { getField, transact } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { tell } from '#generated/events.ts';
 import { chatCommands } from '#features/threads/be/repository/index.ts';
@@ -29,7 +29,7 @@ export async function takeBack(
   { artifactId, overwrite = [] }: TakeBackArgs,
   { refuse }: Pick<CommandScope<'gone'>, 'refuse'>,
 ): Promise<void> {
-  const content = getAttr(artifactId, 'content') as DiffArtifactContent | undefined;
+  const content = getField(artifactId, 'content') as DiffArtifactContent | undefined;
   if (!content?.turn) throw refuse('gone', 'The changes from this turn are no longer available');
   const { taken: _before, ...turn } = content.turn;
   const say = (taken: TurnTakenBack) =>

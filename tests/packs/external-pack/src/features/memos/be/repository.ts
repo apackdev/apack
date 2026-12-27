@@ -1,4 +1,4 @@
-import { query, create } from '#generated/ears.ts';
+import { create, get, query } from '#generated/ears.ts';
 import type { Memo } from '../entities.ts';
 import type { MemoDTO } from './types.ts';
 
@@ -9,9 +9,9 @@ function toDTO(memo: Memo): MemoDTO {
 
 // What the rest of the pack reads and writes of the memos
 export const memoQueries = {
-  all: (): MemoDTO[] => query('Memo').pickAll().map(toDTO),
+  all: (): MemoDTO[] => query.of('Memo').all().map(toDTO),
 };
 
 export const memoCommands = {
-  add: (text: string): MemoDTO => toDTO(create('Memo', { text }).row()),
+  add: (text: string): MemoDTO => toDTO(get(create('Memo', { text }))!),
 };

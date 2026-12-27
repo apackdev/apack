@@ -1,11 +1,12 @@
 // The database as the Data page shows it: what it holds, the rows of a type, one row with all it is linked to, and what
 // the console's code answered.
+import type { QueryPlan } from '@apackdev/sdk/ears';
 
 /** What the database holds */
 export interface DataCatalog {
   readonly types: readonly { readonly name: string; readonly rows: number; readonly fields: readonly string[] }[];
-  readonly relations: readonly { readonly kind: string; readonly count: number }[];
-  readonly roles: readonly string[];
+  /** The kinds of link */
+  readonly relations: readonly string[];
 }
 
 /** A value as a table shows it, by what it is */
@@ -48,7 +49,6 @@ export interface DataRow {
     /** How many characters the value has, when only its start is here, as text */
     readonly size?: number;
   }[];
-  readonly roles: readonly string[];
   /** What it is linked to: one entry for each kind and direction, `out` where it is the source */
   readonly links: readonly {
     readonly kind: string;
@@ -102,13 +102,7 @@ export type ResultShape =
   /** A list with something else than objects in it */
   | { readonly kind: 'values'; readonly cells: readonly Cell[] }
   /** What `explain()` answers: how the database found the rows */
-  | {
-      readonly kind: 'explanation';
-      readonly found: number;
-      readonly visited: number;
-      readonly ms: number;
-      readonly stages: readonly Stage[];
-    }
+  | { readonly kind: 'plan'; readonly plan: QueryPlan }
   | { readonly kind: 'object'; readonly value: object }
   | { readonly kind: 'value'; readonly cell: Cell };
 
@@ -119,22 +113,9 @@ export interface ResultRow {
   readonly cells: readonly (Cell | null)[];
 }
 
-/** One step of finding a query's rows: the index it read, how many rows it looked at and how many it kept */
-export interface Stage {
-  readonly stage: string;
-  readonly index?: string;
-  readonly visited: number;
-  readonly kept: number;
-  readonly ms: number;
-}
-
 export function shapeOf(result: unknown, isType: (name: string) => boolean): ResultShape {
   if (!isHeld(result)) return { kind: 'value', cell: cellOf(result, '', isType) };
-  if (!Array.isArray(result)) {
-    if (!isExplanation(result)) return { kind: 'object', value: result };
-    const { ids, visited, ms, stages } = result;
-    return { kind: 'explanation', found: ids.length, visited, ms, stages };
-  }
+  if (!Array.isArray(result)) return isPlan(result) ? { kind: 'plan', plan: result } : { kind: 'object', value: result };
   const isRows = result.every((item) => isHeld(item) && !Array.isArray(item));
   if (result.length === 0 || !isRows) return { kind: 'values', cells: result.map((item) => cellOf(item, '', isType)) };
   const items = result as Record<string, unknown>[];
@@ -149,16 +130,15 @@ export function shapeOf(result: unknown, isType: (name: string) => boolean): Res
 
 const isHeld = (value: unknown): value is object => typeof value === 'object' && value !== null;
 
-function isExplanation(value: object): value is { ids: unknown[]; visited: number; ms: number; stages: Stage[] } {
-  const { ids, visited, ms, stages } = value as Record<string, unknown>;
-  return (
-    Array.isArray(ids)
-    && typeof visited === 'number'
-    && typeof ms === 'number'
-    && Array.isArray(stages)
-    && stages.every((stage) => isHeld(stage) && 'stage' in stage && typeof stage.stage === 'string')
-  );
-}
+const PLAN: Readonly<Record<keyof QueryPlan, (value: unknown) => boolean>> = {
+  accessPath: (value) => typeof value === 'string',
+  indexes: Array.isArray,
+  rowsScanned: Number.isFinite,
+  linksScanned: Number.isFinite,
+  rowsReturned: Number.isFinite,
+};
+const isPlan = (value: object): value is QueryPlan =>
+  Object.entries(PLAN).every(([part, isOne]) => isOne((value as Record<string, unknown>)[part]));
 
 /** How much of a value a cell shows */
 const CELL_LENGTH = 200;

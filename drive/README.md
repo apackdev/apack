@@ -64,7 +64,7 @@ built one:
 |---|---|
 | `npm run dev:state` | Where the shell is, the surface that is open and those that run |
 | `npm run dev:eval -- 'return document.title'` | A function body, run in the window. Without `return` it answers nothing |
-| `npm run dev:query -- 'return query("Thread").count()'` | Code that reads the live database |
+| `npm run dev:query -- 'return query.of("Thread").count()'` | Code that reads the live database |
 
 One JSON object comes out on stdout, `{ value, state, startedBy, supervisorPid }`, and all else on stderr. The exit code
 is 0 with an answer, 1 when the question failed and 3 when no app runs. **To wait for an app that is still starting, ask

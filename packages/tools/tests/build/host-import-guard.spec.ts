@@ -57,7 +57,7 @@ describe('apack pack build rejects @apackdev/host imports', () => {
 
   it('still bundles pack code that imports @apackdev/sdk', async () => {
     const dir = pack({
-      'pack.ts': "import { findRelations } from '@apackdev/sdk/ears';\nexport const registration = { findRelations };\n",
+      'pack.ts': "import { catalog } from '@apackdev/sdk/ears';\nexport const registration = { catalog };\n",
     });
     expect(await bundleBackend(dir)).toContain(path.join(dir, 'pack.ts'));
   });

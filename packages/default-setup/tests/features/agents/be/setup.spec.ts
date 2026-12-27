@@ -92,8 +92,9 @@ describe('setting the app up', () => {
   const projects = () => services.settings.get<AppSettings>({ kind: 'app' }).projects;
   /** What each thread there is goes on with: the agent and the folder of its session */
   const threads = () =>
-    query('Thread')
-      .pick(['agent'] as const)
+    query
+      .of('Thread')
+      .all(['agent'])
       .map(({ id, agent }) => [agent, findSession(id, agent!)!.cwd]);
 
   /** The folder that is open in Code, which new threads work in */

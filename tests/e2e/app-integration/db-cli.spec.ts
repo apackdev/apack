@@ -30,7 +30,7 @@ test("reads the running app's data and refuses to clear its settings", async ({ 
 
   const read = await apackDb([
     'query',
-    'return [query(EARS.Entity.Settings).exists(), query(EARS.Entity.Document).count() > 0]',
+    'return [query.of(EARS.Entity.Settings).exists(), query.of(EARS.Entity.Document).count() > 0]',
     '--data-dir',
     dataDir,
     '-o',
@@ -46,6 +46,6 @@ test("reads the running app's data and refuses to clear its settings", async ({ 
   expect(cleared.status, cleared.stderr).toBe(1);
   expect(cleared.stderr).toMatch(/quit it first/);
 
-  const settings = await apackDb(['query', 'return query(EARS.Entity.Settings).exists()', '--data-dir', dataDir]);
+  const settings = await apackDb(['query', 'return query.of(EARS.Entity.Settings).exists()', '--data-dir', dataDir]);
   expect(settings.stdout, 'the settings are still there').toBe('true');
 });

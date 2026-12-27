@@ -4,9 +4,8 @@ import { compileSettingsCatalog } from '../features/settings/validation.ts';
 import { secretRedaction } from '../secrets/redaction.ts';
 // oxlint-disable-next-line apack/reserved -- this is `createHostRuntime`
 import { _installProjections, type HostRuntime, type RootEvents } from '@apackdev/sdk/runtime';
-import { _guardBareWrites } from '@apackdev/sdk/runtime/internals';
+import { isEarsError, type EarsClock, type OpenEars } from '@apackdev/sdk/ears';
 import type { AppSettings } from '@apackdev/sdk';
-import type { EarsClock, EarsDatabase, EarsEngine } from '@elmdb/ears';
 import type { PackRegistry } from '../packs/registry.ts';
 import type { StopPack } from '../packs/runtime/start.ts';
 import { createAppData } from './app-data.ts';
@@ -24,6 +23,7 @@ import {
 
 /** The app's own process holds every terminal session open; see the function's own note for why it is here */
 export { connectTerminalView, holdTerminalSessions, type TerminalViewConnection, type TerminalViewWindow };
+import { beforeSettingsCommit } from '../database/settings-row.ts';
 import { createSettingsStore } from '../features/settings/be/store.ts';
 
 import { inference } from './inference.ts';
@@ -50,15 +50,13 @@ const TIMERS: Pick<EarsClock, 'after'> = {
 };
 
 export interface HostRuntimeOptions {
-  /** The app's database, which appData works on */
-  database: EarsDatabase;
+  /** The app's data: packs get it without the engine, which the services have */
+  data: OpenEars;
   /**
-   * The run history's database and its engine, which runHistory works on and appData backs up and resets with the
-   * app's database: the app's (`openRunHistory`), a test's in a temporary directory (`_openTestRunHistory()`)
+   * The run history, a database of its own, which appData backs up and resets with the app's: the app's own
+   * (`openRunHistory`), or a test's in a temporary directory (`_openTestRunHistory()`)
    */
-  runHistory: { database: EarsDatabase; engine: EarsEngine };
-  /** The app's engine: packs get its operations, the services its `admin` too */
-  engine: EarsEngine;
+  runHistory: OpenEars;
   /** The app's event bus */
   transport: { rootEvents: RootEvents };
   /** The app's registered packs (`createPackRegistry()`): packs read them through the SDK, the services reset them and apply their content */
@@ -77,9 +75,8 @@ export interface HostRuntimeOptions {
 export function createHostRuntime({
   transport,
   appVersion,
-  database,
+  data,
   runHistory,
-  engine: rawEngine,
   packs,
   stopPack,
   countCalls,
@@ -96,10 +93,11 @@ export function createHostRuntime({
    */
   leaveTerminals(): Promise<void>;
 } {
-  // Enforce that every runtime row mutation runs inside a `@apackdev/state` step or explicit Category B/C `transact()`.
-  const engine = _guardBareWrites(rawEngine, { enforced: true, rows: { rulesOf: packs.getRowRules, defaultsOf: packs.getRowDefaults } });
+  const { engine, ears } = data;
+  // In the running app every row is written in a unit: a step of a machine, a command, or a `transact` of its own
+  ears.requireUnits(true);
   const settings = createSettingsStore({
-    ears: () => engine,
+    ears: () => ears,
     catalog: packs.settingsCatalog,
     onCatalogChanged: packs.onCatalogChanged,
   });
@@ -110,20 +108,15 @@ export function createHostRuntime({
       return appearance === 'system' ? machineTheme() : appearance;
     },
   });
-  const projections = _installProjections(engine, {
-    wants: (type) => type === 'Settings',
-    run: () => {
-      if (!engine.admin.pendingChanges()?.entities['Settings-app']) return;
-      settings.assertValidStoredRow();
-    },
-  });
+  // Before the projections, so that none derives anything from settings that are refused
+  beforeSettingsCommit(engine, settings.assertValidStoredRow);
+  const projections = _installProjections(data);
   packs.catalog.setSettingsAdmission((candidate) => compileSettingsCatalog(candidate).validate(settings.getOverrides()));
-  const runHistoryService = createRunHistory(runHistory.engine);
+  const runHistoryService = createRunHistory(runHistory.ears);
   // The service replaces the data; naming what the app is told about it belongs here, with the wiring
   const { replacedElsewhere, ...appData } = createAppData({
-    database,
-    engine,
-    history: { service: runHistoryService, database: runHistory.database, engine: runHistory.engine },
+    data,
+    history: { service: runHistoryService, engine: runHistory.engine },
     registry: packs,
     settings,
     stopPack,
@@ -133,10 +126,9 @@ export function createHostRuntime({
   let cancelRefresh: (() => void) | undefined;
   /** Runs once a burst of commits from elsewhere has passed. Nothing waits on this timer to catch what it throws, and an uncaught error ends the process */
   const refreshAfterBurst = () => {
-    if (cancelRefresh || database.isOpen === false || runHistory.database.isOpen === false) return;
+    if (cancelRefresh) return;
     const run = () => {
       cancelRefresh = undefined;
-      if (database.isOpen === false || runHistory.database.isOpen === false) return;
       try {
         // Either database: a tool resets the run history first, and may stop before the app's
         if (engine.admin.replacedElsewhere() !== undefined || runHistory.engine.admin.replacedElsewhere() !== undefined) {
@@ -147,6 +139,8 @@ export function createHostRuntime({
           return;
         }
       } catch (error) {
+        // The app has stopped since
+        if (isEarsError(error) && error.code === 'CLOSED') return;
         logger.error('Asking whether another process replaced the data failed:', error as Error);
       }
       try {
@@ -192,7 +186,7 @@ export function createHostRuntime({
     catchUpProjections: projections.catchUp,
     leaveTerminals: () => terminal.shutdown(),
     transport,
-    ears: engine,
+    ears,
     packs,
     appVersion,
     redaction: secretRedaction,
@@ -200,16 +194,16 @@ export function createHostRuntime({
       diagnostics: {
         calls: {
           start() {
-            engine.admin.calls.start();
-            runHistory.engine.admin.calls.start();
+            ears.calls.start();
+            runHistory.ears.calls.start();
           },
-          report: () => ({ app: engine.admin.calls.report(), runHistory: runHistory.engine.admin.calls.report() }),
-          stop: () => ({ app: engine.admin.calls.stop(), runHistory: runHistory.engine.admin.calls.stop() }),
+          report: () => ({ app: ears.calls.report(), runHistory: runHistory.ears.calls.report() }),
+          stop: () => ({ app: ears.calls.stop(), runHistory: runHistory.ears.calls.stop() }),
         },
       },
     }),
     services: {
-      onboarding: createOnboarding(engine),
+      onboarding: createOnboarding(ears),
       appData,
       runHistory: runHistoryService,
       inference,

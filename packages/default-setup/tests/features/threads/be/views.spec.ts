@@ -10,11 +10,12 @@ import { testCalls, testRootEvents } from '@apackdev/sdk/testing';
 import { createReply } from '#features/agents/be/reply.ts';
 import { addSession, addTurn, turnById } from '#features/agents/be/repository.ts';
 import { threadCommands, chatCommands } from '#features/threads/be/repository/index.ts';
-import { transact, write } from '#generated/ears.ts';
+import { destroy, transact, update } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import type { ChatPage, ChatStart } from '#features/threads/be/types.ts';
 import type { Message } from '#features/threads/entities.ts';
 import type { ArtifactRow } from '#features/threads/be/artifacts.ts';
+import type { ThreadList } from '#features/threads/be/thread-list.ts';
 import { artifactService } from '#features/threads/be/services/artifact.ts';
 
 /** The connection a window asks on */
@@ -133,7 +134,7 @@ describe('the threads views', () => {
 
     const whole = app.watchView('threads', 'artifact', { id: plan });
     expect(await whole.next()).toMatchObject({ ok: true, value: { id: plan, title: 'Plan', content: '# One' } });
-    write(plan).destroy();
+    destroy(plan);
     await untilGone(whole);
   });
 
@@ -148,16 +149,19 @@ describe('the threads views', () => {
     await made.next();
     await detail.next();
 
+    const list = app.watchView<ThreadList>('threads', 'threads', { limit: 10 });
+    await list.next();
     testCalls().start();
     thread('Unrelated');
+    await list.next();
+    const ran = testCalls()
+      .stop()
+      .watches.map(({ label }) => label.split(' · ')[1]);
+    expect(ran, 'the list has another thread').toContain('threads');
+    for (const view of ['chat', 'artifacts', 'detail']) expect(ran, `another thread is nothing to ${view}`).not.toContain(view);
+
     transact(() => artifactService.create({ artifactType: 'markdown', title: 'Tasks', content: '', threadId: id }));
     expect(await made.next()).toMatchObject({ ok: true, value: [{ title: 'Tasks' }] });
-    const { watches } = testCalls().stop();
-    expect(watches.length).toBeGreaterThan(0);
-    expect(
-      watches.reduce((sum, watch) => sum + watch.skipped, 0),
-      'the unrelated thread does not queue these views',
-    ).toBe(0);
 
     const message = say(id, 'Hello');
     expect(await chat.next()).toMatchObject({ ok: true, value: { messageIds: [message] } });
@@ -176,7 +180,7 @@ describe('what a window asks the threads system', () => {
 
   it('answers what its chat starts from: the thread to open, the settings', async () => {
     const [visited, last] = [thread('Visited last'), thread('Made last')];
-    write(last).set('timestamp', Date.now() - 1000);
+    update(last, { timestamp: Date.now() - 1000 });
     threadCommands.markAsVisited(visited);
     const app = await connected();
 

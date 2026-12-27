@@ -23,7 +23,7 @@ import { _settingsAdmin, type SettingsAdmin } from '@apackdev/sdk/services';
 import type { Pack } from '@apackdev/sdk/define';
 import { bindPack, createPackRegistry, type LoadedPack } from '@apackdev/host/packs';
 import { createApplicationSystem, createDeveloper, createOnboarding, createPacks, hostPack } from '@apackdev/host/features';
-import { HOST_ENTITY_TYPES } from '@apackdev/host/app-state';
+import { HOST_ENTITIES } from '@apackdev/host/app-state';
 import { createSettingsStore, settingsDefinitionProblems } from '@apackdev/host/settings';
 import { describePack, getSettingsCatalog, onPackCatalogChanged, type PackManifest } from '@apackdev/sdk/framework';
 import { sendToRunningApps, setAppPacks, stopRunningApps } from './app.ts';
@@ -102,11 +102,9 @@ function storedBy({ registration: { ears } }: LoadedPack) {
   return {
     entityTypes: Object.values(ears?.entities ?? {}),
     relationKinds: Object.values(ears?.relKinds ?? {}),
-    roles: Object.values(ears?.roles ?? {}),
     rowRules: ears?.rowRules,
     rowDefaults: ears?.defaults,
     relationRules: ears?.relationRules,
-    ranks: ears?.ranks,
   };
 }
 
@@ -260,8 +258,8 @@ export async function setupPackTests(options: PackTestOptions): Promise<void> {
   setAppPacks(registry, manifest.id);
   startTestRuntime({
     ...stored,
-    // The host's entity types (AppState) too: the app's state lives in the database, as in the app
-    entityTypes: [...HOST_ENTITY_TYPES, ...stored.entityTypes],
+    // What the host stores too, the app's state and the settings, which live in the database as they do in the app
+    rowRules: { ...HOST_ENTITIES, ...stored.rowRules },
     packs: runtimePacks,
     serviceOverrides: serviceMocks,
     ...(options.clock && { clock: options.clock }),

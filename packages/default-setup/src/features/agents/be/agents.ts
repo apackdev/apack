@@ -2,7 +2,7 @@
 // runner's (`turn.ts`).
 import { afterCommit } from '@apackdev/sdk/ears';
 import type { CommandScope } from '@apackdev/sdk/framework';
-import { query, transact, write } from '#generated/ears.ts';
+import { query, transact, update } from '#generated/ears.ts';
 import { tell } from '#generated/events.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { chatCommands, threadCommands } from '#features/threads/be/repository/index.ts';
@@ -78,7 +78,7 @@ export function placeFor(
   said: string,
   { refuse }: Refusing<'gone' | 'no-agent'>,
 ): Place {
-  const found = threadId ? query.ids(threadId).ofType('Thread').pickOne(['agent', 'plan']) : undefined;
+  const found = threadId ? query.ids(threadId).ofType('Thread').first(['agent', 'plan']) : undefined;
   if (threadId && !found) throw refuse('gone', 'This thread was deleted');
   const provider = agent ?? found?.agent ?? agentOfNewThreads().id;
   if (!PROVIDERS.some(({ id }) => id === provider)) throw refuse('no-agent', `There's no agent "${provider}". Choose another one.`);
@@ -86,7 +86,7 @@ export function placeFor(
 
   const thread = threadId ?? threadCommands.create({ topic: topicFrom(said), instructions: '' }).id;
   if (!threadId) threadCommands.markAsVisited(thread);
-  write(thread).setMany({ agent: provider, plan: plans });
+  update(thread, { agent: provider, plan: plans });
   const session = threadId
     ? sessionFor(thread, provider)
     : addSession({ thread, provider, cwd: folder, ...(pickFolder && { asksFolder: true }) });
@@ -143,7 +143,7 @@ export function stop({ threadId }: { threadId: IdOf }): void {
 
 /** Takes back a message that waits. One whose turn has begun stays: its agent was told of it */
 export function unqueue({ messageId }: { messageId: IdOf }, { refuse }: Refusing<'under-way'>): void {
-  const id = query.ids(messageId).ofType('Message').pickOne(['turn'])?.turn;
+  const id = query.ids(messageId).ofType('Message').first(['turn'])?.turn;
   const turn = id && turnById(id);
   if (!turn) return;
   if (turn.state !== 'queued') throw refuse('under-way', 'The agent has already started on this message. Stop it instead.');
@@ -184,7 +184,7 @@ function act(asked: AskedOfUser, response: RequestAnswer): Answered {
   if (request.kind === 'plan' && response.kind === 'plan') {
     const approved = afresh || response.decision === 'approve';
     changePlan(request.artifactId, { status: approved ? 'approved' : 'rejected' });
-    if (approved) write(turn.thread).set('plan', false);
+    if (approved) update(turn.thread, { plan: false });
   }
 
   if (afresh || saysNo(request, response)) {
@@ -218,7 +218,7 @@ function carryOutAfresh(session: IdOf, { plan, settings }: PlanRequest): IdOf {
   const { provider, cwd, worktreeOf, addDirs, settings: changed } = sessionById(session)!;
   const { id: thread } = threadCommands.create({ topic: headingOf(plan) ?? 'Implementation plan', instructions: '' });
   threadCommands.markAsVisited(thread);
-  write(thread).setMany({ agent: provider, plan: false });
+  update(thread, { agent: provider, plan: false });
   const own = addSession({ thread, provider, cwd, worktreeOf, addDirs, settings: { ...changed, ...settings } });
   say(thread, own, { text: `Implement the following plan:\n\n${plan}`, plan: false });
   return thread;

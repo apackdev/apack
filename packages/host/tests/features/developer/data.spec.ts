@@ -1,15 +1,33 @@
 // What the Data page reads: every type and its rows, whatever pack they are of.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { boundEars } from '@apackdev/sdk/ears';
-import { resetTestData, startTestRuntime } from '@apackdev/sdk/testing';
+import { _testData, resetTestData, startTestRuntime } from '@apackdev/sdk/testing';
 import { cellOf, type RowsRequest } from '../../../src/features/developer/data.ts';
 import { deleteRow, readCatalog, readRow, readRows } from '../../../src/features/developer/be/data.ts';
 
-startTestRuntime({ entityTypes: ['Memo', 'Tag'], relationKinds: ['tagged', 'follows'], roles: ['front_page'] });
+const optional = <T extends object>(field: T) => ({ ...field, optional: true, nullable: true });
+startTestRuntime({
+  rowRules: {
+    Memo: {
+      fields: {
+        title: optional({ type: 'string' }),
+        rank: optional({ type: 'number' }),
+        zeta: optional({ type: 'number' }),
+        alpha: optional({ type: 'boolean' }),
+        state: optional({ type: 'string' }),
+        data: optional({ type: 'any' }),
+        body: optional({ type: 'any' }),
+      },
+    },
+    Tag: { fields: { name: optional({ type: 'string' }), count: optional({ type: 'number' }) } },
+  },
+  relationKinds: ['tagged'],
+  relationRules: { follows: {}, tagged: { weighted: true } },
+});
 beforeEach(() => resetTestData());
 
 type Fields = Record<string, unknown>;
-const add = (type: string, fields: Fields) => boundEars().create(type, fields).id();
+const add = (type: string, fields: Fields) => boundEars().create(type, fields);
 const rowsOf = (request: Partial<RowsRequest> = {}) => readRows({ type: 'Memo', from: 0, count: 50, ...request })!;
 /** What the rows of a page have in one column */
 const column = (page: ReturnType<typeof rowsOf>, field = 'title') => {
@@ -20,16 +38,15 @@ const column = (page: ReturnType<typeof rowsOf>, field = 'title') => {
 describe('what the database holds', () => {
   it('is every type with how many rows it has and what they have, and every kind of link', () => {
     const memo = add('Memo', { title: 'One', rank: 1 });
-    boundEars()
-      .write(memo)
-      .link('tagged', add('Tag', { name: 'red' }));
+    boundEars().trash(add('Memo', { title: 'Thrown away' }));
+    boundEars().link(memo, 'tagged', add('Tag', { name: 'red' }));
 
-    const { types, relations, roles } = readCatalog();
+    const { types, relations } = readCatalog();
 
     expect(types.find(({ name }) => name === 'Memo')).toMatchObject({ rows: 1, fields: expect.arrayContaining(['title', 'rank']) });
     expect(types.find(({ name }) => name === 'Tag')).toMatchObject({ rows: 1 });
-    expect(relations).toContainEqual({ kind: 'tagged', count: 1 });
-    expect(roles).toContain('front_page');
+    expect(relations).toEqual(['follows', 'tagged']);
+    expect(rowsOf().total, 'the list says another number of rows than their table').toBe(1);
   });
 });
 
@@ -90,9 +107,9 @@ describe('the rows of a type', () => {
   });
 
   it('say how many were looked through when there are more', () => {
-    const ears = boundEars();
-    ears.transact(() => {
-      for (let index = 0; index < 5_010; index++) ears.create('Memo', { title: `memo number ${index}` });
+    const { engine, ears } = _testData();
+    engine.batch((batch) => {
+      for (let index = 0; index < 5_010; index++) batch.create('Memo', { title: `memo number ${index}`, createdAt: ears.now() });
     });
 
     const page = rowsOf({ filter: 'number', count: 2 });
@@ -104,9 +121,7 @@ describe('the rows of a type', () => {
 
   it('in the trash are apart from the others', () => {
     add('Memo', { title: 'Kept' });
-    boundEars()
-      .write(add('Memo', { title: 'Thrown away' }))
-      .trash();
+    boundEars().trash(add('Memo', { title: 'Thrown away' }));
 
     expect(column(rowsOf())).toEqual(['Kept']);
     expect(rowsOf().total).toBe(1);
@@ -117,22 +132,19 @@ describe('the rows of a type', () => {
 });
 
 describe('a row', () => {
-  it('has all its fields, its roles, and what it is linked to in both directions', () => {
+  it('has all its fields, and what it is linked to in both directions', () => {
     const ears = boundEars();
     const first = add('Memo', { title: 'First', body: { lines: [0, false, ''] } });
     const second = add('Memo', { title: 'Second' });
     const red = add('Tag', { name: 'red' });
     const plain = add('Tag', { count: 1 });
-    ears
-      .write(first)
-      .link('tagged', red, { info: { by: 'hand' } })
-      .link('tagged', plain)
-      .grant('front_page');
-    ears.write(second).link('follows', first);
+    ears.link(first, 'tagged', red, { info: { by: 'hand' } });
+    ears.link(first, 'tagged', plain, { weight: 2 });
+    ears.link(second, 'follows', first);
 
     const row = readRow({ id: first })!;
 
-    expect(row).toMatchObject({ id: first, type: 'Memo', isInTrash: false, roles: ['front_page'] });
+    expect(row).toMatchObject({ id: first, type: 'Memo', isInTrash: false });
     expect(row.fields.map(({ name }) => name)).toEqual(['title', 'body', 'createdAt', 'updatedAt']);
     expect(row.fields[1]).toEqual({ name: 'body', value: { lines: [0, false, ''] } });
     expect(row.links).toEqual([
@@ -142,7 +154,7 @@ describe('a row', () => {
         count: 2,
         rows: [
           { id: red, type: 'Tag', title: 'red', info: { by: 'hand' } },
-          { id: plain, type: 'Tag' },
+          { id: plain, type: 'Tag', weight: 2 },
         ],
       },
       { kind: 'follows', direction: 'in', count: 1, rows: [{ id: second, type: 'Memo', title: 'Second' }] },
@@ -153,8 +165,8 @@ describe('a row', () => {
     const ears = boundEars();
     const memo = add('Memo', { title: 'One' });
     const old = add('Tag', { name: 'old' });
-    ears.write(memo).link('tagged', old);
-    ears.write(old).trash();
+    ears.link(memo, 'tagged', old);
+    ears.trash(old);
     expect(readRow({ id: memo })!.links[0]).toMatchObject({ count: 1, rows: [{ id: old, title: 'old', isInTrash: true }] });
   });
 
@@ -162,7 +174,7 @@ describe('a row', () => {
     const ears = boundEars();
     const memo = add('Memo', { title: 'Popular' });
     ears.transact(() => {
-      for (let index = 0; index < 60; index++) ears.write(add('Memo', { title: `${index}` })).link('follows', memo);
+      for (let index = 0; index < 60; index++) ears.link(add('Memo', { title: `${index}` }), 'follows', memo);
     });
     const [follows] = readRow({ id: memo })!.links;
     expect(follows).toMatchObject({ count: 60 });
@@ -171,9 +183,9 @@ describe('a row', () => {
 
   it('is there from the trash too, and says so; one that was deleted is not', () => {
     const memo = add('Memo', { title: 'One' });
-    boundEars().write(memo).trash();
+    boundEars().trash(memo);
     expect(readRow({ id: memo })).toMatchObject({ isInTrash: true });
-    boundEars().write(memo).destroy();
+    boundEars().destroy(memo);
     expect(readRow({ id: memo })).toBeNull();
     expect(readRow({ id: 'not an id' })).toBeNull();
   });
@@ -191,7 +203,7 @@ describe('deleting a row', () => {
   it('takes its links along, and says whether there was one', () => {
     const memo = add('Memo', { title: 'One' });
     const red = add('Tag', { name: 'red' });
-    boundEars().write(memo).link('tagged', red);
+    boundEars().link(memo, 'tagged', red);
 
     expect(deleteRow({ id: red })).toBe(true);
 

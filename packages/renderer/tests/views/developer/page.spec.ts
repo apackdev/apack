@@ -16,8 +16,7 @@ const catalog: DataCatalog = {
     { name: 'Note', rows: 1, fields: ['title'] },
     { name: 'Thread', rows: 2, fields: ['label', 'status'] },
   ],
-  relations: [{ kind: 'contains', count: 4 }],
-  roles: [],
+  relations: ['contains'],
 };
 
 let sys: ReturnType<typeof windowSystem>;
@@ -50,7 +49,7 @@ const start = () =>
         ],
         total: 1,
       }),
-      row: ({ id }) => ({ id, type: 'Note', isInTrash: false, fields: [], roles: [], links: [] }),
+      row: ({ id }) => ({ id, type: 'Note', isInTrash: false, fields: [], links: [] }),
       log: () => ({
         file: '/logs/app-events.log',
         lines: [],
@@ -137,13 +136,13 @@ describe('the list of what the database holds', () => {
   it('leads to code that shows a field or a link, and in a console to code for a type too', async () => {
     await open();
     await choose('Links', 'contains');
-    expect(editor()!.value).toContain("findRelations({ kind: 'contains' })");
+    expect(editor()!.value).toContain("hasLink({ relKinds: ['contains'] })");
     await choose('Types', 'Note');
-    expect(editor()!.value).toContain("query('Note')");
+    expect(editor()!.value).toContain("query.of('Note')");
     await show('Transaction');
     await choose('Fields', 'status');
     expect(editor()!.getAttribute('aria-label')).toBe('Transaction');
-    expect(editor()!.value).toContain("has('status')");
+    expect(editor()!.value).toContain("where('status', { isPresent: true })");
   });
 
   it('takes the place of code a person wrote, when they cannot see it, only once they say so', async () => {
@@ -161,7 +160,7 @@ describe('the list of what the database holds', () => {
     await show('Rows');
     confirms = () => true;
     await choose('Fields', 'status');
-    expect(editor()!.value).toContain("has('status')");
+    expect(editor()!.value).toContain("where('status', { isPresent: true })");
     await show('Rows');
     await choose('Fields', 'label');
     expect(prompts.confirmations, 'what the list put there is nobody’s').toHaveLength(2);
@@ -173,7 +172,7 @@ describe('the list of what the database holds', () => {
     editor()!.value = 'return mine';
     editor()!.dispatchEvent(new Event('input', { bubbles: true }));
     await choose('Types', 'Note');
-    expect(editor()!.value).toContain("query('Note')");
+    expect(editor()!.value).toContain("query.of('Note')");
     expect(prompts.confirmations).toEqual([]);
   });
 

@@ -1,7 +1,7 @@
 // apack db runs: the flow runs in a data dir's run history, newest first, or one run's whole tree
 import * as fs from 'node:fs';
 import { _appDataPaths } from '@apackdev/sdk/utils';
-import type { EARS } from '@elmdb/ears';
+import type { EARS } from '@apackdev/sdk/ears';
 import { _createRunHistory, type FlowRunNode, type RunNodeId } from '@apackdev/sdk/services';
 import { findRunningApp, openRunHistory } from '@apackdev/host/database';
 import { toJSON } from './output.ts';
@@ -46,10 +46,9 @@ export async function dbRuns(args: string[], io: DbIo): Promise<void> {
   const running = findRunningApp(target);
   if (running) io.err(`Warning: apack is running on it (${running.why}); this reads what it has committed`);
 
-  // History is read, never changed, so this works while the app runs. Read-only data.mdb still requires
-  // writable reader registration in lock.mdb.
+  // History is read, never changed, so this works while the app runs
   using runs = openRunHistory(dir, { readOnly: true });
-  const history = _createRunHistory(runs.engine);
+  const history = _createRunHistory(runs.ears);
   if (typeof values.run === 'string') {
     const tree = history.tree(values.run as RunNodeId);
     if (!tree) throw new Error(`No run node ${values.run} in the run history`);

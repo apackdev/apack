@@ -1,30 +1,22 @@
 // What a pack stores, held to the rules of the database itself. The app opens one database for all its packs, so a pack with
-// a field, an index or a rank the engine doesn't take would keep the whole app from starting.
-import type { EngineSchema } from '@elmdb/ears';
+// a field or an index that it doesn't take would keep the whole app from starting.
 import { createTemporaryDatabases } from '@elmdb/ears/database';
-import type { FeatureManifest, PackManifest } from '@apackdev/sdk/framework';
+import type { PackManifest } from '@apackdev/sdk/framework';
+import { _engineSchema } from '@apackdev/sdk/runtime/internals';
 
-/** What the database doesn't take of what a pack stores, each as the engine says it */
+/** What the database doesn't take of what a pack stores, each as the SDK or the database says it */
 export function databaseProblems({ features }: PackManifest): string[] {
+  const declared = Object.values(features);
   try {
-    createTemporaryDatabases()
-      .open(schemaWith(Object.values(features)))
-      .dispose();
+    const schema = _engineSchema({
+      entities: Object.assign({}, ...declared.map(({ entities }) => entities)),
+      relations: Object.assign({}, ...declared.map(({ relations }) => relations)),
+    });
+    createTemporaryDatabases().open({ schema }).dispose();
     return [];
   } catch (error) {
-    const [first = '', ...listed] = (error as Error).message.split('\n');
-    return (listed.length > 0 ? listed : [first]).map((problem) => `The database doesn't take ${problem.trim()}`);
+    // All that is wrong with the schema comes in one message, each beginning with the place of it
+    const problems = (error as Error).message.split(/; (?=(?:types|relations)\.)/);
+    return problems.map((problem) => `The database doesn't take ${problem}`);
   }
-}
-
-/** The database's schema with what these features declare */
-function schemaWith(features: readonly FeatureManifest[]): EngineSchema {
-  const declared = <Part extends 'entities' | 'relations' | 'ranks'>(part: Part) =>
-    Object.assign({}, ...features.map((feature) => feature[part])) as Record<string, NonNullable<FeatureManifest[Part]>[string]>;
-  return {
-    types: declared('entities'),
-    relations: declared('relations'),
-    roles: features.flatMap(({ roles = [] }) => roles),
-    ranks: declared('ranks'),
-  };
 }

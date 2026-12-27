@@ -5,11 +5,11 @@ import { state } from '@apackdev/state';
 import { startTestRuntime, takeSystemErrors, testRootEvents } from '@apackdev/sdk/testing';
 import { untypedTell, type Message } from '@apackdev/sdk/events';
 import { createAppBus, type BackendBus } from '../../src/bus/index.ts';
-import { HOST_ENTITY_TYPES } from '../../src/app-state/index.ts';
+import { HOST_ENTITIES } from '../../src/app-state/index.ts';
 import { createPackRegistry } from '../../src/packs/registry.ts';
 
 const registry = createPackRegistry();
-startTestRuntime({ entityTypes: HOST_ENTITY_TYPES, packs: registry });
+startTestRuntime({ rowRules: HOST_ENTITIES, packs: registry });
 
 const MEMOS = 'memo-pack/memos';
 

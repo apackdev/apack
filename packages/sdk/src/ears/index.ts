@@ -1,142 +1,140 @@
 /**
- * The app's engine, and the engine operations pack code calls without holding one. `@elmdb/ears` keeps no
- * engine of its own: an operation there is a member of the engine you hold (`engine.create(...)`). Here, the
- * engine is the one this process bound — the app's (`bindHost`), a test's (`startTestRuntime`) or a tool's
- * (`_bindEars`) — and each function acts on it, throwing naming how to bind one when none is.
+ * The data this process has bound, and the operations on it. The app binds its own (`bindHost`), a test its test
+ * runtime's (`startTestRuntime`) and a tool what it opened (`_bindEars`). Each function here acts on that one, and
+ * throws while there is none.
  *
- * A pack's typed operations are its `#generated/ears`, which is `packEars` over its schema. The `untyped*` functions
- * here are their unchecked twins; the rest have no typed form.
+ * A pack writes and reads through its `#generated/ears`, which is `packEars` typed by its own entities. The `untyped…`
+ * functions here are the same without the compiler's check, for a type known only as the code runs.
  *
- * It is also all of `@elmdb/ears`, re-exported: a pack depends on the SDK alone and names EARS through here.
+ * It is elmdb underneath (`create-ears.ts`), whose engine whoever opened the database keeps: a pack depends on this SDK
+ * alone.
  *
  * @packageDocumentation
  */
-import {
-  defineEars,
-  type CallSiteNaming,
-  type Create,
-  type EARS,
-  type Ears,
-  type Query,
-  type Upsert,
-  type Write,
-  type WriteBuilder,
-} from '@elmdb/ears';
-import type { PackEars, PackEarsSchema } from '../generated/index.ts';
-import { _afterUnitCommit, _ensureUnitTracking, _runSavepoint, _updateRow } from './write-unit-guard.ts';
+import type { AppEars } from './create-ears.ts';
+import type { Catalog, EarsSchema, Ears, TypedEars, TypedQuery, UntypedSchema } from './types.ts';
 
-// All of EARS, so that a pack names apack's SDK alone and loads the EARS that SDK was built with
-export * from '@elmdb/ears';
-export { _afterUnitCommit, _registerEnforcedWriteUnitReader, WROTE_OUTSIDE_A_STEP, WriteOutsideUnitError } from './write-unit-guard.ts';
+export { EarsError, isEarsError, type AfterClock as EarsClock, type EarsErrorCode } from '@elmdb/ears';
+export type { AppEars, EarsOptions, OpenEars, RowFacts } from './create-ears.ts';
+export type { CallCounting, CallReport, CallSite, WatchCount } from './calls.ts';
+export type { DataRules, EmbedRule, FieldRule, FieldType, RelationRules, RowRules } from './row-rules.ts';
+export { entityTypeOf } from './row-ids.ts';
+export { RESERVED_FIELDS } from './types.ts';
+export type {
+  BaseEntity,
+  Catalog,
+  Changes,
+  Condition,
+  CreateFields,
+  EARS,
+  Ears,
+  EarsSchema,
+  Edge,
+  EntityNameArg,
+  EntityShapes,
+  LinkFilter,
+  LinkOptions,
+  NewRow,
+  OptionalField,
+  QueryBuilder,
+  QueryOptions,
+  RequiredField,
+  RowArg,
+  RowIdentity,
+  SearchHighlights,
+  QueryPlan,
+  SearchHit,
+  SearchOptions,
+  ShapeOf,
+  ShortCode,
+  ShortCodeIdentity,
+  TypedEars,
+  TypedQuery,
+  UntypedSchema,
+  WatchObserver,
+  Watching,
+  WeightedLinkOptions,
+  WhereValue,
+  WritableField,
+  WriteOptions,
+} from './types.ts';
+export { _registerEnforcedWriteUnitReader, WROTE_OUTSIDE_A_STEP, WriteOutsideUnitError } from './write-unit.ts';
 
-let bound: Ears | undefined;
+let bound: AppEars | undefined;
 
-/** The error an engine use with none bound throws */
-const NO_ENGINE_BOUND =
-  'No EARS engine is bound: the app binds its engine when it starts (bindHost from @apackdev/sdk/runtime), '
-  + 'unit tests with startTestRuntime() from @apackdev/sdk/testing, and tooling with _bindEars(engine)';
+/** The error of using the data while none is bound */
+const NONE_BOUND =
+  'No data is bound: the app binds its own when it starts (bindHost from @apackdev/sdk/runtime), '
+  + 'unit tests with startTestRuntime() from @apackdev/sdk/testing, and tooling with _bindEars(ears)';
 
 /**
- * Makes `engine` the one this process's engine operations act on, or none with `undefined`; returns the one it
- * replaced, so a tool can put it back. Host-only: the app binds its engine through `bindHost`.
+ * Makes `ears` the data this process's operations act on, or none with `undefined`; returns what it replaced, so a
+ * tool can put it back. Host-only: the app binds its own through `bindHost`.
  *
  * @internal
  */
-export function _bindEars(engine: Ears | undefined): Ears | undefined {
+export function _bindEars(ears: AppEars | undefined): AppEars | undefined {
   const previous = bound;
-  if (engine) _ensureUnitTracking(engine);
-  bound = engine;
+  bound = ears;
   return previous;
 }
 
-/**
- * How apack's engines name a call's site (`createEarsEngine`'s `callSites`): EARS' frames by its package's paths, since
- * the development app's API bundles it, and a path cut where two checkouts' or two data directories' paths stop differing.
- *
- * @internal
- */
-export const _EARS_CALL_SITES: CallSiteNaming = {
-  engineFrames: /\/(?:packages\/ears|@elmdb\/ears)\/(?:src|dist)\//,
-  roots: ['/packages/', '/node_modules/', '/packs/'],
-};
-
-/** The engine this process bound; throws when none is */
-export function boundEars(): Ears {
-  if (!bound) throw new Error(NO_ENGINE_BOUND);
+/** What this process has bound, for the app alone: a pack has `boundEars` @internal */
+export function _boundAppEars(): AppEars {
+  if (!bound) throw new Error(NONE_BOUND);
   return bound;
 }
 
-/** `name` on the bound engine, typed as the engine's member */
-const onBound = <K extends keyof Ears>(name: K) =>
-  ((...args: unknown[]) => (boundEars()[name] as (...a: unknown[]) => unknown)(...args)) as unknown as Ears[K];
+/** The data this process has bound; throws when there is none */
+export const boundEars = (): Ears => _boundAppEars();
 
-/**
- * The unchecked query entry points on the bound engine: `untypedQuery(type)`, `.ids(ids)`, `.all()`, which reach no
- * entity in the trash, `.withTrashed` reaching those too, and `.trashed` only those
- */
-export const untypedQuery: Query = Object.assign(((start: unknown) => boundEars().query(start as never)) as unknown as Query, {
-  ids: ((ids) => boundEars().query.ids(ids)) as Query['ids'],
-  all: (() => boundEars().query.all()) as Query['all'],
-  withTrashed: Object.assign(((start: unknown) => boundEars().query.withTrashed(start as never)) as unknown as Query['withTrashed'], {
-    ids: ((ids) => boundEars().query.withTrashed.ids(ids)) as Query['ids'],
-    all: (() => boundEars().query.withTrashed.all()) as Query['all'],
-  }),
-  trashed: Object.assign(((start: unknown) => boundEars().query.trashed(start as never)) as unknown as Query['trashed'], {
-    ids: ((ids) => boundEars().query.trashed.ids(ids)) as Query['ids'],
-    all: (() => boundEars().query.trashed.all()) as Query['all'],
-  }),
-});
-/** `create` on the bound engine, unchecked against any pack's shapes */
-export const untypedCreate: Create = onBound('create');
-/** `upsert` on the bound engine, unchecked against any pack's shapes */
-export const untypedUpsert: Upsert = onBound('upsert');
-/** `write` on the bound engine, unchecked against any pack's shapes */
-export const untypedWrite: Write = onBound('write');
-/**
- * Changes the given fields of an entity on the bound engine, unchecked against any pack's shapes: one that is
- * `undefined` is left alone, and `null` clears one, unless `null` is a value its field takes
- */
-export const untypedUpdate = (id: EARS.EntityId, changes: Readonly<Record<string, unknown>>): WriteBuilder<string> =>
-  _updateRow(boundEars(), id, changes);
+/** Every operation, on whatever is bound as it is called */
+const operations: TypedEars<UntypedSchema> = {
+  query: {
+    of: (...args) => boundEars().query.of(...args),
+    ofTypes: (...args) => boundEars().query.ofTypes(...args),
+    ids: (...args) => boundEars().query.ids(...args),
+    allEntities: (...args) => boundEars().query.allEntities(...args),
+  } as TypedQuery<UntypedSchema>,
+  get: (id) => boundEars().get(id),
+  getField: (id, field) => boundEars().getField(id, field),
+  create: (...args) => boundEars().create(...args),
+  upsert: (type, row) => boundEars().upsert(type, row),
+  update: (id, changes, options) => boundEars().update(id, changes, options),
+  trash: (id, at) => boundEars().trash(id, at),
+  restore: (id) => boundEars().restore(id),
+  destroy: (id) => boundEars().destroy(id),
+  link: (source, kind, target, options) => boundEars().link(source, kind, target, options),
+  unlink: (source, kind, target) => boundEars().unlink(source, kind, target),
+  unlinkAll: (source, kind) => boundEars().unlinkAll(source, kind),
+  transact: (fn) => boundEars().transact(fn),
+  savepoint: (fn) => boundEars().savepoint(fn),
+  // With no data there is no unit to wait for
+  afterCommit: (fn) => (bound ? bound.afterCommit(fn) : fn()),
+  newId: (type) => boundEars().newId(type),
+  now: () => boundEars().now(),
+};
 
-export const transact = onBound('transact');
-
-/**
- * Runs `fn` inside a nested EARS savepoint of the currently open `@apackdev/state` step or `transact()` unit.
- * Throws `WriteOutsideUnitError` (`WROTE_OUTSIDE_A_STEP`) if called outside an open unit (for example,
- * after an `await`), so synchronous steps can express partial rollback cleanly without ever starting
- * a top-level transaction or smuggling post-`await` writes past the write-unit guard.
- */
-export function savepoint<T>(fn: () => T): T {
-  return _runSavepoint(boundEars(), fn);
-}
-
-/**
- * Schedules `fn` to run once the outermost enclosing `transact()` unit on the bound engine commits.
- * Discarded if the enclosing transaction or savepoint rolls back; runs immediately when no transaction
- * is open or no engine is bound.
- */
-export function afterCommit(fn: () => void): void {
-  if (!bound) {
-    fn();
-    return;
-  }
-  _afterUnitCommit(bound, fn);
-}
-
-export const getRelation = onBound('getRelation');
-export const findRelations = onBound('findRelations');
-export const removeRelation = onBound('removeRelation');
-export const getRow = onBound('getRow');
-export const getRoles = onBound('getRoles');
-export const catalog = onBound('catalog');
-export const getSchemaStats = onBound('getSchemaStats');
-export const wouldCreateCycle = onBound('wouldCreateCycle');
-
-/** A pack's operations on the bound engine, typed by its schema: what its `#generated/ears` is */
-export const packEars = <D extends PackEarsSchema>(): PackEars<D> => ({
-  ...defineEars<D>(boundEars),
-  update: untypedUpdate as unknown as PackEars<D>['update'],
-  afterCommit,
+export const {
+  query: untypedQuery,
+  get: untypedGet,
+  getField: untypedGetField,
+  create: untypedCreate,
+  upsert: untypedUpsert,
+  update: untypedUpdate,
+  trash,
+  restore,
+  destroy,
+  link: untypedLink,
+  unlink: untypedUnlink,
+  unlinkAll: untypedUnlinkAll,
+  transact,
   savepoint,
-});
+  afterCommit,
+} = operations;
+
+/** What the data has in it */
+export const catalog = (): Catalog => boundEars().catalog();
+
+/** A pack's operations, typed by its schema: what its `#generated/ears` is */
+export const packEars = <D extends EarsSchema>(): TypedEars<D> => operations as unknown as TypedEars<D>;

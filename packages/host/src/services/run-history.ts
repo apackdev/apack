@@ -1,4 +1,4 @@
-import type { Ears } from '@elmdb/ears';
+import type { Ears } from '@apackdev/sdk/ears';
 import { _createRunHistory, type RunHistory } from '@apackdev/sdk/services';
 import { createLogger } from '@apackdev/sdk/events';
 
@@ -8,7 +8,7 @@ const logger = createLogger('run-history');
 export const RUN_HISTORY_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 
 /**
- * The app's run history over the engine of its database (`openRunHistory`). As it opens, what a session left `active` — the app
+ * The app's run history, in the data of its own database (`openRunHistory`). As it opens, what a session left `active` — the app
  * quit or crashed mid-run — is marked `stopped`, so no run reads as still going after it can't be, and every session
  * that ended more than `RUN_HISTORY_RETENTION_MS` ago is removed with all it ran. A session the app stopped this way
  * ended now, so it is kept for the full period from here.

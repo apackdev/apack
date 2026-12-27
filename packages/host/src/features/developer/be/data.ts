@@ -1,7 +1,6 @@
 // What the Data page reads of the database. Each is a view: it runs again after a commit that changes what it read, so none
 // walks more than it shows, and a filter stops at a bound it names.
-import { boundEars } from '@apackdev/sdk/ears';
-import type { EARS } from '@apackdev/sdk';
+import { boundEars, entityTypeOf, type EARS } from '@apackdev/sdk/ears';
 import { cellOf, type DataCatalog, type DataRow, type DataRows, type LinkedRow, type RowsRequest } from '../data.ts';
 import { parseFilter, passesFilter, type TextFilter } from '../filter.ts';
 
@@ -19,113 +18,123 @@ const TITLES = ['title', 'label', 'name', 'topic', 'shortCode'];
 type Row = Readonly<Record<string, unknown>> & { readonly id: EARS.EntityId };
 
 export function readCatalog(): DataCatalog {
-  const ears = boundEars();
-  const { types, relations, roles } = ears.catalog();
-  return {
-    // A type of a pack that is gone still has its rows, and nothing can read them until the pack is back
-    types: types.filter(({ name }) => ears.isEntityType(name)).map(({ name, count, fields }) => ({ name, rows: count, fields })),
-    relations,
-    roles,
-  };
+  const { types, relations } = boundEars().catalog();
+  return { types: types.map(({ name, count, fields }) => ({ name, rows: count, fields })), relations };
 }
 
 /** The rows `request` asks for, or `null` when there is no such type */
 export function readRows({ type, sort, filter = '', isInTrash = false, from, count }: RowsRequest): DataRows | null {
   const ears = boundEars();
-  if (!ears.isEntityType(type)) return null;
-  const query = isInTrash ? ears.query.trashed : ears.query;
-  const held = ears.catalog().types.find(({ name }) => name === type);
-  const fields = columnsOf(held?.fields ?? []);
-  const all = query(type);
-  const ordered = sort && fields.includes(sort.by) ? all.orderBy(sort.by, sort.isDescending ? 'desc' : 'asc') : all.reverse();
-  const total = isInTrash ? query(type).count() : (held?.count ?? 0);
+  const { types } = ears.catalog();
+  const held = types.find(({ name }) => name === type);
+  if (!held) return null;
+  const names = new Set(types.map(({ name }) => name));
+  const fields = columnsOf(held.fields);
+  const all = isInTrash ? ears.query.of(type, { includeTrashed: true }).where('trashedAt', { isPresent: true }) : ears.query.of(type);
+  const total = all.count();
+  /** Rows after the first `offset` of them, in the order asked for */
+  const page = (offset: number, limit: number): Row[] => {
+    if (sort && fields.includes(sort.by)) {
+      return all
+        .orderBy(sort.by, sort.isDescending ? 'desc' : 'asc')
+        .offset(offset)
+        .limit(limit)
+        .all() as Row[];
+    }
+    // The newest first, which are the last: the database has them in the order they were made
+    const end = Math.max(0, total - offset);
+    const start = Math.max(0, end - limit);
+    return (
+      all
+        .offset(start)
+        .limit(end - start)
+        .all() as Row[]
+    ).toReversed();
+  };
+  const shown = (rows: readonly Row[]) =>
+    rows.map((row) => ({
+      id: row.id,
+      cells: fields.map((field) => (Object.hasOwn(row, field) ? cellOf(row[field], field, (name) => names.has(name)) : null)),
+    }));
 
   // An id is found by its suffix: every row of the type has the type in front of it
   const terms = parseFilter(filter.replaceAll(new RegExp(`\\b${type}-`, 'gi'), ''), fields);
-  const read = (ids: readonly EARS.EntityId[]) => query.ids(ids).pickAll() as Row[];
-  const shown = (ids: readonly EARS.EntityId[]) =>
-    read(ids).map((row) => ({
-      id: row.id,
-      cells: fields.map((field) => (Object.hasOwn(row, field) ? cellOf(row[field], field, (name) => ears.isEntityType(name)) : null)),
-    }));
-  if (terms.length === 0)
-    return {
-      fields,
-      rows: shown(
-        ordered
-          .limit(from + count)
-          .ids()
-          .slice(from),
-      ),
-      total,
-    };
+  if (terms.length === 0) return { fields, rows: shown(page(from, count)), total };
 
-  const searched = ordered.limit(SEARCHED_ROWS).ids();
-  const found: EARS.EntityId[] = [];
-  for (let at = 0; at < searched.length; at += BATCH) {
-    for (const row of read(searched.slice(at, at + BATCH))) if (isFound(row, terms)) found.push(row.id);
+  const searched = Math.min(total, SEARCHED_ROWS);
+  const found: Row[] = [];
+  let matches = 0;
+  for (let at = 0; at < searched; at += BATCH) {
+    for (const row of page(at, Math.min(BATCH, searched - at))) {
+      if (!isFound(row, terms)) continue;
+      if (matches >= from && matches < from + count) found.push(row);
+      matches += 1;
+    }
   }
-  return {
-    fields,
-    rows: shown(found.slice(from, from + count)),
-    total: found.length,
-    ...(searched.length < total && { searched: searched.length }),
-  };
+  return { fields, rows: shown(found), total: matches, ...(searched < total && { searched }) };
 }
 
 /** The row with this id, in the trash or not, or `null` when there is none */
 export function readRow({ id }: { id: string }): DataRow | null {
   const ears = boundEars();
-  const row = ears.getRow(id as EARS.EntityId) as Row | undefined;
+  const row = ears.get(id as EARS.EntityId) as Row | null;
   if (!row) return null;
-  const { id: _id, entityType, role: _role, ...held } = row;
+  const { id: _id, entityType, ...held } = row;
+  const { relations } = ears.catalog();
   return {
     id,
     type: String(entityType),
     isInTrash: held.trashedAt !== undefined,
     fields: columnsOf(Object.keys(held)).flatMap((name) => (name === 'id' ? [] : [{ name, ...bounded(held[name]) }])),
-    roles: ears.getRoles(row.id),
-    links: [...linksOf(row.id, 'out'), ...linksOf(row.id, 'in')],
+    links: (['out', 'in'] as const).flatMap((direction) => linksOf(row.id, direction, relations)),
   };
 }
 
 /** Deletes a row for good, with its links. Whether there was one */
 export function deleteRow({ id }: { id: string }): boolean {
   const ears = boundEars();
-  if (!ears.getRow(id as EARS.EntityId)) return false;
-  ears.write(id as EARS.EntityId).destroy();
+  if (!ears.get(id as EARS.EntityId)) return false;
+  ears.destroy(id as EARS.EntityId);
   return true;
 }
 
-function linksOf(id: EARS.EntityId, direction: 'out' | 'in'): DataRow['links'] {
+function linksOf(id: EARS.EntityId, direction: 'out' | 'in', relations: readonly string[]): DataRow['links'] {
   const ears = boundEars();
-  const relations = Map.groupBy(ears.findRelations(direction === 'out' ? { source: id } : { target: id }), ({ kind }) => kind);
-  return Array.from(relations, ([kind, edges]) => {
-    const first = edges.slice(0, LINKED_ROWS).map((edge) => ({ edge, end: direction === 'out' ? edge.target : edge.source }));
-    const ends = ears.query.withTrashed.ids(first.map(({ end }) => end)).pick([...TITLES, 'trashedAt']) as Row[];
-    const byId = new Map(ends.map((row) => [row.id, row]));
-    const rows = first.map(({ edge, end }): LinkedRow => {
-      const row = byId.get(end);
-      const title = TITLES.map((field) => row?.[field]).find((each) => typeof each === 'string' && each !== '') as string | undefined;
-      return {
-        id: end,
-        type: end.slice(0, end.indexOf('-')),
-        ...(title !== undefined && { title }),
-        ...(row?.trashedAt !== undefined && { isInTrash: true }),
-        ...(edge.info !== undefined && { info: edge.info }),
-        ...(edge.weight !== undefined && { weight: edge.weight }),
-      };
-    });
-    return { kind, direction, count: edges.length, rows };
-  });
+  const row = ears.query.ids(id, { includeTrashed: true });
+  const edges = direction === 'out' ? row.outEdges(relations) : row.inEdges(relations);
+  return Array.from(
+    Map.groupBy(edges, ({ relKind }) => relKind),
+    ([kind, links]) => {
+      const first = links.slice(0, LINKED_ROWS).map((link) => ({ link, end: direction === 'out' ? link.targetId : link.sourceId }));
+      const ends = ears.query
+        .ids(
+          first.map(({ end }) => end),
+          { includeTrashed: true },
+        )
+        .all() as Row[];
+      const byId = new Map(ends.map((end) => [end.id, end]));
+      const rows = first.map(({ link, end }): LinkedRow => {
+        const held = byId.get(end);
+        const title = TITLES.map((field) => held?.[field]).find((each) => typeof each === 'string' && each !== '') as string | undefined;
+        return {
+          id: end,
+          type: entityTypeOf(end),
+          ...(title !== undefined && { title }),
+          ...(held?.trashedAt !== undefined && { isInTrash: true }),
+          ...(link.info !== null && { info: link.info }),
+          ...(link.weight !== 1 && { weight: link.weight }),
+        };
+      });
+      return { kind, direction, count: links.length, rows };
+    },
+  );
 }
 
 /** Field names in the order of columns: what a row is, what it is called, the rest, and when it was written */
 function columnsOf(fields: readonly string[]): string[] {
   const last = ['createdAt', 'updatedAt', 'trashedAt'];
   const rank = (field: string) => (TITLES.includes(field) ? TITLES.indexOf(field) : TITLES.length + 1 + last.indexOf(field) + 1);
-  const named = fields.filter((field) => field !== 'id' && field !== 'entityType' && field !== 'role');
-  return ['id', ...named.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b))];
+  return ['id', ...fields.toSorted((a, b) => rank(a) - rank(b) || a.localeCompare(b))];
 }
 
 /** Whether the row passes, by what its fields hold and not by what they are called */

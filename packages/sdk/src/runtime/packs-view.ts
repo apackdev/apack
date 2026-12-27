@@ -15,11 +15,10 @@ import type { HelpCatalog } from '../framework/pack-help.ts';
 import { _isBackendHostBound, _boundBackendHost } from './backend-port.ts';
 import { _isFeHostBound, boundFeHost } from './fe-host.ts';
 
-/** Entity types, relation kinds and roles by the name they're declared under (their EARS constants) */
+/** Entity types by their names, and relation kinds by theirs in capitals, as `EARS.RelKind.CITES` names one */
 export interface EarsNames {
   entities: Record<string, string>;
   relKinds: Record<string, string>;
-  roles: Record<string, string>;
 }
 
 /** What backend and frontend code both look up in the registered packs */
@@ -61,7 +60,7 @@ export interface PackRegistryView extends PackExtensionsView {
   /** The surfaces whose pack says whether the menu shows them before the user says so */
   surfaceDefaults(): Readonly<Record<string, boolean>>;
   help(): HelpCatalog;
-  /** The entity types, relation kinds and roles of the app and of every registered pack, by the name each declares them under */
+  /** The entity types and relation kinds of the app and of every registered pack, by the name each declares them under */
   earsNames(): EarsNames;
 }
 

@@ -1,5 +1,4 @@
-import type { EARS } from '@elmdb/ears';
-import { boundEars } from '@apackdev/sdk/ears';
+import { boundEars, type EARS } from '@apackdev/sdk/ears';
 import { appState } from '../../../app-state/index.ts';
 import type { CommandsFor } from '../../commands.ts';
 import type { ApplicationAsks } from '../asks.ts';

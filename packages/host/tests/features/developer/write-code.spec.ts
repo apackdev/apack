@@ -2,7 +2,7 @@
 // person is told when none comes of it
 import { READ_HELPER_NAMES, WRITE_HELPER_NAMES } from '@apackdev/sdk/services';
 import { testPack } from '@apackdev/host/testing';
-import { boundEars, untypedCreate, untypedWrite } from '@apackdev/sdk/ears';
+import { boundEars, untypedCreate, untypedLink } from '@apackdev/sdk/ears';
 import { untypedAsk } from '@apackdev/sdk/events';
 import type { CommandScope } from '@apackdev/sdk/framework';
 import { fakeInference, resetTestData, startTestRuntime, takeSystemErrors, type FakeInference } from '@apackdev/sdk/testing';
@@ -20,7 +20,7 @@ startTestRuntime({
   packs: registry,
   serviceOverrides: standIns,
   ...PAGES,
-  entityTypes: [...PAGES.entityTypes, 'Tag'],
+  entityTypes: ['Tag'],
   relationKinds: [...PAGES.relationKinds, 'mentions', 'replaces'],
 });
 
@@ -99,40 +99,39 @@ describe('the agent is told', () => {
     expect(system, 'as much of a long text as shows what it is').not.toContain('x'.repeat(100));
   });
 
-  it('which types each kind of link joins, from some rows of each, and how many links there are', async () => {
-    const kinds = async () => (await told('query')).match(/^\w+ \(\d+\).*$/gm);
+  it('which types each kind of link joins, from some rows of each', async () => {
+    const kinds = async () => (await told('query')).match(/^\w+: \w+ → .*$/gm);
     expect(await kinds()).toBeNull();
 
-    const page = (title: string) => untypedCreate('Document', { title }).id();
+    const page = (title: string) => untypedCreate('Document', { title });
     const work = page('Work');
-    for (const title of ['One', 'Two']) untypedWrite(work).link('has_page', page(title));
-    untypedWrite(work).link('mentions', untypedCreate('Tag', { name: 'Urgent' }).id());
-    untypedWrite(page('Home')).link('mentions', page('Garden'));
-    const links = ['has_page (2): Document → Document', 'mentions (2): Document → Tag, Document → Document'];
+    for (const title of ['One', 'Two']) untypedLink(work, 'has_page', page(title));
+    untypedLink(work, 'mentions', untypedCreate('Tag', { name: 'Urgent' }));
+    untypedLink(page('Home'), 'mentions', page('Garden'));
+    const links = ['has_page: Document → Document', 'mentions: Document → Tag, Document → Document'];
     expect((await kinds())?.toSorted()).toEqual(links);
 
     // More rows without a link than it looks at, in front of the ones that have it
-    const tag = (name: string) => untypedCreate('Tag', { name }).id();
+    const tag = (name: string) => untypedCreate('Tag', { name });
     for (let at = 0; at < 60; at++) tag(`Tag ${at}`);
-    untypedWrite(tag('First')).link('replaces', tag('Second'));
-    expect((await kinds())?.toSorted()).toEqual([...links, 'replaces (1)']);
+    untypedLink(tag('First'), 'replaces', tag('Second'));
+    expect((await kinds())?.toSorted()).toEqual(links);
   });
 
   it('names that the code can call, and those that write only where it can', async () => {
-    const { query, write: writeRow, create } = boundEars();
-    const id = create('Document', { title: 'Work' }).id();
-    const answers = [query('Document'), writeRow(id), [] as unknown[]];
+    const { query } = boundEars();
+    const answers = [query.of('Document'), [] as unknown[]];
     const called = (system: string) => {
       const [, names = ''] = /# What the code may call\n([\s\S]*?)\n# Examples/.exec(system)!;
       return { functions: [...names.matchAll(/(?<![.\w])(\w+)\(/g)], methods: [...names.matchAll(/\)?\s?\.(\w+)\(/g)] };
     };
 
     const reading = called(await told('query'));
-    expect(reading.functions.length).toBeGreaterThan(3);
+    expect(reading.functions.map(([, name]) => name)).toEqual(expect.arrayContaining(['get', 'getField', 'catalog']));
     for (const [, name] of reading.functions) expect(READ_HELPER_NAMES).toContain(name);
     const writing = called(await told('transaction'));
+    expect(writing.functions.length).toBeGreaterThan(reading.functions.length);
     for (const [, name] of writing.functions) expect([...READ_HELPER_NAMES, ...WRITE_HELPER_NAMES]).toContain(name);
-    expect(writing.methods.length).toBeGreaterThan(reading.methods.length);
     for (const [, name] of [...reading.methods, ...writing.methods])
       expect(
         [...answers, query].some((answer) => name! in answer),

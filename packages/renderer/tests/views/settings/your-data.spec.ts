@@ -14,12 +14,12 @@ type Asks = FeatureAsks<SettingsFeature>;
 
 const BACKUP: BackupSummary = {
   timestamp: Date.UTC(2026, 10, 3, 14, 5),
-  databases: ['lmdb'],
+  databases: ['database'],
   size: 2_100_000,
   hasMedia: true,
   appVersion: '0.4.0',
 };
-const RESTORED: RestoredBackup = { databases: ['lmdb'], missingDatabases: [], unknownEntityTypes: [] };
+const RESTORED: RestoredBackup = { databases: ['database'], missingDatabases: [], unknownEntityTypes: [] };
 
 /** The app's half: the backups there are by their folder, what goes on, and what comes of each thing it is asked to do */
 let backups: Record<string, BackupSummary>;
@@ -321,7 +321,7 @@ describe('restoring', () => {
     ['the data alone', { hasMedia: false }, /replaces your content and your settings\./, true],
     [
       'everything',
-      { databases: ['lmdb', 'runHistory'] },
+      { databases: ['database', 'runHistory'] },
       /replaces your content, your settings, your flow run history, and your images and files\./,
       false,
     ],
@@ -344,7 +344,7 @@ describe('restoring', () => {
     await press('Restore…');
     expect(asked('importBackup')).toEqual([{ folder: '/backups/weekly', skipUnknownDatabases: false }]);
     const result: RestoredBackup = {
-      databases: ['lmdb'],
+      databases: ['database'],
       missingDatabases: ['runHistory'],
       unknownEntityTypes: [
         { type: 'Recipe', count: 8, pack: 'Cooking' },

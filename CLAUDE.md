@@ -57,7 +57,7 @@ what is left out here:
 
 ```ts
 // tests/packs/bundled-ui-pack/src/features/scribbles/feature.ts
-import { create, query, transact, update, write } from '#generated/ears.ts';
+import { create, destroy, get, query, transact, update } from '#generated/ears.ts';
 // …
 export const Scribble = entity({ title: text(), body: text({ default: '' }) }, { search: ['title', 'body'] });
 
@@ -74,15 +74,16 @@ export const scribbles = defineFeature({
   },
   views: {
 // …
-    byId: ({ id }: { id: IdOf<'Scribble'> }) => query.ids(id).pickOne() ?? null,
+    byId: ({ id }: { id: IdOf<'Scribble'> }) => get(id),
   },
   commands: {
-    add: () => create('Scribble', { title: 'Untitled' }).id(),
+    add: () => create('Scribble', { title: 'Untitled' }),
     save: (
       { id, changes }: { id: IdOf<'Scribble'>; changes: ChangesOf<typeof Scribble> },
       { refuse }: CommandScope<'not-found' | 'untitled'>,
     ) => {
-      if (!query.ids(id).exists()) throw refuse('not-found', 'This scribble was deleted');
+      const scribble = get(id);
+      if (!scribble) throw refuse('not-found', 'This scribble was deleted');
 // …
     },
 // …
@@ -277,11 +278,11 @@ made there and arrives with `npm run deps:pin -- <repo> <commit>`. To work on bo
 takes a sibling checkout, which must be built; `deps:released` undoes it. Never commit a `file:` override: CI cannot
 resolve it.
 
-The main branches of elmdb and apack-state tell of rewrites this app doesn't install. What it installs is described on
-their branch `legacy`: [the database](https://github.com/apackdev/elmdb/blob/legacy/docs/architecture/ears.md),
-[its search](https://github.com/apackdev/elmdb/blob/legacy/docs/architecture/search.md) and
-[state machines](https://github.com/apackdev/apack-state/blob/legacy/docs/design.md). What it installs of apack-terminal is
-on that repository's `master`: [the terminal broker](docs/references/broker.md) links to what describes it.
+The database is elmdb 3: [its decisions](https://github.com/apackdev/elmdb/blob/main/docs/v3/api-decisions.md) say what each
+call does and why. The main branch of apack-state tells of a rewrite this app doesn't install. What it installs is described
+on the branch `legacy`: [state machines](https://github.com/apackdev/apack-state/blob/legacy/docs/design.md). What it installs
+of apack-terminal is on that repository's `master`: [the terminal broker](docs/references/broker.md) links to what describes
+it.
 
 ## Where to read on
 

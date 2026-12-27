@@ -5,7 +5,7 @@ import { syncBuiltinESMExports } from 'node:module';
 import * as path from 'node:path';
 import { testPack } from '@apackdev/host/testing';
 import { createFormatApplier } from '@apackdev/sdk/content';
-import { transact, untypedCreate, untypedQuery, untypedWrite } from '@apackdev/sdk/ears';
+import { destroy, transact, trash, untypedCreate, untypedQuery, untypedUpdate } from '@apackdev/sdk/ears';
 import { resolveAppEnvironment } from '@apackdev/sdk/utils';
 import { resetTestData, startTestRuntime, takeSystemErrors, testPacks } from '@apackdev/sdk/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -940,7 +940,7 @@ describe('importing a pack’s content', () => {
 
   beforeEach(() => {
     resetTestData();
-    startTestRuntime({ entityTypes: ['Memo'] });
+    startTestRuntime({ rowRules: { Memo: { fields: { name: { type: 'string' }, body: { type: 'string' } } } } });
     testPacks.appliers.set(PACK_ID, [createFormatApplier({ key: 'memos', entities: ['Memo'], identity: ['name'] })]);
   });
   afterEach(() => {
@@ -961,8 +961,8 @@ describe('importing a pack’s content', () => {
     expect(content.revision, 'asking for the data again is not a change to what the pack declares').toBe('the-revision');
 
     // An apply would leave a row that the user deleted. An import is them asking for it
-    const memos = () => untypedQuery('Memo').pickAll();
-    untypedWrite(memos()[0]!.id).destroy();
+    const memos = () => untypedQuery.of('Memo').all();
+    destroy(memos()[0]!.id);
     await importMemos();
     expect(memos()).toHaveLength(1);
   });
@@ -973,13 +973,13 @@ describe('importing a pack’s content', () => {
     const importIntro = (mode?: 'keep-existing') => packs.ask('importContent', { directory, include: { memos: ['Intro'] }, mode });
     expect(await importIntro()).toMatchObject({ value: { result: { memos: { created: 1, updated: 0, skipped: 0 } }, errors: [] } });
     expect(await importIntro('keep-existing')).toMatchObject({ value: { result: { memos: { created: 0, updated: 0, skipped: 1 } } } });
-    expect(untypedQuery('Memo').pickAll()).toMatchObject([{ name: 'Intro' }]);
+    expect(untypedQuery.of('Memo').all()).toMatchObject([{ name: 'Intro' }]);
   });
 
   describe('over what the user made of it', () => {
     const NAMES = ['Changed', 'Own', 'Trashed'];
     const body = (name: string) => ({ name, body: 'Hello' });
-    const found = () => untypedQuery.withTrashed('Memo').orderBy('name').pickAll();
+    const found = () => untypedQuery.of('Memo', { includeTrashed: true }).orderBy('name').all();
 
     /** One of the pack's memos that they changed, one that they threw away, and a memo of their own with the name of a third */
     async function asTheyHaveThem(packs: Awaited<ReturnType<typeof runPacks>>): Promise<string> {
@@ -987,8 +987,8 @@ describe('importing a pack’s content', () => {
       await packs.ask('importContent', { directory, include: { memos: ['Changed', 'Trashed'] } });
       const [changed, trashed] = found();
       transact(() => {
-        untypedWrite(changed!.id).set('body', 'mine');
-        untypedWrite(trashed!.id).trash();
+        untypedUpdate(changed!.id, { body: 'mine' });
+        trash(trashed!.id);
         untypedCreate('Memo', { name: 'Own', body: 'mine' });
       });
       return directory;
@@ -1003,7 +1003,7 @@ describe('importing a pack’s content', () => {
           value: { result: { memos: { created: 0, updated: 3, skipped: 0 } }, errors: [] },
         });
         expect(found()).toMatchObject(NAMES.map(body));
-        expect(untypedQuery('Memo').count(), 'none is left in the trash').toBe(3);
+        expect(untypedQuery.of('Memo').count(), 'none is left in the trash').toBe(3);
       },
     );
 

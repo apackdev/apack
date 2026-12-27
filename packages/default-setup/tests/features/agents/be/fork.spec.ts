@@ -5,7 +5,7 @@ import { settles } from '@apackdev/sdk/testing';
 import { fork } from '#features/agents/be/fork.ts';
 import { sessionsOf, turnsOf } from '#features/agents/be/repository.ts';
 import { revert, summarize } from '#features/agents/be/turn-back.ts';
-import { transact, write } from '#generated/ears.ts';
+import { transact, update } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { threadQueries } from '#features/threads/be/repository/index.ts';
 import { agentsAtWork, toldTo } from './_support/agents-at-work.ts';
@@ -47,7 +47,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
 
   it('works where the other does, and as it is set', async () => {
     const one = chat();
-    transact(() => write(one.thread).setMany({ topic: 'Colours', instructions: 'Be brief' }));
+    transact(() => update(one.thread, { topic: 'Colours', instructions: 'Be brief' }));
     await converse(one, 'say one');
     const threads = [one.fork(), one.fork()].map(({ thread }) => threadQueries.byId(thread));
     expect(threads).toMatchObject([

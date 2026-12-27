@@ -196,7 +196,7 @@ export class ProcessManager {
    * Reload and quit both wait for the API to release its port, database and log files.
    *
    * **Graceful first, then hard kill.** Sends `{ type: 'shutdown' }` over `UtilityProcess`'s parent port so the API
-   * runs pack `onShutdown` hooks, closes LMDB cleanly, and exits `0` identically across macOS, Linux, and Windows
+   * runs pack `onShutdown` hooks, closes the databases, and exits `0` identically across macOS, Linux, and Windows
    * (unlike `SIGTERM`, which hard-terminates on Windows). If the process has not exited within `forceKillDelay`,
    * escalates to an unignorable kill (`SIGKILL` on POSIX when `pid` is known, `child.kill()` on Windows or before
    * spawn).

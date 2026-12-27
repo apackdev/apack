@@ -1,13 +1,10 @@
-import type { Ears, EARS } from '@elmdb/ears';
+import type { Ears } from '@apackdev/sdk/ears';
 import type { SettingsCatalog } from '@apackdev/sdk/framework';
+import { storedSettings } from '../../../database/settings-row.ts';
 import { compileSettingsCatalog } from '../validation.ts';
 
-/** Validate copied preferences, read through an engine on the backup's files, without changing live data. */
+/** Validate copied preferences, read from the backup's files, without changing live data. */
 export function createSettingsBackupValidator(catalog: SettingsCatalog): (ears: Ears) => void {
   const validation = compileSettingsCatalog(catalog);
-  return (ears) => {
-    // Absent is no preferences; a stored `null` is a value, and refused
-    const data = ears.getAttr('Settings-app' as EARS.EntityId, 'data' as EARS.AttrKind);
-    validation.validate(data === undefined ? {} : data);
-  };
+  return (ears) => validation.validate(storedSettings(ears));
 }

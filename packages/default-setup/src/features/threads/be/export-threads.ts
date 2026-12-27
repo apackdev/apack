@@ -45,8 +45,8 @@ function exportedThread(thread: ThreadEntity): ExportedThread {
     linkedThreads: threadQueries
       .linkedThreads(id)
       .flatMap(({ relation, shortCode: other }) => (relation === 'blocked by' ? [] : [{ relation, shortCode: other }])),
-    forkedFrom: query.ids(id).out('forked_from', 'Thread').pickOne(['shortCode'])?.shortCode,
-    artifacts: query('Artifact').linkedWith(id).pick(ARTIFACT_FIELDS),
+    forkedFrom: query.ids(id).out('forked_from', 'Thread').first(['shortCode'])?.shortCode,
+    artifacts: query.of('Artifact').where('thread', id).all(ARTIFACT_FIELDS),
   };
 }
 

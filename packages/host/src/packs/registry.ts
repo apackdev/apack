@@ -3,7 +3,6 @@
 // runs or not, is the catalog's, which this holds.
 import { randomUUID } from 'node:crypto';
 import * as path from 'node:path';
-import type { RankDeclaration, RelationRules, RowRules } from '@elmdb/ears';
 import { PACK_LAYOUT } from '@apackdev/pack-format';
 import { HOST_SYSTEM_EVENT_TYPES } from '@apackdev/sdk/events';
 import {
@@ -24,7 +23,7 @@ import { createPackCatalog, type PackCatalog } from './catalog.ts';
 import type { InstalledPackBuild } from './discovery.ts';
 import { packRecords, type PackRecord } from './installed.ts';
 import { createOperationClaims, type PackOperationClaim } from './operation-claims.ts';
-import { createRegisteredEars } from './registered-ears.ts';
+import { createRegisteredEars, type RegisteredEars } from './registered-ears.ts';
 
 /** A pack to run: its code bound to its manifest (`bindPack`), and where the rest of it is */
 export interface LoadedPack {
@@ -56,7 +55,7 @@ export interface PackContentTarget {
   readonly dir: string;
 }
 
-export interface PackRegistry extends PackRegistryView {
+export interface PackRegistry extends PackRegistryView, RegisteredEars {
   /** Every pack there is, those that are switched off or couldn't be loaded too */
   readonly catalog: PackCatalog;
   /** Reads the packs folder, and what the app itself ships, into the catalog again */
@@ -66,6 +65,11 @@ export interface PackRegistry extends PackRegistryView {
   /** Has another build of an installed pack run in its place. Throws when it can't, and the one before runs on */
   replacePack(pack: LoadedPack): void;
   unregisterPack(packId: string): void;
+  /**
+   * Has `hold` keep the app's data to what the packs declare of it (`dataRules`), called as a pack is registered or
+   * replaced. When it throws, the pack isn't. Returns what ends it
+   */
+  holdData(hold: () => void): () => void;
   /** Tells of a pack that was registered, replaced or unregistered, once it is. Returns what ends it */
   onRegistrationChanged(listener: (packId: string) => void): () => void;
   /** Notes why an installed pack doesn't run although it is on, until it does or is stopped */
@@ -92,17 +96,6 @@ export interface PackRegistry extends PackRegistryView {
   getEventValidationMap(): ReadonlyMap<string, ReadonlySet<string>>;
   /** Whether the system at `ref` answers the ask `name` */
   answersAsk(ref: string, name: string): boolean;
-  /** The entity types, relation kinds and roles that there are: the host's and the registered packs' */
-  getRegisteredEntityTypes(): ReadonlySet<string>;
-  getRegisteredRelationKinds(): ReadonlySet<string>;
-  getRegisteredRoles(): ReadonlySet<string>;
-  /** What a row of an entity type is held to */
-  getRowRules(type: string): RowRules | undefined;
-  /** What a new row of an entity type has in the fields that whoever makes it doesn't give */
-  getRowDefaults(type: string): Readonly<Record<string, unknown>> | undefined;
-  /** What a link of a relation kind is held to, for a kind that has a rule */
-  getRelationRules(kind: string): RelationRules | undefined;
-  getRankIndexes(): Readonly<Record<string, RankDeclaration>>;
   /** Each registered pack's migrations of one line, in the order they were registered; with `packIds`, only of those */
   packMigrationTargets(line: 'app', packIds?: Iterable<string>): AppMigrationTarget[];
   packMigrationTargets(line: 'pack', packIds?: Iterable<string>): PackMigrationTarget[];
@@ -122,6 +115,7 @@ export function createPackRegistry({ installedPacksDir, appPackSourcesDir }: Pac
   const packs = new Map<string, LoadedPack & { readonly registrationId: string }>();
   const loadProblems = new Map<string, string>();
   const listeners = new Set<(packId: string) => void>();
+  const holds = new Set<() => void>();
   let changing = false;
   /** Counts the changes to `packs`, for what is made of them */
   let revision = 0;
@@ -140,8 +134,17 @@ export function createPackRegistry({ installedPacksDir, appPackSourcesDir }: Pac
 
   function put(pack: LoadedPack): void {
     const { id } = pack.manifest;
+    const before = packs.get(id);
     packs.set(id, { ...pack, registrationId: randomUUID() });
     revision++;
+    try {
+      for (const hold of holds) hold();
+    } catch (error) {
+      if (before) packs.set(id, before);
+      else packs.delete(id);
+      revision++;
+      throw error;
+    }
     loadProblems.delete(id);
   }
 
@@ -226,7 +229,12 @@ export function createPackRegistry({ installedPacksDir, appPackSourcesDir }: Pac
       change(manifest.id, () => {
         if (packs.has(manifest.id)) throw new Error(`Pack "${manifest.id}" is already registered`);
         if (!pack.build) catalog.declare({ manifest });
-        put(pack);
+        try {
+          put(pack);
+        } catch (error) {
+          if (!pack.build) catalog.withdraw(manifest.id);
+          throw error;
+        }
       });
     },
     replacePack(pack) {
@@ -246,6 +254,10 @@ export function createPackRegistry({ installedPacksDir, appPackSourcesDir }: Pac
         revision++;
         if (!pack.build) catalog.withdraw(packId);
       });
+    },
+    holdData(hold) {
+      holds.add(hold);
+      return () => holds.delete(hold);
     },
     onRegistrationChanged(listener) {
       listeners.add(listener);
