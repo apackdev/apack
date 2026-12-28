@@ -3,9 +3,9 @@
 How a terminal's command records are kept from being forged by what is printed into the terminal. This is the app's half
 and the contract with [the broker](broker.md), which runs the shells and reads what they print; what an OSC is, and
 which process does what, is said there. The broker's half is in its own repository:
-[`marks.rs`](https://github.com/apackdev/apack-terminal/blob/f5681660ab3b83e9e0afd34fe5c9d2e3f7b644ef/crates/apack-core/src/marks.rs),
+[`marks.rs`](https://github.com/apackdev/apack-terminal/blob/635325d41237c383ef2ba3a03aa906118ec34e00/crates/apack-core/src/marks.rs),
 and what its
-[design](https://github.com/apackdev/apack-terminal/blob/f5681660ab3b83e9e0afd34fe5c9d2e3f7b644ef/docs/architecture/design.md)
+[design](https://github.com/apackdev/apack-terminal/blob/635325d41237c383ef2ba3a03aa906118ec34e00/docs/architecture/design.md)
 says of shell markers.
 
 ## What it is for
