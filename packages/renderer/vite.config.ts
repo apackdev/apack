@@ -8,6 +8,7 @@ import {
   defaultClientConditions,
   defaultServerConditions,
   normalizePath,
+  searchForWorkspaceRoot,
   type Plugin,
   type Rollup,
   type ViteDevServer,
@@ -15,6 +16,7 @@ import {
 import vue from '@vitejs/plugin-vue';
 import vueDevTools from 'vite-plugin-vue-devtools';
 import { servedFileWatchesPlugin } from '@apackdev/host/build/served-file-watches';
+import { linkedPackageDirectories } from '@apackdev/host/build/linked-packages';
 import { sharedFeModules } from '@apackdev/host/build/shared-deps';
 import { devPackFrontendsModule, discoverDevPackFrontends } from '@apackdev/host/build/discover';
 import { builtPagePolicy, servedPagePolicy } from './content-security-policy.ts';
@@ -311,6 +313,8 @@ export default defineConfig(({ command }) => ({
       }),
     },
   },
+  // This checkout's files, which is all that Vite serves unless told, and those of the packages it links (`npm run deps:local`)
+  server: { fs: { allow: [searchForWorkspaceRoot(import.meta.dirname), ...linkedPackageDirectories(resolve(packagesRoot, '..'))] } },
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
   },

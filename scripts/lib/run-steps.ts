@@ -8,6 +8,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { PACKAGES_PREBUILT_ENV, REPO_ROOT } from '@apackdev/host/build/packages-built';
 import { holdExclusiveLockWaiting } from '@apackdev/host/exclusive-lock';
 import { lockIsHeld } from '@apackdev/host/process-liveness';
+import { unnamedBroker } from './broker-installed.mjs';
 import { exitOnEpipe } from './exit-on-epipe.ts';
 import { installRefusals, linkedFiles, writtenAt } from './installed-dependencies.ts';
 import { Runner, type Result, type Step } from './runner.ts';
@@ -67,6 +68,12 @@ function environment(): string {
  * then the build that `npm run packages:ensure` looks for, which is told of none (`forgetCaller`)
  */
 const brokerRun = (): string | undefined => process.env[BROKER] && writtenAt(process.env[BROKER]);
+
+/** Refuses checks of an app that has no broker to run: a spec that needs one is skipped then, or fails as `terminal.ERROR` */
+export function brokerNamedOrRefuse(): void {
+  const refusal = unnamedBroker(REPO_ROOT, process.env[BROKER]);
+  if (refusal !== undefined) throw new Refusal(refusal);
+}
 
 /** A runner over `steps` in this checkout. Refuses an install that is not what the lockfile pins */
 export function openRunner(steps: readonly Step[]): Runner {

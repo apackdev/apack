@@ -6,7 +6,7 @@
 //
 // Plain Node, importing nothing outside `node:`: `deps.mjs` runs it before anything is installed, and the janitor
 // runs under launchd with no npm.
-import { existsSync, lstatSync, readdirSync, realpathSync, rmSync } from 'node:fs';
+import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 /**
@@ -167,6 +167,24 @@ export function pruneNestedOverrides(root, packageNames) {
     }
   }
   return removed;
+}
+
+/**
+ * Takes `packageNames` out of the lockfile before reinstalling after an override switch, wherever it has them, so npm
+ * places each anew. It otherwise goes by where the last source was: a checkout at another version than the manifests ask
+ * for leaves the release under each workspace.
+ *
+ * @param {string} root
+ * @param {readonly string[]} packageNames
+ */
+export function forgetLocked(root, packageNames) {
+  const file = path.join(root, 'package-lock.json');
+  if (!existsSync(file)) return;
+  const lock = JSON.parse(readFileSync(file, 'utf8'));
+  for (const key of Object.keys(lock.packages)) {
+    if (packageNames.some((name) => key === `node_modules/${name}` || key.endsWith(`/node_modules/${name}`))) delete lock.packages[key];
+  }
+  writeFileSync(file, `${JSON.stringify(lock, null, 2)}\n`);
 }
 
 /**

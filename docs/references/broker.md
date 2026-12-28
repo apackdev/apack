@@ -12,6 +12,11 @@ Windows. npm skips an optional dependency it fails to fetch and says nothing, so
 it is there and refuse without it, naming the package
 ([`broker-installed.mjs`](../../scripts/lib/broker-installed.mjs)). `APACK_TERMINAL_BINARY` runs a build of your own.
 
+A local checkout (`npm run deps:local -- apack-terminal [path]`) has no platform package, which a release is what packs. So
+name its broker as well: build it there with `cargo build --release`, and the view with `npm --prefix view run build`, then
+run the app and its checks with `APACK_TERMINAL_BINARY` set to the path the command prints. The chain and `npm run spec`
+refuse to start while no broker is named, since a spec that needs one would be skipped.
+
 What is linked here of that repository is linked at the commit that the `overrides` name, and so in [vouched
 marks](vouched-shell-marks.md): `npm run deps:pin` names the documents to change when it takes another commit.
 

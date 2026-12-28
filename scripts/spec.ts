@@ -9,7 +9,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { PACKAGES_PREBUILT_ENV, packagesBuiltOrRefuse, REPO_ROOT } from '@apackdev/host/build/packages-built';
-import { openRunner, Refusal, runCommand } from './lib/run-steps.ts';
+import { brokerNamedOrRefuse, openRunner, Refusal, runCommand } from './lib/run-steps.ts';
 import { isUnder, readsFile, treePaths, withBinariesOf, withNeeds, type Step } from './lib/runner.ts';
 import { STEPS, suiteOf, SUITES, type Suite } from './lib/steps.ts';
 import { runWatched } from './lib/watched-spawn.ts';
@@ -233,6 +233,7 @@ await runCommand(async () => {
       ...(ofApp.length > 0 ? [() => runCommandLine(`npm run test:e2e -- ${quoted([...ofApp, ...options])}`, ofApp.length)] : []),
       ...(suites.length > 0 ? [() => runCommandLine(`node scripts/chain.ts --only ${quoted([suites.join(',')])}`)] : []),
     ];
+    brokerNamedOrRefuse();
     const runner = openRunner(STEPS);
     // A spec that resolves the published packages, or starts the built command, would otherwise test an older build
     if (runs.length > 0 && !(await runCommandLine('npm run --silent packages:ensure')).passed) return 1;

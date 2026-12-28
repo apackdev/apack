@@ -11,9 +11,17 @@
 // A local checkout is for working across repositories and is never committed: the overrides it writes are `file:`
 // specs, which CI cannot resolve.
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { REPOSITORIES, pruneNestedOverrides, releaseOf, releaseUrl, verifyHoistedOverrides } from './lib/external-packages.mjs';
+import { unnamedBroker } from './lib/broker-installed.mjs';
+import {
+  REPOSITORIES,
+  forgetLocked,
+  pruneNestedOverrides,
+  releaseOf,
+  releaseUrl,
+  verifyHoistedOverrides,
+} from './lib/external-packages.mjs';
 import { primaryWorktree } from './lib/worktrees.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
@@ -71,6 +79,7 @@ function install(switchedSpecs) {
   }
   const pruned = pruneNestedOverrides(ROOT, Object.keys(switchedSpecs));
   if (pruned.length > 0) console.log(`Removed ${pruned.length} stale override path(s): ${pruned.join(', ')}`);
+  forgetLocked(ROOT, Object.keys(switchedSpecs));
   const npm = spawnSync(npmCommand, ['install', '--no-audit', '--no-fund'], {
     cwd: ROOT,
     stdio: 'inherit',
@@ -84,6 +93,8 @@ function install(switchedSpecs) {
         + 'Check that the target checkout is built or re-run `npm install` after cleaning node_modules.',
     );
   }
+  const unnamed = unnamedBroker(ROOT, process.env.APACK_TERMINAL_BINARY);
+  if (unnamed !== undefined) console.log(unnamed);
   process.exit(0);
 }
 
@@ -128,7 +139,9 @@ function local(repo, given) {
       const packageDir = path.join(checkout, dir);
       if (!existsSync(path.join(packageDir, 'package.json')))
         refuse(`${packageDir} holds no package.json: is ${checkout} a checkout of ${repo}?`);
-      return [name, `file:${path.relative(ROOT, packageDir).split(path.sep).join('/')}`];
+      // Absolute, since npm looks for a relative one from the folder of each package that depends on it, and not from here:
+      // it finds nothing there, and so none of what the linked package depends on
+      return [name, `file:${realpathSync(packageDir).split(path.sep).join('/')}`];
     }),
   );
   writeOverrides(specs);

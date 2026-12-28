@@ -252,7 +252,9 @@ test('a shell is told the theme of the computer where the app follows it', async
  * the transport — and the window draws its terminal from the socket the app puts in front of that command.
  */
 test('a terminal on a target is drawn and typed at like any other', async ({ app, appPage }) => {
-  const broker = (createRequire(import.meta.url)('@apackdev/terminal') as { brokerBinary(): string | undefined }).brokerBinary();
+  // The one the app runs: a build that is named, or else the package's
+  const { brokerBinary } = createRequire(import.meta.url)('@apackdev/terminal') as { brokerBinary(): string | undefined };
+  const broker = process.env.APACK_TERMINAL_BINARY || brokerBinary();
   test.skip(broker === undefined || process.platform === 'win32', 'needs the broker @apackdev/terminal installs');
   const far = path.join(workDir!, 'far.sock');
   // Named where a person names one

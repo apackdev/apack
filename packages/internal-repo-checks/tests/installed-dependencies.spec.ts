@@ -7,8 +7,8 @@ import * as path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { REPO_ROOT } from '@apackdev/host/build/packages-built';
 import { duplicateCopies, linkedFiles, lockfileDrift } from '../../../scripts/lib/installed-dependencies.ts';
-import { missingBroker } from '../../../scripts/lib/broker-installed.mjs';
-import { pruneNestedOverrides, verifyHoistedOverrides } from '../../../scripts/lib/external-packages.mjs';
+import { missingBroker, unnamedBroker } from '../../../scripts/lib/broker-installed.mjs';
+import { forgetLocked, pruneNestedOverrides, verifyHoistedOverrides } from '../../../scripts/lib/external-packages.mjs';
 
 let dir: string | undefined;
 afterEach(() => {
@@ -134,7 +134,7 @@ describe("the terminal broker's platform package", () => {
     );
     fs.writeFileSync(
       path.join(pkg, 'index.js'),
-      `module.exports = { PACKAGE_NAME: '@apackdev/terminal-here',
+      `module.exports = { PACKAGE_NAME: '@apackdev/terminal-here', BINARY_NAME: 'apack-terminal',
       brokerBinary: () => ${installed ? "'/bin/apack-terminal'" : 'undefined'}, brokerBinaryPath: () => '/bin/apack-terminal' };`,
     );
     return root;
@@ -149,6 +149,36 @@ describe("the terminal broker's platform package", () => {
   it('says nothing when it is there, or when no package is built for this platform', () => {
     expect(missingBroker(aCheckout(['@apackdev/terminal-here'], true))).toBeUndefined();
     expect(missingBroker(aCheckout(['@apackdev/terminal-there'], false))).toBeUndefined();
+  });
+
+  /** `aCheckout` as `npm run deps:local` leaves it: the package is a link to where the broker's own checkout has it */
+  function linkedCheckout(answersItsOwn = false): { root: string; checkout: string } {
+    const root = aCheckout(['@apackdev/terminal-here'], answersItsOwn);
+    const checkout = path.join(root, 'apack-terminal');
+    const installed = path.join(root, 'node_modules', '@apackdev', 'terminal');
+    fs.mkdirSync(checkout);
+    fs.renameSync(installed, path.join(checkout, 'node'));
+    fs.symlinkSync(path.join(checkout, 'node'), installed, process.platform === 'win32' ? 'junction' : 'dir');
+    return { root, checkout };
+  }
+
+  it("lets a local checkout's install be, and asks for its broker by name before a check runs", () => {
+    const { root, checkout } = linkedCheckout();
+    expect(missingBroker(root)).toBeUndefined();
+
+    const built = path.join(checkout, 'target', 'release', 'apack-terminal');
+    expect(unnamedBroker(root, undefined)).toContain(`APACK_TERMINAL_BINARY="${built}"`);
+    // Named before it is built
+    expect(unnamedBroker(root, built)).toContain(`${built}, which does not exist`);
+    fs.mkdirSync(path.dirname(built), { recursive: true });
+    fs.writeFileSync(built, '');
+    expect(unnamedBroker(root, built)).toBeUndefined();
+  });
+
+  it('asks for no name where the package answers a broker, linked or installed', () => {
+    expect(unnamedBroker(linkedCheckout(true).root, undefined)).toBeUndefined();
+    fs.rmSync(dir!, { recursive: true, force: true });
+    expect(unnamedBroker(aCheckout(['@apackdev/terminal-here'], true), undefined)).toBeUndefined();
   });
 });
 
@@ -184,6 +214,18 @@ describe('override switching cleanup and hoisting verification', () => {
     expect(fs.existsSync(path.join(root, 'packages', 'server', 'node_modules', '@elmdb'))).toBe(false);
     expect(fs.existsSync(path.join(root, 'packages', 'host', 'node_modules', 'other-pkg'))).toBe(true);
     expect(fs.existsSync(path.join(root, 'node_modules', '@elmdb', 'ears'))).toBe(true);
+  });
+
+  it('takes the switched packages out of the lockfile wherever they are, and leaves the rest as npm wrote it', () => {
+    const others = { 'node_modules/@elmdb/ears-tools': entry('1.0.0'), 'packages/host': { version: '0.0.1' } };
+    const root = aCheckout({
+      'node_modules/@elmdb/ears': entry('0.1.0'),
+      ...others,
+      'packages/host/node_modules/@elmdb/ears': { resolved: '../elmdb/packages/ears', link: true },
+    });
+    forgetLocked(root, ['@elmdb/ears', 'elmdb']);
+    const left = JSON.stringify({ lockfileVersion: 3, packages: { '': {}, ...others } }, null, 2);
+    expect(fs.readFileSync(path.join(root, 'package-lock.json'), 'utf8')).toBe(`${left}\n`);
   });
 
   it('verifies release URL overrides are real root directories with package.json and no duplicate nested copies', () => {
