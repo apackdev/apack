@@ -6,7 +6,7 @@ import { bindHost } from '@apackdev/sdk/runtime';
 import { unbindHost } from '@apackdev/sdk/runtime/internals';
 import { testPack } from '@apackdev/host/testing';
 import { _appDataPaths } from '@apackdev/sdk/utils';
-import { databaseBackupStore, importDatabase } from '../../src/backup/index.ts';
+import { databaseBackupStore, importDatabase, isHalfRestored } from '../../src/backup/index.ts';
 import { openDatabaseStore, readDatabase, type OpenStore } from '../../src/database/open.ts';
 import { readInstalledSchema } from '../../src/database/schema.ts';
 import { createSettingsBackupValidator } from '../../src/features/settings/be/backup.ts';
@@ -27,13 +27,11 @@ import {
 } from '../database/fixtures.ts';
 
 const stores: OpenStore[] = [];
-const retained: string[] = [];
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
   unbindHost();
   for (const store of stores.splice(0)) store.close();
-  for (const dir of retained.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
   removeTempDirs();
 });
 const log = { info: () => {}, warn: () => {} };
@@ -135,7 +133,7 @@ it('restores the incumbent when installing the imported data fails', async () =>
   await expect(service.importBackup(f.backup)).rejects.toThrow('candidate refused');
   expect(f.notes.query.of('Note').ids()).toEqual(['Note-current']);
   expect(fs.existsSync(f.media)).toBe(false);
-  expect(fs.readdirSync(f.folder).filter((name) => name.startsWith('.apack-import-'))).toEqual([]);
+  expect(fs.readdirSync(f.folder)).not.toContain('restore');
 });
 
 it('preserves the recovery error and a durable copy when import and restoring both fail', async () => {
@@ -151,10 +149,14 @@ it('preserves the recovery error and a durable copy when import and restoring bo
     failure = error;
   }
   expect(failure).toBeInstanceOf(AggregateError);
-  const rollback = (failure as AggregateError).message.split('saved in ')[1];
-  retained.push(path.dirname(rollback));
-  expect(path.dirname(path.dirname(rollback))).toBe(f.folder);
-  expect(notesAt(path.join(rollback, 'database'))).toEqual(['Note-current']);
+  const previous = (failure as AggregateError).message.split('saved in ')[1];
+  expect(previous).toBe(path.join(f.folder, 'restore', 'previous'));
+  expect(notesAt(path.join(previous, 'database'))).toEqual(['Note-current']);
+
+  // Emptied, the app has nothing left that the next start could put back
+  await service.reset();
+  expect(isHalfRestored(f.current)).toBe(false);
+  expect(fs.readdirSync(f.folder)).not.toContain('restore');
 });
 
 it('refuses invalid settings before entering replacement or touching the live database', async () => {

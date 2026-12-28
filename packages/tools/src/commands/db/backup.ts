@@ -2,9 +2,9 @@ import { dbBackupVerify, verifyBackup, VERIFY_USAGE } from './backup-verify.ts';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { findRunningApp, holdDatabaseWriteLock, openRunHistory } from '@apackdev/host/database';
-import { databaseBackupStore, exportDatabase } from '@apackdev/host/backup';
+import { databaseBackupStore, exportDatabase, isHalfRestored } from '@apackdev/host/backup';
 import { readHostCompatibility } from '@apackdev/host/packs';
-import { installedPacksOf, openTarget, parseDbArgs, TARGET_USAGE, withDatabase, type DbIo } from './target.ts';
+import { halfRestored, installedPacksOf, openTarget, parseDbArgs, TARGET_USAGE, withDatabase, type DbIo } from './target.ts';
 
 export const BACKUP_USAGE = [
   'Usage: apack db backup --out <dir> [options]',
@@ -35,6 +35,7 @@ export async function dbBackup(args: string[], io: DbIo): Promise<void> {
   if (fs.existsSync(destination)) throw new Error(`Backup destination already exists: ${destination}`);
   using _lock = holdDatabaseWriteLock(target.userDataDir, 'apack db backup');
   if (findRunningApp(target)) throw new Error('Quit the app before taking a full offline backup.');
+  if (isHalfRestored(target.userDataDir)) throw halfRestored(target);
   const db = await openTarget(target, { changes: 'nothing', command: 'backup' }, io);
   await withDatabase(db, async () => {
     fs.mkdirSync(path.dirname(destination), { recursive: true });

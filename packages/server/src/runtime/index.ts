@@ -3,6 +3,7 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { ClockController } from '@apackdev/clock';
+import { undoInterruptedRestore } from '@apackdev/host/backup';
 import { createAppBus, type BackendBus } from '@apackdev/host/bus';
 import { assertNoDatabaseWriter, openDatabaseStore, openRunHistory, storedSettings, type OpenStore } from '@apackdev/host/database';
 import { createApplicationSystem, createDeveloper, createPacks, hostPack } from '@apackdev/host/features';
@@ -135,6 +136,8 @@ export async function startApp(): Promise<App> {
   // Before anything opens the database: a tool replacing it (`apack db reset`, `import`) holds a lock until it's done,
   // and the start's own writes (content applied, migrations) would land in the middle of that
   assertNoDatabaseWriter(environment.userDataDir);
+  // And before that too: what a restore replaced before the app ended in the middle of it goes back as whole folders
+  const undoneRestore = undoInterruptedRestore(environment.userDataDir, (message) => logger.warn(message));
 
   // What the app's waits run on, which doesn't count the time the computer sleeps. The databases use it to the last
   const clock = new ClockController();
@@ -212,8 +215,8 @@ export async function startApp(): Promise<App> {
     hostPack(
       // A window still shows what is installed while the settings are repaired, and changes none of it
       recovering
-        ? { developer, packs: { views: packViews } }
-        : { application: createApplicationSystem(packs), developer, packs: { views: packViews, commands } },
+        ? { developer, packs: { views: packViews }, undoneRestore }
+        : { application: createApplicationSystem(packs), developer, packs: { views: packViews, commands }, undoneRestore },
     ),
   );
   if (!recovering) loadAppPacks(packs);

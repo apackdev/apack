@@ -245,6 +245,22 @@ describe('what is being done with the data', () => {
     expect(await host.ask('settings', 'resetApp')).toMatchObject({ ok: true });
   });
 
+  it('says from the start of the app that a restore was cut short, until there is another', async () => {
+    host[Symbol.dispose]();
+    host = runHostFeatures(registry, { undoneRestore: { backup: '/backups/weekly' } });
+    const work = host.follow('settings', 'dataWork');
+    await expect.poll(() => work.updates.length).toBe(1);
+    expect(work.last()).toEqual({
+      restore: {
+        at: expect.any(Number),
+        problem: 'apack stopped before the backup in /backups/weekly was restored. Your previous data was put back.',
+      },
+    });
+
+    await host.ask('settings', 'importBackup', { folder: FOLDER });
+    expect(work.last()).toEqual({ restore: { at: expect.any(Number), result: RESTORED } });
+  });
+
   it('ends with the problem where it broke, until it is done again', async () => {
     const work = host.follow('settings', 'dataWork');
     does.reset = does.importBackup = async () => {

@@ -27,10 +27,17 @@ function refusalOf(error: unknown, refuse: Refuse): Error | undefined {
 
 /**
  * The commands, and the view of what they do. The app keeps that, not the window that asked: a window that opens or comes
- * back meanwhile finds what goes on, and how it ended
+ * back meanwhile finds what goes on, and how it ended. So does one after a restore that the app itself didn't live through
  */
-export function createDataFeature() {
-  let work: DataWork = {};
+export function createDataFeature(undoneRestore?: { backup: string }) {
+  let work: DataWork = undoneRestore
+    ? {
+        restore: {
+          at: Date.now(),
+          problem: `apack stopped before the backup in ${undoneRestore.backup} was restored. Your previous data was put back.`,
+        },
+      }
+    : {};
   const followers = new Set<() => void>();
   const show = (next: DataWork) => {
     work = next;

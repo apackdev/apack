@@ -1,10 +1,18 @@
 // services.appData: reset, back up and restore the app's stored data
 import * as fsp from 'node:fs/promises';
+import * as path from 'node:path';
 import type { ProjectionRunner } from '@apackdev/sdk/runtime';
 import { AppDataBusyError, type AppDataService, type RunHistory, type SettingsAdmin } from '@apackdev/sdk/services';
 import type { OpenEars } from '@apackdev/sdk/ears';
 import { holdToRules } from '../database/schema.ts';
-import { databaseBackupStore, exportDatabase, readBackupSummary, importDatabase, type BackupStores } from '../backup/index.ts';
+import {
+  databaseBackupStore,
+  exportDatabase,
+  forgetRestore,
+  importDatabase,
+  readBackupSummary,
+  type BackupStores,
+} from '../backup/index.ts';
 import { secretsStore } from '../secrets/index.ts';
 import { _getMediaPath, getAppVersion } from '@apackdev/sdk/utils';
 import type { PackRegistry } from '../packs/registry.ts';
@@ -83,6 +91,8 @@ export function createAppData({
           history.engine.admin.clear();
           // Stored API keys go too, with their data keys, after the database is emptied, since the settings system hears of it
           secretsStore.clearAll();
+          // And what a restore kept that could neither be done nor undone, which the next start would put back
+          forgetRestore(path.dirname(engine.admin.path));
           await startPacks(registry, stopPack, ears);
           await projections.catchUp();
         }),

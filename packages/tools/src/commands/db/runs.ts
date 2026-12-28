@@ -5,7 +5,7 @@ import type { EARS } from '@apackdev/sdk/ears';
 import { _createRunHistory, type FlowRunNode, type RunNodeId } from '@apackdev/sdk/services';
 import { findRunningApp, openRunHistory } from '@apackdev/host/database';
 import { toJSON } from './output.ts';
-import { parseDbArgs, TARGET_USAGE, type DbIo } from './target.ts';
+import { parseDbArgs, TARGET_USAGE, warnOfHalfRestored, type DbIo } from './target.ts';
 
 const OPTIONS = {
   run: { type: 'string' },
@@ -45,6 +45,7 @@ export async function dbRuns(args: string[], io: DbIo): Promise<void> {
   if (!fs.existsSync(dir)) throw new Error(`No run history in ${target.userDataDir}: apack hasn't run a flow on it`);
   const running = findRunningApp(target);
   if (running) io.err(`Warning: apack is running on it (${running.why}); this reads what it has committed`);
+  else warnOfHalfRestored(target, io);
 
   // History is read, never changed, so this works while the app runs
   using runs = openRunHistory(dir, { readOnly: true });

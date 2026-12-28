@@ -4,6 +4,7 @@
 // the old file, an empty one or no file at all can come back.
 import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
+import * as fsp from 'node:fs/promises';
 import * as path from 'node:path';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 
@@ -19,8 +20,8 @@ function sleepSync(ms: number): void {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 }
 
-/** `fs.renameSync`, retried while Windows reports the file briefly held by another process */
-function renameRetrying(from: string, to: string): void {
+/** `fs.renameSync` of a file or a folder, retried while Windows reports it briefly held by another process */
+export function renameRetrying(from: string, to: string): void {
   for (let attempt = 1; ; attempt++) {
     try {
       fs.renameSync(from, to);
@@ -29,6 +30,17 @@ function renameRetrying(from: string, to: string): void {
       if (!isWindows() || attempt === RENAME_ATTEMPTS || !TRANSIENT_RENAME_ERRORS.has(errorCode(error) ?? '')) throw error;
       sleepSync(attempt * 10);
     }
+  }
+}
+
+/** Whether there is something at `file`, a link to nothing too. Only absence says no: what can't be looked at throws */
+export function entryExists(file: string): boolean {
+  try {
+    fs.lstatSync(file);
+    return true;
+  } catch (error) {
+    if (errorCode(error) === 'ENOENT') return false;
+    throw error;
   }
 }
 
@@ -66,6 +78,32 @@ export function syncTree(root: string): void {
     else if (entry.isFile()) syncFile(child);
   }
   syncDirectory(root);
+}
+
+/** `syncTree` of a tree of any size: the process goes on with its other work between the files */
+export async function syncTreeMeanwhile(root: string): Promise<void> {
+  for (const entry of await fsp.readdir(root, { withFileTypes: true })) {
+    const child = path.join(root, entry.name);
+    if (entry.isDirectory()) await syncTreeMeanwhile(child);
+    else if (entry.isFile()) await syncFileMeanwhile(child);
+  }
+  syncDirectory(root);
+}
+
+async function syncFileMeanwhile(file: string): Promise<void> {
+  let handle: fsp.FileHandle;
+  try {
+    handle = await fsp.open(file, isWindows() ? 'r+' : 'r');
+  } catch (error) {
+    // Windows flushes only what may be written to, which a copy of a read-only file may not
+    if (isWindows() && errorCode(error) === 'EPERM') return;
+    throw error;
+  }
+  try {
+    await handle.sync();
+  } finally {
+    await handle.close();
+  }
 }
 
 export interface PublishFileOptions {

@@ -1362,6 +1362,77 @@ describe('a dry run of a command that changes data', () => {
   });
 });
 
+describe('a data dir a restore was cut short in', () => {
+  /** Where a restore ended after it had replaced the database, and before the run history: its pages are the backup's */
+  async function halfRestored(): Promise<string> {
+    const dir = await appDataDir();
+    const restore = path.join(_appDirOf(dir), 'restore');
+    const { database, runHistory } = _appDataPaths(dir);
+    fs.cpSync(database, path.join(restore, 'previous', 'database'), { recursive: true });
+    fs.cpSync(runHistory, path.join(restore, 'previous', 'runHistory'), { recursive: true });
+    await write(dir, () => untypedUpdate(id('Document-a'), { title: 'From the backup' }));
+    fs.writeFileSync(
+      path.join(restore, 'record.json'),
+      JSON.stringify({ backup: '/backups/weekly', databases: ['database', 'runHistory'], media: 'kept' }),
+    );
+    return dir;
+  }
+  const title = async (dir: string) => (await ok(['query', "return get('Document-a')?.title", '--data-dir', dir])).out;
+  const isLeft = (dir: string) => fs.existsSync(path.join(_appDirOf(dir), 'restore'));
+  const CUT_SHORT = 'Restoring a backup was cut short';
+
+  it('is read as it is, with a warning, as long as no app runs on it and no tool changes it', async () => {
+    const dir = await halfRestored();
+    for (const command of [['query', "return get('Document-a')?.title"], ['runs']]) {
+      const { err } = await ok([...command, '--data-dir', dir]);
+      expect(err).toContain(`Warning: ${CUT_SHORT}, so some of what this reads is the backup's and some isn't`);
+    }
+    expect(await title(dir)).toBe('From the backup');
+
+    const held = holdDatabaseWriteLock(dir, 'apack db import');
+    expect((await ok(['runs', '--data-dir', dir])).err, 'it is being restored').not.toContain(CUT_SHORT);
+    held.release();
+    publishApi(dir);
+    expect((await ok(['runs', '--data-dir', dir])).err).not.toContain(CUT_SHORT);
+    expect(isLeft(dir)).toBe(true);
+  });
+
+  it('is put back before a command changes it', async () => {
+    const dir = await halfRestored();
+    const { err } = await ok(['exec', "update('Document-b', { title: 'Changed' })", '--data-dir', dir]);
+    expect(err).toContain('Restoring the backup /backups/weekly was cut short: the data from before it was put back');
+    expect(await title(dir)).toBe('Alpha');
+    expect((await ok(['query', "return get('Document-b')?.title", '--data-dir', dir])).out).toBe('Changed');
+    expect(isLeft(dir)).toBe(false);
+  });
+
+  it('is emptied by a reset, which leaves nothing to put back', async () => {
+    const dir = await halfRestored();
+    expect((await ok(['reset', '--data-dir', dir])).err).toContain(`Warning: ${CUT_SHORT}`);
+    expect(isLeft(dir), 'a dry run changes nothing').toBe(true);
+
+    await ok(['reset', '--force', '--data-dir', dir]);
+    expect((await ok(['query', 'return query.of("Document", { includeTrashed: true }).count()', '--data-dir', dir])).out).toBe('0');
+    expect(isLeft(dir)).toBe(false);
+  });
+
+  it('is changed by no command that can’t put it back, and backed up by none', async () => {
+    const dir = await halfRestored();
+    const refused = `${CUT_SHORT} in ${dir}. Start apack on it once, which puts the data from before back.`;
+    const beside = ['exec', "update('Document-a', { title: 'Changed' })", '--allow-running-app', '--data-dir', dir];
+    expect((await run(beside)).error?.message).toBe(refused);
+    const out = path.join(tempDir('half-a-backup-'), 'backup');
+    expect((await run(['backup', '--out', out, '--data-dir', dir])).error?.message).toBe(refused);
+    expect(fs.existsSync(out)).toBe(false);
+
+    // The app that runs on it is restoring the backup, or puts the data back only as it starts
+    publishApi(dir);
+    expect((await run(['reset', '--force', '--data-dir', dir])).error?.message).toContain('quit it first, since it is restoring a backup');
+    expect(await title(dir)).toBe('From the backup');
+    expect(isLeft(dir)).toBe(true);
+  });
+});
+
 describe('apack db reset', () => {
   async function withKey(dir: string): Promise<string> {
     const file = _appDataPaths(dir).secretsFile;

@@ -3,7 +3,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { createSettingsBackupValidator } from '@apackdev/host/settings';
-import { databaseBackupStore, importDatabase, readBackup, type BackupLog } from '@apackdev/host/backup';
+import { databaseBackupStore, importDatabase, isHalfRestored, readBackup, type BackupLog } from '@apackdev/host/backup';
 import { emptyDatabase, findAppDataPaths, inspectDatabase, openRunHistory } from '@apackdev/host/database';
 import { createSecretsStore } from '@apackdev/host/secrets';
 import { errorMessage, providerLabels } from '@apackdev/sdk/utils/pure';
@@ -95,6 +95,10 @@ export async function dbReset(args: string[], io: DbIo): Promise<void> {
   // Before anything is deleted: files that can't be read go as a whole, which no app may have open
   const broken = 'unreadable' in data ? paths.database : history && 'unreadable' in history ? paths.runHistory : undefined;
   if (force && claim.running && broken) throw quitFirst(target, claim.running, `since ${broken} can't be read and has to be deleted`);
+
+  if (force && claim.running && isHalfRestored(target.userDataDir)) {
+    throw quitFirst(target, claim.running, 'since it is restoring a backup, or has to put your data back as it starts');
+  }
 
   const deleting = force ? 'Deleting' : 'Would delete';
   const sayUnreadable = (found: object | undefined) => {
