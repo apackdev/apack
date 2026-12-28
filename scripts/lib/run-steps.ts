@@ -54,15 +54,19 @@ const deciding = () =>
 /** Forgets those this process was started with, for steps that come out the same whoever asks for them */
 export const forgetCaller = (): void => deciding().forEach((name) => delete process.env[name]);
 
+const BROKER = 'APACK_TERMINAL_BINARY';
+
 /** What a result depends on besides the files here: those variables, and what was built in another checkout */
 function environment(): string {
-  const { APACK_TERMINAL_BINARY: broker } = process.env;
-  return JSON.stringify([
-    ...deciding().map((name) => `${name}=${process.env[name]}`),
-    ...linkedFiles(REPO_ROOT),
-    ...(broker ? [writtenAt(broker)] : []),
-  ]);
+  const variables = deciding().filter((name) => name !== BROKER);
+  return JSON.stringify([...variables.map((name) => `${name}=${process.env[name]}`), ...linkedFiles(REPO_ROOT)]);
 }
+
+/**
+ * The broker that is named, with when it was built: a check may run it, and no build does. A build made with one named is
+ * then the build that `npm run packages:ensure` looks for, which is told of none (`forgetCaller`)
+ */
+const brokerRun = (): string | undefined => process.env[BROKER] && writtenAt(process.env[BROKER]);
 
 /** A runner over `steps` in this checkout. Refuses an install that is not what the lockfile pins */
 export function openRunner(steps: readonly Step[]): Runner {
@@ -73,6 +77,7 @@ export function openRunner(steps: readonly Step[]): Runner {
     passes: path.join(sharedDirectory(), 'passes'),
     here: path.join(HERE, 'last'),
     environment: environment(),
+    checkEnvironment: brokerRun(),
     // Those a step reads are built before it, and that it reads others is for `--sealed` to find
     env: { [PACKAGES_PREBUILT_ENV]: '1' },
   });
