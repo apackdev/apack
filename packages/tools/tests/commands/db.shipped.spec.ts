@@ -1631,7 +1631,7 @@ describe('apack db import', () => {
     writeUnreadableFiles(path.join(backup, 'database'));
     const refused = await run(['import', backup, '--force', '--data-dir', dir]);
     expect(refused.error?.message).toMatch(/not a valid database/);
-    expect(refused.error?.message).toContain('(backup made by apack 0.3.14)');
+    expect(refused.error?.message).toContain("The database in this backup, which apack 0.3.14 made, can't be read");
     expect((await ok(['query', "return get('Document-a')?.title", '--data-dir', dir])).out).toBe('Alpha');
   });
 

@@ -47,14 +47,12 @@ export function aboutBackup(backup: BackupSummary): [term: string, said: string]
 export function whatRestoringLoses({ parts, unknownDatabases }: BackupSummary): string {
   const others = PARTS.filter((part) => !parts.includes(part));
   return [
-    `This replaces ${named(parts)}.`,
-    'Anything newer than the backup is lost, and running flows, scripts and agents are stopped.',
-    ...(others.length ? [`The backup doesn't include ${named(others)}, so that stays as it is.`] : []),
+    `This replaces ${named(parts)}. Anything newer than the backup is lost, and running flows, scripts and agents are stopped. This can't be undone.`,
+    ...(others.length ? [`Not in the backup, so kept as it is: ${named(others)}.`] : []),
     ...(unknownDatabases.length
-      ? [`It was made by a newer version of apack and also contains ${listed(unknownDatabases)}, which this version can't restore.`]
+      ? [`The backup was made by a newer version of apack. It also contains ${listed(unknownDatabases)}, which this version can't restore.`]
       : []),
-    "This can't be undone.",
-  ].join(' ');
+  ].join('\n\n');
 }
 
 /** What a person should know of what came back, a line each */

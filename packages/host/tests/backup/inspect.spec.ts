@@ -122,8 +122,16 @@ describe('what a restore would refuse is said by the same words before it is ask
       /^The backup doesn't include the database$/,
     ],
     ['one whose database is gone', (backup) => drop(at(backup, 'database')), /^The backup's database folder is missing$/],
-    ['one whose database can’t be read', (backup) => rubbish(at(backup, 'database')), /database.*\(backup made by apack 1\.2\.0\)$/],
-    ['one whose run history can’t be read', (backup) => rubbish(at(backup, 'runHistory')), /runHistory.*\(backup made by apack 1\.2\.0\)$/],
+    [
+      'one whose database can’t be read',
+      (backup) => rubbish(at(backup, 'database')),
+      /^The database in this backup, which apack 1\.2\.0 made, can't be read: /,
+    ],
+    [
+      'one whose run history can’t be read',
+      (backup) => rubbish(at(backup, 'runHistory')),
+      /^The run history in this backup, which apack 1\.2\.0 made, can't be read: /,
+    ],
     [
       'one with other data for its run history',
       (backup) => {

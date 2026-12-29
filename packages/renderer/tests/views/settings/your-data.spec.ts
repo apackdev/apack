@@ -356,7 +356,7 @@ describe('restoring', () => {
       expect(prompts.confirmations).toMatchObject([{ title: 'Restore this backup?', action: 'Restore', danger: true }]);
       const question = questions()[0]!;
       expect(question).toMatch(goes);
-      expect(/The backup doesn't include (.*), so that stays as it is\./.exec(question)?.[1]).toBe(stays);
+      expect(/Not in the backup, so kept as it is: (.*)\./.exec(question)?.[1]).toBe(stays);
       expect(question).toContain('running flows, scripts and agents are stopped');
       expect(question).toContain("can't be undone");
       expect(question).not.toContain('newer version');
@@ -396,7 +396,7 @@ describe('restoring', () => {
       await open();
       await press('Restore…');
       expect(questions()).toEqual([
-        expect.stringMatching(/newer version of apack and also contains searchIndex, which this version can't restore\./),
+        expect.stringMatching(/newer version of apack\. It also contains searchIndex, which this version can't restore\./),
       ]);
       expect(asked('importBackup')).toEqual(goesOn ? [{ folder: '/backups/weekly', skipUnknownDatabases: true }] : []);
     },

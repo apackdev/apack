@@ -70,13 +70,14 @@ export function databaseBackupStore({ admin }: EarsEngine): BackupStore {
 }
 
 /**
- * A backup's database folders, each a store of the app's: the storage format this version writes it in, and how a
- * backup's copy of it is checked — opened read-only, so one in a format this version can't read is refused, and closed
+ * A backup's database folders, each a store of the app's: what a person is told it is, the storage format this version
+ * writes it in, and how a backup's copy of it is checked — opened read-only, so one in a format this version can't read is
+ * refused, and closed
  */
 const DATABASES = {
-  database: { format: DATABASE_FORMAT, check: (dir: string) => readDatabase(dir, () => undefined) },
-  runHistory: { format: DATABASE_FORMAT, check: checkRunHistory },
-} as const satisfies Record<DatabaseName, { format: string; check: (dir: string) => void }>;
+  database: { words: 'database', format: DATABASE_FORMAT, check: (dir: string) => readDatabase(dir, () => undefined) },
+  runHistory: { words: 'run history', format: DATABASE_FORMAT, check: checkRunHistory },
+} as const satisfies Record<DatabaseName, { words: string; format: string; check: (dir: string) => void }>;
 
 /** What a backup is made of, each in a folder of this name */
 const BACKUP_PARTS = [...DATABASE_NAMES, 'media'] as const satisfies readonly BackupPart[];
@@ -356,17 +357,18 @@ export function readBackup(dir: string, { entityTypes = [], validate }: ReadBack
   const appVersion = typeof metadata.appVersion === 'string' ? metadata.appVersion : undefined;
   // Whether a backup can be restored is the files' answer, not the metadata's: a backup whose databases open is
   // restorable whatever metadata.json claims. What it recorded about its origin goes into the message, no more.
-  const refusing = <T>(open: () => T): T => {
-    try {
-      return open();
-    } catch (error) {
-      const made = appVersion ? ` (backup made by apack ${appVersion})` : '';
-      throw new Error(`${errorMessage(error)}${made}`, { cause: error });
-    }
-  };
+  const made = appVersion ? `, which apack ${appVersion} made,` : '';
   // Every database the import would put in place, so one this version can't read is found before anything is
   // replaced, not when the store opens the new files again
-  for (const name of DATABASE_NAMES) if (parts.includes(name)) refusing(() => DATABASES[name].check(path.join(dir, name)));
+  for (const name of DATABASE_NAMES) {
+    if (!parts.includes(name)) continue;
+    const { words, check } = DATABASES[name];
+    try {
+      check(path.join(dir, name));
+    } catch (error) {
+      throw new Error(`The ${words} in this backup${made} can't be read: ${errorMessage(error)}`, { cause: error });
+    }
+  }
   const known = new Set(entityTypes);
   const packs = isRecord(metadata.entityTypes) ? metadata.entityTypes : {};
   // What the backup holds is what is asked, so its database is read by what it holds and by nothing that is installed
