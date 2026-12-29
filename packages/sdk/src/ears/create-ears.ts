@@ -52,7 +52,7 @@ export interface EarsOptions {
 export interface AppEars extends Ears {
   /** `afterCommit`, and `undone` when a unit that `committed` was asked in is undone instead */
   afterCommit(committed: () => void, undone?: () => void): void;
-  /** `transact`, and with `runBeforeCommit: false` past what runs before each commit */
+  /** `transact`, and with `runBeforeCommit: false`, which a unit inside another is refused, past what runs before each commit */
   transact<T>(fn: () => T, options?: UnitOptions): T;
   /** `transact`, which answers the number of its commit as well: `null` when nothing was written, or a unit is around it */
   commit<T>(fn: () => T, options?: UnitOptions): { value: T; sequence: number | null };
@@ -90,6 +90,9 @@ function frozen<T>(value: T): T {
   for (const held of value instanceof Map ? [...value].flat() : Object.values(value)) frozen(held);
   return Object.freeze(value);
 }
+
+/** The codes of a read that the database itself failed, which may work a moment later: elmdb reads again for these */
+const PASSING_READ_FAILURES: ReadonlySet<string> = new Set(['IO', 'INTERNAL', 'INDEX_NOT_READY']);
 
 /** Whether two answers of a watch say the same. What isn't plain data never does, so it is heard rather than lost */
 function sameAnswer(a: unknown, b: unknown): boolean {
@@ -352,29 +355,46 @@ export function _createEars({ engine, rows, clock = Date, unitsOnly = false, fre
     ) {
       const { next, error: failed }: WatchObserver<T> = typeof heard === 'function' ? { next: heard } : heard;
       type Found = { value: T } | { error: unknown };
+      const isPassing = (error: unknown) => isEarsError(error) && PASSING_READ_FAILURES.has(error.code);
       const isDatabases = (error: unknown) => isEarsError(error) && (error.code === 'SNAPSHOT_EXPIRED' || isFatalHandleError(error.code));
       let last: Found | undefined;
+      let isStopped = false;
+      const hear = (found: Found, commit: number) => {
+        const before = last;
+        last = found;
+        if ('error' in found) {
+          if (failed) failed(found.error, commit);
+          else console.error(`[ears] The watch "${label}" failed:`, found.error);
+        } else if (!before || !('value' in before) || !sameAnswer(before.value, found.value)) next(found.value, commit);
+      };
+      /** Has a failure heard that is elmdb's to act on, and so is no answer of the read: once that has ended */
+      const hearOf = (error: unknown) => {
+        const commit = engine.lastCommit();
+        void Promise.resolve()
+          .then(() => isStopped || hear({ error }, commit))
+          .catch((thrown: unknown) => console.error(`[ears] Hearing that the watch "${label}" failed threw:`, thrown));
+      };
       const handle = engine.watch(
         (() =>
           recorder.watch(label, (): Found => {
             try {
               return { value: readIt() };
             } catch (error) {
-              // Those two are elmdb's to act on: it reads again, or ends the watch
-              if (isDatabases(error)) throw error;
+              // These are elmdb's to act on: it reads again, at once or a little later, or ends the watch
+              if (isPassing(error)) hearOf(error);
+              if (isPassing(error) || isDatabases(error)) throw error;
               return { error };
             }
           })) as never,
-        (found: Found, commit) => {
-          const before = last;
-          last = found;
-          if ('error' in found) {
-            if (failed) failed(found.error, commit);
-            else console.error(`[ears] The watch "${label}" failed:`, found.error);
-          } else if (!before || !('value' in before) || !sameAnswer(before.value, found.value)) next(found.value, commit);
-        },
+        hear,
       );
-      return { stop: () => handle.stop(), caughtUp: (options) => handle.caughtUp(options) };
+      return {
+        stop: () => {
+          isStopped = true;
+          handle.stop();
+        },
+        caughtUp: (options) => handle.caughtUp(options),
+      };
     },
 
     requireUnits: units.enforce,
