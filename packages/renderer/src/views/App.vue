@@ -13,22 +13,27 @@ import { fePacks } from '@/runtime/packs';
 useGestureKeys();
 const recovery = useSettingsRecovery();
 /**
- * Re-read, never read once: this window mounts before any pack's frontend has loaded — `main.ts` registers
- * none, and the shell loads every one, the app's own included, once the bus says which packs are running. The
- * slot is drawn while the shell has the `welcome` tag, which is that same window, so a one-shot read is
- * always `undefined` and a pack contributing a welcome screen has nothing drawn for it on the one boot it is
- * meant for.
+ * What a pack brings for a place of the app's, asked for again whenever the packs change: this window is mounted before
+ * any pack's frontend has loaded, since the shell loads each, the shipped one's too, once the backend says which run
  */
-const WelcomeComponent = shallowRef(fePacks.appExtension('welcome'));
-onScopeDispose(
-  fePacks.onChanged(() => {
-    WelcomeComponent.value = fePacks.appExtension('welcome');
-  }),
-);
+function useAppExtension(place: string) {
+  const component = shallowRef(fePacks.appExtension(place));
+  onScopeDispose(
+    fePacks.onChanged(() => {
+      component.value = fePacks.appExtension(place);
+    }),
+  );
+  return component;
+}
+const WelcomeComponent = useAppExtension('welcome');
+const TourComponent = useAppExtension('tour');
 const { state: shell } = useHostState('application');
 const isWelcome = computed(() => shell.value.at === 'onboarding.letter');
 const isConnecting = computed(() => shell.value.at === 'running.connecting');
-const isSurfacePopout = new URLSearchParams(window.location.search).get('popout') === 'surface';
+const query = new URLSearchParams(window.location.search);
+const isSurfacePopout = query.get('popout') === 'surface';
+/** This app is the copy that shows a person around: the main process says so to its main window */
+const isTour = query.has('tour');
 /** The welcome letter, which a pack's frontend may still bring, and the wait for the backend are drawn over every dialog */
 const isCovered = computed(() => !recovery.value && (isConnecting.value || isWelcome.value));
 </script>
@@ -49,4 +54,6 @@ const isCovered = computed(() => !recovery.value && (isConnecting.value || isWel
   </template>
   <WindowPalette />
   <ShellPrompts :covered="isCovered" />
+  <!-- It drives all of the above, and is drawn over it -->
+  <component v-if="isTour && TourComponent" :is="TourComponent" />
 </template>

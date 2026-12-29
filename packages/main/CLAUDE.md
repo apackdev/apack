@@ -103,6 +103,18 @@ and where that is drawn, and hears what each page says of itself. Nothing here o
   app that a test starts as a person would. Bring a window to the front with `showWindow` (`src/app-window.ts`), and
   show a notification only where `canNotify()` (`notify-access.ts`) says so.
 
+## The tour (`src/modules/tour.ts`)
+
+Whoever wants to be shown around gets a copy of the app: this app once more, started with `APACK_TOUR=1` over a folder
+that is made for it. It drives itself over made-up work, which is the pack's part (`src/extensions/tour/` in
+`packages/default-setup`).
+
+- The two speak by the channel of a child process. The copy ends when that closes, however this app ended, and an app
+  that quits waits for its copy first. The folder is deleted once the copy has gone.
+- **A copy uses nothing of the person's, and tells them nothing outside its own window.** Its data lies in its folder.
+  What would go past that folder asks `getAppEnvironment().isTour`: the key to its secrets is in a file, since the
+  system's credential store has one entry for the two, and no notification is shown.
+
 ## What a page loads by an address of the app's
 
 | Address | Serves |

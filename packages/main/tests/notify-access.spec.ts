@@ -1,6 +1,10 @@
 // What a terminal's bell may show as a system notification: text of a bounded length, and nothing else. The notification
 // is the main process's, so the test reads what was shown rather than whether a call was made.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const environment = vi.hoisted(() => ({ isTour: false }));
+vi.mock('../src/app-environment.ts', () => ({ getAppEnvironment: () => environment }));
+
 import { notifications, resetElectronStub } from './electron-stub.ts';
 import {
   MAX_NOTIFICATION_BODY,
@@ -66,6 +70,13 @@ describe('what a bell may show as a system notification', () => {
     expect(showNotification('Terminal', 'Rang the bell')).toBe(false);
     expect(notifications.shown).toEqual([]);
     vi.unstubAllEnvs();
+  });
+
+  it('shows nothing of the made-up work somebody is shown around in', () => {
+    environment.isTour = true;
+    expect(showNotification('Terminal', 'Rang the bell')).toBe(false);
+    environment.isTour = false;
+    expect(notifications.shown).toEqual([]);
   });
 
   it('refuses a tag that is not text, or longer than the title may be', () => {

@@ -72,7 +72,8 @@ export class ApiServer {
 
     onAsk('app:reload', (window) => window.reload());
     onAsk('app:relaunch', () => {
-      relaunchWithoutLink(app);
+      // What a tour ran over is deleted as it ends, and it is opened anew from the app it was opened from
+      if (!getAppEnvironment().isTour) relaunchWithoutLink(app);
       app.quit();
     });
 

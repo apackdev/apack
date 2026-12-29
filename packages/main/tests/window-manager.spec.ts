@@ -29,6 +29,7 @@ const electron = vi.hoisted(() => ({
   /** When they press it */
   answered: Promise.resolve(),
 }));
+const environment = vi.hoisted(() => ({ env: 'test', isTour: false }));
 
 vi.mock('electron', async () => {
   const { EventEmitter } = await import('node:events');
@@ -87,7 +88,7 @@ vi.mock('electron', async () => {
   };
 });
 vi.mock('electron-context-menu', () => ({ default: (menu: (typeof electron.menus)[number]) => void electron.menus.push(menu) }));
-vi.mock('../src/app-environment.ts', () => ({ getAppEnvironment: () => ({ env: 'test' }) }));
+vi.mock('../src/app-environment.ts', () => ({ getAppEnvironment: () => environment }));
 
 const { WindowManager } = await import('../src/modules/WindowManager.ts');
 
@@ -107,6 +108,7 @@ let manager: InstanceType<typeof WindowManager>;
 
 beforeEach(() => {
   vi.stubEnv('PLAYWRIGHT_TEST', '');
+  environment.isTour = false;
   Object.assign(electron, { load: async () => {}, says: true, answer: 0, answered: Promise.resolve() });
   electron.windows.length = 0;
   electron.menus.length = 0;
@@ -302,6 +304,13 @@ it('every window’s page is told which launch it belongs to', async () => {
   expect(open().map((window) => window.options.webPreferences.additionalArguments)).toEqual([['--startup-id=1234'], ['--startup-id=1234']]);
 });
 
+it('in a tour the main window’s page is told to show the person around, and a popout’s isn’t', async () => {
+  environment.isTour = true;
+  await started();
+  await popOut('pack/notes');
+  expect(open().map((window) => window.loaded.query)).toEqual([{ tour: '1' }, { popout: 'surface', surfaceId: 'pack/notes' }]);
+});
+
 it('a test run’s windows stay off the screen unless it asks for them, and so does the menu of a right click', async () => {
   vi.stubEnv('PLAYWRIGHT_TEST', 'true');
   const main = await started();
@@ -369,8 +378,11 @@ describe.each<[string, string, () => void]>([
     expect(splashScreen.close).toHaveBeenCalledOnce();
   });
 
-  it('asks nobody in a run whose windows don’t appear, and quits', async () => {
-    vi.stubEnv('PLAYWRIGHT_TEST', 'true');
+  it.each([
+    ['a run whose windows don’t appear', () => vi.stubEnv('PLAYWRIGHT_TEST', 'true')],
+    ['a tour, whose opener says it', () => void (environment.isTour = true)],
+  ])('asks nobody in %s, and quits', async (_which, begin) => {
+    begin();
     fail();
     await start();
     expect(electron.asked).toEqual([]);

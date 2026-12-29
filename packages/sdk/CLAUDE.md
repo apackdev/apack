@@ -41,9 +41,9 @@ names it.
   the same in the app and in a test, whoever does it.
 - **What counts as a secret in a log is the host's to say**, and this package only asks, so that no pack can put a test
   of its own there (`tests/utils/secret-matcher-reach.spec.ts`).
-- `APACK_ENV` and `APACK_USER_DATA_DIR` are how a process tells the ones it starts which app this is and where its data
-  is. `--host` and `APACK_HOST` are what a person types. They are other names on purpose: that is a choice, and this its
-  answer.
+- `APACK_ENV`, `APACK_USER_DATA_DIR` and `APACK_TOUR` are how a process tells the ones it starts which app this is, where
+  its data is, and whether it is the copy that shows a person around. `--host` and `APACK_HOST` are what a person types.
+  They are other names on purpose: that is a choice, and this its answer.
 
 ## Adding to it
 

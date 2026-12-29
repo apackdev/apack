@@ -3,6 +3,7 @@
 // which is the case this exists for. The title and body come from a program, so they are untrusted whatever asked, and
 // their length is the one rule decided here.
 import { Notification } from 'electron';
+import { getAppEnvironment } from '../app-environment.ts';
 import { windowsAppear } from '../app-window.ts';
 
 /** The longest title a notification may carry. Longer text is refused rather than cut, since a cut title is another title. */
@@ -28,8 +29,11 @@ export function notificationProblem(title: unknown, body: unknown, tag?: unknown
   return undefined;
 }
 
-/** Whether one can be shown: a run whose windows stay off the person's screen puts no notification there either */
-export const canNotify = (): boolean => windowsAppear() && Notification.isSupported();
+/**
+ * Whether one can be shown: a run whose windows stay off the person's screen puts no notification there either, and the
+ * made-up work of a tour is no news to them
+ */
+export const canNotify = (): boolean => windowsAppear() && !getAppEnvironment().isTour && Notification.isSupported();
 
 /** Hands the system a notification to show. It may refuse, as where its settings have the app's turned off: the log says so */
 export function notify(title: string, body: string): Notification {

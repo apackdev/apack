@@ -3,7 +3,10 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { ApiServer } from '../src/modules/api-server/ApiServer.ts';
 import { ProcessManager } from '../src/modules/api-server/process-manager.ts';
 import { logError } from '../src/modules/api-server/logger.ts';
+import { openAppWindow } from './app-window.ts';
 
+const environment = vi.hoisted(() => ({ isTour: false, urlScheme: 'apack' }));
+vi.mock('../src/app-environment.ts', () => ({ getAppEnvironment: () => environment }));
 vi.mock('../src/modules/api-server/logger.ts', () => ({
   logInfo: vi.fn(),
   logError: vi.fn(),
@@ -22,6 +25,7 @@ function application() {
   const attempts: { preventDefault: ReturnType<typeof vi.fn> }[] = [];
   const app = Object.assign(events, {
     isPackaged: false,
+    relaunch: vi.fn(),
     quit: vi.fn(() => {
       const event = { preventDefault: vi.fn() };
       attempts.push(event);
@@ -66,4 +70,16 @@ it('finishes the quit, saying so, when stopping the API fails', async () => {
   expect(attempts[0]!.preventDefault).toHaveBeenCalledOnce();
   expect(attempts[1]!.preventDefault).not.toHaveBeenCalled();
   expect(stop).toHaveBeenCalledTimes(1);
+});
+
+it.each([
+  ['starts again', false, 1],
+  ['only ends where it is a tour, whose data is deleted with it', true, 0],
+])('%s when a window asks for a restart', async (_what, isTour, relaunches) => {
+  environment.isTour = isTour;
+  vi.spyOn(ProcessManager.prototype, 'stop').mockResolvedValue();
+  const { app } = application();
+  await openAppWindow().ask('app:relaunch');
+  expect(app.relaunch).toHaveBeenCalledTimes(relaunches);
+  expect(app.quit).toHaveBeenCalled();
 });

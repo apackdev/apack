@@ -117,6 +117,9 @@ const electronAPI = {
   protocolAction: {
     onAction: hears('protocol-action'),
   },
+  tour: {
+    open: asks('tour:open'),
+  },
   terminal: {
     // The window makes the channel and keeps this end, so what it sends before the main process has reached the broker
     // waits in the port rather than here

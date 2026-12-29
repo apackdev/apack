@@ -59,6 +59,11 @@ export interface AppEnvironment {
   /** What the app has recorded about the packs it has: whether each is turned on, where it came from, what went wrong */
   installedPacksFile: string;
   urlScheme: string;
+  /**
+   * Whether this is the copy that shows somebody new around: it drives itself, over made-up work in a data dir that goes
+   * with it. It starts none of the person's agents, and has none of their keys.
+   */
+  isTour: boolean;
 }
 
 export function parseAppEnv(value: string | undefined): AppEnv | undefined {
@@ -119,6 +124,7 @@ export function resolveAppEnvironment(input: { env?: AppEnv; userDataDir?: strin
     packsDir: path.join(appDir, 'packs'),
     installedPacksFile: path.join(appDir, 'installed-packs.json'),
     urlScheme: env === 'beta' ? 'apack-beta' : env === 'preview' ? 'apack-preview' : 'apack',
+    isTour: process.env.APACK_TOUR === '1',
   };
 }
 
@@ -176,6 +182,7 @@ export const APP_PROCESS_ENV_VARS = [
   'APACK_ENV',
   'APACK_APP_MANIFEST',
   'APACK_USER_DATA_DIR',
+  'APACK_TOUR',
   'ELECTRON_RUN_AS_NODE',
 ] as const;
 

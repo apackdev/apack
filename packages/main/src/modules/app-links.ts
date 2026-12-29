@@ -5,9 +5,12 @@ import { tellWindow } from '../ipc.ts';
 /** The link among a launch's arguments, which is how Windows and Linux hand one over */
 const isLink = (argument: string) => argument.startsWith(`${getAppEnvironment().urlScheme}://`);
 
-/** Starts the app again as it was started, without the link that did: it has been opened, and would be a second time */
+/** What this process was started with, without the link that did: it has been opened, and would be a second time */
+export const argumentsWithoutLink = (): string[] => process.argv.slice(1).filter((argument) => !isLink(argument));
+
+/** Starts the app again as it was started */
 export function relaunchWithoutLink(app: Pick<App, 'relaunch'>): void {
-  app.relaunch({ args: process.argv.slice(1).filter((argument) => !isLink(argument)) });
+  app.relaunch({ args: argumentsWithoutLink() });
 }
 
 /**
