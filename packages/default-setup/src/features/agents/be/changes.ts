@@ -1,6 +1,10 @@
 // What a turn changed, read from two copies of its folder's repository: one as the turn started, and one, of the files
 // that differ from it, as the turn left them. What the user had not committed is in both, and what is done after is in
 // neither. The git engine keeps them outside the repository, so taking a turn back touches nothing of git's.
+//
+// Several agents can work in one folder at once, and what differs then is of all of them. Each says what its tools write,
+// so a file that only another one says it wrote is left out.
+import * as path from 'node:path';
 import { createLogger } from '@apackdev/sdk/events';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { cliService } from '#features/code/be/services/cli.ts';
@@ -8,6 +12,19 @@ import type { AgentTurnChanges, DiffArtifactContent } from '#features/threads/be
 import { parseUnifiedDiff } from './parse-diff.ts';
 
 const logger = createLogger('agents');
+
+/**
+ * The files the agents' tools say they wrote, each with when that last was. This process's memory is enough: a turn does
+ * not outlive it
+ */
+const written = new Map<string, number>();
+
+/** Notes what a turn's agent says it wrote, by paths from the folder it works in */
+export function noteWritten(folder: string, files: readonly string[]): void {
+  for (const file of files) written.set(path.resolve(folder, file), Date.now());
+}
+
+const writtenSince = (time: number): string[] => [...written].flatMap(([file, at]) => (at >= time ? [file] : []));
 
 /** A turn's folder, the copy taken of it, and when that was */
 export interface TurnStart extends Pick<AgentTurnChanges, 'directory' | 'checkpoint'> {
@@ -50,11 +67,9 @@ async function changesSince({ at, directory, checkpoint }: TurnStart, edited: st
   const { git } = cliService;
   const cwd = directory;
   try {
-    const changes = await git.changedSince(checkpoint, { cwd });
+    const { changes, maybeYours } = await ofThisTurn(await git.changedSince(checkpoint, { cwd }), { cwd, edited, since: at });
     if (changes.length === 0) return { directory, checkpoint, changes };
-    const paths = changes.map(({ path }) => path);
-    const maybeYours = await notTheAgentsAlone(cwd, paths, edited, at);
-    const ended = await git.checkpoint({ cwd, paths }).catch((error: unknown) => {
+    const ended = await git.checkpoint({ cwd, paths: changes.map(({ path }) => path) }).catch((error: unknown) => {
       logger.warn('the files a turn changed could not be copied as it left them', { error: errorMessage(error) });
       return undefined;
     });
@@ -72,16 +87,22 @@ async function changesSince({ at, directory, checkpoint }: TurnStart, edited: st
 }
 
 /**
- * The files changed while a turn ran that may hold the user's work: the ones no tool of the agent's says it wrote, which
- * a command it ran or the user did, and the ones the user changed in the app as well. A file the agent wrote and the
- * user changed too, in another program, can't be told from the agent's own.
+ * Of all that changed while a turn ran, what is not another agent's alone, and which of it may hold the user's work: the
+ * files no tool of the agent's says it wrote, which a command it ran or the user did, and the ones the user changed in
+ * the app as well. A file the agent wrote and the user changed too, in another program, can't be told from the agent's own.
  */
-async function notTheAgentsAlone(cwd: string, changed: string[], edited: string[], since: number): Promise<string[]> {
-  const [agents, users] = await Promise.all(
-    [edited, cliService.userChangesSince(since)].map((paths) => cliService.git.pathsInRepository(paths, { cwd })),
+async function ofThisTurn(
+  all: AgentTurnChanges['changes'],
+  { cwd, edited, since }: { cwd: string; edited: string[]; since: number },
+): Promise<Required<Pick<AgentTurnChanges, 'changes' | 'maybeYours'>>> {
+  const [its, agents, users] = await Promise.all(
+    [edited, writtenSince(since), cliService.userChangesSince(since)].map((paths) => cliService.git.pathsInRepository(paths, { cwd })),
   );
-  const written = new Set(agents);
-  return changed.filter((path) => !written.has(path) || users.some((each) => path === each || path.startsWith(`${each}/`)));
+  const own = new Set(its);
+  const others = new Set(agents.filter((file) => !own.has(file)));
+  const changes = all.filter(({ path }) => !others.has(path));
+  const isUsers = (file: string) => users.some((each) => file === each || file.startsWith(`${each}/`));
+  return { changes, maybeYours: changes.map(({ path }) => path).filter((file) => !own.has(file) || isUsers(file)) };
 }
 
 type TurnText = Pick<DiffArtifactContent, 'files' | 'summary'>;

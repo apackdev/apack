@@ -130,6 +130,29 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
   });
 });
 
+it("has nothing of what another agent's tools wrote in the same folder meanwhile, but what both of them did", async () => {
+  const folder = await repositoryFolder();
+  const [one, other] = AGENTS.map(({ provider, free }) => {
+    const chat = chatWith(work, provider, free);
+    transact(() => changeSession(chat.session().id, { cwd: folder.directory }));
+    return chat;
+  });
+  one.say('write one.txt changed then wait other then write both.txt changed');
+  await settles(() => expect(folder.read('one.txt')).toBe('changed\n'));
+  other.say('write other.txt changed then write both.txt first then wait one then make made.txt made');
+  await settles(() => expect(folder.read('both.txt')).toBe('first\n'));
+  work.fakes.release('other');
+  await one.quiet();
+  work.fakes.release('one');
+  await other.quiet();
+
+  expect(changesIn(one.thread)).toEqual([{ 'both.txt': ['+changed'], 'one.txt': ['+changed'] }]);
+  const [{ content }] = diffsOf(other.thread);
+  expect(linesOf(content)).toEqual({ 'both.txt': ['+changed'], 'made.txt': ['+made'], 'other.txt': ['+changed'] });
+  // What its shell wrote may be the user's. What the other agent wrote is nobody's to ask about here
+  expect(content.turn!.maybeYours).toEqual(['made.txt']);
+});
+
 it('is read in the worktree an agent made for itself, from its first turn on', async () => {
   const main = await repositoryFolder();
   main.write('b.txt', 'mine, in the checkout\n');
