@@ -67,7 +67,8 @@ async function windowIn(folder: string) {
 test('is a copy that is gone once its window or the app is closed', async () => {
   const temp = newFolder();
   const copies = () => fs.readdirSync(temp).map((name) => path.join(temp, name));
-  app = await launchApp({ userDataDir: newFolder(), logFile: test.info().outputPath('app.log') });
+  const logFile = test.info().outputPath('app.log');
+  app = await launchApp({ userDataDir: newFolder(), logFile });
   const { page } = app;
   await app.app.evaluate(({ app: electron }, folder) => electron.setPath('temp', folder), temp);
 
@@ -88,7 +89,9 @@ test('is a copy that is gone once its window or the app is closed', async () => 
   // The settings find it as well, by the keys it can be given
   await page.getByRole('option', { name: /^Take the tour/ }).click();
   await expect.poll(copies).toHaveLength(1);
+  // It has only just begun, and hears of it all the same
   await app.close({ keepProfile: false });
   app = undefined;
   expect(copies()).toEqual([]);
+  expect(fs.readFileSync(logFile, 'utf8'), 'no copy that failed or had to be ended').not.toContain('[tour]');
 });

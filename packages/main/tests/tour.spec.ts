@@ -1,6 +1,7 @@
 // The tour as the app has it that offers it: another process over a folder that goes with it, whichever of the two ends
 // first. The process is a real one, which plays what the app would do that it stands for.
-import { EventEmitter } from 'node:events';
+import { spawn } from 'node:child_process';
+import { EventEmitter, once } from 'node:events';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -35,7 +36,7 @@ const IS_HERE = `process.send('here');`;
 
 const argv = process.argv;
 let temp: string;
-let app: EventEmitter & { getPath: () => string; quit: ReturnType<typeof vi.fn>; focus: () => void };
+let app: EventEmitter & { getPath: () => string; quit: ReturnType<typeof vi.fn>; exit: ReturnType<typeof vi.fn>; focus: () => void };
 let openMainWindow: ReturnType<typeof vi.fn<() => Promise<BrowserWindow>>>;
 let window: ReturnType<typeof openAppWindow>;
 
@@ -43,7 +44,7 @@ beforeEach(() => {
   resetElectronStub();
   progress.isStuck = false;
   temp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'tours-')));
-  app = Object.assign(new EventEmitter(), { getPath: () => temp, quit: vi.fn(), focus: () => {} });
+  app = Object.assign(new EventEmitter(), { getPath: () => temp, quit: vi.fn(), exit: vi.fn(), focus: () => {} });
   openMainWindow = vi.fn(async () => ({}) as BrowserWindow);
   window = openAppWindow();
   vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -112,6 +113,17 @@ it('gives way to another one when it is asked for in there', async () => {
   expect(openMainWindow).not.toHaveBeenCalled();
 });
 
+it('is not waited for by whoever asked, once the app quits before it is there', async () => {
+  offer(QUITS_WITH_THE_APP);
+  const asked = window.ask('tour:open');
+
+  quit();
+
+  await expect(asked).resolves.toBeUndefined();
+  await settles(() => expect(app.quit).toHaveBeenCalledOnce());
+  expect(console.error, 'that it is not there is nothing to report').not.toHaveBeenCalled();
+});
+
 it('ends before the app does', async () => {
   offer(QUITS_WITH_THE_APP, IS_HERE);
   await window.ask('tour:open');
@@ -164,15 +176,47 @@ it('says from the other side when it is there and when it is asked for again, co
   expect(opener.send).not.toHaveBeenCalled();
   itsWindow.resolve({} as BrowserWindow);
   await running;
-  expect(opener.send.mock.calls).toEqual([['here']]);
+  expect(opener.send.mock.calls).toEqual([['here', expect.any(Function)]]);
 
   opener.emit('message', 'come');
   expect(openMainWindow).toHaveBeenCalledTimes(2);
 
   await window.ask('tour:open');
-  expect(opener.send).toHaveBeenLastCalledWith('again');
+  expect(opener.send).toHaveBeenLastCalledWith('again', expect.any(Function));
 
   expect(app.quit).not.toHaveBeenCalled();
   opener.emit('disconnect');
   expect(app.quit).toHaveBeenCalledOnce();
+});
+
+/** The other end of a channel as Node has it, to an app that goes once this end is let go of */
+function openChannel() {
+  const opener = spawn(process.execPath, ['-e', QUITS_WITH_THE_APP], { stdio: ['ignore', 'ignore', 'ignore', 'ipc'] });
+  return { opener, goes: () => (opener.disconnect(), once(opener, 'exit')) };
+}
+
+it('ends at once where the app it was opened from went before it was up', async () => {
+  const { opener, goes } = openChannel();
+  await goes();
+
+  await runAsTour(app as unknown as App, openMainWindow, opener as never);
+
+  expect(app.exit).toHaveBeenCalledOnce();
+  expect(openMainWindow).not.toHaveBeenCalled();
+});
+
+it('ends without a word where the app goes while its window opens', async () => {
+  const { opener, goes } = openChannel();
+  const failed = vi.fn();
+  opener.on('error', failed);
+  openMainWindow.mockImplementationOnce(async () => {
+    await goes();
+    return {} as BrowserWindow;
+  });
+
+  await runAsTour(app as unknown as App, openMainWindow, opener as never);
+  await new Promise((resolve) => setImmediate(resolve));
+
+  expect(app.quit).toHaveBeenCalledOnce();
+  expect(failed).not.toHaveBeenCalled();
 });

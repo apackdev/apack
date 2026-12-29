@@ -27,7 +27,7 @@ import { WindowManager } from './modules/WindowManager.ts';
  * or the person has been told why it can't be and the app is quitting.
  *
  * What is above `whenReady` has to be: Electron takes the sandbox, the switch and the schemes only before it is ready,
- * and a page, a link or a second launch may come as soon as it is.
+ * and a page, a link or a second launch may come as soon as it is. The app that a tour was opened from may go at any time.
  */
 export async function initApp({ renderer, preload }: AppInitConfig): Promise<void> {
   // What this run is called and where its data is, which everything below reads
@@ -50,6 +50,7 @@ export async function initApp({ renderer, preload }: AppInitConfig): Promise<voi
   const windows = new WindowManager({ renderer, preload, apiServer, splashScreen });
   const openMainWindow = () => windows.openMainWindow();
   openAppLinks(app, openMainWindow);
+  if (isTour) void runAsTour(app, openMainWindow);
   app.on('window-all-closed', () => {
     // On macOS an app stays when its windows have gone, and its dock icon opens one again. A tour is over then
     if (process.platform !== 'darwin' || isTour) app.quit();
@@ -69,8 +70,7 @@ export async function initApp({ renderer, preload }: AppInitConfig): Promise<voi
   connectTerminalViews();
   installSpeechRecognition();
   installBrowser();
-  if (isTour) void runAsTour(app, openMainWindow);
-  else offerTour(app, openMainWindow);
+  if (!isTour) offerTour(app, openMainWindow);
 
   apiServer.start(app);
   reloadApiOnRebuild(apiServer);

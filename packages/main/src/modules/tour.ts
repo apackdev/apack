@@ -26,11 +26,11 @@ const STUCK_MS = 10_000;
 type OpenMainWindow = () => Promise<BrowserWindow>;
 
 /** The end a tour has of its channel with the app it was opened from. One that a test started has no such app */
-type Opener = Pick<NodeJS.Process, 'on' | 'send'>;
+type Opener = Pick<NodeJS.Process, 'connected' | 'on' | 'send'>;
 
 /** A tour that was opened */
 interface Tour {
-  /** Settles once its window is there, and rejects with why it won't be */
+  /** Settles once its window is there or it was told to quit, and rejects where it ended before */
   readonly here: Promise<void>;
   /** Settles once it is over and its folder deleted, with whether the person wants to see it again */
   readonly over: Promise<boolean>;
@@ -72,16 +72,20 @@ export function offerTour(app: App, openMainWindow: OpenMainWindow): void {
   });
 }
 
-/** Runs this process as the tour, which ends with the app it was opened from */
+/** Runs this process as the tour, which ends with the app it was opened from. That one may go before this one is up */
 export async function runAsTour(app: App, openMainWindow: OpenMainWindow, opener: Opener = process): Promise<void> {
-  // It has changed the work it goes over, so another one takes its place
-  onAsk('tour:open', () => void opener.send?.(AGAIN));
+  // Nobody was here to hear of it, and nothing runs yet that has to be closed
+  if (opener.connected === false) return app.exit();
   opener.on('disconnect', () => app.quit());
   opener.on('message', (said) => {
     if (said === COME) void bringForward(app, openMainWindow);
   });
+  // By a callback, or what can't be said to an app that has gone since is an error, and this one is quitting by then
+  const tell = (said: string) => void opener.send?.(said, () => {});
+  // It has changed the work it goes over, so another one takes its place
+  onAsk('tour:open', () => tell(AGAIN));
   await bringForward(app, openMainWindow);
-  opener.send?.(HERE);
+  tell(HERE);
 }
 
 /** Puts the main window in front of whatever the person is in, which a window alone can't where that is another app */
@@ -132,6 +136,8 @@ function openTour(temp: string): Tour {
   });
 
   function end(): void {
+    // Whoever still waits for its window is going too
+    here.resolve();
     if (child.connected) child.disconnect();
     answerWhileWorking(over, { work: processWork(child.pid), idleMs: STUCK_MS, what: 'The tour' }).catch((error: unknown) => {
       console.warn(`[tour] ${errorMessage(error)}, so it is ended`);
