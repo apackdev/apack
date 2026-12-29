@@ -7,7 +7,8 @@ import { TestClock } from '@apackdev/clock/testing';
 import { _factsOf } from '@apackdev/sdk/runtime/internals';
 import { _createRunHistory } from '@apackdev/sdk/services';
 import { createRunHistory, RUN_HISTORY_RETENTION_MS } from '../../src/services/run-history.ts';
-import { afterEach, describe, expect, it } from 'vitest';
+import { EarsError } from '@elmdb/ears';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { openDatabaseStore, openRunHistory } from '../../src/database/open.ts';
 import { removeTempDirs, tempDir } from './fixtures.ts';
 
@@ -71,6 +72,66 @@ describe('driving the databases with @apackdev/clock', () => {
 
       watching.stop();
     } finally {
+      close();
+      expect(testClock.waiting()).toBe(0);
+      testClock.close();
+    }
+  });
+
+  it('reads again by itself what the database failed to read, later each time, and tells of each failure', async () => {
+    const testClock = new TestClock({ wall: 1_700_000_000_000 });
+    const { ears, close } = openDatabaseStore({
+      path: path.join(tempDir('ears-clock-failing-'), 'db'),
+      schema: taskSchema,
+      clock: testClock.clock,
+    });
+    // elmdb says itself that a read failed, beside whoever watches
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      // What the database still does after it was opened would have the watches run too
+      await testClock.advance(TIDIED_MS);
+      for (const code of ['IO', 'INTERNAL', 'INDEX_NOT_READY'] as const) {
+        let failures = 3;
+        const heard: unknown[] = [];
+        const watching = ears.watch(
+          () => {
+            const count = ears.query.of('Task').count();
+            if (failures-- > 0) throw new EarsError(code, 'the disk did not answer');
+            return count;
+          },
+          { next: (count) => heard.push(count), error: (error) => heard.push((error as EarsError).code) },
+        );
+        await testClock.advance(0);
+        expect(heard).toEqual([code]);
+        await testClock.advance(49);
+        expect(heard).toEqual([code]);
+        await testClock.advance(1);
+        expect(heard).toEqual([code, code]);
+        await testClock.advance(100);
+        expect(heard).toEqual([code, code, code]);
+        // No commit came in between
+        await testClock.advance(200);
+        expect(heard).toEqual([code, code, code, 0]);
+        await testClock.advance(60_000);
+        expect(heard).toHaveLength(4);
+        watching.stop();
+      }
+
+      // One that is stopped before it could be told hears nothing, and is not read again
+      let reads = 0;
+      const told = vi.fn();
+      const stopped = ears.watch(
+        () => {
+          reads++;
+          stopped.stop();
+          throw new EarsError('IO', 'the disk did not answer');
+        },
+        { next: told, error: told },
+      );
+      await testClock.advance(60_000);
+      expect([reads, told.mock.calls]).toEqual([1, []]);
+    } finally {
+      errors.mockRestore();
       close();
       expect(testClock.waiting()).toBe(0);
       testClock.close();

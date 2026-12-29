@@ -421,7 +421,10 @@ export interface TypedEars<D extends EarsSchema> {
   now(): number;
 }
 
-/** What a watch hears: each result, and why there is none when its read throws. It goes on after that */
+/**
+ * What a watch hears: each result, and why there is none when its read throws. It goes on after that: with the next commit
+ * that changes what it read, and where the database itself failed the read, also by itself, a little later each time
+ */
 export interface WatchObserver<T> {
   next(value: T, commit: number): void;
   error?(error: unknown, commit: number): void;
