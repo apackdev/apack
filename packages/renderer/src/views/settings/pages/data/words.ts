@@ -1,6 +1,6 @@
 // What the page says of backups, of what comes back with one, and of how each thing it does ended.
 import type { DataEnd, DataWork } from '@apackdev/host/fe';
-import type { BackupDatabase, BackupSummary, RestoredBackup, UnknownEntityType } from '@apackdev/sdk/services';
+import type { BackupPart, BackupSummary, RestoredBackup, UnknownEntityType } from '@apackdev/sdk/services';
 import type { TransferResult } from '@apackdev/ui/components/TransferEnd';
 import { formatCount, formatDateTime, formatSize } from '@apackdev/ui/format';
 
@@ -19,38 +19,51 @@ export function resultOf<Result>(end: DataEnd<Result> | undefined, said?: (resul
   return 'problem' in end ? { failed: end.problem } : said?.(end.result);
 }
 
-const HELD: Record<BackupDatabase, string[]> = { database: ['your content', 'your settings'], runHistory: ['your flow run history'] };
+const HELD: Record<BackupPart, string[]> = {
+  database: ['your content', 'your settings'],
+  runHistory: ['your flow run history'],
+  media: ['your images and files'],
+};
+const PARTS = Object.keys(HELD) as BackupPart[];
 
-const listed = (parts: readonly string[]) => new Intl.ListFormat('en').format(parts);
-const held = ({ databases, hasMedia }: BackupSummary) =>
-  listed([...databases.flatMap((name) => HELD[name]), ...(hasMedia ? ['your images and files'] : [])]);
+const listed = (names: readonly string[]) => new Intl.ListFormat('en').format(names);
+const named = (parts: readonly BackupPart[]) => listed(parts.flatMap((part) => HELD[part]));
 const sentence = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
 
 /** What there is to know of a backup before it is restored, each as a term and what is said of it */
 export function aboutBackup(backup: BackupSummary): [term: string, said: string][] {
-  const { timestamp, appVersion, size } = backup;
+  const { timestamp, appVersion, parts, missing, size } = backup;
   return [
-    ['Created', `${formatDateTime(timestamp)}${appVersion ? `, with apack ${appVersion}` : ''}`],
-    ['Contents', sentence(held(backup))],
+    ...(timestamp === undefined
+      ? []
+      : [['Created', `${formatDateTime(timestamp)}${appVersion ? `, with apack ${appVersion}` : ''}`] as [string, string]]),
+    ['Contents', sentence(named(parts))],
+    ...(missing.length ? [['Missing', `${sentence(named(missing))}, which this backup once had`] as [string, string]] : []),
     ['Size', formatSize(size)],
   ];
 }
 
 /** What goes when a backup is restored, and what doesn't */
-export function whatRestoringLoses(backup: BackupSummary): string {
-  const stays = backup.databases.includes('runHistory') ? '' : " Your flow run history is kept, because the backup doesn't include any.";
-  return `This replaces ${held(backup)}. Anything newer than the backup is lost, and running flows are stopped.${stays} This can't be undone.`;
+export function whatRestoringLoses({ parts, unknownDatabases }: BackupSummary): string {
+  const others = PARTS.filter((part) => !parts.includes(part));
+  return [
+    `This replaces ${named(parts)}. Anything newer than the backup is lost, and running flows, scripts and agents are stopped. This can't be undone.`,
+    ...(others.length ? [`Not in the backup, so kept as it is: ${named(others)}.`] : []),
+    ...(unknownDatabases.length
+      ? [`The backup was made by a newer version of apack. It also contains ${listed(unknownDatabases)}, which this version can't restore.`]
+      : []),
+  ].join('\n\n');
 }
 
 /** What a person should know of what came back, a line each */
-export function aboutRestored({ missingDatabases, unknownEntityTypes }: RestoredBackup): string[] {
+export function aboutRestored({ missing, unknownEntityTypes }: RestoredBackup): string[] {
   const packs = Map.groupBy(unknownEntityTypes, ({ pack }) => pack);
   const countOf = (types: readonly UnknownEntityType[]) => {
     const count = types.reduce((sum, type) => sum + type.count, 0);
     return formatCount(count, 'entry', 'entries');
   };
   return [
-    ...missingDatabases.map((name) => `The backup is missing ${listed(HELD[name])}, so the current data was kept.`),
+    ...missing.map((part) => `The backup is missing ${listed(HELD[part])}, so the current data was kept.`),
     ...Array.from(packs, ([pack, types]) =>
       pack
         ? `The pack “${pack}” isn't running. Its data was restored too (${countOf(types)}) and will be available once the pack is installed and turned on.`

@@ -11,6 +11,8 @@ import type { PackManifest } from '@apackdev/sdk/framework';
 import {
   BackupExistsError,
   UnknownBackupDatabasesError,
+  type BackupInspection,
+  type BackupPart,
   type BackupSummary,
   type RestoredBackup,
   type UnknownEntityType,
@@ -68,29 +70,26 @@ export function databaseBackupStore({ admin }: EarsEngine): BackupStore {
 }
 
 /**
- * A backup's database folders, each a store of the app's: the storage format this version writes it in, and how a
- * backup's copy of it is checked — opened read-only, so one in a format this version can't read is refused, and closed
+ * A backup's database folders, each a store of the app's: what a person is told it is, the storage format this version
+ * writes it in, and how a backup's copy of it is checked — opened read-only, so one in a format this version can't read is
+ * refused, and closed
  */
 const DATABASES = {
-  database: { format: DATABASE_FORMAT, check: (dir: string) => readDatabase(dir, () => undefined) },
-  runHistory: { format: DATABASE_FORMAT, check: checkRunHistory },
-} as const satisfies Record<DatabaseName, { format: string; check: (dir: string) => void }>;
+  database: { words: 'database', format: DATABASE_FORMAT, check: (dir: string) => readDatabase(dir, () => undefined) },
+  runHistory: { words: 'run history', format: DATABASE_FORMAT, check: checkRunHistory },
+} as const satisfies Record<DatabaseName, { words: string; format: string; check: (dir: string) => void }>;
+
+/** What a backup is made of, each in a folder of this name */
+const BACKUP_PARTS = [...DATABASE_NAMES, 'media'] as const satisfies readonly BackupPart[];
 
 /** Opens a backup's run history, refusing a database that holds no run nodes' type: the app's own, copied there */
 function checkRunHistory(dir: string): void {
   const { types } = readDatabase(dir, (ears) => ears.catalog());
   if (!types.some(({ name }) => name === 'RunNode')) throw new Error(`${dir} is a database, but not a flow run history`);
 }
-const isKnownDatabase = (name: string): name is DatabaseName => (DATABASE_NAMES as readonly string[]).includes(name);
 
 /** The app's stores, by the backup folder each is copied to: the database always, the run history where there is one */
 export type BackupStores = { database: BackupStore } & Partial<Record<Exclude<DatabaseName, 'database'>, BackupStore>>;
-
-const pathExists = (target: string): Promise<boolean> =>
-  fsp.access(target).then(
-    () => true,
-    () => false,
-  );
 
 /** The name of the pack that declares each entity type, by the type */
 const packsByType = (packs: Iterable<PackManifest>): Record<string, string> =>
@@ -141,13 +140,14 @@ export async function exportDatabase(
     await stores[database]!.copyTo(path.join(backupPath, database));
     log.info(`Backed up ${database}`);
   }
-  const includesMedia = await pathExists(mediaPath);
+  const includesMedia = fs.existsSync(mediaPath);
   if (includesMedia) {
-    await fsp.cp(mediaPath, path.join(backupPath, 'media'), { recursive: true });
+    // The folder itself where a link stands for it, which would be copied as a link
+    await fsp.cp(await fsp.realpath(mediaPath), path.join(backupPath, 'media'), { recursive: true });
     log.info('Backed up media assets');
   }
   await fsp.writeFile(
-    path.join(backupPath, 'metadata.json'),
+    metadataOf(backupPath),
     `${JSON.stringify({
       timestamp: Date.now(),
       databases,
@@ -207,39 +207,41 @@ export async function importDatabase(
     isWhole = true;
   };
   try {
-    await fsp.cp(backupPath, at.incoming, { recursive: true });
+    if (!fs.existsSync(metadataOf(backupPath))) throw noBackupIn(backupPath);
+    // Of a folder that is a link, what it leads to: a copy of the link would have the media taken out of the backup itself
+    await fsp.cp(await fsp.realpath(backupPath), at.incoming, { recursive: true });
     let contents: BackupContents;
     try {
-      contents = readBackup(at.incoming, entityTypes, validate);
+      contents = readBackup(at.incoming, { entityTypes, validate });
     } catch (error) {
       if (error instanceof Error && error.message.includes(at.incoming)) {
         throw new Error(error.message.replaceAll(at.incoming, backupPath), { cause: error });
       }
       throw error;
     }
-    const { databases, unknownDatabases, missingDatabases, unknownEntityTypes } = contents;
+    const { parts, missing, unknownDatabases, unknownEntityTypes } = contents;
+    const hasMedia = parts.includes('media');
     if (unknownDatabases.length && !skipUnknownDatabases) throw new UnknownBackupDatabasesError(unknownDatabases);
     if (unknownDatabases.length) log.warn('Importing without the stores this apack does not have', { unknownDatabases });
-    if (missingDatabases.length)
-      log.warn('The backup lists stores it has no folder for: the ones here stay as they are', { missingDatabases });
+    if (missing.length) log.warn('The backup has lost some of what it was made with: what is here of that stays as it is', { missing });
     if (unknownEntityTypes.length) {
       log.warn('The backup holds entities of types no installed pack declares', {
         types: unknownEntityTypes.map(({ type, count, pack }) => `${type} (${count}${pack ? `, of "${pack}"` : ''})`),
       });
     }
     // A store the backup holds and the caller has none for is left out, as a store it doesn't know is
-    const restoring = databases.flatMap((name) => {
-      const store = stores[name];
+    const restoring = DATABASE_NAMES.flatMap((name) => {
+      const store = parts.includes(name) ? stores[name] : undefined;
       return store ? [{ name, store }] : [];
     });
     // The media is put in place as it is here, so by then it is on disk
-    if (contents.hasMedia) await syncTreeMeanwhile(path.join(at.incoming, 'media'));
+    if (hasMedia) await syncTreeMeanwhile(path.join(at.incoming, 'media'));
     return await withReplacement(async () => {
       for (const { name, store } of restoring) await store.copyTo(path.join(at.previous, name));
-      const media: RestoreRecord['media'] = !contents.hasMedia ? 'kept' : entryExists(mediaPath) ? 'replaced' : 'added';
+      const media: RestoreRecord['media'] = !hasMedia ? 'kept' : entryExists(mediaPath) ? 'replaced' : 'added';
       recordRestore(at, { backup: backupPath, databases: restoring.map(({ name }) => name), media });
       isWhole = false;
-      const result = { databases, missingDatabases, unknownEntityTypes };
+      const result = { parts, missing, unknownEntityTypes };
       try {
         // Each store takes the backup's contents in one unit, open all the while: a reader sees the old or the new
         for (const { name, store } of restoring) {
@@ -247,7 +249,7 @@ export async function importDatabase(
           log.info(`Imported ${name}`);
         }
         placeMedia(at, mediaPath, media);
-        if (contents.hasMedia) log.info('Restored media assets');
+        if (hasMedia) log.info('Restored media assets');
         await accept?.(result);
         end();
       } catch (error) {
@@ -277,22 +279,17 @@ export async function importDatabase(
   }
 }
 
-/** What the folder at `backupPath` says of the backup it holds, or null when it holds none that can be restored */
-export async function readBackupSummary(backupPath: string): Promise<BackupSummary | null> {
+/**
+ * What is in `folder`, for a person who thinks of restoring it. The backup is opened where it is, by the same `readBackup` that
+ * a restore asks of its copy, so nobody is offered one that a restore then refuses, and hears why of one it would refuse
+ */
+export async function inspectBackup(folder: string, options?: ReadBackupOptions): Promise<BackupInspection> {
   try {
-    const metadata = JSON.parse(await fsp.readFile(path.join(backupPath, 'metadata.json'), 'utf8'));
-    // The databases a restore would bring back (see importDatabase)
-    const databases = (metadata.databases as string[]).filter(isKnownDatabase);
-    if (!databases.includes('database')) return null;
-    return {
-      timestamp: metadata.timestamp,
-      databases,
-      size: await sizeOf(backupPath),
-      hasMedia: await pathExists(path.join(backupPath, 'media')),
-      ...(typeof metadata.appVersion === 'string' && { appVersion: metadata.appVersion }),
-    };
-  } catch {
-    return null;
+    const { timestamp, appVersion, parts, missing, unknownDatabases } = readBackup(folder, options);
+    const found: BackupSummary = { timestamp, appVersion, parts, missing, unknownDatabases, size: await sizeOf(folder) };
+    return { found };
+  } catch (error) {
+    return { problem: errorMessage(error) };
   }
 }
 
@@ -304,71 +301,74 @@ async function sizeOf(folder: string): Promise<number> {
 }
 
 /** What a backup holds, read without changing it */
-export interface BackupContents {
-  timestamp?: number;
-  /** The apack that made it, when it recorded one */
-  appVersion?: string;
+export interface BackupContents extends Omit<BackupSummary, 'size'> {
   /**
    * The storage format each of its databases was written in, when it recorded them. Provenance only: whether this
    * build can read them is settled by opening them, so a backup that opens restores whatever this says.
    */
   storageFormats?: Record<string, unknown>;
-  /** The databases it restores */
-  databases: DatabaseName[];
-  hasMedia: boolean;
-  /** Entities per type in its primary database, for the given types that have some */
+  /** Entities per type in its database, for the given types that have some */
   counts: Array<[string, number]>;
-  /** Stores the backup holds that this apack doesn't have: importing leaves them out */
-  unknownDatabases: string[];
-  /** Stores its metadata lists with no folder to restore: lost since it was made. Importing leaves the app's own as they are */
-  missingDatabases: DatabaseName[];
   /**
-   * Entity types in its primary database that aren't among those the caller named: of a pack that ran when the backup was
+   * Entity types in its database that aren't among those the caller named: of a pack that ran when the backup was
    * made and doesn't here. Restoring keeps those rows, but nothing reads them until that pack is back. Empty when the
    * caller named none.
    */
   unknownEntityTypes: UnknownEntityType[];
 }
 
+export interface ReadBackupOptions {
+  /** The types to count. Any other that the backup holds is one of `unknownEntityTypes` */
+  entityTypes?: Iterable<string>;
+  /** Refuses the backup's data by throwing: the settings in it, which the packs here have to take */
+  validate?: (ears: Ears) => void;
+}
+
 /**
- * Checks the backup at `dir` restores into this app and reads what it holds: its metadata lists the primary database
- * (`database`), which is there and opens (so a backup in another storage format is refused here, not half-way through an
- * import; the refusal names the apack that made it when the backup recorded one). A listed database whose folder is missing
- * is reported as `missingDatabases`, and one this apack doesn't have as `unknownDatabases`, for the caller to decide
- * about. Throws naming what's wrong. `entityTypes` are the types to count, and any type the backup holds that isn't among them comes back as
- * `unknownEntityTypes`.
+ * The one answer to what the folder `dir` holds and whether that can be restored, which the preview, the restore, `apack db
+ * import` and `apack db backup verify` all go by. Throws saying what is wrong when it can't.
+ *
+ * A backup is a folder with a `metadata.json` that lists its databases, `database` among them. What it is made of is what is
+ * there: each part (`BACKUP_PARTS`) that has a folder. All of it has to be readable, the parts that could be left out as well,
+ * since a restore would replace something with it: each database opens, and the media is a folder. What `metadata.json` lists
+ * and isn't there is `missing`, and a database that this apack doesn't have is one of `unknownDatabases`. Whether to go on
+ * without those is the caller's to decide.
  */
-export function readBackup(dir: string, entityTypes: Iterable<string> = [], validate?: (ears: Ears) => void): BackupContents {
-  const metadataFile = path.join(dir, 'metadata.json');
-  if (!fs.existsSync(metadataFile)) throw new Error(`${dir} isn't a backup: it has no metadata.json`);
-  let metadata: { timestamp?: unknown; databases?: unknown; appVersion?: unknown; storageFormats?: unknown; entityTypes?: unknown };
+export function readBackup(dir: string, { entityTypes = [], validate }: ReadBackupOptions = {}): BackupContents {
+  const metadataFile = metadataOf(dir);
+  if (!fs.existsSync(metadataFile)) throw noBackupIn(dir);
+  let metadata: unknown;
   try {
     metadata = JSON.parse(fs.readFileSync(metadataFile, 'utf8'));
   } catch (error) {
-    throw new Error(`${metadataFile} can't be read: ${(error as Error).message}`);
+    throw new Error(`${metadataFile} can't be read: ${errorMessage(error)}`, { cause: error });
   }
-  if (!Array.isArray(metadata.databases)) throw new Error(`${metadataFile} lists no databases`);
-  const appVersion = typeof metadata.appVersion === 'string' ? metadata.appVersion : undefined;
-  const unknownDatabases = metadata.databases.filter((name) => !isKnownDatabase(String(name))).map(String);
-  const listed = metadata.databases.filter((name) => isKnownDatabase(String(name))) as DatabaseName[];
-  const missingDatabases = listed.filter((name) => !fs.existsSync(path.join(dir, name)));
-  if (!listed.includes('database')) throw new Error("The backup doesn't include the database");
-  const databases = listed.filter((name) => !missingDatabases.includes(name));
-  if (!databases.includes('database')) throw new Error("The backup's database folder is missing");
+  if (!isRecord(metadata) || !Array.isArray(metadata.databases)) throw new Error(`${metadataFile} doesn't say what the backup holds`);
+  const listed = new Set([...metadata.databases.map(String), ...(metadata.includesMedia === true ? ['media'] : [])]);
+  if (!listed.has('database')) throw new Error("The backup doesn't include the database");
 
+  const isThere = (part: BackupPart) => entryExists(path.join(dir, part));
+  // The media is there or it isn't, whatever is said of it. Another folder than those listed is none of the backup's
+  const parts = BACKUP_PARTS.filter((part) => (part === 'media' || listed.has(part)) && isThere(part));
+  if (!parts.includes('database')) throw new Error("The backup's database folder is missing");
+  // A link would be put in place of the app's own media, which from then on would be whatever it leads to
+  if (parts.includes('media') && !fs.lstatSync(path.join(dir, 'media')).isDirectory()) throw new Error("The backup's media isn't a folder");
+
+  const appVersion = typeof metadata.appVersion === 'string' ? metadata.appVersion : undefined;
   // Whether a backup can be restored is the files' answer, not the metadata's: a backup whose databases open is
   // restorable whatever metadata.json claims. What it recorded about its origin goes into the message, no more.
-  const refusing = <T>(open: () => T): T => {
-    try {
-      return open();
-    } catch (error) {
-      const made = appVersion ? ` (backup made by apack ${appVersion})` : '';
-      throw new Error(`${(error as Error).message}${made}`, { cause: error });
-    }
-  };
+  const made = appVersion ? `, which apack ${appVersion} made,` : '';
   // Every database the import would put in place, so one this version can't read is found before anything is
   // replaced, not when the store opens the new files again
-  for (const name of databases) refusing(() => DATABASES[name].check(path.join(dir, name)));
+  for (const name of DATABASE_NAMES) {
+    if (!parts.includes(name)) continue;
+    const { words, check } = DATABASES[name];
+    try {
+      check(path.join(dir, name));
+    } catch (error) {
+      throw new Error(`The ${words} in this backup${made} can't be read: ${errorMessage(error)}`, { cause: error });
+    }
+  }
   const known = new Set(entityTypes);
   const packs = isRecord(metadata.entityTypes) ? metadata.entityTypes : {};
   // What the backup holds is what is asked, so its database is read by what it holds and by nothing that is installed
@@ -394,13 +394,17 @@ export function readBackup(dir: string, entityTypes: Iterable<string> = [], vali
     ...(typeof metadata.timestamp === 'number' && { timestamp: metadata.timestamp }),
     ...(appVersion !== undefined && { appVersion }),
     ...(isRecord(metadata.storageFormats) && { storageFormats: metadata.storageFormats }),
-    databases,
-    unknownDatabases,
-    missingDatabases,
+    parts,
+    missing: BACKUP_PARTS.filter((part) => listed.has(part) && !isThere(part)),
+    unknownDatabases: [...listed].filter((name) => !(BACKUP_PARTS as readonly string[]).includes(name)),
     unknownEntityTypes,
-    hasMedia: fs.existsSync(path.join(dir, 'media')),
     counts,
   };
 }
+
+/** What says that a folder is a backup */
+const metadataOf = (dir: string) => path.join(dir, 'metadata.json');
+const noBackupIn = (dir: string) =>
+  new Error(fs.existsSync(dir) ? `No backup found in this folder: ${dir}` : `There is no such folder: ${dir}`);
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);

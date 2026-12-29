@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DataWork, SettingsFeature } from '@apackdev/host/fe';
 import type { FeatureAsks, ViewsOf } from '@apackdev/sdk/define';
 import type { Confirmation } from '@apackdev/sdk/fe';
-import type { BackupSummary, RestoredBackup } from '@apackdev/sdk/services';
+import type { BackupInspection, BackupSummary, RestoredBackup } from '@apackdev/sdk/services';
 import { byRole, fakePrompts, mount, settle, startFeTestRuntime, unmountAll } from '@apackdev/sdk/testing/fe';
 import { formatDateTime, formatSize } from '@apackdev/ui/format';
 import YourData from '@/views/settings/pages/data/YourData.vue';
@@ -14,12 +14,15 @@ type Asks = FeatureAsks<SettingsFeature>;
 
 const BACKUP: BackupSummary = {
   timestamp: Date.UTC(2026, 10, 3, 14, 5),
-  databases: ['database'],
-  size: 2_100_000,
-  hasMedia: true,
   appVersion: '0.4.0',
+  parts: ['database', 'media'],
+  missing: [],
+  unknownDatabases: [],
+  size: 2_100_000,
 };
-const RESTORED: RestoredBackup = { databases: ['database'], missingDatabases: [], unknownEntityTypes: [] };
+const RESTORED: RestoredBackup = { parts: ['database', 'media'], missing: [], unknownEntityTypes: [] };
+
+const NONE: BackupInspection = { problem: 'No backup found in this folder' };
 
 /** The app's half: the backups there are by their folder, what goes on, and what comes of each thing it is asked to do */
 let backups: Record<string, BackupSummary>;
@@ -36,7 +39,8 @@ const startApp = () =>
       dataWork: () => work,
       backup: ({ folder }) => {
         if (folder === '/locked') throw new Error('permission denied');
-        return backups[folder] ?? null;
+        const found = backups[folder];
+        return found ? { found } : NONE;
       },
     },
     commands: {
@@ -273,7 +277,7 @@ describe('what goes on', () => {
 describe('restoring', () => {
   const about = () => [...document.querySelectorAll('dd')].map((said) => said.textContent);
 
-  it('says what the backup in the folder is, and that there is none', async () => {
+  it('says what the backup in the folder is, and why there is none', async () => {
     localStorage.setItem('host/settings:restore-folder', '/backups/weekly');
     await open();
     expect(about()).toEqual([
@@ -284,8 +288,19 @@ describe('restoring', () => {
     await press('Restore from: choose a folder…');
     expect(field('Restore from').value).toBe('/chosen');
     expect(about()).toEqual([]);
-    expect(problemOf('Restore from')).toContain('No backup found in this folder.');
+    expect(problemOf('Restore from')).toContain('No backup found in this folder');
     expect(button('Restore…').disabled).toBe(true);
+  });
+
+  it('says what a backup has lost, and nothing of when it was made when that isn’t known', async () => {
+    backups['/backups/weekly'] = { ...BACKUP, timestamp: undefined, parts: ['database'], missing: ['runHistory', 'media'] };
+    localStorage.setItem('host/settings:restore-folder', '/backups/weekly');
+    await open();
+    expect(about()).toEqual([
+      'Your content and your settings',
+      'Your flow run history and your images and files, which this backup once had',
+      formatSize(BACKUP.size),
+    ]);
   });
 
   it('looks into a folder once it is typed, and says and restores nothing of another one until then', async () => {
@@ -317,25 +332,37 @@ describe('restoring', () => {
     expect(button('Restore…').disabled).toBe(false);
   });
 
-  it.each<[string, Partial<BackupSummary>, RegExp, boolean]>([
-    ['the data alone', { hasMedia: false }, /replaces your content and your settings\./, true],
+  it.each<[string, BackupSummary['parts'], RegExp, string | undefined]>([
+    ['the data alone', ['database'], /replaces your content and your settings\./, 'your flow run history and your images and files'],
+    [
+      'the data and the pictures',
+      ['database', 'media'],
+      /replaces your content, your settings, and your images and files\./,
+      'your flow run history',
+    ],
     [
       'everything',
-      { databases: ['database', 'runHistory'] },
+      ['database', 'runHistory', 'media'],
       /replaces your content, your settings, your flow run history, and your images and files\./,
-      false,
+      undefined,
     ],
-  ])('names what goes before a backup of %s is restored, and does nothing when the person backs out', async (_what, held, goes, stays) => {
-    backups['/backups/weekly'] = { ...BACKUP, ...held };
-    localStorage.setItem('host/settings:restore-folder', '/backups/weekly');
-    await open();
-    await press('Restore…');
-    expect(prompts.confirmations).toMatchObject([{ title: 'Restore this backup?', action: 'Restore', danger: true }]);
-    expect(questions()[0]).toMatch(goes);
-    expect(questions()[0]!.includes('Your flow run history is kept')).toBe(stays);
-    expect(questions()[0]).toContain("can't be undone");
-    expect(asked('importBackup')).toEqual([]);
-  });
+  ])(
+    'names what goes and what stays before a backup of %s is restored, and does nothing when the person backs out',
+    async (_what, parts, goes, stays) => {
+      backups['/backups/weekly'] = { ...BACKUP, parts };
+      localStorage.setItem('host/settings:restore-folder', '/backups/weekly');
+      await open();
+      await press('Restore…');
+      expect(prompts.confirmations).toMatchObject([{ title: 'Restore this backup?', action: 'Restore', danger: true }]);
+      const question = questions()[0]!;
+      expect(question).toMatch(goes);
+      expect(/Not in the backup, so kept as it is: (.*)\./.exec(question)?.[1]).toBe(stays);
+      expect(question).toContain('running flows, scripts and agents are stopped');
+      expect(question).toContain("can't be undone");
+      expect(question).not.toContain('newer version');
+      expect(asked('importBackup')).toEqual([]);
+    },
+  );
 
   it('says in words what of it stayed as it was, and whose data can’t be seen here', async () => {
     localStorage.setItem('host/settings:restore-folder', '/backups/weekly');
@@ -344,8 +371,8 @@ describe('restoring', () => {
     await press('Restore…');
     expect(asked('importBackup')).toEqual([{ folder: '/backups/weekly', skipUnknownDatabases: false }]);
     const result: RestoredBackup = {
-      databases: ['database'],
-      missingDatabases: ['runHistory'],
+      parts: ['database'],
+      missing: ['runHistory'],
       unknownEntityTypes: [
         { type: 'Recipe', count: 8, pack: 'Cooking' },
         { type: 'Ingredient', count: 4, pack: 'Cooking' },
@@ -360,18 +387,30 @@ describe('restoring', () => {
     expect(said).toContain("The backup also contains 1 entry from a pack that isn't installed (Relic).");
   });
 
-  it.each([true, false])('asks again about a backup of a newer app before it leaves out what it can’t take: %s', async (goesOn) => {
+  it.each([true, false])(
+    'says of a backup of a newer app what it can’t take, and leaves that out once it is told to: %s',
+    async (goesOn) => {
+      backups['/backups/weekly'] = { ...BACKUP, unknownDatabases: ['searchIndex'] };
+      localStorage.setItem('host/settings:restore-folder', '/backups/weekly');
+      answers = [goesOn];
+      await open();
+      await press('Restore…');
+      expect(questions()).toEqual([
+        expect.stringMatching(/newer version of apack\. It also contains searchIndex, which this version can't restore\./),
+      ]);
+      expect(asked('importBackup')).toEqual(goesOn ? [{ folder: '/backups/weekly', skipUnknownDatabases: true }] : []);
+    },
+  );
+
+  it('tells of a backup that holds more by then than the person was asked about', async () => {
     localStorage.setItem('host/settings:restore-folder', '/backups/weekly');
-    does.importBackup = async ({ skipUnknownDatabases }) => {
-      if (!skipUnknownDatabases) throw new Refusal('unknown-databases', 'It holds more', { databases: ['searchIndex'] });
-      return RESTORED;
+    does.importBackup = async () => {
+      throw new Refusal('unknown-databases', 'It also holds searchIndex');
     };
-    answers = [true, goesOn];
+    answers = [true];
     await open();
     await press('Restore…');
-    expect(questions()[1]).toMatch(/also contains searchIndex, .* Nothing has been changed yet\./);
-    expect(asked('importBackup')).toHaveLength(goesOn ? 2 : 1);
-    expect(prompts.notices).toEqual([]);
+    expect(prompts.notices).toEqual([{ kind: 'error', title: "Couldn't restore the backup", text: 'It also holds searchIndex' }]);
   });
 });
 

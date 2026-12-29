@@ -1,5 +1,5 @@
-// The terminals there are and what is asked of them: which ones run, how every window is shown them, and what is left of
-// the last run when the backend starts. Each is a state of its own (`terminal.ts`), which holds its shell.
+// The terminals there are and what is asked of them: which ones run, how every window is shown them, and which come back
+// when the backend starts or a backup is restored. Each is a state of its own (`terminal.ts`), which holds its shell.
 import * as path from 'node:path';
 import { given, type Each, type Outcome, type Scope, type State } from '@apackdev/state';
 import type { IdOf, SystemOf } from '@apackdev/sdk/define';
@@ -33,7 +33,7 @@ import {
   targetNamed,
   targetSetting,
 } from './sessions.ts';
-import { inputFailed, publishedTerminal, terminalFrom, terminalState } from './terminal.ts';
+import { inputFailed, publishedTerminal, rowFrom, terminalFrom, terminalState } from './terminal.ts';
 import type { TerminalInfo } from './types.ts';
 
 const logger = createLogger('terminal');
@@ -70,8 +70,9 @@ type TerminalsShape = {
     | { type: 'REWOUND'; client: string | undefined; rewind: TerminalRewind }
     | { type: 'WINDOW_GONE'; client: string };
   states: {
+    /** The terminals that have a row and are not there come back: those of the run before, or of a backup that was restored */
     reading: {};
-    /** The terminals of the run before are given their shells: `here`, those that run on this machine */
+    /** Each is given its shell: `here`, those that run on this machine */
     restoring: { data: { here: readonly string[]; restored: PromiseWithResolvers<void> } };
     /** What belongs to none of them goes */
     tidying: {};
@@ -82,7 +83,7 @@ type TerminalsShape = {
 type TerminalsEvents =
   | IncomingOnlyEventsOf<Contract>
   | Contract['internal']
-  | Extract<HostLifecycleEvents, { type: 'FEATURE_SETTINGS_UPDATED' }>;
+  | Extract<HostLifecycleEvents, { type: 'FEATURE_SETTINGS_UPDATED' | 'DATA_REPLACED' }>;
 type TerminalsScope = Scope<TerminalsShape, '', TerminalsEvents, BackendNet>;
 
 /** What a terminal answered. One that isn't there, or went before it answered, is no longer open */
@@ -157,6 +158,16 @@ export const terminalSystem: SystemOf<Contract, TerminalsShape> = state<
         delete rewinds[session];
       },
     }),
+    // A shell is a program of the person's, and no part of what was replaced: its terminal stays, and has its row again.
+    // After a reset the app starts again, which ends them all
+    DATA_REPLACED: ({ by }, { data, read, child }) => {
+      if (by === 'reset') return;
+      for (const id of Object.keys(data.terminals)) {
+        const terminal = read(child('terminal', id));
+        if (terminal) terminalCommands.putBack(rowFrom(terminal));
+      }
+      return { at: 'reading' };
+    },
   },
   answers: {
     CREATE: async (args, { data, raise, ask, child, refuse }) => {
@@ -243,17 +254,18 @@ export const terminalSystem: SystemOf<Contract, TerminalsShape> = state<
   },
   states: {
     reading: {
-      run: () => {
+      run: ({ data, broadcast }) => {
         if (!recordsTerminals()) return { at: 'tidying' };
-        const rows = terminalQueries.all();
+        const rows = terminalQueries.all().filter(({ id }) => !(id in data.terminals));
         // One whose target has left the settings names nowhere to run, so there is no terminal to bring back
         const isLost = ({ target }: Terminal) => target !== undefined && !targetSetting(target);
         for (const { id } of rows.filter(isLost)) terminalCommands.markClosed(id);
         const found = rows.filter((row) => !isLost(row));
+        for (const { id } of found) broadcast('code', { type: 'terminal.CREATED', data: { terminalId: id } });
         return {
           at: 'restoring',
           data: {
-            terminals: Object.fromEntries(found.map(({ id }) => [id, null])),
+            terminals: { ...data.terminals, ...Object.fromEntries(found.map(({ id }) => [id, null])) },
             // Starting the app runs no command that a setting names: one on a target waits for the person
             here: found.filter(({ target }) => target === undefined).map(({ id }) => id),
             restored: Promise.withResolvers(),

@@ -200,7 +200,7 @@ export function bindTestRuntime({
         },
         exportBackup: unsupported('exportBackup'),
         importBackup: unsupported('importBackup'),
-        readBackupSummary: async () => null,
+        inspectBackup: async () => ({ problem: 'No backup found' }),
       },
       get runHistory() {
         return testRunHistory();

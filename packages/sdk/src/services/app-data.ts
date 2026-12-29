@@ -1,15 +1,23 @@
-/** A store a backup can hold: the database, or the run history. API keys are never backed up. */
-export type BackupDatabase = 'database' | 'runHistory';
+/** What a backup is made of: the database with the settings in it, the run history, the images and files. Never the API keys */
+export type BackupPart = 'database' | 'runHistory' | 'media';
 
+/** A backup that can be restored, as it was found by opening what is in it */
 export interface BackupSummary {
-  timestamp: number;
-  databases: BackupDatabase[];
+  /** When it was made, and by which apack, where it says so */
+  timestamp?: number;
+  appVersion?: string;
+  /** What restoring it replaces. The database is always among them, since nothing is a backup without it */
+  parts: BackupPart[];
+  /** What it had when it was made and has no more. The app's own stays as it is */
+  missing: BackupPart[];
+  /** Stores that only a newer apack has. It is restored without them, and only when told to */
+  unknownDatabases: string[];
   /** Bytes, of everything in its folder */
   size: number;
-  hasMedia: boolean;
-  /** The apack that made it; missing from backups made before this was recorded */
-  appVersion?: string;
 }
+
+/** What is in a folder: a backup, or why nothing there can be restored, for a person to read */
+export type BackupInspection = { found: BackupSummary } | { problem: string };
 
 /** An entity type that no pack here declares, and how many rows of it there are */
 export interface UnknownEntityType {
@@ -20,10 +28,7 @@ export interface UnknownEntityType {
 }
 
 /** What a backup brought back */
-export interface RestoredBackup {
-  databases: BackupDatabase[];
-  /** Stores the backup listed with no folder to restore: the app's own stay as they are */
-  missingDatabases: BackupDatabase[];
+export interface RestoredBackup extends Pick<BackupSummary, 'parts' | 'missing'> {
   /** Rows of a pack that ran when the backup was made and doesn't now. They are kept, and nothing reads them until it does again */
   unknownEntityTypes: UnknownEntityType[];
 }
@@ -56,8 +61,11 @@ export interface AppDataService {
    * `skipUnknownDatabases` imports it anyway, without those stores, once the user has said so.
    */
   importBackup(backupPath: string, options?: { skipUnknownDatabases?: boolean }): Promise<RestoredBackup>;
-  /** What a backup says of itself, or null when `backupPath` isn't one that can be restored */
-  readBackupSummary(backupPath: string): Promise<BackupSummary | null>;
+  /**
+   * Opens what is in `folder` as `importBackup` does before it replaces anything, and changes nothing there. So a backup that
+   * is found is one that `importBackup` takes, unless the packs then refuse its data.
+   */
+  inspectBackup(folder: string): Promise<BackupInspection>;
 }
 
 /**
@@ -86,12 +94,10 @@ export class BackupExistsError extends Error {
  * `--skip-unknown`.
  */
 export class UnknownBackupDatabasesError extends Error {
-  readonly databases: string[];
   constructor(databases: string[]) {
     super(
       `The backup holds data this apack doesn't have: ${databases.join(', ')}. It was made by a newer apack, and importing it would replace your data with an incomplete copy.`,
     );
     this.name = 'UnknownBackupDatabasesError';
-    this.databases = databases;
   }
 }

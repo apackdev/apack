@@ -54,6 +54,12 @@ export interface AppEars extends Ears {
   afterCommit(committed: () => void, undone?: () => void): void;
   /** `transact`, and with `runBeforeCommit: false`, which a unit inside another is refused, past what runs before each commit */
   transact<T>(fn: () => T, options?: UnitOptions): T;
+  /**
+   * `transact` for what has to run whatever became of the data: a step of a machine, a command. Once another process has
+   * replaced all of the data and until the app takes that over (`admin.adoptReplacement`), no unit can be opened. What is run
+   * meanwhile only reads, and each of its writes is refused, so it can still end what it was doing
+   */
+  transactOrRead<T>(fn: () => T): T;
   /** `transact`, which answers the number of its commit as well: `null` when nothing was written, or a unit is around it */
   commit<T>(fn: () => T, options?: UnitOptions): { value: T; sequence: number | null };
   /** The ids of the rows that `run` changes: a row's own fields, and either end of a link */
@@ -84,6 +90,10 @@ const IDENTITY: ReadonlySet<string> = new Set(['id', 'shortCode', 'createdAt', '
 const RESERVED: ReadonlySet<string> = new Set([...RESERVED_FIELDS, EMBEDDED_BY]);
 
 const refused = (message: string) => new EarsError('INVALID_ARGUMENT', message);
+/** `Date` as it is when it is asked, since a test puts another in its place after the data is open */
+const SYSTEM_CLOCK = { now: () => Date.now() };
+/** The code of what elmdb refuses once another process has replaced the data */
+const REPLACED = 'DATA_REPLACED';
 
 function frozen<T>(value: T): T {
   if (typeof value !== 'object' || value === null || Object.isFrozen(value) || ArrayBuffer.isView(value)) return value;
@@ -112,7 +122,7 @@ function sameAnswer(a: unknown, b: unknown): boolean {
 }
 
 /** @internal The app's data in the database of `engine` */
-export function _createEars({ engine, rows, clock = Date, unitsOnly = false, freeze = false }: EarsOptions): AppEars {
+export function _createEars({ engine, rows, clock = SYSTEM_CLOCK, unitsOnly = false, freeze = false }: EarsOptions): AppEars {
   const units = createWriteUnits(unitsOnly);
   const { counting, recorder } = createCallCounting();
   const answer = freeze ? frozen : <T>(value: T): T => value;
@@ -124,8 +134,11 @@ export function _createEars({ engine, rows, clock = Date, unitsOnly = false, fre
       return ask();
     });
 
+  /** Whether what runs now can only read (`transactOrRead`) */
+  let readsOnly = false;
   const inUnit = <T>(run: () => T, options?: UnitOptions): { value: T; sequence: number | null } =>
     units.run(() => {
+      if (readsOnly) return { value: run(), sequence: null };
       try {
         const { value, seq } = engine.transactWithReceipt(run as never, options);
         return { value: value as T, sequence: seq };
@@ -138,7 +151,28 @@ export function _createEars({ engine, rows, clock = Date, unitsOnly = false, fre
   /** One write, in the unit that is open or in one of its own */
   const write = <T>(operation: string, run: () => T): T => {
     units.assertOpen(operation);
+    if (readsOnly) throw new EarsError(REPLACED, `${operation}(): another process replaced the data, which the app has yet to take over`);
     return recorder.call('write', () => (units.isOpen() ? run() : inUnit(run).value));
+  };
+
+  const transactOrRead = <T>(run: () => T): T => {
+    let hasBegun = false;
+    try {
+      return commit(() => {
+        hasBegun = true;
+        return run();
+      }).value;
+    } catch (error) {
+      if (hasBegun || !isEarsError(error) || error.code !== REPLACED) throw error;
+    }
+    return units.run(() => {
+      readsOnly = true;
+      try {
+        return engine.transact(run as never, { readOnly: true }) as T;
+      } finally {
+        readsOnly = false;
+      }
+    });
   };
 
   let changed: Set<string> | undefined;
@@ -326,6 +360,7 @@ export function _createEars({ engine, rows, clock = Date, unitsOnly = false, fre
       }),
 
     transact: (fn, options) => commit(fn, options).value,
+    transactOrRead,
     commit,
     changedBy(run) {
       const before = changed;

@@ -34,6 +34,7 @@ bindHost(
     appVersion: '1.0.0',
     packs: registry,
     stopPack: async () => {},
+    endWork: async () => {},
   }),
 );
 
@@ -366,7 +367,7 @@ it('waits for frontend readiness before requesting state from a reloaded fronten
   registerPack(publishing('replacement'));
   bus.send({ type: 'RELOAD_PACK', packId: 'first-pack', systemIds: ['first-pack/feature'] });
   bus.send({ type: 'PACK_CHANGED', packId: 'first-pack' });
-  bus.send({ type: 'DATA_REPLACED' });
+  bus.send({ type: 'DATA_REPLACED', by: 'restore' });
   await flush();
   expect(received).toEqual(['replacement: changed']);
   clientReady('first-pack');

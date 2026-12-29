@@ -1,14 +1,16 @@
 // createHostRuntime assembles the app the SDK binds: the given bus and version, the engine, the registered packs,
 // and the host's services over the store. A reset leaves the app as a fresh boot does.
 import { testPack, type TestPack } from '@apackdev/host/testing';
+import { entity } from '@apackdev/sdk/define';
 import { AppDataBusyError } from '@apackdev/sdk/services';
 import { state } from '@apackdev/state';
 import { secretRedaction } from '../../src/secrets/redaction.ts';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { _bindEars, type EARS } from '@apackdev/sdk/ears';
+import { _bindEars, _registerWritingWork, type EARS } from '@apackdev/sdk/ears';
 import { bindHost } from '@apackdev/sdk/runtime';
 import { unbindHost } from '@apackdev/sdk/runtime/internals';
 import { _openTestRunHistory, _openTestDatabase, testRootEvents } from '@apackdev/sdk/testing';
@@ -50,6 +52,7 @@ vi.mock('../../src/packs/runtime/apply.ts', async (importOriginal) => ({
 }));
 
 const stopPack: StopPack = async (packId, problem) => void order.push(`stopped ${packId}, since ${problem}`);
+const endWork = async () => void order.push('work ended');
 
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'host-runtime-'));
 process.env.APACK_ENV = 'test';
@@ -109,6 +112,7 @@ describe('createHostRuntime', () => {
         appVersion: '1.2.3',
         packs,
         stopPack,
+        endWork,
       });
       return {
         engine,
@@ -253,6 +257,7 @@ describe('createHostRuntime', () => {
           appVersion: '1.2.3',
           packs: createPackRegistry(),
           stopPack,
+          endWork,
         }),
       ).not.toThrow();
       vi.restoreAllMocks();
@@ -272,6 +277,7 @@ describe('createHostRuntime', () => {
       appVersion: '1.2.3',
       packs: createPackRegistry(),
       stopPack,
+      endWork,
     });
     // Each started while the first is under way, which it is until its promise settles
     const first = runtime.services.appData.reset();
@@ -304,6 +310,7 @@ describe('createHostRuntime', () => {
       appVersion: '1.2.3',
       packs,
       stopPack,
+      endWork,
     });
     const resetting = runtime.services.appData.reset();
     try {
@@ -334,6 +341,7 @@ describe('createHostRuntime', () => {
         appVersion: '1.2.3',
         packs: createPackRegistry(),
         stopPack,
+        endWork,
       });
     const first = runtime(firstData);
     const second = runtime(secondData);
@@ -362,6 +370,7 @@ describe('createHostRuntime', () => {
       appVersion: '1.2.3',
       packs,
       stopPack,
+      endWork,
     });
     // What log redaction masks: the host's own check over the values its secrets store has handled
     expect(runtime.redaction).toBe(secretRedaction);
@@ -381,7 +390,7 @@ describe('createHostRuntime', () => {
     expect(runtime.services.inference).toBe(inference);
     expect(runtime.services.secrets).toBe(secrets);
     expect(Object.keys(runtime.services.onboarding).sort()).toEqual(['complete', 'isComplete']);
-    expect(Object.keys(runtime.services.appData).sort()).toEqual(['exportBackup', 'importBackup', 'readBackupSummary', 'reset']);
+    expect(Object.keys(runtime.services.appData).sort()).toEqual(['exportBackup', 'importBackup', 'inspectBackup', 'reset']);
 
     const service = { ping: () => 'pong' };
     packs.registerPack(testPack({ id: 'runtime-pack', features: { memos: { system: state()({}), services: { memoService: service } } } }));
@@ -395,6 +404,7 @@ describe('createHostRuntime', () => {
       appVersion: '1.2.3',
       packs: createPackRegistry(),
       stopPack,
+      endWork,
     };
     expect(createHostRuntime({ ...base, data: newData(), runHistory: _openTestRunHistory() }).diagnostics).toBeUndefined();
 
@@ -428,6 +438,7 @@ describe('createHostRuntime', () => {
       appVersion: '1.2.3',
       packs,
       stopPack,
+      endWork,
     });
     secretsStore.add('openai', 'Work', 'sk-proj-resetspec1234567890');
     const media = _getMediaPath();
@@ -447,6 +458,7 @@ describe('createHostRuntime', () => {
     packs.registerPack(installed({ id: 'plain-pack' }));
     await runtime.services.appData.reset();
     expect(order).toEqual([
+      'work ended',
       'onShutdown',
       'store reset',
       'onInit (0 keys)',
@@ -472,6 +484,7 @@ describe('createHostRuntime', () => {
         await stopPack(packId, problem);
         packs.unregisterPack(packId);
       },
+      endWork,
     });
     packMigrations.failed = [{ packId: 'failing-pack', problem: 'its migration failed' }];
     order.length = 0;
@@ -481,6 +494,7 @@ describe('createHostRuntime', () => {
       packMigrations.failed = [];
     }
     expect(order).toEqual([
+      'work ended',
       'migrations',
       'pack migrations (failing-pack,other-pack)',
       'stopped failing-pack, since its migration failed',
@@ -502,6 +516,7 @@ describe('createHostRuntime', () => {
       appVersion: '1.2.3',
       packs,
       stopPack,
+      endWork,
     });
     vi.mocked(removing).mockRejectedValueOnce(new Error('EBUSY: resource busy or locked'));
     await expect(runtime.services.appData.reset()).rejects.toThrow('EBUSY');
@@ -518,6 +533,7 @@ describe('createHostRuntime', () => {
       appVersion: '1.2.3',
       packs: createPackRegistry(),
       stopPack,
+      endWork,
     });
     const { appData } = runtime.services;
     const folder = fs.mkdtempSync(path.join(dataDir, 'backups-'));
@@ -546,6 +562,47 @@ describe('createHostRuntime', () => {
     }
   });
 
+  it('catches a projection up as no part of what wrote, which may have ended before that is through', async () => {
+    const data = _openTestDatabase({ entityTypes: ['Memo', 'Copy'], rowRules: HOST_ENTITIES });
+    const { ears } = data;
+    const packs = createPackRegistry();
+    const runtime = createHostRuntime({
+      runHistory: _openTestRunHistory(),
+      data,
+      transport: { rootEvents: testRootEvents },
+      appVersion: '1.2.3',
+      packs,
+      stopPack,
+      endWork,
+    });
+    const work = new AsyncLocalStorage<{ needsUnits: boolean; isOver: boolean }>();
+    const unregister = _registerWritingWork(() => work.getStore());
+    const copyOf = (id: string) => id.replace('Memo', 'Copy') as EARS.EntityId;
+    const copies = {
+      from: ['Memo'],
+      apply: (ids: readonly string[]) => ids.forEach((id) => ears.upsert('Copy', { id: copyOf(id) })),
+      // The first run of all, which the write below leaves to a catch-up, begins with this
+      reset: () => ears.query.of('Copy').ids().forEach(ears.destroy),
+    };
+    bindHost(runtime);
+    try {
+      const before = ears.transact(() => ears.create('Memo', {}));
+      packs.registerPack(
+        testPack({ id: 'copying-pack', features: { memos: { entities: { Memo: entity({}) }, projections: { copies } } } }),
+      );
+      const writer = { needsUnits: true, isOver: false };
+      const written = work.run(writer, () => ears.transact(() => ears.create('Memo', {})));
+      // The catch-up that the write asked for has begun, and is at its first chunk
+      await Promise.resolve();
+      writer.isOver = true;
+      await runtime.catchUpProjections();
+      expect(ears.query.of('Copy').ids().toSorted()).toEqual([before, written].map(copyOf).toSorted());
+    } finally {
+      unbindHost();
+      unregister();
+    }
+  });
+
   it('refuses settings that are none, whoever writes the row', () => {
     const data = newData();
     const { ears } = data;
@@ -557,6 +614,7 @@ describe('createHostRuntime', () => {
       appVersion: '1.2.3',
       packs,
       stopPack,
+      endWork,
     });
     expect(() => {
       ears.transact(() => ears.upsert('Settings', { id: 'Settings-app' as EARS.EntityId, data: 'not settings' }));

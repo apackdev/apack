@@ -4,7 +4,7 @@
 // systems run and when a message is handled.
 import type { Port } from '@apackdev/state';
 import { _serveClient, senderSuffix, SURFACE_EVENT_TYPES, type Message, reportError } from '@apackdev/sdk/events';
-import { SYSTEM_EVENT_TYPES } from '@apackdev/sdk/framework';
+import { SYSTEM_EVENT_TYPES, type DataReplacedBy } from '@apackdev/sdk/framework';
 import { isPlainObject } from '@apackdev/sdk/utils/pure';
 import type { PackRegistry } from '../packs/registry.ts';
 import { HOST } from '../refs.ts';
@@ -68,9 +68,10 @@ export function createRouter({ registry, commands, systems, onOutgoing, onFact }
   }
 
   function tellBus(message: Message): void {
-    const { type, packId } = message.event;
+    const { type, packId, by } = message.event;
     if (type === 'PACK_CHANGED' && typeof packId === 'string') onFact({ type, packId });
-    else if (type === 'DATA_REPLACED' || type === 'DATA_CHANGED_ELSEWHERE') onFact({ type });
+    else if (type === 'DATA_REPLACED') onFact({ type, by: by as DataReplacedBy });
+    else if (type === 'DATA_CHANGED_ELSEWHERE') onFact({ type });
     else
       report(
         'tell',

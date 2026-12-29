@@ -72,7 +72,7 @@ it('come into data that never had them', async () => {
   transact(() => {
     for (const id of query.ofTypes(['Document', 'PackPages']).ids()) destroy(id);
   });
-  send({ type: 'DATA_REPLACED' });
+  send({ type: 'DATA_REPLACED', by: 'restore' });
   // This pack's own too, which these specs leave out otherwise
   await expect.poll(drawn).toBe('Welcome to apack guide(start) tips');
 });

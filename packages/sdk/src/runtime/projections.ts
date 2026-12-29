@@ -196,8 +196,21 @@ export interface ProjectionRunner {
   catchUp(): Promise<void>;
 }
 
-/** @internal Runs the bound app's projections in the unit of every write that changes what they derive from */
-export function _installProjections({ engine, ears }: { engine: EarsEngine; ears: AppEars }): ProjectionRunner {
+/**
+ * Runs the bound app's projections in the unit of every write that changes what they derive from. `apart` runs a catch-up as
+ * no part of the code whose write asked for it: that may be ended before the catch-up is through, and would then write no more
+ *
+ * @internal
+ */
+export function _installProjections({
+  engine,
+  ears,
+  apart = (run) => run(),
+}: {
+  engine: EarsEngine;
+  ears: AppEars;
+  apart?: <T>(run: () => T) => T;
+}): ProjectionRunner {
   if (INSTALLED in engine) {
     throw new Error("Projections are already installed on this engine; only one consumer may own an engine's cursors");
   }
@@ -255,7 +268,7 @@ export function _installProjections({ engine, ears }: { engine: EarsEngine; ears
       again = true;
       return running;
     }
-    running = (async () => {
+    running = apart(async () => {
       try {
         do {
           again = false;
@@ -265,7 +278,7 @@ export function _installProjections({ engine, ears }: { engine: EarsEngine; ears
         // Cleared as the last pass ends, in the same turn: a catch-up asked for after it starts a pass of its own
         running = undefined;
       }
-    })();
+    });
     return running;
   };
 

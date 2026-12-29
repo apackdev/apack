@@ -8,7 +8,7 @@ import { openDatabase } from '@elmdb/ears/database';
 import { _openTestDatabase } from '@apackdev/sdk/testing';
 import { _bindEars, boundEars, untypedQuery, type EARS } from '@apackdev/sdk/ears';
 import { _appDataPaths, _appDirOf } from '@apackdev/sdk/utils';
-import { openAppDatabase } from '../../src/database/open.ts';
+import { openAppDatabase, openDatabaseStore } from '../../src/database/open.ts';
 import { findAppDataPaths } from '../../src/database/layout.ts';
 import { readInstalledSchema } from '../../src/database/schema.ts';
 import { testPack } from '@apackdev/host/testing';
@@ -192,6 +192,24 @@ describe('openAppDatabase', () => {
     const again = await openAppDatabase({ env: 'test', userDataDir: dir, readOnly: true, ...quiet });
     expect(again.ears.getField(id('Note-1'), 'title')).toBe('kept');
     again.close();
+  });
+
+  // A copy of the files of an app that has them open is what a kill leaves of them: the last of the data is in the journal alone
+  it('reads all that an app had written that was killed, in a folder that takes no write', async () => {
+    const running = dataDirWithPacks();
+    using store = openDatabaseStore({ path: _appDataPaths(running).database, schema: readInstalledSchema(schemaContext(running)) });
+    for (let n = 0; n < 200; n += 1) store.ears.create('Note', { title: `Note ${n}` });
+    const dir = path.join(tempDir('host-database-'), 'killed');
+    fs.cpSync(running, dir, { recursive: true });
+    const { database } = _appDataPaths(dir);
+    const files = [database, ...fs.readdirSync(database).map((name) => path.join(database, name))];
+    for (const file of files) fs.chmodSync(file, 0o500);
+    try {
+      using db = await openAppDatabase({ env: 'test', userDataDir: dir, readOnly: true, ...quiet });
+      expect(db.ears.query.of('Note').count()).toBe(200);
+    } finally {
+      for (const file of files) fs.chmodSync(file, 0o700);
+    }
   });
 
   it('puts back the engine that was installed before, however it ends', async () => {

@@ -1,7 +1,7 @@
 // The app's bus: every registered pack's systems, joined to the app's root events, over which the rest of the backend sends
 // and the server delivers.
 import type { Clock } from '@apackdev/state';
-import { boundEars } from '@apackdev/sdk/ears';
+import { _boundAppEars } from '@apackdev/sdk/ears';
 import { _rootEvents } from '@apackdev/sdk/runtime';
 import type { HostSurfaceEvents } from '@apackdev/sdk/events';
 import { appState } from '../app-state/index.ts';
@@ -23,7 +23,7 @@ export function createAppBus(registry: PackRegistry, { clock }: AppBusOptions = 
   return createBus({
     registry,
     clock,
-    transact: (fn) => boundEars().transact(fn),
+    transact: (fn) => _boundAppEars().transactOrRead(fn),
     onOutgoing: (message, client) => _rootEvents().emitOutgoing(message, client),
     listen: ({ send, ask }) => {
       const events = _rootEvents();

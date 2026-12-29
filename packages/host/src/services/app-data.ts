@@ -4,27 +4,28 @@ import * as path from 'node:path';
 import type { ProjectionRunner } from '@apackdev/sdk/runtime';
 import { AppDataBusyError, type AppDataService, type RunHistory, type SettingsAdmin } from '@apackdev/sdk/services';
 import type { OpenEars } from '@apackdev/sdk/ears';
+import type { DataReplacedBy } from '@apackdev/sdk/framework';
 import { holdToRules } from '../database/schema.ts';
 import {
   databaseBackupStore,
   exportDatabase,
   forgetRestore,
   importDatabase,
-  readBackupSummary,
+  inspectBackup,
+  isHalfRestored,
   type BackupStores,
 } from '../backup/index.ts';
 import { secretsStore } from '../secrets/index.ts';
-import { _getMediaPath, getAppVersion } from '@apackdev/sdk/utils';
+import { _getMediaPath, getAppVersion, resolveAppEnvironment } from '@apackdev/sdk/utils';
 import type { PackRegistry } from '../packs/registry.ts';
 import { startPacks, type StopPack } from '../packs/runtime/start.ts';
 import { shutDownPacks, untilEnded } from '../packs/runtime/stop.ts';
-import { runAppMigrations, runPackMigrations } from '../migrations/index.ts';
 import { createSettingsBackupValidator } from '../features/settings/be/backup.ts';
 
 /**
- * `onReplaced` runs after either operation has rebuilt the world, and after a failed one too: a failed import has
- * already put back what was there. What it does with that is the caller's — replacing the data is this service's
- * job, and telling the app is not.
+ * `endWork` has the packs end what they are doing before any of the data is replaced, and `onReplaced` runs once the packs
+ * have started over what is there then, which after an import that failed is what was there before. What becomes of either is
+ * the caller's: replacing the data is this service's job, and telling the app is not.
  */
 export function createAppData({
   data: { engine, ears },
@@ -32,6 +33,7 @@ export function createAppData({
   registry,
   settings,
   stopPack,
+  endWork,
   onReplaced,
   projections,
 }: {
@@ -41,7 +43,8 @@ export function createAppData({
   registry: PackRegistry;
   settings: SettingsAdmin;
   stopPack: StopPack;
-  onReplaced: () => void;
+  endWork: () => Promise<void>;
+  onReplaced: (by: DataReplacedBy) => void;
   /** The engine's projections, caught up once the data is replaced */
   projections: ProjectionRunner;
 }): AppDataService & { replacedElsewhere(): Promise<void> } {
@@ -70,11 +73,22 @@ export function createAppData({
       return await operation();
     });
 
-  async function replaceData<T>(replace: () => Promise<T>): Promise<T> {
+  /** What a backup is held to here, asked before each: a pack may have come or gone */
+  const demands = () => ({
+    entityTypes: Object.keys(registry.dataRules().entities),
+    validate: createSettingsBackupValidator(registry.settingsCatalog()),
+  });
+
+  /**
+   * Has `replace` put other data in the place of what there is, between the end of what the packs were doing and their start
+   * over the new data, which is `replace`'s to do. What they still write as they end goes into the data that is about to go
+   */
+  async function replaceData<T>(by: DataReplacedBy, replace: () => Promise<T>): Promise<T> {
     try {
+      await untilEnded('the packs', Promise.all([endWork(), shutDownPacks(registry.getLifecycleHooks())]));
       return await settings.whileReplacingData(replace);
     } finally {
-      onReplaced();
+      onReplaced(by);
     }
   }
 
@@ -82,11 +96,10 @@ export function createAppData({
     // The app as a fresh boot leaves it: the media goes, the packs stop as when the app exits, the stores empty, then the
     // packs start as a boot starts them (onInit, migrations, content). Their systems keep running.
     async reset() {
-      await exclusive(() =>
-        replaceData(async () => {
-          // Before the rest, since it is what may fail: the packs still run then, over data that is whole
-          await fsp.rm(_getMediaPath(), { recursive: true, force: true, maxRetries: 5 });
-          await untilEnded('the packs', shutDownPacks(registry.getLifecycleHooks()));
+      await exclusive(async () => {
+        // Before the rest, since it is what may fail: the packs still run then, over data that is whole
+        await fsp.rm(_getMediaPath(), { recursive: true, force: true, maxRetries: 5 });
+        await replaceData('reset', async () => {
           engine.admin.clear();
           history.engine.admin.clear();
           // Stored API keys go too, with their data keys, after the database is emptied, since the settings system hears of it
@@ -95,8 +108,8 @@ export function createAppData({
           forgetRestore(path.dirname(engine.admin.path));
           await startPacks(registry, stopPack, ears);
           await projections.catchUp();
-        }),
-      );
+        });
+      });
     },
     /**
      * Another process emptied the stores (`apack db reset`): the rest of what a reset does here, once the packs have
@@ -108,8 +121,7 @@ export function createAppData({
       const runs = history.engine.admin.replacedElsewhere();
       if (app === undefined && runs === undefined) return;
       await exclusive(() =>
-        replaceData(async () => {
-          await untilEnded('the packs', shutDownPacks(registry.getLifecycleHooks()));
+        replaceData('tool', async () => {
           const adopted =
             (app === undefined || engine.admin.adoptReplacement(app))
             && (runs === undefined || history.engine.admin.adoptReplacement(runs));
@@ -134,27 +146,32 @@ export function createAppData({
     async importBackup(backupPath, options) {
       return exclusive(async () => {
         const rules = registry.dataRules();
-        const validate = createSettingsBackupValidator(registry.settingsCatalog());
         return importDatabase(stores, backupPath, _getMediaPath(), {
           ...options,
-          entityTypes: Object.keys(rules.entities),
-          validate,
-          withReplacement: replaceData,
-          accept: async () => {
+          ...demands(),
+          withReplacement: (replace) =>
+            replaceData('restore', async () => {
+              try {
+                return await replace();
+              } catch (error) {
+                // What was there before is back, and the packs go on with that. Where it isn't, the next start puts it back
+                if (!isHalfRestored(resolveAppEnvironment().userDataDir)) await startPacks(registry, stopPack, ears);
+                throw error;
+              }
+            }),
+          accept: async ({ parts }) => {
             // The backup came with what its data was held to when it was made
             holdToRules(engine, rules);
             // What a restored history left running can't be running now
-            history.service.stopActive();
-            // Run declared versioned data changes after restore, before notifying consumers. As at a start, a pack of which
-            // one failed doesn't go on over what was restored
-            if (runAppMigrations(registry)) {
-              for (const { packId, problem } of runPackMigrations(registry.packMigrationTargets('pack'))) await stopPack(packId, problem);
-            }
+            if (parts.includes('runHistory')) history.service.stopActive();
+            // As at a start of the app: what a pack left unfinished when the backup was made is settled, what is older than
+            // the pack is brought up to it, and a pack that can't go on over what was restored is stopped
+            await startPacks(registry, stopPack, ears);
             await projections.catchUp();
           },
         });
       });
     },
-    readBackupSummary,
+    inspectBackup: (folder) => inspectBackup(folder, demands()),
   };
 }

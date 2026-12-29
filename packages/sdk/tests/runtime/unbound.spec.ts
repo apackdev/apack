@@ -31,7 +31,7 @@ const runtime: HostRuntime = {
   appVersion: '1.2.3',
   services: {
     onboarding: { isComplete: unused, complete: unused },
-    appData: { reset: unused, exportBackup: unused, importBackup: unused, readBackupSummary: unused },
+    appData: { reset: unused, exportBackup: unused, importBackup: unused, inspectBackup: unused },
     runHistory: {
       start: unused,
       finish: unused,

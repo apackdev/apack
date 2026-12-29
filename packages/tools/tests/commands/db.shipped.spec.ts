@@ -1589,7 +1589,7 @@ describe('apack db import', () => {
     const backup = await backupWith('From the backup');
     const dry = await ok(['import', backup, '--data-dir', dir]);
     expect(dry.out).toContain(`Backup: ${backup}`);
-    expect(dry.out).toContain('  databases: database, with media');
+    expect(dry.out).toContain('  holds: database, media');
     expect(dry.out).toMatch(/Would replace the current database, which holds:\n(.*\n)*  Document: 2/);
     expect(dry.out).toContain('Dry run: nothing was changed');
     expect((await ok(['query', "return get('Document-a')?.title", '--data-dir', dir])).out).toBe('Alpha');
@@ -1631,7 +1631,7 @@ describe('apack db import', () => {
     writeUnreadableFiles(path.join(backup, 'database'));
     const refused = await run(['import', backup, '--force', '--data-dir', dir]);
     expect(refused.error?.message).toMatch(/not a valid database/);
-    expect(refused.error?.message).toContain('(backup made by apack 0.3.14)');
+    expect(refused.error?.message).toContain("The database in this backup, which apack 0.3.14 made, can't be read");
     expect((await ok(['query', "return get('Document-a')?.title", '--data-dir', dir])).out).toBe('Alpha');
   });
 
@@ -1711,9 +1711,7 @@ describe('apack db import', () => {
   it('refuses a backup that is not one or lacks a database, changing nothing', async () => {
     const dir = await appDataDir();
     const notBackup = tempDir('not-backup-');
-    expect((await run(['import', notBackup, '--force', '--data-dir', dir])).error?.message).toMatch(
-      /isn't a backup: it has no metadata\.json/,
-    );
+    expect((await run(['import', notBackup, '--force', '--data-dir', dir])).error?.message).toMatch(/^No backup found in this folder: /);
 
     const missing = await backupWith('x');
     fs.rmSync(path.join(missing, 'database'), { recursive: true });
@@ -1730,7 +1728,7 @@ describe('apack db import', () => {
     fs.writeFileSync(path.join(backup, 'metadata.json'), JSON.stringify({ ...metadata, databases: ['database', 'runHistory'] }));
 
     const listed = await ok(['import', backup, '--data-dir', dir]);
-    expect(listed.out).toContain('lists runHistory but holds nothing for it, so what is here of it stays');
+    expect(listed.out).toContain('was made with runHistory, which it has no more, so what is here of that stays');
 
     await ok(['import', backup, '--force', '--data-dir', dir]);
     expect((await ok(['query', "return get('Document-a')?.title", '--data-dir', dir])).out).toBe('From the backup');

@@ -6,6 +6,8 @@ import { appState } from '@apackdev/host/app-state';
 import { testPack } from '@apackdev/host/testing';
 import { entity, text } from '@apackdev/sdk/define';
 import { transact, untypedCreate, untypedQuery, untypedUpsert } from '@apackdev/sdk/ears';
+import { UnknownBackupDatabasesError } from '@apackdev/sdk/services';
+import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { createEarsEngine } from '@elmdb/ears';
 import { openDatabase } from '@elmdb/ears/database';
 import { afterAll, describe, expect, it, vi } from 'vitest';
@@ -35,22 +37,24 @@ describe('services.appData', () => {
     for (const dir of dirs) fs.rmSync(dir, { recursive: true, force: true });
   });
 
-  it('reports a backup directory, and null for anything else', async () => {
+  it('finds the backup in a folder, and says why there is none', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'app-data-backup-'));
     dirs.push(dir);
-    expect(await services.appData.readBackupSummary(dir)).toBeNull();
+    expect(await services.appData.inspectBackup(dir)).toEqual({ problem: `No backup found in this folder: ${dir}` });
 
     version.current = '0.4.1';
     try {
       const backup = await services.appData.exportBackup(dir, { name: 'probe' });
       expect(backup).toBe(path.join(dir, 'probe'));
-      // What made it, so a backup folder says where it came from without opening its databases
-      expect(await services.appData.readBackupSummary(backup)).toEqual({
-        timestamp: expect.any(Number),
-        databases: ['database'],
-        size: expect.any(Number),
-        hasMedia: false,
-        appVersion: '0.4.1',
+      expect(await services.appData.inspectBackup(backup)).toEqual({
+        found: {
+          timestamp: expect.any(Number),
+          appVersion: '0.4.1',
+          parts: ['database'],
+          missing: [],
+          unknownDatabases: [],
+          size: expect.any(Number),
+        },
       });
       const metadata = JSON.parse(fs.readFileSync(path.join(backup, 'metadata.json'), 'utf-8'));
       expect(metadata).toMatchObject({ appVersion: '0.4.1', storageFormats: { database: 'elmdb/1' } });
@@ -72,13 +76,13 @@ describe('services.appData', () => {
     // A partial restore of a backup a newer apack made would cost the user their data to learn that
     const refused = services.appData.importBackup(backup);
     await expect(refused).rejects.toThrow("The backup holds data this apack doesn't have: unknownStore");
-    await expect(refused).rejects.toMatchObject({ name: 'UnknownBackupDatabasesError', databases: ['unknownStore'] });
+    await expect(refused).rejects.toThrow(UnknownBackupDatabasesError);
     expect(untypedQuery.ids('SavedQuery-kept').first(['name'])).toMatchObject({ name: 'still here' });
 
     // The app asks the user first, and imports it without that store when they say to
     expect(await services.appData.importBackup(backup, { skipUnknownDatabases: true })).toEqual({
-      databases: ['database'],
-      missingDatabases: [],
+      parts: ['database'],
+      missing: [],
       unknownEntityTypes: [],
     });
     expect(untypedQuery.ids('SavedQuery-kept').first(['name'])).toBeNull();
@@ -153,7 +157,7 @@ describe('services.appData', () => {
   });
 
   it.each([{ app: { projects: 'invalid' } }, { general: { personal: { name: 'obsolete address' } } }, null])(
-    'refuses invalid backup settings before clearing live memory or entering replacement',
+    'refuses invalid backup settings before clearing live memory or entering replacement, and says so of the backup before',
     async (data) => {
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'app-data-invalid-settings-'));
       dirs.push(dir);
@@ -168,7 +172,8 @@ describe('services.appData', () => {
       const heard: string[] = [];
       const off = settingsAdmin.onChange((change) => heard.push(change));
       try {
-        await expect(services.appData.importBackup(backup)).rejects.toThrow();
+        const refused = await services.appData.importBackup(backup).then(() => 'nothing', errorMessage);
+        expect(await services.appData.inspectBackup(backup)).toEqual({ problem: refused });
         expect(settingsAdmin.getSnapshot()).toEqual(before);
         expect(heard).toEqual([]);
       } finally {
@@ -184,7 +189,7 @@ describe('services.appData', () => {
     const backup = await services.appData.exportBackup(dir, { name: 'sparse', withRunHistory: true });
     fs.rmSync(path.join(backup, 'runHistory'), { recursive: true, force: true });
 
-    expect(await services.appData.importBackup(backup)).toMatchObject({ databases: ['database'], missingDatabases: ['runHistory'] });
+    expect(await services.appData.importBackup(backup)).toMatchObject({ parts: ['database'], missing: ['runHistory'] });
     expect(services.runHistory.get(id)).toMatchObject({ label: 'Before the import' });
   });
 
@@ -203,7 +208,7 @@ describe('services.appData', () => {
   it('rejects an import of a directory that is not a backup', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'app-data-not-backup-'));
     dirs.push(dir);
-    await expect(services.appData.importBackup(dir)).rejects.toThrow(`${dir} isn't a backup: it has no metadata.json`);
+    await expect(services.appData.importBackup(dir)).rejects.toThrow(`No backup found in this folder: ${dir}`);
   });
 });
 

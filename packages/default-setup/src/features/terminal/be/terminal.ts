@@ -127,6 +127,22 @@ export const terminalFrom = (row: Terminal): FromRow => ({
   status: { session: row.statusSeenSession, records: [], seen: row.statusSeenChanged ?? 0 },
 });
 
+/** What its row says of a terminal as it is now, which it could begin from again (`terminalFrom`) */
+export function rowFrom({ at, data }: Value<TerminalShape>) {
+  const { id, title, customTitle, shell, cwd, target, recorded, resumes, status } = data;
+  return {
+    id,
+    title,
+    customTitle,
+    shell,
+    cwd,
+    target: target?.id,
+    recorded,
+    session: at === 'running.live' ? data.session.id : resumes,
+    ...(status.session !== undefined && { statusSeenSession: status.session, statusSeenChanged: status.seen }),
+  };
+}
+
 /** The terminal as every window is shown it */
 export function publishedTerminal({ at, data }: Value<TerminalShape>): TerminalInfo {
   const { id, title, customTitle, shell, cwd, target, recorded, kept, status, isReached } = data;

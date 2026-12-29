@@ -36,7 +36,7 @@ it('creates an importable backup with media and run history, and refuses overwri
     fs.writeFileSync(path.join(paths.media, 'asset.txt'), 'media');
     await db(['backup', '--data-dir', source, '--out', out], io);
     expect(fs.statSync(out).mode & 0o777).toBe(0o700);
-    expect(readBackup(out)).toMatchObject({ databases: ['database', 'runHistory'], hasMedia: true });
+    expect(readBackup(out)).toMatchObject({ parts: ['database', 'runHistory', 'media'], missing: [] });
     expect(fs.readFileSync(path.join(out, 'media/asset.txt'), 'utf8')).toBe('media');
     const copy = notesAt(path.join(out, 'database'), { readOnly: true });
     expect(copy.ears.query.of('Note').ids()).toEqual(['Note-a']);
@@ -82,25 +82,25 @@ it('creates an importable backup with media and run history, and refuses overwri
     expect(fs.readdirSync(root).filter((name) => name.startsWith('.apack-backup-'))).toEqual([]);
     expect(findDatabaseWriter(source)).toBeNull();
     fs.renameSync(path.join(out, 'media'), path.join(out, 'lost-media'));
-    await expect(db(['backup', 'verify', out], io)).rejects.toThrow('media directory is missing');
+    await expect(db(['backup', 'verify', out], io)).rejects.toThrow('The backup was made with media, which it has no more');
     fs.renameSync(path.join(out, 'lost-media'), path.join(out, 'media'));
     const metadataPath = path.join(out, 'metadata.json');
     const metadata = JSON.parse(fs.readFileSync(metadataPath, 'utf8'));
     fs.writeFileSync(metadataPath, JSON.stringify({ ...metadata, includesMedia: false }));
     fs.renameSync(path.join(out, 'media'), path.join(out, 'saved-media'));
     fs.writeFileSync(path.join(out, 'media'), 'invalid media file');
-    await expect(db(['backup', 'verify', out], io)).rejects.toThrow('not a directory');
+    await expect(db(['backup', 'verify', out], io)).rejects.toThrow("The backup's media isn't a folder");
     fs.rmSync(path.join(out, 'media'));
     fs.renameSync(path.join(out, 'saved-media'), path.join(out, 'media'));
     fs.writeFileSync(metadataPath, JSON.stringify(metadata));
     fs.rmSync(path.join(out, 'runHistory'), { recursive: true });
     io.out.mockClear();
-    await expect(db(['backup', 'verify', out, '--json'], io)).rejects.toThrow('Missing backup databases');
+    await expect(db(['backup', 'verify', out, '--json'], io)).rejects.toThrow('The backup was made with runHistory, which it has no more');
     expect(io.out).toHaveBeenCalledOnce();
     expect(JSON.parse(io.out.mock.lastCall![0])).toMatchObject({
       valid: false,
       path: out,
-      error: expect.stringContaining('Missing backup databases'),
+      error: 'The backup was made with runHistory, which it has no more',
     });
     expect(findDatabaseWriter(source)).toBeNull();
     await expect(db(['backup', '--data-dir', source, '--out', out], io)).rejects.toThrow('already exists');

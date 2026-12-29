@@ -54,6 +54,9 @@ function summaryOf(run: FlowRunNode): RunSummary {
   };
 }
 
+/** Whether the history has a run */
+export const isRun = (id: string): boolean => services.runHistory.get(id as RunNodeId) !== undefined;
+
 const runsOf = (flow: string, limit: number): FlowRunNode[] => services.runHistory.findRuns({ flowId: flow, limit });
 
 /** The newest runs: of one flow, those within a run of another included, or of all, each with what it ran in it */

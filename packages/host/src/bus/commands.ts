@@ -55,16 +55,26 @@ export interface CommandAsk {
 export interface CommandRunner {
   /** Runs a command; what it returns is called when whoever asked has gone, and aborts the command's `signal` */
   run(ask: CommandAsk): () => void;
+  /** Stops the commands of the packs that `isOne` names, and answers whoever asked `abandoned`. None of them writes any more */
+  end(isOne: (packId: string) => boolean): void;
   /** Follows the registered packs, so a command stops with its pack's code. What it returns stops every command */
   open(): () => void;
 }
 
+/** What a command's code is part of while it runs, with whatever it starts (`beginWork` of the bus) */
+export interface CommandWork {
+  run<T>(code: () => T): T;
+  end(): void;
+}
+
 export function createCommandRunner(
   packs: Pick<PackRegistry, 'onRegistrationChanged'>,
-  transact: Transact = (unit) => unit(),
+  { transact, beginWork }: { transact: Transact; beginWork: () => CommandWork },
 ): CommandRunner {
-  /** What stops each command that has not ended, and the pack whose code it runs */
+  /** What stops each command that somebody waits for, and the pack whose code it runs */
   const running = new Map<AbortController, { packId: string; abandon(): void }>();
+  /** The commands whose code has not ended, whether or not anybody still waits for them */
+  const working = new Map<CommandWork, string>();
 
   const abandon = (packId?: string) => {
     for (const command of running.values()) if (packId === undefined || command.packId === packId) command.abandon();
@@ -95,8 +105,11 @@ export function createCommandRunner(
         ...(client !== undefined && { client }),
       };
 
+      const { packId } = splitRef(ref)!;
+      const work = beginWork();
+      working.set(work, packId);
       running.set(stopping, {
-        packId: splitRef(ref)!.packId,
+        packId,
         abandon: () => {
           end({ ok: false, failure: { kind: 'abandoned', message: `"${ref}" stopped before it answered "${name}"` } });
           stopping.abort(new Error(`"${ref}" stopped`));
@@ -104,7 +117,7 @@ export function createCommandRunner(
       });
       let answer: unknown;
       const call = () => {
-        answer = command.run(args as never, scope);
+        answer = work.run(() => command.run(args as never, scope));
       };
       try {
         // Told by the function and not by what it returns: a unit is opened before there is anything returned to look at
@@ -113,12 +126,23 @@ export function createCommandRunner(
       } catch (error) {
         threw(error);
       }
+      const hasEnded = () => void working.delete(work);
       // Once it threw this ends nothing, and still hears a promise whose unit could not be kept
-      if (isPromise(answer)) answer.then((value) => end({ ok: true, value }), threw);
-      else end({ ok: true, value: answer });
+      if (isPromise(answer)) {
+        answer.then((value) => end({ ok: true, value }), threw);
+        answer.then(hasEnded, hasEnded);
+      } else {
+        hasEnded();
+        end({ ok: true, value: answer });
+      }
       return () => {
         if (running.delete(stopping)) stopping.abort(new Error('Nobody waits for the answer'));
       };
+    },
+
+    end(isOne) {
+      for (const [work, packId] of working) if (isOne(packId)) work.end();
+      for (const command of running.values()) if (isOne(command.packId)) command.abandon();
     },
 
     open() {

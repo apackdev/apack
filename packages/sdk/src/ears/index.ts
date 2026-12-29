@@ -59,11 +59,14 @@ export type {
   WriteOptions,
 } from './types.ts';
 export {
-  _registerEnforcedWriteUnitReader,
+  _registerWritingWork,
+  WROTE_AFTER_ITS_END,
   WROTE_INSIDE_A_STEP,
   WROTE_OUTSIDE_A_STEP,
+  WriteAfterEndError,
   WriteInsideUnitError,
   WriteOutsideUnitError,
+  type _WritingWork,
 } from './write-unit.ts';
 
 let bound: AppEars | undefined;

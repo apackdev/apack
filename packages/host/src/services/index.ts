@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { compileSettingsCatalog } from '../features/settings/validation.ts';
 // The host's implementations of the services packs reach through `services` (contracts in @apackdev/sdk/services),
 // and the one place the app's HostRuntime is assembled.
@@ -63,6 +64,8 @@ export interface HostRuntimeOptions {
   packs: PackRegistry;
   /** Stops a pack where its systems run: one that can't go on once the app's data was reset or replaced */
   stopPack: StopPack;
+  /** Has the packs end what they are doing where they run, before the app's data is reset or replaced (`BackendBus.endWork`) */
+  endWork: () => Promise<void>;
   appVersion: string;
   /** Whether the runtime offers counting its engines' calls (`HostRuntime.diagnostics`): a development app's choice */
   countCalls?: boolean;
@@ -79,6 +82,7 @@ export function createHostRuntime({
   runHistory,
   packs,
   stopPack,
+  endWork,
   countCalls,
   clock = TIMERS,
   machineTheme = () => 'dark',
@@ -110,7 +114,10 @@ export function createHostRuntime({
   });
   // Before the projections, so that none derives anything from settings that are refused
   beforeSettingsCommit(engine, settings.assertValidStoredRow);
-  const projections = _installProjections(data);
+  // What the app does by itself is part of nothing that a pack runs, whose write may be what it was asked for by: that is
+  // ended before the data is replaced, and writes no more
+  const apart = AsyncLocalStorage.snapshot();
+  const projections = _installProjections({ ...data, apart });
   packs.catalog.setSettingsAdmission((candidate) => compileSettingsCatalog(candidate).validate(settings.getOverrides()));
   const runHistoryService = createRunHistory(runHistory.ears);
   // The service replaces the data; naming what the app is told about it belongs here, with the wiring
@@ -120,8 +127,9 @@ export function createHostRuntime({
     registry: packs,
     settings,
     stopPack,
+    endWork,
     projections,
-    onReplaced: () => transport.rootEvents.emitSystemSend({ to: HOST.bus, event: { type: 'DATA_REPLACED' } }),
+    onReplaced: (by) => transport.rootEvents.emitSystemSend({ to: HOST.bus, event: { type: 'DATA_REPLACED', by } }),
   });
   let cancelRefresh: (() => void) | undefined;
   /** Runs once a burst of commits from elsewhere has passed. Nothing waits on this timer to catch what it throws, and an uncaught error ends the process */
@@ -166,7 +174,7 @@ export function createHostRuntime({
       if (changed) transport.rootEvents.emitSystemSend({ to: HOST.bus, event: { type: 'DATA_CHANGED_ELSEWHERE' } });
     };
     try {
-      cancelRefresh = clock.after(ELSEWHERE_REFRESH_MS, run);
+      cancelRefresh = clock.after(ELSEWHERE_REFRESH_MS, () => apart(run));
     } catch (error) {
       // Late filesystem notification after host shutdown closed the clock
       if (error instanceof Error && error.name === 'ClockClosedError') return;

@@ -1,6 +1,6 @@
 // What a write keeps of a row beside its fields: its id, its times, its short code, what it starts with, and a trash
 // that says since when, where a row can be written to and linked as anywhere else.
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { isEarsError, type AppEars, type EARS, type RowRules } from '../../src/ears/index.ts';
 import { _openTestDatabase } from '../../src/testing/index.ts';
 
@@ -80,6 +80,13 @@ describe('create', () => {
         String(code),
       ).toBe('INVALID_ARGUMENT');
     expect(codeOf(() => ears.create('Folder', { shortCode: 'FLD-1' }))).toBe('INVALID_ARGUMENT');
+  });
+
+  it('takes the time from `Date` as it is by then, which a test may have put another in the place of', () => {
+    const { ears: onSystemTime } = _openTestDatabase({ entityTypes: ['Loose'] });
+    vi.useFakeTimers({ toFake: ['Date'], now: 5000 });
+    onTestFinished(() => void vi.useRealTimers());
+    expect(onSystemTime.get(onSystemTime.create('Loose', {}))).toMatchObject({ createdAt: 5000, updatedAt: 5000 });
   });
 
   it('refuses what the data writes itself, and a row its entity does not allow', () => {

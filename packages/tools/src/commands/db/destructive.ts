@@ -202,7 +202,7 @@ export async function dbImport(args: string[], io: DbIo): Promise<void> {
   const done = await withDatabase(db, async () => {
     // The backup is checked before anything changes
     const validate = createSettingsBackupValidator(installedPacksOf(target).settings());
-    const backup = readBackup(backupDir, Object.keys(db.schema.earsNames().entities), validate);
+    const backup = readBackup(backupDir, { entityTypes: Object.keys(db.schema.earsNames().entities), validate });
     const skipUnknown = values['skip-unknown'] as boolean;
     if (backup.unknownDatabases.length > 0 && !skipUnknown) {
       throw new Error(
@@ -213,10 +213,10 @@ export async function dbImport(args: string[], io: DbIo): Promise<void> {
     io.out(`Backup: ${backupDir}`);
     if (backup.timestamp)
       io.out(`  made ${new Date(backup.timestamp).toISOString()}${backup.appVersion ? ` by apack ${backup.appVersion}` : ''}`);
-    io.out(`  databases: ${backup.databases.join(', ')}${backup.hasMedia ? ', with media' : ''}`);
+    io.out(`  holds: ${backup.parts.join(', ')}`);
     if (backup.unknownDatabases.length > 0) io.out(`  leaving out ${backup.unknownDatabases.join(', ')}, which this apack doesn't have`);
-    if (backup.missingDatabases.length > 0)
-      io.out(`  lists ${backup.missingDatabases.join(', ')} but holds nothing for it, so what is here of it stays`);
+    if (backup.missing.length > 0)
+      io.out(`  was made with ${backup.missing.join(', ')}, which it has no more, so what is here of that stays`);
     // A pack that was installed when the backup was made and isn't now: its rows come back, unread until it is
     if (backup.unknownEntityTypes.length > 0) {
       const rows = backup.unknownEntityTypes.map(({ type, count, pack }) => `${count} ${type}${pack ? ` (of "${pack}")` : ''}`);
@@ -225,7 +225,7 @@ export async function dbImport(args: string[], io: DbIo): Promise<void> {
     countLines(backup.counts).forEach((line) => io.out(line));
     io.out(`${force ? 'Replacing' : 'Would replace'} the current database, which holds:`);
     countLines(entityCounts(db.ears)).forEach((line) => io.out(line));
-    if (backup.hasMedia) io.out(`${force ? 'Replacing' : 'Would replace'} ${db.paths.media}`);
+    if (backup.parts.includes('media')) io.out(`${force ? 'Replacing' : 'Would replace'} ${db.paths.media}`);
     if (!force) {
       io.out(`\n${DRY_RUN}`);
       return null;

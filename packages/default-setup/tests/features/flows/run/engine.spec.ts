@@ -159,7 +159,7 @@ describe('a run that nobody was looking at', () => {
     run.engine.runNow(flow('A', [trigger(steps('a'))]), trigger(steps('a')), 'by hand');
     run.engine.emit({ name: 'called', payload: 'one' });
     await rest();
-    run.engine.stopAll();
+    run.engine.stop(run.entries.find(({ label }) => label === 'Wait')!.id);
     await rest();
     expect(run.lines()).toEqual(['A failed', '  a failed', 'Wait stopped', '  wait stopped']);
     expect(run.failed).toEqual([]);
@@ -353,19 +353,6 @@ it('a pause holds every run before its next step, and what happens meanwhile, un
   expect(run.lines()).toEqual(['A completed', '  wait completed', '  b completed', 'A running', '  wait running']);
 });
 
-it('every run is stopped, with what waits for them, and the next event starts one again', async () => {
-  const { does } = heldStep();
-  const run = engineOf([flow('A', [trigger(steps('wait'))]), flow('B', [trigger(steps('wait'))])], does);
-  run.ring('one');
-  run.ring('two');
-  await rest();
-  run.engine.stopAll();
-  await rest();
-  expect(run.started()).toEqual(['one stopped', 'one stopped']);
-  run.ring('three');
-  expect(run.started()).toEqual(['one stopped', 'one stopped', 'three running', 'three running']);
-});
-
 it('a run can be stopped while flows are paused', async () => {
   const run = engineOf([flow('A', [trigger(steps('a'))])]);
   run.engine.setPaused(true);
@@ -436,11 +423,15 @@ describe('an event that a run itself made happen', () => {
   });
 });
 
-describe('when the app closes', () => {
-  it('every run ends as stopped, and nothing starts another', async () => {
+describe('once it is closed', () => {
+  it('every run has ended as stopped, with what waited for them, and nothing starts another', async () => {
     const { does } = heldStep();
     const run = engineOf(
-      [flow('A', [trigger(steps('wait'))]), flow('Often', [trigger(steps('b'), { on: { schedule: '* * * * *' } })])],
+      [
+        flow('A', [trigger(steps('wait'))]),
+        flow('B', [trigger(steps('wait'))]),
+        flow('Often', [trigger(steps('b'), { on: { schedule: '* * * * *' } })]),
+      ],
       does,
     );
     run.ring('one');
@@ -450,7 +441,7 @@ describe('when the app closes', () => {
     run.ring('three');
     run.time.pass(5 * MINUTE);
     await rest();
-    expect(run.lines()).toEqual(['A stopped', '  wait stopped']);
+    expect(run.lines()).toEqual(['A stopped', '  wait stopped', 'B stopped', '  wait stopped']);
     expect(run.time.timers()).toBe(0);
   });
 });
