@@ -117,6 +117,14 @@ const electronAPI = {
   protocolAction: {
     onAction: hears('protocol-action'),
   },
+  update: {
+    get: asks('update:get'),
+    onChange: hears('update:changed'),
+    onOpen: hears('update:open'),
+    install: tells('update:install'),
+    cancel: tells('update:cancel'),
+    restart: tells('update:restart'),
+  },
   tour: {
     open: asks('tour:open'),
   },

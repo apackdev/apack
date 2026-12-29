@@ -41,6 +41,7 @@ export interface WindowAsks {
 
   'browser:get-state': _HostBridge['browser']['getState'];
   'browser:clear-data': _HostBridge['browser']['clearData'];
+  'update:get': _HostBridge['update']['get'];
 }
 
 /** What a window tells, and hears nothing back */
@@ -65,6 +66,9 @@ export interface WindowTells {
   'browser:set-shortcuts': _HostBridge['pageKeys']['setShortcuts'];
   'browser:give-back-keys': _HostBridge['pageKeys']['giveBack'];
   'attention:set': _HostBridge['attention']['set'];
+  'update:install': _HostBridge['update']['install'];
+  'update:cancel': _HostBridge['update']['cancel'];
+  'update:restart': _HostBridge['update']['restart'];
 }
 
 /** What a window tells with a port beside it, keeping the other end */
@@ -89,6 +93,8 @@ export interface MainTells {
   'browser:downloads': Heard<_HostBridge['browser']['onDownloads']>;
   'browser:shortcut': Heard<_HostBridge['pageKeys']['onPressed']>;
   'attention:open': Heard<_HostBridge['attention']['onOpen']>;
+  'update:changed': Heard<_HostBridge['update']['onChange']>;
+  'update:open': Heard<_HostBridge['update']['onOpen']>;
 }
 
 /** What the main process tells a window with a port beside it */

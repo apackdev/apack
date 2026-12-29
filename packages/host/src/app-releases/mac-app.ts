@@ -107,12 +107,14 @@ export interface AppProcess {
   command: string;
 }
 
+/** Every process of the machine, as `ps` prints them. With their command lines that can be more than Node's buffer holds */
+const listProcesses = (): string => execFileSync('ps', ['-axo', 'pid=,ppid=,command='], { encoding: 'utf8', maxBuffer: 2 ** 26 });
+
 /**
  * What runs from an app's bundle: the app, its helpers and its command line. The broker of its terminals isn't counted: one
  * that keeps a terminal goes on through an update (docs/references/broker.md)
  */
-export async function processesOf(appPath: string, run: RunProgram = runProgram): Promise<AppProcess[]> {
-  const printed = await run('ps', ['-axo', 'pid=,ppid=,command=']);
+export function processesOf(appPath: string, printed: string = listProcesses()): AppProcess[] {
   return printed.split('\n').flatMap((line) => {
     const [, pid, parentPid, command] = /^\s*(\d+)\s+(\d+)\s+(.+)$/.exec(line) ?? [];
     if (!command?.startsWith(`${appPath}/Contents/`) || command.includes('/apack-terminal serve ')) return [];

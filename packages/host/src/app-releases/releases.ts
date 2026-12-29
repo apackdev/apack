@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import semver from 'semver';
-import { githubFetch } from '../packs/github.ts';
+import { githubFetch, unreachable } from '../packs/github.ts';
 import { PRODUCT_NAMES, type PublishedAppChannel } from './products.ts';
 
 /** Where build-mac.yml, build-windows.yml and build-linux.yml publish the app */
@@ -129,8 +129,6 @@ export async function downloadVerified({
   onProgress?: (part: number) => void;
   signal?: AbortSignal;
 }): Promise<void> {
-  const [published] = (await readText(await download(checksum.browser_download_url, signal))).trim().split(/\s+/);
-
   const hash = createHash('sha256');
   let received = 0;
   const hashing = new Transform({
@@ -141,8 +139,14 @@ export async function downloadVerified({
       callback(null, chunk);
     },
   });
-  await pipeline(await download(file.browser_download_url, signal), hashing, fs.createWriteStream(to), { signal });
-
+  let published: string | undefined;
+  try {
+    [published] = (await readText(await download(checksum.browser_download_url, signal))).trim().split(/\s+/);
+    await pipeline(await download(file.browser_download_url, signal), hashing, fs.createWriteStream(to), { signal });
+  } catch (error) {
+    // What `fetch` has for no connection, and for one that broke off
+    throw error instanceof TypeError ? new Error(unreachable(error), { cause: error }) : error;
+  }
   if (hash.digest('hex') !== published) {
     throw new Error(`The download of ${file.name} is damaged: its checksum isn't the one that was published. Try again.`);
   }

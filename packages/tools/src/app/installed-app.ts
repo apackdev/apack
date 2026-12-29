@@ -28,8 +28,8 @@ async function quitApp(
   appPath = path.join('/Applications', `${product}.app`),
 ): Promise<void> {
   /** One of the bundle's processes, or nothing once none is left. This one may be of it too, as the app has a command line */
-  const running = async (): Promise<number | undefined> => (await processesOf(appPath)).find(({ pid }) => pid !== process.pid)?.pid;
-  const first = await running();
+  const running = (): number | undefined => processesOf(appPath).find(({ pid }) => pid !== process.pid)?.pid;
+  const first = running();
   if (first === undefined) return;
   log(`Quitting ${product}...`);
   try {
@@ -38,7 +38,7 @@ async function quitApp(
     // An app may already be quitting; the process check below decides whether replacement can proceed.
   }
   // For as long as the app is working to quit: one shutting down on a busy machine is slow, and only a stall is stuck
-  await pollWhileWorking(async () => ((await running()) === undefined ? true : undefined), {
+  await pollWhileWorking(() => (running() === undefined ? true : undefined), {
     work: processWork(first),
     pollMs: 250,
     what: `${product} is still running. Quit it and run this again; its bundle was not changed. Asked to quit, it`,

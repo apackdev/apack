@@ -22,6 +22,10 @@ export function githubToken(): string | undefined {
 
 export type GitHubFailure = 'rate-limited' | 'not-found' | 'unauthorized' | 'failed';
 
+/** What a person is told of a request that got no answer, or of an answer that broke off */
+export const unreachable = (cause: unknown): string =>
+  `GitHub couldn't be reached (${errorMessage(cause)}). Check your connection and try again.`;
+
 /** The variable a token came from, so a message names the one the user actually set */
 const tokenVar = (): string | undefined => (process.env.GITHUB_TOKEN ? 'GITHUB_TOKEN' : process.env.GH_TOKEN ? 'GH_TOKEN' : undefined);
 
@@ -64,7 +68,7 @@ export async function githubFetch(
   try {
     response = await fetch(url, { headers: headers(accept, token), signal: AbortSignal.timeout(timeoutMs) });
   } catch (err) {
-    throw new GitHubRequestError(`GitHub request to ${url} failed: ${errorMessage(err)}`, 'failed');
+    throw new GitHubRequestError(unreachable(err), 'failed');
   }
   if (response.ok) return response;
 

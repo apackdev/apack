@@ -2,7 +2,7 @@
 // Electron's default menu binds a shell's keys — Ctrl+R searches history, Ctrl+W deletes a word, Ctrl+C
 // interrupts — so with no menu of the app's in its place, typing any of them in a shell reloads or closes the
 // window. The template is a function of the platform so that this can be checked from any of them.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { appMenuTemplate } from '../src/modules/app-menu.ts';
 
 const env = { appName: 'apack', isPackaged: false };
@@ -84,6 +84,16 @@ describe('the application menu on macOS', () => {
     expect(accelerators).toContain('CommandOrControl+Shift+Q');
     // Electron calls its own item, which has Cmd+H, "Hide apack"
     expect(labelsOf(template)).not.toContain('Hide apack');
+  });
+
+  it('looks for a newer version where the app has any', async () => {
+    expect(labelsOf(template)).not.toContain('Check for updates…');
+    const lookForUpdate = vi.fn(async () => {});
+    const [{ submenu }] = appMenuTemplate('darwin', { ...env, lookForUpdate }) as [{ submenu: Electron.MenuItemConstructorOptions[] }];
+
+    submenu.find(({ label }) => label === 'Check for updates…')!.click!({} as never, undefined, {} as never);
+
+    expect(lookForUpdate).toHaveBeenCalledOnce();
   });
 
   it('offers the CLI install only in a packaged build, which is the only one that bundles it', () => {

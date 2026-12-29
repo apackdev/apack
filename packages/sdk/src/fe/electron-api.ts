@@ -197,6 +197,21 @@ export interface _HostBridge {
   protocolAction: {
     onAction: (callback: (data: { action: string; params: Record<string, string> }) => void) => () => void;
   };
+  /** A newer version of the app, which is installed when the person says so. Host-only. */
+  update: {
+    /** What there is now, which is nothing until one was found */
+    get: () => Promise<_AppUpdate | null>;
+    /** Hears of one, and of every step it takes */
+    onChange: (callback: (update: _AppUpdate | null) => void) => () => void;
+    /** Hears that the person asked for it in the app's menu: in the main window, which is in front by then */
+    onOpen: (callback: () => void) => () => void;
+    /** Downloads it, checks it and puts it beside the app, whose place it takes as that quits */
+    install: () => void;
+    /** Gives up its download */
+    cancel: () => void;
+    /** Quits the app and starts the new version, once that is `ready` */
+    restart: () => void;
+  };
   tour: {
     /**
      * Shows a person around in a copy of the app, which drives itself over made-up work and touches nothing of theirs.
@@ -238,12 +253,34 @@ export interface _AttentionNotice {
 }
 
 /**
+ * A newer version of the app than the one that runs, and how far it is from taking its place
+ *
+ * @internal
+ */
+export interface _AppUpdate {
+  version: string;
+  /** The version that runs */
+  current: string;
+  /** Its page, which says what is new and has its files */
+  page: string;
+  step:
+    /** Nothing was done yet. An app that can't replace itself has the person get it from its page */
+    | { is: 'available'; canInstall: boolean }
+    /** This much of the download is there, from 0 to 1. Once all of it is, it is unpacked and checked */
+    | { is: 'downloading'; part: number }
+    /** It lies beside the app. `refusal` says why the app didn't restart when it was asked to */
+    | { is: 'ready'; refusal?: string }
+    /** The app is as it was. `message` says why, and what the person can do */
+    | { is: 'failed'; message: string };
+}
+
+/**
  * The bridge as pack code sees it, which is what `window.electronAPI` is declared as.
  *
- * Host-only members (`backendPort`, `pageKeys`, `attention` and `apiStatus.openLogFile`) are omitted so pack authors are
- * not pointed at the host's own transport, keys, list and logs.
+ * Host-only members (`backendPort`, `pageKeys`, `attention`, `update` and `apiStatus.openLogFile`) are omitted so pack
+ * authors are not pointed at the host's own transport, keys, list, installer and logs.
  */
-type PackFacingBridge = Omit<_HostBridge, 'backendPort' | 'pageKeys' | 'attention'> & {
+type PackFacingBridge = Omit<_HostBridge, 'backendPort' | 'pageKeys' | 'attention' | 'update'> & {
   apiStatus: Omit<_HostBridge['apiStatus'], 'openLogFile'>;
 };
 

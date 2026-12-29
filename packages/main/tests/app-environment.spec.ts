@@ -63,6 +63,15 @@ describe('the app context', () => {
     expect((await context()).logsDir).toBe('/tmp/isolated-run/apack/logs');
   });
 
+  // An app that starts itself again hands on the environment it made, and `apack doctor` looks where the platform has the logs
+  it('has the same places when it is started again from itself', async () => {
+    const first = await context();
+    expect(process.env.APACK_USER_DATA_DIR).toBe(first.userDataDir);
+    vi.resetModules();
+
+    expect(await context()).toEqual(first);
+  });
+
   // Electron has to agree, because electron-log and anything else asking it must get the same answer
   it('tells Electron the directories it decided', async () => {
     process.env.APACK_USER_DATA_DIR = '/tmp/isolated-run';

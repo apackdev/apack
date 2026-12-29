@@ -6,6 +6,7 @@ import { reloadApiOnRebuild } from './modules/api-server/dev-reloader.ts';
 import { initializeMainLogCapture } from './modules/api-server/logger.ts';
 import { openAppLinks } from './modules/app-links.ts';
 import { installAppMenu } from './modules/app-menu.ts';
+import { offerUpdates } from './modules/app-updates.ts';
 import { tellOfAttention } from './modules/attention.ts';
 import { installBrowser } from './modules/browser/BrowserManager.ts';
 import { installMedia } from './modules/media.ts';
@@ -60,7 +61,8 @@ export async function initApp({ renderer, preload }: AppInitConfig): Promise<voi
 
   await app.whenReady();
   splashScreen.show();
-  installAppMenu(app);
+  const updates = offerUpdates(app, openMainWindow);
+  installAppMenu(app, updates?.lookForPerson);
 
   // What a window's page loads and what it asks for, answered before there is a window
   installMedia();
@@ -75,4 +77,6 @@ export async function initApp({ renderer, preload }: AppInitConfig): Promise<voi
   apiServer.start(app);
   reloadApiOnRebuild(apiServer);
   await windows.start(app);
+  // Last, since nothing waits for it, and it is told of in a window
+  void updates?.look();
 }

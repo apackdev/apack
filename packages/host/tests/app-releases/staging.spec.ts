@@ -74,7 +74,12 @@ describe.skipIf(process.platform !== 'darwin')('stageRelease', () => {
     ['is signed by somebody else', { version: '0.4.1', signer: 'somebody else' }, {}, "isn't signed by who signed the app"],
     ['is signed by nobody', { version: '0.4.1', signer: null }, {}, "isn't signed by who signed the app"],
     ['arrives damaged', { version: '0.4.1' }, { download: async () => Readable.from([Buffer.from('noise')]) }, 'is damaged'],
-    ["can't be had", { version: '0.4.1' }, { download: async () => Promise.reject(new TypeError('fetch failed')) }, 'fetch failed'],
+    [
+      "can't be had",
+      { version: '0.4.1' },
+      { download: async () => Promise.reject(new TypeError('fetch failed')) },
+      "GitHub couldn't be reached",
+    ],
   ])('refuses one that %s, and leaves nothing of it', async (_what, app, options, says) => {
     await expect(stage(app, options)).rejects.toThrow(says);
     expectUntouched();

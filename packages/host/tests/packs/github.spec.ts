@@ -138,14 +138,14 @@ describe('githubFetch', () => {
       expect((await fail(respond(500))).reason).toBe('failed');
     });
 
-    it('reports a network error as a generic failure, keeping the cause in the message', async () => {
+    it('reports a network error as a generic failure, with the cause and what to do in the message', async () => {
       const err = await fail(
         vi.fn(async () => {
           throw new Error('ECONNREFUSED');
         }),
       );
       expect(err.reason).toBe('failed');
-      expect(err.message).toContain('ECONNREFUSED');
+      expect(err.message).toBe("GitHub couldn't be reached (ECONNREFUSED). Check your connection and try again.");
     });
   });
 

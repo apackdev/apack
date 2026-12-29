@@ -93,7 +93,7 @@ describe.skipIf(!isMac)('who signed an app', () => {
   });
 });
 
-it('counts what runs from a bundle, but for the broker that keeps a terminal', async () => {
+it('counts what runs from a bundle, but for the broker that keeps a terminal', () => {
   const beta = '/Applications/apack Beta.app/Contents';
   const printed = [
     `  101     1 ${beta}/MacOS/apack Beta`,
@@ -105,7 +105,7 @@ it('counts what runs from a bundle, but for the broker that keeps a terminal', a
     '',
   ].join('\n');
 
-  const found = await processesOf('/Applications/apack Beta.app', async () => printed);
+  const found = processesOf('/Applications/apack Beta.app', printed);
 
   expect(found.map(({ pid, parentPid }) => [pid, parentPid])).toEqual([
     [101, 1],
