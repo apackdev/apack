@@ -111,8 +111,9 @@ nothing; then the old one's systems and `onShutdown` are told to end, and the ne
   [migrations](src/migrations/CLAUDE.md) of its own line and its content. When one throws, nothing of it is kept, the
   pack doesn't run, and the reason is recorded. A reload goes on with the new code all the same, unless a migration
   still waits: then the rows aren't in the form that this code reads.
-- At a start of the app, after a reset and after a restore each pack's `onInit` is a unit of its own. One that throws stops that pack
-  alone. What it wrote stays when a migration of the pack fails after it, because others have written since.
+- At a start of the app, after a reset and after a restore each pack's `onInit` is a unit of its own. One that throws
+  stops that pack alone. What it wrote stays when a migration of the pack fails after it, because others have written
+  since.
 - `PACK_CHANGED` is never sent between unregistering a pack and registering it again, so whoever hears it can read what
   the pack has.
 - One operation at a time holds a pack, and replacing the app's data holds them all (`packs/operation-claims.ts`).

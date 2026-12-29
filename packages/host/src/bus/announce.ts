@@ -1,8 +1,9 @@
 // What the backend's systems are told about the app rather than asked: a client connected, a pack's frontend loaded
 // in one, a pack changed, the data is about to be replaced, was replaced or changed elsewhere, systems were started while
-// a client is here. Each fact reaches every running system it concerns, and once a client has connected those systems are asked to publish
-// (`SEND_STATE`) — except a pack whose frontend the client is still loading, whose systems are told and asked once it
-// says it has (`PACK_CLIENT_CONNECTED`). It keeps that and nothing else: whoever runs the systems says which run.
+// a client is here. Each fact reaches every running system it concerns, and once a client has connected those systems are
+// asked to publish (`SEND_STATE`) — except a pack whose frontend the client is still loading, whose systems are told and
+// asked once it says it has (`PACK_CLIENT_CONNECTED`). It keeps that and nothing else: whoever runs the systems says
+// which run.
 import type { Message } from '@apackdev/sdk/events';
 import type { PackRegistry } from '../packs/registry.ts';
 import type { BusFact } from './routing.ts';
