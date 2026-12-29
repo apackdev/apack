@@ -7,6 +7,7 @@
       side="right"
       :current="isOpen"
       :class="{ 'opacity-50': !surface.loaded }"
+      :style="{ anchorName: `--toolbar-${surface.id.replace('/', '-')}` }"
       @click="open"
     />
   </ContextMenu>

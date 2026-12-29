@@ -1,5 +1,10 @@
 <template>
-  <div role="group" aria-label="Agent and mode" class="inline-flex min-w-0 overflow-hidden rounded-lg border border-line">
+  <div
+    role="group"
+    aria-label="Agent and mode"
+    style="anchor-name: --agent-and-mode"
+    class="inline-flex min-w-0 overflow-hidden rounded-lg border border-line"
+  >
     <Menu :items="toAgents">
       <ContextMenu :items="toAgentsOfNewChats" label="Agent for new threads">
         <Button variant="ghost" class="min-w-0 !rounded-none">

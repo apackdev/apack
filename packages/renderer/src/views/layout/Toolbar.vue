@@ -6,7 +6,16 @@
         <WindowControls />
       </div>
       <div class="flex shrink-0 flex-col items-center gap-2 border-b border-line py-2">
-        <IconButton :icon="Search" label="Search everything" size="lg" side="right" :shortcut="searchShortcut" @click="emit('search')" />
+        <!-- Each button has a name in CSS, for what a pack has stand beside it (`docs/authoring-packs.md`) -->
+        <IconButton
+          :icon="Search"
+          label="Search everything"
+          size="lg"
+          side="right"
+          :shortcut="searchShortcut"
+          style="anchor-name: --toolbar-search"
+          @click="emit('search')"
+        />
         <AttentionButton
           :items="attention"
           :problems="attentionProblems"

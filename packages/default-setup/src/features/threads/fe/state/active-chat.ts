@@ -33,6 +33,8 @@ interface ActiveChatData {
   isRecentOpen: boolean;
   /** Whether the keys are held that it listens by */
   isDictating: boolean;
+  /** How far the user has been shown around, from 0 on, while they are */
+  tourStop: number | null;
 }
 
 export type ActiveChatReport = { type: 'THREAD_DROP_TAB'; threadId: string } | { type: 'CHAT_OPEN_THREAD'; threadId: string };
@@ -57,6 +59,8 @@ export type ActiveChatEvent =
   | { type: 'SHOW_RECENT_THREADS'; isOpen: boolean }
   | { type: 'DICTATE' }
   | { type: 'DICTATION_ENDED' }
+  | { type: 'TAKE_TOUR'; stop?: number }
+  | { type: 'END_TOUR' }
   | ({ type: 'MESSAGE_TEXT_APPENDED' } & StreamedText);
 
 type ActiveChatShape = {
@@ -110,7 +114,7 @@ function changeAndLookFor<Change extends object>(
 
 export const threadsActiveChatState = state<ActiveChatShape, ActiveChatEvent>()({
   initial: 'empty',
-  data: { ...NONE_OPEN, quickPromptCursor: null, beside: null, isRecentOpen: false, isDictating: false },
+  data: { ...NONE_OPEN, quickPromptCursor: null, beside: null, isRecentOpen: false, isDictating: false, tourStop: null },
   states: {
     empty: {
       data: { newChat: {} },
@@ -221,5 +225,7 @@ export const threadsActiveChatState = state<ActiveChatShape, ActiveChatEvent>()(
     SHOW_RECENT_THREADS: ({ isOpen }) => ({ data: { isRecentOpen: isOpen } }),
     DICTATE: () => ({ data: { isDictating: true } }),
     DICTATION_ENDED: () => ({ data: { isDictating: false } }),
+    TAKE_TOUR: ({ stop = 0 }) => ({ data: { tourStop: stop } }),
+    END_TOUR: () => ({ data: { tourStop: null } }),
   },
 });

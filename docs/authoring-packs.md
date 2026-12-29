@@ -364,6 +364,10 @@ and nothing goes through `v-html`.
 | `useShell()` | The window: its surfaces, which one is open, how large its parts are |
 | `surfaceStorage(ref('scribbles'))` | What this window remembers for the surface. Never `localStorage`: its keys are one space for all packs |
 
+What stands beside a button of the app's toolbar finds it by its `anchor-name` in CSS: `--toolbar-search`,
+`--toolbar-attention`, and for a surface `--toolbar-<pack>-<feature>`. A person can hide the button of a surface, so
+give `anchor()` something to fall back on.
+
 ## Settings
 
 ```ts

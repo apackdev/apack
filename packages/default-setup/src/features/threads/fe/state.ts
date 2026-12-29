@@ -74,7 +74,8 @@ type ThreadsCommandEvent =
   | { type: 'TOGGLE_QUICK_PROMPTS' }
   | { type: 'TOGGLE_THREADS' }
   | { type: 'TOGGLE_RECENT_THREADS' }
-  | { type: 'CLOSE_ACTIVE_TAB' };
+  | { type: 'CLOSE_ACTIVE_TAB' }
+  | { type: 'TAKE_TOUR' };
 
 type ThreadsEvents =
   | OutgoingThreadsEvents
@@ -275,6 +276,7 @@ const threadsState = state<ThreadsShape, ThreadsEvents>()({
     TOGGLE_QUICK_PROMPTS: (event, scope) => toChat({ ...event, cursor: { x: mouseX, y: mouseY } }, scope),
     TOGGLE_THREADS: toChat,
     TOGGLE_RECENT_THREADS: toChat,
+    TAKE_TOUR: toChat,
     CLOSE_ACTIVE_TAB: (event, { tell, child }) => {
       tell(child('tabBar'), event);
     },

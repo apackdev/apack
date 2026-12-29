@@ -87,11 +87,12 @@
       <Checkbox v-model="isLastQuestion" label="Don't ask again" />
     </Dialog>
     <ImageLightbox v-model="isPictureOpen" :image-src="picture" />
+    <Tour v-if="tourStop !== null" :at="tourStop" @go="(stop) => sendChat({ type: 'TAKE_TOUR', stop })" @end="endTour" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { within } from '@apackdev/state';
 import { focusUnlessCovered, isChatShut, useShell } from '@apackdev/sdk/fe';
 import Checkbox from '@apackdev/ui/design/Checkbox';
@@ -99,6 +100,7 @@ import Dialog from '@apackdev/ui/design/Dialog';
 import ImageLightbox from '@apackdev/ui/design/ImageLightbox';
 import PanelResizer from '@apackdev/ui/design/PanelResizer';
 import Setup from '#extensions/app/Setup.vue';
+import Tour from '#extensions/app/Tour.vue';
 import type { Where } from '#features/agents/be/agents.ts';
 import { openSurface, useFeature, useSettings, useState } from '#generated/fe.ts';
 import type { ShownMessage } from '../../be/types.ts';
@@ -193,6 +195,15 @@ function startChat(where: Pick<NewChat, 'folder' | 'pickFolder'>) {
 function resend(message: ShownMessage) {
   conversation.value?.scrollToNext();
   void saying.sayAgain(message);
+}
+
+// ─── The tour ───────────────────────────────────────────────────────
+const tourStop = computed(() => chat.value?.data.tourStop ?? null);
+/** Leaves whoever has the focus nowhere in the message box, where a new user begins */
+async function endTour() {
+  sendChat({ type: 'END_TOUR' });
+  await nextTick();
+  if (document.activeElement === document.body) composer.value?.focus();
 }
 
 // ─── Going back ─────────────────────────────────────────────────────

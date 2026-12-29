@@ -1,9 +1,13 @@
-// The first time the app is opened: which agents are there, where to work, and which earlier sessions become threads
+// The first time the app is opened: which agents are there, where to work, and which earlier sessions become threads. The tour
+// comes after it
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { byRole, fakePrompts, mount, settle, startFeTestRuntime, stopFeTestRuntime, unmountAll } from '@apackdev/sdk/testing/fe';
 import Setup from '../../../src/extensions/app/Setup.vue';
 
-const run = vi.hoisted(() => ({ check: vi.fn(), findFolders: vi.fn(), setUp: vi.fn() }));
+const { run, tellThreads } = vi.hoisted(() => ({
+  run: { check: vi.fn(), findFolders: vi.fn(), setUp: vi.fn() },
+  tellThreads: vi.fn(),
+}));
 vi.mock('#generated/fe.ts', async (load) => ({
   ...(await load<object>()),
   useFeature: () => ({
@@ -17,6 +21,7 @@ vi.mock('#generated/fe.ts', async (load) => ({
     },
     run,
   }),
+  useState: () => ({ send: tellThreads }),
 }));
 
 const isThere = { ok: true, value: { program: '/bin/agent', account: 'user@example.com' } };
@@ -35,6 +40,7 @@ beforeEach(() => {
     ],
   });
   run.setUp.mockReset().mockResolvedValue({ ok: true, value: { threads: 0, failed: 0 } });
+  tellThreads.mockReset();
 });
 afterEach(() => {
   unmountAll();
@@ -66,6 +72,7 @@ it('takes in the folders and the sessions that were chosen, and starts new threa
     agent: 'codex',
   });
   expect(prompts.notices).toEqual([{ kind: 'warning', title: '4 sessions imported', text: "1 session couldn't be read." }]);
+  expect(tellThreads).toHaveBeenCalledExactlyOnceWith({ type: 'TAKE_TOUR' });
 });
 
 it('imports nothing of a folder that was let go of again', async () => {
@@ -134,4 +141,5 @@ it('can be left with nothing found and nobody there, and says what went wrong', 
     { kind: 'error', title: "Couldn't finish setting up apack", text: 'No room is left' },
   ]);
   expect(byRole('button', 'Start').matches(':disabled')).toBe(false);
+  expect(tellThreads).not.toHaveBeenCalled();
 });
