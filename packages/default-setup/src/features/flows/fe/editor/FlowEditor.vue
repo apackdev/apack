@@ -28,7 +28,7 @@
         @update:model-value="edit({ ...document, label: $event }, 'label')"
       />
       <OriginBadge :origin="stored.data.origin" />
-      <Switch label="On" :model-value="stored.data.enabled" @update:model-value="turn" />
+      <Switch label="Enabled" :model-value="stored.data.enabled" @update:model-value="turn" />
       <span class="flex shrink-0">
         <IconButton :icon="Undo2" label="Undo" :shortcut="shortcuts.undo" size="sm" :disabled="!canUndo" @click="undo" />
         <IconButton :icon="Redo2" label="Redo" :shortcut="shortcuts.redo" size="sm" :disabled="!canRedo" @click="redo" />
