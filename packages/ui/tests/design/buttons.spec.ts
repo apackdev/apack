@@ -20,8 +20,8 @@ afterEach(() => {
 
 const tooltip = () => document.querySelector('[role="tooltip"]')?.textContent;
 
-function point(element: Element, type: 'pointerenter' | 'pointerleave' | 'pointerdown') {
-  element.dispatchEvent(new PointerEvent(type, { bubbles: type === 'pointerdown', pointerType: 'mouse' }));
+function point(element: Element, type: 'pointerenter' | 'pointermove' | 'pointerleave' | 'pointerdown') {
+  element.dispatchEvent(new PointerEvent(type, { bubbles: type === 'pointermove' || type === 'pointerdown', pointerType: 'mouse' }));
 }
 
 async function wait(ms: number) {
@@ -85,7 +85,7 @@ it('is named by its label, which it shows once the pointer has rested on it', as
   await mount(IconButton, { icon: Plus, label: 'New note' });
   const button = byRole('button', 'New note');
 
-  point(button, 'pointerenter');
+  point(button, 'pointermove');
   await wait(400);
   expect(tooltip()).toBeUndefined();
   await wait(200);
@@ -99,10 +99,10 @@ it('is named by its label, which it shows once the pointer has rested on it', as
 it('shows the next tooltip at once', async () => {
   await mount(IconButton, { icon: Plus, label: 'First' });
   await mount(IconButton, { icon: Plus, label: 'Second' });
-  point(byRole('button', 'First'), 'pointerenter');
+  point(byRole('button', 'First'), 'pointermove');
   await wait(600);
   point(byRole('button', 'First'), 'pointerleave');
-  point(byRole('button', 'Second'), 'pointerenter');
+  point(byRole('button', 'Second'), 'pointermove');
   await wait(0);
   expect(tooltip()).toBe('Second');
 });
@@ -120,14 +120,23 @@ it('explains what the keyboard has reached, until a key is pressed', async () =>
   expect(pressed).toHaveBeenCalledOnce();
 });
 
-it('hides on a press, before it was shown too', async () => {
+it('hides on a press, before it was shown too, and stays away until the pointer comes back', async () => {
   await mount(IconButton, { icon: Plus, label: 'New note' });
   const button = byRole('button', 'New note');
-  point(button, 'pointerenter');
+  point(button, 'pointermove');
   await wait(100);
   point(button, 'pointerdown');
   await wait(1000);
   expect(tooltip()).toBeUndefined();
+
+  // What it opened is over it, and goes away from over the pointer, which nobody moved
+  point(button, 'pointerleave');
+  point(button, 'pointerenter');
+  await wait(1000);
+  expect(tooltip()).toBeUndefined();
+  point(button, 'pointermove');
+  await wait(600);
+  expect(tooltip()).toBe('New note');
 });
 
 it('says whether it is on, and what keys do the same', async () => {
@@ -150,7 +159,7 @@ it('describes the element it is given, and shows the same words', async () => {
   await mount(Tooltip, { text: 'Saved a minute ago' }, { default: () => h('button', { type: 'button' }, 'Status') });
   const button = byRole('button', 'Status');
   expect(button.getAttribute('aria-description')).toBe('Saved a minute ago');
-  point(button, 'pointerenter');
+  point(button, 'pointermove');
   await wait(600);
   expect(tooltip()).toBe('Saved a minute ago');
 });
@@ -163,7 +172,7 @@ it('describes nothing twice, and nothing when there is nothing to say', async ()
   await mount(Tooltip, { text: 'Why', disabled: true }, { default: () => h('button', { type: 'button' }, 'Send') });
   const button = byRole('button', 'Send');
   expect(button.hasAttribute('aria-description')).toBe(false);
-  point(button, 'pointerenter');
+  point(button, 'pointermove');
   await wait(600);
   expect(tooltip()).toBeUndefined();
 });

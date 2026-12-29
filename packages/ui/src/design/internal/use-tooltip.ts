@@ -10,10 +10,15 @@ let lastHiddenAt = -Infinity;
 /**
  * When a tooltip shows: `on` goes on the element it is about, which `anchor` holds while the tooltip is shown. `show` shows
  * it without the pointer or the focus resting there. A press, a key and a scroll hide it.
+ *
+ * The pointer has to have been moved there. One that rests enters an element too, as what was over it goes away: whoever
+ * opened a dialog with the mouse would find the button's tooltip over what they chose in it.
  */
 export function useTooltip() {
   const anchor = shallowRef<Element>();
   let timer: ReturnType<typeof setTimeout> | undefined;
+  /** Whether the pointer was moved on the element since it entered it, which is told once */
+  let isPointedAt = false;
 
   function show(element: Element) {
     anchor.value = element;
@@ -42,8 +47,15 @@ export function useTooltip() {
     anchor,
     show,
     on: {
-      onPointerenter: (event: PointerEvent) => event.pointerType !== 'touch' && rest(event),
-      onPointerleave: hide,
+      onPointermove: (event: PointerEvent) => {
+        if (isPointedAt || event.pointerType === 'touch') return;
+        isPointedAt = true;
+        rest(event);
+      },
+      onPointerleave: () => {
+        isPointedAt = false;
+        hide();
+      },
       onPointerdown: hide,
       onFocus: (event: FocusEvent) => (event.currentTarget as Element).matches(':focus-visible') && rest(event),
       onBlur: hide,
