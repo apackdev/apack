@@ -90,7 +90,6 @@ export const threads = defineFeature({
         repeats: true,
         event: { type: 'CLOSE_ACTIVE_TAB' },
       },
-      { id: 'tour', title: 'Take the tour', everywhere: true, when: 'hasChat', event: { type: 'TAKE_TOUR' } },
     ],
   },
   designation: 'threads',

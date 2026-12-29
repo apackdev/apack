@@ -465,15 +465,6 @@ export const SCENES: readonly Scene[] = [
     },
     leave: endFirstStart,
   },
-  {
-    at: 'everywhere',
-    name: 'the tour',
-    async open(page) {
-      await palette(page, 'Take the tour');
-      await page.getByRole('option', { name: /^Take the tour/ }).click(SOON);
-      await page.getByRole('dialog', { name: 'Tour' }).waitFor(SOON);
-    },
-  },
 
   {
     at: 'default-setup/threads',

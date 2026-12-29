@@ -4,7 +4,6 @@
     <div
       ref="card"
       role="presentation"
-      style="anchor-name: --message-box"
       class="relative flex flex-col rounded-lg border bg-raised transition-colors"
       :class="isDragging ? 'border-info' : isListening ? 'border-danger' : isCommand ? 'border-accent' : 'border-line-strong'"
       @keydown.shift.tab="changePhase"

@@ -1,7 +1,7 @@
 <template>
   <Popover label="Needs you" side="right" content-class="w-96">
     <template #trigger>
-      <IconButton :icon="Bell" :label="says" size="lg" side="right" style="anchor-name: --toolbar-attention">
+      <IconButton :icon="Bell" :label="says" size="lg" side="right">
         <span
           v-if="waiting > 0"
           class="absolute right-0 top-0 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-warning px-1 text-xs font-semibold text-fg-on-accent"

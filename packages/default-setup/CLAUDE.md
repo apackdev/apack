@@ -20,11 +20,11 @@ own. Paths start at `packages/default-setup`.
 | `browser` | The tabs and bookmarks of the in-app browser. Its pages belong to the main process |
 
 Beside the features, `src/extensions/` has what several of them have a part in: the viewers of artifacts, the blocks of
-a message, the editor's suggestions, the help articles, and what a new user is met with: the welcome screen, the setup
-and the tour. `src/scripts/` has the actions and prompts the pack ships and the services a script is given, `src/flows/`
-three flows to start from, `src/content/pages/` [the pages it ships](src/content/CLAUDE.md), and `src/defs/` what the
-editors of scripts and queries know by name. In `src/scripts/services.ts` those services are written out as types, for
-the scripts and their editor, and `tests/features/scripts/services.spec.ts` holds them to the features'.
+a message, the editor's suggestions, the welcome screen and the help articles. `src/scripts/` has the actions and
+prompts the pack ships and the services a script is given, `src/flows/` three flows to start from, `src/content/pages/`
+[the pages it ships](src/content/CLAUDE.md), and `src/defs/` what the editors of scripts and queries know by name. In
+`src/scripts/services.ts` those services are written out as types, for the scripts and their editor, and
+`tests/features/scripts/services.spec.ts` holds them to the features'.
 
 ## Rules
 

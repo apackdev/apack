@@ -755,7 +755,9 @@ const APP_READY_STATE = 'running.connected';
  * arrived over CDP reaches it exactly as a launched one does. It dismisses this window's onboarding UI
  * without completing the persisted onboarding lifecycle. Call again after a window reload.
  *
- * With another `state` onboarding is **left up**, for whoever drives its screens: `onboarding.letter` is the first.
+ * `state` is a parameter with a default because the caller this leaves room for wants onboarding **left
+ * up**: driving the onboarding screens themselves, which nothing can do today. A hard-coded terminal state
+ * would make that a rewrite rather than an argument.
  */
 export function waitForAppReady(page: Page, { state = APP_READY_STATE, timeout = 45_000 } = {}): Promise<unknown> {
   return page.waitForFunction(

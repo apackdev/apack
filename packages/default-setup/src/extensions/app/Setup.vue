@@ -87,7 +87,7 @@ import Button from '@apackdev/ui/design/Button';
 import Section from '@apackdev/ui/design/Section';
 import Spinner from '@apackdev/ui/design/Spinner';
 import { formatCount } from '@apackdev/ui/format';
-import { useFeature, useState } from '#generated/fe.ts';
+import { useFeature } from '#generated/fe.ts';
 import type { FoundFolder } from '#features/agents/be/setup.ts';
 import OptionList from '../blocks/input/parts/OptionList.vue';
 import { useAgentChecks } from './agent-checks.ts';
@@ -96,7 +96,6 @@ import AgentState from './AgentState.vue';
 /** The first time the app is opened, in place of the chat: whether the agents can be talked to, where to work, and what to take in */
 const id = useId();
 const { view, run } = useFeature('agents');
-const { send: tellThreads } = useState('threads');
 
 // ─── The agents ─────────────────────────────────────────────────────
 const agents = view.agents();
@@ -171,7 +170,7 @@ const found = computed(() => {
 
 // ─── Going ──────────────────────────────────────────────────────────
 const isStarting = ref(false);
-/** Takes it all in. The app goes on to the chat by itself then, where the tour begins */
+/** Takes it all in. The app goes on to the chat by itself then */
 async function start() {
   isStarting.value = true;
   const outcome = await run.setUp({
@@ -181,7 +180,6 @@ async function start() {
   });
   isStarting.value = false;
   if (!outcome.ok) return notify({ kind: 'error', title: "Couldn't finish setting up apack", text: outcome.failure.message });
-  tellThreads({ type: 'TAKE_TOUR' });
   const { threads, failed } = outcome.value;
   if (failed > 0) {
     notify({
