@@ -24,6 +24,7 @@
     <SelectRoot v-else v-model:open="isOpen" :model-value="chosenKey" @update:model-value="choose($event as string)">
       <SelectTrigger as-child>
         <SelectButton
+          ref="button"
           v-bind="{ ...control, 'aria-label': label }"
           :chosen="chosen"
           :placeholder="placeholder"
@@ -43,6 +44,7 @@
             LIST,
             'max-h-[min(400px,var(--reka-select-content-available-height))] min-w-[var(--reka-select-trigger-width)] max-w-[420px]',
           ]"
+          @close-auto-focus="giveFocusBack"
         >
           <SelectViewport class="p-1">
             <template v-for="row in rows" :key="row.key">
@@ -63,9 +65,10 @@ export type { SelectItems, SelectOption } from './internal/select-options.ts';
 </script>
 
 <script setup lang="ts" generic="T">
-import { computed, ref } from 'vue';
+import { computed, ref, useTemplateRef, watch, type ComponentPublicInstance } from 'vue';
 import { SelectContent, SelectItem, SelectPortal, SelectRoot, SelectTrigger, SelectViewport } from 'reka-ui';
 import { useTrackedMenuOpen } from '@apackdev/sdk/fe';
+import { giveFocus, showsFocus } from '../composables/keepFocus.ts';
 import FieldFrame from './internal/FieldFrame.vue';
 import SearchableList from './internal/SearchableList.vue';
 import { LIST, LIST_ROW, optionAt, rowsOf, type SelectItems, type SelectOption } from './internal/select-options.ts';
@@ -99,6 +102,21 @@ const { frame, control } = useField(props);
 
 const isOpen = ref(false);
 useTrackedMenuOpen(() => isOpen.value);
+
+/** Of a list without a search. It has the focus once the list has closed, and not before where the mouse opened it */
+const button = useTemplateRef<ComponentPublicInstance>('button');
+let wasShown = false;
+watch(
+  isOpen,
+  (open) => {
+    if (open && button.value) wasShown = showsFocus(button.value.$el);
+  },
+  { flush: 'sync' },
+);
+function giveFocusBack(event: Event) {
+  event.preventDefault();
+  if (button.value) giveFocus(button.value.$el, { isShown: wasShown });
+}
 
 const rows = computed(() => rowsOf(props.options));
 const chosenKey = computed(() => {

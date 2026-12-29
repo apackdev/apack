@@ -22,6 +22,7 @@
 import { watch } from 'vue';
 import { DropdownMenuContent, DropdownMenuPortal, type ReferenceElement } from 'reka-ui';
 import { useTrackedMenuOpen } from '@apackdev/sdk/fe';
+import { keepFocus } from '../../composables/keepFocus.ts';
 import { MENU, type MenuAction, type MenuItem } from './menu-items.ts';
 import MenuEntries from './MenuEntries.vue';
 import type { Side } from './place-beside.ts';
@@ -38,7 +39,7 @@ const props = defineProps<{
 }>();
 
 let chosen: MenuAction | undefined;
-let focusedBefore: Element | null = null;
+let goBack: (() => boolean) | undefined;
 
 watch(
   () => props.open,
@@ -46,7 +47,7 @@ watch(
     if (!open) return;
     chosen = undefined;
     // Opened again as it closes, for another place on the page, it has yet to give the focus back
-    focusedBefore ??= document.activeElement;
+    goBack ??= keepFocus();
   },
   { immediate: true },
 );
@@ -58,8 +59,8 @@ function giveFocusBack(event: Event) {
     if (props.open) return;
     const { run } = chosen ?? {};
     chosen = undefined;
-    if (focusedBefore instanceof HTMLElement) focusedBefore.focus({ preventScroll: true });
-    focusedBefore = null;
+    goBack?.();
+    goBack = undefined;
     run?.();
   });
 }

@@ -9,7 +9,7 @@
         class="fixed left-1/2 z-dialog flex max-w-[calc(100vw-32px)] -translate-x-1/2 flex-col rounded-xl border border-line-strong bg-overlay text-base text-fg shadow-popover outline-none"
         :class="[SIZES[size], bare ? 'top-[12vh] max-h-[70vh] overflow-hidden' : 'top-1/2 max-h-[85vh] -translate-y-1/2']"
         @open-auto-focus="focusFirstField"
-        @close-auto-focus="giveFocusBack"
+        @close-auto-focus="giveBack"
         @escape-key-down="keepOpen"
         @pointer-down-outside="keepOpen"
       >
@@ -53,14 +53,13 @@
 </template>
 
 <script setup lang="ts">
-import { watch } from 'vue';
 import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui';
 import { X } from 'lucide-vue-next';
 import { useTrackedMenuOpen } from '@apackdev/sdk/fe';
-import { keepFocus } from '../composables/keepFocus.ts';
 import Button from './Button.vue';
 import IconButton from './IconButton.vue';
 import { focusFirstField } from './internal/first-field.ts';
+import { useFocusBack } from './internal/use-focus-back.ts';
 
 defineOptions({ inheritAttrs: false });
 
@@ -108,21 +107,6 @@ function keepOpen(event: Event) {
   if (!props.dismissible) event.preventDefault();
 }
 
-let goBack: (() => void) | undefined;
-watch(
-  () => props.open,
-  (open) => {
-    if (open) goBack = keepFocus();
-  },
-  { flush: 'sync', immediate: true },
-);
-
-function giveFocusBack(event: Event) {
-  // Whoever opened it has given it to something else
-  if (event.defaultPrevented) return;
-  event.preventDefault();
-  goBack?.();
-}
-
+const { giveBack } = useFocusBack(() => props.open);
 useTrackedMenuOpen(() => props.open);
 </script>

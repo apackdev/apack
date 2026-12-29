@@ -11,7 +11,8 @@
           'max-h-[min(400px,var(--reka-popover-content-available-height))]',
           wide ? 'w-[320px]' : 'w-[max(var(--reka-popover-trigger-width),220px)]',
         ]"
-        @close-auto-focus="emit('closed')"
+        @interact-outside="leave"
+        @close-auto-focus="giveFocusBack"
       >
         <ListboxRoot :model-value="chosen" highlight-on-hover class="flex min-h-0 flex-1 flex-col" @update:model-value="choose">
           <div class="flex shrink-0 items-center gap-2 border-b border-line px-3">
@@ -54,6 +55,7 @@ import {
 import { Search } from 'lucide-vue-next';
 import { LIST, LIST_ROW, type SelectRow, type ShownOption } from './select-options.ts';
 import SelectRowContent from './SelectRowContent.vue';
+import { useFocusBack } from './use-focus-back.ts';
 
 /** A list of so many options that it takes a search, under the button in its slot */
 const props = defineProps<{
@@ -70,7 +72,7 @@ const emit = defineEmits<{
   'update:open': [open: boolean];
   'choose': [key: string];
   'choose-other': [words: string];
-  /** It is gone, and its button is about to have the focus */
+  /** It is gone, and its button has the focus or is about to */
   'closed': [];
 }>();
 
@@ -84,6 +86,12 @@ watch(
     if (open) query.value = '';
   },
 );
+
+const { leave, giveBack } = useFocusBack(() => props.open);
+function giveFocusBack(event: Event) {
+  giveBack(event);
+  emit('closed');
+}
 
 const found = computed(() => {
   const words = query.value.toLowerCase().split(/\s+/).filter(Boolean);
