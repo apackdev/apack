@@ -13,7 +13,7 @@ import { workFrom } from './agents.ts';
 import { importSessions } from './import.ts';
 import { programOf } from './programs.ts';
 import type { AgentProvider, SessionSummary } from './provider.ts';
-import { PROVIDERS } from './providers/index.ts';
+import { agentProviders } from './providers/index.ts';
 
 /** How many of an agent's sessions are looked at, the last used first */
 const LATELY = 50;
@@ -49,7 +49,7 @@ const sessionsOfLate = ({ sessions }: AgentProvider): Promise<SessionSummary[]> 
 /** The folders the user worked in with the agents lately, the last one first */
 export async function findFolders(): Promise<FoundFolder[]> {
   const lists = await Promise.all(
-    PROVIDERS.map(async (agent) => (await sessionsOfLate(agent)).map((session) => ({ agent: agent.id, ...session }))),
+    agentProviders().map(async (agent) => (await sessionsOfLate(agent)).map((session) => ({ agent: agent.id, ...session }))),
   );
   const folders = new Map<string, FoundFolder>();
   for (const { agent, cwd } of lists.flat().toSorted((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0))) {
@@ -79,10 +79,12 @@ export interface SetUp {
 /** Sets the app up as the user chose, which it asks for no more then. One that was cut short is done over */
 export async function setUp({ folders, importFrom, agent }: SetUpArgs, signal: AbortSignal): Promise<SetUp> {
   const imported = await Promise.all(
-    PROVIDERS.filter(({ id }) => importFrom.includes(id)).map(async (each) => {
-      const sessions = (await sessionsOfLate(each)).filter(({ cwd }) => cwd !== undefined && folders.includes(cwd));
-      return importSessions(each, sessions, { signal });
-    }),
+    agentProviders()
+      .filter(({ id }) => importFrom.includes(id))
+      .map(async (each) => {
+        const sessions = (await sessionsOfLate(each)).filter(({ cwd }) => cwd !== undefined && folders.includes(cwd));
+        return importSessions(each, sessions, { signal });
+      }),
   );
   signal.throwIfAborted();
   transact(() => {

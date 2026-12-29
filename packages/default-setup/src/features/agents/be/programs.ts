@@ -10,8 +10,10 @@ export type AgentIdentity = Pick<AgentProvider, 'id' | 'name' | 'program'>;
 
 /** The path to run the agent by */
 export function programOf(agent: AgentIdentity): string {
+  const { env, isTour } = resolveAppEnvironment();
+  if (isTour) throw new Error(`A stand-in takes the place of ${agent.name} in the tour. Yours isn't started here.`);
   const set = settingsOf('agents').get().agents[agent.id]?.program?.trim();
   // A test run starts the agent its settings name and looks for no other: the one it found would act as whoever runs it
-  if (resolveAppEnvironment().env !== 'test' || (set && fs.existsSync(set))) return findProgram(agent.program, set);
+  if (env !== 'test' || (set && fs.existsSync(set))) return findProgram(agent.program, set);
   throw new Error(`A test run starts only the ${agent.name} set as its path, and ${set ? `nothing is at ${set}` : 'none is set'}`);
 }

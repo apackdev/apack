@@ -24,21 +24,32 @@
       <p><em>— The Developer</em></p>
     </div>
     <template #footer="{ close }">
-      <Button variant="solid" tone="accent" autofocus @click="close">Get started</Button>
+      <Button @click="close">Get started</Button>
+      <Button variant="solid" tone="accent" autofocus :loading="isOpening" @click="showAround">Show me around</Button>
     </template>
   </Dialog>
 </template>
 
 <script setup lang="ts">
+import { ref } from 'vue';
 import Button from '@apackdev/ui/design/Button';
 import Dialog from '@apackdev/ui/design/Dialog';
 import { openLink, useShell } from '@apackdev/sdk/fe';
+import { takeTour } from '../tour/fe/take-tour.ts';
 
 /**
  * What a person sees first. It is drawn by the app before any surface runs, so nothing here may read one, which this pack's
  * text viewer does through what it offers in a text: the letter is markup.
  */
 const shell = useShell();
+
+const isOpening = ref(false);
+/** The tour has a window of its own. Whoever closes that is back here, and goes on with setting up */
+async function showAround() {
+  isOpening.value = true;
+  if (await takeTour()) shell.closeDevLetter();
+  isOpening.value = false;
+}
 
 // The app's Settings has this address too, and no pack reads the app's own source
 const DISCORD_URL = 'https://discord.gg/JvbHRXcYp6';

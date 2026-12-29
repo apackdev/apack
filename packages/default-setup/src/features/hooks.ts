@@ -1,6 +1,8 @@
 import { chatCommands } from '#features/threads/be/repository/index.ts';
+import { makeSampleWork } from '#extensions/tour/be/sample-work.ts';
 import { createLogger } from '@apackdev/sdk/events';
-import { PROVIDERS } from './agents/be/providers/index.ts';
+import { resolveAppEnvironment } from '@apackdev/sdk/utils';
+import { agentProviders } from './agents/be/providers/index.ts';
 import { endAllTurns, settleTurns } from './agents/be/turn.ts';
 
 /** The pack's backend started. Nothing of an agent's runs yet, so what one was at when the app went is over */
@@ -10,6 +12,7 @@ export const onInit = () => {
   const folded = chatCommands.foldStrandedMessageText();
   if (folded > 0) createLogger('default-setup').info('folded the text of messages a turn left unfinished', { messages: folded });
   settleTurns();
+  if (resolveAppEnvironment().isTour) makeSampleWork();
 };
 
 /**
@@ -22,5 +25,5 @@ export const onInit = () => {
  */
 export const onShutdown = () => {
   endAllTurns();
-  for (const provider of PROVIDERS) provider.close?.();
+  for (const provider of agentProviders()) provider.close?.();
 };

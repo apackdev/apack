@@ -4,7 +4,7 @@ import type { AttentionItem } from '@apackdev/sdk/define';
 import { untypedAsk } from '@apackdev/sdk/events';
 import { settles, testRootEvents } from '@apackdev/sdk/testing';
 import { startApp } from '@apackdev/tools/testing/harness';
-import { PROVIDERS } from '#features/agents/be/providers/index.ts';
+import { agentProviders } from '#features/agents/be/providers/index.ts';
 import { fork } from '#features/agents/be/fork.ts';
 import { addSession, changeSession, changeTurn, removeThreadRows, sessionsOf, turnsOf } from '#features/agents/be/repository.ts';
 import type { AgentInfo, SessionInfo, UsageReport, WaitingRequest } from '#features/agents/be/views.ts';
@@ -81,7 +81,7 @@ describe('what is said', () => {
       const { agent, plan } = thread(threadId);
       return [agent, plan];
     };
-    expect(await startedWith()).toEqual([PROVIDERS[0].id, true]);
+    expect(await startedWith()).toEqual([agentProviders()[0].id, true]);
     chatWith(work, codex.provider).say('say hello');
     expect(await startedWith()).toEqual([codex.provider.id, true]);
     settings().set({ path: ['defaultAgent'], value: claude.provider.id });
@@ -217,7 +217,7 @@ describe('a short answer', () => {
 
   it('that can not be had says why', async () => {
     await openApp();
-    settings().set({ path: ['agents', PROVIDERS[0].id], value: { program: '/no/such/program' } });
+    settings().set({ path: ['agents', agentProviders()[0].id], value: { program: '/no/such/program' } });
     expect(await nameIt()).toMatchObject({
       ok: false,
       failure: { kind: 'no-answer', message: expect.stringContaining('/no/such/program') },
@@ -230,7 +230,7 @@ describe('what a window reads', () => {
     const app = await openApp();
     const update = await app.watchView<AgentInfo[]>('agents', 'agents').next();
     if (!update.ok) throw new Error(update.error);
-    expect(update.value.map(({ id, name }) => [id, name])).toEqual(PROVIDERS.map(({ id, name }) => [id, name]));
+    expect(update.value.map(({ id, name }) => [id, name])).toEqual(agentProviders().map(({ id, name }) => [id, name]));
     expect(JSON.parse(JSON.stringify(update.value))).toEqual(update.value);
     for (const { commands } of update.value) {
       expect(commands).toContainEqual({ name: 'recap', description: expect.stringMatching(/./) });

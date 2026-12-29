@@ -10,7 +10,7 @@ import { inOneLine, shortened } from '#features/threads/one-line.ts';
 import type { MessageReferences } from '#features/threads/be/types.ts';
 import { agentOfNewThreads, plansNext } from './defaults.ts';
 import { changePlan, headingOf } from './plans.ts';
-import { PROVIDERS, providerOf } from './providers/index.ts';
+import { agentProviders, providerOf } from './providers/index.ts';
 import {
   addSession,
   addTurn,
@@ -81,7 +81,7 @@ export function placeFor(
   const found = threadId ? query.ids(threadId).ofType('Thread').first(['agent', 'plan']) : undefined;
   if (threadId && !found) throw refuse('gone', 'This thread was deleted');
   const provider = agent ?? found?.agent ?? agentOfNewThreads().id;
-  if (!PROVIDERS.some(({ id }) => id === provider)) throw refuse('no-agent', `There's no agent "${provider}". Choose another one.`);
+  if (!agentProviders().some(({ id }) => id === provider)) throw refuse('no-agent', `There's no agent "${provider}". Choose another one.`);
   const plans = plan ?? plansNext(found);
 
   const thread = threadId ?? threadCommands.create({ topic: topicFrom(said), instructions: '' }).id;

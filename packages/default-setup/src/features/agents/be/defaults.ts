@@ -1,7 +1,7 @@
 // What is meant where nobody said it: which agent, and whether it plans first.
 import { settingsOf } from '#generated/settings.ts';
 import type { AgentProvider } from './provider.ts';
-import { PROVIDERS } from './providers/index.ts';
+import { agentProviders } from './providers/index.ts';
 import { lastAgent } from './repository.ts';
 
 const settings = () => settingsOf('agents').get();
@@ -18,7 +18,7 @@ export const plansNext = (thread?: { plan?: boolean } | null): boolean => thread
 /** The first of them the app has and the user has not turned off, or else whichever there is */
 function firstThatIsOn(...ids: Array<string | undefined>): AgentProvider {
   const { agents } = settings();
-  const on = PROVIDERS.filter(({ id }) => !agents[id]?.off);
+  const on = agentProviders().filter(({ id }) => !agents[id]?.off);
   const named = ids.flatMap((id) => on.find((provider) => provider.id === id) ?? []);
-  return named[0] ?? on[0] ?? PROVIDERS[0];
+  return named[0] ?? on[0] ?? agentProviders()[0];
 }

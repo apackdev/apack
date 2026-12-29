@@ -20,7 +20,7 @@ import {
 } from './agents.ts';
 import { fork, type ForkArgs } from './fork.ts';
 import { askOnce } from './one-off.ts';
-import { PROVIDERS } from './providers/index.ts';
+import { agentProviders } from './providers/index.ts';
 import { checkAgent, findFolders, setUp, type CheckedAgent, type FoundFolder, type SetUp, type SetUpArgs } from './setup.ts';
 import { slash, type SlashArgs } from './slash.ts';
 import { takeBack, type TakeBackArgs } from './take-back.ts';
@@ -100,7 +100,7 @@ export const agentCommands = {
 
   /** Whether an agent can be talked to: what it is started by, and who is signed in to it */
   async check({ agent: id }: { agent: string }, { refuse, signal }: CommandScope<'no-agent' | 'not-there'>): Promise<CheckedAgent> {
-    const agent = PROVIDERS.find((each) => each.id === id);
+    const agent = agentProviders().find((each) => each.id === id);
     if (!agent) throw refuse('no-agent', `There's no agent "${id}"`);
     try {
       return await checkAgent(agent, signal);

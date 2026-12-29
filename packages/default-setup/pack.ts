@@ -77,7 +77,7 @@ export default definePack({
       isSuggestionActive: './src/extensions/tiptap/active-suggestions.ts',
     },
   },
-  appExtensions: { welcome: './src/extensions/app/Welcome.vue' },
+  appExtensions: { welcome: './src/extensions/app/Welcome.vue', tour: './src/extensions/tour/fe/Tour.vue' },
   onInit,
   onShutdown,
 });
