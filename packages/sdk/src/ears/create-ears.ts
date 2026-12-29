@@ -90,6 +90,8 @@ const IDENTITY: ReadonlySet<string> = new Set(['id', 'shortCode', 'createdAt', '
 const RESERVED: ReadonlySet<string> = new Set([...RESERVED_FIELDS, EMBEDDED_BY]);
 
 const refused = (message: string) => new EarsError('INVALID_ARGUMENT', message);
+/** `Date` as it is when it is asked, since a test puts another in its place after the data is open */
+const SYSTEM_CLOCK = { now: () => Date.now() };
 /** The code of what elmdb refuses once another process has replaced the data */
 const REPLACED = 'DATA_REPLACED';
 
@@ -120,7 +122,7 @@ function sameAnswer(a: unknown, b: unknown): boolean {
 }
 
 /** @internal The app's data in the database of `engine` */
-export function _createEars({ engine, rows, clock = Date, unitsOnly = false, freeze = false }: EarsOptions): AppEars {
+export function _createEars({ engine, rows, clock = SYSTEM_CLOCK, unitsOnly = false, freeze = false }: EarsOptions): AppEars {
   const units = createWriteUnits(unitsOnly);
   const { counting, recorder } = createCallCounting();
   const answer = freeze ? frozen : <T>(value: T): T => value;
