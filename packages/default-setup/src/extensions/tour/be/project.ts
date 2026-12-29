@@ -14,7 +14,7 @@ const DAY = 24 * 60 * 60 * 1000;
 
 const README = `# Tideline
 
-The next high and low water at two hundred stations, without an account.
+The next high and low water at four harbours, without an account.
 
 | Command | What it does |
 | --- | --- |
@@ -28,7 +28,8 @@ const PACKAGE = `${JSON.stringify(
   2,
 )}\n`;
 
-const STATIONS = `export interface Station {
+/** The stations, with the datum of Brest as somebody has it */
+const stationsWith = (brest: number) => `export interface Station {
   name: string;
   /** Metres from the datum of the chart to mean sea level */
   datum: number;
@@ -36,7 +37,7 @@ const STATIONS = `export interface Station {
 
 export const stations: Station[] = [
   { name: 'Aberdeen', datum: 2.53 },
-  { name: 'Brest', datum: 4.13 },
+  { name: 'Brest', datum: ${brest} },
   { name: 'Málaga', datum: 0.42 },
   { name: 'Saint-Malo', datum: 6.78 },
 ];
@@ -62,13 +63,14 @@ const MONTH = 29.53;
 export const moonlight = (days: number): number => (1 - Math.cos((2 * Math.PI * days) / MONTH)) / 2;
 `;
 
-const SEARCH = `import { stations } from './stations.ts';
-
-/** The names of the stations that have \`text\` in them */
+const SEARCHING = `/** The names of the stations that have \`text\` in them */
 export function search(text: string): string[] {
   return stations.map(({ name }) => name).filter((name) => name.includes(text));
 }
 `;
+const SEARCH = `import { stations } from './stations.ts';
+
+${SEARCHING}`;
 
 const SEARCH_TEST = `import { expect, it } from 'vitest';
 import { search } from './search.ts';
@@ -89,14 +91,20 @@ export interface Change {
   to: string;
 }
 
-/** What the agent that is asked about the search does to it */
+/** What the agent does that gets the search wrong: the town loses its accent, and the search still minds one */
+export const WRONG_CHANGES: readonly Change[] = [
+  { file: 'src/stations.ts', from: `{ name: 'Málaga', `, to: `{ name: 'Malaga', ` },
+  {
+    file: 'src/search.ts',
+    from: SEARCHING,
+    to: SEARCHING.replace('name.includes(text)', 'name.toLowerCase().includes(text.toLowerCase())'),
+  },
+];
+
+/** What the one does that gets it right */
 export const SEARCH_CHANGE: Change = {
   file: 'src/search.ts',
-  from: `/** The names of the stations that have \`text\` in them */
-export function search(text: string): string[] {
-  return stations.map(({ name }) => name).filter((name) => name.includes(text));
-}
-`,
+  from: SEARCHING,
   to: `/** A name as somebody may type it, without accents and capitals */
 const plain = (text: string) => text.normalize('NFD').replace(/\\p{M}/gu, '').toLowerCase();
 
@@ -120,7 +128,7 @@ it('finds a station however its name is typed', () => {
 `,
 };
 
-/** And the one that is asked for the moon */
+/** And what the one does that is asked for the moon */
 export const MOON_CHANGE: Change = {
   file: 'src/moon.ts',
   from: `const MONTH = 29.53;
@@ -139,10 +147,11 @@ export const moonlightOn = (day: string, hours: number): number =>
 const HISTORY: { message: string; days: number; files: Record<string, string> }[] = [
   {
     message: 'Start with the list of stations',
-    days: 21,
-    files: { 'README.md': README, 'package.json': PACKAGE, 'src/stations.ts': STATIONS },
+    days: 40,
+    files: { 'README.md': README, 'package.json': PACKAGE, 'src/stations.ts': stationsWith(4.24) },
   },
-  { message: 'Work a height out from its waves', days: 12, files: { 'src/tides.ts': TIDES, 'src/moon.ts': MOON } },
+  { message: 'Work a height out from its waves', days: 31, files: { 'src/tides.ts': TIDES, 'src/moon.ts': MOON } },
+  { message: 'Correct the datum of Brest', days: 22, files: { 'src/stations.ts': stationsWith(4.13) } },
   { message: 'Find a station by its name', days: 5, files: { 'src/search.ts': SEARCH, 'src/search.test.ts': SEARCH_TEST } },
 ];
 

@@ -40,12 +40,12 @@
         <div aria-live="polite" class="flex flex-col gap-2">
           <p v-if="!isAsking" class="text-sm">{{ caption.chapter }}</p>
           <h2 class="font-semibold" :class="isAsking ? 'text-[25px]/8' : 'text-xl'">{{ caption.title }}</h2>
-          <p class="whitespace-pre-line text-lg">{{ caption.text }}</p>
+          <p v-if="caption.text" class="whitespace-pre-line text-lg">{{ caption.text }}</p>
         </div>
         <div class="mt-2 flex items-center justify-end gap-2">
           <template v-if="!isAsking">
             <div class="mr-2 h-1 flex-1 overflow-hidden rounded-full bg-fg-on-accent/25" aria-hidden="true">
-              <div ref="bar" class="h-full origin-left bg-fg-on-accent" />
+              <div ref="bar" class="h-full origin-left scale-x-0 bg-fg-on-accent" />
             </div>
             <Button v-if="isPaused" variant="outline" tone="on-accent" tabindex="-1" @click="lookAround">Look around</Button>
             <Button variant="outline" tone="on-accent" tabindex="-1" @click="clock.toggle">{{ isPaused ? 'Go on' : 'Pause' }}</Button>
@@ -100,7 +100,7 @@ import { X } from 'lucide-vue-next';
 import { createClock } from './clock.ts';
 import { appears, type Find } from './find.ts';
 import { createHand } from './hand.ts';
-import { cornerFor, useRing, type Box } from './place.ts';
+import { cornerFor, useRing, type Corner } from './place.ts';
 import { CHAPTERS, END, START, type Guide } from './walk.ts';
 
 /**
@@ -114,7 +114,7 @@ const shell = useShell();
 const stage = ref<'start' | 'moving' | 'end' | 'over'>('start');
 /** The card waits for a press in the middle of the window, and nothing else can be used */
 const isAsking = computed(() => stage.value === 'start' || stage.value === 'end');
-const caption = shallowRef<{ title: string; text: string; chapter?: string }>(START);
+const caption = shallowRef<{ title: string; text?: string; chapter?: string }>(START);
 
 const over = new AbortController();
 onScopeDispose(() => over.abort());
@@ -130,10 +130,10 @@ const { at } = hand;
 
 const about = shallowRef<Find>();
 const ring = useRing(about);
-const pixels = (box: Partial<Box>) => Object.fromEntries(Object.entries(box).map(([side, size]) => [side, `${size}px`]));
+const pixels = (at: object) => Object.fromEntries(Object.entries(at).map(([side, size]) => [side, `${size}px`]));
 
 const card = useTemplateRef<HTMLElement>('card');
-const corner = shallowRef<Pick<Box, 'left' | 'top'>>();
+const corner = shallowRef<Corner>();
 watch(
   [caption, isPaused, ring, at],
   () => {
@@ -147,6 +147,8 @@ watch(
 
 /** About as long as it takes to look at what is shown and to read what is said of it */
 const readingTime = (text: string) => Math.max(6_000, 3_000 + text.split(/\s+/).length * 260);
+/** And to read what is about to be done, before the pointer goes off */
+const BEGIN_MS = 1_000;
 const bar = useTemplateRef<HTMLElement>('bar');
 
 /** Plays the walk through the app. A chapter that can't be shown is passed over, and the next begins wherever that leaves it */
@@ -154,15 +156,20 @@ async function drive() {
   stage.value = 'moving';
   await nextTick();
   for (const [index, { name, play }] of CHAPTERS.entries()) {
+    const chapter = `${index + 1} of ${CHAPTERS.length} · ${name}`;
     const guide: Guide = {
       ...hand,
       see: (find) => appears(find, over.signal),
+      async begin(title) {
+        caption.value = { title, chapter };
+        await clock.pass(BEGIN_MS);
+      },
       async say({ title, text, about: find }) {
         await appears(find, over.signal);
         clock.slowDown();
         // What was pressed last has the focus, and shows whoever uses the keys a ring of its own and its tooltip
         (document.activeElement as HTMLElement | null)?.blur();
-        caption.value = { title, text, chapter: `${index + 1} of ${CHAPTERS.length} · ${name}` };
+        caption.value = { title, text, chapter };
         about.value = find;
         await clock.pass(readingTime(text), { element: bar.value!, frames: [{ scale: '0 1' }, { scale: '1 1' }] });
         about.value = undefined;

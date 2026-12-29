@@ -84,6 +84,24 @@ it('goes on by itself once each caption can have been read, to the end', async (
   expect(app().inert).toBe(true);
 });
 
+it('says what comes next while it is done, once that can have been read', async () => {
+  const pressed = vi.fn();
+  const [first, second] = walk.chapters;
+  const play: Chapter['play'] = async (guide) => {
+    await guide.begin('Now this');
+    pressed();
+    await second!.play(guide);
+  };
+  walk.chapters = [first!, { ...second!, play }];
+  await press('Start');
+  await pass(READING);
+  expect(said()).toEqual(['2 of 2 · Agents', 'Now this']);
+  expect(pressed).not.toHaveBeenCalled();
+  await pass(1_000);
+  expect(pressed).toHaveBeenCalledOnce();
+  expect(said()).toEqual(['2 of 2 · Agents', 'It works', 'A few words.']);
+});
+
 it('waits while it is paused, and goes on sooner with Next', async () => {
   await press('Start');
   await press('Pause');

@@ -7,10 +7,10 @@ import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import { services } from '@apackdev/sdk/services';
 import { startApp } from '@apackdev/tools/testing/harness';
 import { projectFolder, projectIsThere } from '#extensions/tour/be/project.ts';
-import { MOON, PAGE } from '#extensions/tour/story.ts';
+import { AT_WORK, PAGE } from '#extensions/tour/story.ts';
 import { lastFolder } from '#features/code/be/last-folder.ts';
 import { onInit } from '#features/hooks.ts';
-import { query, transact } from '#generated/ears.ts';
+import { getField, query, transact } from '#generated/ears.ts';
 import { settingsOf } from '#generated/settings.ts';
 import { filesIn, folderOf } from '../../_support/folders.ts';
 import { drawn } from '../../_support/pages.ts';
@@ -38,9 +38,9 @@ it('is there from the start, with nothing to set up first', async () => {
   await openCopy();
 
   expect(services.onboarding.isComplete()).toBe(true);
-  expect(topics()).toHaveLength(5);
-  expect(query.ids(MOON.thread).ofType('Thread').first(['topic'])).toBeDefined();
-  expect(drawn()).toContain(`Tideline(${PAGE.title} `);
+  expect(topics()).toHaveLength(7);
+  for (const { thread, topic } of AT_WORK) expect(getField(thread, 'topic')).toBe(topic);
+  expect(drawn()).toMatch(new RegExp(`Tideline\\(.*${PAGE.title.replace('?', '\\?')} `));
   expect(lastFolder()).toBe(projectFolder());
 });
 
@@ -50,6 +50,7 @@ it('has a project with a history, of which nobody but the made-up author knows',
   expect((await git('log', '--format=%an: %s', '--reverse')).split('\n')).toEqual([
     'Robin Vale: Start with the list of stations',
     'Robin Vale: Work a height out from its waves',
+    'Robin Vale: Correct the datum of Brest',
     'Robin Vale: Find a station by its name',
   ]);
   expect(await git('status', '--porcelain')).toBe('');

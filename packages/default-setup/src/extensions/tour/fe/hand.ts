@@ -1,6 +1,7 @@
 // The hand that uses the app while a person watches: a pointer that can be followed, and letters that come one by one. What
 // it presses hears of it as of a mouse, and nothing in the app knows of a tour.
 import { ref, type Ref } from 'vue';
+import { giveFocus } from '@apackdev/ui/composables/keepFocus';
 import type { Clock } from './clock.ts';
 import { appears, type Find } from './find.ts';
 
@@ -89,9 +90,11 @@ function pressOn(target: HTMLElement): void {
   const press = { bubbles: true, cancelable: true, composed: true, detail: 1, clientX, clientY };
   const pointer = { ...press, pointerId: 1, pointerType: 'mouse', isPrimary: true };
   target.dispatchEvent(new PointerEvent('pointerdown', { ...pointer, buttons: 1 }));
-  if (target.dispatchEvent(new MouseEvent('mousedown', { ...press, buttons: 1 })))
-    // As a mouse gives it: without the ring that shows whoever uses the keys where they are. TypeScript doesn't know it yet
-    target.closest<HTMLElement>(TAKES_FOCUS)?.focus({ preventScroll: true, focusVisible: false } as FocusOptions);
+  if (target.dispatchEvent(new MouseEvent('mousedown', { ...press, buttons: 1 }))) {
+    const focused = target.closest<HTMLElement>(TAKES_FOCUS);
+    // As a mouse gives it: without the ring that shows whoever uses the keys where they are
+    if (focused) giveFocus(focused, { isShown: false });
+  }
   target.dispatchEvent(new PointerEvent('pointerup', pointer));
   target.dispatchEvent(new MouseEvent('mouseup', press));
   target.dispatchEvent(new PointerEvent('click', pointer));

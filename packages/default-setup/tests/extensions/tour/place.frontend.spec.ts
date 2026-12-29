@@ -12,7 +12,7 @@ afterEach(() => document.body.replaceChildren());
 
 describe('the card', () => {
   const CARD = { width: 400, height: 200 };
-  const corners = { bottomRight: { left: 600, top: 544 }, bottomLeft: { left: 96, top: 544 }, topRight: { left: 600, top: 56 } };
+  const corners = { bottomRight: { right: 24, bottom: 24 }, bottomLeft: { left: 96, bottom: 24 }, topRight: { right: 24, top: 56 } };
 
   it('is where it hides least of what is talked of', () => {
     expect(cornerFor(CARD, [])).toEqual(corners.bottomRight);
@@ -25,9 +25,9 @@ describe('the card', () => {
     expect(cornerFor(CARD, below)).toEqual(corners.topRight);
   });
 
-  it('stays in its corner where another one is no better, and in none that the window no longer has', () => {
+  it('stays in its corner where another one is no better', () => {
     expect(cornerFor(CARD, [], corners.bottomLeft)).toEqual(corners.bottomLeft);
-    expect(cornerFor(CARD, [], { left: 900, top: 900 })).toEqual(corners.bottomRight);
+    expect(cornerFor(CARD, [{ left: 0, top: 500, width: 200, height: 268 }], corners.bottomLeft)).toEqual(corners.bottomRight);
   });
 });
 

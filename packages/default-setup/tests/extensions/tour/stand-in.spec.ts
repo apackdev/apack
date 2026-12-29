@@ -1,20 +1,21 @@
-// What answers in an agent's place while somebody is shown around: it plans, works and asks as an agent does, over the
-// made-up project, and what it says of that is so.
+// What answers in an agent's place while somebody is shown around: it works and asks as an agent does, over the made-up
+// project, and what it says of that is so.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import { makeProject, projectFolder, projectIsThere } from '#extensions/tour/be/project.ts';
 import { standInFor } from '#extensions/tour/be/stand-in.ts';
-import { MOON, PLAN, REQUEST } from '#extensions/tour/story.ts';
+import { MOON, PAGE, SEARCH, ZONES } from '#extensions/tour/story.ts';
 import { programOf } from '#features/agents/be/programs.ts';
 import { claudeCode } from '#features/agents/be/providers/claude-code/index.ts';
+import { codexAgent } from '#features/agents/be/providers/codex/index.ts';
 import { agentProviders } from '#features/agents/be/providers/index.ts';
-import { folderOf } from '../../_support/folders.ts';
+import { filesIn, folderOf } from '../../_support/folders.ts';
 import { takeTurn } from '../../features/agents/be/_support/agents-at-work.ts';
 
-/** One that nobody watches, and that takes no time */
-const standIn = standInFor(claudeCode, async (_ms, signal) => signal?.throwIfAborted());
+/** They take no time where nobody watches */
+const [claude, codex] = [claudeCode, codexAgent].map((agent) => standInFor(agent, async (_ms, signal) => signal?.throwIfAborted()));
 
 beforeEach(async () => {
   vi.stubEnv('APACK_TOUR', '1');
@@ -27,7 +28,9 @@ beforeEach(async () => {
 afterEach(() => vi.unstubAllEnvs());
 
 const inProject = (file: string) => path.join(projectFolder(), file);
-const tell = (text: string, plan = false) => takeTurn(standIn, projectFolder(), text, { plan });
+const tell = (agent: typeof claude, text: string) => takeTurn(agent, projectFolder(), text, {});
+/** What it used, in order, as a reply shows it */
+const used = (turn: Awaited<ReturnType<typeof tell>>) => [...turn.tools.values()].map(({ tool, summary }) => `${tool} ${summary}`);
 
 /** What an expression comes to over what a file of the project exports */
 async function evaluate(file: string, name: string, expression: string): Promise<unknown> {
@@ -37,42 +40,48 @@ async function evaluate(file: string, name: string, expression: string): Promise
 }
 const search = () => evaluate('src/search.ts', 'search', `['malaga', 'BREST', 'Malo'].map(search)`);
 
-it('shows its plan first, and changes the project once that is approved', async () => {
+it('gets the search wrong first: the town loses its accent', async () => {
   expect(await search()).toEqual([[], [], ['Saint-Malo']]);
-  const turn = await tell(REQUEST, true);
-
-  const { id, request } = await turn.asks();
-  expect(request).toEqual({ kind: 'plan', plan: expect.stringContaining(`# ${PLAN}\n`) });
-  expect(turn.changed).toEqual([]);
-  turn.running.answer(id, { kind: 'plan', decision: 'approve' });
-
+  const turn = await tell(claude, SEARCH.request);
   expect(await turn.ended).toEqual({ outcome: 'done' });
-  expect(turn.changed).toEqual([inProject('src/search.ts'), inProject('src/search.test.ts')]);
-  expect(await search()).toEqual([['Málaga'], ['Brest'], ['Saint-Malo']]);
-  expect(turn.text).toContain('All three tests pass');
-  expect(fs.readFileSync(inProject('src/search.test.ts'), 'utf8').match(/^it\(/gm)).toHaveLength(3);
+  expect(turn.changed).toEqual([inProject(`src/${SEARCH.shows}`), inProject('src/search.ts')]);
+  expect(await search()).toEqual([['Malaga'], ['Brest'], ['Saint-Malo']]);
 });
 
-it('has no other plan, and says so to whoever wants one', async () => {
-  const turn = await tell(REQUEST, true);
-  const first = await turn.asks();
-  turn.running.answer(first.id, { kind: 'plan', decision: 'revise', words: 'Shorter' });
-
-  const again = await turn.asks();
-  expect(again.request).toEqual(first.request);
-  expect(turn.text).toContain('the only plan I have');
-  turn.running.stop();
-  expect(await turn.ended).toEqual({ outcome: 'stopped' });
-});
-
-it('carries the plan out alone, which is all that a thread is told that was started for it', async () => {
-  const turn = await tell(`Carry this out:\n\n# ${PLAN}`);
+it.each([
+  ['has been undone', () => fs.promises.rm(projectFolder(), { recursive: true }).then(makeProject)],
+  ['has not', async () => {}],
+])('gets it right once it is told how, where what was done first %s', async (_when, undo) => {
+  await (
+    await tell(claude, SEARCH.request)
+  ).ended;
+  await undo();
+  const turn = await tell(codex, SEARCH.instead);
   expect(await turn.ended).toEqual({ outcome: 'done' });
   expect(await search()).toEqual([['Málaga'], ['Brest'], ['Saint-Malo']]);
+  expect(turn.text).toContain('all three pass');
+  expect(filesIn(projectFolder())['src/search.test.ts'].match(/^it\(/gm)).toHaveLength(3);
+});
+
+it('shows what it uses by the names that its agent has for it', async () => {
+  const wrong = await tell(claude, SEARCH.request);
+  await wrong.ended;
+  expect(used(wrong)).toEqual([
+    'Read src/search.ts',
+    'Read src/stations.ts',
+    'Edit src/stations.ts',
+    'Edit src/search.ts',
+    'Bash npm test',
+  ]);
+  const elsewhere = await tell(codex, ZONES.request);
+  await elsewhere.ended;
+  expect(used(elsewhere)).toContain('command TZ=Asia/Tokyo npm test');
+  expect(elsewhere.text).toContain('| Tokyo | 2 passed |');
+  expect(elsewhere.changed).toEqual([]);
 });
 
 it('asks what it has to know, and goes on by the answer', async () => {
-  const turn = await tell(MOON.request);
+  const turn = await tell(claude, MOON.request);
   const { id, request } = await turn.asks();
   if (request.kind !== 'question') throw new Error(`It asks for ${request.kind}`);
   const [{ id: question, options = [] }] = request.questions;
@@ -94,29 +103,24 @@ it('asks what it has to know, and goes on by the answer', async () => {
 
 it('leaves alone what the person has written in the place of what it would change', async () => {
   fs.writeFileSync(inProject('src/search.ts'), '// Mine\n');
-  const turn = await tell(REQUEST);
+  const turn = await tell(codex, SEARCH.instead);
   expect(await turn.ended).toEqual({ outcome: 'done' });
   expect(fs.readFileSync(inProject('src/search.ts'), 'utf8')).toBe('// Mine\n');
   expect(turn.changed).toEqual([inProject('src/search.test.ts')]);
 });
 
 it('says who it is when it is told anything else', async () => {
-  const turn = await tell('Write me a poem');
+  const turn = await tell(claude, 'Write me a poem');
   expect(await turn.ended).toEqual({ outcome: 'done' });
   expect(turn.text).toMatch(/^I'm only standing in for Claude Code here/);
   expect(turn.changed).toEqual([]);
 });
 
 it.each([
-  ['the message of a commit', 'Write a git commit message for this diff', /^fix\(search\): /],
-  [
-    'how threads stand',
-    '# Show the moon beside the tides\n…\n# Another one\n…',
-    /^- \*\*Show the moon.*under way.*\n- \*\*Another one\*\*: done/,
-  ],
+  ['the page of the tour', `Two people have asked. ${PAGE.holds}?`, /^\*\*On the page, where a height is shown/],
   ['anything else', 'Name this thread', /Claude Code would answer this/],
 ])('has a short answer to %s', async (_what, text, answer) => {
-  expect(await standIn.ask({ system: '', text, cwd: projectFolder() })).toMatch(answer);
+  expect(await claude.ask({ system: '', text, cwd: projectFolder() })).toMatch(answer);
 });
 
 it('is what the app has for each of its agents in a tour, and none of those is started there', () => {

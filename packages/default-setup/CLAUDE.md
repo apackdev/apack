@@ -57,9 +57,11 @@ know by name. In `src/scripts/services.ts` those services are written out as typ
 ## The tour
 
 `src/extensions/tour/` shows somebody new around, in a copy of the app that the main process makes for it
-(`AppEnvironment.isTour`). `be/` fills the copy with made-up work and has a stand-in answer in the place of each agent.
-`fe/` presses, types and says what is seen.
+(`AppEnvironment.isTour`). `story.ts` says what it is about. `be/` fills the copy with made-up work and has a stand-in
+answer in the place of each agent. `fe/` presses, types and says what is seen.
 
+- **A stop shows something that an agent alone doesn't do**, by what happens and what comes of it. How to talk to one, and
+  what a button is for, are left out.
 - What it presses it finds by the name that a person reads there (`fe/walk.ts`). **A button that gets another name gets
   it there as well**: a stop that can't be shown is passed over, and `tests/e2e/ui/tour.spec.ts` fails.
 - What a stand-in says of the made-up project is so: `tests/extensions/tour/stand-in.spec.ts` runs the project's code.

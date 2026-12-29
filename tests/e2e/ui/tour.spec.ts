@@ -6,7 +6,18 @@ import path from 'node:path';
 import { expect, test } from '@playwright/test';
 import { launchApp, removeDataDir, waitForAppReady, type LaunchedApp } from '@apackdev/tools/testing';
 
-const STOPS = ['Threads', 'Plans', 'Agents', 'Code', 'Needs you', 'Search', 'Pages', 'Flows', 'Settings'];
+/** What it says along the way, each of what is there by then */
+const CAPTIONS = [
+  'Three agents at work',
+  'This one needs you',
+  'It got this one wrong',
+  'The whole turn is undone',
+  'Same thread, other agent',
+  'It was said three weeks ago',
+  'This is a flow',
+  'There is the answer',
+  'All three have finished',
+];
 
 let app: LaunchedApp | undefined;
 const folders: string[] = [];
@@ -34,10 +45,10 @@ test('drives itself through all that there is to see, and leaves the copy to the
   const card = page.getByRole('region', { name: 'Tour' });
 
   await asking.getByRole('button', { name: 'Start' }).click();
-  for (const [at, stop] of STOPS.entries()) {
-    await expect(card).toContainText(`${at + 1} of ${STOPS.length} · ${stop}`);
+  for (const caption of CAPTIONS) {
+    await expect(card.getByRole('heading', { name: caption })).toBeVisible();
     await expect(card, 'its words are in the window').toBeInViewport({ ratio: 1 });
-    if (at === 0) {
+    if (caption === CAPTIONS[0]) {
       await page.keyboard.press('Space');
       await expect(card.getByRole('button', { name: 'Look around' })).toBeVisible();
       await page.keyboard.press('Space');
@@ -50,10 +61,12 @@ test('drives itself through all that there is to see, and leaves the copy to the
 
   await asking.getByRole('button', { name: 'Look around' }).click();
   await expect(asking).toBeHidden();
+  // A thread has the name of each agent that was given something in it, so the other one did take this one up
+  await expect(page.getByRole('main').getByText('Typing malaga finds nothing').locator('..')).toContainText('codex');
   const chat = page.getByRole('region', { name: 'Chat', exact: true });
   await chat.getByRole('textbox', { name: 'Message the agent' }).fill('What can you do?');
   await chat.getByRole('button', { name: 'Send' }).click();
-  await expect(chat).toContainText("I'm only standing in for Claude Code here");
+  await expect(chat).toContainText("I'm only standing in for");
 });
 
 /** The window of a copy, as it is named on the port that it opens for a debugger, like every app of a test */

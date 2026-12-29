@@ -2,19 +2,20 @@
 // a project to work on.
 import { services } from '@apackdev/sdk/services';
 import type { IdOf } from '@apackdev/sdk/define';
-import { create } from '#generated/ears.ts';
+import { create, update } from '#generated/ears.ts';
 import { rememberFolder } from '#features/code/be/last-folder.ts';
 import { put } from '#features/pages/places.ts';
 import type { NewPage } from '#features/pages/commands.ts';
 import type { PageId } from '#features/pages/entities.ts';
 import { chatCommands, threadCommands } from '#features/threads/be/repository/index.ts';
-import { MOON, PAGE } from '../story.ts';
+import { MOON, PAGE, SAID, SEARCH, ZONES } from '../story.ts';
 import { makeProject, projectFolder } from './project.ts';
 
 const HOUR = 60 * 60 * 1000;
 
 interface SampleThread {
-  id?: IdOf<'Thread'>;
+  /** Its id, where the tour goes by it */
+  thread?: IdOf<'Thread'>;
   topic: string;
   status: string;
   tags: string[];
@@ -26,6 +27,16 @@ interface SampleThread {
 
 const THREADS: SampleThread[] = [
   {
+    topic: 'Heights are 11 cm too high at Brest',
+    status: 'Done',
+    tags: ['Bug', 'High Priority'],
+    hours: 22 * 24,
+    said: [
+      'The heights at Brest are 11 cm above the ones that are published. Why?',
+      `The datum of Brest was an old one, 4.24 m. It has been **4.13 m** ${SAID.holds}, so I corrected it in \`src/stations.ts\`. All three heights I compared agree now.`,
+    ],
+  },
+  {
     topic: 'Keep the last station somebody looked at',
     status: 'Done',
     tags: ['Enhancement'],
@@ -33,18 +44,6 @@ const THREADS: SampleThread[] = [
     said: [
       'Open the site on the station I looked at last.',
       'Done. The name of the station is kept in the browser, and the site opens on it. Without one it opens on the list.',
-    ],
-  },
-  {
-    topic: 'Heights are 11 cm too high at Brest',
-    status: 'Done',
-    tags: ['Bug', 'High Priority'],
-    hours: 50,
-    said: [
-      'The heights at Brest are 11 cm above the ones that are published. Why?',
-      'The datum of Brest was an old one: 4.24 m, and since 1996 it is **4.13 m**. I changed it in `src/stations.ts`, and all three heights I compared agree now.',
-      'Do other stations have an old one too?',
-      'I compared the rest of the list with the published datums. Brest was the only one.',
     ],
   },
   {
@@ -67,7 +66,9 @@ const THREADS: SampleThread[] = [
       'Here is a first version:\n\n- The heights at Brest agree with the published ones\n- The site opens on the station you looked at last\n\nTell me when the search is fixed, and I will add it.',
     ],
   },
-  { id: MOON.thread, topic: 'Show the moon beside the tides', status: 'In Progress', tags: ['Feature'], hours: 2, said: [] },
+  { ...MOON, status: 'In Progress', tags: ['Feature'], hours: 3, said: [] },
+  { ...SEARCH, status: 'In Progress', tags: ['Bug'], hours: 2, said: [] },
+  { ...ZONES, status: 'In Progress', tags: ['High Priority'], hours: 1, said: [] },
 ];
 
 const DESIGN = `The height of the water is the sum of its **waves**. Each comes from the moon or the sun, and turns at a speed of its own.
@@ -95,6 +96,11 @@ const HARBOUR = `They publish next year's tables on the first of March.
 - [ ] Send them the page that can be printed
 `;
 
+const FEET = `Two people have asked for heights in feet. The harbour tables are in metres, and so is everything we work out.
+
+${PAGE.holds}: in the list of stations, where the heights are worked out, or on the page?
+`;
+
 /** The pages, each with those under it */
 interface SamplePage extends NewPage {
   under?: SamplePage[];
@@ -103,9 +109,10 @@ const PAGES: SamplePage[] = [
   {
     title: 'Tideline',
     icon: '🌊',
-    content: 'The next high and low water at two hundred stations, without an account.',
+    content: 'The next high and low water at four harbours, without an account.',
     under: [
-      { title: PAGE.title, content: DESIGN },
+      { title: 'How a tide is worked out', content: DESIGN },
+      { title: PAGE.title, content: FEET },
       { title: 'What the harbour office said', content: HARBOUR },
       {
         title: 'Before version 0.4',
@@ -131,14 +138,14 @@ export function makeSampleWork(): void {
   addPages(PAGES);
 }
 
-function addThread({ id: given, topic, status, tags, hours, said }: SampleThread): void {
+function addThread({ thread, topic, status, tags, hours, said }: SampleThread): void {
   const last = Date.now() - hours * HOUR;
-  const { id } = threadCommands.create({ id: given, topic, instructions: '', status, tags, createdAt: last - HOUR });
+  const { id } = threadCommands.create({ id: thread, topic, instructions: '', status, tags });
   for (const [index, text] of said.entries()) {
     const timestamp = last - (said.length - index) * 2 * 60 * 1000;
     chatCommands.addMessage({ threadId: id, sender: index % 2 === 0 ? 'user' : 'assistant', text, timestamp });
   }
-  threadCommands.update(id, { lastMessageTimestamp: last, lastVisitedTimestamp: last });
+  update(id, { timestamp: last - HOUR, lastMessageTimestamp: last, lastVisitedTimestamp: last });
 }
 
 function addPages(pages: readonly SamplePage[], parent?: PageId): void {

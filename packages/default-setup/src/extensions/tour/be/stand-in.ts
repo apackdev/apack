@@ -8,28 +8,15 @@ import { setTimeout as after } from 'node:timers/promises';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import type { AgentProvider, AskedRequest, OneOff, RunningTurn, ToolUse, TurnInput, TurnSink } from '#features/agents/be/provider.ts';
 import type { RequestAnswer } from '#features/agents/be/types.ts';
-import { MOON, PLAN, REQUEST } from '../story.ts';
-import { MOON_CHANGE, projectIsThere, SEARCH_CHANGE, SEARCH_TEST_CHANGE, type Change } from './project.ts';
+import { MOON, PAGE, SEARCH, ZONES } from '../story.ts';
+import { MOON_CHANGE, projectIsThere, SEARCH_CHANGE, SEARCH_TEST_CHANGE, WRONG_CHANGES, type Change } from './project.ts';
 
 /** Between two words of a reply, as an agent's come */
 const WORD_MS = 35;
 /** What a tool takes when a part doesn't say */
-const TOOL_MS = 700;
+const TOOL_MS = 900;
 /** Until it has a short answer */
 const ANSWER_MS = 1_500;
-
-const PLAN_TEXT = `# ${PLAN}
-
-\`search\` compares the letters as they are, and *á* is not *a*.
-
-1. Compare both sides without accents and capitals, in \`src/search.ts\`
-2. Add a test that types \`malaga\`
-
-| Typed | Finds now | Finds then |
-| --- | --- | --- |
-| \`malaga\` | nothing | Málaga |
-| \`BREST\` | nothing | Brest |
-`;
 
 /** Lets that many milliseconds go by, and throws as soon as `signal` stops it */
 type Pause = (ms: number, signal?: AbortSignal) => Promise<unknown>;
@@ -44,9 +31,10 @@ export function standInFor(agent: AgentProvider, pause: Pause = (ms, signal) => 
     settings,
     bypass,
     towardsGoal,
-    start: (turn, sink) => perform((stage) => partFor(turn)(stage, name), { turn, sink, pause }),
+    start: (turn, sink) => perform((stage) => partFor(turn)(stage, name), { agent: id, turn, sink, pause }),
     compact: (session, sink) =>
       perform(({ say }) => say('A stand-in has nothing to shorten.'), {
+        agent: id,
         turn: { ...session, text: '', images: [], plan: false },
         sink,
         pause,
@@ -73,58 +61,59 @@ export function standInFor(agent: AgentProvider, pause: Pause = (ms, signal) => 
 
 /** What a part is played with. Each thing takes as long as it would look, and none is done once the turn is to stop */
 interface Stage {
-  /** Whether nothing may be changed before a plan is approved */
-  readonly plans: boolean;
   /** Says a paragraph, word by word */
   say(text: string): Promise<void>;
-  think(text: string): Promise<void>;
-  /** Uses a tool, which is shown while it is at `work` */
-  use(tool: ShownTool, work?: () => Promise<unknown>): Promise<void>;
-  /** Changes a file of the project */
+  /** Reads a file of the project */
+  read(file: string): Promise<void>;
+  /** Looks for words in the project, which are nowhere in it */
+  lookFor(words: string): Promise<void>;
+  /** Changes a file of the project. One that isn't as it was stays as it is */
   edit(change: Change): Promise<void>;
+  /** Runs the tests of the project, so many of which pass */
+  test(passed: number, how?: { zone?: string; ms?: number }): Promise<void>;
   /** Asks the person, and waits for what they answer */
   ask<Kind extends AskedRequest['kind']>(request: AskedRequest & { kind: Kind }): Promise<RequestAnswer & { kind: Kind }>;
 }
-type ShownTool = Pick<ToolUse, 'tool' | 'kind' | 'summary' | 'outputSummary'> & { ms?: number; output?: string };
 
 type Part = (stage: Stage, name: string) => Promise<void>;
 
-/** The parts, each by what the agent is then told. The plan is what a thread is told that was started to carry it out */
+/** The parts, each by what the agent is then told */
 const PARTS: readonly [told: string, part: Part][] = [
-  [PLAN, carryOutPlan],
-  [REQUEST, fixSearch],
   [MOON.request, showMoon],
+  [SEARCH.request, renameTown],
+  [SEARCH.instead, ignoreAccents],
+  [ZONES.request, testElsewhere],
 ];
 
 const partFor = ({ text }: TurnInput): Part => PARTS.find(([told]) => text.includes(told))?.[1] ?? sayWhoItIs;
 
-/** Asked to make the search find a name without its accents */
-async function fixSearch(stage: Stage): Promise<void> {
-  await stage.think('Find out how the search compares names.');
-  await stage.use({ tool: 'Grep', kind: 'search', summary: 'search( in src', outputSummary: '2 files' });
-  await stage.use({ tool: 'Read', kind: 'read', summary: 'src/search.ts', outputSummary: '6 lines' });
-  await stage.use({ tool: 'Read', kind: 'read', summary: 'src/search.test.ts', outputSummary: '10 lines' });
-  await stage.say('Found it. The search compares names letter by letter, so `malaga` never matches `Málaga`.');
-  if (stage.plans) {
-    while ((await stage.ask({ kind: 'plan', plan: PLAN_TEXT })).decision !== 'approve')
-      await stage.say("I'm a stand-in, so this is the only plan I have. In your own apack, the agent would change it as you asked.");
-  }
-  await carryOutPlan(stage);
+/** Asked to have the search find the town, it takes the short way, which is the wrong one */
+async function renameTown({ read, say, edit, test }: Stage): Promise<void> {
+  await read('src/search.ts');
+  await read('src/stations.ts');
+  await say("`malaga` never matches `Málaga`, so I'll write the town the way people type it.");
+  for (const change of WRONG_CHANGES) await edit(change);
+  await test(2);
+  await say("Done. The station is called `Malaga` now, and the search doesn't mind capitals any more, so `malaga` finds it.");
 }
 
-async function carryOutPlan({ say, use, edit }: Stage): Promise<void> {
-  await say("I'll change the search first, then add the test.");
+/** Told what is to be done instead, whether or not what was done has been undone */
+async function ignoreAccents({ read, say, edit, test }: Stage): Promise<void> {
+  await say("Then the list stays as it was, and I'll change how the search compares.");
+  await read('src/search.ts');
+  for (const { file, from, to } of WRONG_CHANGES) await edit({ file, from: to, to: from });
   await edit(SEARCH_CHANGE);
   await edit(SEARCH_TEST_CHANGE);
-  await use({ tool: 'Bash', kind: 'run', summary: 'npm test', outputSummary: '3 passed', output: 'Tests  3 passed (3)', ms: 2_200 });
-  await say('Done. `malaga` finds **Málaga** now, and so does `MALAGA`. All three tests pass.');
+  await test(3);
+  await say('Done. `malaga` finds **Málaga** now, and so does `MALAGA`. I added a test for it, and all three pass.');
 }
 
 /** Asked for the moon, which it can't show before it knows whose day is meant */
-async function showMoon({ think, use, say, ask, edit }: Stage): Promise<void> {
-  await think('Find out what is there of the moon already.');
-  await use({ tool: 'Read', kind: 'read', summary: 'src/moon.ts', outputSummary: '5 lines' });
-  await say('How much of it is lit is worked out already. A day begins at another hour elsewhere, so I need to know which one you mean.');
+async function showMoon({ read, lookFor, say, ask, edit, test }: Stage): Promise<void> {
+  await read('src/moon.ts');
+  await read('src/tides.ts');
+  await lookFor('timeZone');
+  await say('How much of it is lit is worked out already. But a day begins at another hour elsewhere.');
   const question = 'Whose clock should a day go by?';
   const options = [
     { id: 'station', label: MOON.answer, description: 'Right for whoever stands at the harbour' },
@@ -133,9 +122,20 @@ async function showMoon({ think, use, say, ask, edit }: Stage): Promise<void> {
   const { answers } = await ask({ kind: 'question', questions: [{ id: 'clock', question, options }] });
   const chosen = options.find(({ id }) => answers.clock?.selected.includes(id));
   await say(chosen ? `${chosen.label} clock, then.` : 'Thanks, then I know.');
+  await read('README.md');
   await edit(MOON_CHANGE);
+  await test(2);
   await say('Done. `moonlightOn` in `src/moon.ts` says how much of the moon is lit on a day, by the clock you give it.');
 }
+
+/** Asked for what takes a while, and nobody has to watch */
+async function testElsewhere({ say, test }: Stage): Promise<void> {
+  await say("I'll run them as if this computer stood elsewhere.");
+  for (const zone of ELSEWHERE) await test(2, { zone, ms: 3_000 });
+  const rows = ELSEWHERE.map((zone) => `| ${zone.replace(/.*\//, '').replace('_', ' ')} | 2 passed |`).join('\n');
+  await say(`They pass in all four, so version 0.4 can go out.\n\n| Time zone | Tests |\n| --- | --- |\n${rows}`);
+}
+const ELSEWHERE = ['America/New_York', 'Asia/Kolkata', 'Asia/Tokyo', 'Pacific/Auckland'];
 
 /** Told anything else, by somebody who looks around on their own */
 async function sayWhoItIs({ say }: Stage, name: string): Promise<void> {
@@ -145,6 +145,8 @@ async function sayWhoItIs({ say }: Stage, name: string): Promise<void> {
 }
 
 interface Performance {
+  /** Whose part it is, by its id */
+  agent: string;
   turn: TurnInput;
   /** Who is told of it, as of an agent's turn */
   sink: TurnSink;
@@ -169,46 +171,79 @@ async function perform(part: (stage: Stage) => Promise<void>, performance: Perfo
   return { answer: (id, answer) => answers.get(id)?.(answer), stop: () => stopping.abort() };
 }
 
+type ShownTool = Pick<ToolUse, 'tool' | 'kind' | 'summary'>;
+/** What came of a tool, and how long it took */
+interface Shown {
+  summary: string;
+  output?: string;
+  ms?: number;
+}
+
+/** What each agent calls the tools it uses, as they are shown in its replies */
+type Tools = Record<'read' | 'lookFor' | 'edit' | 'run', (what: string) => ShownTool>;
+const CLAUDE_TOOLS: Tools = {
+  read: (file) => ({ tool: 'Read', kind: 'read', summary: file }),
+  lookFor: (words) => ({ tool: 'Grep', kind: 'search', summary: words }),
+  edit: (file) => ({ tool: 'Edit', kind: 'edit', summary: file }),
+  run: (command) => ({ tool: 'Bash', kind: 'run', summary: command }),
+};
+const CODEX_TOOLS: Tools = {
+  read: (file) => ({ tool: 'command', kind: 'read', summary: `cat ${file}` }),
+  lookFor: (words) => ({ tool: 'command', kind: 'search', summary: `rg ${words}` }),
+  edit: (file) => ({ tool: 'file_change', kind: 'edit', summary: `update: ${file}` }),
+  run: (command) => ({ tool: 'command', kind: 'run', summary: command }),
+};
+
 /** What a part is played with until `signal` stops it. Who waits for the answer to what was asked is put into `answers`, by its id */
 function createStage(
-  { turn: { cwd, plan }, sink, pause }: Performance,
+  { agent, turn: { cwd }, sink, pause }: Performance,
   answers: Map<string, (answer: RequestAnswer) => void>,
   signal: AbortSignal,
 ): Stage {
   let count = 0;
   const nextId = () => String(++count);
-  const speak = (hear: TurnSink['text']) => async (text: string) => {
-    const paragraph = nextId();
-    for (const word of text.split(/(?<=\s)/)) {
-      hear(word, paragraph);
-      await pause(WORD_MS, signal);
-    }
-  };
+  const contentOf = (file: string) => fs.readFile(path.join(cwd, file), 'utf8');
 
-  const use: Stage['use'] = async ({ ms = TOOL_MS, output, outputSummary, ...tool }, work) => {
+  /** Uses a tool, which is shown while it is at `work` */
+  async function use(tool: ShownTool, { ms = TOOL_MS, summary: outputSummary, output }: Shown, work?: () => Promise<unknown>) {
     const id = nextId();
     sink.tool(id, { ...tool, status: 'running' });
     await pause(ms, signal);
     await work?.();
     sink.tool(id, { status: 'ok', durationMs: ms, outputSummary, ...(output !== undefined && { details: { output } }) });
-  };
+  }
+  const tools = agent === 'codex' ? CODEX_TOOLS : CLAUDE_TOOLS;
 
   return {
-    plans: plan,
-    say: speak((delta, part) => sink.text(delta, part)),
-    think: speak((delta, part) => sink.thinking(delta, part)),
-    use,
-    edit: ({ file, from, to }) =>
-      use({ tool: 'Edit', kind: 'edit', summary: file, outputSummary: 'Changed' }, async () => {
+    async say(text) {
+      const paragraph = nextId();
+      for (const word of text.split(/(?<=\s)/)) {
+        sink.text(word, paragraph);
+        await pause(WORD_MS, signal);
+      }
+    },
+    async read(file) {
+      const lines = (await contentOf(file)).trimEnd().split('\n').length;
+      await use(tools.read(file), { summary: `${lines} lines` });
+    },
+    lookFor: (words) => use(tools.lookFor(words), { summary: 'No matches' }),
+    async edit({ file, from, to }) {
+      const text = await contentOf(file);
+      if (!text.includes(from)) return;
+      await use(tools.edit(file), { summary: 'Changed' }, async () => {
         const at = path.join(cwd, file);
-        const text = await fs.readFile(at, 'utf8');
-        // One that the person changed since stays theirs
-        if (!text.includes(from)) return;
         await fs.writeFile(
           at,
           text.replace(from, () => to),
         );
         sink.changed([at]);
+      });
+    },
+    test: (passed, { zone, ms = 1_400 } = {}) =>
+      use(tools.run(`${zone ? `TZ=${zone} ` : ''}npm test`), {
+        summary: `${passed} passed`,
+        output: `Tests  ${passed} passed (${passed})`,
+        ms,
       }),
     ask: (request) => {
       const id = nextId();
@@ -222,17 +257,15 @@ function createStage(
   };
 }
 
-/** How the made-up threads stand, for the flow that asks */
-const STANDS: Record<string, string> = {
-  'Show the moon beside the tides': 'under way. The agent may have a question for you.',
-  'Write the notes for version 0.4': 'waits for you to read the notes. The search is still to be added.',
-  'Print a month of tides on one page': 'not started. It is about a day of work.',
-};
+const TO_THE_PAGE = `**On the page, where a height is shown, and nowhere before.**
 
-/** What it answers outside a thread: how the threads stand that it is told of, what was changed for a commit, or who it is */
-function answerTo({ text }: OneOff, name: string): string {
-  if (text.includes('git commit message')) return 'fix(search): find a station however its name is typed';
-  const threads = [...text.matchAll(/^# (.+)$/gm)].map(([, topic]) => topic);
-  if (threads.length > 0) return threads.map((topic) => `- **${topic}**: ${STANDS[topic] ?? 'done, and yours to look at.'}`).join('\n');
-  return `(${name} would answer this. A stand-in takes its place in the tour.)`;
-}
+What is worked out stays in metres, as the harbour tables have it, so the two can still be compared.
+
+1. One function that writes a height, in metres or in feet
+2. A setting for which of the two
+3. Round once, as it is written: a tenth of a foot is 3 cm, which is finer than the tables are
+`;
+
+/** What it answers outside a thread: what a page asks, or who it is */
+const answerTo = ({ text }: OneOff, name: string): string =>
+  text.includes(PAGE.holds) ? TO_THE_PAGE : `(${name} would answer this. A stand-in takes its place in the tour.)`;

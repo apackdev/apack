@@ -44,21 +44,21 @@ function around(element: Element): Box {
   return { left, top, width: Math.min(innerWidth - 4, right + 5) - left, height: Math.min(innerHeight - 4, bottom + 5) - top };
 }
 
-type Corner = Pick<Box, 'left' | 'top'>;
+/** A corner of the window, by how far the card in it is from two of the edges */
+export type Corner = Partial<Record<'left' | 'right' | 'top' | 'bottom', number>>;
+
+const CORNERS: Corner[] = [
+  { right: 24, bottom: 24 },
+  { left: 96, bottom: 24 },
+  { right: 24, top: 56 },
+  { left: 96, top: 56 },
+];
 
 /** The corner where a card of that size hides least of `keepClear`. It stays in the one it is in where that is as good */
-export function cornerFor({ width, height }: Pick<Box, 'width' | 'height'>, keepClear: readonly Box[], now?: Corner): Corner {
-  const right = innerWidth - width - 24;
-  const bottom = innerHeight - height - 24;
-  const corners = [
-    { left: right, top: bottom },
-    { left: 96, top: bottom },
-    { left: right, top: 56 },
-    { left: 96, top: 56 },
-  ];
-  const hides = ({ left, top }: Corner) => keepClear.reduce((sum, box) => sum + overlap({ left, top, width, height }, box), 0);
-  const isStillThere = corners.some(({ left, top }) => left === now?.left && top === now.top);
-  return (isStillThere ? [now!, ...corners] : corners).reduce((best, one) => (hides(one) < hides(best) ? one : best));
+export function cornerFor({ width, height }: Pick<Box, 'width' | 'height'>, keepClear: readonly Box[], now = CORNERS[0]!): Corner {
+  const hides = ({ right = 0, bottom = 0, left = innerWidth - width - right, top = innerHeight - height - bottom }: Corner) =>
+    keepClear.reduce((sum, box) => sum + overlap({ left, top, width, height }, box), 0);
+  return CORNERS.reduce((best, one) => (hides(one) < hides(best) ? one : best), now);
 }
 
 function overlap(a: Box, b: Box): number {
