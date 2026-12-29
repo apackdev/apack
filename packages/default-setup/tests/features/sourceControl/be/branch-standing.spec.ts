@@ -1,5 +1,5 @@
-// The branch picker's branches, each local one with how it stands against what it follows. Driven through source
-// control's commands as a window drives them, over a real clone.
+// The branch picker's branches, each local one with how it stands against what it follows, and the remotes there are. Driven
+// through source control's commands as a window drives them, over a real clone.
 import { afterEach, expect, it } from 'vitest';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
@@ -22,7 +22,7 @@ const git = async (cwd: string, ...args: string[]) =>
     (await execFileWhileWorking('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', ...args], { cwd })).stdout,
   ).trim();
 
-it("answers the branches with each local one's standing against what it follows", async () => {
+it("answers the branches with each local one's standing against what it follows, and the remotes", async () => {
   const remote = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'code-standing-remote-')));
   const parent = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'code-standing-')));
   dirs.push(remote, parent);
@@ -39,8 +39,9 @@ it("answers the branches with each local one's standing against what it follows"
   await app.send('sourceControl', { type: 'FOLDER_SHOWN', directory });
   await app.settle();
 
-  const asked = app.ask('sourceControl', 'readBranches', { directory }, asWindow);
-  const data = await answered(asked);
+  const read = () => answered(app!.ask('sourceControl', 'readBranches', { directory }, asWindow));
+  expect(await read()).toMatchObject({ standing: { main: { upstream: 'origin/main', ahead: 1, behind: 1 } }, remotes: ['origin'] });
 
-  expect((data as { standing: unknown }).standing).toEqual({ main: { upstream: 'origin/main', ahead: 1, behind: 1 } });
+  await git(directory, 'remote', 'remove', 'origin');
+  expect(await read()).toMatchObject({ standing: { main: { ahead: 0, behind: 0 } }, remotes: [] });
 });

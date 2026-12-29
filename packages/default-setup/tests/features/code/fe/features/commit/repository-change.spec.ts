@@ -16,7 +16,7 @@ const askedAfter = (changed: Partial<RepositoryChange>) => {
 it.each<[string, Partial<RepositoryChange>, string[]]>([
   ['the status alone when only that changed', { status: true }, ['readStatus']],
   ['the log when the history changed', { history: true }, ['readHistory']],
-  ['the log when a branch or a tag moved, which it names', { refs: true }, ['readHistory']],
+  ['the log when a branch or a tag moved, which it names, and the branches', { refs: true }, ['readBranches', 'readHistory']],
   ['the stashes when those changed', { stashes: true }, ['readStashes']],
   ['the worktrees when those changed', { worktrees: true }, ['readWorktrees']],
   [

@@ -20,6 +20,8 @@ type RemotesShape = {
     branches: string[];
     tags: NonNullable<Branches['tags']>;
     standing: Branches['standing'];
+    /** The names of the remotes there are, once they are known */
+    remotes: string[] | null;
     /** The branch asked about, and what merging it in would do once that is known */
     mergePreview: { target: string; preview: MergePreview | null } | null;
     tagBusy: string | null;
@@ -81,15 +83,15 @@ function sayDone(what: 'Pushed' | 'Pulled', { commits }: Synced, nothing: string
 }
 
 export const remotesState = state<RemotesShape, RemotesEvent>()({
-  data: { directory: given, branches: [], tags: [], standing: {}, mergePreview: null, tagBusy: null },
+  data: { directory: given, branches: [], tags: [], standing: {}, remotes: null, mergePreview: null, tagBusy: null },
   loads: (load) => ({
     branches: load('sourceControl', 'readBranches', {
       from: ['directory'],
       args: folderOf,
       done: (outcome, { report }) => {
         if (!outcome.ok) return failed(outcome, { report });
-        const { branches, standing, tags = [] } = outcome.value;
-        return { data: { branches, standing, tags } };
+        const { branches, standing, tags = [], remotes = null } = outcome.value;
+        return { data: { branches, standing, tags, remotes } };
       },
     }),
     mergePreview: load('sourceControl', 'previewMerge', {

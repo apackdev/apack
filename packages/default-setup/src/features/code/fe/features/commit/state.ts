@@ -413,6 +413,7 @@ export const commitState = state<CommitShape, CommitEvent>()({
             'commit.HIDDEN': ({ isStatusUsed }) => ({ at: 'open.hidden', data: { isShown: false, isStatusUsed, missedChange: null } }),
             'repository.CHANGED': ({ changed }, { data, tell, child, call, reload }) => {
               if (changed.history || changed.refs) tell(child('history'), { type: 'READ' });
+              if (changed.refs) tell(child('remotes'), { type: 'READ' });
               if (changed.stashes) tell(child('stashes'), { type: 'READ' });
               if (changed.worktrees) tell(child('worktrees'), { type: 'READ' });
               // A status read lists the open folders again itself
