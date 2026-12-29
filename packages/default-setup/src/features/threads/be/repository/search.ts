@@ -1,7 +1,7 @@
 // Finding a message by its words, for the search of the threads.
 import type { IdOf, Mark } from '@apackdev/sdk/define';
+import { messageAsRead } from '#features/pages/as-read.ts';
 import { query } from '#generated/ears.ts';
-import { markedInOneLine } from '../../one-line.ts';
 import type { MessageSearchResult } from '../types.ts';
 import { byId } from './children.ts';
 
@@ -49,7 +49,7 @@ export function searchMessages(text: string, limit = 20): MessageSearchResult[] 
     if (!thread) return [];
     // A mark says which text of a list it is in. A message's is one
     const marks = (highlights?.text ?? []).map(([, from, to]): Mark => [from, to]);
-    const line = markedInOneLine({ text: row.text, marks });
+    const line = messageAsRead({ text: row.text, marks });
     const { id: threadId, topic } = thread;
     return [{ messageId, threadId, topic, sender: row.sender, timestamp: row.timestamp, ...snippetOf(line.text, line.marks) }];
   });

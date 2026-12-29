@@ -3,20 +3,17 @@ import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { _inferElectronAppEnv, parseAppEnv, resolveAppEnvironment } from '../../src/env/index.ts';
 
-const saved = { env: process.env.APACK_ENV, userDataDir: process.env.APACK_USER_DATA_DIR };
+const NAMES = ['APACK_ENV', 'APACK_USER_DATA_DIR', 'APACK_TOUR'] as const;
+const saved = NAMES.map((name) => [name, process.env[name]] as const);
 
 beforeEach(() => {
-  delete process.env.APACK_ENV;
-  delete process.env.APACK_USER_DATA_DIR;
+  for (const name of NAMES) delete process.env[name];
 });
 
 afterEach(() => {
-  for (const [key, value] of [
-    ['APACK_ENV', saved.env],
-    ['APACK_USER_DATA_DIR', saved.userDataDir],
-  ] as const) {
-    if (value === undefined) delete process.env[key];
-    else process.env[key] = value;
+  for (const [name, value] of saved) {
+    if (value === undefined) delete process.env[name];
+    else process.env[name] = value;
   }
 });
 
@@ -54,6 +51,12 @@ describe('resolveAppEnvironment', () => {
     expect(ctx.appName).toBe('apack-test');
     expect(ctx.appDir).toBe(path.join('/tmp/isolated', 'apack'));
     expect(ctx.packsDir).toBe(path.join('/tmp/isolated', 'apack', 'packs'));
+  });
+
+  it('is the tour only where it was started as one', () => {
+    expect(resolveAppEnvironment({ env: 'test' }).isTour).toBe(false);
+    process.env.APACK_TOUR = '1';
+    expect(resolveAppEnvironment({ env: 'test' }).isTour).toBe(true);
   });
 
   it('maps each environment to its existing app name', () => {

@@ -19,10 +19,7 @@ const REASONS: Record<Exclude<UnavailableReason, 'up-to-date'>, string> = {
   'no-upstream': 'This branch has no remote branch yet. Publish it first.',
   'diverged': 'This branch and its remote branch have diverged. Pull first.',
 };
-const reasonOf = (availability: Availability, isDetached: boolean) => {
-  if (availability.possible || availability.reason === 'up-to-date') return undefined;
-  return isDetached && availability.reason === 'no-upstream' ? 'No branch is checked out.' : REASONS[availability.reason];
-};
+const NO_REMOTE = 'This repository has no remote yet. Run "git remote add" in it to add one.';
 
 /** What the parts of the source control panel read of the checkout that is open */
 export function useCommit() {
@@ -39,6 +36,16 @@ export function useCommit() {
 
   /** A commit is checked out without a branch, for which git gives `HEAD` as the name */
   const isDetached = computed(() => status.value?.branch === 'HEAD');
+  const { state: remotes } = useState(() => part('remotes'));
+  /** The repository is only here. Until its remotes are known it is taken to have one, as most do */
+  const hasNoRemote = computed(() => remotes.value?.data.remotes?.length === 0);
+
+  function reasonOf(availability: Availability): string | undefined {
+    if (availability.possible || availability.reason === 'up-to-date') return undefined;
+    if (availability.reason !== 'no-upstream') return REASONS[availability.reason];
+    if (isDetached.value) return 'No branch is checked out.';
+    return hasNoRemote.value ? NO_REMOTE : REASONS['no-upstream'];
+  }
 
   /** Why git can't commit, push or pull now, where it can't */
   const whyNot = computed(() => {
@@ -53,18 +60,18 @@ export function useCommit() {
       hasIdentity: hasIdentity ?? true,
       ...(operation && { operation }),
     });
-    const of = (availability: Availability) => reasonOf(availability, isDetached.value);
-    return { commit: of(can.commit), push: of(can.push), pull: of(can.pull) };
+    return { commit: reasonOf(can.commit), push: reasonOf(can.push), pull: reasonOf(can.pull) };
   });
 
   /**
-   * What there is to do with the remote, with how many commits: `null` publishes the branch. Where both have moved on it is
-   * the pull, without which the remote refuses a push. In the middle of a merge or a rebase there is nothing before that is over
+   * What there is to do with the remote, with how many commits: `null` publishes the branch, where there is a remote to
+   * publish it to. Where both have moved on it is the pull, without which the remote refuses a push. In the middle of a
+   * merge or a rebase there is nothing before that is over
    */
   const toSync = computed((): { type: 'PUSH' | 'PULL'; commits: number | null } | undefined => {
     if (!status.value || status.value.operation) return undefined;
     const { hasUpstream, commitsAhead, commitsBehind } = status.value;
-    if (!hasUpstream) return isDetached.value ? undefined : { type: 'PUSH', commits: null };
+    if (!hasUpstream) return isDetached.value || hasNoRemote.value ? undefined : { type: 'PUSH', commits: null };
     if (commitsBehind > 0) return { type: 'PULL', commits: commitsBehind };
     return commitsAhead > 0 ? { type: 'PUSH', commits: commitsAhead } : undefined;
   });

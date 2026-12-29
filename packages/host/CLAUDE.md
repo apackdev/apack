@@ -188,9 +188,9 @@ so a test runs it on fakes. `machine.ts` says where it is, and each concern's ha
 
 ## Secrets and models
 
-- A key's value is encrypted, with a data key in the system's keychain; in a file only in tests, where
-  `APACK_SECRETS_VAULT=file` says so outside production, or after the person agreed to it. Listing, choosing, renaming
-  and deleting never load a value, and nothing ever answers one.
+- A key's value is encrypted, with a data key in the system's keychain; in a file only in tests, in the copy that a tour
+  runs in, where `APACK_SECRETS_VAULT=file` says so outside production, or after the person agreed to it. Listing,
+  choosing, renaming and deleting never load a value, and nothing ever answers one.
 - Every value the store has touched is masked in every log (`secrets/redaction.ts`), and no pack can say what counts as
   one.
 - A pack names a secret of its own and never its owner: the id it is kept under is the pack's, which its generated door

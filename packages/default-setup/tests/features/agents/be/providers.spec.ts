@@ -4,7 +4,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { AskedRequest, SessionAt } from '#features/agents/be/provider.ts';
-import { PROVIDERS } from '#features/agents/be/providers/index.ts';
+import { agentProviders } from '#features/agents/be/providers/index.ts';
 import { settingsOf } from '#features/agents/be/settings-schema.ts';
 import type { PermissionRequest } from '#features/agents/be/types.ts';
 import { agentsAtWork, listener, takeTurn, toldTo } from './_support/agents-at-work.ts';
@@ -13,7 +13,7 @@ import { AGENTS } from './_support/chats.ts';
 const work = agentsAtWork();
 
 it('covers every agent the app has', () => {
-  expect(AGENTS.map(({ provider }) => provider)).toEqual(PROVIDERS);
+  expect(AGENTS.map(({ provider }) => provider)).toEqual(agentProviders());
 });
 
 describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))('$name', ({ provider, free, strict }) => {

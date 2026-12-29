@@ -65,7 +65,7 @@ license are its `package.json`'s.
 | `settings` | What a person sets for the pack as a whole, in groups, each a page of Settings |
 | `scripts`, `flows`, `documents`, `content`, `help` | [What it ships](#what-a-pack-ships) |
 | `migrations`, `onInit`, `onShutdown` | [Its data over time](#data-over-time) |
-| `textEditor`, `dsl`, `appExtensions` | Parts for the app's text editor, types for a script editor, the welcome screen |
+| `textEditor`, `dsl`, `appExtensions` | Parts for the app's text editor, types for a script editor, the welcome screen and the tour |
 | `build` | `workers`: code for a thread or process of its own. `bundleUi`: its own copy of the UI kit. `opaqueDeps`: packages bundled unread |
 | `checks` | `{ allow: […] }`: [source rules](#what-a-build-refuses) it leaves out |
 

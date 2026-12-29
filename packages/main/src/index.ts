@@ -18,6 +18,7 @@ import { installSpeechRecognition } from './modules/speech-recognition/SpeechRec
 import { SplashScreen } from './modules/splash-screen/SplashScreen.ts';
 import { holdTerminalSessionsForTheApp } from './modules/terminal-sessions.ts';
 import { connectTerminalViews } from './modules/terminal-views.ts';
+import { offerTour, runAsTour } from './modules/tour.ts';
 import { answerWindowRequests } from './modules/window-requests.ts';
 import { WindowManager } from './modules/WindowManager.ts';
 
@@ -26,11 +27,11 @@ import { WindowManager } from './modules/WindowManager.ts';
  * or the person has been told why it can't be and the app is quitting.
  *
  * What is above `whenReady` has to be: Electron takes the sandbox, the switch and the schemes only before it is ready,
- * and a page, a link or a second launch may come as soon as it is.
+ * and a page, a link or a second launch may come as soon as it is. The app that a tour was opened from may go at any time.
  */
 export async function initApp({ renderer, preload }: AppInitConfig): Promise<void> {
   // What this run is called and where its data is, which everything below reads
-  initAppEnvironment();
+  const { isTour } = initAppEnvironment();
   initializeMainLogCapture();
   // Ends this process when another one is running over the same data
   requireSingleInstance(app);
@@ -47,10 +48,12 @@ export async function initApp({ renderer, preload }: AppInitConfig): Promise<voi
   const splashScreen = new SplashScreen(app);
   const apiServer = new ApiServer();
   const windows = new WindowManager({ renderer, preload, apiServer, splashScreen });
-  openAppLinks(app, () => windows.openMainWindow());
+  const openMainWindow = () => windows.openMainWindow();
+  openAppLinks(app, openMainWindow);
+  if (isTour) void runAsTour(app, openMainWindow);
   app.on('window-all-closed', () => {
-    // On macOS an app stays when its windows have gone, and its dock icon opens one again
-    if (process.platform !== 'darwin') app.quit();
+    // On macOS an app stays when its windows have gone, and its dock icon opens one again. A tour is over then
+    if (process.platform !== 'darwin' || isTour) app.quit();
   });
   // Before the API, so that the app holds every terminal session from the first one
   void holdTerminalSessionsForTheApp(app);
@@ -63,10 +66,11 @@ export async function initApp({ renderer, preload }: AppInitConfig): Promise<voi
   installMedia();
   servePacks();
   answerWindowRequests();
-  tellOfAttention(() => windows.openMainWindow());
+  tellOfAttention(openMainWindow);
   connectTerminalViews();
   installSpeechRecognition();
   installBrowser();
+  if (!isTour) offerTour(app, openMainWindow);
 
   apiServer.start(app);
   reloadApiOnRebuild(apiServer);

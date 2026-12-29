@@ -4,6 +4,7 @@ import contextMenu from 'electron-context-menu';
 import { splitRef } from '@apackdev/sdk/define';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import type { AppInitConfig } from '../AppInitConfig.ts';
+import { getAppEnvironment } from '../app-environment.ts';
 import { loadAppPage } from '../app-page.ts';
 import { showWindow, windowsAppear } from '../app-window.ts';
 import { onAsk, onTell } from '../ipc.ts';
@@ -103,7 +104,7 @@ export class WindowManager {
     window.once('closed', () => {
       this.#main = undefined;
     });
-    return this.#load(window);
+    return this.#load(window, getAppEnvironment().isTour ? { tour: '1' } : undefined);
   }
 
   /** Shows the surface `ref` in a window of its own, which is the one it is in already if there is one */
@@ -196,11 +197,11 @@ export class WindowManager {
 
 /**
  * Says what went wrong where there is no page to say it on, and answers which of `buttons` the person pressed. In a run
- * whose windows don't appear it is only logged, and nobody pressed any.
+ * whose windows don't appear it is only logged, and nobody pressed any. Nor in a tour: the app it was opened from says it.
  */
 async function sayFailure(message: string, error: unknown, buttons: string[]): Promise<string | undefined> {
   console.error(`[MAIN] ${message}:`, error);
-  if (!windowsAppear()) return undefined;
+  if (!windowsAppear() || getAppEnvironment().isTour) return undefined;
   const { response } = await dialog.showMessageBox({ type: 'error', message, detail: errorMessage(error), buttons, defaultId: 0 });
   return buttons[response];
 }

@@ -197,6 +197,14 @@ export interface _HostBridge {
   protocolAction: {
     onAction: (callback: (data: { action: string; params: Record<string, string> }) => void) => () => void;
   };
+  tour: {
+    /**
+     * Shows a person around in a copy of the app, which drives itself over made-up work and touches nothing of theirs.
+     * Resolves once its window is there, and brings the one that is open to the front. Whoever closes it is back here.
+     * Asked in the copy, it begins again in another one
+     */
+    open: () => Promise<void>;
+  };
   terminal: {
     /**
      * Connects this window to a terminal broker, to draw its sessions. The main process holds the socket, since a

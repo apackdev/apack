@@ -46,5 +46,5 @@ export const pages = defineFeature({
     },
     categories: { pages: { label: 'Pages', icon: 'NotebookText', useItems: './fe/references.ts' } },
   },
-  surface: { label: 'Pages', icon: 'NotebookText', page: './page.vue', opens: ['Document'], defaultVisible: false, palette },
+  surface: { label: 'Pages', icon: 'NotebookText', page: './page.vue', opens: ['Document'], palette },
 });

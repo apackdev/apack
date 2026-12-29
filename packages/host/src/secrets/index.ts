@@ -38,7 +38,8 @@ function appStore(): SecretsStore {
     filePath,
     osVault: () => osKeyVault(context.appName),
     fileVault: () => fileKeyVault(dataKeyFile(filePath)),
-    useFileVault: _useFileVault(context.env, process.env.APACK_SECRETS_VAULT),
+    // The credential store holds the keys of the app that opened a tour, under the name the two share
+    useFileVault: context.isTour || _useFileVault(context.env, process.env.APACK_SECRETS_VAULT),
   });
   return store;
 }

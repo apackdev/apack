@@ -92,6 +92,7 @@ export const getEnvironment = (options: { startupId?: string; logDir?: string } 
     APACK_ENV: getAppEnvironment().env,
     APACK_APP_MANIFEST: app.isPackaged ? path.join(app.getAppPath(), 'build-manifest.json') : undefined,
     APACK_USER_DATA_DIR: getAppEnvironment().userDataDir,
+    APACK_TOUR: getAppEnvironment().isTour ? '1' : undefined,
     // `utilityProcess.fork` runs Electron's built-in Node directly; it does not need `ELECTRON_RUN_AS_NODE=1`.
     ELECTRON_RUN_AS_NODE: undefined,
   };

@@ -7,6 +7,7 @@
         aria-describedby=""
         class="fixed inset-0 z-dialog m-auto flex h-fit w-fit flex-col items-end gap-2 outline-none"
         @open-auto-focus="focusFirstField"
+        @close-auto-focus="giveBack"
       >
         <DialogTitle class="sr-only">Image</DialogTitle>
         <div class="flex gap-px rounded-lg border border-line-strong bg-overlay p-px shadow-popover">
@@ -38,6 +39,7 @@ import { notify, openLink, useTrackedMenuOpen } from '@apackdev/sdk/fe';
 import { webUrlProblem } from '@apackdev/sdk/utils/pure';
 import { downloadPicture } from '../utils/internal/picture.ts';
 import { focusFirstField } from './internal/first-field.ts';
+import { useFocusBack } from './internal/use-focus-back.ts';
 import ContextMenu from './ContextMenu.vue';
 import CopyButton from './CopyButton.vue';
 import IconButton from './IconButton.vue';
@@ -70,4 +72,5 @@ const actions = computed(() => [
 ]);
 
 useTrackedMenuOpen(() => props.modelValue);
+const { giveBack } = useFocusBack(() => props.modelValue);
 </script>

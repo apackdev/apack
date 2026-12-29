@@ -86,11 +86,15 @@ export interface GitDiff {
   conflict?: Pick<ConflictSides, 'base' | 'ours' | 'theirs'>;
 }
 
-/** A checkout's branches, how each local one stands against what it follows by its name, and its tags where they could be read */
+/**
+ * A checkout's branches, how each local one stands against what it follows by its name, and, where they could be read, its
+ * tags and the names of its remotes
+ */
 export interface Branches {
   branches: string[];
   standing: Record<string, BranchStandingOf>;
   tags?: RefsModel['tags'];
+  remotes?: string[];
 }
 
 /** How a local branch stands against the branch it follows */

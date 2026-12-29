@@ -12,6 +12,7 @@ import type { _HostBridge } from '@apackdev/sdk/fe';
 /** What a window asks, and is answered */
 export interface WindowAsks {
   'surface:popout': _HostBridge['surfaces']['popout'];
+  'tour:open': _HostBridge['tour']['open'];
 
   'dialog:select-directory': _HostBridge['fileUtils']['selectDirectory'];
   'dialog:select-path': _HostBridge['fileUtils']['selectPath'];

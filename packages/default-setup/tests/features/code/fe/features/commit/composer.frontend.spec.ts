@@ -5,6 +5,8 @@ import { settle } from '@apackdev/sdk/testing/fe';
 import type { GitStatusFile } from '@apackdev/git';
 import { button, press } from '../../../../../_support/page.ts';
 import { byTestId, choose, pressButton, said, writeIn } from '../../_support/on-screen.ts';
+import { REPOSITORY } from '../../_support/panel.ts';
+import { changeOf } from './_support/commit.ts';
 import { commitOf, openPanel, type Panel } from './_support/panel.ts';
 
 const staged: GitStatusFile = { path: 'a.ts', status: 'modified', staged: true };
@@ -141,6 +143,19 @@ it.each([
 it('offers nothing to publish where a commit is checked out and no branch', async () => {
   await openPanel({ status: { branch: 'HEAD', hasUpstream: false } });
   expect([isThere('Commit'), isThere('Publish branch')]).toEqual([true, false]);
+});
+
+it('offers to publish a branch only once there is a remote to publish it to, and says so until then', async () => {
+  const h = await openPanel({ status: { hasUpstream: false } });
+  await h.answer('readBranches', { branches: ['main'], standing: {}, remotes: [] });
+  expect([isThere('Commit'), isThere('Publish branch')]).toEqual([true, false]);
+  expect(button('This repository has no remote yet. Run "git remote add" in it to add one.').disabled).toBe(true);
+
+  // One is added in a terminal
+  h.send({ type: 'repository.CHANGED', directory: REPOSITORY, changed: changeOf({ refs: true }) });
+  await h.answer('readBranches', { branches: ['main'], standing: {}, remotes: ['origin'] });
+  expect([isThere('Commit'), isThere('Publish branch')]).toEqual([false, true]);
+  expect(button('This branch has no remote branch yet. Publish it first.').disabled).toBe(true);
 });
 
 it('has a push stopped that waits on the network, which it says of it, and not that it was pushed', async () => {

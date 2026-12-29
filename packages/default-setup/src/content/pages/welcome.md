@@ -25,7 +25,7 @@ apack is an AI-development environment and work platform. It features persistent
 
 The window has these parts:
 
-- **Toolbar** (left) — goes to Threads, Code, Settings, and more. Right-click it to choose which have a button there: Pages, the browser, Flows and Scripts have none at first
+- **Toolbar** (left) — goes to Threads, Code, Pages, Settings, and more. Right-click it to choose which have a button there: the browser, Flows and Scripts have none at first
 - **Main area** (top) — what you have open: a thread, a file, a page, a setting
 - **Chat** (bottom) — where you send messages, and answer what an agent asks
 - **Side panel** (right) — more about what is open in the main area. **Cmd or Ctrl+B** shows or hides it

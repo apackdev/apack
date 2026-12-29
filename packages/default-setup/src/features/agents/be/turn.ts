@@ -14,7 +14,7 @@ import { emitFlowEvent, tell } from '#generated/events.ts';
 import { chatCommands } from '#features/threads/be/repository/index.ts';
 import * as chat from '#features/threads/be/services/chat.ts';
 import { cliService } from '#features/code/be/services/cli.ts';
-import { diffOfTurn, startOfTurn } from './changes.ts';
+import { diffOfTurn, noteWritten, startOfTurn } from './changes.ts';
 import { noteWindow } from './context-window.ts';
 import { dropTurn, dropTurns, forgetDropped } from './cut.ts';
 import { goOnWithGoal } from './goal.ts';
@@ -268,7 +268,10 @@ function takeTurn(id: IdOf, held: () => boolean, allowed: AllowedAlready | undef
       text: heard(written.say),
       thinking: heard(written.think),
       tool: heard(written.use),
-      changed: heard((paths) => void edited.push(...paths)),
+      changed: heard((paths) => {
+        edited.push(...paths);
+        noteWritten(sessionById(session.id)!.cwd!, paths);
+      }),
       request: heard((requestId, asked) => {
         if (stopping) return;
         if (allowed && asked.kind === 'permission' && asked.tool === allowed.tool && isDeepStrictEqual(asked.input, allowed.input)) {

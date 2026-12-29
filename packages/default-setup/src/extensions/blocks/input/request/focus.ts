@@ -1,13 +1,11 @@
 // Whether what an agent asks takes the focus as it comes up. It does where the person goes about the chat with the keys, so
 // that several requests in a row are answered without looking for the next. It never does while they write, or when they
 // can't see where the focus is: a space would then give a permission nobody read.
+import { showsFocus } from '@apackdev/ui/composables/keepFocus';
 
 /** The person answered the last request with the keys, and has pressed nothing with the pointer since */
 let answeredWithKeys = false;
 const forget = () => void (answeredWithKeys = false);
-
-/** An element shows that it has the focus to whoever is on the keyboard */
-const showsFocus = (element: Element) => element.matches(':focus-visible');
 
 export function noteAnswered(block: HTMLElement): void {
   const active = document.activeElement;

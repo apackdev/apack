@@ -271,7 +271,7 @@ describe('a flow', () => {
     const id = await add('Mine');
     await open('Mine');
     await write(field('Name'), 'Mine too');
-    byRole('switch', 'On').click();
+    byRole('switch', 'Enabled').click();
     await settles(() => expect(byId({ id })).toMatchObject({ label: 'Mine too', enabled: true }));
   });
 

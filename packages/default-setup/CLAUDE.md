@@ -20,10 +20,10 @@ own. Paths start at `packages/default-setup`.
 | `browser` | The tabs and bookmarks of the in-app browser. Its pages belong to the main process |
 
 Beside the features, `src/extensions/` has what several of them have a part in: the viewers of artifacts, the blocks of
-a message, the editor's suggestions, the welcome screen and the help articles. `src/scripts/` has the actions and
-prompts the pack ships and the services a script is given, `src/flows/` three flows to start from, `src/content/pages/`
-[the pages it ships](src/content/CLAUDE.md), and `src/defs/` what the editors of scripts and queries know by name. In
-`src/scripts/services.ts` those services are written out as types, for the scripts and their editor, and
+a message, the editor's suggestions, the welcome screen, the tour and the help articles. `src/scripts/` has the actions
+and prompts the pack ships and the services a script is given, `src/flows/` three flows to start from,
+`src/content/pages/` [the pages it ships](src/content/CLAUDE.md), and `src/defs/` what the editors of scripts and queries
+know by name. In `src/scripts/services.ts` those services are written out as types, for the scripts and their editor, and
 `tests/features/scripts/services.spec.ts` holds them to the features'.
 
 ## Rules
@@ -53,6 +53,23 @@ prompts the pack ships and the services a script is given, `src/flows/` three fl
 - **What closes a terminal sends `terminal.CLOSE` to the terminals' state**
   (`features/code/fe/features/terminal/state.ts`), never the command `close`: that state asks the person first where the
   settings say so. A menu or a button takes its line from `useClosing`, whose name then ends with "…".
+
+## The tour
+
+`src/extensions/tour/` shows somebody new around, in a copy of the app that the main process makes for it
+(`AppEnvironment.isTour`). `story.ts` says what it is about. `be/` fills the copy with made-up work and has a stand-in
+answer in the place of each agent. `fe/` presses, types and says what is seen.
+
+- **A stop shows something that an agent alone doesn't do**, by what happens and what comes of it. How to talk to one, and
+  what a button is for, are left out.
+- **There is one place to look at.** What a caption is `about` is the smallest thing that shows it: the card goes right
+  beside that (`fe/place.ts`). A stop goes there by the shortest way, presses nothing that is open already, and points at
+  what comes up far from the pointer.
+- What it presses it finds by the name that a person reads there (`fe/walk.ts`). **A button that gets another name gets
+  it there as well**: a stop that can't be shown is passed over, and `tests/e2e/ui/tour.spec.ts` fails.
+- What a stand-in says of the made-up project is so: `tests/extensions/tour/stand-in.spec.ts` runs the project's code.
+- What is done goes by one clock (`fe/clock.ts`), so a pause holds the pointer, the letters and the bar alike. The card
+  goes on to its place, where it can be pressed.
 
 ## What changes by itself
 

@@ -6,6 +6,7 @@ import * as path from 'node:path';
 import type { Locator, Page } from '@playwright/test';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import { test, expect, waitForAppReady, type AppDriver } from '@apackdev/tools/testing';
+import { onTheKitsPage } from '../kits-page.ts';
 
 const CODE = 'default-setup/code';
 const DEVELOPER = 'host/developer';
@@ -136,19 +137,6 @@ const remember = (page: Page) =>
     const seen = ((window as any).seenEditors ??= []) as WeakRef<Element>[];
     seen.push(...Array.from(document.querySelectorAll('.editor-frame'), (frame) => new WeakRef(frame)));
   });
-
-/** Does something on the page that shows the kit */
-async function onTheKitsPage(page: Page, look: () => Promise<void>) {
-  const app = page.url();
-  await page.goto(new URL('gallery.html', app).href);
-  try {
-    await look();
-  } finally {
-    // The cases after this one go on in this window, whatever was found here
-    await page.goto(app);
-    await waitForAppReady(page);
-  }
-}
 
 // Whether its text is in the part of it that is seen, which only a page with its stylesheets as they are built can say
 test('an editor that is given a height shows its text in it', async ({ appPage }) => {

@@ -1,7 +1,12 @@
 <template>
   <Example of="Button" wide stacked>
-    <div v-for="tone in TONES" :key="tone" class="flex items-center gap-2">
-      <span class="w-16 text-xs text-fg-subtle">{{ tone }}</span>
+    <div
+      v-for="tone in TONES"
+      :key="tone"
+      class="flex items-center gap-2 rounded-lg"
+      :class="tone === 'on-accent' ? 'bg-accent py-1 text-fg-on-accent' : 'text-fg-subtle'"
+    >
+      <span class="w-16 text-xs">{{ tone }}</span>
       <Button v-for="variant in VARIANTS" :key="variant" :variant="variant" :tone="tone">{{ inWords(variant) }}</Button>
       <Button variant="solid" :tone="tone" :icon="Plus">With an icon</Button>
       <Button :tone="tone" size="sm">Small</Button>
@@ -63,7 +68,7 @@ import RowButton from '@apackdev/ui/design/RowButton';
 import Example from './Example.vue';
 
 const VARIANTS = ['solid', 'soft', 'ghost', 'outline'] as const;
-const TONES = ['neutral', 'accent', 'danger', 'success', 'warning'] as const;
+const TONES = ['neutral', 'accent', 'on-accent', 'danger', 'success', 'warning'] as const;
 
 const isOpen = ref(true);
 </script>

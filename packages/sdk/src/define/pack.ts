@@ -117,7 +117,10 @@ export interface PackDefinition<F> {
   help?: FilePath;
   dsl?: Readonly<Record<string, EditorLanguage>>;
   textEditor?: Readonly<Record<string, TextEditorParts>>;
-  /** Components the app shows in places of its own, by place: `welcome` */
+  /**
+   * Components the app shows in places of its own, by place: `welcome` over the first start, and `tour` over the copy of the
+   * app that shows a person around (`electronAPI.tour`)
+   */
   appExtensions?: Readonly<Record<string, FilePath>>;
   build?: PackBuildSettings;
   /** The rules about how code is written that the pack lets itself off */

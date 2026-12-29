@@ -1,8 +1,9 @@
 // What the windows read of the pages, live. The tree reads no page's text, so typing in one is heard by the windows that
 // show it and by no other.
+import type { Mark } from '@apackdev/sdk/define';
 import { query } from '#generated/ears.ts';
 import { packOf, type Document, type PageId } from './entities.ts';
-import { beginningOf, excerptOf, type Mark } from './excerpt.ts';
+import { beginningOf, excerptOf } from './excerpt.ts';
 import { referencesIn, type Reference } from './links.ts';
 import { hashOf } from './shipped.ts';
 import { commandName, ENTRY_FIELDS, inTreeOrder, type PageEntry } from './tree.ts';
@@ -35,9 +36,9 @@ export interface OpenPage extends Pick<Document, (typeof SHOWN)[number]> {
 /** A page that was found, with the words it was found by marked in its title and in a line of what it says */
 export interface FoundPage extends ListedPage {
   tags: string[];
-  titleMarks: Mark[];
+  titleMarks: readonly Mark[];
   text: string;
-  textMarks: Mark[];
+  textMarks: readonly Mark[];
 }
 
 /** A page in the trash, with how many went there with it from under it */
@@ -195,6 +196,6 @@ type SearchedPage = Pick<Document, (typeof SEARCHED)[number]> & { id: PageId };
 
 const asFound = (
   { content, description, ...page }: SearchedPage,
-  titleMarks: Mark[] = [],
+  titleMarks: readonly Mark[] = [],
   { text, marks } = beginningOf(description || content),
 ): FoundPage => ({ ...page, titleMarks, text, textMarks: marks });

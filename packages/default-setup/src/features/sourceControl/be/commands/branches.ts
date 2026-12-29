@@ -17,7 +17,7 @@ export async function readBranches({ directory }: { directory: string }, { refus
     for (const { name, remote, upstream, upstreamGone, ahead, behind } of refs?.branches ?? []) {
       if (!remote) standing[name] = { ...(upstream && { upstream }), ...(upstreamGone && { upstreamGone }), ahead, behind };
     }
-    return { branches, standing, ...(refs && { tags: refs.tags }) };
+    return { branches, standing, ...(refs && { tags: refs.tags, remotes: refs.remotes.map(({ name }) => name) }) };
   });
 }
 

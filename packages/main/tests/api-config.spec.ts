@@ -51,6 +51,15 @@ describe('api-server utilityProcess configuration', () => {
     }
   });
 
+  it('tells the backend that it is a tour’s where it is', async () => {
+    expect('APACK_TOUR' in getEnvironment()).toBe(false);
+
+    vi.stubEnv('APACK_TOUR', '1');
+    vi.resetModules();
+    const inTour = await import('../src/modules/api-server/config.ts');
+    expect(inTour.getEnvironment().APACK_TOUR).toBe('1');
+  });
+
   it('passes --inspect=127.0.0.1:0 in execArgv only when ELECTRON_INSPECT=true in dev', () => {
     app.isPackaged = false;
     vi.stubEnv('ELECTRON_INSPECT', 'true');

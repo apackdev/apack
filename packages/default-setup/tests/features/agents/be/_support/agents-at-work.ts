@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { settles } from '@apackdev/sdk/testing';
 import type { AgentProvider, AskedRequest, RunningTurn, ToolUse, TurnEnd, TurnInput, TurnSink } from '#features/agents/be/provider.ts';
-import { PROVIDERS } from '#features/agents/be/providers/index.ts';
+import { agentProviders } from '#features/agents/be/providers/index.ts';
 import { settingsOf } from '#features/agents/be/settings-schema.ts';
 import { endAllTurns } from '#features/agents/be/turn.ts';
 import { settingsOf as featureSettingsOf } from '#generated/settings.ts';
@@ -34,7 +34,7 @@ export function agentsAtWork(): AgentsAtWork {
       await mkdir(join(home, name));
       vi.stubEnv(variable, join(home, name));
     }
-    for (const { id } of PROVIDERS) {
+    for (const { id } of agentProviders()) {
       const program = work.fakes.paths[id as keyof FakeAgents['paths']];
       featureSettingsOf('agents').set({ path: ['agents', id], value: { program } });
     }
@@ -42,7 +42,7 @@ export function agentsAtWork(): AgentsAtWork {
 
   afterEach(async () => {
     endAllTurns();
-    for (const provider of PROVIDERS) provider.close?.();
+    for (const provider of agentProviders()) provider.close?.();
     await allGone(work.fakes);
     vi.unstubAllEnvs();
     await rm(home, { recursive: true, force: true });

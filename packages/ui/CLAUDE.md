@@ -57,6 +57,9 @@ The app compiles `src/`. Packs and their tests use `dist/`, which `npm run packa
   `<button>`, `<input>`, `<select>` or `<textarea>` outside `src/design/`.
 - **No compatibility copies.** A new name or a changed prop changes every user in the same commit: no alias, and no old
   component beside the new one.
+- **What closes gives the focus back as it was**, with `useFocusBack`. Chromium outlines nearly whatever a script gives the
+  focus to, and a button that the mouse pressed has no outline. `tests/e2e/ui/kit.spec.ts`, at the root of the repository,
+  opens and closes all that the gallery has.
 - **Every control has a name.** `label` is required where the control has no text of its own, and `hideLabel` is for one
   that is not to be seen.
 - **Words.** Use the word people know, and the one the app already has for the thing; name the thing instead of writing

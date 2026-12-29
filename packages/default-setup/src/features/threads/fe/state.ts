@@ -12,6 +12,7 @@ import {
   type SurfaceLifecycleEvent,
   type TrailClickEvent,
 } from '@apackdev/sdk/fe';
+import { takeTour } from '#extensions/tour/fe/take-tour.ts';
 import { state, type PackNet } from '#generated/fe.ts';
 import type { ChatStart, ThreadsSettings } from '../be/types.ts';
 import type { ThreadRow } from '#features/threads/be/thread-list.ts';
@@ -67,14 +68,15 @@ type ThreadsRouteEvent =
       by?: OpenedBy;
     };
 
-/** What the window's commands have the chat do (`palette` of the feature) */
+/** What the window's commands have done (`palette` of the feature): by the chat, but for the last of them */
 type ThreadsCommandEvent =
   | { type: 'DICTATE' }
   | { type: 'DICTATION_ENDED' }
   | { type: 'TOGGLE_QUICK_PROMPTS' }
   | { type: 'TOGGLE_THREADS' }
   | { type: 'TOGGLE_RECENT_THREADS' }
-  | { type: 'CLOSE_ACTIVE_TAB' };
+  | { type: 'CLOSE_ACTIVE_TAB' }
+  | { type: 'TAKE_TOUR' };
 
 type ThreadsEvents =
   | OutgoingThreadsEvents
@@ -278,6 +280,7 @@ const threadsState = state<ThreadsShape, ThreadsEvents>()({
     CLOSE_ACTIVE_TAB: (event, { tell, child }) => {
       tell(child('tabBar'), event);
     },
+    TAKE_TOUR: () => void takeTour(),
     // External broadcasts & inbox events fanned out to owning orthogonal children
     SELECT_ARTIFACT: (event, { tell, child }) => {
       tell(child('tabBar'), event);

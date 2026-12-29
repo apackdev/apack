@@ -53,9 +53,11 @@ const stubShellState = state<
   },
 });
 
+const Tour = defineComponent({ render: () => h('div', { class: 'pack-tour' }, 'Shall I?') });
+
 /** A pack's frontend loading, as the loader does it */
 function registerWelcomePack(): void {
-  fePacks.registerPackFE({ id: 'welcome-pack', appExtensions: { welcome: Welcome } });
+  fePacks.registerPackFE({ id: 'welcome-pack', appExtensions: { welcome: Welcome, tour: Tour } });
 }
 
 let app: VueApp | undefined;
@@ -102,6 +104,26 @@ describe('the welcome overlay a pack contributes', () => {
     await settle();
 
     expect(mounted.querySelector('.pack-welcome')).toBeNull();
+  });
+});
+
+describe('the tour a pack contributes', () => {
+  afterEach(() => history.replaceState(null, '', '/'));
+
+  it('is drawn over all of the app in the copy that shows a person around', async () => {
+    history.replaceState(null, '', '/?tour=1');
+    const mounted = render();
+    registerWelcomePack();
+    await settle();
+    expect(mounted.querySelector('.web-app')).not.toBeNull();
+    expect(mounted.lastElementChild?.className).toBe('pack-tour');
+  });
+
+  it('is not drawn in the app itself', async () => {
+    registerWelcomePack();
+    const mounted = render();
+    await settle();
+    expect(mounted.querySelector('.pack-tour')).toBeNull();
   });
 });
 

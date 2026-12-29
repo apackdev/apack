@@ -66,8 +66,8 @@ test('an example is turned on, and tried with what may happen: each of its steps
   await expect(panel).toContainText('It failed');
   await card(appPage, 'Tell me').click();
   await expect(panel).toContainText('No tokens are left');
-  await appPage.getByRole('switch', { name: 'On' }).click();
-  await expect(appPage.getByRole('switch', { name: 'On' })).not.toBeChecked();
+  await appPage.getByRole('switch', { name: 'Enabled' }).click();
+  await expect(appPage.getByRole('switch', { name: 'Enabled' })).not.toBeChecked();
 });
 
 test('a flow is made with the keyboard alone, and says at its step why it can’t go on', async ({ app, appPage }) => {

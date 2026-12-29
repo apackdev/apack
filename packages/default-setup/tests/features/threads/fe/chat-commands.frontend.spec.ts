@@ -245,6 +245,14 @@ describe('dictating', () => {
   });
 });
 
+it('shows the person around when they ask for it in the search', async () => {
+  const open = vi.fn(async () => {});
+  vi.stubGlobal('electronAPI', { tour: { open } });
+  const { send } = await openChat();
+  send({ type: 'TAKE_TOUR' });
+  expect(open).toHaveBeenCalledOnce();
+});
+
 it('leaves its keys alone in a popout, which draws no chat', async () => {
   thread('Release');
   await openThreads(ThreadTabs, {}, {}, false);

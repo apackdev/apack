@@ -3,7 +3,7 @@ import { query } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { inOneLine } from '#features/threads/one-line.ts';
 import { agentOfNewThreads, plansNext } from './defaults.ts';
-import { PROVIDERS, providerOf } from './providers/index.ts';
+import { agentProviders, providerOf } from './providers/index.ts';
 import { sessionById, sessionsOf, turnsIn, turnsOf, turnsSince } from './repository.ts';
 import { settingsNow } from './session-settings.ts';
 import type { SettingsSchema } from './settings-schema.ts';
@@ -68,7 +68,7 @@ export interface UsageReport extends Omit<Usage, 'threads'> {
 
 export const agentViews = {
   agents: (): AgentInfo[] =>
-    PROVIDERS.map((agent) => ({
+    agentProviders().map((agent) => ({
       id: agent.id,
       name: agent.name,
       settings: agent.settings,

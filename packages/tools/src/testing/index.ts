@@ -420,6 +420,11 @@ export interface LaunchAppOptions {
    * development app has, such as its debug port. `test` when not given
    */
   readonly environment?: 'test' | 'development';
+  /**
+   * Whether it is the copy that shows somebody new around (`AppEnvironment.isTour`). `userDataDir` is then named as the
+   * app names it, by its real path
+   */
+  readonly isTour?: boolean;
   /** Arguments after the app's own, such as `--remote-debugging-port=0` */
   readonly args?: readonly string[];
   /** A file its output is appended to, which a failed close names */
@@ -464,9 +469,16 @@ function electronLaunch(host: AppLaunch): { executablePath: string; args: string
  * **The one way a spec here starts Electron**: the lint rule `apack/reserved` refuses Playwright's `_electron` anywhere else,
  * whose `close()` waits on Chromium writing its profile, which a busy machine makes long.
  */
-export async function launchApp({ userDataDir, environment = 'test', args = [], logFile }: LaunchAppOptions): Promise<LaunchedApp> {
+export async function launchApp({
+  userDataDir,
+  environment = 'test',
+  isTour = false,
+  args = [],
+  logFile,
+}: LaunchAppOptions): Promise<LaunchedApp> {
   const launch = electronLaunch(resolveTestHost({}));
   const env = appLaunchEnv(process.env, userDataDir);
+  if (isTour) env.APACK_TOUR = '1';
   if (environment === 'development') {
     // Playwright's own marker makes the app resolve `test`, which has no debug port
     delete env.PLAYWRIGHT_TEST;
