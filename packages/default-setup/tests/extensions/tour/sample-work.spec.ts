@@ -40,7 +40,7 @@ it('is there from the start, with nothing to set up first', async () => {
   expect(services.onboarding.isComplete()).toBe(true);
   expect(topics()).toHaveLength(7);
   for (const { thread, topic } of AT_WORK) expect(getField(thread, 'topic')).toBe(topic);
-  expect(drawn()).toMatch(new RegExp(`Tideline\\(.*${PAGE.title.replace('?', '\\?')} `));
+  expect(drawn()).toMatch(new RegExp(`^Tideline\\(.*\\) ${PAGE.title.replace('?', '\\?')}$`));
   expect(lastFolder()).toBe(projectFolder());
 });
 

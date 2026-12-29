@@ -152,7 +152,8 @@ export const CHAPTERS: Chapter[] = [
         about: named('main button', FLOW.begins),
       });
       await begin('And here is a page with a question');
-      await findAndOpen(guide, PAGE.title, row(startsWith(PAGE.title)));
+      await press(inToolbar('Pages'));
+      await press(row(startsWith(PAGE.title)));
       await begin(`I only tag it “${PAGE.tag}”`);
       await press(button('Add tags'));
       await type(PAGE.tag);

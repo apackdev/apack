@@ -112,7 +112,6 @@ const PAGES: SamplePage[] = [
     content: 'The next high and low water at four harbours, without an account.',
     under: [
       { title: 'How a tide is worked out', content: DESIGN },
-      { title: PAGE.title, content: FEET },
       { title: 'What the harbour office said', content: HARBOUR },
       {
         title: 'Before version 0.4',
@@ -125,6 +124,8 @@ const PAGES: SamplePage[] = [
       },
     ],
   },
+  // What is under another one is folded away at first, and the tour goes to this one
+  { title: PAGE.title, content: FEET },
 ];
 
 /** Fills the app with it, in the unit of whoever calls it. The person needs no setting up here, and is not asked for one */
