@@ -135,6 +135,11 @@ no step of a machine: what a command tells goes out once its unit is committed, 
   restore is a command of one.
 - What a pack started and nothing ended goes on and may write: a listener that a terminal's shell calls, for one, since
   open terminals outlast a restore. A system that runs something of its own ends it in the cleanup of a state.
+- **What the app does by itself is part of no pack's work.** A timer or a queue runs on as part of whatever set it off, and
+  that may be a flow's write: the flow is ended, and the app's own work would be refused with it. So the host runs such work
+  `apart` (`createHostRuntime`): the catch-up of projections, and starting over after a tool.
+- Once `apack db reset` has replaced the data, no unit can be opened until the app takes that over. The systems have to end
+  before, so a step and a command only read then, and what they write is refused (`transactOrRead`).
 - `PACK_CHANGED`, `DATA_REPLACED` and `DATA_CHANGED_ELSEWHERE` (a tool wrote beside the running app) are told to every
   system. Once a window has connected, each is asked to publish after it (`SEND_STATE`), so a system handles one of the
   three only for what publishing can't put right.

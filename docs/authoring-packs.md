@@ -545,7 +545,7 @@ A machine may also hear what the app tells all of them. Most need none of it:
 
 | Event | |
 |---|---|
-| `DATA_REPLACING` | All of the data is about to go, for a reset or a restored backup. End what writes, and begin nothing |
+| `DATA_REPLACING` | All of the data is about to go, for a reset or a restored backup. End what writes, and begin nothing. Write nothing here: when a tool did the reset, the data is gone already, and a write is refused |
 | `DATA_REPLACED` | That is over: every row is another, or, where it failed, as it was. `by` says what did it. Begin again, and let go of what you hold of rows that are gone |
 | `PACK_CHANGED` | A pack came, went or was loaded again |
 | `FEATURE_SETTINGS_UPDATED` | The settings of the machine's own feature changed |

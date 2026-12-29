@@ -1,5 +1,7 @@
 // Units of writes: all of one is kept or nothing, what waits for it hears which, and a write outside of one is refused
 // where whoever runs the code asks for units.
+import { createEarsEngine, EarsError } from '@elmdb/ears';
+import { openDatabase } from '@elmdb/ears/database';
 import { describe, expect, it, vi } from 'vitest';
 import {
   _assertNoUnit,
@@ -314,4 +316,79 @@ it('tells which rows some code changed: those it wrote, and both ends of a link 
   expect([...ears.changedBy(() => ears.unlinkAll(a))].sort()).toEqual([a, b].sort());
   ears.link(c, 'links', d);
   expect([...ears.changedBy(() => ears.destroy(d))].sort()).toEqual([c, d].sort());
+});
+
+describe('once another process has replaced the data, until the app takes that over', () => {
+  function replacedElsewhere() {
+    const { engine, ears } = open(true);
+    const id = ears.transact(() => note(ears, 'from before'));
+    const elsewhere = createEarsEngine({ database: openDatabase({ path: engine.admin.path }) });
+    elsewhere.admin.clear();
+    elsewhere.admin.close();
+    return { ears, id, takeOver: () => engine.admin.adoptReplacement(engine.admin.replacedElsewhere()!) };
+  }
+  const notes = (ears: AppEars) => ears.query.of('Note').count();
+  const replaced = expect.objectContaining({ code: 'DATA_REPLACED' });
+
+  it('a unit is refused, and what has to run only reads, in whatever units it opens itself', () => {
+    const { ears, id, takeOver } = replacedElsewhere();
+    const committed = vi.fn();
+    expect(() => ears.transact(() => 'a unit')).toThrow(replaced);
+    const read = ears.transactOrRead(() => {
+      ears.afterCommit(committed);
+      expect(committed).not.toHaveBeenCalled();
+      return [ears.get(id), ears.transact(() => ears.transactOrRead(() => notes(ears)))];
+    });
+    expect(read).toEqual([null, 0]);
+    expect(committed, 'what waits for its end is told').toHaveBeenCalledOnce();
+
+    takeOver();
+    ears.transactOrRead(() => note(ears, 'after'));
+    expect(notes(ears)).toBe(1);
+  });
+
+  it('each write of it is refused by name, in a unit of its own too, and nothing is there after', () => {
+    const { ears, takeOver } = replacedElsewhere();
+    const refusals = ears.transactOrRead(() =>
+      [() => note(ears, 'late'), () => ears.transact(() => note(ears, 'late'))].map((write) => {
+        try {
+          return write();
+        } catch (error) {
+          return error;
+        }
+      }),
+    );
+    expect(refusals).toEqual([replaced, replaced]);
+    expect(refusals[0]).toMatchObject({ message: expect.stringContaining('create()') });
+    takeOver();
+    expect(notes(ears)).toBe(0);
+  });
+
+  it('it runs once, whatever it throws', () => {
+    const { ears } = replacedElsewhere();
+    const failing = vi.fn(() => {
+      throw new Error('its own');
+    });
+    const writing = vi.fn(() => note(ears, 'late'));
+    expect(() => ears.transactOrRead(failing)).toThrow('its own');
+    expect(() => ears.transactOrRead(writing)).toThrow(replaced);
+    expect([failing, writing].map((run) => run.mock.calls.length)).toEqual([1, 1]);
+  });
+
+  it('nothing else has it only read: not what it fails with itself, nor a unit that can’t be opened for another reason', () => {
+    const { engine, ears } = open(true);
+    const failing = vi.fn(() => {
+      throw new EarsError('DATA_REPLACED', 'of another database');
+    });
+    expect(() => ears.transactOrRead(failing)).toThrow('of another database');
+    expect(failing).toHaveBeenCalledOnce();
+
+    const run = vi.fn();
+    const opening = vi.spyOn(engine, 'transactWithReceipt').mockImplementationOnce(() => {
+      throw new EarsError('IO', 'the disk is gone');
+    });
+    expect(() => ears.transactOrRead(run)).toThrow('the disk is gone');
+    expect(run).not.toHaveBeenCalled();
+    opening.mockRestore();
+  });
 });

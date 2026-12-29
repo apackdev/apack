@@ -1,14 +1,16 @@
 // createHostRuntime assembles the app the SDK binds: the given bus and version, the engine, the registered packs,
 // and the host's services over the store. A reset leaves the app as a fresh boot does.
 import { testPack, type TestPack } from '@apackdev/host/testing';
+import { entity } from '@apackdev/sdk/define';
 import { AppDataBusyError } from '@apackdev/sdk/services';
 import { state } from '@apackdev/state';
 import { secretRedaction } from '../../src/secrets/redaction.ts';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { _bindEars, type EARS } from '@apackdev/sdk/ears';
+import { _bindEars, _registerWritingWork, type EARS } from '@apackdev/sdk/ears';
 import { bindHost } from '@apackdev/sdk/runtime';
 import { unbindHost } from '@apackdev/sdk/runtime/internals';
 import { _openTestRunHistory, _openTestDatabase, testRootEvents } from '@apackdev/sdk/testing';
@@ -557,6 +559,47 @@ describe('createHostRuntime', () => {
     } finally {
       unbindHost();
       order.length = 0;
+    }
+  });
+
+  it('catches a projection up as no part of what wrote, which may have ended before that is through', async () => {
+    const data = _openTestDatabase({ entityTypes: ['Memo', 'Copy'], rowRules: HOST_ENTITIES });
+    const { ears } = data;
+    const packs = createPackRegistry();
+    const runtime = createHostRuntime({
+      runHistory: _openTestRunHistory(),
+      data,
+      transport: { rootEvents: testRootEvents },
+      appVersion: '1.2.3',
+      packs,
+      stopPack,
+      endWork,
+    });
+    const work = new AsyncLocalStorage<{ needsUnits: boolean; isOver: boolean }>();
+    const unregister = _registerWritingWork(() => work.getStore());
+    const copyOf = (id: string) => id.replace('Memo', 'Copy') as EARS.EntityId;
+    const copies = {
+      from: ['Memo'],
+      apply: (ids: readonly string[]) => ids.forEach((id) => ears.upsert('Copy', { id: copyOf(id) })),
+      // The first run of all, which the write below leaves to a catch-up, begins with this
+      reset: () => ears.query.of('Copy').ids().forEach(ears.destroy),
+    };
+    bindHost(runtime);
+    try {
+      const before = ears.transact(() => ears.create('Memo', {}));
+      packs.registerPack(
+        testPack({ id: 'copying-pack', features: { memos: { entities: { Memo: entity({}) }, projections: { copies } } } }),
+      );
+      const writer = { needsUnits: true, isOver: false };
+      const written = work.run(writer, () => ears.transact(() => ears.create('Memo', {})));
+      // The catch-up that the write asked for has begun, and is at its first chunk
+      await Promise.resolve();
+      writer.isOver = true;
+      await runtime.catchUpProjections();
+      expect(ears.query.of('Copy').ids().toSorted()).toEqual([before, written].map(copyOf).toSorted());
+    } finally {
+      unbindHost();
+      unregister();
     }
   });
 

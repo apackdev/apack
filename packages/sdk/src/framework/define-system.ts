@@ -34,6 +34,9 @@ export type HostLifecycleEvents =
    *
    * The app waits for the cleanup of a state that is left on this, when that returns a promise, and for `onShutdown` of
    * each pack. What was started in that state's `setup` can't write any more once its cleanup has ended.
+   *
+   * A tool beside the app has replaced it already when the app hears of that. Nothing can be written then, so handle this
+   * without a write: a handler that needs one fails, and what it was to end goes on.
    */
   | { type: 'DATA_REPLACING' }
   /**
