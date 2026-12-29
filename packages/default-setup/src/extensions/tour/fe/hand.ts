@@ -6,11 +6,11 @@ import type { Clock } from './clock.ts';
 import { appears, type Find } from './find.ts';
 
 /** How long the pointer is on its way: longer where it goes far, but never longer than this */
-const GLIDE_MS = 1_100;
-const LETTER_MS = 45;
+const GLIDE_MS = 650;
+const LETTER_MS = 25;
 /** From when it is seen to press until something comes of it, and then until it goes on */
-const PRESS_MS = 180;
-const REST_MS = 600;
+const PRESS_MS = 150;
+const REST_MS = 350;
 
 /** What a person may be going to write in or press next, which takes the focus as they press it */
 const TAKES_FOCUS = 'button, a[href], input, textarea, select, [tabindex], [contenteditable="true"]';
@@ -51,7 +51,7 @@ export function createHand({ clock, over, pointer, ripple }: HandParts): Hand {
       if (distance < 2) return;
       at.value = to;
       const frames = [from, to].map(({ x, y }) => ({ translate: `${x}px ${y}px` }));
-      await clock.pass(Math.min(GLIDE_MS, 200 + distance * 2), { element: pointer.value!, frames, easing: 'ease-in-out' });
+      await clock.pass(Math.min(GLIDE_MS, 150 + distance), { element: pointer.value!, frames, easing: 'ease-in-out' });
     }
   }
 

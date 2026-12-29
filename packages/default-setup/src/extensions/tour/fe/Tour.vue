@@ -44,8 +44,13 @@
         </div>
         <div class="mt-2 flex items-center justify-end gap-2">
           <template v-if="!isAsking">
-            <div class="mr-2 h-1 flex-1 overflow-hidden rounded-full bg-fg-on-accent/25" aria-hidden="true">
-              <div ref="bar" class="h-full origin-left scale-x-0 bg-fg-on-accent" />
+            <!-- How long the caption stays, and nothing where it only says what is being done -->
+            <div
+              class="mr-2 h-1 flex-1 overflow-hidden rounded-full bg-fg-on-accent/25"
+              :class="!caption.text && 'invisible'"
+              aria-hidden="true"
+            >
+              <div ref="bar" class="h-full origin-left bg-fg-on-accent [scale:0_1]" />
             </div>
             <Button v-if="isPaused" variant="outline" tone="on-accent" tabindex="-1" @click="lookAround">Look around</Button>
             <Button variant="outline" tone="on-accent" tabindex="-1" @click="clock.toggle">{{ isPaused ? 'Go on' : 'Pause' }}</Button>
@@ -104,8 +109,8 @@ import { cornerFor, useRing, type Corner } from './place.ts';
 import { CHAPTERS, END, START, type Guide } from './walk.ts';
 
 /**
- * Shows a person around: the app drives itself, slowly, and a card says what is seen. It is only drawn in the copy of the app
- * that is made for it (`AppEnvironment.isTour`), over work that is made up, so that it can press and write what it likes.
+ * Shows a person around: the app drives itself, and a card says what is seen. It is only drawn in the copy of the app that is
+ * made for it (`AppEnvironment.isTour`), over work that is made up, so that it can press and write what it likes.
  */
 const logger = createLogger('tour');
 const shell = useShell();
@@ -146,9 +151,9 @@ watch(
 );
 
 /** About as long as it takes to look at what is shown and to read what is said of it */
-const readingTime = (text: string) => Math.max(6_000, 3_000 + text.split(/\s+/).length * 260);
-/** And to read what is about to be done, before the pointer goes off */
-const BEGIN_MS = 1_000;
+const readingTime = (text: string) => 2_000 + text.split(/\s+/).length * 200;
+/** Until the pointer goes off to do what was said. The words stay while it does */
+const BEGIN_MS = 500;
 const bar = useTemplateRef<HTMLElement>('bar');
 
 /** Plays the walk through the app. A chapter that can't be shown is passed over, and the next begins wherever that leaves it */

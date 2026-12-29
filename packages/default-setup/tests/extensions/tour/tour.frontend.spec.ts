@@ -58,7 +58,7 @@ const press = async (name: string) => {
 /** What the card says, a line for each of its texts */
 const said = () => Array.from(document.querySelectorAll('[aria-label="Tour"] :is(p, h2)'), (one) => one.textContent);
 /** What it takes to read a caption as short as these */
-const READING = 6_000;
+const READING = 2_600;
 
 it('begins when the person says so, who can use nothing else until then', async () => {
   expect(byRole('dialog', 'Tour')).toBeDefined();
@@ -97,7 +97,7 @@ it('says what comes next while it is done, once that can have been read', async 
   await pass(READING);
   expect(said()).toEqual(['2 of 2 · Agents', 'Now this']);
   expect(pressed).not.toHaveBeenCalled();
-  await pass(1_000);
+  await pass(500);
   expect(pressed).toHaveBeenCalledOnce();
   expect(said()).toEqual(['2 of 2 · Agents', 'It works', 'A few words.']);
 });

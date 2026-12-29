@@ -43,12 +43,15 @@ test('drives itself through all that there is to see, and leaves the copy to the
   });
   const asking = page.getByRole('dialog', { name: 'Tour' });
   const card = page.getByRole('region', { name: 'Tour' });
+  /** How much of the bar is full, which says how long the caption stays */
+  const filled = () => card.locator('[aria-hidden="true"] > div').evaluate((bar) => bar.getBoundingClientRect().width);
 
   await asking.getByRole('button', { name: 'Start' }).click();
   for (const caption of CAPTIONS) {
     await expect(card.getByRole('heading', { name: caption })).toBeVisible();
     await expect(card, 'its words are in the window').toBeInViewport({ ratio: 1 });
     if (caption === CAPTIONS[0]) {
+      await expect.poll(filled).toBeGreaterThan(0);
       await page.keyboard.press('Space');
       await expect(card.getByRole('button', { name: 'Look around' })).toBeVisible();
       await page.keyboard.press('Space');

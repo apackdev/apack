@@ -30,11 +30,11 @@ export interface Chapter {
 /** What the card says before the app begins to move, and once it is through */
 export const START = {
   title: 'Let me show you around',
-  text: "You know how to talk to an agent, so I'll leave that out. This is about the rest: several of them at once, a way back when one gets it wrong, and work that gets done without you.\n\nI'll drive, and you watch. It takes about two and a half minutes. Pause stops me, and Next goes on sooner.\n\nThis is a copy of apack with made-up work and stand-in agents. Your own files, keys and agents aren't touched.",
+  text: "I'll drive, and you watch: several agents at once, a way back when one gets it wrong, and work that gets done without you.\n\nIt takes a little over a minute. This is a copy of apack with made-up work and stand-in agents. Your own files, keys and agents aren't touched.",
 };
 export const END = {
   title: "That's apack",
-  text: "Now it's your turn. In your own apack, open a folder and give Claude Code or Codex something to do.\n\nThere is more to find: an editor, terminals, Source control with your pull requests, a browser. Or look around in here first. Nothing in this copy is real, and it is deleted when you close it.",
+  text: "Now it's your turn. Open a folder in your own apack, and give Claude Code or Codex something to do. There's an editor, terminals, source control and a browser in it, too.\n\nOr look around in here first. Nothing in this copy is real, and it is deleted when you close it.",
 };
 
 const MESSAGE = 'form[aria-label="New message"]';
@@ -63,7 +63,7 @@ export const CHAPTERS: Chapter[] = [
       for (const { thread: threadId, agent, request: text } of AT_WORK) await ask('agents', 'send', { threadId, agent, text, plan: false });
       await say({
         title: 'Three agents at work',
-        text: "Each has a thread of its own: two are Claude Code, one is Codex. A dot that moves is an agent at work. You don't have to watch any of them.",
+        text: "Two are Claude Code, one is Codex. You don't have to watch them.",
         about: main,
       });
     },
@@ -75,7 +75,7 @@ export const CHAPTERS: Chapter[] = [
       await press(button(/^Needs you: \d+ waiting/));
       await say({
         title: 'This one needs you',
-        text: "It can't go on without an answer. Whatever waits for you, anywhere in the app, is behind this bell: a question, a permission, a terminal, a flow that failed.",
+        text: 'Whatever waits for you is behind this bell: a question, a permission, a failed flow.',
         about: dialog,
       });
       await begin("I'll answer it");
@@ -97,7 +97,7 @@ export const CHAPTERS: Chapter[] = [
       await see(holding('main .view-line', 'Malaga'));
       await say({
         title: 'It got this one wrong',
-        text: "It was asked to fix the search. It took the accent out of the town's name instead.",
+        text: "Asked to fix the search, it changed the town's name instead.",
         about: main,
       });
       await begin("I'll take that back");
@@ -105,7 +105,7 @@ export const CHAPTERS: Chapter[] = [
       await see(holding('main', 'Undone.'));
       await say({
         title: 'The whole turn is undone',
-        text: 'One click, and every file is as it was before, however many there were. Where one may hold work of your own, you are asked first.',
+        text: 'One click, and every file is as it was before.',
         about: main,
       });
     },
@@ -123,7 +123,7 @@ export const CHAPTERS: Chapter[] = [
       await press(button('Send'));
       await say({
         title: 'Same thread, other agent',
-        text: 'Codex was told all that was said before, so you explain nothing twice. You can also have one agent check what the other did.',
+        text: 'Codex was told all that was said before. You explain nothing twice.',
         about: chat,
       });
     },
@@ -135,7 +135,7 @@ export const CHAPTERS: Chapter[] = [
       await findAndOpen(guide, SAID.search, holding('[role="option"]', SAID.holds));
       await guide.say({
         title: 'It was said three weeks ago',
-        text: `${formatShortcut('cmd+k')} finds what was said in any thread, and opens it at that very answer. It finds your files, pages and settings, too.`,
+        text: `${formatShortcut('cmd+k')} finds what was said in any thread, and opens it right there.`,
         about: holding('[data-message-id]', SAID.holds),
       });
     },
@@ -149,7 +149,7 @@ export const CHAPTERS: Chapter[] = [
       await press(named('main label', 'Enabled'));
       await say({
         title: 'This is a flow',
-        text: `It goes through its steps when something happens, or at a time you set. This one comes with apack: tag a page “${PAGE.tag}”, and an agent answers it. I just turned it on.`,
+        text: `It runs when something happens. This one has an agent answer each page tagged “${PAGE.tag}”.`,
         about: main,
       });
       await begin('And here is a page with a question');
@@ -162,7 +162,7 @@ export const CHAPTERS: Chapter[] = [
       await see(holding('main .ProseMirror', 'and nowhere before'));
       await say({
         title: 'There is the answer',
-        text: 'I only put a tag on the page. The flow saw it, gave the page to an agent, and put the answer underneath. Others can wait for an agent that fails, a commit, or nine in the morning.',
+        text: 'I only added the tag. A commit, or nine in the morning, can start a flow too.',
         about: main,
       });
     },
@@ -176,7 +176,7 @@ export const CHAPTERS: Chapter[] = [
       await see(part('section[aria-label="In Progress"]:has([role="treeitem"], [role="option"]):not(:has([aria-label="Working"]))'));
       await say({
         title: 'All three have finished',
-        text: 'I gave one answer and one correction. The rest went on while we were looking at something else. A thread is done once you say so, and drag it to that column.',
+        text: 'They needed one answer and one correction. Dragging them to Done is up to you.',
         about: main,
       });
     },

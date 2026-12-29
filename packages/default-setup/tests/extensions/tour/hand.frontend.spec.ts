@@ -81,7 +81,7 @@ it('writes where the focus is, a letter at a time', async () => {
   });
   const { hand } = takeHand();
   const typing = hand.type('tide');
-  await pass(60);
+  await pass(30);
   expect(field.value).toBe('ti');
   await pass(1_000);
   await typing;
