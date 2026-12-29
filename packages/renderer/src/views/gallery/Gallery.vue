@@ -1,6 +1,8 @@
 <template>
   <div class="min-h-screen bg-surface text-sm text-fg">
     <header class="sticky top-0 z-panel flex h-header items-center gap-4 border-b border-line bg-base px-6">
+      <!-- A window of the app has them over its page. A browser has its own -->
+      <WindowControls v-if="isInApp" />
       <h1 class="text-base font-medium">The kit</h1>
       <nav aria-label="Parts" class="flex flex-1 gap-3 text-xs">
         <a v-for="{ id, name } in PARTS" :key="id" :href="`#${id}`" class="text-fg-muted hover:text-fg">{{ name }}</a>
@@ -22,6 +24,7 @@
 import { ref } from 'vue';
 import type { ThemeName } from '@apackdev/ui/theme';
 import Segmented from '@apackdev/ui/design/Segmented';
+import WindowControls from '@/views/layout/WindowControls.vue';
 import ShellPrompts from '@/views/prompts/ShellPrompts.vue';
 import Buttons from './Buttons.vue';
 import Choices from './Choices.vue';
@@ -48,6 +51,8 @@ const THEMES: { value: ThemeName; label: string }[] = [
   { value: 'dark', label: 'Dark' },
   { value: 'light', label: 'Light' },
 ];
+
+const isInApp = window.electronAPI !== undefined;
 
 /** In the address too, so that a reload and a picture of the page are in the theme that was chosen */
 const theme = ref<ThemeName>(new URLSearchParams(location.search).get('theme') === 'light' ? 'light' : 'dark');
