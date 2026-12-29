@@ -48,7 +48,8 @@ export interface AppDataService {
   exportBackup(targetPath: string, options?: { name?: string; withRunHistory?: boolean }): Promise<string>;
   /**
    * Replaces stored data with a backup and reloads the in-memory database from it. On failure the
-   * previous data is restored and reloaded, and the error is rethrown.
+   * previous data is restored and reloaded, and the error is rethrown. When the app ends before it is answered, the next
+   * start puts the previous data back.
    *
    * A backup holding stores this apack doesn't have (one a newer version made) is refused with
    * `UnknownBackupDatabasesError`, since restoring it would replace the user's data with an incomplete copy.

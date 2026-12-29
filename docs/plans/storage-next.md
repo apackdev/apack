@@ -11,10 +11,6 @@ subject. Each part can be done by itself, and none waits for another unless it s
   the preview, the check and the restore ask it.
 - **Only what a backup brings is touched.** [Accepting one](../../packages/host/src/services/app-data.ts) ends the active
   runs of the history even when the backup holds none.
-- **A restore that is cut short is put right at the next start.** The databases and the media are replaced one after the
-  other, and what was there is kept beside them only until the process ends. Write down what is being replaced before the
-  first of it is, as placing a pack does (`packages/host/src/packs/staging.ts`), and finish or undo it before anything is
-  opened to write. End the process after each step in the test, and while it is undone.
 - **A restore while runs are active.** The flows' system ends them when it hears that the data was replaced, which is after
   the restore, so until then a step of one may write into what was just put in place. Refuse the restore by naming the run,
   with its Stop, or end the runs first.

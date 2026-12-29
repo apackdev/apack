@@ -23,7 +23,7 @@ import { PACK_SNAPSHOT_FORMAT } from '@apackdev/pack-format';
 import { isPackRecord, readInstalledPacks, writeInstalledPacks, type PackRecord } from './installed.ts';
 import { recordHostCompatibility } from './host-info.ts';
 import { lockIsHeld, recordIsStale, sameWriter, type WriterRecord } from '../process-liveness.ts';
-import { publishFile, removeFileDurably, syncDirectory, syncTree } from '../durable-file.ts';
+import { entryExists, publishFile, removeFileDurably, syncDirectory, syncTree } from '../durable-file.ts';
 // The naming convention lives with the module that makes one of these directories; this is its reader
 import { OWNED_STAGING_DIR, stagingDirName, type StagingKind } from '../replace-dir.ts';
 
@@ -317,17 +317,6 @@ function restoreRecord(packsDir: string, { id, record }: Pick<PlacementJournal, 
   if (record.row) rows.push(record.row);
   if (rows.length === 0) removeFileDurably(file);
   else if (!writeInstalledPacks(rows, file)) throw new Error(`Cannot restore the installation record ${file}`);
-}
-
-/** Only absence licenses recovery to proceed without a tree or journal. */
-function entryExists(file: string): boolean {
-  try {
-    fs.lstatSync(file);
-    return true;
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false;
-    throw error;
-  }
 }
 
 /**

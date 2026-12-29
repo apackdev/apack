@@ -23,12 +23,15 @@ export function hostPack({
   application,
   developer,
   packs,
+  undoneRestore,
 }: {
   application?: PackFeature['system'];
   developer?: Pick<PackFeature, 'commands' | 'views'>;
   packs?: Pick<PackFeature, 'commands' | 'views'>;
+  /** The restore that this start of the app found cut short and undid, which the person who asked for it hasn't heard of */
+  undoneRestore?: { backup: string };
 } = {}): LoadedPack {
-  const data = createDataFeature();
+  const data = createDataFeature(undoneRestore);
   return {
     manifest: hostManifest,
     registration: {

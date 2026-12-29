@@ -14,6 +14,7 @@ export interface DataWork {
   readonly doing?: 'backup' | 'restore' | 'reset';
   /** The last backup since the app started, by its folder */
   readonly backup?: DataEnd<string>;
+  /** The last restore since the app started, or the one that it found cut short as it did */
   readonly restore?: DataEnd<RestoredBackup>;
   /** Only one that failed is seen: the app starts over after another */
   readonly reset?: DataEnd<undefined>;

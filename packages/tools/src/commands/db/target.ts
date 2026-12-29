@@ -4,12 +4,14 @@ import { parseArgs, type ParseArgsConfig } from 'node:util';
 import { resolveAppEnvironment, APP_ENVS, _appDirOf, type AppEnvironment, type AppEnv } from '@apackdev/sdk/utils';
 import {
   assertNoDatabaseWriter,
+  findDatabaseWriter,
   findRunningApp,
   holdDatabaseWriteLock,
   openAppDatabase,
   type AppDatabase,
   type RunningApp,
 } from '@apackdev/host/database';
+import { isHalfRestored, undoInterruptedRestore } from '@apackdev/host/backup';
 import { installedPackCatalog, packRecords } from '@apackdev/host/packs';
 import { connectToolClient, type ToolClient } from '@apackdev/host/transport/tool-client';
 import { inspectApiRuntimeFile } from '@apackdev/host/transport/tool-socket';
@@ -178,6 +180,19 @@ export function installedPacksOf({ env, userDataDir }: DbTarget) {
 export const quitFirst = (target: DbTarget, running: RunningApp, why: string): Error =>
   new Error(`apack is running on ${target.userDataDir} (${running.why}): quit it first, ${why}.${clearHint(running)}`);
 
+const HALF_RESTORED = 'Restoring a backup was cut short';
+const PUTS_IT_BACK = 'Start apack on it once, which puts the data from before back.';
+
+/** What a command that only reads says first of data that a restore was cut short in, since it can't put it back */
+export function warnOfHalfRestored({ userDataDir }: DbTarget, io: DbIo): void {
+  // One that a tool does now isn't cut short
+  if (findDatabaseWriter(userDataDir) !== null || !isHalfRestored(userDataDir)) return;
+  io.err(`Warning: ${HALF_RESTORED}, so some of what this reads is the backup's and some isn't. ${PUTS_IT_BACK}`);
+}
+
+/** Why a command that needs the data whole, and can't put it back, doesn't go ahead */
+export const halfRestored = ({ userDataDir }: DbTarget): Error => new Error(`${HALF_RESTORED} in ${userDataDir}. ${PUTS_IT_BACK}`);
+
 /** A data dir a command goes ahead on, until it is disposed of */
 export interface ClaimedTarget extends Disposable {
   /** The app running there, which the command said it can go beside */
@@ -220,6 +235,12 @@ export function claimTarget(target: DbTarget, { changes, command, allowRunningAp
       );
     }
     if (running && !write) io.err(`Warning: apack is running on it (${running.why}); this reads what it has committed, as of each query`);
+    // An app that runs has put its data back as it started, or is restoring a backup now
+    if (!running) {
+      if (!write) warnOfHalfRestored(target, io);
+      else if (directBesideApp && isHalfRestored(target.userDataDir)) throw halfRestored(target);
+      else if (lock) undoInterruptedRestore(target.userDataDir, (message) => io.err(`Warning: ${message}`));
+    }
     return { running, [Symbol.dispose]: () => lock?.release() };
   } catch (error) {
     lock?.release();

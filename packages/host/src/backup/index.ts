@@ -6,6 +6,7 @@ import type { EarsEngine } from '@elmdb/ears';
 import { DATABASE_FORMAT } from '@elmdb/ears/database';
 import type { Ears } from '@apackdev/sdk/ears';
 import { readDatabase } from '../database/open.ts';
+import { entryExists, syncTreeMeanwhile } from '../durable-file.ts';
 import type { PackManifest } from '@apackdev/sdk/framework';
 import {
   BackupExistsError,
@@ -14,6 +15,19 @@ import {
   type RestoredBackup,
   type UnknownEntityType,
 } from '@apackdev/sdk/services';
+import { errorMessage } from '@apackdev/sdk/utils/pure';
+import {
+  DATABASE_NAMES,
+  endRestore,
+  placeMedia,
+  putBackMedia,
+  recordRestore,
+  restorePlace,
+  type DatabaseName,
+  type RestoreRecord,
+} from './interrupted.ts';
+
+export { forgetRestore, isHalfRestored, undoInterruptedRestore, type DatabaseName, type RestoreRecord } from './interrupted.ts';
 
 const logger = createLogger('database:backup');
 
@@ -39,6 +53,8 @@ export interface BackupStore {
   copyTo(targetDir: string): Promise<void>;
   /** Replaces the store's contents with those of the copy at `dir`, in one unit, while it stays open */
   replaceWith(dir: string): void;
+  /** Has everything that was written to the store on disk before it returns, which a commit alone doesn't wait for */
+  sync(): void;
 }
 
 /** The database of `engine`: elmdb copies it as of one moment, and replaces it from a copy */
@@ -47,6 +63,7 @@ export function databaseBackupStore({ admin }: EarsEngine): BackupStore {
     path: admin.path,
     copyTo: (targetDir) => admin.backupAsync(targetDir),
     replaceWith: (dir) => admin.replaceWith(dir),
+    sync: () => admin.sync(),
   };
 }
 
@@ -57,16 +74,14 @@ export function databaseBackupStore({ admin }: EarsEngine): BackupStore {
 const DATABASES = {
   database: { format: DATABASE_FORMAT, check: (dir: string) => readDatabase(dir, () => undefined) },
   runHistory: { format: DATABASE_FORMAT, check: checkRunHistory },
-} as const;
-
-export type DatabaseName = keyof typeof DATABASES;
+} as const satisfies Record<DatabaseName, { format: string; check: (dir: string) => void }>;
 
 /** Opens a backup's run history, refusing a database that holds no run nodes' type: the app's own, copied there */
 function checkRunHistory(dir: string): void {
   const { types } = readDatabase(dir, (ears) => ears.catalog());
   if (!types.some(({ name }) => name === 'RunNode')) throw new Error(`${dir} is a database, but not a flow run history`);
 }
-const isKnownDatabase = (name: string): name is DatabaseName => Object.hasOwn(DATABASES, name);
+const isKnownDatabase = (name: string): name is DatabaseName => (DATABASE_NAMES as readonly string[]).includes(name);
 
 /** The app's stores, by the backup folder each is copied to: the database always, the run history where there is one */
 export type BackupStores = { database: BackupStore } & Partial<Record<Exclude<DatabaseName, 'database'>, BackupStore>>;
@@ -121,7 +136,7 @@ export async function exportDatabase(
   await using unfinished = new AsyncDisposableStack();
   unfinished.defer(() => fsp.rm(backupPath, { recursive: true, force: true }));
 
-  const databases = (Object.keys(DATABASES) as DatabaseName[]).filter((database) => stores[database]);
+  const databases = DATABASE_NAMES.filter((database) => stores[database]);
   for (const database of databases) {
     await stores[database]!.copyTo(path.join(backupPath, database));
     log.info(`Backed up ${database}`);
@@ -151,7 +166,11 @@ export async function exportDatabase(
   return backupPath;
 }
 
-/** Keep previous files until both installation and the caller's acceptance succeed. */
+/**
+ * Puts the backup at `backupPath` in the place of what `stores` hold and of the media folder at `mediaPath`. What was there
+ * stays beside it until the caller has accepted the new data, and is put back when that or anything before it fails. When the
+ * process ends before either, whoever opens the data next puts it back (`undoInterruptedRestore`).
+ */
 export async function importDatabase(
   stores: BackupStores,
   backupPath: string,
@@ -162,33 +181,39 @@ export async function importDatabase(
     log = defaultLog,
     validate,
     accept,
-    restored,
     withReplacement = (replace) => replace(),
   }: {
     skipUnknownDatabases?: boolean;
     entityTypes?: Iterable<string>;
     log?: BackupLog;
     validate?: (ears: Ears) => void;
-    /** Hydrate and accept the installed data before the rollback copy can be removed. */
+    /** Takes up the restored data, or refuses it by throwing. Until it has, the data is put back that was there before */
     accept?: (result: RestoredBackup) => Promise<void>;
-    /** Reload the previous data after a refused installation has been restored. */
-    restored?: () => Promise<void>;
     /** Runs only after the candidate validates; the app uses this to suspend and refresh settings. */
     withReplacement?: (replace: () => Promise<RestoredBackup>) => Promise<RestoredBackup>;
   } = {},
 ): Promise<RestoredBackup> {
-  const temporary = await fsp.mkdtemp(path.join(path.dirname(stores.database.path), '.apack-import-'));
-  const candidate = path.join(temporary, 'candidate');
-  const rollback = path.join(temporary, 'rollback');
-  let preserveRollback = false;
+  const at = restorePlace(path.dirname(stores.database.path));
+  if (entryExists(at.record)) {
+    throw new Error("An earlier restore failed, and your data from before it isn't back yet. Start apack again, which puts it back.");
+  }
+  await fsp.rm(at.folder, { recursive: true, force: true });
+  await fsp.mkdir(at.previous, { recursive: true, mode: 0o700 });
+  /** Whether the data is whole, as it is before the first of it is replaced, and nothing in the folder is needed for it */
+  let isWhole = true;
+  const end = () => {
+    for (const store of Object.values(stores)) store.sync();
+    endRestore(at, (message) => log.warn(message));
+    isWhole = true;
+  };
   try {
-    await fsp.cp(backupPath, candidate, { recursive: true });
+    await fsp.cp(backupPath, at.incoming, { recursive: true });
     let contents: BackupContents;
     try {
-      contents = readBackup(candidate, entityTypes, validate);
+      contents = readBackup(at.incoming, entityTypes, validate);
     } catch (error) {
-      if (error instanceof Error && error.message.includes(candidate)) {
-        throw new Error(error.message.replaceAll(candidate, backupPath), { cause: error });
+      if (error instanceof Error && error.message.includes(at.incoming)) {
+        throw new Error(error.message.replaceAll(at.incoming, backupPath), { cause: error });
       }
       throw error;
     }
@@ -207,47 +232,48 @@ export async function importDatabase(
       const store = stores[name];
       return store ? [{ name, store }] : [];
     });
+    // The media is put in place as it is here, so by then it is on disk
+    if (contents.hasMedia) await syncTreeMeanwhile(path.join(at.incoming, 'media'));
     return await withReplacement(async () => {
-      for (const { name, store } of restoring) await store.copyTo(path.join(rollback, name));
-      const candidateMedia = path.join(candidate, 'media');
-      const hasMedia = await pathExists(candidateMedia);
-      if (hasMedia && (await pathExists(mediaPath))) await fsp.cp(mediaPath, path.join(rollback, 'media'), { recursive: true });
+      for (const { name, store } of restoring) await store.copyTo(path.join(at.previous, name));
+      const media: RestoreRecord['media'] = !contents.hasMedia ? 'kept' : entryExists(mediaPath) ? 'replaced' : 'added';
+      recordRestore(at, { backup: backupPath, databases: restoring.map(({ name }) => name), media });
+      isWhole = false;
+      const result = { databases, missingDatabases, unknownEntityTypes };
       try {
         // Each store takes the backup's contents in one unit, open all the while: a reader sees the old or the new
         for (const { name, store } of restoring) {
-          store.replaceWith(path.join(candidate, name));
+          store.replaceWith(path.join(at.incoming, name));
           log.info(`Imported ${name}`);
         }
-        if (hasMedia) {
-          await fsp.rm(mediaPath, { recursive: true, force: true });
-          await fsp.cp(candidateMedia, mediaPath, { recursive: true });
-          log.info('Restored media assets');
-        }
-        const result = { databases, missingDatabases, unknownEntityTypes };
+        placeMedia(at, mediaPath, media);
+        if (contents.hasMedia) log.info('Restored media assets');
         await accept?.(result);
-        log.info('Import completed');
-        return result;
+        end();
       } catch (error) {
         try {
-          for (const { name, store } of restoring) store.replaceWith(path.join(rollback, name));
-          if (hasMedia) {
-            await fsp.rm(mediaPath, { recursive: true, force: true });
-            const previousMedia = path.join(rollback, 'media');
-            if (await pathExists(previousMedia)) await fsp.cp(previousMedia, mediaPath, { recursive: true });
-          }
-          await restored?.();
-        } catch (restoreError) {
-          preserveRollback = true;
+          for (const { name, store } of restoring) store.replaceWith(path.join(at.previous, name));
+          putBackMedia(at, mediaPath, media);
+          end();
+        } catch (undoError) {
           throw new AggregateError(
-            [error, restoreError],
-            `Couldn't restore the backup or put your previous data back. Your previous data is saved in ${rollback}`,
+            [error, undoError],
+            "Couldn't restore the backup or put your previous data back. Start apack again before you do anything else: it puts "
+              + `that data back as it starts. Until then it is saved in ${at.previous}`,
           );
         }
         throw error;
       }
+      log.info('Import completed');
+      return result;
     });
   } finally {
-    if (!preserveRollback) await fsp.rm(temporary, { recursive: true, force: true });
+    // What is left behind is deleted by the next restore or start, so it is no reason to say that this one failed
+    if (isWhole) {
+      await fsp
+        .rm(at.folder, { recursive: true, force: true, maxRetries: 5 })
+        .catch((error) => log.warn(`Couldn't delete ${at.folder}: ${errorMessage(error)}`));
+    }
   }
 }
 

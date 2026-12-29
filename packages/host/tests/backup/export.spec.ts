@@ -20,6 +20,7 @@ const store = (contents: string | Error): BackupStore => ({
     fs.writeFileSync(path.join(dir, 'data.mdb'), contents);
   },
   replaceWith: () => {},
+  sync: () => {},
 });
 const held = (backup: string, database: string) => fs.readFileSync(path.join(backup, database, 'data.mdb'), 'utf8');
 

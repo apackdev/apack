@@ -56,6 +56,7 @@ none is open.
 | | |
 |---|---|
 | `ears-db/`, `run-history/`, `media/` | The data, the runs of the last 30 days, and the files that belong to the data |
+| `restore/` | While a backup is restored: what goes in place, what was there, and `record.json`, which says what is being replaced. **While that is there, the data is half the backup's** |
 | `packs/<id>/` | Exactly the files of an installed pack. **This is what says that a pack is installed** |
 | `installed-packs.json` | What the folder can't say: whether the person turned it off, where it came from, what the last update check found. A missing file is an empty one; a broken one is never written over |
 | `pack-data/<id>/` | What a pack keeps in files of its own |
@@ -196,6 +197,11 @@ so a test runs it on fakes. `machine.ts` says where it is, and each concern's ha
   (`WriteInsideUnitError`): what is recorded because of a write to the data waits for that to commit (`afterCommit`).
 - A backup is checked whole before anything of the person's is touched, and the old data stays until the new is
   accepted. Half a backup is never taken for one: `metadata.json` is written last.
+- **A restore that is cut short is undone before anything is opened to write** (`backup/interrupted.ts`): by the app as it
+  starts, and by a tool that takes `db-write.lock`. What it replaces is written down first, and the removal of that record
+  is the moment the restore counts. A tool that only reads says that the data is half restored, and `apack db backup` makes
+  no backup of it. Whatever else opens the data to write calls `undoInterruptedRestore` first.
+  `tests/backup/interrupted.spec.ts` ends a real process after every step.
 - A tool may read beside a running app. One that writes takes `db-write.lock`, and an app that starts meanwhile refuses
   to. Whether an app runs is `findRunningApp`'s to say (`database/running.ts`, with why it isn't Chromium's lock).
 - There are two questions about a process id, and a function for each (`process-liveness.ts`): may I take this lock
