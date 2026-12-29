@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { asTyped, inOneLine, markedInOneLine, shortened } from '#features/threads/one-line.ts';
+import { asTyped, inOneLine, shortened } from '#features/threads/one-line.ts';
 
 it.each([
   ['Two lines\n\n&nbsp;\n\nand an empty one between\n', 'Two lines and an empty one between'],
@@ -17,15 +17,6 @@ it.each([
   ['C:\\\\work\\dir &amp; more', 'C:\\work\\dir &amp; more'],
 ])('says %j as it was typed', (written, typed) => {
   expect(asTyped(written)).toBe(typed);
-});
-
-it('marks in the line what is marked in the message, but what the line leaves out', () => {
-  const message = '\nBread:  [Rye \\[bread\\]](apack-ref://page/Document-bread)\n\n&nbsp;\n\n1\\. &lt;bread \\_bread';
-  const marks = [...message.matchAll(/_?bread/gi)].map(({ 0: found, index }) => [index, index + found.length] as const);
-  expect(marks).toHaveLength(5);
-  const line = markedInOneLine({ text: message, marks });
-  expect(line.text).toBe('Bread: Rye [bread] 1. <bread _bread');
-  expect(line.marks.map(([from, to]) => line.text.slice(from, to))).toEqual(['Bread', 'bread', 'bread', '_bread']);
 });
 
 it.each([

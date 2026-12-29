@@ -35,20 +35,8 @@ export function referencesIn(content: string): Reference[] {
   return [...found.values()];
 }
 
-/**
- * What stands around the words of a text's references, for where none can be followed, as in the name of a thread: from
- * where to where the bracket before them is, and what comes after them with the address
- */
-export const aroundReferences = (content: string): Array<{ from: number; to: number }> =>
-  [...content.matchAll(CODE_OR_REFERENCE)].flatMap(({ 0: whole, index, groups }) => {
-    const { label, href } = groups as { label?: string; href?: string };
-    if (label === undefined || href === undefined || !parseReferenceHref(href)) return [];
-    const words = index + 1;
-    return [
-      { from: index, to: words },
-      { from: words + label.length, to: index + whole.length },
-    ];
-  });
+/** A text with the words alone of what it refers to, for where none can be followed, as in the name of a thread */
+export const withoutReferences = (content: string): string => replaceReferences(content, ({ label }) => label);
 
 /** The pages a text links to, each once, in the order they come */
 export const linksIn = (content: string): PageId[] =>

@@ -1,12 +1,14 @@
 // The line a search shows of a page's text.
 import { describe, expect, it } from 'vitest';
-import { beginningOf, excerptOf, type Excerpt, type Mark } from '#features/pages/excerpt.ts';
+import type { Mark } from '@apackdev/sdk/define';
+import type { Marked } from '#features/pages/as-read.ts';
+import { beginningOf, excerptOf } from '#features/pages/excerpt.ts';
 
 /** Every place `word` is in a text, as the search says them */
 const marksOf = (markdown: string, word: string): Mark[] =>
   [...markdown.matchAll(new RegExp(word, 'g'))].map(({ index }) => [index, index + word.length]);
 /** An excerpt with `«»` around its marks */
-const shown = (excerpt: Excerpt | undefined) =>
+const shown = (excerpt: Marked | undefined) =>
   excerpt?.marks
     .toReversed()
     .reduce((text, [from, to]) => `${text.slice(0, from)}«${text.slice(from, to)}»${text.slice(to)}`, excerpt.text);
@@ -31,6 +33,11 @@ describe('an excerpt', () => {
     const markdown = 'a [link](https://example.com/plan)\nand the plan\nand plan';
     expect(shown(excerptOf(markdown, marksOf(markdown, 'plan')))).toBe('and the «plan»');
     expect(excerptOf('a [link](https://example.com/plan)', marksOf('a [link](https://example.com/plan)', 'plan'))).toBeUndefined();
+  });
+
+  it('is a line of code as it is written, and never the one that says what language a block is in', () => {
+    const markdown = 'So:\n\n```python\ndef python(**names): return __all__\n```\npython';
+    expect(shown(excerptOf(markdown, marksOf(markdown, 'python')))).toBe('def «python»(**names): return __all__');
   });
 
   it('of a long line is the part around the word, between whole words', () => {
