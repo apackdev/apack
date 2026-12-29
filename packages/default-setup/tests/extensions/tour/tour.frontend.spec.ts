@@ -48,6 +48,7 @@ afterEach(() => {
   unmountAll();
   vi.unstubAllGlobals();
   vi.clearAllMocks();
+  vi.restoreAllMocks();
 });
 
 const app = () => document.querySelector<HTMLElement>('#app')!;
@@ -112,6 +113,42 @@ it('waits while it is paused, and goes on sooner with Next', async () => {
   expect(said()).toContain('It works');
   await press('Next');
   expect(said()).toContain('That was it');
+});
+
+it('is paused by a press anywhere beside the card, and not by one on it', async () => {
+  await press('Start');
+  const card = byRole('region', 'Tour');
+  card.querySelector('h2')!.click();
+  await settle();
+  expect(byRole('button', 'Pause')).toBeDefined();
+  card.parentElement!.click();
+  await settle();
+  expect(byRole('button', 'Go on')).toBeDefined();
+  await pass(60_000);
+  expect(said()).toContain('Here is a thread');
+});
+
+it('goes right beside what it talks of, and stays there while something not far from it is used', async () => {
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(350);
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(150);
+  const at = () => byRole('region', 'Tour').getAttribute('style');
+  const [first, second] = walk.chapters;
+  const pressed = vi.fn();
+  document.querySelector('#app button')!.addEventListener('click', pressed);
+  const play: Chapter['play'] = async (guide) => {
+    await guide.begin('Now this');
+    await guide.press(about('#app button'));
+    await second!.play(guide);
+  };
+  walk.chapters = [first!, { ...second!, play }];
+  await press('Start');
+  expect(at()).toBe('left: 517px; top: 48px;');
+  await pass(READING + 1_400);
+  expect(pressed).toHaveBeenCalledOnce();
+  expect(at()).toBe('left: 517px; top: 48px;');
+  await pass(500);
+  expect(said()).toContain('It works');
+  expect(at()).toBe('left: 233px; top: 595px;');
 });
 
 it('reads the next caption at its own pace after Next', async () => {

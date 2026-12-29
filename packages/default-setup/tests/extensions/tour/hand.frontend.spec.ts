@@ -4,8 +4,9 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { shallowRef } from 'vue';
 import { settle } from '@apackdev/sdk/testing/fe';
 import { createClock } from '#extensions/tour/fe/clock.ts';
-import { part } from '#extensions/tour/fe/find.ts';
+import { named, part } from '#extensions/tour/fe/find.ts';
 import { createHand } from '#extensions/tour/fe/hand.ts';
+import type { Look } from '#extensions/tour/fe/place.ts';
 import { draw, fillInScreen, moving, pass, place } from './_support/screen.ts';
 
 let over: AbortController;
@@ -21,7 +22,9 @@ afterEach(() => {
 function takeHand() {
   const [pointer, ripple] = [document.createElement('i'), document.createElement('i')];
   const clock = createClock(over.signal);
-  return { pointer, clock, hand: createHand({ clock, over: over.signal, pointer: shallowRef(pointer), ripple: shallowRef(ripple) }) };
+  const subject = shallowRef<Look>();
+  const hand = createHand({ clock, over: over.signal, subject, pointer: shallowRef(pointer), ripple: shallowRef(ripple) });
+  return { pointer, clock, hand, lookedAt: () => subject.value?.() };
 }
 
 /** What an element hears of a press, in the order it does */
@@ -31,11 +34,12 @@ function hear(element: Element): string[] {
   return heard;
 }
 
-it('takes the pointer to the middle of something, and then presses that', async () => {
+it('takes the pointer from what the person pressed to the middle of something, and then presses that', async () => {
   const button = place(draw('<button>Send</button>'), 100, 40, 80, 20);
   const heard = hear(button);
   const { hand, pointer } = takeHand();
 
+  hand.takeOver(place(draw('<button>Start</button>'), 500, 370, 24, 28));
   const pressing = hand.press(part('button'));
   await settle();
   expect(moving()).toEqual([
@@ -50,15 +54,76 @@ it('takes the pointer to the middle of something, and then presses that', async 
   expect(document.activeElement).toBe(button);
 });
 
+it('only points at something where that is all that is asked', async () => {
+  const button = place(draw('<button>Send</button>'), 100, 40, 80, 20);
+  const heard = hear(button);
+  const { hand, clock, lookedAt } = takeHand();
+  clock.skip();
+  await hand.pointAt(part('button'));
+  expect(hand.at.value).toEqual({ x: 140, y: 50 });
+  expect(lookedAt()).toBe(button);
+  expect(heard).toEqual([]);
+});
+
 it('goes after what moves while the pointer is on its way', async () => {
   const button = place(draw('<button>Send</button>'), 100, 40, 80, 20);
   const { hand } = takeHand();
+  hand.takeOver(place(draw('<b></b>'), 500, 370, 24, 28));
   const pressing = hand.press(part('button'));
   await pass(500);
   place(button, 300, 40, 80, 20);
   await pass(4_000);
   await pressing;
   expect(hand.at.value).toEqual({ x: 340, y: 50 });
+});
+
+it('points at the words that something wide begins with', async () => {
+  place(draw('<button>Send</button>'), 100, 40, 900, 20);
+  const { hand, clock } = takeHand();
+  clock.skip();
+  await hand.press(part('button'));
+  expect(hand.at.value).toEqual({ x: 220, y: 50 });
+});
+
+it('is looked at in what it uses, from when it goes there until that is gone', async () => {
+  draw('<div><button id="first">Tides</button><button id="other">Tides</button><input></div>');
+  const [start, first] = [place(draw('<b></b>'), 0, 0, 10, 10), document.querySelector('#first')!];
+  const { hand, lookedAt } = takeHand();
+  hand.takeOver(start);
+  expect(lookedAt()).toBe(start);
+
+  const pressing = hand.press(named('button', 'Tides'));
+  await settle();
+  expect(lookedAt()).toBe(first);
+  await pass(3_000);
+  await pressing;
+  // What has the same name is something else
+  first.remove();
+  expect(lookedAt()).toBeUndefined();
+
+  document.querySelector('input')!.focus();
+  document.execCommand = vi.fn(() => true);
+  void hand.type('tide');
+  expect(lookedAt()).toBe(document.querySelector('input'));
+});
+
+it('presses keys where the focus is', async () => {
+  const field = draw('<input>');
+  field.focus();
+  const heard: string[] = [];
+  for (const type of ['keydown', 'keyup'] as const)
+    document.addEventListener(type, ({ key, metaKey, target }) => heard.push(`${type} ${key} ${metaKey} ${(target as Element).tagName}`), {
+      signal: over.signal,
+    });
+  const { hand, clock, lookedAt } = takeHand();
+  clock.skip();
+  await hand.strike({ key: 'k', code: 'KeyK', metaKey: true });
+  expect(heard).toEqual(['keydown k true INPUT', 'keyup k true INPUT']);
+  field.blur();
+  expect(lookedAt()).toBeUndefined();
+  const opened = draw('<input>');
+  opened.focus();
+  expect(lookedAt()).toBe(opened);
 });
 
 it('gives the focus to what a press is on, as the browser does, and not where that wants it to stay', async () => {

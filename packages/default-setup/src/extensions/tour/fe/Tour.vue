@@ -1,6 +1,6 @@
 <template>
   <Teleport to="body">
-    <!-- It lies over the app, so that a stray press goes nowhere. What is open below doesn't hear of one, and keeps the focus -->
+    <!-- It lies over the app, so that a press only pauses. What is open below doesn't hear of one, and keeps the focus -->
     <div
       v-if="stage !== 'over'"
       class="pointer-events-auto fixed inset-0 z-toast"
@@ -10,23 +10,22 @@
       @focusin.stop
       @contextmenu.stop.prevent
       @wheel.stop.prevent
+      @click="stage === 'moving' && clock.toggle()"
     >
       <div
-        class="absolute rounded-xl border-[3px] border-current text-accent ring-4 ring-accent/30 transition-all duration-[450ms]"
-        :class="!about && 'opacity-0'"
-        :style="pixels(ring)"
+        class="absolute rounded-xl border-[3px] border-current text-accent ring-4 ring-accent/30 transition-opacity duration-[450ms]"
+        :class="!isRinged && 'opacity-0'"
+        :style="pixels(sight.subject)"
       />
 
       <section
         ref="card"
         aria-label="Tour"
         :role="isAsking ? 'dialog' : 'region'"
-        class="absolute flex flex-col gap-2 rounded-xl bg-accent text-fg-on-accent shadow-popover ring-1 ring-fg-on-accent/25"
-        :class="[
-          isAsking ? 'left-1/2 top-1/4 w-[560px] -translate-x-1/2 p-8 pb-6' : 'w-[430px] p-5 pb-4',
-          !isAsking && !corner && 'invisible',
-        ]"
-        :style="!isAsking && corner && pixels(corner)"
+        class="absolute flex flex-col gap-2 rounded-xl bg-accent text-fg-on-accent shadow-popover ring-1 ring-fg-on-accent/25 transition-[left,top] duration-[650ms] ease-in-out"
+        :class="isAsking ? 'w-[560px] p-8 pb-6' : 'w-[350px] p-4'"
+        :style="isAsking ? { left: 'calc(50% - 280px)', top: '25%' } : pixels(spot)"
+        @click.stop
       >
         <IconButton
           class="!absolute right-2 top-2"
@@ -103,9 +102,9 @@ import Button from '@apackdev/ui/design/Button';
 import IconButton from '@apackdev/ui/design/IconButton';
 import { X } from 'lucide-vue-next';
 import { createClock } from './clock.ts';
-import { appears, type Find } from './find.ts';
+import { appears } from './find.ts';
 import { createHand } from './hand.ts';
-import { cornerFor, useRing, type Corner } from './place.ts';
+import { besides, useSight, type Look, type Spot } from './place.ts';
 import { CHAPTERS, END, START, type Guide } from './walk.ts';
 
 /**
@@ -125,27 +124,32 @@ const over = new AbortController();
 onScopeDispose(() => over.abort());
 const clock = createClock(over.signal);
 const { isPaused } = clock;
+
+/** What is used or talked of now: the card goes beside it, and around what is talked of there is a ring */
+const subject = shallowRef<Look>();
+const isRinged = ref(false);
+const sight = useSight(subject);
 const hand = createHand({
   clock,
   over: over.signal,
+  subject,
   pointer: useTemplateRef<Element>('pointer'),
   ripple: useTemplateRef<Element>('ripple'),
 });
 const { at } = hand;
-
-const about = shallowRef<Find>();
-const ring = useRing(about);
-const pixels = (at: object) => Object.fromEntries(Object.entries(at).map(([side, size]) => [side, `${size}px`]));
+const pixels = (at: Spot) => Object.fromEntries(Object.entries(at).map(([side, size]) => [side, `${size}px`]));
 
 const card = useTemplateRef<HTMLElement>('card');
-const corner = shallowRef<Corner>();
+const spot = shallowRef<Spot>({ left: 0, top: 0 });
+/** How far the card may be from what is used, and from what it talks of, which is looked at together with its words */
+const NEAR = 540;
+const NEAR_TO_TALK = 60;
 watch(
-  [caption, isPaused, ring, at],
-  () => {
-    if (!card.value || !caption.value.chapter) return;
+  [caption, sight],
+  ([said, seen]) => {
+    if (!card.value || !said.chapter) return;
     const { offsetWidth: width, offsetHeight: height } = card.value;
-    const pointer = { left: at.value.x - 40, top: at.value.y - 40, width: 80, height: 80 };
-    corner.value = cornerFor({ width, height }, about.value ? [ring.value, pointer] : [pointer], corner.value);
+    spot.value = besides(seen, { size: { width, height }, now: spot.value, near: said.text ? NEAR_TO_TALK : NEAR });
   },
   { flush: 'post' },
 );
@@ -158,6 +162,9 @@ const bar = useTemplateRef<HTMLElement>('bar');
 
 /** Plays the walk through the app. A chapter that can't be shown is passed over, and the next begins wherever that leaves it */
 async function drive() {
+  const { left, top } = card.value!.getBoundingClientRect();
+  spot.value = { left, top };
+  hand.takeOver(main.value!.$el as Element);
   stage.value = 'moving';
   await nextTick();
   for (const [index, { name, play }] of CHAPTERS.entries()) {
@@ -169,15 +176,18 @@ async function drive() {
         caption.value = { title, chapter };
         await clock.pass(BEGIN_MS);
       },
-      async say({ title, text, about: find }) {
-        await appears(find, over.signal);
+      async say({ title, text, about }) {
+        await appears(about, over.signal);
         clock.slowDown();
         // What was pressed last has the focus, and shows whoever uses the keys a ring of its own and its tooltip
         (document.activeElement as HTMLElement | null)?.blur();
         caption.value = { title, text, chapter };
-        about.value = find;
+        subject.value = about;
+        isRinged.value = true;
         await clock.pass(readingTime(text), { element: bar.value!, frames: [{ scale: '0 1' }, { scale: '1 1' }] });
-        about.value = undefined;
+        isRinged.value = false;
+        // Whatever becomes of it now, the card stays where it was read until something else is used
+        subject.value = undefined;
       },
     };
     try {
@@ -185,16 +195,18 @@ async function drive() {
     } catch (error) {
       // The person looks around on their own
       if (over.signal.aborted) return;
-      about.value = undefined;
+      isRinged.value = false;
       logger.error(`"${name}" can't be shown: ${errorMessage(error)}`);
     }
   }
   caption.value = END;
+  subject.value = undefined;
   stage.value = 'end';
 }
 
 function lookAround() {
   over.abort();
+  subject.value = undefined;
   stage.value = 'over';
   shell.showChat();
 }

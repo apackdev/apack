@@ -1,6 +1,6 @@
 // The way through the app that somebody new is taken: what is shown, in which order, and what is said of it. What the agents
 // do meanwhile is in `be/stand-in.ts`.
-import { formatShortcut } from '@apackdev/sdk/utils/pure';
+import { formatShortcut, primaryModifierIsMeta } from '@apackdev/sdk/utils/pure';
 import { ask } from '#generated/events.ts';
 import { AT_WORK, FLOW, MOON, PAGE, SAID, SEARCH } from '../story.ts';
 import { button, holding, named, part, row, type Find } from './find.ts';
@@ -13,7 +13,7 @@ export interface Caption {
   about: Find;
 }
 
-export interface Guide extends Pick<Hand, 'press' | 'type'> {
+export interface Guide extends Pick<Hand, 'pointAt' | 'press' | 'type' | 'strike'> {
   /** Says in a few words what comes now, which is then done */
   begin(words: string): Promise<void>;
   /** Says something of what is there, and leaves the time to read it */
@@ -37,18 +37,20 @@ export const END = {
   text: "Now it's your turn. Open a folder in your own apack, and give Claude Code or Codex something to do. There's an editor, terminals, source control and a browser in it, too.\n\nOr look around in here first. Nothing in this copy is real, and it is deleted when you close it.",
 };
 
-const MESSAGE = 'form[aria-label="New message"]';
-const chat = part('section[aria-label="Chat"]');
-const main = part('main');
 const dialog = part('[role="dialog"]:not([aria-label="Tour"])');
 const board = named('main [role="radiogroup"] label', 'Board');
+const atWork = 'section[aria-label="In Progress"]';
+const said = (words: string) => holding('[data-message-id] > *', words);
 const inToolbar = (name: string) => named('nav[aria-label="Views"] button', name);
 const goesTo = (agent: string) => named('[aria-label="Agent and mode"] button', agent);
 const startsWith = (words: string) => new RegExp(`^${words.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`);
 
+const ENTER = { key: 'Enter', code: 'Enter' };
+const SEARCH_KEYS = { key: 'k', code: 'KeyK', [primaryModifierIsMeta() ? 'metaKey' : 'ctrlKey']: true };
+
 /** Looks for something everywhere at once, and opens what is found */
-async function findAndOpen({ press, type, see }: Guide, words: string, found: Find): Promise<void> {
-  await press(button('Search everything'));
+async function findAndOpen({ strike, press, type, see }: Guide, words: string, found: Find): Promise<void> {
+  await strike(SEARCH_KEYS);
   await see(part('[role="combobox"]'));
   await type(words);
   await press(found);
@@ -64,14 +66,55 @@ export const CHAPTERS: Chapter[] = [
       await say({
         title: 'Three agents at work',
         text: "Two are Claude Code, one is Codex. You don't have to watch them.",
-        about: main,
+        about: part(atWork),
+      });
+    },
+  },
+  {
+    name: 'A way back',
+    async play({ begin, press, say }) {
+      await begin("Let's see how the search went");
+      await press(row(startsWith(SEARCH.topic)));
+      // Without Git there is no copy of the files as they were
+      const git = await ask('sourceControl', 'checkGit', {});
+      if (git.ok && 'problem' in git.value) return;
+      // What it changed is shown as soon as it is done
+      await say({
+        title: 'It got this one wrong',
+        text: "Asked to fix the search, it changed the town's name instead.",
+        about: holding('main .view-line', 'Malaga'),
+      });
+      await begin("I'll take that back");
+      await press(button('Undo changes'));
+      await say({
+        title: 'The whole turn is undone',
+        text: 'One click, and every file is as it was before.',
+        about: holding('main p', 'Undone.'),
+      });
+    },
+  },
+  {
+    name: 'The other agent',
+    async play({ begin, press, type, strike, say, see }) {
+      await begin('Now Codex may try');
+      await press(goesTo('Claude Code'));
+      await press(named('[role^="menuitem"]', 'Codex'));
+      // A menu does what was chosen once it has closed. Sent before that, the message would go to the first agent
+      await see(goesTo('Codex'));
+      await press(part('form[aria-label="New message"] .ProseMirror'));
+      await type(SEARCH.instead);
+      await strike(ENTER);
+      await say({
+        title: 'Same thread, other agent',
+        text: 'Codex was told all that was said before. You explain nothing twice.',
+        about: said(SEARCH.begins),
       });
     },
   },
   {
     name: 'What needs you',
     async play({ begin, press, say }) {
-      await begin('One of them is asking for you');
+      await begin('Another one is asking for you');
       await press(button(/^Needs you: \d+ waiting/));
       await say({
         title: 'This one needs you',
@@ -84,73 +127,29 @@ export const CHAPTERS: Chapter[] = [
     },
   },
   {
-    name: 'A way back',
-    async play({ begin, press, say, see }) {
-      await begin("Let's see how the search went");
-      await press(board);
-      await press(row(startsWith(SEARCH.topic)));
-      // Without Git there is no copy of the files as they were
-      const git = await ask('sourceControl', 'checkGit', {});
-      if (git.ok && 'problem' in git.value) return;
-      await press(button(/^View changes/));
-      await press(row(startsWith(SEARCH.shows)));
-      await see(holding('main .view-line', 'Malaga'));
-      await say({
-        title: 'It got this one wrong',
-        text: "Asked to fix the search, it changed the town's name instead.",
-        about: main,
-      });
-      await begin("I'll take that back");
-      await press(button('Undo changes'));
-      await see(holding('main', 'Undone.'));
-      await say({
-        title: 'The whole turn is undone',
-        text: 'One click, and every file is as it was before.',
-        about: main,
-      });
-    },
-  },
-  {
-    name: 'The other agent',
-    async play({ begin, press, type, say, see }) {
-      await begin('Now Codex may try');
-      await press(goesTo('Claude Code'));
-      await press(named('[role^="menuitem"]', 'Codex'));
-      // A menu does what was chosen once it has closed. Sent before that, the message would go to the first agent
-      await see(goesTo('Codex'));
-      await press(part(`${MESSAGE} .ProseMirror`));
-      await type(SEARCH.instead);
-      await press(button('Send'));
-      await say({
-        title: 'Same thread, other agent',
-        text: 'Codex was told all that was said before. You explain nothing twice.',
-        about: chat,
-      });
-    },
-  },
-  {
     name: 'What was said',
     async play(guide) {
       await guide.begin('Why is Brest at 4.13 m again?');
       await findAndOpen(guide, SAID.search, holding('[role="option"]', SAID.holds));
+      await guide.pointAt(said(SAID.holds));
       await guide.say({
         title: 'It was said three weeks ago',
         text: `${formatShortcut('cmd+k')} finds what was said in any thread, and opens it right there.`,
-        about: holding('[data-message-id]', SAID.holds),
+        about: said(SAID.holds),
       });
     },
   },
   {
     name: 'By itself',
     async play(guide) {
-      const { begin, press, type, say, see } = guide;
+      const { begin, press, type, say } = guide;
       await begin('Now for what runs without you');
+      await ask('flows', 'setEnabled', { id: FLOW.id, enabled: true });
       await findAndOpen(guide, FLOW.search, row(startsWith(FLOW.label)));
-      await press(named('main label', 'Enabled'));
       await say({
         title: 'This is a flow',
         text: `It runs when something happens. This one has an agent answer each page tagged “${PAGE.tag}”.`,
-        about: main,
+        about: named('main button', FLOW.begins),
       });
       await begin('And here is a page with a question');
       await findAndOpen(guide, PAGE.title, row(startsWith(PAGE.title)));
@@ -159,25 +158,23 @@ export const CHAPTERS: Chapter[] = [
       await type(PAGE.tag);
       await press(row(`Add “${PAGE.tag}”`));
       await press(button(startsWith(`Answer to ${PAGE.title}`)));
-      await see(holding('main .ProseMirror', 'and nowhere before'));
       await say({
         title: 'There is the answer',
         text: 'I only added the tag. A commit, or nine in the morning, can start a flow too.',
-        about: main,
+        about: holding('main .ProseMirror', 'and nowhere before'),
       });
     },
   },
   {
     name: 'Meanwhile',
-    async play({ begin, press, say, see }) {
+    async play({ begin, press, say }) {
       await begin('And the three from the start?');
       await press(inToolbar('Threads'));
       await press(board);
-      await see(part('section[aria-label="In Progress"]:has([role="treeitem"], [role="option"]):not(:has([aria-label="Working"]))'));
       await say({
         title: 'All three have finished',
         text: 'They needed one answer and one correction. Dragging them to Done is up to you.',
-        about: main,
+        about: part(`${atWork}:has([role="treeitem"], [role="option"]):not(:has([aria-label="Working"]))`),
       });
     },
   },

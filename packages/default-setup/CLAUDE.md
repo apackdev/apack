@@ -62,10 +62,14 @@ answer in the place of each agent. `fe/` presses, types and says what is seen.
 
 - **A stop shows something that an agent alone doesn't do**, by what happens and what comes of it. How to talk to one, and
   what a button is for, are left out.
+- **There is one place to look at.** What a caption is `about` is the smallest thing that shows it: the card goes right
+  beside that (`fe/place.ts`). A stop goes there by the shortest way, presses nothing that is open already, and points at
+  what comes up far from the pointer.
 - What it presses it finds by the name that a person reads there (`fe/walk.ts`). **A button that gets another name gets
   it there as well**: a stop that can't be shown is passed over, and `tests/e2e/ui/tour.spec.ts` fails.
 - What a stand-in says of the made-up project is so: `tests/extensions/tour/stand-in.spec.ts` runs the project's code.
-- Everything that moves goes by one clock (`fe/clock.ts`), so a pause holds the pointer, the letters and the bar alike.
+- What is done goes by one clock (`fe/clock.ts`), so a pause holds the pointer, the letters and the bar alike. The card
+  goes on to its place, where it can be pressed.
 
 ## What changes by itself
 

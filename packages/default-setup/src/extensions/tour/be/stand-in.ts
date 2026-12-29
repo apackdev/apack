@@ -9,7 +9,7 @@ import { errorMessage } from '@apackdev/sdk/utils/pure';
 import type { AgentProvider, AskedRequest, OneOff, RunningTurn, ToolUse, TurnInput, TurnSink } from '#features/agents/be/provider.ts';
 import type { RequestAnswer } from '#features/agents/be/types.ts';
 import { MOON, PAGE, SEARCH, ZONES } from '../story.ts';
-import { MOON_CHANGE, projectIsThere, SEARCH_CHANGE, SEARCH_TEST_CHANGE, WRONG_CHANGES, type Change } from './project.ts';
+import { MOON_CHANGE, projectIsThere, SEARCH_CHANGE, SEARCH_TEST_CHANGE, WRONG_CHANGE, type Change } from './project.ts';
 
 /** Between two words of a reply, as an agent's come */
 const WORD_MS = 35;
@@ -92,16 +92,16 @@ async function renameTown({ read, say, edit, test }: Stage): Promise<void> {
   await read('src/search.ts');
   await read('src/stations.ts');
   await say("`malaga` never matches `Málaga`, so I'll write the town the way people type it.");
-  for (const change of WRONG_CHANGES) await edit(change);
+  await edit(WRONG_CHANGE);
   await test(2);
-  await say("Done. The station is called `Malaga` now, and the search doesn't mind capitals any more, so `malaga` finds it.");
+  await say('Done. The station is called `Malaga` now, so `malaga` finds it.');
 }
 
 /** Told what is to be done instead, whether or not what was done has been undone */
 async function ignoreAccents({ read, say, edit, test }: Stage): Promise<void> {
-  await say("Then the list stays as it was, and I'll change how the search compares.");
+  await say(SEARCH.begins);
   await read('src/search.ts');
-  for (const { file, from, to } of WRONG_CHANGES) await edit({ file, from: to, to: from });
+  await edit({ ...WRONG_CHANGE, from: WRONG_CHANGE.to, to: WRONG_CHANGE.from });
   await edit(SEARCH_CHANGE);
   await edit(SEARCH_TEST_CHANGE);
   await test(3);

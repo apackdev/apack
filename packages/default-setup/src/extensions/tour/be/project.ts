@@ -65,7 +65,7 @@ export const moonlight = (days: number): number => (1 - Math.cos((2 * Math.PI * 
 
 const SEARCHING = `/** The names of the stations that have \`text\` in them */
 export function search(text: string): string[] {
-  return stations.map(({ name }) => name).filter((name) => name.includes(text));
+  return stations.map(({ name }) => name).filter((name) => name.toLowerCase().includes(text.toLowerCase()));
 }
 `;
 const SEARCH = `import { stations } from './stations.ts';
@@ -92,14 +92,7 @@ export interface Change {
 }
 
 /** What the agent does that gets the search wrong: the town loses its accent, and the search still minds one */
-export const WRONG_CHANGES: readonly Change[] = [
-  { file: 'src/stations.ts', from: `{ name: 'Málaga', `, to: `{ name: 'Malaga', ` },
-  {
-    file: 'src/search.ts',
-    from: SEARCHING,
-    to: SEARCHING.replace('name.includes(text)', 'name.toLowerCase().includes(text.toLowerCase())'),
-  },
-];
+export const WRONG_CHANGE: Change = { file: 'src/stations.ts', from: `{ name: 'Málaga', `, to: `{ name: 'Malaga', ` };
 
 /** What the one does that gets it right */
 export const SEARCH_CHANGE: Change = {

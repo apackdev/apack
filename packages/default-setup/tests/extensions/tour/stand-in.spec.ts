@@ -41,10 +41,10 @@ async function evaluate(file: string, name: string, expression: string): Promise
 const search = () => evaluate('src/search.ts', 'search', `['malaga', 'BREST', 'Malo'].map(search)`);
 
 it('gets the search wrong first: the town loses its accent', async () => {
-  expect(await search()).toEqual([[], [], ['Saint-Malo']]);
+  expect(await search()).toEqual([[], ['Brest'], ['Saint-Malo']]);
   const turn = await tell(claude, SEARCH.request);
   expect(await turn.ended).toEqual({ outcome: 'done' });
-  expect(turn.changed).toEqual([inProject(`src/${SEARCH.shows}`), inProject('src/search.ts')]);
+  expect(turn.changed).toEqual([inProject('src/stations.ts')]);
   expect(await search()).toEqual([['Malaga'], ['Brest'], ['Saint-Malo']]);
 });
 
@@ -66,13 +66,7 @@ it.each([
 it('shows what it uses by the names that its agent has for it', async () => {
   const wrong = await tell(claude, SEARCH.request);
   await wrong.ended;
-  expect(used(wrong)).toEqual([
-    'Read src/search.ts',
-    'Read src/stations.ts',
-    'Edit src/stations.ts',
-    'Edit src/search.ts',
-    'Bash npm test',
-  ]);
+  expect(used(wrong)).toEqual(['Read src/search.ts', 'Read src/stations.ts', 'Edit src/stations.ts', 'Bash npm test']);
   const elsewhere = await tell(codex, ZONES.request);
   await elsewhere.ended;
   expect(used(elsewhere)).toContain('command TZ=Asia/Tokyo npm test');

@@ -9,10 +9,10 @@ import { launchApp, removeDataDir, waitForAppReady, type LaunchedApp } from '@ap
 /** What it says along the way, each of what is there by then */
 const CAPTIONS = [
   'Three agents at work',
-  'This one needs you',
   'It got this one wrong',
   'The whole turn is undone',
   'Same thread, other agent',
+  'This one needs you',
   'It was said three weeks ago',
   'This is a flow',
   'There is the answer',
@@ -45,11 +45,21 @@ test('drives itself through all that there is to see, and leaves the copy to the
   const card = page.getByRole('region', { name: 'Tour' });
   /** How much of the bar is full, which says how long the caption stays */
   const filled = () => card.locator('[aria-hidden="true"] > div').evaluate((bar) => bar.getBoundingClientRect().width);
+  /** Where the card is, once it has come there: right beside the ring around what it talks of, and hiding nothing of that */
+  const whereItIs = () =>
+    card.evaluate(async (one) => {
+      const ring = one.parentElement!.firstElementChild!;
+      // One that goes elsewhere on its way is looked at again
+      await Promise.allSettled([one, ring].flatMap((each) => each.getAnimations()).map(({ finished }) => finished));
+      if (getComputedStyle(ring).opacity !== '1') return 'without a ring';
+      const [a, b] = [one.getBoundingClientRect(), ring.getBoundingClientRect()];
+      const gap = Math.max(a.left - b.right, b.left - a.right, a.top - b.bottom, b.top - a.bottom);
+      return gap >= 0 && gap <= 60 ? 'beside its ring' : `${gap} px off its ring`;
+    });
 
   await asking.getByRole('button', { name: 'Start' }).click();
   for (const caption of CAPTIONS) {
     await expect(card.getByRole('heading', { name: caption })).toBeVisible();
-    await expect(card, 'its words are in the window').toBeInViewport({ ratio: 1 });
     if (caption === CAPTIONS[0]) {
       await expect.poll(filled).toBeGreaterThan(0);
       await page.keyboard.press('Space');
@@ -57,6 +67,10 @@ test('drives itself through all that there is to see, and leaves the copy to the
       await page.keyboard.press('Space');
       await expect(card.getByRole('button', { name: 'Pause' })).toBeVisible();
     }
+    // It waits for as long as it is looked at
+    await page.keyboard.press('Space');
+    await expect.poll(whereItIs, { message: caption }).toBe('beside its ring');
+    await expect(card, 'its words are in the window').toBeInViewport({ ratio: 1 });
     await page.keyboard.press('ArrowRight');
   }
   await expect(asking).toContainText("That's apack");
