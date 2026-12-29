@@ -24,10 +24,6 @@
         </div>
       </template>
     </Popover>
-    <Popover label="Tip" stays-open content-class="w-64 p-3">
-      <template #trigger><Button :icon="Lightbulb">Tip, which stays open</Button></template>
-      <p class="text-sm text-fg-muted">The page can be used meanwhile, and Escape closes this.</p>
-    </Popover>
   </Example>
   <Example of="Tooltip">
     <Tooltip v-for="side in SIDES" :key="side" text="Says what it is about" :side="side" :shortcut="side === 'top' ? 'cmd+k' : undefined">
@@ -75,7 +71,7 @@
 
 <script setup lang="ts">
 import { ref } from 'vue';
-import { ChevronDown, Ellipsis, Image, Lightbulb, ListFilter, Pencil, Plus, Trash2 } from 'lucide-vue-next';
+import { ChevronDown, Ellipsis, Image, ListFilter, Pencil, Plus, Trash2 } from 'lucide-vue-next';
 import { ask, confirm, notify, type Notice } from '@apackdev/sdk/fe';
 import { inWords } from '@apackdev/sdk/utils/pure';
 import Button from '@apackdev/ui/design/Button';

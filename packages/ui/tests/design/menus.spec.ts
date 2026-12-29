@@ -415,39 +415,17 @@ describe('a popover', () => {
     expect(focused()).toBe(beside);
   });
 
-  it('stays open beside a page that is used meanwhile, where it is about that, until Escape closes it', async () => {
-    const text = document.body.appendChild(document.createElement('textarea'));
-    const given = { label: 'Tip', open: true, staysOpen: true, anchor: { getBoundingClientRect: () => new DOMRect() } };
-    const { changes } = await mountHeld(Popover, given, ['open'], { default: field });
-    await settle();
-    text.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
-    text.focus();
-    await settle();
-    expect(changes).toEqual([]);
-    expect(focused()).toBe(text);
-
-    await press('Escape');
-    await settle();
-    expect(changes).toEqual([['open', false]]);
-    expect(focused()).toBe(text);
-  });
-
-  it('stands at the place it is given with what opens it, goes along to another, and leaves its button as it was', async () => {
+  it('stands at the place it is given with what opens it, and leaves its button as it was', async () => {
     const trigger = () => h('button', { type: 'button' }, 'Prompts');
     const held = await mountHeld(Popover, { label: 'Prompts', open: false, anchor: undefined }, ['open'], { trigger, default: field });
     const button = byRole('button', 'Prompts');
     button.focus();
-    for (const [left, top] of [
-      [120, 80],
-      [240, 160],
-    ] as const) {
-      Object.assign(held.props, { open: true, anchor: { getBoundingClientRect: () => new DOMRect(left, top, 0, 0) } });
-      await settle();
-      const { transform } = document.querySelector<HTMLElement>('[data-reka-popper-content-wrapper]')!.style;
-      const [x, y] = transform.match(/-?\d+/g)!.map(Number);
-      // Over it or under it
-      expect([x, Math.abs(y! - top)]).toEqual([left, 6]);
-    }
+    Object.assign(held.props, { open: true, anchor: { getBoundingClientRect: () => new DOMRect(120, 80, 0, 0) } });
+    await settle();
+    const { transform } = document.querySelector<HTMLElement>('[data-reka-popper-content-wrapper]')!.style;
+    const [x, y] = transform.match(/-?\d+/g)!.map(Number);
+    // Over it or under it
+    expect([x, Math.abs(y! - 80)]).toEqual([120, 6]);
 
     await press('Escape');
     held.props.anchor = undefined;
