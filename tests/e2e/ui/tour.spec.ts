@@ -76,9 +76,10 @@ test('is a copy that is gone once its window or the app is closed', async () => 
   await page.getByRole('button', { name: 'Show me around' }).click();
   await expect(page.getByRole('heading', { name: 'A letter from the dev' })).toBeHidden();
   expect(copies()).toHaveLength(1);
-  const copy = await windowIn(copies()[0]!);
-  expect(copy.title).toBe('apack tour');
-  await copy.close();
+  const copy = () => windowIn(copies()[0]!);
+  // Its window is there before the pack has loaded, whose the card is
+  await expect.poll(async () => (await copy()).title).toBe('apack tour');
+  await (await copy()).close();
   await expect.poll(copies).toEqual([]);
 
   // Whoever is back goes on with setting up, and can take it again
