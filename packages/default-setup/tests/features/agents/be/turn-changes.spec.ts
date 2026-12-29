@@ -11,6 +11,7 @@ import { cliService } from '#features/code/be/services/cli.ts';
 import type { Message } from '#features/threads/entities.ts';
 import { transact } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
+import { listArtifacts } from '#features/threads/be/artifacts.ts';
 import { chatCommands, threadQueries } from '#features/threads/be/repository/index.ts';
 import { agentsAtWork } from './_support/agents-at-work.ts';
 import { AGENTS, chatWith, permit, scope } from './_support/chats.ts';
@@ -151,6 +152,25 @@ it("has nothing of what another agent's tools wrote in the same folder meanwhile
   expect(linesOf(content)).toEqual({ 'both.txt': ['+changed'], 'made.txt': ['+made'], 'other.txt': ['+changed'] });
   // What its shell wrote may be the user's. What the other agent wrote is nobody's to ask about here
   expect(content.turn!.maybeYours).toEqual(['made.txt']);
+});
+
+it('is called by the names of its files, as far as they fit', async () => {
+  const folder = await repositoryFolder();
+  const one = chatWith(work, claudeCode, { permissionMode: 'bypassPermissions' });
+  transact(() => changeSession(one.session().id, { cwd: folder.directory }));
+  for (const [text, files] of Object.entries({
+    once: ['a.txt'],
+    twice: ['a.txt', 'b.txt'],
+    more: Array.from({ length: 12 }, (_, index) => `file-${index + 10}.txt`),
+  })) {
+    one.say(files.map((file) => `write ${file} ${text}`).join(' then '));
+    await one.quiet();
+  }
+  expect(listArtifacts(one.thread).map(({ title }) => title)).toEqual([
+    'Changes to file-10.txt, file-11.txt, file-12.txt, file-13.txt and 8 more',
+    'Changes to a.txt, b.txt',
+    'Changes to a.txt',
+  ]);
 });
 
 it('is read in the worktree an agent made for itself, from its first turn on', async () => {

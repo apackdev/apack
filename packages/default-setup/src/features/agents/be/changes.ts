@@ -120,15 +120,14 @@ async function textOf(turn: AgentTurnChanges | undefined, folder: string, edited
   return parsed.files.length > 0 ? parsed : NO_TEXT;
 }
 
-/** `[Diff][2] a.ts, b.ts`, with as many of the names as fit in 80 characters */
+/** `Changes to a.ts, b.ts and 3 more`, with as many of the names as fit in 80 characters */
 function titleOf(paths: string[]): string {
-  const prefix = `[Diff][${paths.length}] `;
-  const [first = '', ...rest] = paths.map((path) => path.split('/').pop() ?? path);
-  let named = first;
-  for (const name of rest) {
-    // Room for the mark that says there are more
-    if (prefix.length + named.length + name.length + 3 > 80) return `${prefix}${named}…`;
-    named += `, ${name}`;
-  }
-  return prefix + named;
+  const names = paths.map((file) => path.posix.basename(file));
+  const naming = (count: number) => {
+    const more = names.length - count;
+    return `Changes to ${names.slice(0, count).join(', ')}${more > 0 ? ` and ${more} more` : ''}`;
+  };
+  let count = 1;
+  while (count < names.length && naming(count + 1).length <= 80) count++;
+  return naming(count);
 }
