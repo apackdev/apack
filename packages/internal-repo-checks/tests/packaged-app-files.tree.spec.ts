@@ -36,6 +36,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 await packagesBuiltOrRefuse();
 
+const terminalIsLinked = fs.lstatSync(path.join(REPO_ROOT, 'node_modules/@apackdev/terminal')).isSymbolicLink();
+
 /** The `files` array electron-builder is given, which is also the data the mutation cases edit a copy of */
 let patterns: string[];
 
@@ -194,9 +196,10 @@ describe("the packaged app's file list", () => {
   /**
    * The terminal broker the app runs, as a packaged app resolves it: `@apackdev/terminal`'s runtime entry, and the
    * platform package it answers the binary from, with the notices beside it and, on Windows, the ConPTY. The
-   * population is the packages as installed here, so this machine's platform package is the one asked about.
+   * population is the packages as installed here, so this machine's platform package is the one asked about. A local
+   * checkout that is linked (`npm run deps:local`) has none, and no app is packaged with one.
    */
-  it('carries the terminal broker where the packaged app resolves it', () => {
+  it.skipIf(terminalIsLinked)('carries the terminal broker where the packaged app resolves it', () => {
     const platformPackage = `node_modules/@apackdev/terminal-${process.platform}-${process.arch}`;
     // Declarations aside, which the app carries of no package
     const installed = population(

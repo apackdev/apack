@@ -7,6 +7,7 @@
 // up front, naming what is stale and the command that fixes it.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { linkedPackageDirectories } from '@apackdev/host/build/linked-packages';
 import { SINGLE_COPY_PACKAGES, extraCopies } from '../../build/prod/single-copy.mjs';
 import { missingBroker } from './broker-installed.mjs';
 
@@ -98,17 +99,12 @@ export function duplicateCopies(repoRoot: string): string[] {
  * deps:local`), with when it was last written. That checkout builds them, and no file here changes when it does.
  */
 export function linkedFiles(repoRoot: string): string[] {
-  const { overrides = {} } = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8')) as {
-    overrides?: Record<string, unknown>;
-  };
-  return Object.values(overrides).flatMap((spec) => {
-    if (typeof spec !== 'string' || !spec.startsWith('file:')) return [];
-    const linked = path.resolve(repoRoot, spec.slice('file:'.length));
-    return fs
+  return linkedPackageDirectories(repoRoot).flatMap((linked) =>
+    fs
       .globSync('**', { cwd: linked, exclude: ['node_modules', '.git'] })
       .sort()
-      .map((file) => writtenAt(path.join(linked, file)));
-  });
+      .map((file) => writtenAt(path.join(linked, file))),
+  );
 }
 
 /** A file outside this checkout, with when it was last written */

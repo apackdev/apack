@@ -97,6 +97,16 @@ it('says nothing where each is built from what is there, whatever app its caller
   expect(await check({ NODE_ENV: 'development', APACK_ENV: 'test', APACK_USER_DATA_DIR: os.tmpdir() })).toEqual({ code: 0, said: '' });
 });
 
+// `npm run test:e2e` builds with the chain, and each test then asks this command whether the packages are built
+it('looks for the same build as the chain makes with a terminal broker of your own named', async () => {
+  const ofThisRun = Object.keys(process.env).filter((name) => /^(APACK_|NODE_ENV$|NODE_OPTIONS$)/.test(name));
+  const { said } = await run(REPO_ROOT, ['scripts/chain.ts', '--dry', '--only', 'package:*'], {
+    ...Object.fromEntries(ofThisRun.map((name) => [name, undefined])),
+    APACK_TERMINAL_BINARY: process.execPath,
+  });
+  expect(said).toMatch(/^0 of [1-9]\d* steps would run$/m);
+});
+
 it('names each that a change to what it is made of has left behind', async () => {
   const { code, said } = await check((await editable()).env);
   expect(said).toContain(`packages/tools: ${EDITED} changed`);

@@ -20,6 +20,7 @@
     "./build/pack-inputs": "./src/build/pack-inputs.ts",
     "./build/pack-receipt": "./src/build/pack-receipt.ts",
     "./build/pack-workdir": "./src/build/pack-workdir.ts",
+    "./build/linked-packages": "./src/build/linked-packages.ts",
     "./build/own-module-specifiers": "./src/build/own-module-specifiers.ts",
     "./build/package-directory": "./src/build/package-directory.ts",
     "./build/packages-built": "./src/build/packages-built.ts",

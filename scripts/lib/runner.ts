@@ -56,6 +56,8 @@ export interface Checkout {
   readonly here: string;
   /** What decides every result besides the files a step names */
   readonly environment?: string;
+  /** What decides that of a check besides, and of no step that builds something (`outputs`) */
+  readonly checkEnvironment?: string;
   /** What each step is told besides its own `env`, which decides nothing */
   readonly env?: Readonly<Record<string, string>>;
 }
@@ -211,7 +213,8 @@ export class Runner {
   #keyOf(step: Step, inputs: Files): string {
     const { run, cwd = '', env = {} } = step;
     const node = [process.version, process.platform, process.arch];
-    return digest([run, cwd, JSON.stringify(env), ...node, this.#at.environment ?? '', ...[...inputs].flat()]);
+    const environment = [this.#at.environment, step.outputs ? undefined : this.#at.checkEnvironment].map((each) => each ?? '');
+    return digest([run, cwd, JSON.stringify(env), ...node, ...environment, ...[...inputs].flat()]);
   }
 
   #outputsOf(step: Step): string | undefined {

@@ -47,6 +47,10 @@ const UNBRIDGED_BY_POLICY = new Map<string, string>([
   ],
   ['@apackdev/host/build/pack-receipt', 'build-time only: what a pack was built from, and whether its build still matches its sources'],
   ['@apackdev/host/build/package-directory', 'build-time only: where an installed package is, for the bundlers and a pack build'],
+  [
+    '@apackdev/host/build/linked-packages',
+    "checkout build tooling: which packages a checkout links from another, for its runner and the window's dev server",
+  ],
   ['@apackdev/host/build/source-resolution', 'host tooling only (CLI, fixture, API boot)'],
   [
     '@apackdev/host/build/specifiers',

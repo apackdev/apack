@@ -35,9 +35,16 @@ async function repository(files: Record<string, string>): Promise<string> {
 async function run(
   root: string,
   steps: Step[],
-  { cores = 4, passes = path.join(root, '.git/passes'), here = path.join(root, '.git/here'), keepGoing = false, environment = '' } = {},
+  {
+    cores = 4,
+    passes = path.join(root, '.git/passes'),
+    here = path.join(root, '.git/here'),
+    keepGoing = false,
+    environment = '',
+    checkEnvironment = '',
+  } = {},
 ): Promise<Record<string, Result['state']>> {
-  const runner = new Runner(steps, { root, passes, here, environment });
+  const runner = new Runner(steps, { root, passes, here, environment, checkEnvironment });
   const results = await runner.run(steps, { cores: () => cores, keepGoing, logs: path.join(here, 'logs'), onEnd: () => {} });
   return Object.fromEntries(results.map(({ step, state }) => [step.name, state]));
 }
@@ -122,6 +129,16 @@ it('runs what reads a build after it, and not again when the next build wrote th
 
   fs.writeFileSync(path.join(root, 'src/a.txt'), 'good, and more\n');
   expect(await run(root, [reader, build])).toEqual({ build: 'passed', reader: 'passed' });
+});
+
+it('runs a check again with what only a check depends on, and builds nothing again for it', async () => {
+  const root = await repository(built);
+  await run(root, [reader, build], { checkEnvironment: 'one broker' });
+  expect(await run(root, [reader, build], { checkEnvironment: 'another' })).toEqual({ build: 'cached', reader: 'passed' });
+  expect(await run(root, [reader, build], { environment: 'STRICT=1', checkEnvironment: 'another' }), 'what decides both').toEqual({
+    build: 'passed',
+    reader: 'passed',
+  });
 });
 
 it('builds again when what it built is gone or was written to', async () => {

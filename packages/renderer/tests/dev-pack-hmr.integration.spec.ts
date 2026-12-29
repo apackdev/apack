@@ -8,8 +8,9 @@ import { createRequire } from 'node:module';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { createServer, normalizePath, type HotPayload, type ViteDevServer } from 'vite';
+import { createServer, isFileLoadingAllowed, normalizePath, type HotPayload, type ViteDevServer } from 'vite';
 import { settles } from '@apackdev/sdk/testing/waiting';
+import { linkedPackageDirectories } from '@apackdev/host/build/linked-packages';
 import { REPO_ROOT } from '@apackdev/host/build/packages-built';
 
 /** One pack the app ships, and one that is not in `packages/` at all, reached the same way */
@@ -17,6 +18,9 @@ const PACKS = [
   { label: 'the pack the app ships', component: 'packages/default-setup/src/features/pages/page.vue' },
   { label: 'a pack outside the workspace', component: 'tests/packs/external-pack/src/features/memos/fe/settings.vue' },
 ];
+
+/** Packages from a local checkout of their repository: none, but after `npm run deps:local` */
+const LINKED = linkedPackageDirectories(REPO_ROOT);
 
 let server: ViteDevServer;
 let cacheDir: string;
@@ -98,8 +102,17 @@ describe('a pack whose source this machine has', () => {
   // The server prepares a package in one go with the rest, so one it first hears of from an open window means doing
   // them again, and that window is reloaded
   it('has the packages it imports prepared before a window asks for them', () => {
-    expect(prepared).toContain('@apackdev/terminal-view');
+    // One that is linked is served as source is, file by file, and there is nothing to prepare
+    const view = fs.realpathSync(path.join(REPO_ROOT, 'node_modules/@apackdev/terminal-view'));
+    expect(prepared.includes('@apackdev/terminal-view')).toBe(!LINKED.includes(view));
     expect(served.filter((name) => !prepared.includes(name))).toEqual([]);
+  });
+
+  // What is not allowed is a 403 in the window, and whatever imports it doesn't load
+  it('may be served the packages that are linked from another checkout, and nothing else out there', () => {
+    const may = (file: string) => isFileLoadingAllowed(server.config, normalizePath(file));
+    expect(LINKED.filter((directory) => !may(path.join(directory, 'package.json')))).toEqual([]);
+    expect(may(path.join(path.dirname(REPO_ROOT), 'elsewhere', 'package.json'))).toBe(false);
   });
 
   it.each(PACKS)("has $label in the renderer's own module graph, accepting its own updates", ({ component }) => {

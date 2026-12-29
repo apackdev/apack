@@ -119,7 +119,8 @@ describe('where the broker listens', () => {
  * since `@apackdev/terminal` answers the path in the platform package the lockfile pins beside it.
  */
 describe('where the broker binary comes from', () => {
-  it('is the build @apackdev/terminal installed', () => {
+  // Whoever names a build of their own runs these specs on it, and a local checkout's package holds none to compare
+  it.skipIf(process.env.APACK_TERMINAL_BINARY)('is the build @apackdev/terminal installed', () => {
     const shipped = packagedBrokerBinary();
     expect(shipped, 'no broker is installed for this platform: `npm ci`').toBeTruthy();
 

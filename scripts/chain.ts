@@ -2,7 +2,7 @@
 // `npm run chain`: runs the builds and checks in `lib/steps.ts`, each only when something it reads has changed. How a
 // step is known to have passed is in `lib/runner.ts`.
 import { parseArgs } from 'node:util';
-import { allPassed, holdCheckout, openRunner, Refusal, runCommand, runSteps } from './lib/run-steps.ts';
+import { allPassed, brokerNamedOrRefuse, holdCheckout, openRunner, Refusal, runCommand, runSteps } from './lib/run-steps.ts';
 import { needsOf, withNeeds, type Runner, type Step } from './lib/runner.ts';
 import { STEPS, stepsNamed } from './lib/steps.ts';
 
@@ -64,6 +64,7 @@ await runCommand(async () => {
     return 0;
   }
   const steps = stepsNamed(only);
+  brokerNamedOrRefuse();
   if (dry) {
     console.log(plan(openRunner(STEPS), withNeeds(steps, STEPS), all));
     return 0;
