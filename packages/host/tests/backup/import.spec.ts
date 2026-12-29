@@ -1,6 +1,6 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { EARS } from '@apackdev/sdk/ears';
 import { bindHost } from '@apackdev/sdk/runtime';
 import { unbindHost } from '@apackdev/sdk/runtime/internals';
@@ -11,7 +11,7 @@ import { openDatabaseStore, readDatabase, type OpenStore } from '../../src/datab
 import { readInstalledSchema } from '../../src/database/schema.ts';
 import { createSettingsBackupValidator } from '../../src/features/settings/be/backup.ts';
 import { settingsCatalogOf } from '../../src/packs/catalog.ts';
-import { createPackRegistry } from '../../src/packs/registry.ts';
+import { createPackRegistry, type PackRegistry } from '../../src/packs/registry.ts';
 import type { StopPack } from '../../src/packs/runtime/start.ts';
 import { createHostRuntime } from '../../src/services/index.ts';
 import { _openTestRunHistory, testRootEvents } from '@apackdev/sdk/testing';
@@ -65,7 +65,14 @@ async function fixture(settings: unknown = {}) {
   return { backup, store, engine: store.engine, notes: store.ears, current, media: paths.media, folder: path.dirname(paths.database) };
 }
 
-function appData(f: Awaited<ReturnType<typeof fixture>>, packs = createPackRegistry(), stopPack: StopPack = async () => {}) {
+function servicesOver(
+  f: Awaited<ReturnType<typeof fixture>>,
+  {
+    packs = createPackRegistry(),
+    stopPack = async () => {},
+    endWork = async () => {},
+  }: { packs?: PackRegistry; stopPack?: StopPack; endWork?: () => Promise<void> } = {},
+) {
   vi.stubEnv('APACK_ENV', 'test');
   vi.stubEnv('APACK_USER_DATA_DIR', f.current);
   const runtime = createHostRuntime({
@@ -73,12 +80,14 @@ function appData(f: Awaited<ReturnType<typeof fixture>>, packs = createPackRegis
     data: f.store,
     packs,
     stopPack,
+    endWork,
     appVersion: '1.0.0',
     transport: { rootEvents: testRootEvents },
   });
   bindHost(runtime);
-  return runtime.services.appData;
+  return runtime.services;
 }
+const appData = (...of: Parameters<typeof servicesOver>) => servicesOver(...of).appData;
 
 it('names the pack whose rows it brings back while that doesn’t run, and only the type of rows no pack declared', async () => {
   const f = await fixture();
@@ -95,7 +104,7 @@ it('names the pack whose rows it brings back while that doesn’t run, and only 
     packsDir,
     new Map([['notebook', { id: 'notebook', name: 'Notebook', version: '1.0.0', dir, enabled: false, installedAt: '' }]]),
   );
-  const service = appData(f, packs);
+  const service = appData(f, { packs });
 
   const backup = await service.exportBackup(tempDir('settings-backup-made-'), { name: 'made here' });
   expect((await service.importBackup(backup)).unknownEntityTypes).toEqual([
@@ -118,10 +127,58 @@ it('stops a pack of which a migration fails over the rows it brings back, and br
   vi.spyOn(console, 'log').mockImplementation(() => {});
   vi.spyOn(console, 'error').mockImplementation(() => {});
 
-  await appData(f, packs, stopped).importBackup(f.backup);
+  await appData(f, { packs, stopPack: stopped }).importBackup(f.backup);
 
   expect(stopped.mock.calls).toEqual([['notebook', 'its migration to 1.0.0 failed: no title in Note-candidate']]);
   expect(f.notes.query.of('Note').ids()).toEqual(['Note-candidate']);
+});
+
+describe('what the packs are doing as a backup is restored', () => {
+  /** What happens, in order, each with the notes there are at that time */
+  async function restoring(settings?: unknown) {
+    const f = await fixture(settings);
+    const order: string[] = [];
+    const now = (what: string) => void order.push(`${what}, over ${f.notes.query.of('Note').ids().join(' ')}`);
+    const packs = createPackRegistry();
+    const later = () => new Promise((resolve) => setImmediate(resolve));
+    packs.registerPack(testPack({ id: 'notebook', onInit: () => now('started'), onShutdown: () => later().then(() => now('ended')) }));
+    const services = servicesOver(f, { packs, endWork: () => later().then(() => now('its systems at rest')) });
+    const stopHearing = testRootEvents.onSystemSend(({ to, event }) => now(`${to} told ${JSON.stringify(event)}`));
+    onTestFinished(stopHearing);
+    return { ...f, services, order };
+  }
+  const ended = ['its systems at rest, over Note-current', 'ended, over Note-current'];
+  const told = (over: string) => `host/bus told {"type":"DATA_REPLACED","by":"restore"}, over ${over}`;
+
+  it('has ended before any of the data is replaced, and they start over what was restored', async () => {
+    const { services, backup, order } = await restoring();
+    await services.appData.importBackup(backup);
+    expect(order.slice(0, 2).toSorted()).toEqual(ended.toSorted());
+    expect(order.slice(2)).toEqual(['started, over Note-candidate', told('Note-candidate')]);
+  });
+
+  it('starts again over the data there was, where the backup could not be put in its place', async () => {
+    const { services, backup, engine, order } = await restoring();
+    vi.spyOn(engine.admin, 'replaceWith').mockImplementationOnce(() => {
+      throw new Error('candidate refused');
+    });
+    await expect(services.appData.importBackup(backup)).rejects.toThrow('candidate refused');
+    expect(order.slice(2)).toEqual(['started, over Note-current', told('Note-current')]);
+  });
+
+  it('is left alone by a backup that is refused', async () => {
+    const { services, backup, order } = await restoring({ app: { projects: 'invalid' } });
+    await expect(services.appData.importBackup(backup)).rejects.toThrow();
+    expect(order).toEqual([]);
+  });
+});
+
+it('leaves the run history alone that a backup has none of', async () => {
+  const f = await fixture();
+  const { appData: service, runHistory } = servicesOver(f);
+  const { id } = runHistory.start({ kind: 'flow', label: 'Goes on' });
+  await service.importBackup(f.backup);
+  expect(runHistory.get(id)).toMatchObject({ status: 'active' });
 });
 
 it('restores the incumbent when installing the imported data fails', async () => {
@@ -183,6 +240,15 @@ it('installs the validated copy even when the original backup is removed after p
   });
   expect(notes.query.of('Note').ids()).toEqual(['Note-candidate']);
   expect(fs.readFileSync(path.join(media, 'asset.txt'), 'utf8')).toBe('candidate');
+});
+
+it('leaves a backup as it is that is reached by a link, its pictures too', async () => {
+  const { backup, engine, notes, media } = await fixture();
+  const link = path.join(tempDir('settings-backup-link-'), 'latest');
+  fs.symlinkSync(backup, link, 'junction');
+  await importDatabase({ database: databaseBackupStore(engine) }, link, media, { validate, log });
+  expect(notes.query.of('Note').ids()).toEqual(['Note-candidate']);
+  for (const dir of [media, path.join(backup, 'media')]) expect(fs.readFileSync(path.join(dir, 'asset.txt'), 'utf8')).toBe('candidate');
 });
 
 it('restores live data and the absence of media when accepting the imported data fails', async () => {

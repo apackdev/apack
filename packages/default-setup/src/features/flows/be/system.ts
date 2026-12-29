@@ -14,13 +14,13 @@ import { findCatalog, findFlows, findPackStep } from '#features/flows/find.ts';
 import { stepInWords } from '#features/flows/model/catalog.ts';
 import { withNotice, withoutSeen, type Notice } from '#features/flows/model/notices.ts';
 import { createFlowEngine, type FailedRun, type FlowEngine } from '#features/flows/run/engine.ts';
-import { historyLog } from '#features/flows/run/history.ts';
+import { historyLog, isRun } from '#features/flows/run/history.ts';
 import { performStep } from '#features/flows/run/steps.ts';
 import type { Contract } from './contract.ts';
 
 const logger = createLogger('flows');
 
-/** The engine of the system that is running */
+/** The engine that runs the flows, while they run */
 let engine: FlowEngine | undefined;
 
 /**
@@ -44,33 +44,58 @@ interface FlowsShape {
     notices: readonly Notice[];
   };
   internal: { type: 'RUN_FAILED' } & FailedRun;
+  states: {
+    running: {};
+    /** All of the data is being replaced, so nothing runs that could write in it */
+    waiting: {};
+  };
 }
 
 export const flowsSystem: SystemOf<Contract, FlowsShape> = state<
   FlowsShape,
   | IncomingOnlyEventsOf<Contract>
-  | Extract<HostLifecycleEvents, { type: 'CLIENT_CONNECTED' | 'PACK_CHANGED' | 'DATA_REPLACED' | 'FEATURE_SETTINGS_UPDATED' }>,
+  | Extract<
+      HostLifecycleEvents,
+      { type: 'CLIENT_CONNECTED' | 'PACK_CHANGED' | 'DATA_REPLACING' | 'DATA_REPLACED' | 'FEATURE_SETTINGS_UPDATED' }
+    >,
   NormalizeAsks<ContractAsks<Contract>>
 >()({
   data: { isAppStarted: false, notices: [] },
-  setup: ({ raise }) => {
-    const started = createFlowEngine({
-      tools: {
-        log: historyLog,
-        perform: (step, data, scope) => performStep(step, data, scope, { script: findScript, packStep: findPackStep, servicesFor }),
-        words: (step) => stepInWords(findCatalog(), step),
+  initial: 'running',
+  states: {
+    running: {
+      setup: ({ raise }) => {
+        const started = createFlowEngine({
+          tools: {
+            log: historyLog,
+            perform: (step, data, scope) => performStep(step, data, scope, { script: findScript, packStep: findPackStep, servicesFor }),
+            words: (step) => stepInWords(findCatalog(), step),
+          },
+          warn: (message, details) => logger.warn(message, details),
+          failed: (run) => raise({ type: 'RUN_FAILED', ...run }),
+        });
+        engine = started;
+        started.setPaused(settingsOf('flows').get().isPaused);
+        started.setFlows(findFlows());
+        const watching = boundEars().watch(findFlows, (flows) => started.setFlows(flows), { label: 'flows · what runs' });
+        return () => {
+          engine = undefined;
+          watching.stop();
+          return started.close();
+        };
       },
-      warn: (message, details) => logger.warn(message, details),
-      failed: (run) => raise({ type: 'RUN_FAILED', ...run }),
-    });
-    engine = started;
-    started.setPaused(settingsOf('flows').get().isPaused);
-    started.setFlows(findFlows());
-    const watching = boundEars().watch(findFlows, (flows) => started.setFlows(flows), { label: 'flows · what runs' });
-    return () => {
-      watching.stop();
-      return started.close();
-    };
+      // Its runs end here, before the data goes that they are at
+      on: { DATA_REPLACING: () => ({ at: 'waiting' }) },
+    },
+    waiting: {
+      on: {
+        // What the person hasn't looked at yet may be of a run that is gone
+        DATA_REPLACED: (_event, { data }) => ({
+          at: 'running',
+          data: { notices: data.notices.filter(({ run }) => run === undefined || isRun(run)) },
+        }),
+      },
+    },
   },
   on: {
     // A run is in the history from its start, and the history takes nothing while this step's unit is open
@@ -87,10 +112,6 @@ export const flowsSystem: SystemOf<Contract, FlowsShape> = state<
     PACK_CHANGED: () => {
       engine?.setFlows(findFlows());
     },
-    // What a run holds of the old rows is gone
-    DATA_REPLACED: () => {
-      engine?.stopAll();
-    },
     FEATURE_SETTINGS_UPDATED: () => {
       engine?.setPaused(settingsOf('flows').get().isPaused);
     },
@@ -101,7 +122,7 @@ export const flowsSystem: SystemOf<Contract, FlowsShape> = state<
     }),
   },
   answers: {
-    stop: ({ run }) => engine!.stop(run),
+    stop: ({ run }) => engine?.stop(run) ?? false,
     seen: ({ run }, { data }) => answered(null, { data: { notices: withoutSeen(data.notices, run) } }),
   },
 });

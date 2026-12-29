@@ -39,6 +39,7 @@ function startApp({ userDataDir }: { userDataDir?: string } = {}) {
     appVersion: '1.0.0',
     packs,
     stopPack: async () => {},
+    endWork: async () => {},
   });
   undo.push(bindHost(runtime));
   const bus: BackendBus = createBus({

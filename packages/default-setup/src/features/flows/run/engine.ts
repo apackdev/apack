@@ -20,11 +20,9 @@ export interface FlowEngine {
   runNow(flow: RunnableFlow, trigger: FlowTrigger, payload: unknown): string;
   /** Ends a run where it is. False for one that isn't going on */
   stop(runId: string): boolean;
-  /** Ends every run, with what waits for them */
-  stopAll(): void;
   /** Paused, every run is held before its next step. What happens meanwhile waits, and a schedule that comes is missed */
   setPaused(isPaused: boolean): void;
-  /** Ends every run and starts no other. Settles once they have all ended */
+  /** Ends every run, with what waits for them, and starts no other. Settles once they have all ended */
   close(): Promise<void>;
 }
 
@@ -82,7 +80,10 @@ interface Lane {
 }
 
 export function createFlowEngine({ tools, clock = realClock, warn = () => {}, failed = () => {} }: FlowEngineOptions): FlowEngine {
-  /** Runs something as no part of what called it: a run is not in the script whose event started it */
+  /**
+   * Runs something as part of what made this engine, and of nothing that called it. So a run is not in the script whose event
+   * started it, and what is left of one is refused once that is over (`DATA_REPLACING`)
+   */
   const apart = AsyncLocalStorage.snapshot();
   let flows: ReadonlyMap<string, KnownFlow> = new Map();
   let isClosed = false;
@@ -224,9 +225,6 @@ export function createFlowEngine({ tools, clock = realClock, warn = () => {}, fa
       const run = runs.get(runId);
       run?.stop.abort(new Error('The run was stopped'));
       return run !== undefined;
-    },
-    stopAll() {
-      stopRuns(() => true);
     },
     setPaused(isPaused) {
       if (isPaused) pause ??= Promise.withResolvers();

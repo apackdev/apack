@@ -34,6 +34,7 @@ async function host(machineTheme?: () => Theme) {
     appVersion: '1.2.3',
     packs: createPackRegistry(),
     stopPack: async () => {},
+    endWork: async () => {},
     ...(machineTheme && { machineTheme }),
   });
   afterwards(leaveTerminals);

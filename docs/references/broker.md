@@ -57,6 +57,7 @@ session at a time and outlasts it:
 | Its shell ends in any other way | It stays, with what was on its screen, until a person restarts it or closes it |
 | A person restarts it | The shell that still runs is ended, and a new session begins, under what its recording holds if it has one |
 | The backend starts, and terminals are restored | It goes on with the session it had, if that still runs, and gets a new one otherwise. One on a target waits for a person |
+| A backup is restored | One that is open goes on, and has its row again. Those that only the backup has come back as at a start |
 
 "Terminals are restored" is the setting "Restore terminals on startup". With it off, the terminals of an earlier run are
 not brought back.

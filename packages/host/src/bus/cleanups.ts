@@ -3,33 +3,43 @@
 //
 // **They are heard of where a `setup` runs.** The state runtime calls a cleanup and goes on, whatever that returns. But it
 // runs each `setup`, at any depth, in a write unit the bus gives it, so what a `setup` returns passes through here first.
-import type { Transact } from '@apackdev/state';
 
 const isPromise = (value: unknown): value is PromiseLike<unknown> =>
   typeof (value as { then?: unknown } | null | undefined)?.then === 'function';
 
 export interface Cleanups {
-  /** `transact` for the state runtime, which has the cleanups of the states it runs heard here */
-  heardIn(transact: Transact): Transact;
-  /** Settles once every cleanup that has begun has ended. The state runtime reports one that failed */
+  /**
+   * What a write unit of the state runtime returned, to give back to it. A `setup`'s cleanup is heard here from then on,
+   * and `over` is called once it has ended. The state runtime reports one that failed
+   */
+  heard<Returned>(returned: Returned, over: () => void): Returned;
+  /** Settles once every cleanup that has begun has ended */
   ended(): Promise<void>;
 }
 
 export function createCleanups(): Cleanups {
   const underWay = new Set<Promise<unknown>>();
-  const heard = (cleanup: () => unknown) => () => {
-    const left = cleanup();
-    if (!isPromise(left)) return undefined;
-    const ending = Promise.resolve(left);
-    const over = () => void underWay.delete(ending);
-    underWay.add(ending);
-    ending.then(over, over);
-    return ending;
-  };
   return {
-    heardIn: (transact) => (unit) => {
-      const returned = transact(unit);
-      return typeof returned === 'function' ? (heard(returned as () => unknown) as typeof returned) : returned;
+    heard(returned, over) {
+      if (typeof returned !== 'function') return returned;
+      const cleanup = () => {
+        let left: unknown;
+        try {
+          left = (returned as () => unknown)();
+        } finally {
+          if (!isPromise(left)) over();
+        }
+        if (!isPromise(left)) return undefined;
+        const ending = Promise.resolve(left);
+        const hasEnded = () => {
+          underWay.delete(ending);
+          over();
+        };
+        underWay.add(ending);
+        ending.then(hasEnded, hasEnded);
+        return ending;
+      };
+      return cleanup as typeof returned;
     },
     async ended() {
       await Promise.allSettled(underWay);

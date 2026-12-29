@@ -1,6 +1,6 @@
 // What the backend's systems are told about the app rather than asked: a client connected, a pack's frontend loaded
-// in one, a pack changed, the data was replaced or changed elsewhere, systems were started while a client is here. Each
-// fact reaches every running system it concerns, and once a client has connected those systems are asked to publish
+// in one, a pack changed, the data is about to be replaced, was replaced or changed elsewhere, systems were started while
+// a client is here. Each fact reaches every running system it concerns, and once a client has connected those systems are asked to publish
 // (`SEND_STATE`) — except a pack whose frontend the client is still loading, whose systems are told and asked once it
 // says it has (`PACK_CLIENT_CONNECTED`). It keeps that and nothing else: whoever runs the systems says which run.
 import type { Message } from '@apackdev/sdk/events';
@@ -32,6 +32,8 @@ export interface Announcer {
   clientConnected(): void;
   packClientConnected(packId: string): void;
   fact(fact: BusFact): void;
+  /** All of the data is about to be replaced, which leaves nothing to publish */
+  dataReplacing(): void;
   /** Systems started while a client is here are told it is and asked to publish */
   systemsStarted(systemIds: readonly string[]): void;
   /** A pack's systems are starting again: its frontend is awaited when a client loads it */
@@ -92,6 +94,9 @@ export function createAnnouncer(options: AnnouncerOptions): Announcer {
       const running = [...options.systemIds()];
       tellRunning(running, fact);
       if (clientSeen) askToPublish(publishable(running));
+    },
+    dataReplacing() {
+      tellRunning(options.systemIds(), { type: 'DATA_REPLACING' });
     },
     systemsStarted(systemIds) {
       if (!clientSeen) return;

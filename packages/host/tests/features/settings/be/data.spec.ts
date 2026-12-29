@@ -7,7 +7,7 @@ import {
   BackupExistsError,
   UnknownBackupDatabasesError,
   type AppDataService,
-  type BackupSummary,
+  type BackupInspection,
   type RestoredBackup,
 } from '@apackdev/sdk/services';
 import { startTestRuntime, takeSystemErrors } from '@apackdev/sdk/testing';
@@ -15,8 +15,8 @@ import { createPackRegistry } from '../../../../src/packs/registry.ts';
 import { runHostFeatures } from '../../host-features.ts';
 
 const FOLDER = path.resolve('/backups');
-const SUMMARY: BackupSummary = { timestamp: 1, databases: ['database'], size: 10, hasMedia: false };
-const RESTORED: RestoredBackup = { databases: ['database'], missingDatabases: [], unknownEntityTypes: [] };
+const FOUND: BackupInspection = { found: { timestamp: 1, parts: ['database'], missing: [], unknownDatabases: [], size: 10 } };
+const RESTORED: RestoredBackup = { parts: ['database'], missing: [], unknownEntityTypes: [] };
 
 const registry = createPackRegistry();
 /** What the app does with its data in the running case, and what it was asked for */
@@ -37,7 +37,7 @@ startTestRuntime({
         reset: noted('reset'),
         exportBackup: noted('exportBackup'),
         importBackup: noted('importBackup'),
-        readBackupSummary: noted('readBackupSummary'),
+        inspectBackup: noted('inspectBackup'),
       },
     ],
   ]),
@@ -50,7 +50,7 @@ beforeEach(() => {
     reset: async () => {},
     exportBackup: async (folder, { name = 'by the time' } = {}) => path.join(folder, name),
     importBackup: async () => RESTORED,
-    readBackupSummary: async () => SUMMARY,
+    inspectBackup: async () => FOUND,
   };
   asked = [];
   host = runHostFeatures(registry);
@@ -105,11 +105,11 @@ describe('the folder a person wrote', () => {
   ])('%j is %s, to back up into, to look at and to restore from', async (written, folder) => {
     expect(await host.ask('settings', 'exportBackup', { folder: written })).toEqual({ ok: true, value: path.join(folder, 'by the time') });
     expect(await host.ask('settings', 'importBackup', { folder: written })).toEqual({ ok: true, value: RESTORED });
-    expect(await backupIn(written)).toEqual(SUMMARY);
+    expect(await backupIn(written)).toEqual(FOUND);
     expect(asked.map(([name, at]) => [name, at])).toEqual([
       ['exportBackup', folder],
       ['importBackup', folder],
-      ['readBackupSummary', folder],
+      ['inspectBackup', folder],
     ]);
   });
 
@@ -117,7 +117,7 @@ describe('the folder a person wrote', () => {
     const refused = { ok: false, failure: { kind: 'folder', message: "Enter the folder's full path." } };
     expect(await host.ask('settings', 'exportBackup', { folder: written })).toEqual(refused);
     expect(await host.ask('settings', 'importBackup', { folder: written })).toEqual(refused);
-    expect(await backupIn(written)).toBeNull();
+    expect(await backupIn(written)).toEqual({ problem: "Enter the folder's full path." });
     expect(asked).toEqual([]);
   });
 });
@@ -157,8 +157,8 @@ describe('a backup', () => {
 describe('restoring', () => {
   it('answers what came back', async () => {
     const restored: RestoredBackup = {
-      databases: ['database'],
-      missingDatabases: ['runHistory'],
+      parts: ['database'],
+      missing: ['runHistory'],
       unknownEntityTypes: [{ type: 'Bookmark', count: 3, pack: 'Bookmarks' }],
     };
     does.importBackup = async () => restored;
@@ -172,7 +172,7 @@ describe('restoring', () => {
     };
     expect(await host.ask('settings', 'importBackup', { folder: FOLDER })).toEqual({
       ok: false,
-      failure: { kind: 'unknown-databases', message: expect.stringContaining('searchIndex'), databases: ['searchIndex'] },
+      failure: { kind: 'unknown-databases', message: expect.stringContaining('searchIndex') },
     });
     expect(await host.ask('settings', 'importBackup', { folder: FOLDER, skipUnknownDatabases: true })).toEqual({
       ok: true,
@@ -296,11 +296,12 @@ describe('what is being done with the data', () => {
   });
 });
 
-it('shows that a folder holds no backup, and why it cannot be looked at', async () => {
-  does.readBackupSummary = async (folder) => {
+it('shows why there is no backup in a folder, and what went wrong as it was looked at', async () => {
+  const none = { problem: 'No backup found' };
+  does.inspectBackup = async (folder) => {
     if (folder === FOLDER) throw new Error('not allowed');
-    return null;
+    return none;
   };
-  expect(await backupIn(path.join(FOLDER, 'other'))).toBeNull();
+  expect(await backupIn(path.join(FOLDER, 'other'))).toEqual(none);
   await expect(backupIn(FOLDER)).rejects.toThrow('not allowed');
 });

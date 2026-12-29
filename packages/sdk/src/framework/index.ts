@@ -1,5 +1,11 @@
 // How a pack is known to the app: what it says of itself, and the code behind that.
-export { SYSTEM_EVENT_TYPES, type HostLifecycleEvents, type SystemContract, type StateMatchesContract } from './define-system.ts';
+export {
+  SYSTEM_EVENT_TYPES,
+  type DataReplacedBy,
+  type HostLifecycleEvents,
+  type StateMatchesContract,
+  type SystemContract,
+} from './define-system.ts';
 export type { ArrayChanges, DiffResult } from '../utils/change-detection.ts';
 export { isState } from '../state-guard.ts';
 

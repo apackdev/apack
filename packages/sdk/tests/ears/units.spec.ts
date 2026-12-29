@@ -4,11 +4,13 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   _assertNoUnit,
   _bindEars,
-  _registerEnforcedWriteUnitReader,
+  _registerWritingWork,
   afterCommit,
   savepoint,
+  WriteAfterEndError,
   WriteInsideUnitError,
   WriteOutsideUnitError,
+  WROTE_AFTER_ITS_END,
   WROTE_INSIDE_A_STEP,
   WROTE_OUTSIDE_A_STEP,
   type AppEars,
@@ -66,10 +68,10 @@ describe('a write outside a unit', () => {
     expect(() => ears.update(id, { title: 'bare' })).toThrow(WriteOutsideUnitError);
   });
 
-  it('is refused while a reader of the context says so, and as the runtime is told', () => {
+  it('is refused while what writes is known to need one, and as the runtime is told', () => {
     const { ears } = open();
     let isStep = true;
-    const forget = _registerEnforcedWriteUnitReader(() => isStep);
+    const forget = _registerWritingWork(() => (isStep ? { needsUnits: true, isOver: false } : undefined));
     try {
       expect(() => note(ears, 'a')).toThrow(WriteOutsideUnitError);
       isStep = false;
@@ -81,6 +83,34 @@ describe('a write outside a unit', () => {
     expect(() => note(ears, 'b')).toThrow(WriteOutsideUnitError);
     expect(ears.requireUnits(false)).toBe(true);
     note(ears, 'b');
+  });
+});
+
+describe('a write by what is over', () => {
+  it('is refused in a unit too, which keeps nothing, and nobody else’s is', () => {
+    const { ears } = open();
+    const id = note(ears, 'a');
+    let isOver = false;
+    const forget = _registerWritingWork(() => ({ needsUnits: false, isOver }));
+    try {
+      ears.update(id, { title: 'b' });
+      isOver = true;
+      expect(() => ears.update(id, { title: 'c' })).toThrow(WriteAfterEndError);
+      expect(() => ears.transact(() => ears.update(id, { title: 'c' }))).toThrow(`${WROTE_AFTER_ITS_END}: Cannot call update()`);
+      isOver = false;
+      expect(() =>
+        ears.transact(() => {
+          ears.update(id, { title: 'c' });
+          isOver = true;
+          ears.trash(id);
+        }),
+      ).toThrow(WriteAfterEndError);
+    } finally {
+      forget();
+    }
+    expect(titleOf(ears, id)).toBe('b');
+    ears.update(id, { title: 'c' });
+    expect(titleOf(ears, id)).toBe('c');
   });
 });
 

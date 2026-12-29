@@ -470,18 +470,38 @@ export type Contract = {
 export const flowsSystem: SystemOf<Contract, FlowsShape> = state<
   FlowsShape,
   | IncomingOnlyEventsOf<Contract>
-  | Extract<HostLifecycleEvents, { type: 'CLIENT_CONNECTED' | 'PACK_CHANGED' | 'DATA_REPLACED' | 'FEATURE_SETTINGS_UPDATED' }>,
+  | Extract<
+      HostLifecycleEvents,
+      { type: 'CLIENT_CONNECTED' | 'PACK_CHANGED' | 'DATA_REPLACING' | 'DATA_REPLACED' | 'FEATURE_SETTINGS_UPDATED' }
+    >,
   NormalizeAsks<ContractAsks<Contract>>
 >()({
   data: { isAppStarted: false, notices: [] },
-  setup: ({ raise }) => {
+  initial: 'running',
+  states: {
+    running: {
+      setup: ({ raise }) => {
 // …
-    started.setFlows(findFlows());
-    const watching = boundEars().watch(findFlows, (flows) => started.setFlows(flows), { label: 'flows · what runs' });
-    return () => {
-      watching.stop();
-      return started.close();
-    };
+        started.setFlows(findFlows());
+        const watching = boundEars().watch(findFlows, (flows) => started.setFlows(flows), { label: 'flows · what runs' });
+        return () => {
+          engine = undefined;
+          watching.stop();
+          return started.close();
+        };
+      },
+      // Its runs end here, before the data goes that they are at
+      on: { DATA_REPLACING: () => ({ at: 'waiting' }) },
+    },
+    waiting: {
+      on: {
+        // What the person hasn't looked at yet may be of a run that is gone
+        DATA_REPLACED: (_event, { data }) => ({
+          at: 'running',
+// …
+        }),
+      },
+    },
   },
   on: {
     // A run is in the history from its start, and the history takes nothing while this step's unit is open
@@ -489,16 +509,13 @@ export const flowsSystem: SystemOf<Contract, FlowsShape> = state<
       afterCommit(() => engine?.emit({ name, payload }, flow));
     },
 // …
-    DATA_REPLACED: () => {
-      engine?.stopAll();
-    },
     FEATURE_SETTINGS_UPDATED: () => {
       engine?.setPaused(settingsOf('flows').get().isPaused);
     },
   },
 // …
   answers: {
-    stop: ({ run }) => engine!.stop(run),
+    stop: ({ run }) => engine?.stop(run) ?? false,
 // …
   },
 });
@@ -508,6 +525,10 @@ export const flowsSystem: SystemOf<Contract, FlowsShape> = state<
   of the app's own events that it handles, and what it answers.
 - **What `setup` starts, the function it returns ends.** When something still has to be written then, that function
   returns a promise, and an app that closes waits for it. `onShutdown` may do the same.
+- **A machine that keeps something running has a state for it**, as `running` here, which `DATA_REPLACING` ends. The app
+  waits for its cleanup, and only then puts other data in place. What the state started can't write from then on: its code
+  may run on, and each write throws (`WriteAfterEndError`). A command that still runs is stopped as well, and needs
+  nothing for it.
 - **A handler that only does something is a block**, as these are. What a handler answers is where the machine goes, and
   the answer of a call says nothing of that, so `apack pack validate` warns of one written `=> tell(…)`.
 - **An ask is answered under `answers`**, which returns the answer or throws a refusal, like a command. To whoever asks
@@ -524,7 +545,8 @@ A machine may also hear what the app tells all of them. Most need none of it:
 
 | Event | |
 |---|---|
-| `DATA_REPLACED` | Every row is another, after a reset or a restored backup. Let go of work over rows that are gone |
+| `DATA_REPLACING` | All of the data is about to go, for a reset or a restored backup. End what writes, and begin nothing |
+| `DATA_REPLACED` | That is over: every row is another, or, where it failed, as it was. `by` says what did it. Begin again, and let go of what you hold of rows that are gone |
 | `PACK_CHANGED` | A pack came, went or was loaded again |
 | `FEATURE_SETTINGS_UPDATED` | The settings of the machine's own feature changed |
 | `CLIENT_CONNECTED` | A window came |
@@ -728,7 +750,8 @@ export const projections = {
 };
 ```
 
-- `onInit` runs each time the pack starts, before its migrations, as one unit. `onShutdown` runs when it stops.
+- `onInit` runs each time the pack starts, before its migrations, as one unit. `onShutdown` runs when it stops. A reset and
+  a restored backup do both, one before and one after.
 
 ## What the app does for it
 

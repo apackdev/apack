@@ -1,4 +1,5 @@
 import type { SystemOf } from '@apackdev/sdk/define';
+import type { HostLifecycleEvents } from '@apackdev/sdk/framework';
 import { state } from '#generated/state.ts';
 import { tellOf } from './changes.ts';
 import type { PageId } from './entities.ts';
@@ -8,7 +9,7 @@ import { emptyOfOld } from './trash.ts';
 /** What the feature tells it of itself (`userChanged`) */
 export type PagesIncoming = { type: 'USER_CHANGED'; id: PageId };
 
-type Events = PagesIncoming | { type: 'PACK_CHANGED'; packId: string } | { type: 'DATA_REPLACED' };
+type Events = PagesIncoming | Extract<HostLifecycleEvents, { type: 'PACK_CHANGED' | 'DATA_REPLACED' }>;
 
 /** How long the user has to leave a page alone for the flows to hear that it was changed */
 const LEFT_ALONE_MS = 30_000;
@@ -42,8 +43,9 @@ export const pagesSystem: SystemOf<{ incoming: PagesIncoming }> = state<
     PACK_CHANGED: (_event, { reload }) => {
       reload('shipped');
     },
-    // The data that is here now may know nothing of them
-    DATA_REPLACED: (_event, { reload }) => {
+    // The data that is here now may know nothing of those that packs ship, nor of what the user changed before
+    DATA_REPLACED: (_event, { disarm, reload }) => {
+      disarm('leftAlone');
       reload('shipped');
     },
   },

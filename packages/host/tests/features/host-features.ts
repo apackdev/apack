@@ -13,7 +13,7 @@ type HostFeature = 'application' | 'developer' | 'help' | 'packs' | 'secrets' | 
 
 export function runHostFeatures(registry: PackRegistry, runs?: Parameters<typeof hostPack>[0]) {
   registry.registerPack(hostPack(runs));
-  const commands = createCommandRunner(registry, transact);
+  const commands = createCommandRunner(registry, { transact, beginWork: () => ({ run: (code) => code(), end: () => {} }) });
   const stopCommands = commands.open();
   const views = createViewHost({ ears: boundEars, packs: registry });
 

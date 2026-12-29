@@ -1,7 +1,8 @@
 // Units of writes: what waits for one to commit, and the refusal of a write on the wrong side of one. A step of a machine and
 // a command run in a unit, so a row that is written outside was written after an `await`, where nothing undoes it when what
 // it belongs to fails. What is kept elsewhere than in the data is the other way around: written inside a unit, it would stay
-// when the unit is undone.
+// when the unit is undone. And what was ended so that all of the data could be replaced writes nothing into what came in its
+// place, though its code may still run.
 
 /** The code of the refusal of a write outside a unit */
 export const WROTE_OUTSIDE_A_STEP = 'WROTE_OUTSIDE_A_STEP';
@@ -30,22 +31,43 @@ export class WriteInsideUnitError extends Error {
   }
 }
 
-const enforcedScopeReaders = new Set<() => boolean>();
+/** The code of the refusal of a write by what was ended before all of the data was replaced */
+export const WROTE_AFTER_ITS_END = 'WROTE_AFTER_ITS_END';
+
+export class WriteAfterEndError extends Error {
+  readonly code = WROTE_AFTER_ITS_END;
+
+  constructor(operation: string) {
+    super(
+      `${WROTE_AFTER_ITS_END}: Cannot call ${operation}() from what was ended before all of the data was reset or restored from a `
+        + 'backup. Stop when the `signal` you were given aborts.',
+    );
+    this.name = 'WriteAfterEndError';
+  }
+}
+
+/** What the code that runs now is part of, as far as a write asks */
+export interface _WritingWork {
+  /** Whether it has to write in units */
+  readonly needsUnits: boolean;
+  /** Whether it was ended, and all of the data was replaced since it began */
+  readonly isOver: boolean;
+}
+
+const workReaders = new Set<() => _WritingWork | undefined>();
 
 /**
- * Registers a reader of the async context, which says whether what runs now has to write in units. It is Node's, and
- * a window loads this module.
+ * Registers a reader of the async context, which says what the code that runs now is part of. It is Node's, and a window
+ * loads this module.
  *
  * @internal
  */
-export function _registerEnforcedWriteUnitReader(read: () => boolean): () => void {
-  enforcedScopeReaders.add(read);
+export function _registerWritingWork(read: () => _WritingWork | undefined): () => void {
+  workReaders.add(read);
   return () => {
-    enforcedScopeReaders.delete(read);
+    workReaders.delete(read);
   };
 }
-
-const isScopeEnforced = (): boolean => enforcedScopeReaders.values().some((read) => read());
 
 interface Waiting {
   readonly committed: () => void;
@@ -57,7 +79,7 @@ export interface WriteUnits {
   /** Runs `unit`, which opens one of the database's own */
   run<T>(unit: () => T): T;
   isOpen(): boolean;
-  /** Throws where a write needs a unit and none is open */
+  /** Throws where a write needs a unit and none is open, and where what writes is over */
   assertOpen(operation: string): void;
   /** Throws where one is open, for a write that is no part of it */
   assertNone(operation: string): void;
@@ -98,7 +120,13 @@ export function createWriteUnits(enforced: boolean): WriteUnits {
     },
     isOpen: () => open.length > 0,
     assertOpen(operation) {
-      if (open.length === 0 && (isEnforced || isScopeEnforced())) throw new WriteOutsideUnitError(operation);
+      let needsUnit = isEnforced;
+      for (const read of workReaders) {
+        const work = read();
+        if (work?.isOver) throw new WriteAfterEndError(operation);
+        needsUnit ||= work?.needsUnits === true;
+      }
+      if (needsUnit && open.length === 0) throw new WriteOutsideUnitError(operation);
     },
     assertNone(operation) {
       if (open.length > 0) throw new WriteInsideUnitError(operation);

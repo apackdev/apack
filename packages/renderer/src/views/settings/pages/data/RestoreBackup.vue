@@ -61,11 +61,11 @@ const backup = useFeature<SettingsFeature>(HOST.settings).view.backup(() => look
 
 /** Nothing of another folder than the one in the field is said, or restored */
 const isLookedInto = computed(() => looked.value === folder.value);
-const found = computed(() => (isLookedInto.value && backup.data) || undefined);
+const seen = computed(() => (isLookedInto.value && backup.data) || undefined);
+const found = computed(() => (seen.value && 'found' in seen.value ? seen.value.found : undefined));
 const problem = computed(() => {
-  if (!isLookedInto.value) return undefined;
-  if (backup.status === 'error') return backup.error;
-  return backup.status === 'ready' && !backup.data ? 'No backup found in this folder.' : undefined;
+  if (isLookedInto.value && backup.status === 'error') return backup.error;
+  return seen.value && 'problem' in seen.value ? seen.value.problem : undefined;
 });
 watch(
   () => props.madeAt,

@@ -45,7 +45,7 @@ prompts the pack ships and the services a script is given, `src/flows/` three fl
   (`features/agents/be/one-off.ts`): in no session, and without a tool or a folder to look in.
 - A terminal is a state of its own (`features/terminal/be/terminal.ts`), which outlasts its shell. [The
   broker](../../docs/references/broker.md) holds the shell, outside this process, so that a backend that starts again
-  finds it as it was. **Stopping the backend ends no shell**: one goes when the person closes or restarts its terminal,
+  finds it as it was. **Stopping the backend ends no shell**, and neither does restoring a backup: one goes when the person closes or restarts its terminal,
   and at a start those go that no terminal has any more. What an agent runs is this pack's own child, and `onShutdown`
   ends it.
 - A window draws terminals through `features/code/fe/utils/terminal-pool.ts` alone, which keeps each as it was drawn

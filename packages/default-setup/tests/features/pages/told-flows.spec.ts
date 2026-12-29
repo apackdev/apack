@@ -64,3 +64,14 @@ it('nothing of what a script changes in one, nor of one that is deleted meanwhil
   await clock.run(60_000);
   expect(heard).toEqual([]);
 });
+
+it('nothing of what the user changed before all of the data was replaced', async () => {
+  const clock = manualClock();
+  const { run, send } = await startPages({ client: 'window', clock });
+  const id = await answered(run.add({ page: { title: 'Plans' } }));
+  const heard = hearFlowEvents();
+  await answered(run.save({ id, field: 'content', text: 'One', base: '' }));
+  send({ type: 'DATA_REPLACED', by: 'restore' });
+  await clock.run(60_000);
+  expect(heard).toEqual([]);
+});

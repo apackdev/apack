@@ -176,6 +176,7 @@ export async function startApp(): Promise<App> {
     appVersion: version,
     packs,
     stopPack,
+    endWork: () => bus.endWork(),
     countCalls: development,
   });
   onStop('the bound app', bindHost(runtime));

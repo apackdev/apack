@@ -1,5 +1,5 @@
 // What a window asks the app's settings to do, and what it follows of them. A leaf both halves of the feature read.
-import type { BackupSummary, RestoredBackup } from '@apackdev/sdk/services';
+import type { BackupInspection, RestoredBackup } from '@apackdev/sdk/services';
 import type { SettingsRecovery, SettingsRecoveryRequest, SettingsSnapshot, SettingsTarget, SettingsWriteCondition } from '@apackdev/sdk';
 import type { HostFeature } from '../commands.ts';
 
@@ -22,8 +22,8 @@ export interface DataWork {
 
 export type SettingsViews = {
   snapshot(): SettingsView;
-  /** What the backup in a folder says of itself, or null when there is none in it that can be restored */
-  backup(args: { folder: string }): BackupSummary | null;
+  /** The backup in a folder, or why nothing there can be restored */
+  backup(args: { folder: string }): BackupInspection;
   dataWork(): DataWork;
 };
 
@@ -58,7 +58,7 @@ export type DataAsks = {
   importBackup: {
     args: { folder: string; skipUnknownDatabases?: boolean };
     answer: RestoredBackup;
-    refuses: { 'busy': {}; 'folder': {}; 'unknown-databases': { databases: string[] } };
+    refuses: 'busy' | 'folder' | 'unknown-databases';
   };
 };
 

@@ -50,6 +50,7 @@ vi.mock('../../src/packs/runtime/apply.ts', async (importOriginal) => ({
 }));
 
 const stopPack: StopPack = async (packId, problem) => void order.push(`stopped ${packId}, since ${problem}`);
+const endWork = async () => void order.push('work ended');
 
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'host-runtime-'));
 process.env.APACK_ENV = 'test';
@@ -109,6 +110,7 @@ describe('createHostRuntime', () => {
         appVersion: '1.2.3',
         packs,
         stopPack,
+        endWork,
       });
       return {
         engine,
@@ -253,6 +255,7 @@ describe('createHostRuntime', () => {
           appVersion: '1.2.3',
           packs: createPackRegistry(),
           stopPack,
+          endWork,
         }),
       ).not.toThrow();
       vi.restoreAllMocks();
@@ -272,6 +275,7 @@ describe('createHostRuntime', () => {
       appVersion: '1.2.3',
       packs: createPackRegistry(),
       stopPack,
+      endWork,
     });
     // Each started while the first is under way, which it is until its promise settles
     const first = runtime.services.appData.reset();
@@ -304,6 +308,7 @@ describe('createHostRuntime', () => {
       appVersion: '1.2.3',
       packs,
       stopPack,
+      endWork,
     });
     const resetting = runtime.services.appData.reset();
     try {
@@ -334,6 +339,7 @@ describe('createHostRuntime', () => {
         appVersion: '1.2.3',
         packs: createPackRegistry(),
         stopPack,
+        endWork,
       });
     const first = runtime(firstData);
     const second = runtime(secondData);
@@ -362,6 +368,7 @@ describe('createHostRuntime', () => {
       appVersion: '1.2.3',
       packs,
       stopPack,
+      endWork,
     });
     // What log redaction masks: the host's own check over the values its secrets store has handled
     expect(runtime.redaction).toBe(secretRedaction);
@@ -381,7 +388,7 @@ describe('createHostRuntime', () => {
     expect(runtime.services.inference).toBe(inference);
     expect(runtime.services.secrets).toBe(secrets);
     expect(Object.keys(runtime.services.onboarding).sort()).toEqual(['complete', 'isComplete']);
-    expect(Object.keys(runtime.services.appData).sort()).toEqual(['exportBackup', 'importBackup', 'readBackupSummary', 'reset']);
+    expect(Object.keys(runtime.services.appData).sort()).toEqual(['exportBackup', 'importBackup', 'inspectBackup', 'reset']);
 
     const service = { ping: () => 'pong' };
     packs.registerPack(testPack({ id: 'runtime-pack', features: { memos: { system: state()({}), services: { memoService: service } } } }));
@@ -395,6 +402,7 @@ describe('createHostRuntime', () => {
       appVersion: '1.2.3',
       packs: createPackRegistry(),
       stopPack,
+      endWork,
     };
     expect(createHostRuntime({ ...base, data: newData(), runHistory: _openTestRunHistory() }).diagnostics).toBeUndefined();
 
@@ -428,6 +436,7 @@ describe('createHostRuntime', () => {
       appVersion: '1.2.3',
       packs,
       stopPack,
+      endWork,
     });
     secretsStore.add('openai', 'Work', 'sk-proj-resetspec1234567890');
     const media = _getMediaPath();
@@ -447,6 +456,7 @@ describe('createHostRuntime', () => {
     packs.registerPack(installed({ id: 'plain-pack' }));
     await runtime.services.appData.reset();
     expect(order).toEqual([
+      'work ended',
       'onShutdown',
       'store reset',
       'onInit (0 keys)',
@@ -472,6 +482,7 @@ describe('createHostRuntime', () => {
         await stopPack(packId, problem);
         packs.unregisterPack(packId);
       },
+      endWork,
     });
     packMigrations.failed = [{ packId: 'failing-pack', problem: 'its migration failed' }];
     order.length = 0;
@@ -481,6 +492,7 @@ describe('createHostRuntime', () => {
       packMigrations.failed = [];
     }
     expect(order).toEqual([
+      'work ended',
       'migrations',
       'pack migrations (failing-pack,other-pack)',
       'stopped failing-pack, since its migration failed',
@@ -502,6 +514,7 @@ describe('createHostRuntime', () => {
       appVersion: '1.2.3',
       packs,
       stopPack,
+      endWork,
     });
     vi.mocked(removing).mockRejectedValueOnce(new Error('EBUSY: resource busy or locked'));
     await expect(runtime.services.appData.reset()).rejects.toThrow('EBUSY');
@@ -518,6 +531,7 @@ describe('createHostRuntime', () => {
       appVersion: '1.2.3',
       packs: createPackRegistry(),
       stopPack,
+      endWork,
     });
     const { appData } = runtime.services;
     const folder = fs.mkdtempSync(path.join(dataDir, 'backups-'));
@@ -557,6 +571,7 @@ describe('createHostRuntime', () => {
       appVersion: '1.2.3',
       packs,
       stopPack,
+      endWork,
     });
     expect(() => {
       ears.transact(() => ears.upsert('Settings', { id: 'Settings-app' as EARS.EntityId, data: 'not settings' }));

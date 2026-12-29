@@ -63,6 +63,8 @@ export interface HostRuntimeOptions {
   packs: PackRegistry;
   /** Stops a pack where its systems run: one that can't go on once the app's data was reset or replaced */
   stopPack: StopPack;
+  /** Has the packs end what they are doing where they run, before the app's data is reset or replaced (`BackendBus.endWork`) */
+  endWork: () => Promise<void>;
   appVersion: string;
   /** Whether the runtime offers counting its engines' calls (`HostRuntime.diagnostics`): a development app's choice */
   countCalls?: boolean;
@@ -79,6 +81,7 @@ export function createHostRuntime({
   runHistory,
   packs,
   stopPack,
+  endWork,
   countCalls,
   clock = TIMERS,
   machineTheme = () => 'dark',
@@ -120,8 +123,9 @@ export function createHostRuntime({
     registry: packs,
     settings,
     stopPack,
+    endWork,
     projections,
-    onReplaced: () => transport.rootEvents.emitSystemSend({ to: HOST.bus, event: { type: 'DATA_REPLACED' } }),
+    onReplaced: (by) => transport.rootEvents.emitSystemSend({ to: HOST.bus, event: { type: 'DATA_REPLACED', by } }),
   });
   let cancelRefresh: (() => void) | undefined;
   /** Runs once a burst of commits from elsewhere has passed. Nothing waits on this timer to catch what it throws, and an uncaught error ends the process */

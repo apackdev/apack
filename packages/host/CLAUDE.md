@@ -111,14 +111,14 @@ nothing; then the old one's systems and `onShutdown` are told to end, and the ne
   [migrations](src/migrations/CLAUDE.md) of its own line and its content. When one throws, nothing of it is kept, the
   pack doesn't run, and the reason is recorded. A reload goes on with the new code all the same, unless a migration
   still waits: then the rows aren't in the form that this code reads.
-- At a start of the app and after a reset each pack's `onInit` is a unit of its own. One that throws stops that pack
+- At a start of the app, after a reset and after a restore each pack's `onInit` is a unit of its own. One that throws stops that pack
   alone. What it wrote stays when a migration of the pack fails after it, because others have written since.
 - `PACK_CHANGED` is never sent between unregistering a pack and registering it again, so whoever hears it can read what
   the pack has.
 - One operation at a time holds a pack, and replacing the app's data holds them all (`packs/operation-claims.ts`).
 - A system's cleanup or `onShutdown` that can't end at once returns a promise. The app waits for both before it closes
-  the databases, and for each `onShutdown` before it empties them, as long as the process does any work
-  (`packs/runtime/stop.ts`). A reload waits for neither.
+  the databases or replaces what is in them, as long as the process does any work (`packs/runtime/stop.ts`). A reload
+  waits for neither.
 
 ## What the features are told
 
@@ -126,6 +126,14 @@ The bus (`bus/bus.ts`) handles one thing at a time in the order it came, and kee
 no step of a machine: what a command tells goes out once its unit is committed, and arrives before its answer
 (`tests/bus/asks.spec.ts`).
 
+- **Nothing that began on the old data writes in the new.** Before all of the data is replaced the bus ends what the packs
+  are doing (`endWork`): it tells every system `DATA_REPLACING`, waits for the cleanups that begins, and stops the
+  commands that still run. Code can't be made to stop, so what it was part of is known (`Work`, `bus/bus.ts`): what was
+  ended has each of its writes refused from then on, its asks answered `abandoned` and its events dropped. Until
+  `DATA_REPLACED`, which comes in any case, whatever is asked of a pack is refused. The app's own features go on, since a
+  restore is a command of one.
+- What a pack started and nothing ended goes on and may write: a listener that a terminal's shell calls, for one, since
+  open terminals outlast a restore. A system that runs something of its own ends it in the cleanup of a state.
 - `PACK_CHANGED`, `DATA_REPLACED` and `DATA_CHANGED_ELSEWHERE` (a tool wrote beside the running app) are told to every
   system. Once a window has connected, each is asked to publish after it (`SEND_STATE`), so a system handles one of the
   three only for what publishing can't put right.
@@ -195,8 +203,13 @@ so a test runs it on fakes. `machine.ts` says where it is, and each concern's ha
 - Two databases are open: the data and the run history, whose runs stay when the step that caused them is undone. elmdb
   takes no write to one while the thread is in a unit of the other, and **the history refuses it by name**
   (`WriteInsideUnitError`): what is recorded because of a write to the data waits for that to commit (`afterCommit`).
+- **One function says what a backup is** (`readBackup`, `backup/index.ts`): the page that offers a restore, the restore, `apack
+  db import` and `apack db backup verify` all ask it. It opens the files, so `metadata.json` alone convinces nobody. A backup
+  that lost its run history or its media can be restored without them, and one of a newer apack without what this one has
+  no store for, once the person has said so. Only `verify` refuses both.
 - A backup is checked whole before anything of the person's is touched, and the old data stays until the new is
-  accepted. Half a backup is never taken for one: `metadata.json` is written last.
+  accepted. Half a backup is never taken for one: `metadata.json` is written last. A restore works on a copy, so it leaves
+  the backup as it is, and touches nothing of the app's that the backup hasn't.
 - **A restore that is cut short is undone before anything is opened to write** (`backup/interrupted.ts`): by the app as it
   starts, and by a tool that takes `db-write.lock`. What it replaces is written down first, and the removal of that record
   is the moment the restore counts. A tool that only reads says that the data is half restored, and `apack db backup` makes

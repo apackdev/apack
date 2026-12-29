@@ -1,6 +1,7 @@
 // The flows as the app runs them: what starts one, what it does, and what a window sees of that.
 import { definePack, type AttentionItem, type FlowDocument, type FlowStep, type FlowTrigger } from '@apackdev/sdk/define';
 import { onLog } from '@apackdev/sdk/events';
+import { services } from '@apackdev/sdk/services';
 import { settles, takeSystemErrors } from '@apackdev/sdk/testing';
 import { registerPack, startApp, unregisterPack, type TestApp } from '@apackdev/tools/testing/harness';
 import { beforeEach, describe, expect, it, onTestFinished } from 'vitest';
@@ -157,7 +158,7 @@ it('the app’s start is one, whatever windows open after', async () => {
 });
 
 describe('a flow that is going on', () => {
-  it('ends when the flow is deleted, and when all the data is replaced', async () => {
+  it('ends when the flow is deleted, and no other does', async () => {
     const one = await on('One', [endless]);
     const two = await on('Two', [endless]);
     flows.emit('rang');
@@ -165,8 +166,25 @@ describe('a flow that is going on', () => {
     await answered(ask('flows', 'remove', { ids: [one] }));
     await settles(() => expect(of(one)).toEqual(['stopped']));
     expect(of(two)).toEqual(['active']);
-    app.send('flows', { type: 'DATA_REPLACED' });
-    await settles(() => expect(of(two)).toEqual(['stopped']));
+  });
+
+  it('ends before all of the data is replaced, and nothing starts one until that is over', async () => {
+    const id = await on('Endless', [endless]);
+    const first = await on('First thing', [], { event: 'app.started' });
+    await app.connect();
+    flows.emit('rang');
+    await settles(() => expect([...of(id), ...of(first)]).toEqual(['active', 'completed']));
+
+    await app.send('flows', { type: 'DATA_REPLACING' });
+    await settles(() => expect(of(id)).toEqual(['stopped']));
+    flows.emit('rang');
+    const later = create('Flow', { ...document('Came with it', [endless]), enabled: true });
+
+    await app.send('flows', { type: 'DATA_REPLACED', by: 'restore' });
+    await app.connect();
+    expect([...of(id), ...of(later), ...of(first)], 'the app was not started again').toEqual(['stopped', 'completed']);
+    flows.emit('rang');
+    await settles(() => expect([...of(id), ...of(later)]).toEqual(['active', 'stopped', 'active']));
   });
 
   it('ends with its pack, which starts nothing more', async () => {
@@ -300,6 +318,24 @@ describe('what needs the person', () => {
     );
     await answered(ask('flows', 'setEnabled', { id, enabled: false }));
     await settles(() => expect(list()).toEqual([]));
+  });
+
+  it('is nothing of a run that went with the data it was in', async () => {
+    const list = told();
+    const titles = () => list().map(({ title }) => title);
+    for (const title of ['Before', 'After']) {
+      await on(title, [code('tell', `services.flows.notify('${title}');`)], { event: title });
+      flows.emit(title);
+      await settles(() => expect(titles()).toContain(title));
+      // The first is of a run that a restore takes away, the other of one that the backup has
+      if (title === 'Before') services.runHistory.prune({ before: Date.now() + 1 });
+    }
+    app.send('flows', { type: 'NOTICE', title: 'Of a script tried by itself', text: '' });
+    await settles(() => expect(titles()).toHaveLength(3));
+
+    await app.send('flows', { type: 'DATA_REPLACING' });
+    await app.send('flows', { type: 'DATA_REPLACED', by: 'restore' });
+    await settles(() => expect(titles()).toEqual(['After', 'Of a script tried by itself']));
   });
 });
 

@@ -1,6 +1,6 @@
-import { create, query, trash, update } from '#generated/ears.ts';
+import { create, query, trash, update, upsert } from '#generated/ears.ts';
 
-import type { IdOf } from '@apackdev/sdk/define';
+import type { IdOf, NewOf } from '@apackdev/sdk/define';
 
 import { createLogger } from '@apackdev/sdk/events';
 import type { Terminal } from '../../entities.ts';
@@ -26,6 +26,11 @@ export const terminalCommands = {
   /** Records a terminal the service started, under the id it took for it (`newId`) */
   create: (terminal: Pick<Terminal, 'title' | 'shell' | 'cwd' | 'session' | 'recorded' | 'target'> & { id: IdOf<'Terminal'> }): IdOf => {
     return create('Terminal', terminal);
+  },
+
+  /** Records a terminal as it is now, whether or not the data that took the place of the old has a row of it */
+  putBack: (terminal: NewOf<typeof Terminal> & { id: IdOf<'Terminal'> }): void => {
+    upsert('Terminal', terminal);
   },
 
   /**

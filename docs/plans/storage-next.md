@@ -3,20 +3,6 @@
 **Status: open.** The app, the tools and the shipped pack run on elmdb. This is what is left to do about the data, by
 subject. Each part can be done by itself, and none waits for another unless it says so.
 
-## Backups and restoring them
-
-- **One answer to what a backup holds.** The preview (`readBackupSummary`) goes by what `metadata.json` says, a restore
-  (`readBackup`) opens the databases, and [the command's check](../../packages/tools/src/commands/db/backup-verify.ts) has a
-  rule of its own for the media. A file in the place of the media folder passes the first two. Have one inspector, and let
-  the preview, the check and the restore ask it.
-- **Only what a backup brings is touched.** [Accepting one](../../packages/host/src/services/app-data.ts) ends the active
-  runs of the history even when the backup holds none.
-- **A restore while runs are active.** The flows' system ends them when it hears that the data was replaced, which is after
-  the restore, so until then a step of one may write into what was just put in place. Refuse the restore by naming the run,
-  with its Stop, or end the runs first.
-- **A folder that can only be read, after an app that was killed.** `apack db query` opens a database read-only. Whether
-  it can when the last writer left a journal to replay is untested on a file system that takes no write.
-
 ## Machines on real data
 
 `@apackdev/state` states what it needs of a store, and has run its conflict cases over one in memory alone. Run them over

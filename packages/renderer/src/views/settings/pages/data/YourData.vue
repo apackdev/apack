@@ -127,18 +127,9 @@ async function restore(from: string, backup: BackupSummary, madeIn?: string) {
     instead: madeIn ? undefined : backUpFirst((folder) => void restore(from, backup, folder)),
   });
   if (!sure) return;
-  const begin = (skipUnknownDatabases: boolean) => ask('restore', () => run.importBackup({ folder: from, skipUnknownDatabases }));
-  let outcome = await begin(false);
-  if (!outcome.ok && outcome.failure.kind === 'unknown-databases') {
-    const withoutThem = await confirm({
-      title: 'Restore without some of the data?',
-      text: `This backup was made by a newer version of apack. It also contains ${outcome.failure.databases.join(', ')}, which this version can't restore. Nothing has been changed yet.`,
-      action: 'Restore the rest',
-      danger: true,
-    });
-    if (!withoutThem) return;
-    outcome = await begin(true);
-  }
+  // The question said what is left out, so a yes to it is a yes to that
+  const skipUnknownDatabases = backup.unknownDatabases.length > 0;
+  const outcome = await ask('restore', () => run.importBackup({ folder: from, skipUnknownDatabases }));
   tell('restore', outcome, outcome.ok ? aboutRestored(outcome.value).join(' ') : undefined);
 }
 

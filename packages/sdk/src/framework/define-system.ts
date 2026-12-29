@@ -3,6 +3,9 @@ import type { AskDeclaration, ContractAsks, IncomingOnlyEventsOf, NormalizeAsks 
 import type { ArrayChanges } from '../utils/change-detection.ts';
 import { eventTypes } from '../events/event-types.ts';
 
+/** What replaces all of the app's data */
+export type DataReplacedBy = 'reset' | 'restore' | 'tool';
+
 /** What the app tells every system: no contract declares these, and a system handles the ones it has a use for */
 export type HostLifecycleEvents =
   /**
@@ -26,16 +29,25 @@ export type HostLifecycleEvents =
    */
   | { type: 'FEATURE_SETTINGS_UPDATED'; settings: unknown; changes?: ArrayChanges | null }
   /**
-   * Every row the app holds was replaced — reset, or a backup imported — and the new world is built.
+   * All of the data is about to be replaced: it is reset, or a backup is restored. End what writes, and begin nothing
+   * until `DATA_REPLACED`, which follows in any case, also when it came to nothing.
+   *
+   * The app waits for the cleanup of a state that is left on this, when that returns a promise, and for `onShutdown` of
+   * each pack. What was started in that state's `setup` can't write any more once its cleanup has ended.
+   */
+  | { type: 'DATA_REPLACING' }
+  /**
+   * Every row the app holds was replaced, and the new world is built. `by` says what did it: a reset, after which the app
+   * starts again, a backup that was restored, or a tool beside the app.
    *
    * Handling it is optional: the bus also asks every system for its startup data, so a surface's view is
-   * refreshed either way. Declare it only for what re-reading cannot fix, such as work held over rows that
+   * refreshed either way. Declare it only for what re-reading cannot fix, such as what the system holds of rows that
    * are now gone.
    */
-  | { type: 'DATA_REPLACED' }
+  | { type: 'DATA_REPLACED'; by: DataReplacedBy }
   /**
    * Another process committed to the database, a local tool such as `apack db exec`, and rows may have changed in any
-   * way, though most are as they were. Unlike `DATA_REPLACED` it doesn't mean work held over rows has lost them.
+   * way, though most are as they were. Unlike `DATA_REPLACED` it doesn't mean that what is held of rows has lost them.
    *
    * Handling it is optional, as there: the bus also asks every system for its startup data. Declare it only for what
    * re-reading cannot fix. Rows derived from others are for a projection, which is caught up before this arrives.
@@ -48,6 +60,7 @@ export const SYSTEM_EVENT_TYPES = eventTypes<HostLifecycleEvents>()(
   'CLIENT_CONNECTED',
   'PACK_CHANGED',
   'FEATURE_SETTINGS_UPDATED',
+  'DATA_REPLACING',
   'DATA_REPLACED',
   'DATA_CHANGED_ELSEWHERE',
 );

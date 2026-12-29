@@ -76,7 +76,7 @@ it('tells every system the data was replaced, then asks each to publish', async 
   seen.watcher = [];
   seen.quiet = [];
 
-  untypedTell(HOST.bus, { type: 'DATA_REPLACED' });
+  untypedTell(HOST.bus, { type: 'DATA_REPLACED', by: 'restore' });
   await settle();
 
   // Told before being asked, so work held over rows that are gone is dropped before the system describes itself
@@ -97,7 +97,7 @@ it('tells every system another process changed the data, as that and not as a re
 });
 
 it('asks nobody to publish before a client has connected, and catches them up when one does', async () => {
-  untypedTell(HOST.bus, { type: 'DATA_REPLACED' });
+  untypedTell(HOST.bus, { type: 'DATA_REPLACED', by: 'restore' });
   await settle();
 
   // The fact still lands — a system holding work over rows that are gone must drop it whether or not anyone

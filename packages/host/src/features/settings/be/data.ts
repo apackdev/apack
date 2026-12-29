@@ -21,7 +21,7 @@ type Refuse = CommandScope['refuse'];
 function refusalOf(error: unknown, refuse: Refuse): Error | undefined {
   if (error instanceof AppDataBusyError) return refuse('busy', error.message);
   if (error instanceof BackupExistsError) return refuse('name', error.message);
-  if (error instanceof UnknownBackupDatabasesError) return refuse('unknown-databases', error.message, { databases: error.databases });
+  if (error instanceof UnknownBackupDatabasesError) return refuse('unknown-databases', error.message);
   return undefined;
 }
 
@@ -96,7 +96,8 @@ export function createDataFeature(undoneRestore?: { backup: string }) {
       /** Looks once, for each folder that is asked about: nothing tells of a change in it */
       backup: feedView<{ folder: string }>(({ folder }, { show, fail }) => {
         const source = folderAt(folder);
-        void (source ? _appData().readBackupSummary(source) : Promise.resolve(null)).then(show, fail);
+        if (source) void _appData().inspectBackup(source).then(show, fail);
+        else show({ problem: NO_FOLDER });
         return () => {};
       }),
     },

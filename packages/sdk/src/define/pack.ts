@@ -124,14 +124,14 @@ export interface PackDefinition<F> {
   checks?: PackChecks;
   /**
    * Runs each time the pack starts, before its migrations and content: when the app opens, when the pack is installed,
-   * updated or turned on, and after a reset. It is one unit, so if it throws, nothing it wrote is kept. The pack doesn't run
-   * then, Settings says why, and its next start tries again
+   * updated or turned on, and after a reset or a restored backup, over the data that is there then. It is one unit, so if it
+   * throws, nothing it wrote is kept. The pack doesn't run then, Settings says why, and its next start tries again
    */
   onInit?(): void;
   /**
-   * Runs when the pack stops: when the app closes, when its data is reset, and when the pack is replaced or turned off.
-   * When it still has something to write then, it returns a promise of that, which is waited for before the database is
-   * closed or emptied, for as long as anything is being done
+   * Runs when the pack stops: when the app closes, before its data is reset or a backup restored, and when the pack is
+   * replaced or turned off. When it still has something to write then, it returns a promise of that, which is waited for
+   * before the database is closed or its data goes, for as long as anything is being done
    */
   onShutdown?(): void | Promise<void>;
 }

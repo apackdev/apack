@@ -20,8 +20,9 @@ import {
   type Transact,
 } from '@apackdev/state';
 import { _serveClient, type Message, reportError } from '@apackdev/sdk/events';
-import { isState, type PackSystemLogic } from '@apackdev/sdk/framework';
-import { _registerEnforcedWriteUnitReader } from '@apackdev/sdk/ears';
+import { isState, type DataReplacedBy, type PackSystemLogic } from '@apackdev/sdk/framework';
+import { HOST_PACK_ID, splitRef } from '@apackdev/sdk/define';
+import { _registerWritingWork } from '@apackdev/sdk/ears';
 import type { PackRegistry } from '../packs/registry.ts';
 import { HOST } from '../refs.ts';
 import { createAnnouncer } from './announce.ts';
@@ -59,7 +60,7 @@ export type PackClientConnectedEvent = { type: 'PACK_CLIENT_CONNECTED'; packId: 
  */
 export type PackChangedEvent = { type: 'PACK_CHANGED'; packId: string };
 /** Raised once every row the app holds has been replaced and the new world is built (`services.appData`) */
-export type DataReplacedEvent = { type: 'DATA_REPLACED' };
+export type DataReplacedEvent = { type: 'DATA_REPLACED'; by: DataReplacedBy };
 /** Raised when a local tool says it committed to the app's database from its own process */
 export type DataChangedElsewhereEvent = { type: 'DATA_CHANGED_ELSEWHERE' };
 
@@ -120,6 +121,12 @@ export interface BackendBus {
    * ended, those of systems that were stopped earlier too: a cleanup that returned a promise, when that settles.
    */
   stop(): Promise<void>;
+  /**
+   * Has the packs end what they are doing, since all of the data is about to be replaced: their systems are told so
+   * (`DATA_REPLACING`), and their commands are stopped. Until the `DATA_REPLACED` that follows, whatever is asked of a pack
+   * is refused. What it returns settles when the cleanups that began with that have ended.
+   */
+  endWork(): Promise<void>;
   /** Handles an event in its turn: at once, unless something is being handled. */
   send(event: BackendEvents): void;
   /** Asks a feature, in its turn; what it returns is called when whoever asked has left, and stops what is answering. */
@@ -179,6 +186,16 @@ interface Waiting {
   dropped?(): void;
 }
 
+/**
+ * What the code is part of that the bus runs, with all that it starts: one step of a system, a command, the handling of
+ * what came. A state's `setup` is a step of its own, which ends with its cleanup
+ */
+interface Work {
+  /** How often the data had been replaced when it began */
+  readonly began: number;
+  hasEnded: boolean;
+}
+
 /** Creates a backend bus backed by one shared `@apackdev/state` `System`. */
 export function createBus(options: BusOptions): BackendBus {
   const { registry, transact = (unit) => unit() } = options;
@@ -201,18 +218,42 @@ export function createBus(options: BusOptions): BackendBus {
   /** Whether a system is taking a step, which one does by itself when a wait of its is over or its work has ended */
   let stepping = false;
   const cleanups = createCleanups();
+
+  /** What runs now is part of. What is part of any writes its rows only in write units */
+  const inWork = new AsyncLocalStorage<Work>();
+  let replacements = 0;
+  let isReplacing = false;
+  function beginWork() {
+    const work: Work = { began: replacements, hasEnded: false };
+    return {
+      run: <T>(code: () => T): T => inWork.run(work, code),
+      end: () => {
+        work.hasEnded = true;
+      },
+    };
+  }
+  /** Whether what runs now was ended, and the data replaced since it began: its code may still run, and it does nothing */
+  const isOver = (): boolean => {
+    const work = inWork.getStore();
+    return work !== undefined && work.hasEnded && work.began < replacements;
+  };
+
   const sys = system({
     side: 'backend',
     name: 'backend',
     clock: options.clock ?? defaultClock,
-    transact: cleanups.heardIn((unit) => {
+    transact: (unit) => {
+      const step = beginWork();
       stepping = true;
       try {
-        return transact(unit);
+        return cleanups.heard(
+          step.run(() => transact(unit)),
+          step.end,
+        );
       } finally {
         stepping = false;
       }
-    }),
+    },
     ...(options.onStep ? { log: options.onStep } : {}),
     onDefect: (defect) => {
       const error = defect.error ?? new Error(defect.message);
@@ -225,9 +266,6 @@ export function createBus(options: BusOptions): BackendBus {
       options.onDefect?.(defect);
     },
   });
-
-  /** Set for what is done on the bus's behalf, and what that starts, where a row is written only in a write unit */
-  const inBusWork = new AsyncLocalStorage<boolean>();
 
   /** Has `next` handled in its turn: now, when nothing is being handled and no system is in the middle of a step */
   function enqueue(next: Waiting): void {
@@ -245,7 +283,7 @@ export function createBus(options: BusOptions): BackendBus {
     if (handling) return;
     handling = true;
     let first: { error: unknown } | undefined;
-    inBusWork.run(options.transact !== undefined, () => {
+    beginWork().run(() => {
       for (let next = waiting.shift(); next; next = waiting.shift()) {
         try {
           next.run();
@@ -264,7 +302,7 @@ export function createBus(options: BusOptions): BackendBus {
   /** Tells a system an event, as the handling of what came on `client`'s connection */
   const tell = (ref: string, event: StateEvent, client?: string) => _serveClient(client, () => sys.port.tell(ref, event));
 
-  const commands = createCommandRunner(registry, options.transact);
+  const commands = createCommandRunner(registry, { transact, beginWork });
   const router = createRouter({
     registry,
     commands,
@@ -341,8 +379,12 @@ export function createBus(options: BusOptions): BackendBus {
       case 'PACK_CLIENT_CONNECTED':
         announcer.packClientConnected(event.packId);
         break;
-      case 'PACK_CHANGED':
       case 'DATA_REPLACED':
+        isReplacing = false;
+        replacements += 1;
+        announcer.fact(event);
+        break;
+      case 'PACK_CHANGED':
       case 'DATA_CHANGED_ELSEWHERE':
         announcer.fact(event);
         break;
@@ -364,6 +406,7 @@ export function createBus(options: BusOptions): BackendBus {
   }
 
   function send(event: BackendEvents): void {
+    if (event.type === 'INCOMING' && isOver()) return;
     enqueue({ run: () => handle(event), ...(event.type === 'TEARDOWN_PACK' && { dropped: event.afterStop }) });
   }
 
@@ -376,9 +419,18 @@ export function createBus(options: BusOptions): BackendBus {
       over = true;
       request.onDone(outcome);
     };
+    const refuse = (kind: 'abandoned' | 'unavailable', message: string) => end({ ok: false, failure: { kind, message } });
+    if (isOver()) {
+      refuse('abandoned', 'Whoever asked was stopped');
+      return () => {};
+    }
     enqueue({
       run: () => {
         if (over) return;
+        if (isReplacing && splitRef(request.to)?.packId !== HOST_PACK_ID) {
+          refuse('unavailable', "apack's data is being replaced. Try again when that's done.");
+          return;
+        }
         leave = router.ask({
           ...request,
           onProgress: (update) =>
@@ -392,11 +444,7 @@ export function createBus(options: BusOptions): BackendBus {
         // Whoever asked left as it started
         if (over) leave();
       },
-      dropped: () =>
-        end({
-          ok: false,
-          failure: { kind: 'unavailable', message: `"${request.to}" isn't running, so it can't answer "${request.name}"` },
-        }),
+      dropped: () => refuse('unavailable', `"${request.to}" isn't running, so it can't answer "${request.name}"`),
     });
     return () => {
       if (over) return;
@@ -431,7 +479,9 @@ export function createBus(options: BusOptions): BackendBus {
           },
         }),
       );
-      if (options.transact) stops.push(_registerEnforcedWriteUnitReader(() => inBusWork.getStore() === true));
+      if (options.transact) {
+        stops.push(_registerWritingWork(() => (inWork.getStore() ? { needsUnits: true, isOver: isOver() } : undefined)));
+      }
       // Before the systems start, so what they send as they do is heard
       stops.push(options.listen({ send, ask }), commands.open());
       enqueue({ run: () => void startSystems(systems().keys()) });
@@ -453,6 +503,18 @@ export function createBus(options: BusOptions): BackendBus {
         }
       }
       return cleanups.ended();
+    },
+    endWork() {
+      const { promise, resolve } = Promise.withResolvers<void>();
+      const run = () => {
+        isReplacing = true;
+        replacements += 1;
+        commands.end((packId) => packId !== HOST_PACK_ID);
+        announcer.dataReplacing();
+        resolve(cleanups.ended());
+      };
+      enqueue({ run, dropped: () => resolve(cleanups.ended()) });
+      return promise;
     },
     send,
     ask,

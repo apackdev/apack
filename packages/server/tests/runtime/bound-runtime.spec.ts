@@ -35,7 +35,7 @@ describe('the bound app', () => {
     expect(services.runHistory.findRuns()).toEqual([]);
     expect(services.secrets.status().protection).toBeDefined();
     expect(services.secrets.list()).toEqual([]);
-    await expect(services.appData.readBackupSummary(dataDir)).resolves.toBeNull();
+    expect(await services.appData.inspectBackup(dataDir)).toEqual({ problem: expect.stringContaining('No backup found') });
     await expect(services.inference.generateText({ model: 'openai:gpt-5', prompt: 'hi' })).rejects.toThrow(/key/i);
   });
 
