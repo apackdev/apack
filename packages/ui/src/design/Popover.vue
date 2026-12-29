@@ -9,10 +9,10 @@
         :side-offset="6"
         :collision-padding="8"
         :aria-label="label"
-        class="z-popover flex max-h-[var(--reka-popover-content-available-height)] max-w-[calc(100vw-16px)] flex-col overflow-hidden rounded-lg border border-line-strong bg-overlay text-fg shadow-popover outline-none"
-        :class="contentClass"
+        class="flex max-h-[var(--reka-popover-content-available-height)] max-w-[calc(100vw-16px)] flex-col overflow-hidden rounded-lg border border-line-strong bg-overlay text-fg shadow-popover outline-none"
+        :class="[staysOpen ? 'z-panel' : 'z-popover', contentClass]"
         @open-auto-focus="focusFirstField"
-        @interact-outside="focusedBefore = null"
+        @interact-outside="leaveFocus"
         @close-auto-focus="giveFocusBack"
       >
         <slot :close="close" />
@@ -39,6 +39,8 @@ const props = withDefaults(
     align?: 'start' | 'center' | 'end';
     /** What it stands beside when that isn't its trigger: a rectangle on the page, such as that of a selection */
     anchor?: ReferenceElement;
+    /** It is about the page, which goes on beside it: what is done there leaves it open, and what opens there lies over it */
+    staysOpen?: boolean;
     contentClass?: string;
   }>(),
   { open: undefined, side: 'bottom', align: 'start' },
@@ -71,6 +73,11 @@ watch(
   },
   { flush: 'sync', immediate: true },
 );
+
+function leaveFocus(event: Event) {
+  focusedBefore = null;
+  if (props.staysOpen) event.preventDefault();
+}
 
 let next: (() => void) | undefined;
 function close(then?: () => void) {
