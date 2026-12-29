@@ -18,7 +18,7 @@ import {
 // oxlint-disable-next-line apack/reserved -- what this tests
 import { _installProjections } from '../../src/runtime/projections.ts';
 import { destroy, untypedCreate, untypedLink, untypedQuery, untypedUpdate, type AppEars, type EARS } from '../../src/ears/index.ts';
-import { _createEars, _factsOf } from '../../src/ears/create-ears.ts';
+import { _createEars, _factsOf, type UnitOptions } from '../../src/ears/create-ears.ts';
 import { onLog } from '../../src/logger/logger.ts';
 
 /** What a projection is made from */
@@ -161,9 +161,9 @@ it('reaches the end of a pass once when it writes the type it derives from, appl
 });
 
 /** Has `around` run each unit of the data while `during` does: a commit that is refused, or meets another process's */
-async function withUnits(ears: AppEars, around: <T>(unit: () => T) => T, during: () => Promise<void>): Promise<void> {
+async function withUnits(ears: AppEars, around: <T>(unit: (options?: UnitOptions) => T) => T, during: () => Promise<void>): Promise<void> {
   const { commit } = ears;
-  const spy = vi.spyOn(ears, 'commit').mockImplementation((fn, options) => around(() => commit(fn, options)));
+  const spy = vi.spyOn(ears, 'commit').mockImplementation((fn, given) => around((options = given) => commit(fn, options)));
   try {
     await during();
   } finally {
@@ -186,13 +186,15 @@ it("takes a chunk's unit for its own only once it commits, so a commit that take
         : ears.transact(
             () => {
               refuse = false;
-              unit();
+              // The unit around it says what runs before the commit
+              unit({});
               throw new Error('the commit was refused');
             },
             { runBeforeCommit: false },
           ),
     () => catchUpTestProjections(),
   );
+  expect(applied, 'the chunk ran, and was refused after it').toHaveLength(1);
   applied.length = 0;
   // The next commit takes the number the refused unit would have had
   let later: EARS.EntityId | undefined;

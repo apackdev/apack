@@ -157,6 +157,10 @@ describe('a unit', () => {
     expect(ears.query.of('Note').count()).toBe(0);
     ears.transact(() => note(ears, 'a'), { runBeforeCommit: false });
     expect(ears.query.of('Note').count()).toBe(1);
+    // The outermost unit commits, so another can't say what runs before that
+    const inside = () => ears.transact(() => ears.transact(() => note(ears, 'b'), { runBeforeCommit: false }));
+    expect(inside).toThrow(expect.objectContaining({ code: 'INVALID_ARGUMENT' }));
+    expect(ears.query.of('Note').count()).toBe(1);
   });
 });
 
