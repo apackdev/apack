@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { Readable } from 'node:stream';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parseAppCommand } from '../../src/app/app-command.ts';
-import { manageInstalledApp, pickAppRelease, type AppCommandDependencies } from '../../src/app/installed-app.ts';
+import { manageInstalledApp, type AppCommandDependencies } from '../../src/app/installed-app.ts';
 
 const release = (version: string, prerelease = false) => {
   const name = `${prerelease ? 'apack-Beta' : 'apack'}-${version}-mac-arm64.zip`;
@@ -13,8 +13,8 @@ const release = (version: string, prerelease = false) => {
     tag_name: `v${version}`,
     prerelease,
     assets: [
-      { name, browser_download_url: 'https://fixture.test/app.zip' },
-      { name: `${name}.sha256`, browser_download_url: 'https://fixture.test/app.sha256' },
+      { name, browser_download_url: 'https://fixture.test/app.zip', size: 11 },
+      { name: `${name}.sha256`, browser_download_url: 'https://fixture.test/app.sha256', size: 64 },
     ],
   };
 };
@@ -36,22 +36,6 @@ describe('app command arguments', () => {
     }
     expect(() => parseAppCommand('uninstall', ['0.4.0'])).toThrow();
     expect(() => parseAppCommand('upgrade', ['--replace'])).toThrow();
-  });
-  it('never substitutes a different release for a requested version', () => {
-    const releases = [release('0.4.1'), release('0.4.0')];
-    expect(pickAppRelease(releases, 'production', '0.4.0')?.version).toBe('0.4.0');
-    expect(pickAppRelease(releases, 'production', '0.3.14')).toBeNull();
-    expect(pickAppRelease([release('0.4.1-beta.1', true)], 'production')).toBeNull();
-    expect(pickAppRelease([{ ...release('0.4.1'), assets: release('0.4.0').assets }], 'production')).toBeNull();
-  });
-  it("passes over a newer release that holds no macOS files yet, as another platform's workflow leaves one", () => {
-    const windowsOnly = {
-      tag_name: 'v0.4.1',
-      prerelease: false,
-      assets: [{ name: 'apack-0.4.1-win-x64.exe', browser_download_url: 'https://fixture.test/app.exe' }],
-    };
-    expect(pickAppRelease([windowsOnly, release('0.4.0')], 'production')?.version).toBe('0.4.0');
-    expect(pickAppRelease([windowsOnly, release('0.4.0')], 'production', '0.4.1')).toBeNull();
   });
 });
 
@@ -80,6 +64,7 @@ describe.skipIf(process.platform !== 'darwin' || process.arch !== 'arm64')('app 
         mode: 0o755,
       });
       fs.writeFileSync(path.join(dest, 'version'), version);
+      fs.writeFileSync(path.join(dest, 'signer'), 'us');
     };
     bundle(source, '0.4.0');
     const quit = vi.fn(async () => {});
@@ -87,10 +72,13 @@ describe.skipIf(process.platform !== 'darwin' || process.arch !== 'arm64')('app 
     const bytes = Buffer.from('fixture zip');
     const digest = createHash('sha256').update(bytes).digest('hex');
     const download = vi.fn(async (url: string) => Readable.from([url.endsWith('.sha256') ? digest : bytes]));
-    const run = vi.fn(async (command: string, args: string[]) => {
-      if (command !== 'ditto') return;
-      if (args[0] === '-x') fs.cpSync(path.dirname(source), args[3]!, { recursive: true });
-      else fs.cpSync(args[0]!, args[1]!, { recursive: true });
+    const run = vi.fn(async (command: string, args: readonly string[]) => {
+      if (command === 'ditto') fs.cpSync(path.dirname(source), args[3]!, { recursive: true });
+      // Who signed an app is a word in it
+      if (command === 'codesign' && args[0] === '--display') {
+        return `designated => signed by ${fs.readFileSync(path.join(args.at(-1)!, 'signer'), 'utf8')}\n`;
+      }
+      return '';
     });
     const deps: AppCommandDependencies = { applicationsDir: applications, quit, listReleases, download, run, log: () => {} };
     return { app, source, data, applications, bundle, quit, download, listReleases, run, deps };
@@ -126,9 +114,7 @@ describe.skipIf(process.platform !== 'darwin' || process.arch !== 'arm64')('app 
     const f = fixture();
     f.bundle(f.app, '0.3.14');
     f.download.mockImplementation(async () => Readable.from(['bad bytes']));
-    await expect(manageInstalledApp({ action: 'install', channel: 'production', replace: true }, f.deps)).rejects.toThrow(
-      'Checksum mismatch',
-    );
+    await expect(manageInstalledApp({ action: 'install', channel: 'production', replace: true }, f.deps)).rejects.toThrow('is damaged');
     expect(fs.readFileSync(path.join(f.app, 'version'), 'utf8')).toBe('0.3.14');
     expect(f.quit).not.toHaveBeenCalled();
     expect(fs.readdirSync(f.applications)).toEqual(['apack.app']);
@@ -138,10 +124,13 @@ describe.skipIf(process.platform !== 'darwin' || process.arch !== 'arm64')('app 
     f.bundle(f.app, '0.3.14');
     const normal = f.run.getMockImplementation()!;
     f.run.mockImplementation(async (command, args) => {
-      if (command === 'ditto' && args[0] !== '-x') throw new Error('copy failed');
-      await normal(command, args);
+      const printed = await normal(command, args);
+      if (command === 'ditto') throw new Error('unpacking failed');
+      return printed;
     });
-    await expect(manageInstalledApp({ action: 'install', channel: 'production', replace: true }, f.deps)).rejects.toThrow('copy failed');
+    await expect(manageInstalledApp({ action: 'install', channel: 'production', replace: true }, f.deps)).rejects.toThrow(
+      'unpacking failed',
+    );
     expect(f.quit).not.toHaveBeenCalled();
     expect(fs.readFileSync(path.join(f.app, 'version'), 'utf8')).toBe('0.3.14');
     expect(fs.readdirSync(f.applications)).toEqual(['apack.app']);
@@ -150,8 +139,9 @@ describe.skipIf(process.platform !== 'darwin' || process.arch !== 'arm64')('app 
     const f = fixture();
     const normal = f.run.getMockImplementation()!;
     f.run.mockImplementation(async (command, args) => {
-      await normal(command, args);
-      if (command === 'ditto' && args[0] !== '-x') f.bundle(f.app, '0.5.0');
+      const printed = await normal(command, args);
+      if (command === 'ditto') f.bundle(f.app, '0.5.0');
+      return printed;
     });
     await expect(manageInstalledApp({ action: 'install', channel: 'production' }, f.deps)).rejects.toThrow('appeared during installation');
     expect(fs.readFileSync(path.join(f.app, 'version'), 'utf8')).toBe('0.5.0');
@@ -182,6 +172,29 @@ describe.skipIf(process.platform !== 'darwin' || process.arch !== 'arm64')('app 
     await expect(manageInstalledApp({ action: 'install', channel: 'production', replace: true }, f.deps)).rejects.toThrow('does not match');
     expect(f.quit).not.toHaveBeenCalled();
     expect(fs.readFileSync(path.join(f.app, 'version'), 'utf8')).toBe('0.3.14');
+  });
+  it('holds the new app to the signature of the one it replaces, and a first one to what macOS asks of any', async () => {
+    const f = fixture();
+    const askedFor = () => f.run.mock.calls.filter(([, args]) => args[0] === '--verify').map(([, args]) => args[3]);
+    await manageInstalledApp({ action: 'install', channel: 'production' }, f.deps);
+    expect(askedFor()).toEqual([expect.stringMatching(/^-R=identifier "dev\.apack\.app" and anchor apple generic and .* and notarized$/)]);
+
+    f.bundle(f.app, '0.3.14');
+    await manageInstalledApp({ action: 'upgrade', channel: 'production' }, f.deps);
+    expect(askedFor()[1]).toBe('-R=signed by us');
+  });
+  it('preserves the old app when the new one is signed by somebody else', async () => {
+    const f = fixture();
+    f.bundle(f.app, '0.3.14');
+    const normal = f.run.getMockImplementation()!;
+    f.run.mockImplementation(async (command, args) => {
+      if (args[0] === '--verify') throw new Error('test-requirement: code failed to satisfy specified code requirement(s)');
+      return normal(command, args);
+    });
+    await expect(manageInstalledApp({ action: 'upgrade', channel: 'production' }, f.deps)).rejects.toThrow("isn't signed by who signed");
+    expect(f.quit).not.toHaveBeenCalled();
+    expect(fs.readFileSync(path.join(f.app, 'version'), 'utf8')).toBe('0.3.14');
+    expect(fs.readdirSync(f.applications)).toEqual(['apack.app']);
   });
   it('preserves the old app and cleans up when quitting fails', async () => {
     const f = fixture();

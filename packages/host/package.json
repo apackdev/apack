@@ -12,6 +12,7 @@
     "sdk-modules:update": "node scripts/sdk-modules.ts"
   },
   "exports": {
+    "./app-releases": "./src/app-releases/index.ts",
     "./app-state": "./src/app-state/index.ts",
     "./backup": "./src/backup/index.ts",
     "./build/bundled-packages": "./src/build/bundled-packages.ts",
@@ -45,6 +46,7 @@
     "./secrets": "./src/secrets/index.ts",
     "./services": "./src/services/index.ts",
     "./testing": "./src/testing/packs.ts",
+    "./testing/app-bundles": "./src/testing/app-bundles.ts",
     "./testing/builds": "./src/testing/builds.ts",
     "./testing/tool-app": "./src/testing/tool-app.ts",
     "./settings": "./src/features/settings/be/index.ts",

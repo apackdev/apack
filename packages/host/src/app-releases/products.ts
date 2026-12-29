@@ -8,3 +8,6 @@ export const PRODUCT_NAMES = {
 } as const satisfies Record<AppChannel, string>;
 
 export type PublishedAppChannel = 'production' | 'beta';
+
+/** What the system knows a channel's app by */
+export const appIdOf = (channel: AppChannel): string => (channel === 'production' ? 'dev.apack.app' : `dev.apack.${channel}`);

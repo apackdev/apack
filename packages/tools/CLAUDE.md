@@ -140,7 +140,7 @@ session holds has one owner (`src/app/dev-hold.ts`), taken before the first buil
 
 | Command | Where, in `src/` | |
 |---|---|---|
-| `install`, `upgrade`, `uninstall` | `app/app-command.ts`, `app/installed-app.ts`, `app/app-releases.ts` | The desktop app itself: picks the release, checks its download, quits the running app and swaps the bundle. The packaged app carries them |
+| `install`, `upgrade`, `uninstall` | `app/app-command.ts`, `app/installed-app.ts` | The desktop app itself: picks the release, checks its download and who signed it, quits the running app and swaps the bundle. How a release is had is the host's (`@apackdev/host/app-releases`), since the app updates itself by it too. The packaged app carries them |
 | `doctor` | `commands/doctor.ts` | The installed app: its bundle, its data dir, whether it runs (`--json`), or its log (`--logs`, `--follow`) |
 | `pack init` | `commands/init.ts` | A new pack, whose modules are generated at once in a checkout, where nothing has to be installed; without a name, in a pack's folder, the test setups that pack lacks |
 | `pack add` | `commands/add/` | `write.ts` names and writes files, `definition.ts` writes into `pack.ts` and a feature's `feature.ts` and leaves the rest of them as it is. Regenerates `src/__generated__/` after |

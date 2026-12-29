@@ -29,6 +29,8 @@ const UNBRIDGED_BY_POLICY = new Map<string, string>([
   // The app's settings store: one row with one writer, reached by packs through `services.settings`. A pack
   // loading the store would be a second writer, past the checks and the listeners the first one tells.
   ['@apackdev/host/settings', 'host-only — packs reach the settings through services.settings, which is the one writer'],
+  // It replaces the app itself, which is for the app and the command line
+  ['@apackdev/host/app-releases', 'host-only: what the app and the command line install an app with'],
   // The dev session file: what a launcher publishes so something can attach to the app it holds, including
   // the debug port. Only a launcher writes one and only a driver reads one, and a pack is neither; a pack
   // that could read it would have the port that controls the renderer.
@@ -89,6 +91,7 @@ const UNBRIDGED_BY_POLICY = new Map<string, string>([
   ['@apackdev/host/bus', 'host bus core, composed by the API and the test harness'],
   ['@apackdev/host/features', "the app's own features (the pack `host`), registered by the API and the harness"],
   ['@apackdev/host/testing', 'test fixture composition, never a pack runtime dependency'],
+  ['@apackdev/host/testing/app-bundles', 'test fixture: signed apps and releases of them, for the specs of updating'],
   ['@apackdev/host/testing/builds', 'test fixture: the build of a pack, written without building one'],
   // The pack runtime itself: the app loads packs with it; pack code never requires it
   ['@apackdev/host/packs/runtime', 'the pack loader and lifecycle, run by the app'],

@@ -17,6 +17,7 @@ Folders are given from `packages/host`, and modules from its `src/`.
 | `src/secrets/`, `src/broker/` | The keys; the app's end of the terminal broker, which `services/terminal.ts` alone uses |
 | `src/database/`, `src/app-state/`, `src/migrations/`, `src/backup/` | The data: opening it, in the app or beside it; what the app keeps about itself; [migrations](src/migrations/CLAUDE.md); backups |
 | `src/transport/` | The socket for tools on this machine, and what every client of the backend has in common |
+| `src/app-releases/` | The app as it is published, and as it lies on a Mac: which release a channel installs, its download with its checksum and its signature, and the place of the installed app. The app updates itself by it, and so does the command line |
 | `src/fe/` | What a window has that is no feature's: the frontends it loaded, what the packs declare, the settings as it holds them, and the ports the renderer fills |
 | `src/build/` | What a build or a tool has to know of this app: which packages it shares with packs, and whether packages and packs are built |
 | `src/testing/` | A registry of packs and a served app, for the specs of other packages |
