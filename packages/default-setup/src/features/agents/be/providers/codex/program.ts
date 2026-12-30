@@ -7,8 +7,8 @@ export const codex: AgentIdentity = {
   program: {
     command: 'codex',
     places: {
-      win32: ['%APPDATA%/npm/codex.cmd'],
-      unix: ['/opt/homebrew/bin/codex', '/usr/local/bin/codex', '~/.nvm/versions/node/*/bin/codex'],
+      win32: ['%LOCALAPPDATA%/Programs/OpenAI/Codex/bin/codex.exe', '%APPDATA%/npm/codex.cmd'],
+      unix: ['~/.local/bin/codex', '/opt/homebrew/bin/codex', '/usr/local/bin/codex', '~/.nvm/versions/node/*/bin/codex'],
     },
     install: 'npm install -g @openai/codex',
     signIn: 'codex login',
