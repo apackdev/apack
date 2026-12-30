@@ -11,6 +11,7 @@ import { codex } from '#features/agents/be/providers/codex/program.ts';
 import { findProgram } from '#features/code/be/utils/find-program.ts';
 import { AGENT_IDS } from '../agent-programs.ts';
 import { installRealAgents, type RealPrograms } from './install.ts';
+import { dropUnnamed } from './recording.ts';
 
 /** Where whoever manages a computer sets both programs up for everybody on it */
 const MANAGED = ['/Library/Application Support/ClaudeCode', '/etc/codex', '/Library/Managed Preferences'];
@@ -53,7 +54,10 @@ export default async function start(project: TestProject): Promise<() => void> {
   project.provide('agents.real', real);
   const which = AGENT_IDS.map((id) => `${id} ${real.programs[id].version}`).join(' and ');
   console.log(`Recording ${which}`);
-  return () => console.log(`What they said is in ${real.recorded}, and all of it as it came in ${real.raw}`);
+  return () => {
+    for (const id of AGENT_IDS) dropUnnamed(path.join(real.recorded, id, real.programs[id].version));
+    console.log(`What they said is in ${real.recorded}, and all of it as it came in ${real.raw}`);
+  };
 }
 
 /** The program that is installed here, by the path of the file that is run */

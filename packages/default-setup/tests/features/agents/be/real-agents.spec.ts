@@ -10,7 +10,7 @@ import { codex } from '#features/agents/be/providers/codex/program.ts';
 import { settingsOf } from '#generated/settings.ts';
 import { AGENT_IDS, readJournal, type AgentId } from '../../../_support/agent-programs.ts';
 import { installRealAgents, type RealAgents } from '../../../_support/real-agents/install.ts';
-import { cleaned } from '../../../_support/real-agents/recording.ts';
+import { cleaned, dropUnnamed } from '../../../_support/real-agents/recording.ts';
 
 /** Does what each line that it is told says, one after the other, and says how that went. Run once, it does so with what it is piped */
 const PROGRAM = `
@@ -303,6 +303,16 @@ describe('what is kept of a case', () => {
     expect(others).toEqual([]);
     expect(readJournal(join(at, 'long', file))).toEqual([{ seen: said }]);
     for (const name of ['one', 'two']) expect(readJournal(join(at, `${name}.jsonl`))).toContainEqual({ long: `long/${file}` });
+
+    // It goes with the last case that has it: recorded anew, one may say something else
+    for (const [name, left] of [
+      ['one', [file]],
+      ['two', []],
+    ] as const) {
+      writeFileSync(join(at, `${name}.jsonl`), '');
+      dropUnnamed(at);
+      expect(readdirSync(join(at, 'long'))).toEqual(left);
+    }
   });
 
   it('has the same number for the same id, a day for every time of this one, and no time for what took some', () => {

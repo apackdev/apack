@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { readJournal, type AgentId, type JournalEntry } from '../agent-programs.ts';
+import { casesIn } from '../recorded-agents.ts';
 
 /** Whoever runs a recording */
 export interface Person {
@@ -48,6 +49,14 @@ export function writeCase(name: string, { journal, versions, raw, recorded, ...a
     });
     write(recorded, file, `${lines.join('\n')}\n`);
   }
+}
+
+/** Removes the long lines in the folder of a version that no case has any more: one that was recorded anew may say something else */
+export function dropUnnamed(folder: string): void {
+  const long = path.join(folder, 'long');
+  if (!fs.existsSync(long)) return;
+  const named = new Set(casesIn(folder).flatMap((each) => each.long.map((file) => path.basename(file))));
+  for (const file of fs.readdirSync(long)) if (!named.has(file)) fs.rmSync(path.join(long, file));
 }
 
 /** A name that a folder can have a file by, and no other case has */
