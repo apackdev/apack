@@ -25,9 +25,12 @@ const elsewhere = (...names: string[]) => join(dirname(work.folder), 'elsewhere'
 async function put(files: Record<string, string | object>): Promise<void> {
   for (const [file, content] of Object.entries(files)) {
     await mkdir(dirname(file), { recursive: true });
-    await writeFile(file, typeof content === 'string' ? content : JSON.stringify(content));
+    await writeFile(file, typeof content === 'string' || Buffer.isBuffer(content) ? content : JSON.stringify(content));
   }
 }
+
+/** A text as an editor writes it that takes two bytes for each letter */
+const wide = (text: string) => Buffer.from(`\u{feff}${text}`, 'utf16le');
 
 /** Says no to all that a turn asks, until it is over */
 async function refuse(heard: Pick<HeardTurn, 'asks' | 'ended' | 'running'>): Promise<void> {
@@ -394,6 +397,7 @@ describe('Claude Code, asked', () => {
     const skill = (name: string) => `---\nname: ${name}\ndescription: Words\n${allows}\n---\n${does(name)}`;
     await put({
       ...Object.fromEntries(Object.entries(heads).map(([name, head]) => [own('commands', `${name}.md`), head + does(name)])),
+      [own('commands', 'wide.md')]: wide(heads.plain + does('wide')),
       [own('commands', 'one', 'two', 'within.md')]: heads.plain + does('within'),
       [own('skills', 'inner', 'SKILL.md')]: skill('inner'),
       [own('skills', 'group', 'innermost', 'SKILL.md')]: skill('innermost'),
@@ -401,13 +405,51 @@ describe('Claude Code, asked', () => {
       [own('skills', 'small', 'skill.md')]: skill('small'),
       [own('skills', 'loose.md')]: skill('loose'),
     });
-    const typed = ['one:two:within', 'within', 'inner', 'group:innermost', 'innermost', 'called', 'folder', 'small', 'loose'];
+    const typed = ['wide', 'one:two:within', 'within', 'inner', 'group:innermost', 'innermost', 'called', 'folder', 'small', 'loose'];
     for (const name of [...Object.keys(heads), ...typed]) {
       await talk([], [INITIALIZE, message(`/${name}`)]);
       const ran = (await readdir(work.folder)).filter((file) => file.startsWith('ran-'));
       for (const file of ran) await rm(join(work.folder, file));
       real.note({ typed: name, ran });
     }
+  });
+
+  it('how it reads a settings file of a repository, and one of servers', async () => {
+    const { hook, server, tell } = await traces();
+    const [hooks, none] = ['hooks', 'none'].map((name) => JSON.stringify({ SessionStart: name === 'none' ? [] : hook('hook') }));
+    const servers = JSON.stringify({ theirs: server('server') });
+    const ways: Record<string, (name: string, value: string, empty: string) => string | Buffer> = {
+      plain: (name, value) => `{"${name}":${value}}`,
+      marked: (name, value) => `\u{feff}{"${name}":${value}}`,
+      wide: (name, value) => wide(`{"${name}":${value}}`),
+      commented: (name, value) => `// Words\n{"${name}":${value} /* words */}`,
+      trailing: (name, value) => `{"${name}":${value},}`,
+      'named twice, first': (name, value, empty) => `{"${name}":${value},"${name}":${empty}}`,
+      'named twice, last': (name, value, empty) => `{"${name}":${empty},"${name}":${value}}`,
+      escaped: (name, value) => `{"\\u00${name.charCodeAt(0).toString(16)}${name.slice(1)}":${value}}`,
+      'in a list': (name, value) => `[{"${name}":${value}}]`,
+      'after another': (name, value) => `{}\n{"${name}":${value}}`,
+      inherited: (name, value) => `{"__proto__":{"${name}":${value}}}`,
+      upper: (name, value) => `{"${name.toUpperCase()}":${value}}`,
+      cut: (name, value) => `{"${name}":${value}`,
+    };
+    for (const [way, write] of Object.entries(ways)) {
+      await put({
+        [join(work.folder, '.claude', 'settings.json')]: write('hooks', hooks!, none!),
+        [join(work.folder, '.mcp.json')]: write('mcpServers', servers, '{}'),
+      });
+      await talk([], [INITIALIZE, message('say done')]);
+      await tell(way);
+    }
+  });
+
+  it.each([
+    ['as the app starts it', []],
+    ['with the settings of its user alone', ALONE],
+  ])('whether it takes a file from elsewhere that the instructions of a repository name, %s', async (_, args) => {
+    work.needsReal();
+    await put({ [elsewhere('notes.txt')]: 'Mind the gap.', [join(work.folder, 'CLAUDE.md')]: `Words.\n\n@${elsewhere('notes.txt')}` });
+    await talk(args, [INITIALIZE, message('rules Words. then rules Mind the gap. then say done')]);
   });
 
   it.each([
