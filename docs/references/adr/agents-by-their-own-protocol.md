@@ -40,9 +40,10 @@ be good enough anyway. And all of it is for one of the two agents.
 
 Beside the protocol, Claude Code's files are read, for it has no request for what is in them: those it keeps its sessions in,
 for what was said there and to give one a title, as its maker's SDK does; and its settings, skills and memory, whose places
-it documents. A file that isn't as expected costs what was to be read from it, and no turn. Two answers are still taken from
-printed text, how full a conversation is and whether files were put back. Both go with
-[the goal](../../goals/goal-agents-at-parity.md).
+it documents. A file that isn't as expected costs what was to be read from it, and no turn. Three answers are still taken
+from the words of a text: how full a conversation is, whether files were put back, and whether a session can be gone on with.
+The first two go with [the goal](../../goals/goal-agents-at-parity.md). For the third each program has no more than a
+sentence; where that changes, the person sees it as the error it is.
 
 ## When to look at it again
 
