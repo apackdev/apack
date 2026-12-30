@@ -1,6 +1,7 @@
 // The tools a turn uses, read from its items: each as a row of the reply, and the files they change.
 import type { ToolKind } from '#features/threads/entities.ts';
 import type { ToolUse, TurnSink } from '../../provider.ts';
+import { commandIn } from './command-line.ts';
 import type { CodexItem, CommandAction, FileChange, ToolItem } from './protocol.ts';
 
 const TOOLS = new Set<string>(['commandExecution', 'fileChange', 'mcpToolCall'] satisfies ToolItem['type'][]);
@@ -25,7 +26,7 @@ function describe(item: ToolItem): Pick<ToolUse, 'tool' | 'summary' | 'details'>
     case 'commandExecution': {
       const { command, cwd, commandActions, aggregatedOutput: output } = item;
       const details = { input: { command, cwd }, ...(output && { output }) };
-      return { tool: 'command', kind: kindOf(commandActions), summary: command, details };
+      return { tool: 'command', kind: kindOf(commandActions), summary: commandIn(command), details };
     }
     case 'fileChange': {
       const summary = item.changes.map(summaryOf).join(', ') || 'File changes';

@@ -158,7 +158,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     it('is asked before a command is run, by what is run', async () => {
       const heard = await turn('run make it then say done');
       const { id, request } = await heard.asks();
-      expect(request).toMatchObject({ kind: 'permission', input: { command: 'make it' }, about: 'make it' });
+      expect(request).toMatchObject({ kind: 'permission', input: { command: expect.stringContaining('make it') }, about: 'make it' });
       expect(heard.states).toEqual(['running']);
       heard.running.answer(id, { kind: 'permission', choice: allowing(request) });
 

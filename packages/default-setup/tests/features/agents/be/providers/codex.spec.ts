@@ -6,6 +6,8 @@ import { describe, expect, it } from 'vitest';
 import { settles } from '@apackdev/sdk/testing';
 import type { SessionAt, ToolUse, TurnInput } from '#features/agents/be/provider.ts';
 import { connect, type Asker } from '#features/agents/be/providers/codex/app-server.ts';
+import { commandIn } from '#features/agents/be/providers/codex/command-line.ts';
+import { answerIn } from '#features/agents/be/providers/codex/exec.ts';
 import { codexAgent } from '#features/agents/be/providers/codex/index.ts';
 import { delayOf } from '#features/agents/be/providers/codex/delays.ts';
 import type {
@@ -139,7 +141,7 @@ it('is not asked again about what was allowed for the rest of the session, also 
   first.running.answer(id, { kind: 'permission', choice: choice! });
   await expect(first.asks()).rejects.toThrow('asked nothing');
   const second = await turn('run make it then run make all', { ref: first.ref });
-  expect((await second.asks()).request).toMatchObject({ about: expect.stringContaining('make all') });
+  expect((await second.asks()).request).toMatchObject({ about: 'make all' });
   second.running.stop();
   await second.ended;
 });
@@ -221,6 +223,57 @@ it.each<[does: string, Array<CommandAction['type']>, ToolUse['kind']]>([
   const commandActions = types.map((type) => ({ type }));
   started({ type: 'commandExecution', id: 'item-1', status: 'inProgress', command: 'any', cwd: '/', commandActions });
   expect(uses).toMatchObject([{ tool: 'command', summary: 'any', kind }]);
+});
+
+it('answers a question with the last thing it says, whatever else it says and does', () => {
+  const completed = (item: object) => JSON.stringify({ type: 'item.completed', item });
+  const said = [
+    JSON.stringify({ type: 'turn.started' }),
+    completed({ type: 'agent_message', text: 'Looking at the changes.' }),
+    completed({ type: 'command_execution', command: 'ls', aggregated_output: 'a.ts' }),
+    completed({ type: 'agent_message', text: 'feat: a thing' }),
+    'what is no JSON',
+  ];
+  expect(answerIn(said.join('\n'))).toBe('feat: a thing');
+  expect(answerIn(said[0])).toBe('');
+});
+
+describe('a command', () => {
+  it('is shown as the model wrote it, wherever it is, and all that is run beside that', () => {
+    const line = `/bin/zsh -lc 'make it'`;
+    const uses: Array<Partial<ToolUse>> = [];
+    const { started } = createToolReader({ tool: (_id, use) => uses.push(use), changed: () => {} });
+    started({ type: 'commandExecution', id: 'item-1', status: 'inProgress', command: line, cwd: '/' });
+    expect(uses).toMatchObject([{ summary: 'make it', details: { input: { command: line } } }]);
+    const params = { itemId: 'item-1', command: line, cwd: '/' };
+    const asked = requestFor({ id: 1, method: 'item/commandExecution/requestApproval', params }, { files: [] });
+    expect(asked).toMatchObject({ about: 'make it', input: { command: line } });
+  });
+
+  it.each([
+    ['one word', '/bin/zsh -lc ls', 'ls'],
+    ['more, in quotes', `/bin/bash -c 'cat a.txt | sort'`, 'cat a.txt | sort'],
+    ['lines', `/usr/bin/sh -c 'one\ntwo'`, 'one\ntwo'],
+    ['quotes of its own', `/bin/zsh -lc "echo it's \\"here\\" and costs \\$5"`, `echo it's "here" and costs $5`],
+    ['quotes of each kind, and so of both', `/opt/homebrew/bin/bash -lc "it's "'"$HOME"'\\!`, `it's "$HOME"!`],
+    ['a backslash that means nothing in quotes', `/bin/zsh -lc "it's \\n"`, `it's \\n`],
+  ])('is taken out of the line that a shell runs it by, where it is %s', (_, line, command) => {
+    expect(commandIn(line)).toBe(command);
+  });
+
+  it.each([
+    ['a shell that is not where a system has one', `/tmp/zsh -lc 'make it'`],
+    ['a shell by its name alone', `zsh -lc 'make it'`],
+    ['a program that is no shell', `/usr/bin/env -c 'make it'`],
+    ['a shell told more than that', `/bin/zsh -lc 'make "$0"' all`],
+    ['a shell told other things', `/bin/zsh -x 'make it'`],
+    ['a shell and nothing for it', '/bin/zsh -lc'],
+    ['no more than a command', 'make it'],
+    ['a quote with no end', `/bin/zsh -lc 'make it`],
+    ['nothing', ''],
+  ])('is shown with all of its line, where that is %s', (_, line) => {
+    expect(commandIn(line)).toBe(line);
+  });
 });
 
 it.each<[string, CodexErrorKind | null | undefined, TurnDelay]>([

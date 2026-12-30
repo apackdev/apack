@@ -337,6 +337,15 @@ function serve() {
       });
     }
     /** Uses a tool: asks first where it has to, a person where only one may decide, and says how it went */
+    /** A command as an item: by the line that has the user's shell run it, and by what Codex can tell of what it does */
+    const commandOf = (written, action = { type: 'unknown' }) => ({
+      type: 'commandExecution',
+      id: randomUUID(),
+      command: `/bin/zsh -lc ${/^[\w./-]+$/.test(written) ? written : `'${written}'`}`,
+      cwd: thread.cwd,
+      commandActions: [{ ...action, command: written }],
+    });
+
     async function use(item, { asks, onlyPerson = false, request, act: run }) {
       say('item/started', { item: { ...item, status: 'inProgress' } });
       let decision = 'accept';
@@ -366,30 +375,23 @@ function serve() {
           await think(words);
           break;
         case 'read':
-          await use(
-            {
-              type: 'commandExecution',
-              id: randomUUID(),
-              command: `cat ${words}`,
-              cwd: thread.cwd,
-              commandActions: [{ type: 'read', command: `cat ${words}`, name: words, path: words }],
-            },
-            { asks: false, act: () => ({ exitCode: 0, aggregatedOutput: `the contents of ${words}` }) },
-          );
+          await use(commandOf(`cat ${words}`, { type: 'read', name: words, path: path.resolve(thread.cwd, words) }), {
+            asks: false,
+            act: () => ({ exitCode: 0, aggregatedOutput: `the contents of ${words}` }),
+          });
           break;
         case 'run':
           await Promise.all(
-            words.split(' & ').map((command) =>
-              use(
-                { type: 'commandExecution', id: randomUUID(), command, cwd: thread.cwd },
-                {
-                  asks: isGrave(command) || (sandbox !== 'dangerFullAccess' && !thread.accepted?.includes(command)),
-                  onlyPerson: isGrave(command),
-                  request: { method: 'item/commandExecution/requestApproval', key: command, params: { command, cwd: thread.cwd } },
-                  act: () => ({ exitCode: 0, aggregatedOutput: `ran ${command}` }),
-                },
-              ),
-            ),
+            words.split(' & ').map((written) => {
+              const item = commandOf(written);
+              const { command, cwd, commandActions } = item;
+              return use(item, {
+                asks: isGrave(written) || (sandbox !== 'dangerFullAccess' && !thread.accepted?.includes(written)),
+                onlyPerson: isGrave(written),
+                request: { method: 'item/commandExecution/requestApproval', key: written, params: { command, cwd, commandActions } },
+                act: () => ({ exitCode: 0, aggregatedOutput: `ran ${written}` }),
+              });
+            }),
           );
           break;
         case 'write': {
@@ -412,16 +414,13 @@ function serve() {
         }
         case 'make': {
           const made = fileIn(words, thread.cwd);
-          await use(
-            { type: 'commandExecution', id: randomUUID(), command: `echo ${made.content.trim()}`, cwd: thread.cwd },
-            {
-              asks: false,
-              act: () => {
-                writeFile(made);
-                return { exitCode: 0, aggregatedOutput: '' };
-              },
+          await use(commandOf(`echo ${made.content.trim()} > ${made.file}`), {
+            asks: false,
+            act: () => {
+              writeFile(made);
+              return { exitCode: 0, aggregatedOutput: '' };
             },
-          );
+          });
           break;
         }
         case 'ask': {

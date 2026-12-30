@@ -16,7 +16,11 @@ type ExecLine =
 const ARGS = ['exec', '-', '--json', '--sandbox', 'read-only', '--config', 'approval_policy=never', '--skip-git-repo-check', '--ephemeral'];
 
 export async function askExec({ system, text, cwd, signal }: OneOff): Promise<string> {
-  const said = await runAgent(codex, ARGS, { cwd, input: `${system}\n\n${text}`, signal, timeoutMs: 60_000, whyIn: failureIn });
+  return answerIn(await runAgent(codex, ARGS, { cwd, input: `${system}\n\n${text}`, signal, timeoutMs: 60_000, whyIn: failureIn }));
+}
+
+/** The last thing it said. Before that it may have said what it is about to do */
+export function answerIn(said: string): string {
   const messages = linesOf(said).flatMap((line) =>
     line.type === 'item.completed' && line.item.type === 'agent_message' ? [line.item.text] : [],
   );

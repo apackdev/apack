@@ -2,6 +2,7 @@
 import type { AskedRequest } from '../../provider.ts';
 import type { RequestAnswer } from '../../types.ts';
 import type { Asker } from './app-server.ts';
+import { commandIn } from './command-line.ts';
 import type { CodexQuestion, CodexRequest } from './protocol.ts';
 
 const CHOICES = [
@@ -35,7 +36,7 @@ export function requestFor({ method, params }: CodexRequest, { agent, files }: A
   return {
     kind: 'permission',
     title: network ? `${who} wants to connect to ${network.host}` : `${who} wants to run a command`,
-    about: network?.host || command || 'A command',
+    about: network?.host || (command && commandIn(command)) || 'A command',
     tool: 'command',
     input: { ...(command && { command }), ...(cwd && { cwd }) },
     choices: CHOICES,
