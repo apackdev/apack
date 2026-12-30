@@ -219,6 +219,8 @@ describe('what the palette lists', () => {
       await settles(() => expect(field('Name').value).toBe('Say it'));
       shell.sendToSurface('scripts', event);
       await settles(() => expect(shell.readSurface<{ command?: unknown }>('scripts').data.command, title).toBeUndefined());
+      // What was made opens once it is there, which could be over what the next turn has opened
+      if (title.startsWith('New ')) await settles(() => expect(field('Name').value).toBe(title));
     }
   });
 
