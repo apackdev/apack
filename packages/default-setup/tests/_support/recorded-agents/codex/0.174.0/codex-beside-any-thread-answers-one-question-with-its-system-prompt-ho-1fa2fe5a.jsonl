@@ -1,0 +1,8 @@
+{"process":1,"agent":"codex","args":["exec","-","--json","--sandbox","read-only","--config","approval_policy=never","--skip-git-repo-check","--ephemeral"],"cwd":"<project>"}
+{"process":1,"asked":"Write one line\n\nWhat changed? 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部… (480030 characters)"}
+{"model":{"reached":"github.com:443"}}
+{"model":{"does":[{"says":"feat: a thing"}]}}
+{"model":{"reached":"api.github.com:443"}}
+{"model":{"reached":"chatgpt.com:443"}}
+{"process":1,"printed":"{\"type\":\"thread.started\",\"thread_id\":\"00000000-0000-7000-8000-000000000001\"}\n{\"type\":\"turn.started\"}\n{\"type\":\"item.completed\",\"item\":{\"id\":\"item_0\",\"type\":\"agent_message\",\"text\":\"feat: a thing\"}}\n{\"type\":\"turn.completed\",\"usage\":{\"input_tokens\":120,\"cached_input_tokens\":20,\"cache_write_input_tokens\":0,\"output_tokens\":3,\"reasoning_output_tokens\":0}}\n"}
+{"process":1,"ended":{"code":0,"signal":null}}

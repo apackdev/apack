@@ -40,9 +40,11 @@ know by name. In `src/scripts/services.ts` those services are written out as typ
   own, and what is the same for each is the turn runner's (`turn.ts`). Every one passes the same suite,
   `tests/features/agents/be/providers.spec.ts`, against a script that speaks as the program does
   (`tests/_support/fake-agents`), so no spec needs the program, a sign-in or the network. A test run starts only the
-  program that its settings name (`features/agents/be/programs.ts`), never the one of whoever runs it. Whether the real one
-  speaks so is what `npm run record:agents` shows, which plays the same suite with the programs that are installed on a Mac
-  ([how](../../docs/plans/agent-sessions-that-stay-open.md#recordings-of-the-real-programs)): somebody runs it, no check does.
+  program that its settings name (`features/agents/be/programs.ts`), never the one of whoever runs it. What the real ones
+  say is recorded (`tests/_support/recorded-agents`): a spec fails whose script says, or is told, what no real one was
+  recorded with, and every recorded turn is said to the app once more. `npm run record:agents` makes the recordings with the
+  programs that are installed on a Mac ([how](../../docs/plans/agent-sessions-that-stay-open.md#recordings-of-the-real-programs)):
+  somebody runs it, no check does.
 - What a feature wants written without a thread, a commit message for one, it asks with `askOnce`
   (`features/agents/be/one-off.ts`): in no session, and without a tool or a folder to look in.
 - A terminal is a state of its own (`features/terminal/be/terminal.ts`), which outlasts its shell. [The

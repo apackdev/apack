@@ -1,0 +1,21 @@
+{"process":1,"agent":"codex","args":["app-server","--listen","stdio://"],"cwd":"<home>"}
+{"process":1,"told":{"id":1,"method":"initialize","params":{"clientInfo":{"name":"apack","version":"0.0.0-test"},"capabilities":{"experimentalApi":true}}}}
+{"process":1,"said":{"id":1,"result":{"userAgent":"apack/0.174.0 (Mac OS) unknown (apack; 0.0.0-test)","codexHome":"<codex-home>","platformFamily":"unix","platformOs":"macos"}}}
+{"process":1,"said":{"method":"remoteControl/status/changed","params":{"status":"disabled","serverName":"<computer>","installationId":"00000000-0000-4000-8000-000000000001","environmentId":null},"emittedAtMs":0}}
+{"process":1,"told":{"method":"initialized"}}
+{"process":1,"told":{"id":2,"method":"config/read","params":{"includeLayers":false}}}
+{"process":1,"long":"long/6deb17a9.json"}
+{"process":1,"told":{"id":3,"method":"config/value/write","params":{"keyPath":"desktop.thing","value":"first","mergeStrategy":"replace"}}}
+{"process":1,"said":{"id":3,"result":{"status":"ok","version":"sha256:166ede0986bc7a76204ec13114bd6a83dd079b0d682ea0c6b8b0f223648ea1b5","filePath":"<codex-home>/config.toml","overriddenMetadata":null}}}
+{"process":1,"told":{"id":4,"method":"config/value/write","params":{"keyPath":"desktop.other","value":{"deep":[1]},"mergeStrategy":"replace"}}}
+{"process":1,"said":{"id":4,"result":{"status":"ok","version":"sha256:35bd285f9fcff5826c122e50a260e153001b3018273ba9fe44e2be02c4227657","filePath":"<codex-home>/config.toml","overriddenMetadata":null}}}
+{"process":1,"told":{"id":5,"method":"config/read","params":{"includeLayers":false}}}
+{"process":1,"long":"long/946d96dd.json"}
+{"process":1,"told":{"id":6,"method":"config/read","params":{"includeLayers":false}}}
+{"process":1,"long":"long/cac5a4c7.json"}
+{"process":1,"told":{"id":7,"method":"config/value/write","params":{"keyPath":"desktop.other","value":false,"mergeStrategy":"replace"}}}
+{"model":{"reached":"github.com:443"}}
+{"process":1,"said":{"id":7,"result":{"status":"ok","version":"sha256:a3b2842223444cbac639a40b2b0e7163afa1e436536bc0c9585ee3d34c76e8d6","filePath":"<codex-home>/config.toml","overriddenMetadata":null}}}
+{"process":1,"told":{"id":8,"method":"config/read","params":{"includeLayers":false}}}
+{"process":1,"long":"long/72e30e4a.json"}
+{"process":1,"ended":{"code":0,"signal":null}}

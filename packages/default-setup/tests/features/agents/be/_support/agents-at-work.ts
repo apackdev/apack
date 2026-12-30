@@ -4,7 +4,7 @@ import { realpathSync } from 'node:fs';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, afterEach, beforeEach, inject, vi, type TestContext } from 'vitest';
+import { afterAll, afterEach, beforeEach, expect, inject, vi, type TestContext } from 'vitest';
 import { settles } from '@apackdev/sdk/testing';
 import type { AgentProvider, AskedRequest, RunningTurn, ToolUse, TurnEnd, TurnInput, TurnSink } from '#features/agents/be/provider.ts';
 import { agentProviders } from '#features/agents/be/providers/index.ts';
@@ -15,6 +15,7 @@ import { settingsOf as featureSettingsOf } from '#generated/settings.ts';
 import type { AgentId, AgentPrograms } from '../../../../_support/agent-programs.ts';
 import { installFakeAgents, type FakeAgents } from '../../../../_support/fake-agents/install.ts';
 import type { RealAgents } from '../../../../_support/real-agents/install.ts';
+import { fictionIn } from '../../../../_support/recorded-agents.ts';
 
 export interface AgentsAtWork {
   agents: AgentPrograms;
@@ -76,7 +77,8 @@ export function agentsAtWork(): AgentsAtWork {
         // One that it waited for in vain may not end by itself
         if (task.result?.state === 'fail') endAll(agents);
         await allGone(agents);
-        played?.record(task.fullTestName);
+        if (played) played.record(task.fullTestName);
+        else if (task.result?.state !== 'fail') expect(fictionIn(agents.journal()), 'what no real agent says, or takes').toEqual([]);
       } finally {
         vi.unstubAllEnvs();
         played?.close();

@@ -1,0 +1,126 @@
+// Every turn that was recorded of Claude Code, said to the app once more: it has to hear in it what is there. And what it printed
+// for a person to read.
+import { describe, expect, it } from 'vitest';
+import { windowIn } from '#features/agents/be/providers/claude-code/context.ts';
+import { claudeCode } from '#features/agents/be/providers/claude-code/index.ts';
+import { settingsOf } from '#features/agents/be/settings-schema.ts';
+import type { JournalEntry } from '../../../../_support/agent-programs.ts';
+import { agentsAtWork, listener, PLAIN_TURN } from '../_support/agents-at-work.ts';
+import {
+  answerAsRecorded,
+  expectWords,
+  heardIn,
+  hearsAllItReads,
+  linesToSay,
+  playing,
+  processesOf,
+  recordingsOf,
+  type Line,
+} from '../_support/replay.ts';
+
+const work = agentsAtWork();
+
+describe.each(recordingsOf('claude-code'))('Claude Code $version', ({ cases }) => {
+  type Block = { type: string; text?: string; thinking?: string; id?: string; name?: string; tool_use_id?: string; is_error?: boolean };
+  const QUESTIONS = ['AskUserQuestion', 'ExitPlanMode'];
+
+  /** What is in its lines for the app to hear */
+  function inLines(said: Line[], answers: Map<string, { behavior?: string }>) {
+    const messages = said.flatMap((line) => {
+      const { content, model } = (line.message ?? {}) as { content?: Block[]; model?: string };
+      const isReply = line.type === 'assistant' && line.parent_tool_use_id === null && model !== '<synthetic>';
+      return Array.isArray(content) ? [{ content, isReply }] : [];
+    });
+    const blocks = messages.flatMap(({ content }) => content);
+    const denied = new Set(
+      said.flatMap(({ type, subtype, request_id: id, request, tool_use_id: tool }) => {
+        if (subtype === 'permission_denied') return [tool];
+        const isDenied = type === 'control_request' && answers.get(id as string)?.behavior === 'deny';
+        return isDenied ? [(request as Line).tool_use_id] : [];
+      }),
+    );
+    const results = said.filter(({ type }) => type === 'result');
+    const last = results.at(-1) as { is_error: boolean; result?: string; session_id: string } | undefined;
+    const reply = messages.filter(({ isReply }) => isReply).flatMap(({ content }) => content);
+    const texts = reply.flatMap(({ text }) => text || []);
+    const isDone = last !== undefined && !last.is_error;
+    return {
+      outcome: isDone ? 'done' : 'failed',
+      // A session that is shortened is another from there on
+      ref: isDone ? last.session_id : (said.findLast(({ subtype }) => subtype === 'init')?.session_id ?? ''),
+      texts: texts.length > 0 || last?.is_error ? texts : [last?.result ?? ''],
+      thoughts: reply.flatMap(({ thinking }) => thinking || []),
+      tools: Object.fromEntries(
+        blocks.flatMap(({ type, id, name }) => {
+          if (type !== 'tool_use' || QUESTIONS.includes(name!)) return [];
+          const answer = blocks.find(({ tool_use_id: of }) => of === id);
+          if (!answer) return [[id, denied.has(id) ? 'denied' : 'running']];
+          return [[id, answer.is_error ? (denied.has(id) ? 'denied' : 'error') : 'ok']];
+        }),
+      ),
+    };
+  }
+
+  const isMessage = ({ type }: Line) => type === 'user';
+  const conversations = cases.flatMap((each) => {
+    const talks = processesOf(each).filter((entries) => entries.some(({ told }) => told && isMessage(told)));
+    return talks.length > 0 ? [[each.name, talks] as const] : [];
+  });
+
+  it.each(conversations)('%s', async (_, talks) => {
+    const problems = hearsAllItReads();
+    for (const entries of talks) {
+      const { args = [] } = entries.find(({ agent }) => agent)!;
+      const mode = args[args.indexOf('--permission-mode') + 1];
+      const answers = new Map(
+        entries.flatMap(({ told }) => {
+          const { request_id: id, response } = (told?.type === 'control_response' ? told.response : {}) as Line;
+          return id === undefined ? [] : [[id as string, response as { behavior?: string }] as const];
+        }),
+      );
+      const said = entries.flatMap((entry) => (entry.said ? [entry.said] : []));
+      const [first] = entries.flatMap(({ told }) => (told && isMessage(told) ? [told] : []));
+      const isTold = (line: Line) => line === first || line.type === 'control_response';
+      const { ended } = entries.at(-1) as { ended: { code: number } } & JournalEntry;
+      const byItself = !said.some(({ type }) => type === 'result');
+      await playing('claude-code', work.folder, { lines: linesToSay(entries, isTold), answers: {}, end: { code: ended.code, byItself } });
+
+      const { heard: hearing, sink } = listener();
+      const settings = () => settingsOf(claudeCode.settings, mode === 'plan' ? {} : { permissionMode: mode });
+      const turn = { ...PLAIN_TURN, cwd: work.folder, text: 'a question', plan: mode === 'plan', settings };
+      const heard = Object.assign(hearing, { running: await claudeCode.start(turn, sink) });
+      await answerAsRecorded(heard, (id, request) => {
+        const behavior = answers.get(id)?.behavior;
+        if (behavior === undefined) return undefined;
+        const allows = behavior === 'allow';
+        if (request.kind === 'plan') return { kind: 'plan', decision: allows ? 'approve' : 'revise' };
+        if (request.kind === 'permission')
+          return { kind: 'permission', choice: request.choices.find((each) => each.allows === allows)!.id };
+        return { kind: 'question', answers: {} };
+      });
+
+      const { texts, thoughts, ...expected } = inLines(said, answers);
+      expect(await heardIn(heard)).toEqual({ ...expected, late: [] });
+      expectWords(heard.text, texts);
+      expectWords(heard.thinking, thoughts);
+    }
+    expect(problems).toEqual([]);
+  });
+
+  const reports = cases.flatMap(({ name, entries }) =>
+    entries.flatMap(({ printed = '' }) => (printed.startsWith('## Context') ? [[name, printed] as const] : [])),
+  );
+
+  it.each(reports)('has nothing left out of how full it writes that a session is: %s', (_, report) => {
+    const { tokens, categories = [], lists = [] } = windowIn(report)!;
+    // Each is rounded, to a hundred at the most
+    const inCategories = categories.reduce((sum, each) => sum + each.tokens, 0);
+    expect(Math.abs(inCategories - tokens)).toBeLessThanOrEqual(100 * categories.length);
+    const rows = report.split('### ').flatMap((section) => {
+      const [heading, ...lines] = section.split('\n');
+      // One row says what is in them
+      return ['Memory Files', 'Skills'].includes(heading) ? [lines.filter((line) => line.startsWith('| ')).length - 1] : [];
+    });
+    expect(lists.map(({ items }) => items.filter((item) => item.tokens > 0).length)).toEqual(rows);
+  });
+});
