@@ -1,6 +1,7 @@
 // What the real agents were told and said as they were recorded (`npm run record:agents`), and what in a spec's journal is no
 // word of theirs. A fake that says what no agent does would have the app tested with an agent that isn't there, and the app may
 // tell a fake what the real one doesn't take: both would pass.
+import { createHash } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { readJournal, type AgentId, type JournalEntry } from './agent-programs.ts';
@@ -43,6 +44,26 @@ export function casesIn(folder: string): RecordedCase[] {
     };
   });
 }
+
+/** All that was written down of a test in the newest version that was recorded in it */
+export function entriesOf(agent: AgentId, test: string): JournalEntry[] {
+  const name = fileNameOf(test);
+  const versions = recordedVersions(agent).toReversed();
+  const [found] = versions.flatMap((folder) => casesIn(folder).filter((each) => each.name === name));
+  if (!found) throw new Error(`${agent} was not recorded in "${test}"`);
+  return found.entries;
+}
+
+/** A name that a folder can have the file of a test by, and that no other has */
+export function fileNameOf(test: string): string {
+  const plain = test
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+  return plain.length <= 80 ? plain : `${plain.slice(0, 70)}-${hashOf(test)}`;
+}
+
+export const hashOf = (text: string): string => createHash('sha256').update(text).digest('hex').slice(0, 8);
 
 /** What in a journal the real agents were not recorded with: what it says, once for each that is so */
 export function fictionIn(journal: JournalEntry[]): string[] {

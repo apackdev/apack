@@ -286,8 +286,10 @@ describe('what is kept of a case', () => {
   });
 
   it('has nothing of the computer and what is on it', () => {
-    expect(kept({ serverName: 'Adas-Mac.local', pid: 4321, userAgent: 'apack/9.8.7 (Mac OS 26.3.1; arm64) unknown' })).toEqual([
-      { serverName: '<computer>', pid: 1, userAgent: 'apack/9.8.7 (Mac OS) unknown' },
+    const program = { serverName: 'Adas-Mac.local', userAgent: 'apack/9.8.7 (Mac OS 26.3.1; arm64) unknown' };
+    expect(kept({ ...program, pid: 4321 }, [{ processId: '84527' }, { processId: null }])).toEqual([
+      { serverName: '<computer>', userAgent: 'apack/9.8.7 (Mac OS) unknown', pid: 1 },
+      [{ processId: '1' }, { processId: null }],
     ]);
   });
 
@@ -323,15 +325,41 @@ describe('what is kept of a case', () => {
         of: ['00000000-0000-7000-8000-000000000002', '00000000-0000-4000-8000-000000000001.jsonl'],
       },
     ]);
+    const [file, commit] = [`sha256:${'0a'.repeat(32)}`, 'f1'.repeat(20)];
+    expect(kept({ id: one, version: file }, [commit, `${file}: read`])).toEqual([
+      { id: '00000000-0000-7000-8000-000000000001', version: `sha256:${'1'.padStart(64, '0')}` },
+      ['2'.padStart(40, '0'), `sha256:${'1'.padStart(64, '0')}: read`],
+    ]);
     expect(
       kept(
-        { at: NOW, seconds: Math.round(NOW / 1000), window: 200_000, duration_ms: 1234, durationMs: 5, retry_delay_ms: 600 },
-        '2026-12-30T05:49:37.123Z 2026/12/29/rollout-2026-12-30T05-49-37-x 2025-06-18',
+        { at: NOW, seconds: Math.round(NOW / 1000), window: 200_000, duration_ms: 1234, durationMs: 5, durationSeconds: 0.5 },
+        '2026-12-30T05:49:37.123Z 2026/12/29/rollout-2026-12-30T05-49-37-x 2025-06-18 \u001b[2m2026-12-30T05:49:37Z',
       ),
     ).toEqual([
-      { at: 1_767_225_600_000, seconds: 1_767_225_600, window: 200_000, duration_ms: 0, durationMs: 0, retry_delay_ms: 0 },
-      '2026-01-01T00:00:00.000Z 2026/01/01/rollout-2026-01-01T00-00-00-x 2025-06-18',
+      { at: 1_767_225_600_000, seconds: 1_767_225_600, window: 200_000, duration_ms: 0, durationMs: 0, durationSeconds: 0 },
+      '2026-01-01T00:00:00.000Z 2026/01/01/rollout-2026-01-01T00-00-00-x 2025-06-18 \u001b[2m2026-01-01T00:00:00Z',
     ]);
+  });
+
+  it('has a number for each name that is made up, and none for a word like it', () => {
+    expect(
+      kept(
+        { agent_id: 'ab6796d83505b898c', run_id: '0myar1uxn-799cf7c5', to: 'ab6796d83505b898c.output' },
+        '/x/.claude/worktrees/linear-humming-lemon on worktree-linear-humming-lemon',
+        'in plans/plan-a-house-then-wise-dragonfly.md, plans/hidden-honey.md and docs/one-two-three.md',
+      ),
+    ).toEqual([
+      { agent_id: 'made-up-1', run_id: 'made-up-2', to: 'made-up-1.output' },
+      '/x/.claude/worktrees/made-up-3 on worktree-made-up-3',
+      'in plans/plan-a-house-then-made-up-4.md, plans/made-up-5.md and docs/one-two-three.md',
+    ]);
+  });
+
+  it('has what is set in the order of its names, for Codex says that in another each time', () => {
+    const [web, model] = ['0a', 'f1'].map((byte) => byte.repeat(20));
+    const [{ config }] = kept({ config: { web, model: { name: 1, at: model }, tools: [{ two: 2, one: 1 }] } }) as [{ config: object }];
+    const [first, second] = ['1', '2'].map((number) => number.padStart(40, '0'));
+    expect(JSON.stringify(config)).toBe(`{"model":{"at":"${first}","name":1},"tools":[{"one":1,"two":2}],"web":"${second}"}`);
   });
 
   it('is cut where it is long, and says how long it was', () => {
