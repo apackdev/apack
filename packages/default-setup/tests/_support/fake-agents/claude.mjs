@@ -53,6 +53,8 @@ if (has('--worktree')) {
 const configDir = process.env.CLAUDE_CONFIG_DIR;
 if (!configDir) throw new Error('The fake Claude Code keeps its sessions in CLAUDE_CONFIG_DIR, which is not set');
 const bucket = path.join(configDir, 'projects', process.cwd().replace(/[^a-zA-Z0-9]/g, '-'));
+/** What files held before its tools changed them, each a file that the session's names */
+const copies = path.join(configDir, 'file-history');
 const fileOf = (id) => path.join(bucket, `${id}.jsonl`);
 const readSession = (id) =>
   fs.existsSync(fileOf(id))
@@ -88,21 +90,21 @@ else if (['doctor', 'mcp', 'agents'].includes(args[0])) print(`The fake Claude C
 else if (has('--print')) converse();
 else print(`The fake Claude Code does not answer ${args.join(' ')}`, 2);
 
-/** Puts back what the session's tools had changed since the user's message `uuid` */
+/** Puts back what the session's tools had changed since the user's message `uuid`, where it still has the copies */
 function rewindFiles(id, uuid) {
+  const refuse = (why) => process.stderr.write(`${why}\n`, () => process.exit(1));
   const lines = readSession(id);
-  if (!lines) return process.exit(0);
+  if (!lines) return refuse(`No conversation found with session ID: ${id}`);
   const from = lines.findIndex((line) => line.uuid === uuid);
-  if (from < 0) {
-    process.stderr.write(`Error: No file history for message ${uuid}\n`);
-    return process.exit(1);
+  if (from < 0) return refuse(`Error: --rewind-files requires a user message UUID, but ${uuid} is not a user message in this session`);
+  const changes = lines.slice(from).filter((line) => line.type === 'file-history');
+  if (changes.some(({ copy }) => copy && !fs.existsSync(path.join(copies, copy)))) {
+    const why = '1 file failed (backup missing, or the file could not be updated)';
+    return refuse(`Error: Failed to rewind: No files were restored: ${why}`);
   }
-  for (const { file, before } of lines
-    .slice(from)
-    .filter((line) => line.type === 'file-history')
-    .reverse()) {
-    if (before === null) fs.rmSync(file, { force: true });
-    else fs.writeFileSync(file, before);
+  for (const { file, copy } of changes.reverse()) {
+    if (copy) fs.copyFileSync(path.join(copies, copy), file);
+    else fs.rmSync(file, { force: true });
   }
   print(`Files rewound to state at message ${uuid}`);
 }
@@ -387,7 +389,10 @@ function converse() {
           case 'write': {
             const { file, content: written } = fileIn(said, process.cwd());
             const save = () => {
-              keep({ type: 'file-history', file, before: writeFile({ file, content: written }) });
+              const before = writeFile({ file, content: written });
+              const copy = before === null ? null : randomUUID();
+              if (copy) writeFile({ file: path.join(copies, copy), content: before });
+              keep({ type: 'file-history', file, copy });
               return `File created successfully at: ${file}`;
             };
             await use('Write', { file_path: file, content: written }, save, { by });

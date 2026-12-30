@@ -1,5 +1,6 @@
 // What is Claude Code's own: the lines its CLI writes, what its settings allow by themselves, and the files it keeps
 // its sessions in
+import { randomUUID } from 'node:crypto';
 import { lstat, mkdir, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { dirname, join, posix, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -660,12 +661,15 @@ describe('a session', () => {
     await heard.ended;
     expect(await readFile(file, 'utf8')).toBe('after\n');
 
-    await claudeCode.rewindFiles!(sessionAt(heard.ref), heard.turn);
+    const rewind = (ref: string, to: string) => claudeCode.rewindFiles!(sessionAt(ref), to);
+    await rewind(heard.ref, heard.turn);
 
     expect(await readFile(file, 'utf8')).toBe('before');
-    await expect(claudeCode.rewindFiles!(sessionAt(heard.ref), 'no-such-message/')).rejects.toThrow('No file history for message');
-    await expect(claudeCode.rewindFiles!(sessionAt('no-such-session'), heard.turn)).rejects.toThrow('has no copy of the files');
-    await expect(claudeCode.rewindFiles!(sessionAt(heard.ref), '/reply')).rejects.toThrow("didn't give this message an ID");
+    await expect(rewind(heard.ref, 'no-such-message/')).rejects.toThrow('is not a user message in this session');
+    await expect(rewind(randomUUID(), heard.turn)).rejects.toThrow('No conversation found with session ID');
+    await expect(rewind(heard.ref, '/reply')).rejects.toThrow("didn't give this message an ID");
+    await rm(join(process.env.CLAUDE_CONFIG_DIR!, 'file-history'), { recursive: true });
+    await expect(rewind(heard.ref, heard.turn)).rejects.toThrow('No files were restored');
   });
 
   it('is had in a worktree of its own where it is set to, and goes on in it', async () => {
