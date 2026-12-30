@@ -140,6 +140,22 @@ it('says how far the download is, and lets it be given up', async () => {
   expect(does.cancel).toHaveBeenCalledOnce();
 });
 
+it('does not restart by itself once it was given up, though it is ready by then, until the person asks for it again', async () => {
+  await draw(AVAILABLE);
+  await open();
+  await click('Update and restart');
+  await comesTo({ is: 'downloading', part: 1 });
+  await click('Cancel');
+  await comesTo({ is: 'ready' });
+  expect(does.restart).not.toHaveBeenCalled();
+
+  await comesTo(AVAILABLE);
+  await click('Update and restart');
+  await comesTo({ is: 'downloading', part: 1 });
+  await comesTo({ is: 'ready' });
+  expect(does.restart).toHaveBeenCalledOnce();
+});
+
 it.each<{ when: string; asked: string[]; ready: UnderWay; isLooking?: false; restarts: boolean }>([
   { when: 'nothing goes on', asked: [], ready: { lines: [], isComplete: true }, restarts: true },
   { when: 'what goes on is what they saw', asked: [BUILD, 'x'], ready: { lines: [BUILD], isComplete: true }, restarts: true },
