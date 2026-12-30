@@ -42,7 +42,6 @@ export function standInFor(agent: AgentProvider, pause: Pause = (ms, signal) => 
       }),
     // Whoever asks is then told the conversation again, which a stand-in doesn't read
     fork: async () => undefined,
-    rollBack: async () => undefined,
     sessions: {
       list: async () => [],
       read: async () => undefined,

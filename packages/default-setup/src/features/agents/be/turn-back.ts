@@ -56,7 +56,7 @@ export function revert(
 
 /** Has the agent that answered last sum up what was said from a message on. What was said before that stays as it is */
 export function summarize({ threadId, messageId }: TurnBackArgs, scope: Refusing<'gone' | 'nothing'>): void {
-  const last = cutAt({ threadId, messageId }, scope).dropped.findLast(({ ref }) => ref !== undefined);
+  const last = cutAt({ threadId, messageId }, scope).dropped.findLast(({ ref, compacts }) => ref !== undefined && !compacts);
   if (!last) throw scope.refuse('nothing', 'Nothing to summarize: no agent has replied since that message');
   const { text } = query.ids(messageId).ofType('Message').first(['text'])!;
   transact(() => {

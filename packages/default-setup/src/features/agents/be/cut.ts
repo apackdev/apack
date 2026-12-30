@@ -66,7 +66,7 @@ export async function forgetDropped(id: IdOf, provider: AgentProvider): Promise<
   let left: SessionLeft | undefined;
   let why = '';
   try {
-    left = ref === undefined ? undefined : await provider.rollBack({ ...inputOf(session), ref }, cut);
+    left = ref === undefined ? undefined : await provider.fork({ ...inputOf(session), ref }, cut);
   } catch (error) {
     why = ` ${errorMessage(error)}`;
   }

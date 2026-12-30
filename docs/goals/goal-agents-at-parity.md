@@ -65,8 +65,8 @@ Entry points: `packages/default-setup/src/features/agents` (`be/provider.ts`, `b
   [the design](../plans/agent-sessions-that-stay-open.md) and
   [the decision](../references/adr/agents-by-their-own-protocol.md) too.
 - Written, by what is documented, and passing with the fake programs: *What Claude Code asks all the same*, *What Codex asks
-  all the same* and *What is read and fetched unasked*.
-- Next, by what is documented: *Taking a Codex thread back*, *Why nothing happens* and *A wide table*. Then the script.
+  all the same*, *What is read and fetched unasked* and *Taking a Codex thread back*.
+- Next, by what is documented: *Why nothing happens* and *A wide table*. Then the script.
 - The script starts the installed programs, which takes the owner's word once ([open decision 1](#open)). All that is written
   but *A wide table* is done once [its recording](../plans/agent-sessions-that-stay-open.md#recordings-of-the-real-programs)
   shows it, and the other changes begin with theirs.
@@ -124,7 +124,7 @@ Desktop, "CLI" Claude Code in a terminal.
 | **1** | Be asked what the agent still asks in the mode they chose | both | Written, to be recorded: asked with its reason, and another mode holds at once | Written, to be recorded: asked, for an agent that Codex started too. *Auto-review* holds at once, from 0.156.0 on |
 | | Be asked before it reads elsewhere, and before it fetches from a site | both | Written, to be recorded: asked about each, and before it searches the web, once or for the rest of the thread | It reads all. Its commands have no network until that is switched on, and it searches the web, in cached pages, from the start |
 | | Be asked before a repository's own programs run | CLI | Never asked. Its hooks and its MCP servers start with the first turn | Never asked, and the first turn can mark the repository as trusted |
-| | Take a conversation back, or go on from the middle of it | both | Done | Broken since Codex 0.156.0: it starts again, and is told what is left |
+| | Take a conversation back, or go on from the middle of it | both | Done | Written, to be recorded: Codex goes on in a copy that ends there |
 | | See what a turn cost, and all of them together | CLI | Wrong: a turn after the first counts all before it again, and Usage adds those up. The tokens leave out the agents it started | It tells no cost |
 | | Pick a skill or a command, their own or one that comes with the agent | both | Not in the list. One that is typed in full works, but not where earlier talk or an attachment goes above it | Not in the list |
 | | See why nothing happens: trying again, a limit, a conversation being shortened | CLI | Nothing is shown | Nothing is shown |
@@ -213,12 +213,13 @@ shows what they go by:
   refuse a start that would trust one (`disableImplicitProjectTrust`) is in no release yet. A command such as `/mcp`, which
   has no turn to ask in, says that the repository isn't trusted, and starts nothing. A provider says what a folder has it run,
   and starts without it.
-- *Taking a Codex thread back.* `be/providers/codex/threads.ts` cuts one with `thread/rollback`, which Codex removed in
-  0.156.0. So a revert of a Codex thread, and a fork from any message but its last, end in a notice and a new session that is
-  told what is left. `thread/fork` with `lastTurnId` does both, as a copy, the way Claude Code is cut already, and by Codex's
-  own tests the copy keeps the names of its turns. What Codex names in place of the lost request, `thread/revert`, refuses a
-  thread whose history it doesn't keep in pages. The fake program loses the request with the client: without it 18 specs fail
-  today.
+- *Taking a Codex thread back* (written). Codex removed `thread/rollback` in 0.156.0, by which the app cut a thread. So a
+  revert, and a fork from any message but the last, ended in a notice and a new session that was told what is left. Both go
+  on in a copy now, as with Claude Code, which ends with the last turn that is kept (`thread/fork` with `lastTurnId`). By
+  Codex's own tests a copy calls its turns what they were called, so it can be cut again. One that ends before the thread was
+  shortened has all that was said by then. One that ends after that stays short, for the app keeps the name of the turn that
+  shortened it too. What Codex names in place of the lost request, `thread/revert`, refuses a thread whose history it doesn't
+  keep in pages.
 - *What a turn cost.* `usageOf` in `be/providers/claude-code/turn.ts` takes `total_cost_usd` for what the turn cost. It is
   what the session has cost so far, also where it was gone on with or copied. The tokens beside it (`usage`) are the turn's
   own, without those of the agents it started. `modelUsage` has both of all of them, and runs on as the cost does. So the
@@ -411,12 +412,12 @@ survey rests on, all of 2026-12-30:
   [an address of one's own for the model](https://code.claude.com/docs/en/llm-gateway), as
   [Codex has it too](https://learn.chatgpt.com/docs/config-file/config-advanced).
 - *Read in Codex's published source*: `thread/rollback` is in the protocol of 0.155.0 and not in that of 0.156.0, nor in any
-  read since, up to 0.180.0. It is the only one of the 29 names the app uses of that protocol that is gone. Codex's own text
+  read since, up to 0.180.0. It was the only one of the 29 names the app used of that protocol that is gone. Codex's own text
   on its app server has the rest that is said of it here.
 - *Tried with the fake programs*: asked in *Edits* to change a file outside the folder and a git hook, and in *Everything* to
   remove the home folder, the app answered yes and showed nothing. In *Ask* as in *Edits* the program is started with `Read`
-  and `WebFetch` allowed, and what a page says after an `@` is told to it like the person's own words. With `thread/rollback`
-  taken out of the fake Codex, 18 specs of reverts and forks fail.
+  and `WebFetch` allowed, and what a page says after an `@` is told to it like the person's own words. The fake Codex still
+  took `thread/rollback` then: without it 18 specs of reverts and forks failed.
 - *Seen in Claude Code's desktop app*, in a picture of what stands under its input while an agent works: the folder, where it
   runs and the branch on the left, the model with its effort and the mode on the right, and the words "⌘⏎ to queue". It has no
   switch for planning.

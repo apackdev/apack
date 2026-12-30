@@ -3,7 +3,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { settles } from '@apackdev/sdk/testing';
-import { changeSession } from '#features/agents/be/repository.ts';
+import { addSession, addTurn, changeSession } from '#features/agents/be/repository.ts';
 import { revert, summarize } from '#features/agents/be/turn-back.ts';
 import { transact } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
@@ -90,7 +90,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     it('keeps what is said while the agent is at it for after', async () => {
       const one = chat();
       const [, second] = await one.converse('say one', 'say two');
-      const goOn = slowly(provider, 'rollBack');
+      const goOn = slowly(provider, 'fork');
       one.revert(second);
       one.say('say here');
       await settles(() => expect(one.turns()).toMatchObject([{}, { state: 'running' }]));
@@ -129,7 +129,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       const one = chat();
       const [, second] = await one.converse('say one', 'say two');
       const { ref } = one.session();
-      failing(provider, 'rollBack', why);
+      failing(provider, why);
       one.revert(second);
       await one.converse('say three');
       expect(one.session().ref).not.toBe(ref);
@@ -253,6 +253,18 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       expect(await one.quiet()).toMatchObject({ state: 'failed', compacts: true });
       expect([one.shown().at(-1), one.hidden()]).toEqual(['system: ⚠️ at it', []]);
       expect(await one.recalled()).toBe('assistant: I was told: say one | say two then fail at it | recall');
+    });
+
+    it('is asked of the agent that answered, and not of another that only shortened its own session since', async () => {
+      const one = chat();
+      const [, second] = await one.converse('say one', 'say two');
+      transact(() => {
+        const another = AGENTS.find((agent) => agent.provider !== provider)!.provider.id;
+        const session = addSession({ thread: one.thread, provider: another });
+        addTurn({ thread: one.thread, session, state: 'done', requests: [], compacts: true, ref: 'c', startedAt: 1, endedAt: 2 });
+      });
+      one.summarize(second);
+      expect(await one.quiet()).toMatchObject({ session: one.session().id, state: 'done', compactsFrom: second });
     });
 
     it('is refused where no agent has answered since', async () => {

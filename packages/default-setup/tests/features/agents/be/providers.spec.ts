@@ -282,7 +282,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     it('is without the turns that are dropped from it, also once the agent was started again', async () => {
       const { ref, turns } = await converse('say one', 'say two', 'say three');
       provider.close?.();
-      const cut = await provider.rollBack(sessionAt(ref), { kept: turns.slice(0, 1), dropped: turns.slice(1) });
+      const cut = await provider.fork(sessionAt(ref), { kept: turns.slice(0, 1), dropped: turns.slice(1) });
       expect(await recalled(cut?.ref)).toBe('I was told: say one | recall');
     });
 
@@ -291,25 +291,35 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       const planned = await turn('plan one storey then say built', { ref, plan: true });
       planned.running.answer((await planned.asks()).id, { kind: 'plan', decision: 'approve' });
       await planned.ended;
-      const cut = await provider.rollBack(sessionAt(planned.ref), { kept: turns, dropped: [planned.turn] });
+      const cut = await provider.fork(sessionAt(planned.ref), { kept: turns, dropped: [planned.turn] });
       expect(await recalled(cut?.ref)).toBe('I was told: say one | recall');
+    });
+
+    it('has all of a turn that planned and then did it, where what came after that is dropped', async () => {
+      const planned = await turn('plan one storey then say built', { plan: true });
+      planned.running.answer((await planned.asks()).id, { kind: 'plan', decision: 'approve' });
+      await planned.ended;
+      const asItWas = await provider.fork(sessionAt(planned.ref), { kept: [planned.turn], dropped: [] });
+      const next = await turn('say two', { ref: planned.ref });
+      await next.ended;
+      const cut = await provider.fork(sessionAt(next.ref), { kept: [planned.turn], dropped: [next.turn] });
+      expect(await recalled(cut?.ref)).toBe(await recalled(asItWas?.ref));
+    });
+
+    it('is cut again as it was the first time, for a copy calls its turns what they were called', async () => {
+      const { ref, turns } = await converse('say one', 'say two', 'say three');
+      const once = await provider.fork(sessionAt(ref), { kept: turns.slice(0, 2), dropped: turns.slice(2) });
+      const heard = await turn('say more', { ref: once!.ref });
+      await heard.ended;
+      const twice = await provider.fork(sessionAt(heard.ref), { kept: turns.slice(0, 1), dropped: [turns[1], heard.turn] });
+      expect(await recalled(twice?.ref)).toBe('I was told: say one | recall');
     });
 
     it('has nothing to copy or to cut where the agent has it no more, or has none of what is kept in it', async () => {
       const { ref, turns } = await converse('say one', 'say two');
       const [gone, later] = [sessionAt('11111111-2222-4333-8444-555555555555'), sessionAt(ref)];
-      for (const cut of [provider.fork, provider.rollBack]) {
-        expect(await cut(gone, { kept: ['a/b'], dropped: ['c/d'] })).toBeUndefined();
-        expect(await cut(later, { kept: ['a/b'], dropped: turns })).toBeUndefined();
-      }
-    });
-
-    it('can not be cut to before it was shortened, for the summary knows what came after', async () => {
-      const { ref, turns } = await converse('say one', 'say two');
-      const { heard, sink } = listener();
-      await provider.compact(sessionAt(ref), sink);
-      await heard.ended;
-      expect(await provider.rollBack(sessionAt(heard.ref), { kept: turns.slice(0, 1), dropped: turns.slice(1) })).toBeUndefined();
+      expect(await provider.fork(gone, { kept: ['a/b'], dropped: ['c/d'] })).toBeUndefined();
+      for (const kept of [['a/b'], []]) expect(await provider.fork(later, { kept, dropped: turns })).toBeUndefined();
     });
 
     it('is shortened to a summary, and goes on from that', async () => {

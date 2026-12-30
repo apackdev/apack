@@ -114,7 +114,7 @@ export async function restartApp({ fakes }: AgentsAtWork): Promise<void> {
 }
 
 /** Has something an agent does take until it is let go on */
-export function slowly(provider: AgentProvider, what: 'fork' | 'rollBack' | 'start'): () => void {
+export function slowly(provider: AgentProvider, what: 'fork' | 'start'): () => void {
   const { promise, resolve } = Promise.withResolvers<void>();
   const original = provider[what] as (...args: unknown[]) => Promise<never>;
   const spy = vi.spyOn(provider, what).mockImplementation(async (...args: unknown[]) => {
@@ -143,8 +143,8 @@ export function namesLate(provider: AgentProvider): { release: () => void } {
 }
 
 /** Has an agent leave nothing of a session that is cut: it fails with `why`, or has nothing of what is kept */
-export function failing(provider: AgentProvider, what: 'fork' | 'rollBack', why?: string): void {
-  const spy = vi.spyOn(provider, what);
+export function failing(provider: AgentProvider, why?: string): void {
+  const spy = vi.spyOn(provider, 'fork');
   if (why) spy.mockRejectedValue(new Error(why));
   else spy.mockResolvedValue(undefined);
   onTestFinished(() => void spy.mockRestore());

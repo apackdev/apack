@@ -268,7 +268,6 @@ function takeTurn(id: IdOf, held: () => boolean, allowed: AllowedAlready | undef
         chat.sendSystemMessage({ threadId: turn.thread, text });
       }),
       turn(ref) {
-        if (turn.compacts && !turn.compactsFrom) return;
         // One the thread was taken back past before it had a name is to be forgotten all the same
         const isPart = held() && !turn.compactsFrom;
         transact(() => (isPart ? changeTurn(id, { ref }) : dropTurn(session.id, ref)));

@@ -99,9 +99,9 @@ export type TurnDelay =
 - A `TurnSink` also hears why nothing comes, `delayed(by?: TurnDelay)`, and with nothing that it goes on. Phase 1 adds it.
 - What a session `has` is kept in a row for the agent and the folder, so that the `/` list is there before a first turn
   (phase 1).
-- `fork`, `rollBack` and `rewindFiles` stay with the provider, and open what they need themselves. The last two are asked for
-  while the session is closed. A copy is also taken of one at work, which goes on. The provider's own `close` still ends what
-  it keeps, as the app stops.
+- `fork` and `rewindFiles` stay with the provider, and open what they need themselves. Files are put back, and a thread is
+  taken back, while the session is closed. A copy is also taken of one at work, which goes on. The provider's own `close`
+  still ends what it keeps, as the app stops.
 
 ### A message that is read in the middle
 
@@ -258,15 +258,18 @@ session that is opened again before that, on something else, goes on in a copy, 
 - More is in its protocol and marked as experimental: `turn/settings/update` for model, effort and reviewer within a turn,
   and `thread/backgroundTerminals/*`, which lists and ends what runs in the background and gives no output. Each is used
   where the installed version has it, and being without it costs that one thing.
+- It keeps the history of a thread it starts in pages, and to be given all of one in an answer is deprecated. The app asks
+  for none of it as it opens or copies one (`excludeTurns`). `/resume` and `/import` still read a whole thread (`thread/read`
+  with `includeTurns`), which `thread/turns/list` is to take the place of.
 
 This was read in its published source, at the releases 0.174.0 and 0.180.0.
 
 ## Recordings of the real programs
 
 No test starts a real agent, and none is to. So what the fake programs of the tests (`tests/_support/fake-agents`) say the
-real ones do is assumed, and an assumption can go stale unseen. One has: the fake Codex answers `thread/rollback`, which the
-real one has not had since 0.156.0 of September 2026, so the specs of a revert pass and no revert of a Codex thread works.
-With an open session there is more to assume.
+real ones do is assumed, and an assumption can go stale unseen. One had: the fake Codex took `thread/rollback` until December
+2026, and the real one not since 0.156.0 of September, so the specs of a revert passed and no revert of a Codex thread
+worked. With an open session there is more to assume.
 
 A script plays cases with the installed program, in an empty folder, and with a stand-in for the model on this machine. Both
 makers document an address of one's own for it: `ANTHROPIC_BASE_URL`, and a provider with a `base_url` in Codex's
@@ -300,7 +303,8 @@ What the documentation leaves open, and a recording has to show. For phase 1, by
   message that says it was composed, and what else is left out then.
 - *The programs a repository names*: what each program runs of them, with and without `--setting-sources user`, and with and
   without trust.
-- *Taking a Codex thread back*: that a copy ends at `lastTurnId`.
+- *Taking a Codex thread back*: that a copy ends with `lastTurnId`, calls its turns what they were called, and is as short as
+  the thread was by then: before one was shortened, and right after it.
 - *What a turn cost*: what the totals start from in a session that is gone on with, in a copy, and in a copy that is cut.
 - *Its skills and commands*: whether a command is still one when a line with `shouldQuery: false` came before it.
 - *Why nothing happens*: what is said as it tries again, shortens the conversation, and refuses.

@@ -7,11 +7,13 @@
 export interface CodexMethods {
   'initialize': { takes: { clientInfo: { name: string; version: string }; capabilities: { experimentalApi: boolean } }; answers: unknown };
   'thread/start': { takes: ThreadOptions & { cwd: string }; answers: ThreadOpened };
-  'thread/resume': { takes: ThreadOptions & { threadId: string }; answers: ThreadOpened };
-  'thread/fork': { takes: ThreadOptions & { threadId: string; cwd: string }; answers: ThreadOpened };
+  'thread/resume': { takes: ThreadOptions & { threadId: string; excludeTurns: true }; answers: ThreadOpened };
+  /** A copy of the thread, whose turns are called what they are in that. It ends with `lastTurnId`, where that is given */
+  'thread/fork': {
+    takes: ThreadOptions & { threadId: string; cwd: string; excludeTurns: true; lastTurnId?: string };
+    answers: ThreadOpened;
+  };
   'thread/read': { takes: { threadId: string; includeTurns: boolean }; answers: { thread: CodexThread } };
-  /** Drops the last turns of a thread it has open, by how many. The files they changed stay as they are */
-  'thread/rollback': { takes: { threadId: string; numTurns: number }; answers: unknown };
   /** A turn of the thread by itself, which is over once the thread is its summary */
   'thread/compact/start': { takes: { threadId: string }; answers: unknown };
   'thread/list': { takes: ThreadQuery; answers: { data: CodexThread[]; nextCursor?: string | null } };

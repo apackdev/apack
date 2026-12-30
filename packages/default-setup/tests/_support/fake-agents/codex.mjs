@@ -59,7 +59,7 @@ function serve() {
     if (!thread) throw new Error(`no rollout found for thread id ${id}`);
     return thread;
   };
-  /** The threads this run of the server has open. A turn is taken, or dropped, in one of these alone */
+  /** The threads this run of the server has open. A turn is taken in one of these alone */
   const loaded = new Set();
   const live = (id) => {
     if (!loaded.has(id)) throw new Error(`thread not found: ${id}`);
@@ -94,7 +94,6 @@ function serve() {
   });
   const newThread = (from = {}) => ({
     name: null,
-    compacted: 0,
     tokens: 0,
     turns: [],
     ...from,
@@ -125,13 +124,15 @@ function serve() {
     'thread/start': (params) => open(newThread(), params),
     'thread/resume': ({ threadId, ...params }) => open(known(threadId), params),
     'thread/read': ({ threadId, includeTurns }) => ({ thread: described(known(threadId), includeTurns) }),
-    'thread/fork': ({ threadId, ...params }) => open(newThread(structuredClone(known(threadId))), params),
-    'thread/rollback': ({ threadId, numTurns }) => {
-      const thread = live(threadId);
-      thread.turns = thread.turns.slice(0, Math.max(0, thread.turns.length - numTurns));
-      thread.compacted = Math.min(thread.compacted, thread.turns.length);
-      keep();
-      return { thread: described(thread, true) };
+    'thread/fork': ({ threadId, lastTurnId, ...params }) => {
+      const thread = newThread(structuredClone(known(threadId)));
+      if (lastTurnId !== undefined) {
+        const last = thread.turns.findIndex(({ id }) => id === lastTurnId);
+        if (last < 0) throw new Error(`lastTurnId '${lastTurnId}' was not found in the source thread`);
+        if (going.get(threadId)?.id === lastTurnId) throw new Error(`lastTurnId '${lastTurnId}' identifies an in-progress turn`);
+        thread.turns = thread.turns.slice(0, last + 1);
+      }
+      return open(thread, params);
     },
     'thread/compact/start': ({ threadId }) => {
       begin(live(threadId), compact);
@@ -241,7 +242,6 @@ function serve() {
     const item = { type: 'contextCompaction', id: randomUUID() };
     say('item/started', { item });
     thread.turns.push({ id, status: 'completed', items: [item] });
-    thread.compacted = thread.turns.length;
     say('item/completed', { item });
   }
 
@@ -491,8 +491,9 @@ function confidenceOf(secret) {
   };
 }
 
-/** The messages of the user's a thread holds, what it compacted aside */
-function told({ turns, compacted }) {
+/** The messages of the user's a thread holds, those from before it was last compacted as a summary */
+function told({ turns }) {
+  const compacted = turns.findLastIndex(({ items: [{ type }] }) => type === 'contextCompaction') + 1;
   const messages = turns.map(({ items: [{ type, content }] }) => (type === 'userMessage' ? textOf(content) : undefined));
   const summedUp = messages.slice(0, compacted).filter((text) => text !== undefined);
   return [

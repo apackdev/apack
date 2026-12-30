@@ -26,9 +26,8 @@ export const claudeCode: AgentProvider = {
       opening: { args: resuming(session.ref), content: `/compact ${words ?? ''}`.trim() },
     }),
 
-  // Both are a copy, which it makes as it takes the next turn
+  // It makes the copy as it takes the next turn
   fork: cutTo,
-  rollBack: cutTo,
 
   async rewindFiles({ ref, cwd }, turnRef) {
     const [message] = turnRef.split('/');

@@ -6,7 +6,7 @@ import { codexCommands } from './commands.ts';
 import { codexConfig } from './config.ts';
 import { codex } from './program.ts';
 import { codexSettings } from './settings.ts';
-import { forkThread, listThreads, readThread, renameThread, rollBackThread } from './threads.ts';
+import { forkThread, listThreads, readThread, renameThread } from './threads.ts';
 import { compact, startTurn } from './turn.ts';
 
 export const codexAgent: AgentProvider = {
@@ -18,7 +18,6 @@ export const codexAgent: AgentProvider = {
   start: startTurn,
   compact,
   fork: forkThread,
-  rollBack: rollBackThread,
   sessions: {
     list: listThreads,
     read: readThread,

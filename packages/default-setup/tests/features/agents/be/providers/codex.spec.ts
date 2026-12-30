@@ -16,9 +16,13 @@ import type {
 import { asksNothing, requestFor, resultOf } from '#features/agents/be/providers/codex/requests.ts';
 import { createToolReader } from '#features/agents/be/providers/codex/tools.ts';
 import { settingsOf } from '#features/agents/be/settings-schema.ts';
+import { slash } from '#features/agents/be/slash.ts';
+import { revert } from '#features/agents/be/turn-back.ts';
 import type { RequestAnswer } from '#features/agents/be/types.ts';
+import { threadQueries } from '#features/threads/be/repository/index.ts';
 import { settingsOf as featureSettingsOf } from '#generated/settings.ts';
 import { agentsAtWork, listener, NOTHING_ALLOWED, PLAIN_TURN, takeTurn } from '../_support/agents-at-work.ts';
+import { chatWith, scope } from '../_support/chats.ts';
 
 const work = agentsAtWork();
 
@@ -121,6 +125,51 @@ describe('its settings', () => {
       work.fakes.release('go');
       expect(await heard.ended).toEqual({ outcome: 'done' });
     });
+  });
+});
+
+describe('a session that is cut', () => {
+  it('is a copy up to the last turn that is kept, and stays as it was itself', async () => {
+    const first = await turn('say one');
+    await first.ended;
+    const second = await turn('say two', { ref: first.ref });
+    await second.ended;
+    const cut = await codexAgent.fork(sessionAt(first.ref), { kept: [first.turn], dropped: [second.turn] });
+
+    expect(askedOf('thread/fork')).toMatchObject([{ threadId: first.ref, lastTurnId: first.turn, excludeTurns: true }]);
+    expect(cut).toEqual({ ref: expect.stringMatching(/./), kept: [first.turn] });
+    expect(cut!.ref).not.toBe(first.ref);
+    const heard = await turn('recall', { ref: first.ref });
+    await heard.ended;
+    expect(heard.text).toBe('I was told: say one | say two | recall');
+  });
+
+  /** A chat whose session was shortened after two turns, and went on */
+  async function shortened() {
+    const chat = chatWith(work, codexAgent);
+    for (const text of ['say one', 'say two', '/compact', 'say three']) {
+      if (text === '/compact') slash({ threadId: chat.thread, name: 'compact', text: '' }, scope);
+      else chat.say(text);
+      await chat.quiet();
+    }
+    const said = (text: string) => threadQueries.messages(chat.thread).find((message) => message.text === text)!.id;
+    return {
+      /** What it knows once the thread was taken back to before a message */
+      async knowsBefore(text: string) {
+        revert({ threadId: chat.thread, messageId: said(text) }, scope);
+        chat.say('recall');
+        await chat.quiet();
+        return chat.shown().at(-1);
+      },
+    };
+  }
+
+  it('after it was shortened is as short as it was', async () => {
+    expect(await (await shortened()).knowsBefore('say three')).toBe('assistant: I was told: A summary of 2 messages | recall');
+  });
+
+  it('before it was shortened knows all that was said by then, and nothing of the summary', async () => {
+    expect(await (await shortened()).knowsBefore('say two')).toBe('assistant: I was told: say one | recall');
   });
 });
 

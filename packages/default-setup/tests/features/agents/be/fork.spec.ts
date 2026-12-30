@@ -91,7 +91,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
   ])('is told what was said where the agent %s', async (_, why, said) => {
     const one = chat();
     await converse(one, 'say one');
-    failing(provider, 'fork', why);
+    failing(provider, why);
     const other = one.fork();
     await other.quiet();
     await converse(other, 'say two');

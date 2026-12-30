@@ -46,28 +46,31 @@ export async function reopenThread(server: AppServer, session: SessionAt): Promi
   if (open?.openedOn === openedOn(options)) return { id: session.ref, model: open.model, effort: open.effort, isNew: false };
   // A thread that is open keeps what it was opened with, so what has changed since is given to a copy, which goes on
   // in its place
-  const answer = open
-    ? await server.request('thread/fork', { ...options, threadId: session.ref, cwd: session.cwd })
-    : await server.request('thread/resume', { ...options, threadId: session.ref });
-  return opened(server, options, answer, false);
+  if (open) return copyThread(server, session);
+  return opened(server, options, await server.request('thread/resume', { ...options, threadId: session.ref, excludeTurns: true }), false);
 }
 
-export async function forkThread(session: SessionAt, cut: SessionCut): Promise<SessionLeft | undefined> {
-  const server = await connect();
+/** A copy of the session's thread, open on its settings, which ends with the turn called `lastTurnId` where that is given */
+async function copyThread(server: AppServer, session: SessionAt, lastTurnId?: string): Promise<RunningThread> {
   const options = optionsOf(session);
-  try {
-    const answer = await server.request('thread/fork', { ...options, threadId: session.ref, cwd: session.cwd });
-    return await dropTurns(server, opened(server, options, answer, false).id, cut);
-  } catch (error) {
-    return noneWhereGone(error);
-  }
+  const upTo = lastTurnId !== undefined && { lastTurnId };
+  const { ref: threadId, cwd } = session;
+  return opened(server, options, await server.request('thread/fork', { ...options, threadId, cwd, excludeTurns: true, ...upTo }), false);
 }
 
-export async function rollBackThread(session: SessionAt, cut: SessionCut): Promise<SessionLeft | undefined> {
+/**
+ * A copy of the session's thread that ends with the last turn it is to keep. Codex copies what it wrote down as the thread went
+ * on, so one that ends before the thread was shortened has all that was said by then, and nothing of the summary
+ */
+export async function forkThread(session: SessionAt, { kept, dropped }: SessionCut): Promise<SessionLeft | undefined> {
+  // One of the app's turns may be several of Codex's: a plan, what was changed of it, and doing it
+  const last = kept.at(-1)?.split(',').at(-1);
+  if (dropped.length > 0 && last === undefined) return undefined;
   const server = await connect();
   try {
-    // It drops them from a thread it has open
-    return await dropTurns(server, (await reopenThread(server, session)).id, cut);
+    // With nothing to drop it is all of it, with what was said in it elsewhere
+    const { id } = await copyThread(server, session, dropped.length > 0 ? last : undefined);
+    return { ref: id, kept };
   } catch (error) {
     return noneWhereGone(error);
   }
@@ -136,22 +139,6 @@ function opened(server: AppServer, options: ThreadOptions, answer: ThreadOpened,
   const runs = { model: answer.model, effort: answer.reasoningEffort };
   server.open.set(id, { openedOn: openedOn(options), ...runs });
   return { id, ...runs, isNew };
-}
-
-/** Drops the last turns of an open thread. Nothing where that leaves it with none, or with a summary of what is dropped */
-async function dropTurns(server: AppServer, threadId: string, { kept, dropped }: SessionCut): Promise<SessionLeft | undefined> {
-  // One of the app's turns may be several of Codex's: a plan, what was changed of it, and doing it
-  const ids = new Set(dropped.flatMap((ref) => ref.split(',')));
-  if (ids.size === 0) return { ref: threadId, kept };
-  const { thread } = await server.request('thread/read', { threadId, includeTurns: true });
-  const turns = thread.turns ?? [];
-  const named = turns.findIndex(({ id }) => ids.has(id));
-  // A thread from before Codex kept the names of turns has other ones each time it is read
-  const first = named < 0 ? turns.length - ids.size : named;
-  const isCompacted = turns.slice(first).some(({ items = [] }) => items.some(({ type }) => type === 'contextCompaction'));
-  if (first <= 0 || isCompacted) return undefined;
-  await server.request('thread/rollback', { threadId, numTurns: turns.length - first });
-  return { ref: threadId, kept };
 }
 
 /** What it says of a thread it does not have */
