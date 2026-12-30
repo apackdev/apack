@@ -85,6 +85,27 @@ describe('a new thread', () => {
     send({ type: 'SHOW_CREATE_FORM' });
     await settles(() => expect(input('Name').value).toBe(''));
   });
+
+  it('is what the window opens with when it was left at it, under the same thread, and the list once it was left', async () => {
+    const parent = thread('Parent');
+    const first = await openPage(parent);
+    button('New child thread').click();
+    await settles(() => expect(focused()).toBe('Name'));
+    await first.close();
+
+    const second = await openThreads(ThreadDetail);
+    expect(second.view()).toBe('create');
+    await writeIn(input('Name'), 'Child');
+    button('Create').click();
+    await settles(() => expect(second.view()).toBe('view'));
+    expect(linksOf(parent)).toMatchObject([{ relation: 'parent_of', id: storedAs('Child').id }]);
+    second.send({ type: 'SHOW_CREATE_FORM' });
+    await settles(() => expect(focused()).toBe('Name'));
+    button('All threads').click();
+    await second.close();
+
+    expect((await openThreads(ThreadDetail)).view()).toBe('list');
+  });
 });
 
 describe('the page of a thread', () => {
