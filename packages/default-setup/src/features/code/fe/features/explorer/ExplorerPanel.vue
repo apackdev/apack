@@ -144,10 +144,13 @@ function addFiles(files: File[], place: TreePlace<FileNode['data']>) {
 const menuOf = useFileMenu({ nodes: () => nodes.value ?? [], remove });
 
 const tree = useTemplateRef<{ reveal(path: string): void }>('tree');
+/** Whether a row can be drawn for it: its folder was read, and each above that, which come in any order */
+const isRead = (path: string): boolean =>
+  path === folder.value || (filesIn(parentOf(path)).some((file) => file.path === path) && isRead(parentOf(path)));
 /** What is to be brought into view, once its row is there */
 const toReveal = computed(() => {
   const path = explorer.value?.data.revealPath;
-  return path && filesIn(parentOf(path)).some((file) => file.path === path) ? path : undefined;
+  return path && isRead(path) ? path : undefined;
 });
 watch(
   toReveal,
