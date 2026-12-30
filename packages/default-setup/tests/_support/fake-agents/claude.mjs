@@ -267,7 +267,8 @@ function converse() {
       const decision_reason = `Dangerous operation: ${input.command}`;
       return { ...why('safetyCheck', decision_reason), suppress_always_allow_rule: true, permission_suggestions: [] };
     }
-    if (tool === 'Agent' || mode === BYPASS || rulesFor(tool, input).some((rule) => rules.has(rule))) return undefined;
+    if (tool === 'Agent' || tool === 'EnterPlanMode' || mode === BYPASS || rulesFor(tool, input).some((rule) => rules.has(rule)))
+      return undefined;
     if (tool === 'Bash') return { ...why('other', 'This command requires approval'), ...suggesting(tool, input) };
     if (tool === 'WebFetch') return suggesting(tool, input);
     if (mode === 'plan') return tool === 'Write' ? { decision_reason_type: 'mode' } : undefined;
@@ -481,6 +482,15 @@ function converse() {
             const verdict = await use('ExitPlanMode', { plan: said }, () => 'User has approved your plan. You can now start coding.');
             // What the user wants of the plan instead is done in the place of the rest
             if (verdict?.behavior === 'deny') return act(stepsIn(verdict.message));
+            break;
+          }
+          case 'use': {
+            const [tool] = said.split(' ');
+            if (tool !== 'EnterPlanMode') throw new Error(`The fake Claude Code has no ${tool}`);
+            await use(tool, {}, () => {
+              goInto('plan');
+              return 'Entered plan mode.';
+            });
             break;
           }
           case 'wait':

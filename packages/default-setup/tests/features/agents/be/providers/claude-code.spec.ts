@@ -572,6 +572,14 @@ describe('the mode it is in', () => {
     expect(told()).toEqual(['started in plan', 'acceptEdits, with an answer']);
   });
 
+  it('is to plan where its model has it do so by itself, and what it is set to once that plan is approved', async () => {
+    const { heard, running } = await tunable('use EnterPlanMode {} then plan a house then run make it then say built', 'bypassPermissions');
+    running.answer((await heard.asks()).id, { kind: 'plan', decision: 'approve' });
+    expect(await heard.ended).toEqual({ outcome: 'done' });
+    expect(told()).toEqual(['started in bypassPermissions', 'bypassPermissions, with an answer']);
+    await expect(heard.asks()).rejects.toThrow('asked nothing');
+  });
+
   it('may not be the one that asks for the least where that is forbidden: every other is, and it says so', async () => {
     work.needsFakes().forbidBypass();
     const { heard, settings, running } = await tunable('wait go then say done', 'acceptEdits');
@@ -619,6 +627,8 @@ describe('the mode it is in', () => {
     it('is not changed in a turn either, and it says why', async () => {
       await forbid();
       const { heard, settings, running } = await tunable('wait go then run make it then say done', 'default');
+      // As it is changed, the turn is under way
+      await settles(() => expect(heard.sessions).toHaveLength(1));
       settings.permissionMode = 'bypassPermissions';
       await expect(running.retune()).rejects.toThrow('it is disabled by settings or configuration');
       work.agents.release('go');

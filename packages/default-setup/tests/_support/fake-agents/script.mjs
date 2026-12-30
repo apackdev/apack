@@ -31,7 +31,8 @@
 //                                    what it asked is answered
 //   fail <words>                     ends the turn as one that failed
 //   die                              ends its process with the turn unfinished
-//   use <Tool> <input>               uses any tool of a real program, with an input in JSON (its model alone)
+//   use <Tool> <input>               uses any tool of a real program, with an input in JSON (its model alone); the fake Claude
+//                                    Code has `EnterPlanMode` alone, with which it plans without being told to
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
