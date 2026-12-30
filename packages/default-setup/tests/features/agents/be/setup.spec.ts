@@ -41,7 +41,7 @@ describe.each([claude, codex].map((agent) => ({ name: agent.name, agent })))('lo
     const program = work.agents.paths[agent.id as keyof typeof work.agents.paths];
     const check = (): Promise<CheckedAgent> => answered(app.ask('agents', 'check', { agent: agent.id }));
     expect(await check()).toEqual({ program, account: 'user@example.com' });
-    work.agents.signOut();
+    work.needsFakes().signOut();
     expect(await check()).toEqual({ program });
   });
 

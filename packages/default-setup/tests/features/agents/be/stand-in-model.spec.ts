@@ -241,8 +241,9 @@ function codex(act: Act = () => 'done', { code = false, about = {} as Record<str
     return goOn(instructions, answers);
   }
   const program: Program = {
-    tell(text, { images = [], instructions = '' } = {}) {
+    tell(text, { images = [], instructions = '', beside } = {}) {
       if (input.length === 0) input.push(message('user', '<environment_context>\n  <cwd>/work</cwd>\n</environment_context>'));
+      if (beside !== undefined) input.push(message('user', `# AGENTS.md instructions for /work\n\n${beside}`));
       const pictures = images.map(({ mimeType, data }) => ({ type: 'input_image', image_url: `data:${mimeType};base64,${data}` }));
       input.push(message('user', text, ...pictures));
       return goOn(`You are a program. ${instructions}`);
@@ -299,13 +300,14 @@ describe.each(PROGRAMS)('asked as by %s', (_, program) => {
     expect((await one.tell('recall')).said).toEqual(['I was told: say one | run two | recall']);
     const given = {
       instructions: 'Be kind.\nTake your time.',
+      beside: 'Mind the gap.',
       images: [{ mimeType: 'image/png', data: Buffer.from('dots').toString('base64') }],
     };
-    expect((await one.tell('look then rules Be kind & Hurry up & Take your time', given)).said).toEqual([
+    expect((await one.tell('look then rules Be kind & Hurry up & Take your time & Mind the gap', given)).said).toEqual([
       'I was shown: image/png of 4 bytes',
-      'My rules: Be kind, Take your time',
+      'My rules: Be kind, Take your time, Mind the gap',
     ]);
-    expect((await one.tell('rules Hurry up then look')).said).toEqual(['My rules: none', 'I was shown: nothing']);
+    expect((await one.tell('rules Mind the gap then look')).said).toEqual(['My rules: none', 'I was shown: nothing']);
   });
 
   it('says to what is no script that it heard it, or what the spec has it say', async () => {

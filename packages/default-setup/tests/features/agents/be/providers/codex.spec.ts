@@ -1,6 +1,6 @@
 // What is Codex's own: one app server for every session, what it is told with each turn, and what it asks
 import { writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { settles } from '@apackdev/sdk/testing';
 import type { SessionAt, ToolUse, TurnInput } from '#features/agents/be/provider.ts';
@@ -42,7 +42,8 @@ const askedOf = (method: string) =>
 
 describe('its settings', () => {
   it('are told with each turn, and never written into the configuration it has of its own', async () => {
-    const first = await turn('say one', { addDirs: ['/another/folder'] });
+    const beside = dirname(work.folder);
+    const first = await turn('say one', { addDirs: [beside] });
     await first.ended;
     const settings = { network: true, approvals: 'auto_review', webSearch: 'live', sandbox: 'workspace-write' };
     await (
@@ -54,7 +55,7 @@ describe('its settings', () => {
 
     expect(askedOf('turn/start').map(({ sandboxPolicy, approvalsReviewer }) => ({ sandboxPolicy, approvalsReviewer }))).toEqual([
       {
-        sandboxPolicy: { type: 'workspaceWrite', writableRoots: ['/another/folder'], networkAccess: false },
+        sandboxPolicy: { type: 'workspaceWrite', writableRoots: [beside], networkAccess: false },
         approvalsReviewer: 'user',
       },
       { sandboxPolicy: { type: 'workspaceWrite', writableRoots: [], networkAccess: true }, approvalsReviewer: 'auto_review' },
@@ -119,7 +120,7 @@ describe('its settings', () => {
     });
 
     it('are said not to be taken by a version that can not be told', async () => {
-      work.agents.beOlder();
+      work.needsFakes().beOlder();
       const { heard, settings, running } = await tunable('wait go then say done');
       settings.approvals = 'auto_review';
       await expect(running.retune()).rejects.toThrow('unknown variant `turn/settings/update`');
@@ -179,7 +180,8 @@ describe('what a turn used', () => {
   it('is counted over all it did, and how full the session is by the last of that', async () => {
     const first = await turn('say one');
     await first.ended;
-    const heard = await turn('say one two then say three', { ref: first.ref });
+    // It says the rest once it knows what came of the tool, for which its model is asked again
+    const heard = await turn('say one two then read notes.txt then say three', { ref: first.ref });
     await heard.ended;
     expect(heard.usage).toEqual({
       tokens: { input: 200, output: 3, cacheRead: 40 },
@@ -223,7 +225,7 @@ describe('the app server', () => {
   const starts = () => work.agents.journal().filter(({ agent }) => agent === 'codex');
 
   it('is started once, however many need it while it starts', async () => {
-    work.agents.startSlowly();
+    work.needsFakes().startSlowly();
     const both = Promise.all([turn('say one'), turn('say two')]);
     await settles(() => expect(starts()).toHaveLength(1));
     work.agents.release('start');
@@ -240,6 +242,7 @@ describe('the app server', () => {
   });
 
   it('has each turn it was in fail with how it ended', async () => {
+    work.needsFakes();
     const waiting = await turn('wait for-ever');
     const dying = await turn('die');
     const how = { outcome: 'failed', error: expect.stringContaining('Codex ended with exit code 3: fake-codex: gone') };

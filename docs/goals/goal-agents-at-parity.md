@@ -65,10 +65,12 @@ Entry points: `packages/default-setup/src/features/agents` (`be/provider.ts`, `b
   [the design](../plans/agent-sessions-that-stay-open.md) and
   [the decision](../references/adr/agents-by-their-own-protocol.md) too.
 - Written, by what is documented, and passing with the fake programs: *What Claude Code asks all the same*, *What Codex asks
-  all the same*, *What is read and fetched unasked*, *Taking a Codex thread back*, *Why nothing happens* and *A wide table*.
-- Next: the script.
-- The script starts the installed programs, which takes the owner's word once ([open decision 1](#open)). All that is written
-  but *A wide table* is done once [its recording](../plans/agent-sessions-that-stay-open.md#recordings-of-the-real-programs)
+  all the same*, *What is read and fetched unasked*, *Taking a Codex thread back*, *What Codex is asked beside a thread*,
+  *Why nothing happens* and *A wide table*.
+- Written too: the script, `npm run record:agents`. It was tried with the fake programs in the place of the real ones.
+- Next: the first recording. It starts the installed programs, which takes the owner's word ([open decision 1](#open)), and
+  it takes several runs, for the first ones show what the script has to be told about them. All that is written but
+  *A wide table* is done once [its recording](../plans/agent-sessions-that-stay-open.md#recordings-of-the-real-programs)
   shows it, and the other changes begin with theirs.
 
 ## Decisions
@@ -106,8 +108,8 @@ Entry points: `packages/default-setup/src/features/agents` (`be/provider.ts`, `b
 
 1. **Who runs the real programs for the recordings.** No test may, and no session does without being told to.
    [The script](../plans/agent-sessions-that-stay-open.md#recordings-of-the-real-programs) gives them a stand-in for the
-   model and folders of their own, so it takes a word, and neither an account nor money. Blocks the end of phase 1, not its
-   start.
+   model and folders of their own, so it takes a word, and neither an account nor money. The word is for as many runs as it
+   takes, since the first ones are for finding out. Blocks the end of phase 1, not its start.
 2. **How many sessions stay open that have nothing to do.** Decided by a measurement, made along with the recordings of
    phase 2.
 3. **In which mode a new thread starts.** Today it plans first (`plansFirst`), which neither agent does by itself. *Edits* is
@@ -172,9 +174,9 @@ Desktop, "CLI" Claude Code in a terminal.
 ### 1. What is wrong today
 
 **Deliverable.** The script that
-[records the real programs](../plans/agent-sessions-that-stay-open.md#recordings-of-the-real-programs), and with its first
-recordings an oldest version of each agent (decision 10). And nine changes, each by itself, which are done once the recording
-shows what they go by:
+[records the real programs](../plans/agent-sessions-that-stay-open.md#recordings-of-the-real-programs) (written), and with
+its first recordings an oldest version of each agent (decision 10). And ten changes, each by itself, which are done once the
+recording shows what they go by:
 
 - *What Claude Code asks all the same* (written). It asks about some things in every mode, and its documentation names them.
   In *Edits* they are a file outside its folders, and files such as the hooks of git and what a shell runs as it starts; in
@@ -204,15 +206,16 @@ shows what they go by:
   is an `@`.
 - *The programs a repository names.* With `--print`, Claude Code runs the hooks of `.claude/settings.json` and starts the
   servers of `.mcp.json` in a folder that nobody trusted, and says so in its documentation. Codex marks a repository as
-  trusted by itself, as a thread is started in it, where its configuration says nothing of it. So before an agent is started
-  with what a repository names, the thread asks, as it asks for a folder: this is what it would run, and from which file.
-  *Trust this repository* goes on, and a no stops. *Work without them* starts the agent without what is the repository's, for
-  this thread: Claude Code with the person's own settings alone (`--setting-sources user`), which leaves out the project's
-  instructions, skills and permission rules too, as the question says; and Codex with the word that the repository is not
-  trusted (`projects`, in the `config` a thread is started with), which also has it ask before each command. Its option to
-  refuse a start that would trust one (`disableImplicitProjectTrust`) is in no release yet. A command such as `/mcp`, which
-  has no turn to ask in, says that the repository isn't trusted, and starts nothing. A provider says what a folder has it run,
-  and starts without it.
+  trusted by itself, as a thread is started in it, where its sandbox may write in the folder and its configuration says
+  nothing of it. Then it starts the servers that the repository names, and runs each of its hooks only once that very hook
+  was trusted. So before an agent is started with what a repository names, the thread asks, as it asks for a folder: this is
+  what it would run, and from which file. *Trust this repository* goes on, and a no stops. *Work without them* starts the
+  agent without what is the repository's, for this thread: Claude Code with the person's own settings alone
+  (`--setting-sources user`), which leaves out the project's instructions, skills and permission rules too, as the question
+  says; and Codex with the word that the repository is not trusted (`projects`, in the `config` a thread is started with),
+  which also has it ask before each command. Its option to refuse a start that would trust one
+  (`disableImplicitProjectTrust`) is in no release yet. A command such as `/mcp`, which has no turn to ask in, says that the
+  repository isn't trusted, and starts nothing. A provider says what a folder has it run, and starts without it.
 - *Taking a Codex thread back* (written). Codex removed `thread/rollback` in 0.156.0, by which the app cut a thread. So a
   revert, and a fork from any message but the last, ended in a notice and a new session that was told what is left. Both go
   on in a copy now, as with Claude Code, which ends with the last turn that is kept (`thread/fork` with `lastTurnId`). By
@@ -220,6 +223,10 @@ shows what they go by:
   shortened has all that was said by then. One that ends after that stays short, for the app keeps the name of the turn that
   shortened it too. What Codex names in place of the lost request, `thread/revert`, refuses a thread whose history it doesn't
   keep in pages.
+- *What Codex is asked beside a thread* (written). A commit message, a recap, the question of a flow and whatever else has no
+  thread goes to `codex exec`. The app gave it an option that the program has in a terminal alone (`--ask-for-approval`), and
+  `exec` refuses that, so nothing was answered. That nobody is there to be asked is a word of its configuration now
+  (`approval_policy`), and the fake program refuses what the real one does.
 - *What a turn cost.* `usageOf` in `be/providers/claude-code/turn.ts` takes `total_cost_usd` for what the turn cost. It is
   what the session has cost so far, also where it was gone on with or copied. The tokens beside it (`usage`) are the turn's
   own, without those of the agents it started. `modelUsage` has both of all of them, and runs on as the cost does. So the
@@ -262,6 +269,7 @@ shows what they go by:
 - A first turn in a repository with a hook starts no process before the answer, which an end-to-end test gives. A second one
   does not ask again, `/mcp` starts nothing there, and nobody is asked about a repository with nothing to run.
 - A Codex thread that was taken back, or gone on with from the middle, knows what is left and nothing else.
+- Codex answers a question that belongs to no thread, given only options that its `exec` has.
 - The turns of a session that was begun here add up to its last total, tokens and cost, and one after a fork or a cut counts
   itself alone. A turn that a fork copied counts in its thread, and once in Usage.
 - A skill of the folder is offered and runs, also after a change of agents, and the message after it still finds an agent that
@@ -318,7 +326,9 @@ third go once the turn is over.
   [whatever it waits for](../plans/agent-sessions-that-stay-open.md#what-is-typed-while-it-waits).
 - *A plan* can be changed by hand, and is approved with how it is carried out: asking for each edit, allowing edits, or by
   itself. The agent goes by the plan as it was approved.
-- *A question* shows the previews of its options side by side.
+- *A question* shows the previews of its options side by side. One that the agent goes on without an answer to, as Codex's
+  newest models ask it (`request_user_input_async`), has its options to choose from as well, and what is chosen goes to the
+  agent as a message. Today it stands in the reply as text.
 - *`@`* names a file of the folder, found by the search Code has, or one of the agent's own agents, as `#` names a page or a
   thread. Of a file the agent is told as of one that is attached.
 - *`!`* before a line has the app run it in the thread's folder, as the person's own command. What comes out stands in the
@@ -417,8 +427,9 @@ survey rests on, all of 2026-12-30:
   [an address of one's own for the model](https://code.claude.com/docs/en/llm-gateway), as
   [Codex has it too](https://learn.chatgpt.com/docs/config-file/config-advanced).
 - *Read in Codex's published source*: `thread/rollback` is in the protocol of 0.155.0 and not in that of 0.156.0, nor in any
-  read since, up to 0.180.0. It was the only one of the 29 names the app used of that protocol that is gone. Codex's own text
-  on its app server has the rest that is said of it here.
+  read since, up to 0.180.0. It was the only one of the 29 names the app used of that protocol that is gone. Its `exec` has
+  had no `--ask-for-approval` in any release read, from 0.100.0 on. Codex's own text on its app server has the rest that is
+  said of it here.
 - *Tried with the fake programs*: asked in *Edits* to change a file outside the folder and a git hook, and in *Everything* to
   remove the home folder, the app answered yes and showed nothing. In *Ask* as in *Edits* the program is started with `Read`
   and `WebFetch` allowed, and what a page says after an `@` is told to it like the person's own words. The fake Codex still

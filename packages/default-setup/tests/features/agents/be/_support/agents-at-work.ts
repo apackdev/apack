@@ -1,9 +1,10 @@
-// The agents a spec talks to: the fakes, each a real process, and what one says of a turn, kept to be looked at.
+// The agents a spec talks to, each a process of its own, and what one says of a turn, kept to be looked at. They are the fakes,
+// and in a recording the programs that are installed (`tests/_support/real-agents`).
 import { realpathSync } from 'node:fs';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, vi } from 'vitest';
+import { afterAll, afterEach, beforeEach, inject, vi, type TestContext } from 'vitest';
 import { settles } from '@apackdev/sdk/testing';
 import type { AgentProvider, AskedRequest, RunningTurn, ToolUse, TurnEnd, TurnInput, TurnSink } from '#features/agents/be/provider.ts';
 import { agentProviders } from '#features/agents/be/providers/index.ts';
@@ -11,52 +12,93 @@ import { settingsOf } from '#features/agents/be/settings-schema.ts';
 import { endAllTurns } from '#features/agents/be/turn.ts';
 import type { TurnDelay } from '#features/agents/be/types.ts';
 import { settingsOf as featureSettingsOf } from '#generated/settings.ts';
+import type { AgentId, AgentPrograms } from '../../../../_support/agent-programs.ts';
 import { installFakeAgents, type FakeAgents } from '../../../../_support/fake-agents/install.ts';
+import type { RealAgents } from '../../../../_support/real-agents/install.ts';
 
 export interface AgentsAtWork {
-  agents: FakeAgents;
-  /** The folder their turns run in */
+  agents: AgentPrograms;
+  /** The folder their turns run in. The one it is in is the test's as well */
   folder: string;
+  /** The fakes, for what they alone can be had to do: a case that needs that is left out of a recording */
+  needsFakes(): FakeAgents;
+  /** The real ones, for a case of a recording alone */
+  needsReal(): RealAgents;
 }
 
-/** Has the fakes stand in for both agents in each test of the file, with sessions of their own */
+/** Has both agents there in each test of the file, with sessions of their own */
 export function agentsAtWork(): AgentsAtWork {
+  const real = inject('agents.real');
   const work = {} as AgentsAtWork;
-  let home: string;
+  /** What clears up after a test, by its id, for each that it has not been done for */
+  const left = new Map<string, () => Promise<void>>();
+  let context: TestContext;
+  let fakes: FakeAgents;
+  let recorded: RealAgents | undefined;
+  work.needsFakes = () => (real ? context.skip('A real agent can not be had to do this') : fakes);
+  work.needsReal = () => recorded ?? context.skip('This is asked of the real agents alone');
 
-  beforeEach(async () => {
-    home = realpathSync(await mkdtemp(join(tmpdir(), 'agents-')));
-    work.folder = realpathSync(await mkdtemp(join(tmpdir(), 'project-')));
-    work.agents = installFakeAgents(home);
+  afterEach(({ task }) => left.get(task.id)?.());
+  // A test that waits for good is failed, and its `afterEach` never comes
+  const clearRest = async () => {
+    for (const clearUp of left.values()) await clearUp();
+  };
+  beforeEach(clearRest);
+  afterAll(clearRest);
+
+  beforeEach(async (each) => {
+    context = each;
+    const { task } = each;
+    const stage = realpathSync(await mkdtemp(join(real?.stages ?? tmpdir(), 'agents-')));
+    work.folder = join(stage, 'project');
+    await mkdir(work.folder);
     for (const [variable, name] of [
       ['CLAUDE_CONFIG_DIR', 'claude-home'],
       ['CODEX_HOME', 'codex-home'],
     ]) {
-      await mkdir(join(home, name));
-      vi.stubEnv(variable, join(home, name));
+      await mkdir(join(stage, name));
+      vi.stubEnv(variable, join(stage, name));
     }
+    if (real) {
+      const { installRealAgents } = await import('../../../../_support/real-agents/install.ts');
+      work.agents = recorded = await installRealAgents(stage, real);
+    } else work.agents = fakes = installFakeAgents(join(stage, 'agents'));
+    const { agents } = work;
     for (const { id } of agentProviders()) {
-      const program = work.agents.paths[id as keyof FakeAgents['paths']];
-      featureSettingsOf('agents').set({ path: ['agents', id], value: { program } });
+      featureSettingsOf('agents').set({ path: ['agents', id], value: { program: agents.paths[id as AgentId] } });
     }
-  });
-
-  afterEach(async () => {
-    endAllTurns();
-    for (const provider of agentProviders()) provider.close?.();
-    await allGone(work.agents);
-    vi.unstubAllEnvs();
-    await rm(home, { recursive: true, force: true });
-    await rm(work.folder, { recursive: true, force: true });
+    const played = recorded;
+    left.set(task.id, async () => {
+      left.delete(task.id);
+      endAllTurns();
+      for (const provider of agentProviders()) provider.close?.();
+      try {
+        // One that it waited for in vain may not end by itself
+        if (task.result?.state === 'fail') endAll(agents);
+        await allGone(agents);
+        played?.record(task.fullTestName);
+      } finally {
+        vi.unstubAllEnvs();
+        played?.close();
+        await rm(stage, { recursive: true, force: true });
+      }
+    });
   });
   return work;
 }
 
+const runningOf = (agents: AgentPrograms) => agents.journal().filter(({ agent, pid }) => agent && isAlive(pid));
+
+/** Has every agent end that was started */
+function endAll(agents: AgentPrograms): void {
+  for (const { pid } of runningOf(agents)) process.kill(pid);
+}
+
 /** Waits for every agent that was started to have ended */
-export async function allGone(agents: FakeAgents): Promise<void> {
+export async function allGone(agents: AgentPrograms): Promise<void> {
   await settles(() => {
-    const left = agents.journal().filter(({ agent, pid }) => agent && isAlive(pid));
-    if (left.length > 0) throw new Error(`still running: ${left.map(({ agent, args }) => `${agent} ${args?.join(' ')}`).join(', ')}`);
+    const running = runningOf(agents).map(({ agent, args }) => `${agent} ${args?.join(' ')}`);
+    if (running.length > 0) throw new Error(`still running: ${running.join(', ')}`);
   });
 }
 
@@ -70,7 +112,7 @@ function isAlive(pid: number): boolean {
 }
 
 /** What an agent was told in lines or by its arguments, as one text to look for something in */
-export function toldTo(agents: FakeAgents): string {
+export function toldTo(agents: AgentPrograms): string {
   return agents
     .journal()
     .map(({ args, told }) => JSON.stringify(told ?? args))

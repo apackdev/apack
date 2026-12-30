@@ -27,7 +27,7 @@ export interface Conversation {
   hasTools: boolean;
   /** Whether it is to sum all of it up */
   sumsUp: boolean;
-  /** What its program put beside the last message */
+  /** What its program put beside the last message: what a project has to say to it, a file that the message names, a skill */
   beside: string;
   /** The folder that its program works in */
   cwd: string;
@@ -133,7 +133,7 @@ function playFrom(first: number, { steps, calls, at, playing }: Under): Round {
         acts.push({ says: seenIn(at) });
         break;
       case 'rules':
-        acts.push({ says: knownOf(words, at.instructions) });
+        acts.push({ says: knownOf(words, `${at.instructions}\n${at.beside}`) });
         break;
       case 'shorten':
         // Its program was to have done that by now

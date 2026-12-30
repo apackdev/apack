@@ -1,0 +1,42 @@
+// What a spec has of the agents it talks to, whichever they are: the fakes (`fake-agents`), or in a recording the real
+// programs (`real-agents`). Each is a process of its own, and all that is said to one is written down.
+import * as fs from 'node:fs';
+
+export const AGENT_IDS = ['claude-code', 'codex'] as const;
+export type AgentId = (typeof AGENT_IDS)[number];
+
+/** Something an agent was started with, or was told by the app */
+export interface JournalEntry {
+  pid: number;
+  /** On the entry of its start: which one it is, its arguments and its folder */
+  agent?: AgentId;
+  args?: string[];
+  cwd?: string;
+  env?: Record<string, string | undefined>;
+  /** A line it was sent */
+  told?: Record<string, unknown>;
+  /** What a one-shot was asked on its standard input */
+  asked?: string;
+}
+
+export interface AgentPrograms {
+  /** Each one's program, as the settings name it */
+  paths: Record<AgentId, string>;
+  /** What both were started with and told so far, oldest first */
+  journal(): JournalEntry[];
+  /** Lets every `wait <name>` step go on, in the turns there are and the ones to come */
+  release(name: string): void;
+  /** Has the ones to come wait again, once `release` has let them go on */
+  hold(name: string): void;
+  /** What a one-shot is answered with from here on */
+  answerOneShotsWith(answer: string): void;
+  /** A command that they ask about whatever they are set to, since it may take what can't be brought back */
+  grave: string;
+}
+
+/** The entries of a journal, a line each */
+export function readJournal<Entry = JournalEntry>(file: string): Entry[] {
+  if (!fs.existsSync(file)) return [];
+  const lines = fs.readFileSync(file, 'utf8').split('\n').filter(Boolean);
+  return lines.map((line) => JSON.parse(line) as Entry);
+}

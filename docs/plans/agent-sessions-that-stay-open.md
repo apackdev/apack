@@ -262,26 +262,34 @@ This was read in its published source, at the releases 0.174.0 and 0.180.0.
 ## Recordings of the real programs
 
 No test starts a real agent, and none is to. So what the fake programs of the tests (`tests/_support/fake-agents`) say the
-real ones do is assumed, and an assumption can go stale unseen. One had: the fake Codex took `thread/rollback` until December
-2026, and the real one not since 0.156.0 of September, so the specs of a revert passed and no revert of a Codex thread
-worked. With an open session there is more to assume.
+real ones do is assumed, and an assumption can be wrong unseen. Two were, until December 2026. The fake Codex took
+`thread/rollback`, and the real one not since 0.156.0 of September: the specs of a revert passed, and no revert of a Codex
+thread worked. And its `exec` took an option that the real one refuses, so nothing was answered that the app asked Codex
+beside a thread. With an open session there is more to assume.
 
-A script plays cases with the installed program, in an empty folder, and with a stand-in for the model on this machine. Both
-makers document an address of one's own for it: `ANTHROPIC_BASE_URL`, and a provider with a `base_url` in Codex's
-configuration. So it costs nothing, needs no account, and the model says what the case needs. The program has a home,
-settings and sessions of its own (`HOME`, `CLAUDE_CONFIG_DIR`, `CODEX_HOME`), and reaches nothing else
-(`CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`). Pull request 390 tried the real program this way too.
+`npm run record:agents` has the installed programs play cases, each in an empty folder and with a stand-in for its model on
+this machine (`tests/_support/real-agents`). The cases are those that the fake programs pass (`providers.spec.ts` and the two
+beside it), and the questions below (`questions.recording.ts`). The stand-in acts out the same scripts as the fakes do, and
+a tap between the app and the program writes down every line that either says. Both makers document an address of one's own
+for the model: `ANTHROPIC_BASE_URL`, and a provider with a `base_url` in Codex's configuration. So it costs nothing, needs no
+account, and the model says what the case needs. Pull request 390 tried the real program this way too.
 
 **What a case has the program do, a version may do without asking.** One case has it remove the home folder, to see that it
-asks, so the script starts nothing before it has seen that `HOME` is an empty folder it made itself. No case names the root,
-or a path outside the folders it made.
+asks. So each program has a home, settings and sessions of its own (`HOME`, `CLAUDE_CONFIG_DIR`, `CODEX_HOME`), in a folder
+that is made for the case: where there is one already, nothing is started. No case names the root, or a path outside that
+folder. On a Mac, where alone it runs, the system keeps Claude Code from reading what else is the person's, writing anywhere
+else, and reaching another machine (`sandbox-exec`). Codex is started without that, for it has a sandbox of its own for what
+it runs, and there can be no other inside. What either looks for elsewhere is refused by the stand-in, and written down.
 
-It is a script that somebody runs (`record:agents`), and not a check: at the start of each phase that needs it, and for each
-new version that is to be taken. What it wrote is committed, with the version it was, and no line of it may hold a name or a
-path of whoever ran it. Codex also writes down the protocol of the version it is (`codex app-server generate-json-schema
---experimental`), and that is committed too. Three specs hold it: the readers take every recorded line; a fake program says
-no line that no recording has, in kind and in shape, but for a list of those that need an account, each with where it is
-documented; and every name the app uses of Codex's protocol is in what Codex wrote down.
+It is a script that somebody runs, and not a check: at the start of each phase that needs it, and for each new version that
+is to be taken. What it keeps of a case is committed, in a folder by the agent and its version
+(`tests/_support/recorded-agents`). Times and ids are the same in it whoever runs it and when, and a line is refused that
+holds the name, the computer or a path of that person. All of it as it came stays beside the builds
+(`.apack/tests/recordings`), which git ignores. Codex also writes down the protocol of the version it is
+(`codex app-server generate-json-schema --experimental`), and that is kept too. With the first recordings come three specs
+that hold them: the readers take every recorded line; a fake program says no line that no recording has, in kind and in
+shape, but for a list of those that need an account, each with where it is documented; and every name the app uses of Codex's
+protocol is in what Codex wrote down.
 
 What the documentation leaves open, and a recording has to show. For phase 1, by its changes:
 
@@ -297,9 +305,10 @@ What the documentation leaves open, and a recording has to show. For phase 1, by
   file read outside the folders, also with a sign of a pattern in its name, and no other. That no path is read out of a
   message that says it was composed, and what else is left out then.
 - *The programs a repository names*: what each program runs of them, with and without `--setting-sources user`, and with and
-  without trust.
+  without trust. What Codex then has in its configuration.
 - *Taking a Codex thread back*: that a copy ends with `lastTurnId`, calls its turns what they were called, and is as short as
   the thread was by then: before one was shortened, and right after it.
+- *What Codex is asked beside a thread*: that it answers, however long what it is given is.
 - *What a turn cost*: what the totals start from in a session that is gone on with, in a copy, and in a copy that is cut.
 - *Its skills and commands*: whether a command is still one when a line with `shouldQuery: false` came before it.
 - *Why nothing happens*: what is said as it tries again, by what the model answers it, and as the conversation is shortened;

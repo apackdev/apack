@@ -63,14 +63,18 @@ export const openai = (folder: string): Protocol<OpenAIRequest> => ({
     if (request.client_metadata?.['x-openai-subagent'] === 'guardian') return { says: '{"outcome":"allow"}' };
     const said: Said[] = [];
     const instructions = [request.instructions ?? ''];
+    let beside: string[] = [];
     for (const item of request.input) {
       if (item.type === 'function_call' || item.type === 'custom_tool_call')
         said.push({ by: 'model', call: { id: item.call_id, tool: item.name } });
       else if (item.type === 'function_call_output' || item.type === 'custom_tool_call_output')
         said.push({ by: 'tool', answers: item.call_id, text: textIn(item.output), failed: false });
+      else if (item.type === 'message' && item.role === 'assistant') beside = [];
       else if (item.type === 'message' && item.role === 'developer') instructions.push(textIn(item.content));
-      else if (item.type === 'message' && item.role === 'user') {
-        const words = item.content.filter((part) => part.type !== 'input_image' && !isOfProgram(part.text));
+      else if (item.type === 'message') {
+        const texts = item.content.filter((part) => part.type !== 'input_image');
+        const words = texts.filter(({ text }) => !isOfProgram(text));
+        beside.push(textIn(texts.filter((part) => !words.includes(part))));
         if (words.length > 0) said.push({ by: 'user', text: textIn(words), images: imagesIn(item.content) });
       }
     }
@@ -82,7 +86,7 @@ export const openai = (folder: string): Protocol<OpenAIRequest> => ({
         instructions: instructions.join('\n'),
         hasTools: offeredIn(request).length > 0,
         sumsUp,
-        beside: '',
+        beside: beside.join('\n'),
         cwd: folder,
       },
       tools: toolsFor(folder, sent),

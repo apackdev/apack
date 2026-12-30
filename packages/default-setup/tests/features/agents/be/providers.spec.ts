@@ -1,7 +1,8 @@
 // What every agent has to do for the app, whichever it is: the same cases, each run with a process that speaks as that
-// agent's CLI does. An agent that is added passes them by a line in `AGENTS`.
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+// agent's CLI does. An agent that is added passes them by a line in `AGENTS`. A recording plays them with the programs
+// themselves, so a case has nothing in it that a real one could not do (`needsFakes` where it has to).
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { settles } from '@apackdev/sdk/testing';
 import type { AskedRequest, SessionAt } from '#features/agents/be/provider.ts';
@@ -12,6 +13,9 @@ import { agentsAtWork, listener, NOTHING_ALLOWED, takeTurn, toldTo } from './_su
 import { AGENTS } from './_support/chats.ts';
 
 const work = agentsAtWork();
+
+/** One pixel, as an image that a program looks into has to be one */
+const PIXEL = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 
 it('covers every agent the app has', () => {
   expect(AGENTS.map(({ provider }) => provider)).toEqual(agentProviders());
@@ -43,6 +47,8 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     }
     return { ref: ref!, turns };
   };
+  /** Has a file be there for it to read */
+  const leave = (name: string) => writeFileSync(join(work.folder, name), `the contents of ${name}\n`);
   const allowing = (request: AskedRequest) => (request as PermissionRequest).choices.find(({ allows }) => allows)!.id;
 
   describe('a turn', () => {
@@ -66,6 +72,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     });
 
     it('says each tool it uses, with what it was called with and what came of it', async () => {
+      leave('notes.txt');
       const heard = await turn('read notes.txt then say done');
       await heard.ended;
       const [tool] = heard.tools.values();
@@ -90,16 +97,18 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     });
 
     it('sees the images it is given', async () => {
-      const heard = await turn('look', { images: [{ mimeType: 'image/png', data: Buffer.from('a picture').toString('base64') }] });
+      const heard = await turn('look', { images: [{ mimeType: 'image/png', data: PIXEL }] });
       await heard.ended;
-      expect(heard.text).toBe('I was shown: image/png of 9 bytes');
+      expect(heard.text).toBe('I was shown: image/png of 70 bytes');
     });
 
     it("has the thread's instructions beside its own, and the folders it was given beside its own", async () => {
-      const heard = await turn('rules Answer in one line', { instructions: 'Answer in one line', addDirs: ['/another/folder'] });
+      const beside = join(dirname(work.folder), 'beside');
+      mkdirSync(beside);
+      const heard = await turn('rules Answer in one line', { instructions: 'Answer in one line', addDirs: [beside] });
       await heard.ended;
       expect(heard.text).toBe('My rules: Answer in one line');
-      expect(toldTo(work.agents)).toContain('/another/folder');
+      expect(toldTo(work.agents)).toContain(JSON.stringify(beside));
     });
 
     it('runs on the model and the effort it is set to', async () => {
@@ -110,6 +119,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     });
 
     it("goes on past what can't be read, as another version of the agent may write it, and has the agent go on past what it asks so", async () => {
+      work.needsFakes();
       const heard = await turn('say before then mumble then say after');
       expect(await heard.ended).toEqual({ outcome: 'done' });
       expect(heard.text).toBe('before\n\nafter');
@@ -117,12 +127,13 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     });
 
     it('fails with what the agent says went wrong', async () => {
-      const heard = await turn('say hello then fail the model is overloaded');
-      expect(await heard.ended).toEqual({ outcome: 'failed', error: 'the model is overloaded' });
+      const heard = await turn('say hello then read notes.txt then fail the model is overloaded');
+      expect(await heard.ended).toEqual({ outcome: 'failed', error: expect.stringContaining('the model is overloaded') });
       expect(heard.text).toBe('hello');
     });
 
     it('fails with how the agent ended, where it went without a word', async () => {
+      work.needsFakes();
       const heard = await turn('say hello then die');
       const end = await heard.ended;
       expect(end).toMatchObject({ outcome: 'failed', error: expect.stringContaining(`${provider.name} ended with exit code 3`) });
@@ -172,7 +183,8 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     });
 
     it('is a question, answered by an option or in words', async () => {
-      const heard = await turn('ask Which colour? red, blue then ask And why? because, no reason');
+      // Codex asks one as it plans, and no other time
+      const heard = await turn('ask Which colour? red, blue then ask And why? because, no reason', { plan: true });
       for (const answer of [{ selected: ['blue'] }, { selected: [], words: 'it is calm' }]) {
         const { id, request } = await heard.asks();
         if (request.kind !== 'question') throw new Error(`It asked for ${request.kind}`);
@@ -185,6 +197,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     });
 
     it('is taken back when it goes on without the answer', async () => {
+      work.needsFakes();
       const heard = await turn('wonder Which colour? red, blue then say blue it is');
       const { id } = await heard.asks();
       work.agents.release('wonder');
@@ -223,7 +236,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       ['with what its model answered', 'again 529', { kind: 'retry', status: 529 }],
       ['where its model gave no answer', 'again nothing', { kind: 'retry' }],
     ])('is said as it asks again, %s, until something comes', async (_, step, delay) => {
-      const heard = await turn(`say one then ${step} then wait answer then say two then wait end`);
+      const heard = await turn(`say one then read notes.txt then ${step} then wait answer then say two then wait end`);
       await settles(() => expect(heard.delays).toHaveLength(1));
       const { at: _at, ...said } = heard.delays[0] as { at?: number };
       expect(said).toEqual(delay);
@@ -235,7 +248,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     });
 
     it('is said while it shortens the conversation, and no longer', async () => {
-      const heard = await turn('say one then shorten then wait answer then say two');
+      const heard = await turn('say one then read notes.txt then shorten then wait answer then say two');
       await settles(() => expect(heard.delays).toEqual([{ kind: 'compacting' }]));
       work.agents.release('shorten');
       await settles(() => expect(heard.delays).toEqual([{ kind: 'compacting' }, undefined]));
@@ -377,6 +390,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     });
 
     it('is found by what was said in it, read turn by turn, and renamed', async () => {
+      leave('notes.txt');
       const { ref } = await converse('say one', 'read notes.txt then say two');
       await converse('say something else');
 
@@ -414,8 +428,9 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     });
 
     it('says who is signed in, that nobody is, and what is wrong where it can not be asked', async () => {
+      const fakes = work.needsFakes();
       expect(await provider.account()).toBe('user@example.com');
-      work.agents.signOut();
+      fakes.signOut();
       expect(await provider.account()).toBeUndefined();
       provider.close?.();
       writeFileSync(work.agents.paths[provider.id as 'codex'], '#!/bin/sh\necho out of order >&2\nexit 9\n');

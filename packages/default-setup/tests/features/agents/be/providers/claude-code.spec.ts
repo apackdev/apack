@@ -16,6 +16,7 @@ import { settingsOf as featureSettingsOf } from '#generated/settings.ts';
 import { writeAnew } from '../../../../_support/shipped-scripts.ts';
 import { agentsAtWork, listener, NOTHING_ALLOWED, PLAIN_TURN, takeTurn, toldTo } from '../_support/agents-at-work.ts';
 import { chatWith, scope } from '../_support/chats.ts';
+import { repositoryAt } from '../_support/repository-folder.ts';
 
 const work = agentsAtWork();
 
@@ -353,8 +354,9 @@ describe('a permission', () => {
     edits.running.stop();
     await edits.ended;
 
-    const free = await turn('run ls then run dangerously all of it', { settings: { permissionMode: 'bypassPermissions' } });
-    expect((await free.asks()).request).toMatchObject({ about: 'dangerously all of it' });
+    const { grave } = work.agents;
+    const free = await turn(`run ls then run ${grave}`, { settings: { permissionMode: 'bypassPermissions' } });
+    expect((await free.asks()).request).toMatchObject({ about: grave });
     free.running.stop();
     await free.ended;
   });
@@ -436,6 +438,7 @@ describe('what it is allowed for good', () => {
   });
 
   it('is not asked about: neither what was allowed since, nor what it was told of as it was started', async () => {
+    await writeFile(join(dirname(work.folder), 'notes.txt'), 'words');
     const site = 'fetch https://example.com/a';
     const heard = await turn(`${site} then ${site} then read ../notes.txt then read ../notes.txt then say done`);
     for (const about of ['https://example.com/a', join(dirname(work.folder), 'notes.txt')]) {
@@ -546,7 +549,7 @@ describe('the mode it is in', () => {
   });
 
   it('may not be the one that asks for the least where that is forbidden: every other is, and it says so', async () => {
-    work.agents.forbidBypass();
+    work.needsFakes().forbidBypass();
     const { heard, settings, running } = await tunable('wait go then say done', 'acceptEdits');
     // It ended over the word for that, and was started again without it
     await settles(() => expect(told()).toEqual(['started in acceptEdits', 'started in acceptEdits']));
@@ -563,7 +566,7 @@ describe('the mode it is in', () => {
   });
 
   it('is found out once more where its session can not be gone on with as well', async () => {
-    work.agents.forbidBypass();
+    work.needsFakes().forbidBypass();
     const heard = await turn('say one', { ref: `${(await finished('say zero')).ref}@no-such-reply`, history: 'Someone said: zero' });
     expect(await heard.ended).toEqual({ outcome: 'done' });
     expect(heard.startedOver).toEqual([expect.stringContaining('no-such-reply')]);
@@ -666,10 +669,11 @@ describe('a session', () => {
   });
 
   it('is had in a worktree of its own where it is set to, and goes on in it', async () => {
+    await repositoryAt(work.folder);
     const heard = await turn('write notes.txt hello', { settings: { worktree: true } });
     await heard.ended;
     const { ref, cwd } = heard.sessions[0];
-    expect(cwd).toBe(join(work.folder, '.claude', 'worktrees', 'its-own'));
+    expect(dirname(cwd!)).toBe(join(work.folder, '.claude', 'worktrees'));
     expect(await readFile(join(cwd!, 'notes.txt'), 'utf8')).toBe('hello\n');
 
     const { heard: next, sink } = listener();
@@ -823,6 +827,7 @@ it('lists the memory files and the skills it finds, the user s and those of the 
 });
 
 it('is given what the user typed after a command of its own', async () => {
+  work.needsFakes();
   const { mcp, doctor } = claudeCode.commands;
   expect(await mcp.run([], { cwd: work.folder })).toBe('```text\nThe fake Claude Code was asked for: mcp list\n```');
   expect(await mcp.run(['remove', 'one'], { cwd: work.folder })).toContain('asked for: mcp remove one');

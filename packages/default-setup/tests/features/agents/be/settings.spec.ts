@@ -59,7 +59,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     });
 
     it('is said to hold from the next turn on where the agent can not be told before that, and said once', async () => {
-      work.agents.beOlder();
+      work.needsFakes().beOlder();
       const one = await underWay();
       one.set(provider.bypass);
       const said = `system: ⚠️ ${provider.name} can't change what it asks about during this turn. The new setting applies from the next one.`;

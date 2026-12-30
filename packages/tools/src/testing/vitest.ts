@@ -28,8 +28,8 @@ export interface IsolatedDataDir {
 declare module 'vitest' {
   interface ProvidedContext {
     /**
-     * How long a test may go without CPU (`vitest-progress-guard.ts`): `IDLE_MS` unless a config says otherwise, which
-     * only the guard's own specs do
+     * How long a test may go without CPU (`vitest-progress-guard.ts`): `IDLE_MS` unless a config says otherwise, as one does
+     * whose tests may well wait for good
      */
     'apack.idleMs': number;
   }
