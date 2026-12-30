@@ -32,6 +32,14 @@ describe('redactSecretText', () => {
     );
   });
 
+  it('redacts the password in an address, and leaves the rest of it', () => {
+    expect(redactSecretText('push https://me:hunter2@example.com:80/a then postgres://me:a:b@db/it')).toBe(
+      `push https://me:${REDACTED}@example.com:80/a then postgres://me:${REDACTED}@db/it`,
+    );
+    const plain = 'ssh://git@example.com/a http://localhost:8080/@fs/a?b=c:d@e https://example.com:443 http://[::1]:80/a@b';
+    expect(redactSecretText(plain)).toBe(plain);
+  });
+
   it('leaves words that only contain a prefix, and short strings, alone', () => {
     expect(redactSecretText('task-abcdefghij1234567890')).toBe('task-abcdefghij1234567890');
     expect(redactSecretText('sk-short')).toBe('sk-short');

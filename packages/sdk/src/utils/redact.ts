@@ -23,6 +23,9 @@ const SECRET_FIELD_TEXT = new RegExp(
   'gi',
 );
 
+/** A password in an address (`postgres://user:…@host`), after what comes before it. The user's name alone is none */
+const PASSWORD_IN_ADDRESS = /(:\/\/[^\s/?#@:'"`]*:)[^\s/?#@'"`]+(?=@)/g;
+
 export const REDACTED = '[redacted]';
 
 /** Objects nested deeper than this are replaced by a marker */
@@ -101,13 +104,14 @@ function previousSeparator(text: string, from: number, to: number): number {
 }
 
 /**
- * `text` with key-shaped strings, the quoted values of credential fields printed in it, and the key values this process
- * has used (the app's `HostRuntime.redaction`), replaced
+ * `text` with key-shaped strings, the quoted values of credential fields printed in it, the passwords in addresses, and the
+ * key values this process has used (the app's `HostRuntime.redaction`), replaced
  */
 export function redactSecretText(text: string): string {
   const masked = text
     .replace(SECRET_FIELD_TEXT, (_match, before: string, _nameQuote: string, quote: string) => `${before}${quote}${REDACTED}${quote}`)
-    .replace(KEY_SHAPED, REDACTED);
+    .replace(KEY_SHAPED, REDACTED)
+    .replace(PASSWORD_IN_ADDRESS, `$1${REDACTED}`);
   return maskKnownValues(masked);
 }
 
