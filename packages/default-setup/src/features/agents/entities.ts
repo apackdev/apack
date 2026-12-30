@@ -1,5 +1,5 @@
 import { bool, choice, entity, id, json, list, number, optional, type RowOf, text } from '@apackdev/sdk/define';
-import type { AgentGoal, ContextWindow, OpenRequest, SessionCut, TurnUsage } from './be/types.ts';
+import type { AgentGoal, ContextWindow, OpenRequest, SessionCut, TurnDelay, TurnUsage } from './be/types.ts';
 
 /**
  * A thread's session with one agent: the conversation as the agent keeps it on its own side, and what the thread
@@ -65,6 +65,8 @@ export const Turn = entity(
     reply: optional(id()),
     /** What it waits for the user to answer */
     requests: list(json<OpenRequest>()),
+    /** Why nothing comes of it, for as long as that is so */
+    delay: optional(json<TurnDelay>()),
     /** What the agent calls it, for a fork or a revert to cut its session there; only its provider reads it */
     ref: optional(text()),
     usage: optional(json<TurnUsage>()),

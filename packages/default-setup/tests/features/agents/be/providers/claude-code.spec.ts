@@ -80,6 +80,13 @@ const asks = (tool_name: string | undefined, input: object = {}, why: Partial<To
   request_id: 'request-1',
   request: { subtype: 'can_use_tool', tool_name, input, ...why },
 });
+const denies = (tool_use_id: string) => ({
+  type: 'system',
+  subtype: 'permission_denied',
+  tool_use_id,
+  decision_reason_type: 'rule',
+  decision_reason: '\u001b[1mA rule of yours forbids ls\u001b[22m',
+});
 const DONE = { type: 'result', subtype: 'success', session_id: 'session-1', result: 'what the result says' };
 
 describe('the reply', () => {
@@ -117,6 +124,20 @@ describe('the reply', () => {
       'tool-2': { tool: 'Bash', summary: 'ls', status: 'error', details: { error: 'no such command' } },
     });
     expect(heard.changed).toEqual(['a.txt']);
+  });
+
+  it.each<[string, object[]]>([
+    ['before', [denies('tool-1'), answers('tool-1', 'Permission to use Bash has been denied.', true)]],
+    ['after', [answers('tool-1', 'Permission to use Bash has been denied.', true), denies('tool-1')]],
+  ])('has a tool that a rule keeps from it as denied, and why, whether that comes %s what is said to its model', async (_, lines) => {
+    await saying(uses('tool-1', 'Bash', { command: 'ls' }), ...lines, DONE);
+    const heard = await turn('a question');
+    await heard.ended;
+    expect(heard.tools.get('tool-1')).toMatchObject({
+      status: 'denied',
+      outputSummary: 'A rule of yours forbids ls',
+      details: { error: 'Permission to use Bash has been denied.' },
+    });
   });
 
   it('is of the message the session keeps, which its echo of the prompt does not name', async () => {
@@ -161,6 +182,43 @@ describe('the reply', () => {
     featureSettingsOf('agents').set({ path: ['agents', 'claude-code'], value: { program } });
     const heard = await turn('a question');
     expect(await heard.ended).toEqual({ outcome: 'failed', error: 'Claude Code ended without a result' });
+  });
+});
+
+describe('why nothing comes for now', () => {
+  const again = (more: object = {}) => ({ type: 'system', subtype: 'api_retry', retry_delay_ms: 30_000, error_status: 529, ...more });
+
+  it('is said with when it asks its model again', async () => {
+    await saying(again(), DONE);
+    const before = Date.now();
+    const [delay] = (await finished('a question')).delays;
+    expect(delay).toEqual({ kind: 'retry', status: 529, at: expect.any(Number) });
+    const { at } = delay as { at: number };
+    expect(at).toBeGreaterThanOrEqual(before + 30_000);
+    expect(at).toBeLessThanOrEqual(Date.now() + 30_000);
+  });
+
+  it.each([
+    ['by the name that the CLI has for it', { rate_limit_type: 'seven_day' }, { which: 'weekly limit' }],
+    ['without a name where it has none that is known here', { rate_limit_type: 'a_new_one' }, {}],
+    ['without a name where it says none', {}, {}],
+  ])('is a limit of the plan where it waits for that, %s', async (_, limit, named) => {
+    await saying(again({ error_status: 429, usage_limit: { resets_at: 1_900_000_000, ...limit } }), DONE);
+    expect((await finished('a question')).delays).toEqual([{ kind: 'limit', ...named, until: 1_900_000_000_000 }]);
+  });
+
+  it.each([
+    ['begins to answer', { type: 'stream_event', event: { type: 'message_start' } }],
+    ['answers an agent that it started', whole('for itself', { parent_tool_use_id: 'tool-1' })],
+  ])('is over once its model %s, though that shows the user nothing', async (_, line) => {
+    await saying(again(), line, DONE);
+    expect((await finished('a question')).delays).toEqual([expect.anything(), undefined]);
+  });
+
+  it('is nothing where it only asks its model, which leaves what was said before', async () => {
+    const requesting = { type: 'system', subtype: 'status', status: 'requesting' };
+    await saying(requesting, again(), requesting, DONE);
+    expect((await finished('a question')).delays).toEqual([expect.objectContaining({ kind: 'retry' })]);
   });
 });
 

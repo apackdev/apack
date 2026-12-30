@@ -65,8 +65,8 @@ Entry points: `packages/default-setup/src/features/agents` (`be/provider.ts`, `b
   [the design](../plans/agent-sessions-that-stay-open.md) and
   [the decision](../references/adr/agents-by-their-own-protocol.md) too.
 - Written, by what is documented, and passing with the fake programs: *What Claude Code asks all the same*, *What Codex asks
-  all the same*, *What is read and fetched unasked* and *Taking a Codex thread back*.
-- Next, by what is documented: *Why nothing happens* and *A wide table*. Then the script.
+  all the same*, *What is read and fetched unasked*, *Taking a Codex thread back* and *Why nothing happens*.
+- Next, by what is documented: *A wide table*. Then the script.
 - The script starts the installed programs, which takes the owner's word once ([open decision 1](#open)). All that is written
   but *A wide table* is done once [its recording](../plans/agent-sessions-that-stay-open.md#recordings-of-the-real-programs)
   shows it, and the other changes begin with theirs.
@@ -127,7 +127,7 @@ Desktop, "CLI" Claude Code in a terminal.
 | | Take a conversation back, or go on from the middle of it | both | Done | Written, to be recorded: Codex goes on in a copy that ends there |
 | | See what a turn cost, and all of them together | CLI | Wrong: a turn after the first counts all before it again, and Usage adds those up. The tokens leave out the agents it started | It tells no cost |
 | | Pick a skill or a command, their own or one that comes with the agent | both | Not in the list. One that is typed in full works, but not where earlier talk or an attachment goes above it | Not in the list |
-| | See why nothing happens: trying again, a limit, a conversation being shortened | CLI | Nothing is shown | Nothing is shown |
+| | See why nothing happens: trying again, a limit, a conversation being shortened | CLI | Written, to be recorded: each while it lasts, and why something was refused. It waits for no limit yet | Written, to be recorded: trying again, and shortening |
 | | Read a table wider than the chat | both | The columns that don't fit are cut off | The same |
 | **2** | Stop, and go on at once with all that was running | both | Stop ends the program and what it had running | Done: Stop ends the turn alone |
 | | See what runs in the background, read it, and stop it | both | Not shown. It holds the turn up, or is ended after two minutes without work | Not shown |
@@ -236,10 +236,15 @@ shows what they go by:
   in the same folder. What was said with another agent, and what is attached, goes before it as a line of its own that begins
   no turn (`shouldQuery: false`), so that the command is still the first thing in its message. If the recording shows that it
   is no command then, it runs without them, the thread says so, and they go with the next message.
-- *Why nothing happens.* `api_retry`, `rate_limit_event`, `status` and `permission_denied` are skipped as they are read, and
-  Codex's `error` that is tried again goes to the log alone. The reply says them: that it tries again and when, which limit is
-  reached and until when, and that the conversation is being shortened, each for as long as it lasts
-  ([`delayed`](../plans/agent-sessions-that-stay-open.md#the-contract)); and what was refused, at its step.
+- *Why nothing happens* (written). While an agent tried again, or shortened the conversation, the chat went on saying
+  “Thinking…”, or nothing. Now it says so below the reply, for as long as that lasts
+  ([`delayed`](../plans/agent-sessions-that-stay-open.md#the-contract)): that the model is overloaded, or can't be reached,
+  and when it is asked again, where the agent says when. What was refused says that at its step, with the rule that refused
+  it, and what was only cut short is told apart from it. What Claude Code says in a `rate_limit_event` is not read, for its
+  documentation leaves open what its words and its times mean. It has a line of its own for a limit that it waits for
+  (`usage_limit`), and that is read. But without a terminal it waits for one only where it is told to
+  (`CLAUDE_CODE_RETRY_WATCHDOG`). As the app starts it, a limit ends the turn, with an error that says which it is and until
+  when. To wait for it, and go on then, is a choice of the person's that can come with a session that stays open.
 - *A wide table.* The box around a message cuts off what is wider than it: of a table with twelve columns, a chat of 640
   pixels shows eight, and the rest can't be reached (measured with the app's stylesheet on 2026-12-30). It scrolls, as the
   one in an editor does.
@@ -261,7 +266,7 @@ shows what they go by:
   itself alone. A turn that a fork copied counts in its thread, and once in Usage.
 - A skill of the folder is offered and runs, also after a change of agents, and the message after it still finds an agent that
   knows the earlier talk.
-- Each of the four notices shows. Three go again, and a refusal stays.
+- Trying again, waiting for a limit and shortening the conversation each show while they last, and a refusal stays.
 - The last column of a wide table can be scrolled to.
 - An agent older than the oldest that was recorded takes no turn, and the chat says how it is updated.
 

@@ -2,7 +2,7 @@ import type { PackShapes } from '#generated/ears.ts';
 import type { IdOf, Held } from '@apackdev/sdk/define';
 import type { Turn } from '#features/agents/entities.ts';
 
-import type { Message, ToolKind } from '../entities.ts';
+import type { Message, ToolKind, ToolStatus } from '../entities.ts';
 import type { settings } from '../settings.ts';
 
 /** A block of a message as it is made: its kind, by which the window knows what draws it, and what that is given */
@@ -32,7 +32,7 @@ export interface ToolActivityEntry {
   kind?: ToolKind;
   /** What it was given, in a line: a file's path, a command */
   summary: string;
-  status: 'running' | 'ok' | 'denied' | 'error';
+  status: ToolStatus;
   /** How long it took, or has taken so far, where the agent says so */
   durationMs?: number;
   /** What came of it, in a line, where the agent says so: "3 matches" */
@@ -134,7 +134,7 @@ export type ThreadEntity = PackShapes['Thread'];
 export type ChatState = 'idle' | 'working' | 'paused' | 'error' | 'success';
 
 /** What the chat shows of the turn its agent takes, or took last */
-export type ChatTurn = Pick<Turn, 'id' | 'state' | 'reply' | 'compacts' | 'compactsFrom'>;
+export type ChatTurn = Pick<Turn, 'id' | 'state' | 'reply' | 'compacts' | 'compactsFrom' | 'delay'>;
 
 /** A message as it is shown */
 export type ShownMessage = Message & {

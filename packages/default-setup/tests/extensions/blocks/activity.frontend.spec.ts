@@ -69,6 +69,18 @@ it('says of a tool that is not over whether it runs or waits for the user', asyn
   expect(how()).toEqual(['Done', 'Running', 'Running']);
 });
 
+it('says of a tool that was not allowed that it was denied, with why, and of one that was cut short that it was stopped', async () => {
+  const entries = [
+    { id: 'e1', tool: 'Bash', kind: 'run', summary: 'rm notes.txt', status: 'denied', outputSummary: 'A rule of yours forbids it' },
+    { id: 'e2', tool: 'Bash', kind: 'run', summary: 'npm test', status: 'stopped' },
+  ];
+  const root = await mount(ToolActivityBlock, { entries, state: 'done' });
+  expect(root.textContent, 'which opens nothing by itself').not.toContain('A rule of yours forbids it');
+  await toggle('1 tool denied · 1 tool stopped');
+  expect(Array.from(root.querySelectorAll('li [role=img]'), (sign) => sign.ariaLabel)).toEqual(['Denied', 'Stopped']);
+  expect(root.textContent).toContain('A rule of yours forbids it');
+});
+
 it('asks for what the tools were given only while it is open', async () => {
   await mount(ToolActivityBlock, { entries: ENTRIES, state: 'done', label: 'Tools', blockId: 'Block-1' });
   expect(asked.with()).toBeNull();

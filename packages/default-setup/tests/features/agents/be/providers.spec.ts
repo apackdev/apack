@@ -3,6 +3,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { settles } from '@apackdev/sdk/testing';
 import type { AskedRequest, SessionAt } from '#features/agents/be/provider.ts';
 import { agentProviders } from '#features/agents/be/providers/index.ts';
 import { settingsOf } from '#features/agents/be/settings-schema.ts';
@@ -203,6 +204,44 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
 
       expect(await heard.ended).toEqual({ outcome: 'done' });
       expect(heard.text).toBe('built higher');
+    });
+  });
+
+  it('says of a tool it is not allowed that it was denied, and goes on without it', async () => {
+    const heard = await turn('run make it then say done');
+    const { id, request } = await heard.asks();
+    const no = (request as PermissionRequest).choices.find(({ allows }) => !allows)!.id;
+    heard.running.answer(id, { kind: 'permission', choice: no });
+    expect(await heard.ended).toEqual({ outcome: 'done' });
+    expect(heard.states.at(-1)).toBe('denied');
+    expect(heard.states).not.toContain('ok');
+    expect(heard.text).toBe('done');
+  });
+
+  describe('why nothing comes for now', () => {
+    it.each([
+      ['with what its model answered', 'again 529', { kind: 'retry', status: 529 }],
+      ['where its model gave no answer', 'again nothing', { kind: 'retry' }],
+    ])('is said as it asks again, %s, until something comes', async (_, step, delay) => {
+      const heard = await turn(`say one then ${step} then wait answer then say two then wait end`);
+      await settles(() => expect(heard.delays).toHaveLength(1));
+      const { at: _at, ...said } = heard.delays[0] as { at?: number };
+      expect(said).toEqual(delay);
+      work.fakes.release('answer');
+      await settles(() => expect(heard.text).toBe('one\n\ntwo'));
+      expect(heard.delays.slice(1), 'before the turn is over').toEqual([undefined]);
+      work.fakes.release('end');
+      expect(await heard.ended).toEqual({ outcome: 'done' });
+    });
+
+    it('is said while it shortens the conversation, and no longer', async () => {
+      const heard = await turn('say one then shorten then wait answer then say two');
+      await settles(() => expect(heard.delays).toEqual([{ kind: 'compacting' }]));
+      work.fakes.release('shorten');
+      await settles(() => expect(heard.delays).toEqual([{ kind: 'compacting' }, undefined]));
+      work.fakes.release('answer');
+      expect(await heard.ended).toEqual({ outcome: 'done' });
+      expect(heard.text).toBe('one\n\ntwo');
     });
   });
 

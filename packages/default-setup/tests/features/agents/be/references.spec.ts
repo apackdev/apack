@@ -99,7 +99,7 @@ describe('for Claude Code', () => {
     expect((await one.asked()).request).toMatchObject({ about: join(outside, 'b.txt') });
     one.stop();
     await one.quiet();
-    expect(one.shown()[1]).toBe('assistant: [ok, denied]');
+    expect(one.shown()[1]).toBe('assistant: [ok, stopped]');
   });
 
   it('is a page whose words are not taken for those of the user, who may name a file for it to read', async () => {

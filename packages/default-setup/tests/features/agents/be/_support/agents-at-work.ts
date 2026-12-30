@@ -9,6 +9,7 @@ import type { AgentProvider, AskedRequest, RunningTurn, ToolUse, TurnEnd, TurnIn
 import { agentProviders } from '#features/agents/be/providers/index.ts';
 import { settingsOf } from '#features/agents/be/settings-schema.ts';
 import { endAllTurns } from '#features/agents/be/turn.ts';
+import type { TurnDelay } from '#features/agents/be/types.ts';
 import { settingsOf as featureSettingsOf } from '#generated/settings.ts';
 import { installFakeAgents, type FakeAgents } from '../../../../_support/fake-agents/install.ts';
 
@@ -96,6 +97,8 @@ export interface HeardTurn {
   states: string[];
   changed: string[];
   withdrawn: string[];
+  /** Each time it said why nothing comes for now, and nothing where it went on */
+  delays: Array<TurnDelay | undefined>;
   usage: Parameters<TurnSink['usage']>[0];
   /** What was said after it had said that it ended, which is nothing where it does as it should */
   late: string[];
@@ -136,6 +139,7 @@ export function listener(): { heard: Omit<HeardTurn, 'running'>; sink: TurnSink 
     states: [],
     changed: [],
     withdrawn: [],
+    delays: [],
     usage: {},
     late: [],
     ended,
@@ -181,6 +185,9 @@ export function listener(): { heard: Omit<HeardTurn, 'running'>; sink: TurnSink 
         wake();
       }),
       withdrawn: onTime('withdrawn', (id) => heard.withdrawn.push(id)),
+      delayed: onTime('delayed', (by) => {
+        if (by || heard.delays.at(-1)) heard.delays.push(by);
+      }),
       usage: onTime('usage', (usage) => Object.assign(heard.usage, usage)),
       ended: onTime('ended', (end) => {
         over = true;

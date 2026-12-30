@@ -41,11 +41,13 @@ export function labelOf(entries: readonly ToolActivityEntry[], state: ToolsState
   const those = (...statuses: ToolActivityEntry['status'][]) => entries.filter(({ status }) => statuses.includes(status));
   const done = those('ok', 'error');
   const failed = those('error');
-  const stopped = those('denied');
+  const denied = those('denied');
+  const stopped = those('stopped');
   const waiting = those('running');
   const said = [
     done.length > 0 && inShort(done, 'did'),
     failed.length > 0 && formatCount(failed.length, 'error'),
+    denied.length > 0 && `${formatCount(denied.length, 'tool')} denied`,
     stopped.length > 0 && `${formatCount(stopped.length, 'tool')} stopped`,
     waiting.length > 0 && `waiting to ${inShort(waiting, 'toDo')}`,
   ];

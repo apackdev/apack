@@ -8,6 +8,7 @@ import { slash } from '#features/agents/be/slash.ts';
 import { endAllTurns, endTurn, isHeld, settleTurns } from '#features/agents/be/turn.ts';
 import { agentsUnderWay } from '#features/agents/be/under-way.ts';
 import { transact } from '#generated/ears.ts';
+import { chatPage } from '#features/threads/be/chat-page.ts';
 import { threadQueries } from '#features/threads/be/repository/index.ts';
 import { settingsOf } from '#generated/settings.ts';
 import { agentsAtWork, toldTo } from './_support/agents-at-work.ts';
@@ -111,7 +112,37 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       expect(one.shown()[1]).toBe('assistant: [running]');
       reply(asked, { kind: 'permission', choice: asked.request.kind === 'permission' ? asked.request.choices.at(-1)!.id : '' });
       await one.quiet();
-      expect(one.shown()[1]).toBe('assistant: [denied]');
+      expect(one.shown()[1]).toBe('assistant: [stopped]');
+    });
+  });
+
+  describe('a turn of which nothing comes for now', () => {
+    /** What the chat is told of that */
+    const delayOf = (of: ReturnType<typeof chat>) => chatPage(of.thread, 10)!.turn!.delay;
+    const again = (of: ReturnType<typeof chat>) => settles(() => expect(delayOf(of)).toMatchObject({ kind: 'retry', status: 529 }));
+
+    it('says why until something does', async () => {
+      const one = chat();
+      one.say('again 529 then wait answer then say hello then wait end');
+      await again(one);
+      work.fakes.release('answer');
+      await shows(one, 'assistant: hello');
+      expect(delayOf(one)).toBeUndefined();
+      work.fakes.release('end');
+      expect(await one.quiet()).toMatchObject({ state: 'done' });
+    });
+
+    it.each<[how: string, end: (of: ReturnType<typeof chat>) => unknown, state: string]>([
+      ['fails', () => work.fakes.release('answer'), 'failed'],
+      ['is stopped', (one) => one.stop(), 'stopped'],
+      ['was under way as the app closed', () => restartApp(work), 'failed'],
+    ])('says it no longer once it %s', async (_, end, state) => {
+      const one = chat();
+      one.say('again 529 then wait answer then fail it is still overloaded');
+      await again(one);
+      await end(one);
+      expect(await one.quiet()).toMatchObject({ state });
+      expect(delayOf(one)).toBeUndefined();
     });
   });
 
@@ -249,7 +280,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       permit(await one.asked());
       expect(one.turns()).toMatchObject([{ state: 'stopped' }, { state: 'running' }]);
       expect(await one.quiet()).toMatchObject({ state: 'done' });
-      expect(one.shown().slice(0, 3)).toEqual(['user: run make it then say done', 'assistant: [denied]', 'asked: ✓ Approved — make it']);
+      expect(one.shown().slice(0, 3)).toEqual(['user: run make it then say done', 'assistant: [stopped]', 'asked: ✓ Approved — make it']);
       expect(toldTo(work.fakes)).toContain('They allow it');
     });
 

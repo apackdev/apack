@@ -58,6 +58,7 @@ import ScrollToBottomFob from '@apackdev/ui/design/ScrollToBottomFob';
 import { scrollToEnd } from '@apackdev/ui/composables/scrollToEnd';
 import Spinner from '@apackdev/ui/design/Spinner';
 import type { AgentThreadData, ShownMessage } from '../../be/types.ts';
+import { COMPACTING, wordsOf } from './delay.ts';
 import ChatMessage from './message.vue';
 import { createScrollPositioning } from './scroll-positioning.ts';
 import type { TurnBack } from './turn-back.ts';
@@ -110,12 +111,14 @@ const tail = computed(() => {
   return new Set<string>(visible.value.slice(Math.max(start, 0)).map(({ id }) => id));
 });
 
-/** What the agent does while nothing of it is to be seen yet */
+/** What the agent does while nothing of it is to be seen yet, and why nothing more comes of it */
 const activity = computed(() => {
   const { turn } = props.thread;
-  if (turn?.state !== 'running' || turn.reply) return undefined;
+  if (turn?.state !== 'running') return undefined;
+  if (turn.delay) return wordsOf(turn.delay);
+  if (turn.reply) return undefined;
   if (!turn.compacts) return 'Thinking…';
-  return turn.compactsFrom ? 'Summarizing…' : 'Compacting…';
+  return turn.compactsFrom ? 'Summarizing…' : COMPACTING;
 });
 
 // ─── Where it is scrolled to ────────────────────────────────────────

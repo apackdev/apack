@@ -445,6 +445,19 @@ function converse() {
           case 'rules':
             await write('text', `My rules: ${option('--append-system-prompt') ?? 'none'}`);
             break;
+          case 'again': {
+            end();
+            const status = said === 'nothing' ? null : Number(said);
+            const tries = { attempt: 1, max_retries: 10, retry_delay_ms: 30_000 };
+            emit({ type: 'system', subtype: 'api_retry', ...tries, error_status: status, error: 'unknown' });
+            break;
+          }
+          case 'shorten':
+            end();
+            emit({ type: 'system', subtype: 'status', status: 'compacting' });
+            await released('shorten', signal);
+            emit({ type: 'system', subtype: 'status', status: null, compact_result: 'success' });
+            break;
           case 'mumble':
             emit(null);
             stream();

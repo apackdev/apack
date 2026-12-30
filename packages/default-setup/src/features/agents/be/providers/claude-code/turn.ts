@@ -5,6 +5,7 @@ import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { describeEnd, hearLines, startAgent, type AgentProcess } from '../../agent-process.ts';
 import { promptText } from '../../prompts.ts';
 import type { RunningTurn, TurnEnd, TurnImage, TurnInput, TurnSink } from '../../provider.ts';
+import { delayOf } from './delays.ts';
 import { claude, claudeEnv } from './program.ts';
 import type {
   AssistantLine,
@@ -13,6 +14,7 @@ import type {
   ControlResponseLine,
   PermissionResult,
   ResultLine,
+  SystemLine,
   ToolRequest,
   UserLine,
 } from './protocol.ts';
@@ -21,7 +23,7 @@ import { rulesToRead } from './rules.ts';
 import { idOf, resuming } from './session-ref.ts';
 import { hasSession } from './sessions.ts';
 import { BYPASS } from './settings.ts';
-import { createToolReader, textOf } from './tools.ts';
+import { createToolReader, textOf, type ToolReader } from './tools.ts';
 
 /** The mode in which it makes a plan and changes nothing. Which one comes after that, the session is set to */
 const PLANNING = 'plan';
@@ -128,6 +130,7 @@ export async function converse(
     cli = await beginning;
   };
   let stopped = false;
+  const tools = createToolReader(sink);
   /** What it asked to use its tools for, and was not answered on */
   const asked = new Map<string, ToolRequest>();
   /** What it was asked and has not answered */
@@ -176,7 +179,7 @@ export async function converse(
   };
 
   const takeTurn = async (): Promise<TurnEnd> => {
-    const end = await read(cli, sink, { ask, answered, withdrawn: (id) => asked.delete(id), isIn: (now) => (mode = now) });
+    const end = await read(cli, sink, tools, { ask, answered, withdrawn: (id) => asked.delete(id), isIn: (now) => (mode = now) });
     for (const { resolve } of waiting.values()) resolve({});
     waiting.clear();
     if (end.outcome !== 'failed') return end;
@@ -204,7 +207,9 @@ export async function converse(
       asked.delete(requestId);
       const isPlanned = answer.kind === 'plan' && answer.decision === 'approve';
       const next = mode === PLANNING && !isPlanned ? PLANNING : setTo();
-      respond(requestId, resultOf(answer, request, next === mode ? undefined : next));
+      const response = resultOf(answer, request, next === mode ? undefined : next);
+      if (response.behavior === 'deny') tools.denied(request.tool_use_id);
+      respond(requestId, response);
       told = mode = next;
     },
     async retune() {
@@ -253,8 +258,7 @@ interface Exchange {
 }
 
 /** Reads what the CLI says to the turn's result, and on until it is gone */
-async function read(cli: AgentProcess, sink: TurnSink, { ask, withdrawn, answered, isIn }: Exchange): Promise<TurnEnd> {
-  const tools = createToolReader(sink);
+async function read(cli: AgentProcess, sink: TurnSink, tools: ToolReader, { ask, withdrawn, answered, isIn }: Exchange): Promise<TurnEnd> {
   let result = undefined as ResultLine | undefined;
   /** What the session calls the user's message, and the last of the reply so far */
   let message = '';
@@ -270,7 +274,26 @@ async function read(cli: AgentProcess, sink: TurnSink, { ask, withdrawn, answere
     sink.text(text, String(part));
   };
 
+  const readSystem = (line: SystemLine) => {
+    if (line.permissionMode) isIn(line.permissionMode);
+    switch (line.subtype) {
+      case 'init':
+        if (line.session_id) sink.session({ ref: line.session_id, cwd: line.cwd, model: line.model });
+        break;
+      case 'api_retry':
+        sink.delayed(delayOf(line));
+        break;
+      case 'status':
+        if (line.status === 'compacting') sink.delayed({ kind: 'compacting' });
+        else if (line.status === null) sink.delayed();
+        break;
+      case 'permission_denied':
+        tools.denied(line.tool_use_id, line.decision_reason);
+    }
+  };
+
   const readAssistant = (line: AssistantLine) => {
+    sink.delayed();
     for (const block of line.message?.content ?? []) if (block?.type === 'tool_use') tools.called(block);
     // What an agent it started says is for itself. What the CLI says in the model's place is on the result as well
     if (line.parent_tool_use_id || line.message?.model === '<synthetic>') return;
@@ -297,10 +320,10 @@ async function read(cli: AgentProcess, sink: TurnSink, { ask, withdrawn, answere
   await hearLines(claude, cli, (line: ClaudeLine) => {
     switch (line.type) {
       case 'system':
-        if (line.permissionMode) isIn(line.permissionMode);
-        if (line.subtype === 'init' && line.session_id) sink.session({ ref: line.session_id, cwd: line.cwd, model: line.model });
+        readSystem(line);
         break;
       case 'stream_event':
+        if (line.event.type === 'message_start') sink.delayed();
         if (line.parent_tool_use_id) break;
         if (line.event.type === 'content_block_start') part++;
         if (line.event.delta?.thinking) sink.thinking(line.event.delta.thinking, String(part));

@@ -80,12 +80,6 @@ export interface AgentTask {
   /** Files it changed, by path */
   changed?: string[];
 }
-
-/** Why nothing comes of a turn for now: it tries again, waits for a limit, or shortens the conversation. Times are epoch ms */
-export type TurnDelay =
-  | { kind: 'retry'; why: string; at?: number }
-  | { kind: 'limit'; which: string; until?: number }
-  | { kind: 'compacting' };
 ```
 
 - `TurnInput` no longer extends `SessionInput`. It is the text, the images, what the session has not heard, and all that was
@@ -96,7 +90,8 @@ export type TurnDelay =
   goal, one that is taken up again after a restart, a summary.
 - What a `TurnSink` hears of the session goes to the session's sink. It keeps the rest, and that nothing is heard after
   `ended`. The end of a turn says one thing more, `wentOn`, beside its outcome: the next message began at once.
-- A `TurnSink` also hears why nothing comes, `delayed(by?: TurnDelay)`, and with nothing that it goes on. Phase 1 adds it.
+- A `TurnSink` also hears why nothing comes for now, `delayed(by?: TurnDelay)`, and with nothing that it goes on. Phase 1
+  added it.
 - What a session `has` is kept in a row for the agent and the folder, so that the `/` list is there before a first turn
   (phase 1).
 - `fork` and `rewindFiles` stay with the provider, and open what they need themselves. Files are put back, and a thread is
@@ -307,7 +302,9 @@ What the documentation leaves open, and a recording has to show. For phase 1, by
   the thread was by then: before one was shortened, and right after it.
 - *What a turn cost*: what the totals start from in a session that is gone on with, in a copy, and in a copy that is cut.
 - *Its skills and commands*: whether a command is still one when a line with `shouldQuery: false` came before it.
-- *Why nothing happens*: what is said as it tries again, shortens the conversation, and refuses.
+- *Why nothing happens*: what is said as it tries again, by what the model answers it, and as the conversation is shortened;
+  and what comes first as each is over. What is said of a tool that a rule or a mode refuses, and whether before what the
+  model is told of it.
 
 For the later ones:
 

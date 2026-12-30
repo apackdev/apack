@@ -3,6 +3,7 @@
 import { createLogger } from '@apackdev/sdk/events';
 import type { RunningTurn, SessionAt, SessionInput, TurnEnd, TurnImage, TurnInput, TurnSink } from '../../provider.ts';
 import { connect, type AppServer, type Asker } from './app-server.ts';
+import { delayOf } from './delays.ts';
 import {
   UNANSWERED,
   type CodexItem,
@@ -117,6 +118,7 @@ function converse(
 
   const itemDone = (item: CodexItem) => {
     if (isTool(item)) tools.completed(item);
+    else if (item.type === 'contextCompaction') sink.delayed();
     else if (item.type === 'plan') made = item.text.trim();
     // A model that does not stream says it here, and nowhere before
     else if (item.type === 'agentMessage' && !streamed.has(item.id) && item.text) sink.text(item.text, item.id);
@@ -137,6 +139,7 @@ function converse(
       case 'item/reasoning/textDelta':
         return sink.thinking(params.delta, params.itemId);
       case 'item/started':
+        sink.delayed(params.item.type === 'contextCompaction' ? { kind: 'compacting' } : undefined);
         if (isTool(params.item)) tools.started(params.item);
         return;
       case 'item/completed':
@@ -148,9 +151,12 @@ function converse(
         // One the user answered is not waited for any more by then
         if (asked.delete(String(params.requestId))) sink.withdrawn(String(params.requestId));
         return;
-      case 'error':
-        if (!params.willRetry) problem = params.error.message;
-        else logger.info('Codex tries again', { threadId, error: params.error.message });
+      case 'error': {
+        const { message, codexErrorInfo } = params.error;
+        if (!params.willRetry) return void (problem = message);
+        logger.info('Codex tries again', { threadId, error: message });
+        return sink.delayed(delayOf(codexErrorInfo));
+      }
     }
   };
 

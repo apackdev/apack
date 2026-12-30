@@ -6,7 +6,9 @@ import { settles } from '@apackdev/sdk/testing';
 import type { SessionAt, ToolUse, TurnInput } from '#features/agents/be/provider.ts';
 import { connect, type Asker } from '#features/agents/be/providers/codex/app-server.ts';
 import { codexAgent } from '#features/agents/be/providers/codex/index.ts';
+import { delayOf } from '#features/agents/be/providers/codex/delays.ts';
 import type {
+  CodexErrorKind,
   CodexNotification,
   CodexQuestion,
   CodexRequest,
@@ -18,7 +20,7 @@ import { createToolReader } from '#features/agents/be/providers/codex/tools.ts';
 import { settingsOf } from '#features/agents/be/settings-schema.ts';
 import { slash } from '#features/agents/be/slash.ts';
 import { revert } from '#features/agents/be/turn-back.ts';
-import type { RequestAnswer } from '#features/agents/be/types.ts';
+import type { RequestAnswer, TurnDelay } from '#features/agents/be/types.ts';
 import { threadQueries } from '#features/threads/be/repository/index.ts';
 import { settingsOf as featureSettingsOf } from '#generated/settings.ts';
 import { agentsAtWork, listener, NOTHING_ALLOWED, PLAIN_TURN, takeTurn } from '../_support/agents-at-work.ts';
@@ -204,6 +206,17 @@ it.each<[does: string, Array<CommandAction['type']>, ToolUse['kind']]>([
   const commandActions = types.map((type) => ({ type }));
   started({ type: 'commandExecution', id: 'item-1', status: 'inProgress', command: 'any', cwd: '/', commandActions });
   expect(uses).toMatchObject([{ tool: 'command', summary: 'any', kind }]);
+});
+
+it.each<[string, CodexErrorKind | null | undefined, TurnDelay]>([
+  ['with its status, whatever failed', { responseStreamDisconnected: { httpStatusCode: 500 } }, { kind: 'retry', status: 500 }],
+  ['as overloaded, which it has a name for and no status', 'serverOverloaded', { kind: 'retry', status: 503 }],
+  ['without a status where none came', { httpConnectionFailed: { httpStatusCode: null } }, { kind: 'retry' }],
+  ['without a status where the name says nothing of it', 'other', { kind: 'retry' }],
+  ['without a status where it says no more', null, { kind: 'retry' }],
+  ['without a status where an older version leaves it out', undefined, { kind: 'retry' }],
+])('a model that it asks again is told of %s', (_, kind, delay) => {
+  expect(delayOf(kind)).toEqual(delay);
 });
 
 describe('the app server', () => {

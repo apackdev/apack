@@ -152,8 +152,11 @@ interface Notifications {
   /** One of its requests waits for no answer any more: it had one, or the turn that asked is over */
   'serverRequest/resolved': { requestId: number };
   /** With `willRetry` it tries again by itself; otherwise the turn is about to end as failed */
-  'error': { error: { message: string }; willRetry?: boolean };
+  'error': { error: { message: string; codexErrorInfo?: CodexErrorKind | null }; willRetry?: boolean };
 }
+
+/** Of an error: a name, or one with what the model's API answered where a request to it failed */
+export type CodexErrorKind = string | { [name: string]: { httpStatusCode?: number | null } };
 
 export type CodexNotification = { [Method in keyof Notifications]: { method: Method; params: Notifications[Method] } }[keyof Notifications];
 
@@ -167,7 +170,13 @@ export interface TokenCounts {
 }
 
 /** What a turn says or does. Others there are, which nothing here reads: the user's message, a train of thought */
-export type CodexItem = MessageItem | ToolItem;
+export type CodexItem = MessageItem | ToolItem | CompactionItem;
+
+/** It shortens the thread to a summary, from the item's start to its end */
+interface CompactionItem {
+  type: 'contextCompaction';
+  id: string;
+}
 
 interface MessageItem {
   type: 'agentMessage' | 'plan';

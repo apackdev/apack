@@ -184,7 +184,7 @@ describe('the tools it uses', () => {
 
   it.each([
     ['done', { outcome: 'done' }, 'ok', 'done'],
-    ['stopped', { outcome: 'stopped' }, 'denied', 'done'],
+    ['stopped', { outcome: 'stopped' }, 'stopped', 'done'],
     ['failed', { outcome: 'failed', error: 'it is gone' }, 'error', 'error'],
   ] as const)('end as the turn did where nothing was said of how they went: %s', (_, how, status, state) => {
     reply.use('1', { tool: 'Bash', summary: 'make', status: 'running' });

@@ -1,16 +1,16 @@
 // What Claude Code asks before it uses a tool. It goes by the mode it is in, and by the user's own rules, so what it asks
 // about is the user's to answer. In every mode there are such things: to change what a shell or git runs by itself, say, or
 // to remove the home folder.
-import { stripVTControlCharacters } from 'node:util';
 import type { BlockQuestion } from '#features/threads/be/types.ts';
 import type { AskedRequest } from '../../provider.ts';
 import type { PermissionChoice, RequestAnswer } from '../../types.ts';
 import type { PermissionResult, PermissionUpdate, ToolRequest } from './protocol.ts';
 import { grantsIn, offeredWith } from './rules.ts';
-import { isEdit, summaryOf } from './tools.ts';
+import { inPlain, isEdit, summaryOf } from './tools.ts';
 
-/** The choice by which it needn't ask about the like again in this thread */
+/** The choice by which it needn't ask about the like again in this thread, and the one that is a no */
 const FOR_SESSION = 'allow-session';
+const DENY = 'deny';
 
 /** Whether it writes down the plan it makes, which it keeps in a file. That changes nothing of the user's */
 export const writesPlan = ({ tool_name: tool, input: { file_path: file } }: ToolRequest): boolean =>
@@ -47,12 +47,12 @@ export function requestFor(
     ...(offersEdits ? [{ id: 'allow-edits', label: 'Allow all edits', allows: true, settings: { permissionMode: 'acceptEdits' } }] : []),
     ...(offersMore ? [{ id: FOR_SESSION, label: 'Allow for session', allows: true, grants }] : []),
   ];
-  const no: PermissionChoice = { id: 'deny', label: 'Deny', allows: false };
+  const no: PermissionChoice = { id: DENY, label: 'Deny', allows: false };
   return {
     kind: 'permission',
     title: `${agent ? 'An agent Claude Code started' : 'Claude Code'} wants to use ${tool}`,
     about: summaryOf(input) || tool,
-    ...(reason && { reason: stripVTControlCharacters(reason).trim() }),
+    ...(reason && { reason: inPlain(reason) }),
     ...(because === 'mode' && !planning && { bySettings: true }),
     tool,
     input,
@@ -65,6 +65,7 @@ export function resultOf(answer: RequestAnswer, request: ToolRequest, mode?: str
   if (answer.kind === 'plan' && answer.decision !== 'approve') {
     return { behavior: 'deny', message: `The user wants the plan changed:\n${answer.words || 'They did not say how'}` };
   }
+  if (answer.kind === 'permission' && answer.choice === DENY) return { behavior: 'deny', message: 'The user does not allow this' };
   const { input } = request;
   const changes: PermissionUpdate[] = [
     ...(answer.kind === 'permission' && answer.choice === FOR_SESSION ? offeredWith(request) : []),

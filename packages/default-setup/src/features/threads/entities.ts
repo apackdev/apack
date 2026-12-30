@@ -117,6 +117,10 @@ export type MessageText = RowOf<typeof MessageText>;
 const TOOL_KINDS = ['read', 'write', 'edit', 'search', 'fetch', 'run', 'delegate'] as const;
 export type ToolKind = (typeof TOOL_KINDS)[number];
 
+/** How a use of a tool stands. One is `denied` that was not allowed, and `stopped` where the user ended the turn first */
+const TOOL_STATUSES = ['running', 'ok', 'denied', 'stopped', 'error'] as const;
+export type ToolStatus = (typeof TOOL_STATUSES)[number];
+
 /**
  * One use of a tool, in the block that lists them. It is a row while the agent works, because it changes by itself: it starts,
  * and later has gone well or not, with what came of it, which may be a whole file. `entryId` is the agent's id of it, and its
@@ -128,7 +132,7 @@ export const ToolEntry = entity({
   /** Absent where the tool does none of these things */
   kind: optional(choice({ options: TOOL_KINDS })),
   summary: text(),
-  status: choice({ options: ['running', 'ok', 'denied', 'error'] }),
+  status: choice({ options: TOOL_STATUSES }),
   durationMs: optional(number()),
   outputSummary: optional(text()),
   details: optional(json<{ input?: unknown; output?: string; error?: string }>()),

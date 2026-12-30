@@ -17,14 +17,14 @@
             :aria-label="SIGNS[entry.status].name"
           />
         </span>
-        <span class="w-20 shrink-0 truncate font-mono" :class="entry.status === 'denied' ? 'text-fg-subtle line-through' : 'text-fg'">{{
+        <span class="w-20 shrink-0 truncate font-mono" :class="wasCutOff(entry) ? 'text-fg-subtle line-through' : 'text-fg'">{{
           entry.tool
         }}</span>
         <div class="min-w-0 flex-1">
           <JsonHoverPopup :value="detailsOf(entry)?.input" :label="entry.tool" width="trigger">
             <p
               class="truncate text-left font-mono"
-              :class="entry.status === 'denied' ? 'text-fg-subtle line-through' : 'text-fg-muted'"
+              :class="wasCutOff(entry) ? 'text-fg-subtle line-through' : 'text-fg-muted'"
               :dir="directionOf(entry.summary)"
             >
               <bdi>{{ entry.summary }}</bdi>
@@ -56,7 +56,7 @@
 import { sendToSurface } from '#generated/events.ts';
 import { useFeature } from '#generated/fe.ts';
 import { computed, ref, watch } from 'vue';
-import { Ban, Check, CircleAlert, Clock, FileDiff, Wrench } from 'lucide-vue-next';
+import { Ban, Check, CircleAlert, CircleStop, Clock, FileDiff, Wrench } from 'lucide-vue-next';
 import JsonHoverPopup from '@apackdev/ui/components/JsonHoverPopup';
 import Button from '@apackdev/ui/design/Button';
 import Spinner from '@apackdev/ui/design/Spinner';
@@ -82,9 +82,12 @@ const SIGNS = {
   /** Of one that waits for the user. The spinner is there for one at work */
   running: { icon: Clock, tone: 'text-fg-muted', name: 'Waiting' },
   ok: { icon: Check, tone: 'text-success', name: 'Done' },
-  denied: { icon: Ban, tone: 'text-fg-subtle', name: 'Stopped' },
+  denied: { icon: Ban, tone: 'text-warning', name: 'Denied' },
+  stopped: { icon: CircleStop, tone: 'text-fg-subtle', name: 'Stopped' },
   error: { icon: CircleAlert, tone: 'text-danger', name: 'Failed' },
 };
+/** Whether it was not done, or not to its end */
+const wasCutOff = ({ status }: ToolActivityEntry) => status === 'denied' || status === 'stopped';
 
 /** A path is cut at its start, since its end says which file it is */
 const directionOf = (summary: string) => (summary.includes(' ') ? undefined : 'rtl');

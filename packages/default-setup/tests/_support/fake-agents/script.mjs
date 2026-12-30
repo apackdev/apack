@@ -23,6 +23,8 @@
 //   recall                           says every message its session holds, which a fork or a revert has cut
 //   look                             says what images the message came with, and which files it put in the place of an `@`
 //   rules                            says what instructions it was given beside its own
+//   again <status>                   has no answer of its model but that HTTP status, or `nothing`, and says that it asks again
+//   shorten                          shortens the conversation by itself, which takes until `release('shorten')`
 //   mumble                           says and asks what nobody can read, as another version of it might, and goes on once
 //                                    what it asked is answered
 //   fail <words>                     ends the turn as one that failed
@@ -35,7 +37,7 @@ import { fileURLToPath } from 'node:url';
 export const HOME = path.dirname(fileURLToPath(import.meta.url));
 
 const VERBS = new Set(
-  'say think read fetch run write make ask wonder confide delegate plan wait recall look rules mumble fail die'.split(' '),
+  'say think read fetch run write make ask wonder confide delegate plan wait recall look rules again shorten mumble fail die'.split(' '),
 );
 
 /** Between two words of a reply: long enough for them to arrive apart, short enough for nobody to wait on */

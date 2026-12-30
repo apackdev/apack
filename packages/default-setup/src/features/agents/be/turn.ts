@@ -167,6 +167,7 @@ export function settleTurn(turn: Turn, how: TurnEnd): void {
 
 const endedAs = (how: TurnEnd): TurnChange => ({
   state: how.outcome,
+  delay: undefined,
   endedAt: Date.now(),
   ...(how.outcome === 'failed' && { error: how.error }),
 });
@@ -274,7 +275,8 @@ function takeTurn(id: IdOf, held: () => boolean, allowed: AllowedAlready | undef
       },
       text: heard(written.say),
       thinking: heard(written.think),
-      tool: heard(written.use),
+      // What waited for an answer as the user stopped the turn is cut short, though its agent may call it denied
+      tool: heard((toolId, use) => written.use(toolId, stopping && use.status === 'denied' ? { ...use, status: 'stopped' } : use)),
       changed: heard((paths) => {
         edited.push(...paths);
         noteWritten(sessionById(session.id)!.cwd!, paths);
@@ -301,6 +303,9 @@ function takeTurn(id: IdOf, held: () => boolean, allowed: AllowedAlready | undef
         const now = turnById(id)!;
         const open = now.requests.find((each) => each.id === requestId);
         if (open && transact(() => settleRequest(now, open))) written.goOn();
+      }),
+      delayed: heard((by) => {
+        if (by || turnById(id)!.delay) transact(() => changeTurn(id, { delay: by }));
       }),
       usage: heard(({ tokens, cost, window }) =>
         transact(() => {

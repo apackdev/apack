@@ -63,7 +63,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       const asked = await one.asked();
       permit(asked, false);
       expect(await one.quiet()).toMatchObject({ state: 'stopped' });
-      expect(one.shown()).toEqual(['user: run make it then say done', 'assistant: [denied]', 'asked: ✗ Denied — make it']);
+      expect(one.shown()).toEqual(['user: run make it then say done', 'assistant: [stopped]', 'asked: ✗ Denied — make it']);
     });
 
     it('is asked for each of several tools at once, and each is answered on its own', async () => {
@@ -91,9 +91,9 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       permit(first, false);
       await one.quiet();
       expect(one.shown().slice(1)).toEqual([
-        'assistant: [denied]',
+        'assistant: [stopped]',
         'asked: ✗ Denied — one',
-        'assistant: [denied]',
+        'assistant: [stopped]',
         'asked: Canceled — two',
       ]);
     });
@@ -134,7 +134,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       await restartApp(work);
       permit(await one.asked(), false);
       expect(one.turns()).toMatchObject([over]);
-      expect(one.shown()).toEqual(['user: run make it then say done', 'assistant: [denied]', 'asked: ✗ Denied — make it']);
+      expect(one.shown()).toEqual(['user: run make it then say done', 'assistant: [stopped]', 'asked: ✗ Denied — make it']);
     });
   });
 
@@ -147,7 +147,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       expect(one.shown().slice(1)).toEqual(['assistant: [running]', 'asked: Canceled — make it', 'user: (queued) recall']);
       await one.quiet();
       expect(one.shown().slice(1)).toEqual([
-        'assistant: [denied]',
+        'assistant: [stopped]',
         'asked: Canceled — make it',
         'user: recall',
         'assistant: I was told: run make it then say done | recall',

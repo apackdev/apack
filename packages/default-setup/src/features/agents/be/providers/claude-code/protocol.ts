@@ -13,15 +13,43 @@ export type ClaudeLine =
   | { type: 'control_cancel_request'; request_id: string }
   | ResultLine;
 
-/** `init` comes first: the session it runs in, and the folder, which for a new worktree is known only from here */
-interface SystemLine {
+/** Something of the session itself. It has more kinds of these */
+export type SystemLine = {
   type: 'system';
-  subtype?: string;
+  /** The mode it is in from here on, on whichever of these lines says it */
+  permissionMode?: string;
+} & (InitLine | StatusLine | RetryLine | DenialLine);
+
+/** Comes first: the session it runs in, and the folder, which for a new worktree is known only from here */
+interface InitLine {
+  subtype: 'init';
   session_id?: string;
   model?: string;
   cwd?: string;
-  /** The mode it is in from here on, on whichever of these lines says it */
-  permissionMode?: string;
+}
+
+interface StatusLine {
+  subtype: 'status';
+  /** `compacting` while it shortens the conversation, and null once it does nothing of the kind */
+  status: string | null;
+}
+
+/** It could not ask the model something, and is to ask again */
+export interface RetryLine {
+  subtype: 'api_retry';
+  retry_delay_ms: number;
+  /** What it was answered with; null where nothing answered */
+  error_status: number | null;
+  /** Where it waits for a limit of the user's plan, when that is reset, in seconds. It does where its environment has it wait */
+  usage_limit?: { resets_at: number; rate_limit_type?: string };
+}
+
+/** It keeps itself from using a tool, by a rule or its mode, and asks nobody */
+interface DenialLine {
+  subtype: 'permission_denied';
+  tool_use_id: string;
+  /** For a person, as a terminal shows it: colors and all */
+  decision_reason?: string;
 }
 
 /** An event of the model's own stream, passed on as it came */
@@ -91,6 +119,7 @@ export interface ControlRequestLine {
 /** What a `can_use_tool` request says: which tool, and why its mode and its rules don't settle it */
 export interface ToolRequest {
   tool_name: string;
+  tool_use_id?: string;
   input: Record<string, unknown>;
   /** For a person, as a terminal shows it: colors and all */
   decision_reason?: string;

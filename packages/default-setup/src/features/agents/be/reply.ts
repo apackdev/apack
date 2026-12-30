@@ -90,8 +90,8 @@ export function createReply(turn: Turn): Reply {
   };
 }
 
-/** How a tool went that the agent never said it of. `denied` is how the user cutting it short reads */
-const UNFINISHED = { done: 'ok', stopped: 'denied', failed: 'error' } as const satisfies Record<TurnEnd['outcome'], ToolUse['status']>;
+/** How a tool went that the agent never said it of */
+const UNFINISHED = { done: 'ok', stopped: 'stopped', failed: 'error' } as const satisfies Record<TurnEnd['outcome'], ToolUse['status']>;
 
 /** Completes messages that nothing writes any more, and closes what they ask, in the unit of whoever calls it */
 export function completeMessages(messages: readonly Message[], outcome: TurnEnd['outcome']): void {

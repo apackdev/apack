@@ -3,7 +3,7 @@
 // folder, the reply's rows, what is asked of the user, how a turn ends and what comes after.
 //
 // A new agent is a folder beside the others and a line in `providers/index.ts`.
-import type { ToolKind } from '#features/threads/entities.ts';
+import type { ToolKind, ToolStatus } from '#features/threads/entities.ts';
 import type { SettingsSchema } from './settings-schema.ts';
 import type {
   ContextWindow,
@@ -14,6 +14,7 @@ import type {
   QuestionRequest,
   RequestAnswer,
   SessionCut,
+  TurnDelay,
   TurnUsage,
 } from './types.ts';
 
@@ -189,6 +190,8 @@ export interface TurnSink {
   request(id: string, request: AskedRequest): void;
   /** It no longer waits for the answer */
   withdrawn(id: string): void;
+  /** Why nothing comes for now; and with nothing, that it goes on, however often that is said */
+  delayed(by?: TurnDelay): void;
   usage(usage: { tokens?: TurnUsage; cost?: number; window?: ContextWindow }): void;
   ended(end: TurnEnd): void;
 }
@@ -202,7 +205,7 @@ export interface ToolUse {
   kind: ToolKind;
   /** What it was called with, in a line */
   summary: string;
-  status: 'running' | 'ok' | 'denied' | 'error';
+  status: ToolStatus;
   durationMs: number;
   /** What came of it in a line, where the agent has one better than the start of what the tool gave */
   outputSummary: string;

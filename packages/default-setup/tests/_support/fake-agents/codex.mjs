@@ -447,6 +447,19 @@ function serve() {
         case 'rules':
           await write('agentMessage', `My rules: ${thread.developerInstructions ?? 'none'}`);
           break;
+        case 'again': {
+          const httpStatusCode = words === 'nothing' ? null : Number(words);
+          const codexErrorInfo = { responseStreamDisconnected: { httpStatusCode } };
+          say('error', { error: { message: 'Reconnecting... 1/5', codexErrorInfo, additionalDetails: null }, willRetry: true });
+          break;
+        }
+        case 'shorten': {
+          const item = { type: 'contextCompaction', id: randomUUID() };
+          say('item/started', { item });
+          await released('shorten', signal);
+          say('item/completed', { item });
+          break;
+        }
         case 'mumble':
           emit(null);
           say('item/started');

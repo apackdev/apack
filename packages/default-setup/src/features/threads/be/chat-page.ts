@@ -32,7 +32,14 @@ export function chatPage(threadId: IdOf, limit: number): ChatPage | null {
     ...shown,
     chatState: chatStateOf(turn, thread),
     ...(turn && {
-      turn: { id: turn.id, state: turn.state, reply: turn.reply, compacts: turn.compacts, compactsFrom: turn.compactsFrom },
+      turn: {
+        id: turn.id,
+        state: turn.state,
+        reply: turn.reply,
+        compacts: turn.compacts,
+        compactsFrom: turn.compactsFrom,
+        delay: turn.delay,
+      },
     }),
     cwd: session?.cwd,
     ...chatQueries.messagePage(threadId, limit),

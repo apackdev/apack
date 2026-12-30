@@ -43,6 +43,15 @@ export interface TurnUsage {
   reasoning?: number;
 }
 
+/** Why nothing comes of a turn for now. The times are in epoch ms */
+export type TurnDelay =
+  /** Its model could not be reached, or answered with this HTTP `status` alone. It is asked again, `at` that time where known */
+  | { kind: 'retry'; status?: number; at?: number }
+  /** The user's plan allows no more until then. `which` of its limits that is, in the agent's words */
+  | { kind: 'limit'; which?: string; until: number }
+  /** The conversation is being shortened to a summary, so that there is room in it */
+  | { kind: 'compacting' };
+
 /** A request the user has not answered. What it asks is its block's, which keeps the answer beside it */
 export interface OpenRequest {
   /** What the agent names it by */
