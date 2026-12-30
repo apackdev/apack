@@ -13,8 +13,6 @@ export type PartReport =
   | { type: 'PROGRESS_OVER'; during: ProgressDuring }
   /** A write that Undo may take back was made */
   | { type: 'UNDOABLE_WRITTEN'; after: UndoableAfter }
-  /** A stash took this message. One typed since is for the next, and stays */
-  | { type: 'MESSAGE_USED'; message: string }
   | { type: 'STATUS_MOVED' }
   | { type: 'HISTORY_MOVED' };
 

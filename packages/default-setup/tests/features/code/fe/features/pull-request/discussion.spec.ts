@@ -113,6 +113,20 @@ describe('the text of it', () => {
     expect(drafts).toEqual({ newComment: '', edits: {}, reviewEdits: {}, replies: {} });
   });
 
+  it('is let go of as well where something else is looked at by then, and is kept where GitHub refused it', async () => {
+    const h = await startDiscussion();
+    const drafts = commentDrafts(prOf(1).url).value;
+    drafts.newComment = 'hello';
+    drafts.replies.t = 'I see';
+    h.write({ ask: 'addComment', body: 'hello' });
+    h.write({ ask: 'replyToThread', threadId: 't', body: 'I see' });
+    h.send({ type: 'pr.BACK_TO_BRANCH' });
+
+    await h.answer('addComment');
+    await h.refuse('replyToThread', 'refused');
+    expect(drafts).toMatchObject({ newComment: '', replies: { t: 'I see' } });
+  });
+
   it('stays where more was typed since it was sent', async () => {
     const h = await startDiscussion();
     const drafts = commentDrafts(prOf(1).url).value;

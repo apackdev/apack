@@ -39,7 +39,8 @@ export const changeOf = (more: Partial<RepositoryChange>): RepositoryChange => (
 /** Starts it over `directory`, where there is one, for the test that calls it. `confirm` is what the person says to every question */
 export function startCommit({ directory = '/work/one', confirm = true }: { directory?: string | null; confirm?: boolean } = {}) {
   const prompts = fakePrompts({ confirm });
-  startFeTestRuntime({ prompts });
+  // What a state asks as work of its own goes over the same port
+  startFeTestRuntime({ prompts, client: { ask: (...asked) => h.port.ask(...asked) } });
   const h = startMachine(commitState, { reports: ['OPEN_DIFF', 'OPEN_FILE_TAB'] });
   onTestFinished(() => {
     h.stop();

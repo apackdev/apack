@@ -1,11 +1,14 @@
 // The message being written and the commits made with it: the trailers it ends with, one written for it, a commit and an
 // amend of the last.
+import { effectScope, watch, type Ref } from 'vue';
 import { given, type Read } from '@apackdev/state';
 import type { Trailer } from '@apackdev/git';
-import { surfaceDrafts } from '@apackdev/sdk/fe';
+import { useSurfaceDraft } from '@apackdev/sdk/fe';
+import { ask } from '#generated/events.ts';
 import { state } from '#generated/fe.ts';
 import { ref } from '#generated/ref.ts';
 import { folderOf, inFolder } from '../../utils/in-folder.ts';
+import { endOf, taking } from '../../utils/taking.ts';
 import { confirmPublished } from './confirmations.ts';
 import { failed, type PartReport } from './reports.ts';
 
@@ -34,9 +37,7 @@ export type ComposerEvent =
   | { type: 'COMMIT' }
   | { type: 'AMEND' }
   | { type: 'REMOVE_TRAILER'; trailer: Trailer }
-  | { type: 'GENERATE' }
-  /** A commit or a stash took this message */
-  | { type: 'USED'; message: string };
+  | { type: 'GENERATE' };
 
 /** The last of a message's paragraphs, where the trailers it ends with are. A message of one has none, that being its subject */
 function endingOf(message: string): string | null {
@@ -44,15 +45,22 @@ function endingOf(message: string): string | null {
   return paragraphs.length > 1 ? paragraphs.at(-1)! : null;
 }
 
-/** The messages being written, each in its folder */
-const drafts = surfaceDrafts(ref('code'));
-const draftIn = (directory: string) => `commit-message:${directory}`;
+/** The message of a folder as it is kept, while another folder is open and while the app is closed */
+const keptIn = (directory: string): Ref<string> => useSurfaceDraft(ref('code'), `commit-message:${directory}`, '');
 
-/** What is written in a folder starts as what was left there, before another folder was open or the app was closed */
+/** What is written in a folder starts as what was left there */
 export function leftIn({ directory }: Read<{ directory: string }>) {
-  const left = drafts.get(draftIn(directory));
-  const message = typeof left === 'string' ? left : '';
+  const { value: message } = keptIn(directory);
   return { directory, message, ending: endingOf(message) };
+}
+
+/**
+ * Lets go of a folder's message that a commit or a stash was made with, unless another was typed since. Git takes one
+ * without the space around it
+ */
+export function letGoOfMessage(directory: string, used: string): void {
+  const kept = keptIn(directory);
+  if (kept.value.trim() === used.trim()) kept.value = '';
 }
 
 /** The message as it is now, whose trailers are read where it may end with some */
@@ -61,8 +69,11 @@ function written(message: string) {
   return { data: ending === null ? { message, ending, trailers: [] } : { message, ending } };
 }
 
-/** The message without what was made with it, unless another was typed since. Git takes one without the space around it */
-const without = (used: string, { message }: Read<ComposerShape['data']>) => (message.trim() === used.trim() ? written('') : undefined);
+/** The message as it is kept, where it was let go of since */
+function asKept({ directory, message }: Read<ComposerShape['data']>) {
+  const { value: kept } = keptIn(directory);
+  return kept === message ? undefined : written(kept);
+}
 
 export const composerState = state<ComposerShape, ComposerEvent>()({
   data: { directory: given, message: given, ending: given, trailers: [] },
@@ -70,7 +81,22 @@ export const composerState = state<ComposerShape, ComposerEvent>()({
     messageKept: load({
       from: ['directory', 'message'],
       args: ({ directory, message }) => ({ directory, message }),
-      work: ({ directory, message }) => drafts.set(draftIn(directory), message || undefined),
+      work: ({ directory, message }) => {
+        keptIn(directory).value = message;
+      },
+      done: () => {},
+    }),
+    // By a stash, or by a commit that was asked for before another folder was open, and this one again
+    messageUsed: load({
+      from: ['directory'],
+      args: folderOf,
+      work: ({ directory }, { signal, progress }) =>
+        new Promise<void>((resolve) => {
+          const scope = effectScope(true);
+          scope.run(() => watch(keptIn(directory), (kept) => kept || progress(kept), { flush: 'sync' }));
+          signal.addEventListener('abort', () => (scope.stop(), resolve()), { once: true });
+        }),
+      progress: (_updates, { data }) => asKept(data),
       done: () => {},
     }),
     trailers: load('sourceControl', 'readTrailers', {
@@ -81,18 +107,22 @@ export const composerState = state<ComposerShape, ComposerEvent>()({
     }),
   }),
   calls: ({ single, many }) => ({
-    commit: single('sourceControl', 'commit', {
-      args: inFolder,
-      done: (outcome, { input, data, report }) => {
+    commit: single({
+      args: ({ message }, { directory }) => ({ directory, message }),
+      work: (asked) => taking(ask('sourceControl', 'commit', asked), () => letGoOfMessage(asked.directory, asked.message)),
+      done: (work, { data, report }) => {
+        const outcome = endOf(work);
         if (!outcome.ok) return failed(outcome, { report });
         report({ type: 'UNDOABLE_WRITTEN', after: outcome.value });
         report({ type: 'STATUS_MOVED' });
-        return without(input.message, data);
+        return asKept(data);
       },
     }),
-    amend: single('sourceControl', 'amend', {
-      args: inFolder,
-      done: (outcome, { input, data, report, call }) => {
+    amend: single({
+      args: (amend, { directory }) => ({ ...amend, directory }),
+      work: (asked) => taking(ask('sourceControl', 'amend', asked), () => letGoOfMessage(asked.directory, asked.message ?? '')),
+      done: (work, { input, data, report, call }) => {
+        const outcome = endOf(work);
         if (!outcome.ok) {
           if (outcome.failure.kind !== 'published') return failed(outcome, { report });
           call('confirmAmend', { ...input, why: outcome.failure.message });
@@ -100,7 +130,7 @@ export const composerState = state<ComposerShape, ComposerEvent>()({
         }
         report({ type: 'UNDOABLE_WRITTEN', after: outcome.value });
         report({ type: 'HISTORY_MOVED' });
-        return without(input.message ?? '', data);
+        return asKept(data);
       },
     }),
     confirmAmend: single({
@@ -139,6 +169,5 @@ export const composerState = state<ComposerShape, ComposerEvent>()({
     GENERATE: (_event, { call }) => {
       call('generate');
     },
-    USED: ({ message }, { data }) => without(message, data),
   },
 });

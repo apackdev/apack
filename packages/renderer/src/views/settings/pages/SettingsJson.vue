@@ -76,10 +76,13 @@ function problemsIn(draft: string): string[] {
 }
 
 async function save() {
-  if (!canSave.value || isSaving.value || !written.value) return;
+  const sent = written.value;
+  if (!canSave.value || isSaving.value || !sent) return;
   isSaving.value = true;
-  const expected = { exists: true, value: JSON.parse(written.value.over) };
-  const outcome = await windowSettings.replaceAll(JSON.parse(written.value.text), { runId: snapshot.value!.runId, expected });
+  const expected = { exists: true, value: JSON.parse(sent.over) };
+  const outcome = await windowSettings.replaceAll(JSON.parse(sent.text), { runId: snapshot.value!.runId, expected });
+  // The draft outlasts this page, which may be left by now. What was written on it since, opened again, isn't saved
+  if (outcome.status !== 'refused' && written.value?.text === sent.text) written.value = undefined;
   if (isGone) return;
   isSaving.value = false;
   if (outcome.status === 'refused') {

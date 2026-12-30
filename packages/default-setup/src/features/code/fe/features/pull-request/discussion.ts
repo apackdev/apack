@@ -3,15 +3,12 @@
 import { given, type Read } from '@apackdev/state';
 import { confirm, freshKey } from '@apackdev/sdk/fe';
 import type { GhPRComment, GhReviewThread } from '#features/pullRequests/be/types.ts';
-import { state, type PackNet } from '#generated/fe.ts';
-import { inFolder, type OverFolder } from '../../utils/in-folder.ts';
+import { ask } from '#generated/events.ts';
+import { state } from '#generated/fe.ts';
+import { endOf, taking } from '../../utils/taking.ts';
 import { getCommentDatabaseId } from './comment-id.ts';
 import { commentDrafts } from './drafts.ts';
-import { failed, type PartReport, type Refusal } from './reports.ts';
-
-type Asks = PackNet['systems']['pullRequests']['asks'];
-/** What an ask is made with, beside the folder it is about */
-type Input<Name extends keyof Asks> = Omit<Asks[Name]['args'], 'directory'>;
+import { failed, type PartReport } from './reports.ts';
 
 export interface Deletion {
   ask: 'deleteComment' | 'deleteReviewComment';
@@ -49,14 +46,9 @@ type DiscussionShape = {
   calls: {
     comments: 'single';
     threads: 'single';
-    addComment: { readonly each: Input<'addComment'> };
-    editComment: { readonly each: Input<'editComment'> };
-    replyToThread: { readonly each: Input<'replyToThread'> };
-    resolveThread: { readonly each: Input<'resolveThread'> };
-    editReviewComment: { readonly each: Input<'editReviewComment'> };
+    /** By the key it has among `writes` */
+    write: { readonly each: { write: Write } };
     confirmDelete: { readonly single: Deletion };
-    deleteComment: { readonly each: Input<'deleteComment'> };
-    deleteReviewComment: { readonly each: Input<'deleteReviewComment'> };
   };
 };
 
@@ -151,27 +143,28 @@ function letGoOf(write: Read<Write>, url: string): void {
   }
 }
 
-interface AnsweredScope {
-  key: string;
-  data: Read<DiscussionShape['data']>;
-  report(event: PartReport): void;
-  call(name: 'comments' | 'threads'): void;
-}
+/** GitHub takes a reply to the comment that a thread begins with, and to no other */
+const repliedTo = (threads: readonly HeldThread[], threadId: string) => threads.find(({ id }) => id === threadId)?.comments[0]?.databaseId;
 
-/** What each write is asked with, and what its answer makes of it: one refused is taken back, and nothing else with it */
-const written = {
-  args: <Asked extends object>(_key: string, input: Asked, data: OverFolder) => inFolder(input, data),
-  done: (outcome: { ok: true } | { ok: false; failure: Refusal }, { key, data, report, call }: AnsweredScope) => {
-    const { [key]: write, ...writes } = data.writes;
-    if (!outcome.ok) {
-      failed(outcome, { report });
-      return { data: { writes } };
-    }
-    letGoOf(write, data.url);
-    call(READ_AFTER[write.ask]);
-    return { data: { writes, ...applied(data, key, write) } };
-  },
-};
+/** Tells GitHub a write. `replied` is the comment that a reply is to */
+function told(write: Read<Write>, { directory, number, replied }: { directory: string; number: number; replied: number | undefined }) {
+  switch (write.ask) {
+    case 'addComment':
+      return ask('pullRequests', 'addComment', { directory, number, body: write.body });
+    case 'editComment':
+      return ask('pullRequests', 'editComment', { directory, commentId: write.commentId, body: write.body });
+    case 'editReviewComment':
+      return ask('pullRequests', 'editReviewComment', { directory, commentId: write.commentId, body: write.body });
+    case 'replyToThread':
+      return ask('pullRequests', 'replyToThread', { directory, number, commentId: replied!, body: write.body });
+    case 'resolveThread':
+      return ask('pullRequests', 'resolveThread', { directory, threadId: write.threadId, isResolved: write.isResolved });
+    case 'deleteComment':
+      return ask('pullRequests', 'deleteComment', { directory, commentId: write.commentId });
+    case 'deleteReviewComment':
+      return ask('pullRequests', 'deleteReviewComment', { directory, commentId: write.commentId });
+  }
+}
 
 export const discussionState = state<DiscussionShape, DiscussionEvent>()({
   data: { directory: given, number: given, url: given, comments: given, threads: [], writes: {} },
@@ -195,19 +188,31 @@ export const discussionState = state<DiscussionShape, DiscussionEvent>()({
         return { data: { threads: outcome.value } };
       },
     }),
-    addComment: each('pullRequests', 'addComment', written),
-    editComment: each('pullRequests', 'editComment', written),
-    replyToThread: each('pullRequests', 'replyToThread', written),
-    resolveThread: each('pullRequests', 'resolveThread', written),
-    editReviewComment: each('pullRequests', 'editReviewComment', written),
+    write: each({
+      args: (_key, { write }, { directory, number, url, threads }) => ({
+        write,
+        url,
+        about: { directory, number, replied: write.ask === 'replyToThread' ? repliedTo(threads, write.threadId) : undefined },
+      }),
+      work: ({ write, url, about }) => taking(told(write, about), () => letGoOf(write, url)),
+      // One refused is taken back, and nothing else with it
+      done: (work, { key, data, report, call }) => {
+        const outcome = endOf(work);
+        const { [key]: write, ...writes } = data.writes;
+        if (!outcome.ok) {
+          failed(outcome, { report });
+          return { data: { writes } };
+        }
+        call(READ_AFTER[write.ask]);
+        return { data: { writes, ...applied(data, key, write) } };
+      },
+    }),
     confirmDelete: single({
       work: () => confirm({ title: 'Delete this comment?', text: "This can't be undone.", action: 'Delete', danger: true }),
       done: (outcome, { input, raise }) => {
         if (outcome.ok && outcome.value) raise({ type: 'WRITE', write: input });
       },
     }),
-    deleteComment: each('pullRequests', 'deleteComment', written),
-    deleteReviewComment: each('pullRequests', 'deleteReviewComment', written),
   }),
   on: {
     COMMENTS_READ: ({ comments }, { call }) => {
@@ -215,30 +220,9 @@ export const discussionState = state<DiscussionShape, DiscussionEvent>()({
       return { data: { comments } };
     },
     WRITE: ({ write }, { data, now, call, report }) => {
+      if (write.ask === 'replyToThread' && repliedTo(data.threads, write.threadId) === undefined) return;
       const key = freshKey();
-      const { number } = data;
-      switch (write.ask) {
-        case 'addComment':
-          call('addComment', key, { number, body: write.body });
-          break;
-        case 'editComment':
-        case 'editReviewComment':
-          call(write.ask, key, { commentId: write.commentId, body: write.body });
-          break;
-        case 'replyToThread': {
-          // GitHub takes a reply to the comment a thread begins with, and to no other
-          const [first] = data.threads.find(({ id }) => id === write.threadId)?.comments ?? [];
-          if (!first) return;
-          call('replyToThread', key, { number, commentId: first.databaseId, body: write.body });
-          break;
-        }
-        case 'resolveThread':
-          call('resolveThread', key, { threadId: write.threadId, isResolved: write.isResolved });
-          break;
-        case 'deleteComment':
-        case 'deleteReviewComment':
-          call(write.ask, key, { commentId: write.commentId });
-      }
+      call('write', key, { write });
       report({ type: 'GITHUB_FAILURE_OVER' });
       return { data: { writes: { ...data.writes, [key]: { ...write, at: now } } } };
     },

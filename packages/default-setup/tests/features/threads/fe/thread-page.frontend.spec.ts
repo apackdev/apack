@@ -106,6 +106,22 @@ describe('a new thread', () => {
 
     expect((await openThreads(ThreadDetail)).view()).toBe('list');
   });
+
+  it.each(['Create', 'Cancel'])('is not what the window opens with once %s led back to the thread it stands under', async (way) => {
+    const parent = thread('Parent');
+    const window = await openThreads(ThreadDetail);
+    window.send({ type: 'VIEW_KANBAN' });
+    window.send({ type: 'SELECT_THREAD', id: parent });
+    await settles(() => input('Name'));
+    button('New child thread').click();
+    await settles(() => expect(focused()).toBe('Name'));
+    await writeIn(input('Name'), 'Child');
+    button(way).click();
+    await settles(() => expect(window.view()).toBe('view'));
+    await window.close();
+
+    expect((await openThreads(ThreadDetail)).view(), 'but the view before').toBe('kanban');
+  });
 });
 
 describe('the page of a thread', () => {

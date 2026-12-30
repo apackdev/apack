@@ -221,7 +221,7 @@ export interface _HostBridge {
     onOpen: (callback: () => void) => () => void;
     /** Downloads it, checks it and puts it beside the app, whose place it takes as that quits */
     install: () => void;
-    /** Gives up its download */
+    /** Gives it up, also where it is ready by the time this is heard */
     cancel: () => void;
     /** Quits the app and starts the new version, once that is `ready` */
     restart: () => void;
