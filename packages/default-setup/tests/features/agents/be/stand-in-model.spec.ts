@@ -41,6 +41,8 @@ interface Told {
   instructions?: string;
   /** What the program itself puts beside the message */
   beside?: string;
+  /** Another agent says it, and not the user: a task for the one that it started, or anything else */
+  byAgent?: 'NEW_TASK' | 'MESSAGE';
 }
 
 interface Program {
@@ -149,7 +151,10 @@ function claudeCode(act: Act = () => 'done', { tools = [{ name: 'Bash' }] } = {}
   }
   const program: Program = {
     tell(text, { images = [], instructions = '', beside } = {}) {
-      const pictures = images.map(({ mimeType, data }) => ({ type: 'image', source: { type: 'base64', media_type: mimeType, data } }));
+      const pictures = images.flatMap(({ mimeType, data }) => [
+        { type: 'image', source: { type: 'base64', media_type: mimeType, data } },
+        { type: 'text', text: '[Image: source: /me/image.png]' },
+      ]);
       const added = beside === undefined ? [] : [{ type: 'text', text: `<system-reminder>${beside}</system-reminder>` }];
       messages.push({ role: 'user', content: [{ type: 'text', text }, ...pictures, ...added] });
       return goOn(`You are a program. ${instructions}`);
@@ -179,11 +184,18 @@ const CREW = { type: 'namespace', name: 'crew', tools: ['spawn_agent', 'wait_age
 /** With `code`, its model has one tool that runs what it writes, and is told of it as the newer ones are */
 function codex(act: Act = () => 'done', { code = false, about = {} as Record<string, string> } = {}): Program {
   const tools = code ? [{ type: 'additional_tools', tools: [{ type: 'namespace', name: 'functions', tools: [EXEC, ASKS] }] }] : [];
-  let input: Array<CodexItem | { type: string; call_id: string; output: string | object[] }> = [];
+  let input: Array<CodexItem | { type: string; call_id: string; output: string | object[] } | ReturnType<typeof fromAgent>> = [];
   const message = (role: string, text: string, ...more: Array<{ type: string }>) => ({
     type: 'message',
     role,
     content: [{ type: 'input_text', text }, ...more],
+  });
+  const fromAgent = (kind: NonNullable<Told['byAgent']>, text: string) => ({
+    type: 'agent_message',
+    content: [
+      { type: 'input_text', text: `Message Type: ${kind}\nTask name: /root/a_step\nSender: /root\nPayload:\n` },
+      { type: 'encrypted_content', encrypted_content: text },
+    ],
   });
   const answerOf = (name: string, given: ToolInput) => {
     const answer = act(name, given);
@@ -241,11 +253,11 @@ function codex(act: Act = () => 'done', { code = false, about = {} as Record<str
     return goOn(instructions, answers);
   }
   const program: Program = {
-    tell(text, { images = [], instructions = '', beside } = {}) {
+    tell(text, { images = [], instructions = '', beside, byAgent } = {}) {
       if (input.length === 0) input.push(message('user', '<environment_context>\n  <cwd>/work</cwd>\n</environment_context>'));
       if (beside !== undefined) input.push(message('user', `# AGENTS.md instructions for /work\n\n${beside}`));
       const pictures = images.map(({ mimeType, data }) => ({ type: 'input_image', image_url: `data:${mimeType};base64,${data}` }));
-      input.push(message('user', text, ...pictures));
+      input.push(byAgent ? fromAgent(byAgent, text) : message('user', text, ...pictures));
       return goOn(`You are a program. ${instructions}`);
     },
     async shorten() {
@@ -310,10 +322,12 @@ describe.each(PROGRAMS)('asked as by %s', (_, program) => {
     expect((await one.tell('rules Mind the gap then look')).said).toEqual(['My rules: none', 'I was shown: nothing']);
   });
 
-  it('says to what is no script that it heard it, or what the spec has it say', async () => {
+  it('says to what is no script that it heard it, or what the spec has it say, or refuses to', async () => {
     expect((await program().tell('What is\nthis?')).said).toEqual(['I heard: this?']);
     model.answerWith('feat: a thing');
     expect((await program().tell('What is this?')).said).toEqual(['feat: a thing']);
+    model.refuseWith('the model is overloaded');
+    await expect(program().tell('What is this?')).rejects.toThrow('400 the model is overloaded');
   });
 
   it('refuses to answer once where the script says so, with a status or with nothing, and for good where it fails', async () => {
@@ -468,6 +482,16 @@ describe('asked as by Codex', () => {
       ['wait_agent', {}],
     ]);
     expect(newer.said).toEqual(['done']);
+  });
+
+  it('does what the agent that started it tells it to, whatever that one was told, and nothing for what else it says', async () => {
+    const one = codex();
+    await one.tell('run one then say done');
+    const { used, said } = await one.tell('run two then say built', { byAgent: 'NEW_TASK' });
+    expect(used).toMatchObject([['exec_command', { cmd: 'two' }]]);
+    expect(said).toEqual(['built']);
+    expect((await one.tell('run three', { byAgent: 'MESSAGE' })).used).toEqual([]);
+    expect((await one.tell('recall')).said).toEqual(['I was told: run one then say done | run two then say built | recall']);
   });
 
   it('allows whatever it is asked to decide on in the place of the user', async () => {

@@ -32,6 +32,7 @@ export function installFakeAgents(directory: string): FakeAgents {
     release: (name) => fs.writeFileSync(path.join(directory, 'released', name), ''),
     hold: (name) => fs.rmSync(path.join(directory, 'released', name)),
     answerOneShotsWith: (answer) => fs.writeFileSync(path.join(directory, 'one-shot-answer'), answer),
+    refuseOneShotsWith: (why) => fs.writeFileSync(path.join(directory, 'one-shot-refusal'), why),
     grave: 'dangerously all of it',
     startSlowly: () => fs.writeFileSync(path.join(directory, 'slow-start'), ''),
     signOut: () => fs.writeFileSync(path.join(directory, 'signed-out'), ''),

@@ -22,8 +22,10 @@ export interface AnthropicRequest {
 const blocksOf = (content: string | Block[] = ''): Block[] => (typeof content === 'string' ? [{ type: 'text', text: content }] : content);
 const textIn = (blocks: Block[]) => blocks.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('\n');
 
-/** Whether the program put it among the user's words: it has tags around what it adds, and says itself that a turn was stopped */
-const isOfProgram = (text: string) => /^\s*(<|\[Request interrupted)/.test(text);
+/** What it says itself among the user's words, but for what it has tags around: that a turn was stopped, where an image lies */
+const ITS_OWN = ['Request interrupted', 'Image: source: ', 'Your previous response had no visible output'];
+/** Whether the program put it among the user's words */
+const isOfProgram = (text: string) => /^\s*</.test(text) || ITS_OWN.some((words) => text.startsWith(`[${words}`));
 
 /** For a program that works in `folder`, or in a worktree of its own below it */
 export const anthropic = (folder: string): Protocol<AnthropicRequest> => ({

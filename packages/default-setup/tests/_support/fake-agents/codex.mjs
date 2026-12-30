@@ -113,6 +113,8 @@ function serve() {
 
   // ─── The user's configuration, in the file it is asked and told of by key ──
   const configFile = path.join(codexHome, 'config.json');
+  /** What it knows of its configuration, as far as anything here asks for it. Any other key it writes down, and does not give back */
+  const KNOWN = ['model', 'sandbox_workspace_write', 'desktop'];
   const readConfig = () => (fs.existsSync(configFile) ? JSON.parse(fs.readFileSync(configFile, 'utf8')) : { model: 'fake-codex' });
   const writeConfig = (keyPath, value) => {
     const config = readConfig();
@@ -177,7 +179,10 @@ function serve() {
       live(threadId).approvalsReviewer = approvalsReviewer;
       return { status: 'applied' };
     },
-    'config/read': () => ({ config: readConfig(), origins: {}, layers: null }),
+    'config/read': () => {
+      const config = Object.fromEntries(Object.entries(readConfig()).filter(([key]) => KNOWN.includes(key)));
+      return { config, origins: {}, layers: null };
+    },
     'config/value/write': ({ keyPath, value }) => {
       writeConfig(keyPath, value);
       return { status: 'ok' };

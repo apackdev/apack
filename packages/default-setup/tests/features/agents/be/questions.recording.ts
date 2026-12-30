@@ -149,11 +149,13 @@ describe('Claude Code, asked', () => {
   );
 
   it.each([
-    ['as it is started in it', ['--permission-mode', 'plan'], ''],
-    ['as it goes into it by itself', ['--permission-mode', 'acceptEdits'], 'use EnterPlanMode {} then '],
-  ])('whether it asks less while it plans where it may be told to ask nothing, %s', async (_, args, first) => {
+    ['as it is started in it', ['--permission-mode', 'plan'], '', {}],
+    ['as it goes into it by itself', ['--permission-mode', 'acceptEdits'], 'use EnterPlanMode {} then ', {}],
+    ['and does not decide by itself on what it runs then', ['--permission-mode', 'plan'], '', { useAutoModeDuringPlan: false }],
+  ])('whether it asks less while it plans where it may be told to ask nothing, %s', async (_, args, first, settings) => {
     work.needsReal();
     await files();
+    await put({ [join(process.env.CLAUDE_CONFIG_DIR!, 'settings.json')]: settings });
     for (const may of [[], ['--allow-dangerously-skip-permissions']])
       await talk([...args, ...may], [INITIALIZE, message(first + everything())], 'EnterPlanMode');
   });
@@ -286,6 +288,16 @@ describe('Codex, asked', () => {
     const skill = data.flatMap(({ skills = [] }) => skills).find(({ name }) => name === 'tidy');
     const given = { type: 'skill', name: 'tidy', path: skill?.path } as unknown as UserInput;
     await codexTurn([given, { type: 'text', text: 'rules Sweep the floor. then say done' }]);
+  });
+
+  it('what it prints in lines of JSON of a question that belongs to no thread', async () => {
+    const real = work.needsReal();
+    const exec = ['exec', '-', '--sandbox', 'read-only', '--config', 'approval_policy=never', '--skip-git-repo-check', '--ephemeral'];
+    const ask = (input: string) => runAgent(codex, [...exec, '--json'], { cwd: work.folder, input }).catch(() => undefined);
+    await ask('What changed?');
+    await ask('全部 '.repeat(400_000));
+    real.refuseOneShotsWith('the model is overloaded');
+    await ask('What changed?');
   });
 
   it('what it says that it can be asked, and says', async () => {

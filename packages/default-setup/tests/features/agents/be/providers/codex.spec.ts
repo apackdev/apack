@@ -1,4 +1,5 @@
 // What is Codex's own: one app server for every session, what it is told with each turn, and what it asks
+import { randomUUID } from 'node:crypto';
 import { writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -129,6 +130,18 @@ describe('its settings', () => {
       expect(await heard.ended).toEqual({ outcome: 'done' });
     });
   });
+});
+
+it('is not asked again about what was allowed for the rest of the session, also in a turn after that', async () => {
+  const first = await turn('run make it then run make it then say done');
+  const { id, request } = await first.asks();
+  const { id: choice } = (request.kind === 'permission' && request.choices.find(({ label }) => label === 'Allow for session')) || {};
+  first.running.answer(id, { kind: 'permission', choice: choice! });
+  await expect(first.asks()).rejects.toThrow('asked nothing');
+  const second = await turn('run make it then run make all', { ref: first.ref });
+  expect((await second.asks()).request).toMatchObject({ about: expect.stringContaining('make all') });
+  second.running.stop();
+  await second.ended;
 });
 
 describe('a session that is cut', () => {
@@ -503,8 +516,9 @@ describe('what it asks', () => {
 
 describe('its sessions', () => {
   it('that it has no more are none to read, and one it is asked to rename is said to be gone', async () => {
-    expect(await codexAgent.sessions.read('no-such-thread')).toBeUndefined();
-    await expect(codexAgent.sessions.rename('no-such-thread', 'A name')).rejects.toThrow('no rollout found');
+    const gone = randomUUID();
+    expect(await codexAgent.sessions.read(gone)).toBeUndefined();
+    await expect(codexAgent.sessions.rename(gone, 'A name')).rejects.toThrow('no rollout found');
   });
 
   it('are not taken for gone where it is the agent that can not be started', async () => {

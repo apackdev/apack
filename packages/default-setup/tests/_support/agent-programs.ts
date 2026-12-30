@@ -30,6 +30,8 @@ export interface AgentPrograms {
   hold(name: string): void;
   /** What a one-shot is answered with from here on */
   answerOneShotsWith(answer: string): void;
+  /** Has the model refuse to answer one from here on, and say why */
+  refuseOneShotsWith(why: string): void;
   /** A command that they ask about whatever they are set to, since it may take what can't be brought back */
   grave: string;
 }

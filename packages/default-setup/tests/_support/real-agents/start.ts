@@ -23,12 +23,16 @@ export default async function start(project: TestProject): Promise<() => void> {
   if (managed.length > 0)
     throw new Error(`Both agents would take settings from ${managed.join(' and ')}, so no recording can be made here`);
 
-  // Not where a variable has it: what Codex runs may write in the folder for temporary files that everybody shares
-  const { stdout: stages } = await execFileWhileWorking('getconf', ['DARWIN_USER_TEMP_DIR']);
+  const ask = async (command: string, ...args: string[]) => (await execFileWhileWorking(command, args)).stdout.trim();
   const real: RealPrograms = {
     programs: { 'claude-code': programOf(claude), codex: programOf(codex) },
-    person: { name: os.userInfo().username, home: fs.realpathSync(os.homedir()), computer: os.hostname().split('.')[0] },
-    stages: fs.realpathSync(stages.trim()),
+    person: {
+      names: [os.userInfo().username, await ask('id', '-F'), os.hostname().split('.')[0], await ask('scutil', '--get', 'ComputerName')],
+      home: fs.realpathSync(os.homedir()),
+      host: os.hostname(),
+    },
+    // Not where a variable has it: what Codex runs may write in the folder for temporary files that everybody shares
+    stages: fs.realpathSync(await ask('getconf', 'DARWIN_USER_TEMP_DIR')),
     raw: path.join(pack, '.apack', 'tests', 'recordings'),
     recorded: path.join(pack, 'tests', '_support', 'recorded-agents'),
   };

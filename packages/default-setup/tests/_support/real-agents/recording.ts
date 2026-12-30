@@ -7,9 +7,11 @@ import { readJournal, type AgentId, type JournalEntry } from '../agent-programs.
 
 /** Whoever runs a recording */
 export interface Person {
-  name: string;
+  /** What they and their computer are called, none of which may be in it */
+  names: string[];
   home: string;
-  computer: string;
+  /** What their computer is to others, which a program says to whom it is there for */
+  host: string;
 }
 
 export interface Played {
@@ -29,13 +31,22 @@ export interface Played {
 export function writeCase(name: string, { journal, versions, raw, recorded, ...at }: Played): void {
   const entries = readJournal<Partial<JournalEntry>>(journal);
   for (const agent of new Set(entries.flatMap((entry) => entry.agent ?? []))) {
-    const file = path.join(agent, versions[agent], `${fileNameOf(name)}.jsonl`);
-    const write = (folder: string, text: string) => {
-      fs.mkdirSync(path.dirname(path.join(folder, file)), { recursive: true });
-      fs.writeFileSync(path.join(folder, file), text);
+    const folder = path.join(agent, versions[agent]);
+    const file = path.join(folder, `${fileNameOf(name)}.jsonl`);
+    const write = (to: string, into: string, text: string) => {
+      fs.mkdirSync(path.dirname(path.join(to, into)), { recursive: true });
+      fs.writeFileSync(path.join(to, into), text);
     };
-    write(raw, fs.readFileSync(journal, 'utf8'));
-    write(recorded, `${cleaned(entries, at).join('\n')}\n`);
+    write(raw, file, fs.readFileSync(journal, 'utf8'));
+    const lines = cleaned(entries, at).map((line) => {
+      if (line.length <= LONGEST_LINE) return line;
+      const { process, ...said } = JSON.parse(line) as { process: number };
+      const text = `${JSON.stringify(said)}\n`;
+      const long = path.join('long', `${hashOf(text)}.json`);
+      write(recorded, path.join(folder, long), text);
+      return JSON.stringify({ process, long });
+    });
+    write(recorded, file, `${lines.join('\n')}\n`);
   }
 }
 
@@ -45,10 +56,14 @@ function fileNameOf(name: string): string {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
-  return plain.length <= 80 ? plain : `${plain.slice(0, 70)}-${createHash('sha256').update(name).digest('hex').slice(0, 8)}`;
+  return plain.length <= 80 ? plain : `${plain.slice(0, 70)}-${hashOf(name)}`;
 }
 
-const LONGEST = 2_000;
+const hashOf = (text: string) => createHash('sha256').update(text).digest('hex').slice(0, 8);
+
+const LONGEST = 500;
+/** One that is longer is in a file of its own, which every case names that has it: so what an agent can do is kept once */
+const LONGEST_LINE = 2_500;
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-([0-9a-f])[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}/g;
 /** A day, and a time of it, as they stand in a line or in the name of a file or a folder */
 const DATE = /\b(20\d\d)([-/])(\d\d)\2(\d\d)(?:T(\d\d)([:-])(\d\d)\6(\d\d)(\.\d+)?(Z|[+-]\d\d:?\d\d)?)?/g;
@@ -75,9 +90,12 @@ export function cleaned(
 
   /** Whether it is about when this was played, and says nothing else */
   const isNow = (time: number) => Math.abs(time - now) < 2 * DAY_MS;
+  const host = new RegExp(`\\b${escaped(person.host)}\\b`, 'g');
   const cleanText = (text: string) => {
     const plain = names
       .reduce((named, [place, name]) => named.replaceAll(place, name), text.replaceAll(model, '<model>'))
+      .replace(host, '<computer>')
+      .replace(/\bMac OS [\d.]+; \w+/g, 'Mac OS')
       .replace(UUID, (id, version: string) => `00000000-0000-${version}000-8000-${String(nth(ids, id)).padStart(12, '0')}`)
       .replace(DATE, (date, year, dash, month, day, hours, colon, _minutes, _seconds, parts, zone = '') => {
         if (!isNow(Date.UTC(year, month - 1, day))) return date;
@@ -90,6 +108,7 @@ export function cleaned(
     if (typeof value === 'string') return cleanText(value);
     if (typeof value === 'number') {
       if (DURATION.test(key)) return 0;
+      if (key === 'pid') return 1;
       if (isNow(value * 1000)) return 1_767_225_600;
       return isNow(value) ? 1_767_225_600_000 : value;
     }
@@ -98,7 +117,7 @@ export function cleaned(
     return Object.fromEntries(Object.entries(value).map(([name, each]) => [cleanText(name), clean(each, name)]));
   };
 
-  const theirs = [person.name, person.computer].map((name) => new RegExp(`\\b${name.replace(/\W/g, '\\$&')}\\b`, 'i'));
+  const theirs = person.names.map((name) => new RegExp(`\\b${escaped(name)}\\b`, 'i'));
   const places = [person.home, path.dirname(stage)].flatMap(waysToSay);
   return entries.map(({ pid, ...entry }) => {
     const line = JSON.stringify({ ...(pid !== undefined && { process: nth(processes, pid) }), ...(clean(entry) as object) });
@@ -108,6 +127,8 @@ export function cleaned(
     throw new Error(`"${found}" says who ran this: …${line.slice(Math.max(0, index - 80), index + 80)}…`);
   });
 }
+
+const escaped = (text: string) => text.replace(/[^\w\s]/g, '\\$&');
 
 /** A place as the programs may say it: by its whole path, without what a Mac puts before some, and as the name of a folder */
 function waysToSay(place: string): string[] {

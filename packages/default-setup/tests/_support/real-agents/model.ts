@@ -8,7 +8,7 @@ import { text } from 'node:stream/consumers';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { anthropic } from './anthropic.ts';
 import { openai } from './openai.ts';
-import { playNext, type Act, type Conversation, type Round, type Tools } from './play.ts';
+import { playNext, type Act, type Conversation, type Playing, type Round, type Tools } from './play.ts';
 
 /** A piece of a streamed answer */
 export interface ModelEvent {
@@ -37,6 +37,8 @@ export interface StandInModel {
   hold(name: string): void;
   /** What it says to whatever is no script */
   answerWith(answer: string): void;
+  /** Has it refuse to answer that, with why */
+  refuseWith(why: string): void;
   close(): void;
 }
 
@@ -49,7 +51,7 @@ export async function startModel(folder: string, note: (entry: object) => void):
   const released = new Set<string>();
   const releases = new EventEmitter();
   const refused = new Set<string>();
-  let answer: string | undefined;
+  let answer: Playing['answer'];
   let answers = 0;
 
   const say = (response: ServerResponse, status: number, body: object) =>
@@ -124,8 +126,11 @@ export async function startModel(folder: string, note: (entry: object) => void):
       releases.emit(name);
     },
     hold: (name) => released.delete(name),
-    answerWith: (words) => {
-      answer = words;
+    answerWith: (says) => {
+      answer = { says };
+    },
+    refuseWith: (why) => {
+      answer = { refuses: 400, why };
     },
     close() {
       server.close();

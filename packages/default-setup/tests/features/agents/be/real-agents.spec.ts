@@ -59,7 +59,7 @@ beforeEach(async () => {
   const program = { command: process.execPath, before: [file], version: '9.8.7' };
   agents = await installRealAgents(stage, {
     programs: { 'claude-code': program, codex: program },
-    person: { name: 'ada', home, computer: 'Adas-Mac' },
+    person: { names: ['ada', 'Adas-Mac'], home, host: 'Adas-Mac.local' },
     stages: whole,
     raw: join(whole, 'raw'),
     recorded: join(whole, 'recorded'),
@@ -235,7 +235,7 @@ describe('what is kept of a case', () => {
   const at = {
     stage: '/private/var/x/T/agents-1',
     model: 'http://127.0.0.1:5432',
-    person: { name: 'ada', home: '/Volumes/Work/me', computer: 'Adas-Mac' },
+    person: { names: ['ada', 'Ada L.', 'Adas-Mac'], home: '/Volumes/Work/me', host: 'Adas-Mac.local' },
   };
   const NOW = Date.UTC(2026, 11, 30, 5, 49);
   /** What is kept of these, had they been said */
@@ -284,6 +284,26 @@ describe('what is kept of a case', () => {
     ).toEqual([{ file: '<project>/a.txt', '<home>/.zshrc': 1 }, 'in <project>/9.jsonl and <stage>/agents, from <model>/v1']);
   });
 
+  it('has nothing of the computer and what is on it', () => {
+    expect(kept({ serverName: 'Adas-Mac.local', pid: 4321, userAgent: 'apack/9.8.7 (Mac OS 26.3.1; arm64) unknown' })).toEqual([
+      { serverName: '<computer>', pid: 1, userAgent: 'apack/9.8.7 (Mac OS) unknown' },
+    ]);
+  });
+
+  it('has a long line in a file of its own, which each case names that has it', async () => {
+    const said = { commands: Array.from({ length: 300 }, (_, index) => `/command-${index}`) };
+    for (const name of ['One', 'Two']) {
+      agents.note(said);
+      await doing('codex', ['args']);
+      agents.record(name);
+    }
+    const at = join(whole, 'recorded', 'codex', '9.8.7');
+    const [file, ...others] = readdirSync(join(at, 'long'));
+    expect(others).toEqual([]);
+    expect(readJournal(join(at, 'long', file))).toEqual([{ seen: said }]);
+    for (const name of ['one', 'two']) expect(readJournal(join(at, `${name}.jsonl`))).toContainEqual({ long: `long/${file}` });
+  });
+
   it('has the same number for the same id, a day for every time of this one, and no time for what took some', () => {
     const [one, two] = ['0199c1b2-0000-7abc-8def-0123456789ab', '11111111-2222-4333-8444-555555555555'];
     expect(kept({ id: two, of: [one, `${two}.jsonl`] })).toEqual([
@@ -305,13 +325,13 @@ describe('what is kept of a case', () => {
 
   it('is cut where it is long, and says how long it was', () => {
     const [text] = kept('word '.repeat(1_000));
-    expect(text).toHaveLength(2_019);
+    expect(text).toHaveLength(519);
     expect(text).toMatch(/word … \(5000 characters\)$/);
   });
 
   it.each([
     ['their name', 'by Ada'],
-    ['their computer', 'on Adas-Mac.local'],
+    ['the name of their computer', 'on Adas-Mac'],
     ['their home folder', '/Volumes/Work/me/notes'],
     ['their home folder as the name of another', '-Volumes-Work-me-notes'],
     ['where they keep temporary files', '/var/x/T/other'],

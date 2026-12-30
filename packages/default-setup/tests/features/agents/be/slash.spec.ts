@@ -158,11 +158,11 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
 
   it('/config reads and changes what holds wherever it is started', async () => {
     const one = chat();
-    expect((await one.types('/config get some.key')).text).toBe('`some.key` is not set.');
-    expect((await one.types('/config set some.key {"deep": [1, 2]}')).text).toBe('`some.key` is now `{"deep":[1,2]}`.');
-    expect((await one.types('/config set some.other plain words')).text).toBe('`some.other` is now `"plain words"`.');
-    expect((await one.types('/config get some.key.deep')).text).toBe('`some.key.deep` is `[1,2]`.');
-    expect((await one.types('/config get some')).text).toBe('`some` is `{"key":{"deep":[1,2]},"other":"plain words"}`.');
+    expect((await one.types('/config get desktop.key')).text).toBe('`desktop.key` is not set.');
+    expect((await one.types('/config set desktop.key {"deep": [1, 2]}')).text).toBe('`desktop.key` is now `{"deep":[1,2]}`.');
+    expect((await one.types('/config set desktop.other plain words')).text).toBe('`desktop.other` is now `"plain words"`.');
+    expect((await one.types('/config get desktop.key.deep')).text).toBe('`desktop.key.deep` is `[1,2]`.');
+    expect((await one.types('/config get desktop')).text).toBe('`desktop` is `{"key":{"deep":[1,2]},"other":"plain words"}`.');
   });
 
   it('/context shows how full the session is', async () => {

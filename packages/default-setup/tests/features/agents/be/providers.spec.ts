@@ -419,8 +419,8 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
   describe('beside any thread', () => {
     it('answers one question, with its system prompt, however long what it is given is', async () => {
       work.agents.answerOneShotsWith('feat: a thing');
-      // More than a system takes on a command line
-      const text = `What changed? ${'all of it '.repeat(200_000)}`;
+      // More than a system takes on a command line, which counts bytes, and no more than either agent takes, which count otherwise
+      const text = `What changed? ${'全部 '.repeat(160_000)}`;
       expect(await provider.ask({ system: 'Write one line', text, cwd: work.folder })).toBe('feat: a thing');
       const told = JSON.stringify(work.agents.journal());
       expect(told).toContain('Write one line');
@@ -439,13 +439,14 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
 
     it("reads and changes the user's configuration by key, and leaves the rest of it", async () => {
       const { read, write } = provider.config;
-      expect(await read('one.other')).toBeUndefined();
-      await write('one.thing', 'first');
-      await write('one.other', { deep: [1] });
-      expect(await read('one')).toEqual({ thing: 'first', other: { deep: [1] } });
-      expect(await read('one.other.deep')).toEqual([1]);
-      await write('one.other', false);
-      expect(await read('one')).toEqual({ thing: 'first', other: false });
+      // The one table of its configuration in which Codex takes any key and gives it back
+      expect(await read('desktop.other')).toBeUndefined();
+      await write('desktop.thing', 'first');
+      await write('desktop.other', { deep: [1] });
+      expect(await read('desktop')).toEqual({ thing: 'first', other: { deep: [1] } });
+      expect(await read('desktop.other.deep')).toEqual([1]);
+      await write('desktop.other', false);
+      expect(await read('desktop')).toEqual({ thing: 'first', other: false });
     });
   });
 });

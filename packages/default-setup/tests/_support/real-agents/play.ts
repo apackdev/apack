@@ -68,8 +68,8 @@ export interface Round {
 
 export interface Playing {
   tools: Tools;
-  /** What it says to whatever is no script */
-  answer: string | undefined;
+  /** What it does about whatever is no script, where it is not to say what it heard */
+  answer: Extract<Act, { says: string } | { why: string }> | undefined;
   /** Whether it has refused to answer this before. From now on it has */
   hasRefused(what: string): boolean;
 }
@@ -85,7 +85,7 @@ export function playNext(at: Conversation, playing: Playing): Round {
   if (at.sumsUp) return sumUp(at, steps, reached);
 
   const last = at.said.findLast((each) => each.by === 'user')?.text ?? '';
-  const heard = only({ says: playing.answer ?? `I heard: ${last.trim().split('\n').at(-1)}` });
+  const heard = only(playing.answer ?? { says: `I heard: ${last.trim().split('\n').at(-1)}` });
   if (steps.length === 0 || !at.hasTools) return heard;
   if (!since.some(({ by }) => by === 'user')) return playFrom(reached, { steps, calls, at, playing });
   // Words of the user's that are no script are the word to do what was planned

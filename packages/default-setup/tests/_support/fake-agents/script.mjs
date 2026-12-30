@@ -159,6 +159,8 @@ export function writeFile({ file, content }) {
 /** Reads what a one-shot asks, and answers with what the spec left for it, or a line that says it was asked */
 export async function oneShotAnswer() {
   let asked = '';
+  // Or a letter that is cut in two by where a piece of it ends would be lost
+  process.stdin.setEncoding('utf8');
   for await (const chunk of process.stdin) asked += chunk;
   note({ asked });
   const answer = path.join(HOME, 'one-shot-answer');

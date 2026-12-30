@@ -21,6 +21,11 @@ type Item =
   | { type: 'message'; role: 'user' | 'developer' | 'assistant'; content: Content[] }
   | { type: 'function_call' | 'custom_tool_call'; call_id: string; name: string }
   | { type: 'function_call_output' | 'custom_tool_call_output'; call_id: string; output: string | Content[] }
+  /** What one agent tells another: what that is, and the words sealed, though nothing seals them here */
+  | {
+      type: 'agent_message';
+      content: Array<{ type: 'input_text'; text: string } | { type: 'encrypted_content'; encrypted_content: string }>;
+    }
   /** Where its newer models are told of their tools */
   | { type: 'additional_tools'; tools: OfferedTool[] };
 
@@ -69,7 +74,12 @@ export const openai = (folder: string): Protocol<OpenAIRequest> => ({
         said.push({ by: 'model', call: { id: item.call_id, tool: item.name } });
       else if (item.type === 'function_call_output' || item.type === 'custom_tool_call_output')
         said.push({ by: 'tool', answers: item.call_id, text: textIn(item.output), failed: false });
-      else if (item.type === 'message' && item.role === 'assistant') beside = [];
+      // What an agent that was started is to do. All that was said before was said to the one that started it
+      else if (item.type === 'agent_message') {
+        const [about, words] = item.content;
+        if (about.type === 'input_text' && about.text.startsWith('Message Type: NEW_TASK') && words?.type === 'encrypted_content')
+          said.push({ by: 'user', text: words.encrypted_content, images: [] });
+      } else if (item.type === 'message' && item.role === 'assistant') beside = [];
       else if (item.type === 'message' && item.role === 'developer') instructions.push(textIn(item.content));
       else if (item.type === 'message') {
         const texts = item.content.filter((part) => part.type !== 'input_image');
