@@ -26,7 +26,7 @@ export interface MadeAsk {
   stopped: boolean;
   /** Whether it was answered or refused */
   ended: boolean;
-  /** Ends it with its answer, and waits a microtask for the machine to settle */
+  /** Ends it with its answer, and waits for the machine to settle */
   answer(value: unknown): Promise<void>;
   /** Ends it refused, with its kind/extra fields where given */
   refuse(message: string, more?: { kind?: string; [field: string]: unknown }): Promise<void>;
@@ -49,6 +49,14 @@ export interface AskPort {
   reset(): void;
 }
 
+/**
+ * Has what waited for an answer go on, which a state's own work hears through a promise or two. Without a timer, which a spec
+ * may have stopped
+ */
+async function goOn(): Promise<void> {
+  for (let turn = 0; turn < 10; turn++) await Promise.resolve();
+}
+
 /** Creates a recording Port whose asks stay open until a spec answers or refuses them */
 export function createAskPort(): AskPort {
   const made: MadeAsk[] = [];
@@ -68,7 +76,7 @@ export function createAskPort(): AskPort {
         answer: async (value) => {
           ask.ended = true;
           if (!ask.stopped) done({ ok: true, value });
-          await Promise.resolve();
+          await goOn();
         },
         refuse: async (message, more) => {
           ask.ended = true;
@@ -76,7 +84,7 @@ export function createAskPort(): AskPort {
             const failure = { kind: 'failed', message, ...more } as PortOutcome & { ok: false } extends { failure: infer F } ? F : never;
             done({ ok: false, failure });
           }
-          await Promise.resolve();
+          await goOn();
         },
         tell: (update) => {
           if (!ask.stopped) progress(update);

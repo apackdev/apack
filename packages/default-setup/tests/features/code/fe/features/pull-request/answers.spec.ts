@@ -249,6 +249,20 @@ describe('creating a pull request', () => {
     expect(newDraft('/repo', 'local-name').value).toEqual({});
   });
 
+  it('lets go of what was written of one that was made while something else was looked at', async () => {
+    const h = startPullRequests();
+    await h.onBranch(null);
+    newDraft('/repo', 'feature').value = { title: 'typed' };
+    h.send({ type: 'pr.NEW_PR' });
+    h.send({ type: 'pr.CREATE', title: 'typed', body: '', isDraft: false, branch: 'feature' });
+    h.send({ type: 'CODE_STARTED', directory: '/other' });
+
+    await h.answer('create', prOf(5));
+
+    expect(newDraft('/repo', 'feature').value).toEqual({});
+    expect(h.shown(), 'it is not of this folder').toBeUndefined();
+  });
+
   it('keeps what was written of one that GitHub refused', async () => {
     const h = startPullRequests();
     await h.onBranch(null);
@@ -362,7 +376,8 @@ describe('another folder', () => {
     expect(h.open()).toMatchObject({ at: 'open.unknown', data: { directory: '/another', failure: null, compared: {} } });
     expect(h.list().data).toMatchObject({ directory: '/another', prs: [], isRead: false });
     expect(h.latestAsk('readDetails').stopped, 'its details are no longer waited on').toBe(true);
-    expect(h.latestAsk('addComment').stopped).toBe(true);
+    await h.refuse('addComment', 'boom');
+    expect(h.failure()).toBeUndefined();
 
     await h.answer('findForBranch', prOf(11));
     expect(h.shown()?.number).toBe(11);

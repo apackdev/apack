@@ -133,7 +133,10 @@ describe('what was under way of a pull request', () => {
     expect(under.map(({ stopped }) => stopped)).toEqual([false, false, false]);
 
     h.send({ type: 'CODE_STARTED', directory: '/another' });
-    expect(under.map(({ stopped }) => stopped)).toEqual([true, true, true]);
+    expect(
+      under.map(({ stopped }) => stopped),
+      'the text of a comment is let go of once GitHub has it',
+    ).toEqual([true, true, false]);
 
     await h.pick(prOf(20));
     for (const ask of under) await ask.refuse('it failed');

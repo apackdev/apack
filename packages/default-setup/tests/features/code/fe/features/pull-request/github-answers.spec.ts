@@ -144,6 +144,21 @@ describe('an edit', () => {
     expect(h.shown()).toMatchObject({ body: 'saved', rawBody: 'saved' });
   });
 
+  it('is over as well where another pull request is looked at once GitHub has it', async () => {
+    const h = startPullRequests();
+    const pr = prOf(7);
+    await h.pick(pr);
+    const edit = { title: 'new title', body: '', base: 'main' };
+    editDraft(pr.url).value = { ...edit };
+    h.send({ type: 'pr.SAVE_EDIT', edit });
+    await h.pick(prOf(8));
+
+    await h.answer('update');
+
+    expect(editDraft(pr.url).value).toBeNull();
+    expect(h.shown()).toMatchObject({ number: 8, title: 'PR 8' });
+  });
+
   it('is kept where GitHub refuses it, and where more was typed since', async () => {
     const h = startPullRequests();
     const pr = prOf(7);

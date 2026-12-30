@@ -377,9 +377,6 @@ export const commitState = state<CommitShape, CommitEvent>()({
         UNDOABLE_WRITTEN: ({ after }, { tell, child }) => {
           tell(child('recovery'), { type: 'WRITTEN', after });
         },
-        MESSAGE_USED: ({ message }, { tell, child }) => {
-          tell(child('composer'), { type: 'USED', message });
-        },
         STATUS_MOVED: (_event, { reload }) => {
           reload('status');
         },

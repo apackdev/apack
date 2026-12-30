@@ -16,21 +16,40 @@ export const defaultChatThread: AgentThreadData = {
   chatState: 'idle',
 };
 
-const KEPT_VIEWS = ['list', 'kanban', 'dashboard', 'create'] as const;
+const KEPT_VIEWS = ['list', 'kanban', 'dashboard'] as const;
 type KeptView = (typeof KEPT_VIEWS)[number];
 
-/** The view this surface was left at, which it opens with: for the form of a new thread, with the one it is to stand under */
-export function keptView(): { at: KeptView; parentThreadId?: string } {
+/**
+ * What this surface opens with: the view that was open last, but for the page of a thread, which it leaves out. The form of a
+ * new thread is there again only where it was left open, with the thread that the new one is to stand under
+ */
+export function keptView(): { at: KeptView | 'create'; parentThreadId?: string } {
   try {
-    const [name, parentThreadId] = storage.get('view')?.split(':') ?? [];
-    const at = KEPT_VIEWS.find((view) => view === name);
-    if (at) return { at, parentThreadId };
+    const form = storage.get('form');
+    if (form !== null) return { at: 'create', parentThreadId: form || undefined };
+    const name = storage.get('view');
+    return { at: KEPT_VIEWS.find((view) => view === name) ?? 'list' };
   } catch {}
   return { at: 'list' };
 }
 
-export function keepView(view: KeptView, parentThreadId?: string): void {
+export function keepView(view: KeptView): void {
   try {
-    storage.set('view', parentThreadId ? `${view}:${parentThreadId}` : view);
+    storage.set('view', view);
+  } catch {}
+  letGoOfForm();
+}
+
+/** Says that the form of a new thread is open */
+export function keepForm(parentThreadId = ''): void {
+  try {
+    storage.set('form', parentThreadId);
+  } catch {}
+}
+
+/** Says that it isn't any more: the thread was made, or given up, or something else was opened */
+export function letGoOfForm(): void {
+  try {
+    storage.remove('form');
   } catch {}
 }

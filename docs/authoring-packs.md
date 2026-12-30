@@ -562,7 +562,9 @@ going: tabs, a stream, an editor's buffers. Everything else is a page. Its compo
 `useState('<feature>')`, it follows views with `follows`, and what other features may send it is the `inbox` of its
 contract. Its machine is written with the `state` of `#generated/fe.ts`, and names commands and views alike. The shell
 may start it again, and then draws its components anew: what a person typed is in a draft, or is lost. A machine that
-holds such text itself keeps it with `surfaceDrafts(ref('<feature>'))`.
+holds such text itself keeps it with `surfaceDrafts(ref('<feature>'))`. A state that was left hears no answer, so one that
+may be left before a text is saved asks for that as `work` of its own, with the `ask` of `#generated/events.ts`: that goes
+on, and lets go of the draft when it says `ok`.
 
 ## What it offers elsewhere
 

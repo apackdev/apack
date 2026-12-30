@@ -5,10 +5,12 @@ import type { BranchCheckout, GitStatusFile } from '@apackdev/git';
 import { confirm, notify } from '@apackdev/sdk/fe';
 import type { GitHubApiFailure } from '#features/pullRequests/be/github-api.ts';
 import type { GhPRComment, GhPullRequest, PRDetails } from '#features/pullRequests/be/types.ts';
+import { ask } from '#generated/events.ts';
 import { state } from '#generated/fe.ts';
 import type { PanelType } from '../../inbox.ts';
 import type { PullRequestFile } from '../../tabs/diff.ts';
 import { folderOf, inFolder, type OverFolder } from '../../utils/in-folder.ts';
+import { endOf, taking } from '../../utils/taking.ts';
 import { comparisonOf, comparisonWith, type Comparison } from './comparison.ts';
 import { discussionState } from './discussion.ts';
 import { editDraft, newDraft, type PullRequestEdit } from './drafts.ts';
@@ -198,6 +200,12 @@ export const writtenBody = ({ body, rawBody }: Read<GhPullRequest>): string => r
 export const isBranchDeletable = ({ state, headInRemote, openFromSameHead = [] }: Read<GhPullRequest>): boolean =>
   state !== 'OPEN' && headInRemote === true && openFromSameHead.length === 0;
 
+/** The edit is over once GitHub has it, unless more was typed into it since */
+function letGoOfEdit(url: string, { title, body, base }: PullRequestEdit): void {
+  const draft = editDraft(url);
+  if (draft.value?.title === title && draft.value.body === body && draft.value.base === base) draft.value = null;
+}
+
 /** What checking one out did, said of the branch it is checked out as */
 const CHECKED_OUT: Record<BranchCheckout, (branch: string) => string> = {
   'created': (branch) => `You're now on ${branch}.`,
@@ -331,17 +339,16 @@ export const pullRequestState = state<PullRequestShape, PullRequestEvent>()({
             }),
           }),
           calls: ({ single }) => ({
-            create: single('pullRequests', 'create', {
-              args: ({ title, body, base, isDraft }, { directory, baseBranch }) => ({
-                directory,
-                title,
-                body,
-                base: base || baseBranch || undefined,
-                draft: isDraft,
+            create: single({
+              args: ({ title, body, base, isDraft, branch }, { directory, baseBranch }) => ({
+                asked: { directory, title, body, base: base || baseBranch || undefined, draft: isDraft },
+                branch,
               }),
-              done: (outcome, scope) => {
+              work: ({ asked, branch }) =>
+                taking(ask('pullRequests', 'create', asked), () => (newDraft(asked.directory, branch).value = {})),
+              done: (work, scope) => {
+                const outcome = endOf(work);
                 if (!outcome.ok) return { data: refused(outcome, scope) };
-                newDraft(scope.data.directory, scope.input.branch).value = {};
                 scope.call('branchPR');
                 const pr = outcome.value;
                 return { at: 'open.selected.detail', data: { branchPR: pr, pr, isPicked: false, details: { comments: [], readAt: 0 } } };
@@ -379,18 +386,14 @@ export const pullRequestState = state<PullRequestShape, PullRequestEvent>()({
                 scope.raise({ type: 'DETAILS_READ', details: outcome.value });
               },
             }),
-            update: single('pullRequests', 'update', {
-              args: ({ changes }, data) => ({ ...aboutShown(data), ...changes }),
-              done: (outcome, scope) => {
+            update: single({
+              args: ({ edit, changes }, data) => ({ asked: { ...aboutShown(data), ...changes }, edit, url: data.pr.url }),
+              work: ({ asked, edit, url }) => taking(ask('pullRequests', 'update', asked), () => letGoOfEdit(url, edit)),
+              done: (work, scope) => {
+                const outcome = endOf(work);
                 if (!outcome.ok) return { data: refused(outcome, scope) };
                 const { data, input, call, raise } = scope;
                 const { title, body, base } = input.changes;
-                // The edit is over, unless more was typed into it since
-                const draft = editDraft(data.pr.url);
-                const { edit } = input;
-                if (draft.value?.title === edit.title && draft.value.body === edit.body && draft.value.base === edit.base)
-                  draft.value = null;
-
                 call('branchPR');
                 const after = changed(data, {
                   ...(title !== undefined && { title }),

@@ -56,6 +56,15 @@ async function typeOver(page: Page, label: RegExp, text: string) {
   await page.keyboard.insertText(text);
 }
 
+/**
+ * Empties the chat's text by its keys, as a person does. Playwright's `fill('')` selects it by script and presses Delete at
+ * once, now and then before the editor has heard what is selected, which then deletes nothing
+ */
+async function emptyMessage(page: Page) {
+  await message(page).press('ControlOrMeta+a');
+  await message(page).press('Backspace');
+}
+
 /** Makes a script of this name, which is stored, and types code in it, which isn't */
 async function typeInNewScript(page: Page, name: string, code: string) {
   await page.getByRole('button', { name: 'New', exact: true }).click();
@@ -114,7 +123,7 @@ test('all that was typed is there when the app starts again, until it is saved o
   await expect(nameField(page)).toHaveValue('Plan the garden');
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
 
-  await message(page).fill('');
+  await emptyMessage(page);
   await driver.navigate(CODE);
   await commitMessage(page).fill('');
   await page.getByRole('textbox', { name: /^Editor content/ }).focus();

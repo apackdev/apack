@@ -193,6 +193,41 @@ it('has a draft again the next time, checks it, and saves it over what it was wr
   expect(surfaceDrafts(HOST.settings).names()).toEqual([]);
 });
 
+it.each<[string, SettingsWriteResult, 'nothing' | 'what was sent']>([
+  ['saved', { status: 'saved' }, 'nothing'],
+  ['refused', { status: 'refused', problems: ['no'] }, 'what was sent'],
+])('has %s settings as they are when the page was left before the answer', async (_what, outcome, left) => {
+  const answer = Promise.withResolvers<SettingsWriteResult>();
+  replaceAll.mockReturnValueOnce(answer.promise);
+  const el = render();
+  const next = structuredClone(snapshot.value!.values);
+  next.packs.fixture.assistant = { name: 'Ada' };
+  await edit(el, next);
+  saveButton(el).click();
+  app?.unmount();
+  answer.resolve(outcome);
+  await vi.waitFor(() => expect(surfaceDrafts(HOST.settings).names()).toEqual(left === 'nothing' ? [] : ['json']));
+  expect(saveButton(render()).disabled).toBe(left === 'nothing');
+});
+
+it('keeps what was written on the page as it was opened again, before an earlier save was answered', async () => {
+  const answer = Promise.withResolvers<SettingsWriteResult>();
+  replaceAll.mockReturnValueOnce(answer.promise);
+  let el = render();
+  const next = structuredClone(snapshot.value!.values);
+  next.packs.fixture.assistant = { name: 'Ada' };
+  await edit(el, next);
+  saveButton(el).click();
+  app?.unmount();
+  el = render();
+  next.packs.fixture.assistant = { name: 'Ada L.' };
+  await edit(el, next);
+  answer.resolve({ status: 'saved' });
+  await answer.promise;
+  await nextTick();
+  expect(JSON.parse(el.querySelector('textarea')!.value)).toEqual(next);
+});
+
 it('holds a draft during data replacement and discards it without resetting stored preferences', async () => {
   const el = render();
   const next = structuredClone(snapshot.value!.values);

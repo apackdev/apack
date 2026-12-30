@@ -307,6 +307,8 @@ describe('what the palette lists', () => {
       await settles(() => expect(field('Name').value).toBe('Mine'));
       shell.sendToSurface('flows', event);
       await settles(() => expect(shell.readSurface<{ command?: unknown }>('flows').data.command, title).toBeUndefined());
+      // What was made opens once it is there, which could be over what the next turn has opened
+      if (title.startsWith('New ')) await settles(() => expect(field('Name').value).toBe(title));
     }
   });
 });
