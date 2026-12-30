@@ -39,6 +39,7 @@ describe('_appDataPaths', () => {
       runHistory: path.join(appDir, 'run-history'),
       secretsFile: path.join(appDir, 'secrets.json'),
       media: path.join(appDir, 'media'),
+      drafts: path.join(appDir, 'drafts'),
     });
   });
 
@@ -57,6 +58,7 @@ describe('_appDataPaths', () => {
       runHistory: _getRunHistoryPath(),
       secretsFile: _getSecretsFilePath(),
       media: _getMediaPath(),
+      drafts: _resolvePath('drafts'),
     }).toEqual(_appDataPaths(dataDir));
   });
 });

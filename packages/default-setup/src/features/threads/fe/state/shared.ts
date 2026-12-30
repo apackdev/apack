@@ -16,27 +16,21 @@ export const defaultChatThread: AgentThreadData = {
   chatState: 'idle',
 };
 
-export function getInitialView(): 'list' | 'kanban' | 'dashboard' {
+const KEPT_VIEWS = ['list', 'kanban', 'dashboard', 'create'] as const;
+type KeptView = (typeof KEPT_VIEWS)[number];
+
+/** The view this surface was left at, which it opens with: for the form of a new thread, with the one it is to stand under */
+export function keptView(): { at: KeptView; parentThreadId?: string } {
   try {
-    const stored = storage.get('view-preference');
-    if (stored === 'kanban') return 'kanban';
-    if (stored === 'dashboard') return 'dashboard';
+    const [name, parentThreadId] = storage.get('view')?.split(':') ?? [];
+    const at = KEPT_VIEWS.find((view) => view === name);
+    if (at) return { at, parentThreadId };
   } catch {}
-  return 'list';
+  return { at: 'list' };
 }
 
-export function persistListView() {
+export function keepView(view: KeptView, parentThreadId?: string): void {
   try {
-    storage.set('view-preference', 'list');
-  } catch {}
-}
-export function persistKanbanView() {
-  try {
-    storage.set('view-preference', 'kanban');
-  } catch {}
-}
-export function persistDashboardView() {
-  try {
-    storage.set('view-preference', 'dashboard');
+    storage.set('view', parentThreadId ? `${view}:${parentThreadId}` : view);
   } catch {}
 }

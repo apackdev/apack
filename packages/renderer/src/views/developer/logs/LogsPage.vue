@@ -84,7 +84,7 @@ import {
   type LogName,
   type LogRequest,
 } from '@apackdev/host/fe';
-import { surfaceStorage, useFeature, useSurfaceDraft } from '@apackdev/sdk/fe';
+import { surfaceStorage, useFeature, useSurfaceMemory } from '@apackdev/sdk/fe';
 import { useDebounce } from '@apackdev/ui/composables/useDebounce';
 import { useInfiniteScroll } from '@apackdev/ui/composables/useInfiniteScroll';
 import Button from '@apackdev/ui/design/Button';
@@ -118,11 +118,11 @@ const LOGS: { value: LogName; label: string }[] = [
 const LEVEL_NAMES: Record<Level, string> = { error: 'Errors', warn: 'Warnings', info: 'Info', debug: 'Debug' };
 
 // What a person looks for is there again when they are back on the page
-const log = useSurfaceDraft<LogName>(HOST.developer, 'log', 'app');
-const text = useSurfaceDraft(HOST.developer, 'log:text', '');
-const level = useSurfaceDraft<Level | 'all'>(HOST.developer, 'log:level', 'all');
+const log = useSurfaceMemory<LogName>(HOST.developer, 'log', 'app');
+const text = useSurfaceMemory(HOST.developer, 'log:text', '');
+const level = useSurfaceMemory<Level | 'all'>(HOST.developer, 'log:level', 'all');
 /** Nothing older is shown: the page was cleared then */
-const after = useSurfaceDraft<number | undefined>(HOST.developer, 'log:after', undefined);
+const after = useSurfaceMemory<number | undefined>(HOST.developer, 'log:after', undefined);
 
 const storage = surfaceStorage(HOST.developer);
 /** The sources left out, for good. What the app says of every message it delivers is too much to be shown unasked */

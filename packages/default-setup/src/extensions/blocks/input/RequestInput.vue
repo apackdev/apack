@@ -1,9 +1,9 @@
 <template>
-  <div ref="block" role="group" :aria-label="name" class="space-y-3" :class="!closed && !isGone && 'w-[480px] max-w-full'">
+  <div ref="block" role="group" :aria-label="name" class="space-y-3" :class="!isOver && 'w-[480px] max-w-full'">
     <PermissionDetails v-if="request.kind === 'permission'" :request="request" />
     <Button v-else-if="request.kind === 'plan'" variant="link" tone="accent" @click="showPlan(request.artifactId)">Open plan</Button>
 
-    <RequestAnswered v-if="closed || isGone" :request="request" :answer="answer" :closed="closed" />
+    <RequestAnswered v-if="isOver" :request="request" :answer="answer" :closed="closed" />
     <component
       :is="KINDS[request.kind]"
       v-else
@@ -23,13 +23,14 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, useTemplateRef, type Component } from 'vue';
+import { computed, nextTick, onMounted, ref, useTemplateRef, watch, type Component } from 'vue';
 import { notify } from '@apackdev/sdk/fe';
 import Button from '@apackdev/ui/design/Button';
 import CopyButton from '@apackdev/ui/design/CopyButton';
 import type { IdOf } from '@apackdev/sdk/define';
 import { ask, sendToSurface } from '#generated/events.ts';
 import type { AgentRequest, RequestAnswer } from '#features/agents/be/types.ts';
+import { letGoOfBlock } from './parts/block-draft.ts';
 import FolderChoices from './request/FolderChoices.vue';
 import InputForm from './request/InputForm.vue';
 import PermissionChoices from './request/PermissionChoices.vue';
@@ -41,7 +42,7 @@ import type { Instead, Sending } from './request/answering.ts';
 import { focusFirst, isNextToPress, noteAnswered } from './request/focus.ts';
 
 /** Something an agent asks the user on its turn: what it needs, the ways to answer, and what was answered once it was */
-const { request, threadId, messageId, blockId } = defineProps<{
+const { request, closed, threadId, messageId, blockId } = defineProps<{
   request: AgentRequest;
   /** What was answered, but for what is to be kept secret */
   answer?: RequestAnswer;
@@ -74,6 +75,8 @@ const sending = ref<Sending>();
 const problem = ref<string>();
 /** Nothing waited for the answer that was sent, whatever the row still says */
 const isGone = ref(false);
+const isOver = computed(() => closed === true || isGone.value);
+watch(isOver, () => isOver.value && letGoOfBlock(blockId), { immediate: true });
 /** What the person wrote that did not reach the agent, for them to take along */
 const unsaid = ref<string>();
 /** What had the focus as the answer was sent. It can't be pressed meanwhile, and loses it */

@@ -330,8 +330,9 @@ const save = () => form.save((changes) => run.save({ id: open.data!.id, changes 
 - **`run.add()` never throws for a no.** It answers an `Outcome`: `ok` with a `value`, or a `failure` with its `kind`
   and a `message` to show. By the time it says `ok`, the views in this window show what it wrote.
 - **What a person types is a draft** (`useDraft`). A field nobody touched follows what is stored; one that was typed in
-  keeps what was typed until a save says `ok`, also when the person opens something else meanwhile, or the window
-  connects again. A copy in a `ref` loses it.
+  keeps what was typed until a save says `ok` or `reset()` gives it up, also when the person opens something else
+  meanwhile, or quits: nobody is asked to save first, so what is in a `ref` alone is lost without a word. A draft lies
+  on disk as plain text, so a password or a key is never one.
 - **Where the page is, is its place** (`usePlace`), so going back, the breadcrumbs and a link from elsewhere work, and
   it opens where it was. A place holds the id of what is open and never the thing, which may be gone by then.
 - What is kept from an answer is kept under what was asked, so an answer that comes late is never shown for something
@@ -362,6 +363,8 @@ and nothing goes through `v-html`.
 | `notify`, `confirm`, `ask` | Tells the person, asks for a yes, asks for a line of text. `notify` answers a function that takes the notice away, for when what it says is no longer so |
 | `openEntity(id)`, `openLink(url)`, `openSettings(page)`, `openHelp(…)` | Goes to a thing in whatever surface opens it, to an address, a page of Settings, an article. The page of a feature's settings is `{ kind: 'feature', featureRef: ref('scribbles') }`. `openSurface` of `#generated/fe.ts` opens a surface by name |
 | `useShell()` | The window: its surfaces, which one is open, how large its parts are |
+| `useSurfaceDraft(ref('scribbles'), 'reply', '')` | What a person types or picks that is no form over something stored, such as an answer. It is kept as a draft is, until it is set back to what it began as |
+| `useSurfaceMemory(ref('scribbles'), 'open', [])` | What may go with the window: what is folded out, what a list is searched for |
 | `surfaceStorage(ref('scribbles'))` | What this window remembers for the surface. Never `localStorage`: its keys are one space for all packs |
 
 ## Settings
@@ -558,7 +561,8 @@ part in the chat column, and a `chrome` with its breadcrumbs and menus. Take one
 going: tabs, a stream, an editor's buffers. Everything else is a page. Its components read it with
 `useState('<feature>')`, it follows views with `follows`, and what other features may send it is the `inbox` of its
 contract. Its machine is written with the `state` of `#generated/fe.ts`, and names commands and views alike. The shell
-may start it again, and then draws its components anew: what a person typed is in a draft, or is lost.
+may start it again, and then draws its components anew: what a person typed is in a draft, or is lost. A machine that
+holds such text itself keeps it with `surfaceDrafts(ref('<feature>'))`.
 
 ## What it offers elsewhere
 

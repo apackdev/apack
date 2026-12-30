@@ -48,6 +48,7 @@ import type { CodeInboxEvent, PanelType } from './inbox.ts';
 import { diffState, pullRequestDiffState, type DiffReport } from './tabs/diff.ts';
 import type { TextEvent } from './tabs/edited-text.ts';
 import { fileState, type FileReport, type Place } from './tabs/file.ts';
+import { keptText, letGoOfTextsBut, withKeptTexts } from './tabs/kept-texts.ts';
 import {
   allTabs,
   deletedTab,
@@ -88,10 +89,10 @@ interface Closing {
 
 export interface CodeData {
   /**
-   * Whether this window keeps the app's layout, which the shell says as the surface starts. Every window reads the tabs as
-   * they were stored, and this one alone stores them
+   * Whether this window keeps the app's layout, which the shell says as the surface starts, and nothing until then. Every
+   * window reads the tabs as they were stored, and this one alone stores them
    */
-  ownsAppLayout: boolean;
+  ownsAppLayout: boolean | undefined;
   baseDirectory: string;
   tabs: Tabs<CodeTab>;
   /** The ids of the open tabs of each kind that a state runs for */
@@ -266,7 +267,7 @@ function keptPanelTerminal(): CodeData['panelTerminal'] {
 
 const codeState = state<CodeShape, CodeEvent>()({
   data: {
-    ownsAppLayout: false,
+    ownsAppLayout: undefined,
     baseDirectory: '',
     tabs: noTabs(),
     files: [],
@@ -286,12 +287,12 @@ const codeState = state<CodeShape, CodeEvent>()({
     commit: commitState,
     pr: pullRequestState,
     github: githubState,
-    file: start(fileState, { each: 'files', given: (id, data) => ({ path: tabOf(data, 'file', id).path }) }),
+    file: start(fileState, { each: 'files', given: (id, data) => ({ id, path: tabOf(data, 'file', id).path, text: keptText(id) }) }),
     diff: start(diffState, {
       each: 'diffs',
       given: (id, data) => {
         const { folder, path, isStaged } = tabOf(data, 'diff', id);
-        return { folder, path, isStaged };
+        return { id, folder, path, isStaged, text: keptText(id) };
       },
     }),
     pullRequestDiff: start(pullRequestDiffState, {
@@ -313,6 +314,13 @@ const codeState = state<CodeShape, CodeEvent>()({
       from: ['ownsAppLayout', 'tabs'],
       args: ({ ownsAppLayout, tabs }) => ownsAppLayout && storedTabs(tabs),
       work: (tabs) => saveTabs(storage, 'open-tabs', tabs),
+      done: () => {},
+    }),
+    /** Where a tab goes, what was typed into it does: to close it with text nobody saved is to give that up */
+    textsLetGo: load({
+      from: ['ownsAppLayout', 'files', 'diffs'],
+      args: ({ ownsAppLayout, files, diffs }) => ownsAppLayout !== undefined && [...files, ...diffs],
+      work: letGoOfTextsBut,
       done: () => {},
     }),
     panelTerminalStored: load({
@@ -364,7 +372,7 @@ const codeState = state<CodeShape, CodeEvent>()({
       return {
         data: {
           ownsAppLayout: ownsAppLayout !== false,
-          ...withTabs(data, loadTabs(storage, 'open-tabs', isStoredTab)),
+          ...withTabs(data, withKeptTexts(loadTabs(storage, 'open-tabs', isStoredTab))),
           panelTerminal: keptPanelTerminal(),
         },
       };
@@ -438,9 +446,13 @@ const codeState = state<CodeShape, CodeEvent>()({
       const why = failure === undefined ? data.closing.failure : `${title}: ${failure}`;
       return { data: { closing: { ids: data.closing.ids, saving, ...(why !== undefined && { failure: why }) } } };
     },
-    /** One that nobody looked at goes, as the tabs of the last time do whose file is gone by now. In front it says why it is empty */
+    /**
+     * One that nobody looked at goes, as the tabs of the last time do whose file is gone by now. In front it says why it is
+     * empty, and one with text nobody saved holds all that is left of its file
+     */
     NOT_THERE: ({ from }, { data }) => {
-      if (!data.tabs.seen.includes(from)) return { data: withTabs(data, dropTabs(data.tabs, [from])) };
+      if (data.tabs.seen.includes(from) || tabWith(data.tabs, from)?.isUnsaved) return;
+      return { data: withTabs(data, dropTabs(data.tabs, [from])) };
     },
     /** Source Control says what can be done about it, for the repository it shows */
     DIFF_FAILED: ({ from, title, failure }, { data, tell, child }) => {

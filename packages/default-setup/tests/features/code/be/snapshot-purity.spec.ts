@@ -6,6 +6,7 @@ import * as path from 'node:path';
 import { system, type System } from '@apackdev/state';
 import { manualClock } from '@apackdev/state/testing';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
+import { startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
 import { resetTestData } from '@apackdev/tools/testing/harness';
 import browserState from '#features/browser/fe/state.ts';
 import { explorerState } from '#features/code/fe/features/explorer/state.ts';
@@ -41,6 +42,7 @@ const systems: System[] = [];
 
 afterEach(() => {
   for (const sys of systems.splice(0)) sys.stop();
+  stopFeTestRuntime();
   resetTestData();
   for (const dir of dirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
 });
@@ -81,6 +83,7 @@ describe('state snapshot plain-data purity', () => {
 
   it('keeps refactored FE state machine snapshots free of Set, Map, functions, and class instances after populating data', async () => {
     localStorage.clear();
+    startFeTestRuntime();
     try {
       localStorage.setItem(
         'default-setup/code:open-tabs',

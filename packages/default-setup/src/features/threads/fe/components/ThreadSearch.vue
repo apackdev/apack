@@ -34,7 +34,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue';
 import { MessageSquare, MessagesSquare, SearchX } from 'lucide-vue-next';
-import { useSurfaceDraft } from '@apackdev/sdk/fe';
+import { useSurfaceMemory } from '@apackdev/sdk/fe';
 import { useDebounce } from '@apackdev/ui/composables/useDebounce';
 import Banner from '@apackdev/ui/design/Banner';
 import EmptyState from '@apackdev/ui/design/EmptyState';
@@ -50,7 +50,7 @@ const emit = defineEmits<{ open: [event: ThreadHit['open']] }>();
 defineSlots<{ default(): unknown }>();
 
 /** Kept while the box is away, to go on from */
-const text = useSurfaceDraft(featureRef('threads'), 'search', '');
+const text = useSurfaceMemory(featureRef('threads'), 'search', '');
 /** What was found last. It stays while more is typed, until there is an answer to that */
 const hits = ref<readonly ThreadHit[]>();
 const failure = ref<string>();

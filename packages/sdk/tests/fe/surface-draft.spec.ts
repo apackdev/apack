@@ -1,16 +1,23 @@
 // @vitest-environment jsdom
-// What a surface's component holds for the user survives the remount a reconnect causes: the draft is kept by
-// the bound host and the surface's ref, so unmounting and remounting hands back the same ref.
+// What a person typed in a surface survives the remount a reconnect causes and the end of its window, and what is only of
+// the moment the first of the two.
 import { afterEach, expect, it } from 'vitest';
 import { createApp, defineComponent, h, nextTick, ref } from 'vue';
 import type { FeatureRef } from '../../src/ids/index.ts';
-import { useSurfaceDraft } from '../../src/fe/surface-draft.ts';
+import { surfaceDrafts, useSurfaceDraft } from '../../src/fe/surface-draft.ts';
+import { useSurfaceMemory } from '../../src/fe/surface-memory.ts';
 import { bindFeHost, unbindFeHost } from '../../src/runtime/fe-host.ts';
+import { fakeDrafts } from '../../src/testing/fake-drafts.ts';
+
+const NOTES = 'pack/notes' as FeatureRef;
 
 afterEach(() => unbindFeHost());
 
-function bindWindow() {
+/** Opens a window in the place of the one before it, over what that one left on `disk` if there is one */
+function bindWindow(disk?: Map<string, string>) {
+  unbindFeHost();
   bindFeHost({
+    ...(disk && { drafts: fakeDrafts(disk) }),
     catalog: {} as never,
     stateSystem: {} as never,
     settings: {} as never,
@@ -63,7 +70,7 @@ function mount(surface: FeatureRef, initial = 'initial') {
 
 it('hands the remounted surface what was typed before a reconnect remount', async () => {
   bindWindow();
-  const editor = mount('pack/notes' as FeatureRef);
+  const editor = mount(NOTES);
   editor.type('typed');
   await nextTick();
 
@@ -74,9 +81,9 @@ it('hands the remounted surface what was typed before a reconnect remount', asyn
   editor.unmount();
 });
 
-it("keeps each surface's draft to itself, and starts a newly bound window with none", async () => {
+it("keeps each surface's draft to itself, and what a host without a disk was told no longer than that host", async () => {
   bindWindow();
-  const notes = mount('pack/notes' as FeatureRef);
+  const notes = mount(NOTES);
   const other = mount('pack/other' as FeatureRef);
   notes.type('notes text');
   await nextTick();
@@ -84,9 +91,76 @@ it("keeps each surface's draft to itself, and starts a newly bound window with n
   notes.unmount();
   other.unmount();
 
-  unbindFeHost();
   bindWindow();
-  const again = mount('pack/notes' as FeatureRef, 'fresh');
-  expect(again.value(), 'a draft lasts as long as its window').toBe('fresh');
+  const again = mount(NOTES, 'fresh');
+  expect(again.value()).toBe('fresh');
   again.unmount();
+});
+
+it('has what was typed when the window opens the next time, until it is what it began as', async () => {
+  const disk = new Map<string, string>();
+  bindWindow(disk);
+  const editor = mount(NOTES);
+  editor.type('typed');
+  await nextTick();
+
+  bindWindow(disk);
+  const again = mount(NOTES);
+  expect(again.value()).toBe('typed');
+  again.type('initial');
+  await nextTick();
+  expect([...disk], 'sent, saved or given up: nothing is left of it').toEqual([]);
+  editor.unmount();
+  again.unmount();
+});
+
+it('keeps what was changed in place, whoever still shows it', async () => {
+  const disk = new Map<string, string>();
+  bindWindow(disk);
+  const files = useSurfaceDraft<string[]>(NOTES, 'files', []);
+  files.value.push('a.txt');
+  await nextTick();
+  bindWindow(disk);
+  const again = useSurfaceDraft<string[]>(NOTES, 'files', []);
+  expect(again.value).toEqual(['a.txt']);
+  again.value.pop();
+  await nextTick();
+  expect([...disk]).toEqual([]);
+});
+
+it('keeps nothing of an answer that was begun and taken back, whichever way', async () => {
+  const disk = new Map<string, string>();
+  bindWindow(disk);
+  const replies = useSurfaceDraft<Record<string, string | undefined>>(NOTES, 'replies', {});
+  replies.value.one = 'Well';
+  await nextTick();
+  expect(disk.size).toBe(1);
+  replies.value.one = undefined;
+  await nextTick();
+  expect([...disk]).toEqual([]);
+});
+
+it('has no more of what is only of the moment than this window', async () => {
+  const disk = new Map<string, string>();
+  bindWindow(disk);
+  const searched = useSurfaceMemory(NOTES, 'search', '');
+  searched.value = 'milk';
+  await nextTick();
+  expect(useSurfaceMemory(NOTES, 'search', '').value, 'a remount is handed the same one').toBe('milk');
+  expect([...disk]).toEqual([]);
+  bindWindow(disk);
+  expect(useSurfaceMemory(NOTES, 'search', '').value).toBe('');
+});
+
+it("gives a surface's state its own drafts by name", () => {
+  const disk = new Map<string, string>();
+  bindWindow(disk);
+  surfaceDrafts(NOTES).set('note:1', { text: 'One' });
+  surfaceDrafts('pack/other' as FeatureRef).set('note:2', { text: 'Two' });
+  bindWindow(disk);
+  const drafts = surfaceDrafts(NOTES);
+  expect(drafts.names()).toEqual(['note:1']);
+  expect(drafts.get('note:1')).toEqual({ text: 'One' });
+  drafts.set('note:1', undefined);
+  expect(drafts.names()).toEqual([]);
 });

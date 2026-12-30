@@ -3,6 +3,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { nextTick, reactive } from 'vue';
 import { system } from '@apackdev/state';
+import { surfaceDrafts } from '@apackdev/sdk/fe';
 import type { CatalogPack } from '@apackdev/sdk/framework';
 import { startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
 import InteractionContainer from '#features/threads/fe/chat/interactions/InteractionContainer.vue';
@@ -16,6 +17,7 @@ import QuestionInput from '#extensions/blocks/input/QuestionInput.vue';
 import TextInput from '#extensions/blocks/input/TextInput.vue';
 import TogglesBlock from '#extensions/blocks/display/TogglesBlock.vue';
 import { provide } from '#generated/fe.ts';
+import { ref } from '#generated/ref.ts';
 import { button, mount, press, unmountAll } from '../../../_support/page.ts';
 
 const tell = vi.hoisted(() => vi.fn());
@@ -154,6 +156,25 @@ it('keeps what is chosen and written until it is sent, and sends what is switche
     messageId: 'Message-1',
     response: { path: '/site', toggles: { worktree: true }, _source: 'project-select' },
   });
+});
+
+it('keeps nothing of a question that was answered, or that nobody touched', async () => {
+  const kept = () => surfaceDrafts(ref('threads')).names();
+  const props = reactive({ blocks: [blocks.text, blocks.toggles], threadId: 'Thread-1', message: { ...MESSAGE } });
+  await mount(InteractionContainer, props, (app) => provide(app, window));
+  expect(kept(), 'what the switches begin with is not what a person chose').toEqual([]);
+
+  const field = document.querySelector('textarea')!;
+  field.value = 'Do le';
+  field.dispatchEvent(new Event('input', { bubbles: true }));
+  document.querySelector<HTMLElement>('[role="switch"]')!.click();
+  await nextTick();
+  expect(kept()).toEqual(['block:Block-6:words', 'block:Block-8:values']);
+
+  // From here or from anywhere else
+  Object.assign(props.message, { blockResponse: 'Do less', responseTimestamp: 2 });
+  await nextTick();
+  expect(kept()).toEqual([]);
 });
 
 it('answers with what the pressed option decides, and with its flags', async () => {

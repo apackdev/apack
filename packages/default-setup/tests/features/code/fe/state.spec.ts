@@ -1,5 +1,6 @@
 // The Code surface as a window starts it: the tabs of the last time, which window stores them, and what its settings, its
-// commands and its panels do with it. What happens to an open file is in `open-files.spec.ts`.
+// commands and its panels do with it. What happens to an open file is in `open-files.spec.ts`, and to text nobody saved in
+// `kept-texts.spec.ts`.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { surfaceStorage } from '@apackdev/sdk/fe';
 import { state, type HandleOf } from '@apackdev/state';
@@ -86,7 +87,6 @@ describe('the tabs of the last time', () => {
     h.send({ type: 'CHANGE_GROUP', id: h.data().tabs.groups[0].id, change: { isPinned: true } });
     await h.open('/work/c.ts');
     await h.open('/work/a.ts');
-    h.type('/work/a.ts', 'typed, not saved\n');
     h.send({ type: 'OPEN_DIFF', folder: FOLDER, path: 'b.ts', isStaged: true });
     h.send({ type: 'SELECT_TAB', id: h.tab('/work/a.ts').id });
     close(h);
@@ -100,8 +100,8 @@ describe('the tabs of the last time', () => {
     expect(h.inFront()).toBe('a.ts');
     expect(h.tab('Terminal-1')).toMatchObject({ isPinned: true, group: h.data().tabs.groups[0].id });
     expect(h.asksOf('readFile').map(({ event }) => event.path)).toEqual(['/work/c.ts', '/work/a.ts']);
-    await h.landed('/work/a.ts', 'on disk\n');
-    expect(h.held('/work/a.ts').text, 'what nobody saved went with the window').toMatchObject({ text: 'on disk\n', base: 'on disk\n' });
+    await h.landed('/work/a.ts', 'another by now\n');
+    expect(h.held('/work/a.ts').text).toMatchObject({ text: 'another by now\n', base: 'another by now\n' });
     expect(h.tab('/work/a.ts').isUnsaved).toBeFalsy();
   });
 

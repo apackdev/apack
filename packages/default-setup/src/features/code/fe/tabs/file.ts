@@ -4,6 +4,7 @@ import { given } from '@apackdev/state';
 import { state } from '#generated/fe.ts';
 import type { FileContent } from '../../be/types.ts';
 import { afterRead, afterSave, isUnsaved, marked, textRead, type EditedText, type TextEvent, type TextReport } from './edited-text.ts';
+import { keepText } from './kept-texts.ts';
 
 /** A place in a file. `text` is what the line there holds, by which a text without lines finds it */
 export interface Place {
@@ -13,11 +14,13 @@ export interface Place {
 }
 
 interface FileData {
+  /** Its tab's */
+  id: string;
   path: string;
   /** What it was last read as, nothing until it was */
   kind: FileContent['kind'] | undefined;
   size: number;
-  /** Its text, where it is one to edit, or was when something was typed into it */
+  /** Its text, where it is one to edit, or was when something was typed into it, which may be from before it was read */
   text: EditedText | undefined;
   /** What is drawn of it where it is no text to edit: of an image a URL that holds it, of another encoding what can be read of it */
   content: string;
@@ -56,10 +59,28 @@ export type FileEvent =
   | { type: 'WENT' };
 
 export const fileState = state<FileShape, FileEvent>()({
-  data: { path: given, kind: undefined, size: 0, text: undefined, content: '', version: undefined, failure: undefined, goTo: undefined },
+  data: {
+    id: given,
+    path: given,
+    kind: undefined,
+    size: 0,
+    text: given,
+    content: '',
+    version: undefined,
+    failure: undefined,
+    goTo: undefined,
+  },
   run: ({ call }) => {
     call('read');
   },
+  loads: (load) => ({
+    textKept: load({
+      from: ['id', 'path', 'text'],
+      args: ({ id, path, text }) => ({ id, path, text }),
+      work: ({ id, path, text }) => keepText({ kind: 'file', id, path }, text),
+      done: () => {},
+    }),
+  }),
   arms: ({ single }) => ({
     /** For as long as it is said that the text shown was replaced by the disk's */
     refreshed: single({ after: 3000, expired: () => {} }),

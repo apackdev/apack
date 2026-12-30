@@ -11,8 +11,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onErrorCaptured, onScopeDispose, ref, shallowRef, watch } from 'vue';
+import { computed, onErrorCaptured, onScopeDispose, provide, ref, shallowRef, watch } from 'vue';
 import { HOST_PACK_ID } from '@apackdev/sdk/define';
+import { _OWNER } from '@apackdev/sdk/fe';
 import Button from '@apackdev/ui/design/Button';
 import EmptyState from '@apackdev/ui/design/EmptyState';
 import { isRecoverableMonacoError } from '@apackdev/ui/monaco/errors';
@@ -28,6 +29,7 @@ const props = defineProps<{
   current: () => boolean;
   resetKey?: string;
 }>();
+provide(_OWNER, () => props.owner);
 const revision = shallowRef(0);
 onScopeDispose(
   fePacks.onChanged((packId) => {

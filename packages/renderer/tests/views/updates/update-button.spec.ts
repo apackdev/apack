@@ -117,7 +117,7 @@ it('lists what a restart ends before the person asks for one', async () => {
   await open();
   const listed = () => [...document.querySelectorAll('[role="dialog"] li')].map(({ textContent }) => textContent);
   expect(listed()).toEqual([BUILD, 'The flow “Nightly”']);
-  expect(notice()).toContain("Save your work first: what isn't saved is lost.");
+  expect(notice()).toContain('Your unsaved changes are kept.');
   expect(notice()).not.toContain('Still checking');
 
   goesOn.now.value = { lines: [], isComplete: false };

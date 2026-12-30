@@ -1,14 +1,29 @@
 // An editable copy of something stored. What a person typed is theirs until it is saved, and every other field follows
 // what is stored, whoever changes it.
-import { computed, getCurrentInstance, inject, onScopeDispose, reactive, shallowReactive, shallowRef, watch } from 'vue';
+import {
+  computed,
+  effectScope,
+  getCurrentInstance,
+  inject,
+  onScopeDispose,
+  reactive,
+  shallowReactive,
+  shallowRef,
+  watch,
+  type EffectScope,
+  type InjectionKey,
+} from 'vue';
 import type { Outcome } from '@apackdev/state';
-import { isEqual } from '../utils/shared.ts';
-import { PAGE } from './place.ts';
+import { isEqual, isPlainObject } from '../utils/shared.ts';
 import { plainData } from './plain-data.ts';
+import { windowDrafts, type DraftStore } from './window-drafts.ts';
 import { windowMemory } from './window-memory.ts';
 
 /** The fields a person changed, each with its new value: `null` for one they cleared, as `ChangesOf` takes it */
 export type Edits<T> = { -readonly [Field in keyof T]?: undefined extends T[Field] ? T[Field] | null : T[Field] };
+
+/** @internal What a component is drawn for, a surface or a feature's settings, as the window says of all it draws for packs */
+export const _OWNER: InjectionKey<() => string> = Symbol('owner');
 
 type Failure = { readonly kind: string; readonly message: string };
 
@@ -29,7 +44,7 @@ export interface Draft<T extends object> {
   save<Value, Refusal extends Failure>(
     write: (changes: Edits<T>, whole: T) => Promise<Outcome<Value, Refusal>>,
   ): Promise<Outcome<Value, Refusal>>;
-  /** Gives up what was typed */
+  /** Gives up what was typed, also in something that was deleted meanwhile, which the source doesn't have any more */
   reset(): void;
 }
 
@@ -46,6 +61,8 @@ interface Kept {
   last?: Promise<void>;
   /** A mounted component edits it. A second one on the same thing has a draft of its own */
   isShown: boolean;
+  /** For as long as this goes on, what is unsaved of it is kept for when the window opens the next time */
+  keeping?: EffectScope;
 }
 
 /**
@@ -61,13 +78,17 @@ interface Kept {
  * ```
  *
  * A field the person hasn't touched shows what is stored, also when something else changes it. One they have keeps what
- * they typed until a save answers `ok`: opening another thing, going to another surface and a reconnect don't lose it.
- * Which thing it is a draft of is its `id`, so a source of something new has none: `useDraft(() => ({ label: '' }))`.
+ * they typed until a save answers `ok`: opening another thing, going to another surface, a reconnect and a restart of the
+ * app don't lose it. Which thing it is a draft of is its `id`, so a source of something new has none:
+ * `useDraft(() => ({ label: '' }))`. A secret is no field of one, since it is written to disk as it is typed.
  */
 export function useDraft<T extends object>(source: () => T | null | undefined): Draft<T> {
   const place = draftPlace();
   const memory = place === undefined ? new Map<string, unknown>() : windowMemory();
+  const drafts = place === undefined ? undefined : windowDrafts();
   const shown = shallowRef<Kept>();
+  /** What is shown, or was until the source had nothing any more */
+  let last: Kept | undefined;
   let name: string | undefined;
 
   const leave = () => {
@@ -86,7 +107,7 @@ export function useDraft<T extends object>(source: () => T | null | undefined): 
       if (shown.value && next === name) return takeStored(shown.value, stored);
       leave();
       name = next;
-      shown.value = takeUp(memory, name, stored);
+      last = shown.value = takeUp(memory, drafts, name, stored);
     },
     // At once, so an answer to a save finds what the save changed
     { immediate: true, flush: 'sync' },
@@ -126,10 +147,12 @@ export function useDraft<T extends object>(source: () => T | null | undefined): 
       return save as ReturnType<typeof write>;
     },
     reset() {
-      const draft = shown.value;
+      // One that another component shows by now is that one's
+      const draft = shown.value ?? (last?.isShown ? undefined : last);
       if (!draft) return;
       draft.failure = undefined;
       for (const field of Object.keys(editsOf(draft))) put(draft.fields, field, draft.stored[field]);
+      forget(memory, name!, draft);
     },
   };
 }
@@ -151,29 +174,57 @@ async function attempt(draft: Kept, write: Write): Promise<Outcome<unknown, Fail
   return outcome;
 }
 
-/** The draft kept under `name` when nobody shows it, or a new one */
-function takeUp(memory: Map<string, unknown>, name: string, stored: Row): Kept {
+/** The draft kept under `name` when nobody shows it, or a new one, with what was typed before the window opened */
+function takeUp(memory: Map<string, unknown>, drafts: DraftStore | undefined, name: string, stored: Row): Kept {
   const kept = memory.get(name) as Kept | undefined;
   if (kept && !kept.isShown) {
     kept.isShown = true;
     takeStored(kept, stored);
     return kept;
   }
+  const before = kept ? undefined : unsavedIn(drafts?.get(name));
   const draft: Kept = shallowReactive({
-    stored,
-    fields: reactive(plainData(stored)),
+    stored: before?.stored ?? stored,
+    fields: reactive(plainData(before?.fields ?? stored)),
     saves: 0,
     failure: undefined,
     last: undefined,
     isShown: true,
+    keeping: undefined,
   });
-  if (!kept) memory.set(name, draft);
+  if (before) takeStored(draft, stored);
+  if (!kept) {
+    memory.set(name, draft);
+    if (drafts) draft.keeping = keep(drafts, name, draft);
+  }
   return draft;
+}
+
+/** What is kept of a draft while it holds something unsaved: what was typed, and what was stored then */
+type Unsaved = Pick<Kept, 'stored' | 'fields'>;
+
+const unsavedIn = (kept: unknown): Unsaved | undefined =>
+  isPlainObject(kept) && isPlainObject(kept.stored) && isPlainObject(kept.fields) ? (kept as unknown as Unsaved) : undefined;
+
+/** Keeps what is unsaved of a draft, whoever shows it. When that ends, the draft is let go of */
+function keep(drafts: DraftStore, name: string, draft: Kept): EffectScope {
+  const keeping = effectScope(true);
+  keeping.run(() => {
+    watch(
+      (): Unsaved | undefined => (isDirty(draft) ? { stored: draft.stored, fields: plainData(draft.fields) } : undefined),
+      (unsaved) => drafts.set(name, unsaved),
+      { immediate: true },
+    );
+    onScopeDispose(() => drafts.set(name, undefined));
+  });
+  return keeping;
 }
 
 /** Lets a draft go once nobody shows it and it holds nothing unsaved */
 function forget(memory: Map<string, unknown>, name: string, draft: Kept): void {
-  if (!draft.isShown && draft.saves === 0 && !isDirty(draft) && memory.get(name) === draft) memory.delete(name);
+  if (draft.isShown || draft.saves > 0 || isDirty(draft) || memory.get(name) !== draft) return;
+  memory.delete(name);
+  draft.keeping?.stop();
 }
 
 /** Takes what is stored now into every field nobody changed */
@@ -204,13 +255,13 @@ const isDirty = (draft: Kept): boolean => Object.keys(editsOf(draft)).length > 0
 const asked = new WeakMap<object, number>();
 
 /**
- * Which draft this is of all in the window: the page, the component and which of its drafts. The component has the same
- * one when it is mounted again. Outside a component there is nothing to mount again, and none
+ * Which draft this is of all in the window: what it is drawn for, the component and which of its drafts. The component has
+ * the same one when it is mounted again. Outside a component there is nothing to mount again, and none
  */
 function draftPlace(): string | undefined {
   const component = getCurrentInstance();
   if (!component) return undefined;
   const nth = asked.get(component) ?? 0;
   asked.set(component, nth + 1);
-  return [inject(PAGE, undefined) ?? '', component.type.__name ?? component.type.name ?? '', nth].join(':');
+  return [inject(_OWNER, undefined)?.() ?? '', component.type.__name ?? component.type.name ?? '', nth].join(':');
 }

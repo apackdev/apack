@@ -61,6 +61,7 @@ const bridge = {
   selectDirectory: vi.fn<() => Promise<string | null>>(async () => '/chosen'),
   showItemInFolder: vi.fn(),
   relaunch: vi.fn(async () => {}),
+  eraseDrafts: vi.fn(async () => {}),
 };
 /** What the person answers to each question, in order: `instead` takes what it offers. Any more they back out of */
 let answers: (boolean | 'instead')[];
@@ -88,6 +89,7 @@ beforeEach(() => {
     fileUtils: { selectDirectory: bridge.selectDirectory },
     shell: { showItemInFolder: bridge.showItemInFolder },
     apiStatus: { relaunch: bridge.relaunch },
+    drafts: { erase: bridge.eraseDrafts },
   };
   Object.defineProperty(window, 'electronAPI', { configurable: true, value });
 });
@@ -419,21 +421,31 @@ describe('resetting', () => {
     await open();
     await press('Reset apack…');
     expect(prompts.confirmations).toMatchObject([{ action: 'Erase everything', danger: true }]);
-    for (const what of ['your content', 'images and files', 'settings', 'flow run history', 'API keys', "can't be undone"])
+    for (const what of [
+      'your content',
+      'unsaved changes',
+      'images and files',
+      'settings',
+      'flow run history',
+      'API keys',
+      "can't be undone",
+    ])
       expect(questions()[0]).toContain(what);
     expect(app.asked).toEqual([]);
   });
 
-  it('starts the app over once everything is erased, and asks for that where the window can’t', async () => {
+  it('starts the app over once everything is erased, what nobody saved too, and asks for that where the window can’t', async () => {
     const reset = underWay<void>();
     does.resetApp = reset.run;
     answers = [true, true];
     await open();
     await press('Reset apack…');
-    expect(bridge.relaunch).not.toHaveBeenCalled();
+    expect([bridge.eraseDrafts, bridge.relaunch].map(({ mock }) => mock.calls.length)).toEqual([0, 0]);
     reset.resolve();
     await settle();
     expect(bridge.relaunch).toHaveBeenCalledOnce();
+    // A window that closes says what is left in it
+    expect(bridge.eraseDrafts).toHaveBeenCalledBefore(bridge.relaunch);
     expect(prompts.notices).toEqual([]);
 
     Reflect.deleteProperty(window, 'electronAPI');
@@ -448,7 +460,7 @@ describe('resetting', () => {
     answers = [true];
     await open();
     await press('Reset apack…');
-    expect(bridge.relaunch).not.toHaveBeenCalled();
+    expect([bridge.eraseDrafts, bridge.relaunch].map(({ mock }) => mock.calls.length)).toEqual([0, 0]);
     // The app keeps how it ended, which the page shows
     expect(prompts.notices).toEqual([]);
   });

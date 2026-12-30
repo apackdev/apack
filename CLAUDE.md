@@ -105,9 +105,9 @@ current, and `await run.save({ id, changes })` is an `Outcome`.
 ## Data
 
 The app's data is one folder: the database (EARS, typed entities and the relations between them, over elmdb), run history,
-installed packs, encrypted keys. Only `resolveAppEnvironment` (`@apackdev/sdk/utils`) says where it is and which app this
-is: read no `NODE_ENV`, `PLAYWRIGHT_TEST` or platform path for that. A process that was told neither throws rather than
-fall back to production. A server started by hand gets a **copy** of the data.
+installed packs, encrypted keys, what was typed and isn't saved. Only `resolveAppEnvironment` (`@apackdev/sdk/utils`)
+says where it is and which app this is: read no `NODE_ENV`, `PLAYWRIGHT_TEST` or platform path for that. A process that
+was told neither throws rather than fall back to production. A server started by hand gets a **copy** of the data.
 
 `npm run dev` has its data and logs apart from an installed app's ([where](README.md#where-its-data-is)), and in a linked
 worktree a *profile* of its own, whose folder it prints. `npm run db:reset -- --force` empties it, the API keys too.

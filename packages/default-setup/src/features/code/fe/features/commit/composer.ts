@@ -2,7 +2,9 @@
 // amend of the last.
 import { given, type Read } from '@apackdev/state';
 import type { Trailer } from '@apackdev/git';
+import { surfaceDrafts } from '@apackdev/sdk/fe';
 import { state } from '#generated/fe.ts';
+import { ref } from '#generated/ref.ts';
 import { folderOf, inFolder } from '../../utils/in-folder.ts';
 import { confirmPublished } from './confirmations.ts';
 import { failed, type PartReport } from './reports.ts';
@@ -42,6 +44,17 @@ function endingOf(message: string): string | null {
   return paragraphs.length > 1 ? paragraphs.at(-1)! : null;
 }
 
+/** The messages being written, each in its folder */
+const drafts = surfaceDrafts(ref('code'));
+const draftIn = (directory: string) => `commit-message:${directory}`;
+
+/** What is written in a folder starts as what was left there, before another folder was open or the app was closed */
+export function leftIn({ directory }: Read<{ directory: string }>) {
+  const left = drafts.get(draftIn(directory));
+  const message = typeof left === 'string' ? left : '';
+  return { directory, message, ending: endingOf(message) };
+}
+
 /** The message as it is now, whose trailers are read where it may end with some */
 function written(message: string) {
   const ending = endingOf(message);
@@ -52,8 +65,14 @@ function written(message: string) {
 const without = (used: string, { message }: Read<ComposerShape['data']>) => (message.trim() === used.trim() ? written('') : undefined);
 
 export const composerState = state<ComposerShape, ComposerEvent>()({
-  data: { directory: given, message: '', ending: null, trailers: [] },
+  data: { directory: given, message: given, ending: given, trailers: [] },
   loads: (load) => ({
+    messageKept: load({
+      from: ['directory', 'message'],
+      args: ({ directory, message }) => ({ directory, message }),
+      work: ({ directory, message }) => drafts.set(draftIn(directory), message || undefined),
+      done: () => {},
+    }),
     trailers: load('sourceControl', 'readTrailers', {
       from: ['directory', 'ending'],
       // Under any subject, so that typing in that asks git nothing again

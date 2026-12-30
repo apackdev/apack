@@ -9,6 +9,7 @@ import { installAppMenu } from './modules/app-menu.ts';
 import { offerUpdates } from './modules/app-updates.ts';
 import { tellOfAttention } from './modules/attention.ts';
 import { installBrowser } from './modules/browser/BrowserManager.ts';
+import { keepDrafts } from './modules/drafts.ts';
 import { installMedia } from './modules/media.ts';
 import { servePacks } from './modules/pack-protocol.ts';
 import { guardAppPages } from './modules/page-guards.ts';
@@ -68,6 +69,7 @@ export async function initApp({ renderer, preload }: AppInitConfig): Promise<voi
   installMedia();
   servePacks();
   answerWindowRequests();
+  keepDrafts();
   tellOfAttention(openMainWindow);
   connectTerminalViews();
   installSpeechRecognition();

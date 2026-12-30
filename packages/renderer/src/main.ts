@@ -11,6 +11,7 @@ import { settingsPort } from '@/runtime/settings';
 import { hostFrontend } from '@/views/host-frontend';
 import { createAppShell } from '@/runtime/shell';
 import { bindRendererHost, onRendererDispose } from '@/runtime';
+import { openDrafts } from '@/runtime/drafts';
 import { fePacks } from '@/runtime/packs';
 import { handleVueError, installGlobalErrorHandling, reportRendererError } from '@/boot/errors';
 import { e2eSystems, type E2eSystems } from '@/transport/e2e-door';
@@ -44,6 +45,9 @@ runWindowStorageMigrations(localStorage, __APP_VERSION__);
 // among them — is loaded by the shell once the bus says which packs are running, through one path.
 fePacks.registerPackFE(hostFrontend);
 
+// What was typed in this window and not saved is read before anything can draw it
+const drafts = await openDrafts(initialSurfaceId);
+
 // The SDK's frontend code (lookups, navigation, sends) reaches this window's app from here on:
 // bound before the application actor is created, since creating it builds its surfaces' state, and before any
 // external pack frontend loads
@@ -51,7 +55,7 @@ fePacks.registerPackFE(hostFrontend);
 // initializer, and this one cannot have one until the actor exists. prefer-const misses the closure read.
 // eslint-disable-next-line prefer-const
 let createdApplication: typeof applicationState | undefined;
-bindRendererHost(() => createdApplication?.system);
+bindRendererHost(() => createdApplication?.system, drafts);
 
 // The shell starts with the surfaces registered above, its default the one a pack claims
 export const applicationState = createAppShell(

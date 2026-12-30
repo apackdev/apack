@@ -103,6 +103,19 @@ and where that is drawn, and hears what each page says of itself. Nothing here o
   app that a test starts as a person would. Bring a window to the front with `showWindow` (`src/app-window.ts`), and
   show a notification only where `canNotify()` (`notify-access.ts`) says so.
 
+## What was typed and isn't saved (`src/modules/drafts.ts`)
+
+**Nothing asks before the app quits, and nothing waits for a window then.** A window hands over what is typed within a
+second, and what is left as it closes (`runtime/drafts.ts` in the renderer). It is in a file before anything else is
+heard, so a crash loses that second at most, and the next window reads it before it draws anything.
+
+- Each window has its own, since two may hold different texts of the same thing. No popout opens with the app, so what is
+  left of theirs is the main window's as that starts. Until then it waits for the popout, and the main window says so.
+- The files are readable by this user alone and not encrypted, as the data is. **What a person typed goes into no log**,
+  also when a file of it can't be read.
+- When nothing can be written, the window tells the person while they can still save.
+- When everything is erased they go too, and none is kept until the app has started again, whatever a window still holds.
+
 ## The tour (`src/modules/tour.ts`)
 
 Whoever wants to be shown around gets a copy of the app: this app once more, started with `APACK_TOUR=1` over a folder

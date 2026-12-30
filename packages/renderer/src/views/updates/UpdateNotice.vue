@@ -25,7 +25,7 @@
         </ul>
       </div>
       <p v-if="!underWay.isComplete" class="late text-fg-muted">Still checking what is going on…</p>
-      <p class="text-fg-muted">Save your work first: what isn't saved is lost.</p>
+      <p class="text-fg-muted">Your unsaved changes are kept.</p>
     </template>
   </div>
   <div class="flex shrink-0 justify-end gap-2 border-t border-line px-4 py-2">

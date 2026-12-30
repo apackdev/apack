@@ -111,7 +111,7 @@
 import { computed, onBeforeUnmount, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue';
 import type { Editor } from '@tiptap/core';
 import { CornerDownLeft, EllipsisVertical, Hash, Mic, MicOff, Paperclip, Sparkle, Square } from 'lucide-vue-next';
-import { focusUnlessCovered, notify, useSurfaceDraft } from '@apackdev/sdk/fe';
+import { focusUnlessCovered, notify, useSurfaceDraft, useSurfaceMemory } from '@apackdev/sdk/fe';
 import { useExternalFileDrag } from '@apackdev/ui/composables/useExternalFileDrag';
 import { DOUBLE_ESC_MS } from '@apackdev/ui/components/tiptap/composables/createEditorKeyboard';
 import { commandIn } from '@apackdev/ui/components/tiptap/extensions/command-suggestion';
@@ -279,7 +279,7 @@ function addReference() {
 const focus = () => field.value?.focus('end');
 
 /** Whether they were in it as it was taken away, to be drawn anew once the server was restarted. A window opens with them here */
-const hadKeys = useSurfaceDraft(featureRef('threads'), 'message-keys', true);
+const hadKeys = useSurfaceMemory(featureRef('threads'), 'message-keys', true);
 onBeforeUnmount(() => {
   hadKeys.value = card.value!.contains(document.activeElement);
 });

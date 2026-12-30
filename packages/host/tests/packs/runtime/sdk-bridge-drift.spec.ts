@@ -77,6 +77,7 @@ const UNBRIDGED_BY_POLICY = new Map<string, string>([
   // What a running process published and whether it is still there: the app's own plumbing. A pack reaches a
   // running app through the app, never by reading what it left on disk.
   ['@apackdev/host/process-liveness', 'app plumbing: the locks, staging dirs and port file the app itself writes'],
+  ['@apackdev/host/private-file', 'app plumbing: how the app writes what only the user may read'],
   // The user's API keys with their values: only the API and host services use it, packs get services.secrets (no values)
   ['@apackdev/host/secrets', 'host store of API key values, never handed to packs'],
   // The app's HostRuntime, which the API binds; packs reach its services through services (runHistory, inference, secrets)

@@ -77,7 +77,7 @@ export const fileTabs = (tabs: Read<Tabs<CodeTab>>): Read<TabOf<'file'>>[] => al
 
 /**
  * What of the tabs is stored: files and terminals, which are there again the next time. A change is one of what a
- * repository was at, and what is typed is gone with the window
+ * repository was at, and what is typed into a tab is kept apart from it (`kept-texts.ts`)
  */
 export function storedTabs(tabs: Read<Tabs<CodeTab>>): Tabs<CodeTab> {
   const isStored = ({ kind }: Read<CodeTab>) => kind === 'file' || kind === 'terminal';
