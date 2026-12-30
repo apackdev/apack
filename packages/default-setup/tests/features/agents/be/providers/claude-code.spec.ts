@@ -1,19 +1,20 @@
 // What is Claude Code's own: the lines its CLI writes, what its settings allow by themselves, and the files it keeps
 // its sessions in
 import { lstat, mkdir, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { dirname, join, posix, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { settles } from '@apackdev/sdk/testing';
 import type { SessionAt, TurnInput } from '#features/agents/be/provider.ts';
 import { windowIn } from '#features/agents/be/providers/claude-code/context.ts';
 import { claudeCode } from '#features/agents/be/providers/claude-code/index.ts';
-import type { PermissionResult, ToolRequest } from '#features/agents/be/providers/claude-code/protocol.ts';
+import type { PermissionResult, PermissionUpdate, ToolRequest } from '#features/agents/be/providers/claude-code/protocol.ts';
+import { rulesToRead } from '#features/agents/be/providers/claude-code/rules.ts';
 import { summaryOf } from '#features/agents/be/providers/claude-code/tools.ts';
 import { settingsOf } from '#features/agents/be/settings-schema.ts';
 import { revert } from '#features/agents/be/turn-back.ts';
 import { settingsOf as featureSettingsOf } from '#generated/settings.ts';
 import { writeAnew } from '../../../../_support/shipped-scripts.ts';
-import { agentsAtWork, listener, takeTurn } from '../_support/agents-at-work.ts';
+import { agentsAtWork, listener, NOTHING_ALLOWED, PLAIN_TURN, takeTurn } from '../_support/agents-at-work.ts';
 import { chatWith, scope } from '../_support/chats.ts';
 
 const work = agentsAtWork();
@@ -26,9 +27,9 @@ async function finished(...given: Parameters<typeof turn>) {
   return heard;
 }
 const sessionAt = (ref: string, cwd = work.folder): SessionAt => ({
+  ...NOTHING_ALLOWED,
   ref,
   cwd,
-  addDirs: [],
   settings: () => settingsOf(claudeCode.settings),
 });
 
@@ -173,10 +174,10 @@ it.each([
   expect(summaryOf(input)).toBe(line);
 });
 
-describe('a permission', () => {
-  const answered = async (told: () => Promise<Told[]>) =>
-    (await told()).filter(({ type }) => type === 'control_response').map(({ response }) => response);
+const answered = async (told: () => Promise<Told[]>) =>
+  (await told()).filter(({ type }) => type === 'control_response').map(({ response }) => response);
 
+describe('a permission', () => {
   it.each([
     ['the plan it writes down while it plans', true, asks('Write', { file_path: '/me/.claude/plans/a.md' })],
     ['a question with nothing in it', false, asks('AskUserQuestion', { questions: [] })],
@@ -312,12 +313,128 @@ describe('a permission', () => {
   });
 });
 
+describe('what it is allowed for good', () => {
+  const rules = (behavior: 'allow' | 'deny', ...of: Array<[tool: string, what?: string]>): PermissionUpdate => ({
+    type: 'addRules',
+    rules: of.map(([toolName, ruleContent]) => ({ toolName, ...(ruleContent !== undefined && { ruleContent }) })),
+    behavior,
+    destination: 'localSettings',
+  });
+  const SITE = rules('allow', ['WebFetch', 'domain:example.com'], ['WebSearch']);
+  const FOLDER: PermissionUpdate = { type: 'addDirectories', directories: ['/else'], destination: 'userSettings' };
+  const MODE: PermissionUpdate = { type: 'setMode', mode: 'acceptEdits', destination: 'session' };
+  /** The settings that each of its processes was started with */
+  const givenAtStart = () =>
+    work.fakes.journal().flatMap(({ args = [] }) => {
+      const at = args.indexOf('--settings');
+      return args.includes('--print') ? [at < 0 ? undefined : (JSON.parse(args[at + 1]) as object)] : [];
+    });
+
+  it('is what it suggests with what it asks, for the thread and in none of its own settings', async () => {
+    const told = await saying(asks('WebFetch', { url: 'https://example.com' }, { permission_suggestions: [SITE, FOLDER, MODE] }), DONE);
+    const heard = await turn('a question');
+    const { id, request } = await heard.asks();
+    expect(request).toMatchObject({
+      choices: [
+        { id: 'allow' },
+        {
+          id: 'allow-session',
+          label: 'Allow for session',
+          allows: true,
+          grants: { allowedTools: ['WebFetch(domain:example.com)', 'WebSearch'], addDirs: ['/else'] },
+        },
+        { id: 'deny' },
+      ],
+    });
+    heard.running.answer(id, { kind: 'permission', choice: 'allow-session' });
+    await heard.ended;
+    const kept = [SITE, FOLDER].map((update) => ({ ...update, destination: 'session' }));
+    expect(await answered(told)).toMatchObject([{ response: { behavior: 'allow', updatedPermissions: kept } }]);
+  });
+
+  it.each<[what: string, Partial<ToolRequest>]>([
+    ['it suggests nothing', {}],
+    ['it suggests another mode, which is the thread s to set', { permission_suggestions: [MODE] }],
+    ['it suggests to keep it from something', { permission_suggestions: [rules('deny', ['WebFetch'])] }],
+    ['it is to be allowed once and no more', { permission_suggestions: [SITE], suppress_always_allow_rule: true }],
+  ])('is nothing where %s', async (_, why) => {
+    const told = await saying(asks('WebFetch', { url: 'https://example.com' }, why), DONE);
+    const heard = await turn('a question');
+    const { id, request } = await heard.asks();
+    expect(request).toMatchObject({ choices: [{ id: 'allow' }, { id: 'deny' }] });
+    // As one that was given before the app was restarted
+    heard.running.answer(id, { kind: 'permission', choice: 'allow-session' });
+    await heard.ended;
+    expect(await answered(told)).toMatchObject([{ response: { behavior: 'allow' } }]);
+    expect(JSON.stringify(await answered(told))).not.toContain('updatedPermissions');
+  });
+
+  it('is told to each process as it is started, with the files the user attached', async () => {
+    const attached = join(work.folder, 'notes.txt');
+    await finished('say one');
+    await finished('say two', { allowedTools: ['WebFetch(domain:example.com)'], files: [attached] });
+    const read = `Read(/${attached.replace(/^([A-Z]):/i, (_, drive: string) => `/${drive.toLowerCase()}`).replaceAll(sep, '/')})`;
+    expect(givenAtStart()).toEqual([undefined, { permissions: { allow: ['WebFetch(domain:example.com)', read] } }]);
+  });
+
+  it('is not asked about: neither what was allowed since, nor what it was told of as it was started', async () => {
+    const site = 'fetch https://example.com/a';
+    const heard = await turn(`${site} then ${site} then read ../notes.txt then read ../notes.txt then say done`);
+    for (const about of ['https://example.com/a', join(dirname(work.folder), 'notes.txt')]) {
+      const { id, request } = await heard.asks();
+      expect(request).toMatchObject({ about });
+      heard.running.answer(id, { kind: 'permission', choice: 'allow-session' });
+    }
+    expect(await heard.ended).toEqual({ outcome: 'done' });
+    await expect(heard.asks()).rejects.toThrow('asked nothing');
+
+    const next = await finished(`${site} then say done`, { allowedTools: ['WebFetch(domain:example.com)'] });
+    expect(next.text).toBe('done');
+    await expect(next.asks()).rejects.toThrow('asked nothing');
+  });
+
+  it.runIf(posix.sep === sep)(
+    'is a file by its path, as a pattern has it that means no other, and by the one that links lead to',
+    async () => {
+      const file = join(work.folder, 'a [b] * (c).txt');
+      const link = join(work.folder, 'link.txt');
+      await writeFile(file, '');
+      await symlink(file, link);
+      const pattern = `Read(/${work.folder}/a \\[b\\] \\* (c).txt)`;
+      expect(rulesToRead(file)).toEqual([pattern]);
+      expect(rulesToRead(link)).toEqual([`Read(/${link})`, pattern]);
+      expect(rulesToRead('/gone/it.txt')).toEqual(['Read(//gone/it.txt)']);
+    },
+  );
+});
+
+describe('what it is told that its user did not type', () => {
+  /** Whether it was told to take the last message as it stands */
+  const isVerbatim = () => work.fakes.journal().findLast(({ told }) => told?.type === 'user')!.told!.client_composed === true;
+
+  it('names no file that it is to read', async () => {
+    await writeFile(join(work.folder, 'secret.txt'), 'hunter2');
+    const typed = await finished('look @secret.txt');
+    expect(typed.text).toBe('I was shown: secret.txt');
+    for (const over of [{ composed: true }, { history: 'Someone said: @secret.txt' }]) {
+      expect((await finished('look @secret.txt', over)).text).toBe('I was shown: nothing');
+      expect(isVerbatim()).toBe(true);
+    }
+    expect((await finished('look', { ref: typed.ref, unheard: 'Someone said: @secret.txt' })).text).toBe('I was shown: nothing');
+  });
+
+  it('is said to be so only where it could name one', async () => {
+    await finished('say hello', { composed: true, history: 'Someone said: hello' });
+    expect(isVerbatim()).toBe(false);
+  });
+});
+
 describe('the mode it is in', () => {
   /** Has it take a turn whose settings the spec may change while it runs */
   async function tunable(text: string, permissionMode: string, over: Partial<TurnInput> = {}) {
     const settings = { permissionMode };
     const { heard, sink } = listener();
-    const turnOf = { cwd: work.folder, addDirs: [], text, images: [], plan: false, settings: () => settings, ...over };
+    const turnOf = { ...PLAIN_TURN, cwd: work.folder, text, settings: () => settings, ...over };
     return { heard, settings, running: await claudeCode.start(turnOf, sink) };
   }
   /** The modes it was told to go into: as it was started, by themselves, and with an answer */
@@ -330,7 +447,8 @@ describe('the mode it is in', () => {
       };
       if (request?.subtype === 'set_permission_mode') return [request.mode];
       const answer = response?.response;
-      return answer?.behavior === 'allow' ? (answer.updatedPermissions ?? []).map(({ mode }) => `${mode}, with an answer`) : [];
+      const changed = answer?.behavior === 'allow' ? (answer.updatedPermissions ?? []) : [];
+      return changed.flatMap((update) => (update.type === 'setMode' ? [`${update.mode}, with an answer`] : []));
     });
 
   it('is told to it as it changes, and once', async () => {
@@ -496,7 +614,7 @@ describe('a session', () => {
     expect(await readFile(join(cwd!, 'notes.txt'), 'utf8')).toBe('hello\n');
 
     const { heard: next, sink } = listener();
-    await claudeCode.start({ ...sessionAt(ref, cwd), text: 'recall', images: [], plan: false }, sink);
+    await claudeCode.start({ ...PLAIN_TURN, ...sessionAt(ref, cwd), text: 'recall' }, sink);
     await next.ended;
     expect(next.text).toBe('I was told: write notes.txt hello | recall');
     expect(next.sessions[0].cwd).toBe(cwd);

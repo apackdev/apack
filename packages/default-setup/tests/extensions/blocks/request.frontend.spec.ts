@@ -192,6 +192,19 @@ function answered(): unknown {
 }
 
 describe('a permission', () => {
+  it('says what a choice covers for the rest of the thread, and has a screen reader say it with the choice', async () => {
+    const grants = { allowedTools: ['WebFetch(domain:example.com)'], addDirs: ['/work/state'] };
+    const forSession = { id: 'allow-session', label: 'Allow for session', allows: true, grants };
+    await show({ ...COMMAND, choices: [COMMAND.choices[0], forSession, COMMAND.choices.at(-1)!] });
+    const note = '“Allow for session” covers WebFetch(domain:example.com), /work/state for the rest of this thread.';
+    const said = document.getElementById(byRole('button', 'Allow for session').getAttribute('aria-describedby')!)!;
+    expect(said.textContent!.trim().replace(/\s+/g, ' ')).toBe(note);
+    expect(byRole('button', 'Allow').hasAttribute('aria-describedby')).toBe(false);
+
+    await choose('Allow for session');
+    expect(answered()).toEqual({ kind: 'permission', choice: 'allow-session' });
+  });
+
   it('says what it is for, and is given or refused by the choices of the agent', async () => {
     const { root, props } = await show(COMMAND);
     expect(root.textContent).toContain('npm test -- --run');

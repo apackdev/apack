@@ -13,32 +13,15 @@ import type {
   ControlResponseLine,
   PermissionResult,
   ResultLine,
+  ToolRequest,
   UserLine,
 } from './protocol.ts';
 import { requestFor, resultOf, writesPlan } from './requests.ts';
+import { rulesToRead } from './rules.ts';
 import { idOf, resuming } from './session-ref.ts';
 import { hasSession } from './sessions.ts';
 import { BYPASS } from './settings.ts';
 import { createToolReader, textOf } from './tools.ts';
-
-/** The tools that change nothing and reach nothing of the user's, which it never asks about */
-const READ_ONLY_TOOLS = [
-  'Read',
-  'Glob',
-  'Grep',
-  'WebSearch',
-  'WebFetch',
-  'Agent',
-  'ToolSearch',
-  'TaskList',
-  'TaskGet',
-  'TaskOutput',
-  'CronList',
-  'LSP',
-  'ListMcpResources',
-  'ReadMcpResource',
-  'SyntheticOutput',
-];
 
 /** The mode in which it makes a plan and changes nothing. Which one comes after that, the session is set to */
 const PLANNING = 'plan';
@@ -62,35 +45,42 @@ type Content =
 interface Opening {
   args: string[];
   content: Content;
+  /** The content is to be taken as it stands */
+  verbatim?: boolean;
 }
 
 export async function startTurn(turn: TurnInput, sink: TurnSink): Promise<RunningTurn> {
-  const { ref, cwd, images, text } = turn;
+  const { ref, cwd } = turn;
   const { model, effort, worktree } = turn.settings();
   const advice = await promptText(turn.plan ? 'advice-planning' : 'advice-editing');
   const instructions = [turn.instructions, advice].filter(Boolean).join('\n\n');
+  const allow = [...turn.allowedTools, ...turn.files.flatMap(rulesToRead)];
   const args = [
     ...(model ? ['--model', String(model)] : []),
     ...(effort ? ['--effort', String(effort)] : []),
-    '--allowed-tools',
-    ...READ_ONLY_TOOLS,
+    ...(allow.length > 0 ? ['--settings', JSON.stringify({ permissions: { allow } })] : []),
     ...(instructions ? ['--append-system-prompt', instructions] : []),
     ...(turn.addDirs.length > 0 ? ['--add-dir', ...turn.addDirs] : []),
   ];
-  const afresh: Opening = {
-    args: [...args, ...(worktree ? ['--worktree'] : [])],
-    content: contentOf(above(turn.history, text), images),
-  };
+  const afresh: Opening = { args: [...args, ...(worktree ? ['--worktree'] : [])], ...tellingOf(turn, turn.history) };
   const goesOn = ref !== undefined && (await hasSession({ ref: idOf(ref), cwd }));
   const running = await converse(turn, sink, {
-    opening: goesOn ? { args: [...args, ...resuming(ref)], content: contentOf(above(turn.unheard, text), images) } : afresh,
+    opening: goesOn ? { args: [...args, ...resuming(ref)], ...tellingOf(turn, turn.unheard) } : afresh,
     ...(goesOn && { otherwise: afresh }),
   });
   if (ref !== undefined && !goesOn) sink.startsOver();
   return running;
 }
 
-const above = (before: string | undefined, text: string) => (before ? `${before}\n\n${text}` : text);
+/**
+ * What it is told, with what was said before above it. In the place of an `@` and a path the CLI puts what is in that file, and
+ * asks nobody, for it takes a message for what its user typed. One that holds words of others is said to be taken as it stands.
+ * That also keeps the CLI from naming its skills with the message, so it is said only where there is an `@`
+ */
+function tellingOf({ text, composed, images }: TurnInput, before: string | undefined): Pick<Opening, 'content' | 'verbatim'> {
+  const said = before ? `${before}\n\n${text}` : text;
+  return { content: contentOf(said, images), verbatim: (composed || before !== undefined) && said.includes('@') };
+}
 
 function contentOf(text: string, images: TurnImage[]): Content {
   if (images.length === 0) return text;
@@ -115,14 +105,19 @@ export async function converse(
   let mode = told;
   let mayBypass = true;
 
-  const begin = async ({ args, content }: Opening) => {
+  const begin = async ({ args, content, verbatim }: Opening) => {
     if (!plan) told = mode = setTo();
     const started = await startAgent(claude, [...STREAMING, '--permission-mode', mode, ...(mayBypass ? [MAY_BYPASS] : []), ...args], {
       cwd,
       env: claudeEnv,
     });
     started.write({ type: 'control_request', request_id: 'initialize', request: { subtype: 'initialize', hooks: {} } });
-    started.write({ type: 'user', message: { role: 'user', content }, parent_tool_use_id: null });
+    started.write({
+      type: 'user',
+      message: { role: 'user', content },
+      parent_tool_use_id: null,
+      ...(verbatim && { client_composed: true }),
+    });
     return started;
   };
 
@@ -133,8 +128,8 @@ export async function converse(
     cli = await beginning;
   };
   let stopped = false;
-  /** What each tool it asked about, and was not answered on, would be called with */
-  const asked = new Map<string, Record<string, unknown>>();
+  /** What it asked to use its tools for, and was not answered on */
+  const asked = new Map<string, ToolRequest>();
   /** What it was asked and has not answered */
   const waiting = new Map<string, PromiseWithResolvers<Record<string, unknown>>>();
 
@@ -160,17 +155,15 @@ export async function converse(
 
   const askUser = ({ request_id: id, request: { subtype, tool_name: tool, input = {}, ...why } }: ControlRequestLine) => {
     if (subtype !== 'can_use_tool' || !tool) return void refuse(id, `apack does not answer ${subtype}`);
+    const request: ToolRequest = { ...why, tool_name: tool, input };
     const planning = mode === PLANNING;
-    const request =
-      planning && writesPlan(tool, input)
-        ? undefined
-        : requestFor({ ...why, tool_name: tool, input }, { permissionMode: setTo(), planning });
-    if (!request) {
+    const asks = planning && writesPlan(request) ? undefined : requestFor(request, { permissionMode: setTo(), planning });
+    if (!asks) {
       respond(id, { behavior: 'allow', updatedInput: input });
       return;
     }
-    asked.set(id, input);
-    sink.request(id, request);
+    asked.set(id, request);
+    sink.request(id, asks);
   };
   const ask = (line: ControlRequestLine) => {
     try {
@@ -206,12 +199,12 @@ export async function converse(
 
   return {
     answer(requestId, answer) {
-      const input = asked.get(requestId);
-      if (!input) return;
+      const request = asked.get(requestId);
+      if (!request) return;
       asked.delete(requestId);
       const isPlanned = answer.kind === 'plan' && answer.decision === 'approve';
       const next = mode === PLANNING && !isPlanned ? PLANNING : setTo();
-      respond(requestId, resultOf(answer, input, next === mode ? undefined : next));
+      respond(requestId, resultOf(answer, request, next === mode ? undefined : next));
       told = mode = next;
     },
     async retune() {

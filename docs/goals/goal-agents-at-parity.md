@@ -64,10 +64,9 @@ Entry points: `packages/default-setup/src/features/agents` (`be/provider.ts`, `b
 - Phase 1 is under way on the branch `session/agents-parity-plan`, which has this document,
   [the design](../plans/agent-sessions-that-stay-open.md) and
   [the decision](../references/adr/agents-by-their-own-protocol.md) too.
-- Written, by what is documented, and passing with the fake programs: *What Claude Code asks all the same* and *What Codex
-  asks all the same*.
-- Next, by what is documented: *What is read and fetched unasked*, *Taking a Codex thread back*, *Why nothing happens* and *A
-  wide table*. Then the script.
+- Written, by what is documented, and passing with the fake programs: *What Claude Code asks all the same*, *What Codex asks
+  all the same* and *What is read and fetched unasked*.
+- Next, by what is documented: *Taking a Codex thread back*, *Why nothing happens* and *A wide table*. Then the script.
 - The script starts the installed programs, which takes the owner's word once ([open decision 1](#open)). All that is written
   but *A wide table* is done once [its recording](../plans/agent-sessions-that-stay-open.md#recordings-of-the-real-programs)
   shows it, and the other changes begin with theirs.
@@ -123,7 +122,7 @@ Desktop, "CLI" Claude Code in a terminal.
 | | What a person can do | Elsewhere | Here with Claude Code, 2026-12-30 | Here with Codex |
 |---|---|---|---|---|
 | **1** | Be asked what the agent still asks in the mode they chose | both | Written, to be recorded: asked with its reason, and another mode holds at once | Written, to be recorded: asked, for an agent that Codex started too. *Auto-review* holds at once, from 0.156.0 on |
-| | Be asked before it reads elsewhere, and before it fetches from a site | both | Never asked, in any mode | It reads all. Its commands have no network until that is switched on, and it searches the web, in cached pages, from the start |
+| | Be asked before it reads elsewhere, and before it fetches from a site | both | Written, to be recorded: asked about each, and before it searches the web, once or for the rest of the thread | It reads all. Its commands have no network until that is switched on, and it searches the web, in cached pages, from the start |
 | | Be asked before a repository's own programs run | CLI | Never asked. Its hooks and its MCP servers start with the first turn | Never asked, and the first turn can mark the repository as trusted |
 | | Take a conversation back, or go on from the middle of it | both | Done | Broken since Codex 0.156.0: it starts again, and is told what is left |
 | | See what a turn cost, and all of them together | CLI | Wrong: a turn after the first counts all before it again, and Usage adds those up. The tokens leave out the agents it started | It tells no cost |
@@ -192,15 +191,17 @@ shows what they go by:
   (`app-server.ts`). *Auto-review* is told to a turn under way (`turn/settings/update`, experimental, from 0.156.0 on), and
   answers nothing that is open: it says who decides, and allows nothing by itself. `/bypass` and a goal, which takes a Claude
   Code session into *Everything*, say what is asked all the same.
-- *What is read and fetched unasked.* `READ_ONLY_TOOLS` in `be/providers/claude-code/turn.ts` allows `Read` and `WebFetch`
-  from the start, in every mode, as tools that Claude Code never asks about. By its documentation it asks before it reads
-  most files outside its folders, and in *Edits* too before it fetches from a site that isn't allowed yet. With both let
-  through, a web page or a file with instructions in it can have an agent carry away what it reads, since an address can hold
-  that, and nobody is asked. The list goes, and with it the yes to every web search. What is asked can also be allowed for the
-  rest of the thread, by what the program proposes with it (`permission_suggestions`): the answer hands that back
-  (`updatedPermissions`), the session's row keeps it, and each start is given it. And in the place of an `@` and a path in a
-  message the program puts that file's content, and asks nobody either. A message in which the app put a page, or what another
-  agent said, says that it was composed (`client_composed`), which keeps the program from that.
+- *What is read and fetched unasked* (written). A web page or a file with instructions in it can have an agent carry away
+  what it reads, since an address can hold that. So Claude Code is told of nothing it may do unasked but what the thread
+  allowed, and asks by its own rules: before it reads most files outside its folders, before it searches the web, and before
+  it fetches from a site, in *Edits* too. *Allow for session* stands beside *Allow* where the program proposes with what it
+  asks how not to be asked again (`permission_suggestions`). The answer hands that back (`updatedPermissions`), the session's
+  row keeps it, each start is given it (`rules.ts`), and the session's panel lists it and takes it back. A file that is
+  attached can be read for that turn wherever it is, and nothing else opens with it. And in the place of an `@` and a path
+  the program puts that file's content, asking nobody, for it takes a message for what its user typed. One that holds a page,
+  what another agent said, or the words of a flow or of a plan says that it was composed (`client_composed`), and then no
+  file is read for it. That also keeps the program from naming its skills as the turn begins, so it is said only where there
+  is an `@`.
 - *The programs a repository names.* With `--print`, Claude Code runs the hooks of `.claude/settings.json` and starts the
   servers of `.mcp.json` in a folder that nobody trusted, and says so in its documentation. Codex marks a repository as
   trusted by itself, as a thread is started in it, where its configuration says nothing of it. So before an agent is started
@@ -250,7 +251,8 @@ shows what they go by:
   *Everything*. A mode that is chosen in the middle of a turn is told to the program.
 - What an agent asks that Codex started is the person's to answer.
 - A file outside the folder is asked about in *Ask*, and so is a site, in *Edits* too; each once only where the thread allows
-  it. A message in which the app put a page says that it was composed.
+  it, and again once that is taken back. A file that is attached is read, and the one beside it is asked about. A message in
+  which the app put a page says that it was composed.
 - A first turn in a repository with a hook starts no process before the answer, which an end-to-end test gives. A second one
   does not ask again, `/mcp` starts nothing there, and nobody is asked about a repository with nothing to run.
 - A Codex thread that was taken back, or gone on with from the middle, knows what is left and nothing else.

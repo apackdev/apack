@@ -9,7 +9,7 @@ export const claudeSettings: SettingsSchema = {
     permissionMode: {
       type: 'string',
       title: 'Permissions',
-      description: 'What the agent may do without asking: only read, edit the files in its folder too, or nearly anything.',
+      description: 'What the agent may do without asking: only read the files in its folder, edit them too, or nearly anything.',
       default: 'acceptEdits',
       enum: ['default', 'acceptEdits', BYPASS],
       'x-labels': { default: 'Ask', acceptEdits: 'Edits', [BYPASS]: 'Everything' },

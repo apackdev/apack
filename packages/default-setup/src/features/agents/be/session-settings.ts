@@ -5,6 +5,7 @@ import type { SessionInput } from './provider.ts';
 import { providerOf } from './providers/index.ts';
 import { sessionById, type SessionChange } from './repository.ts';
 import { settingsOf } from './settings-schema.ts';
+import type { Grants } from './types.ts';
 import type { AgentSession } from '../entities.ts';
 
 export function settingsNow({ provider: id, settings, goal }: AgentSession): Record<string, unknown> {
@@ -17,11 +18,12 @@ export const needsWorktree = (session: AgentSession): boolean => session.worktre
 
 /** A session as its provider is given it, but for what the agent calls it. It has to have a folder by now */
 export function inputOf(session: AgentSession): Omit<SessionInput, 'ref'> {
-  const { id, thread, cwd, addDirs = [] } = session;
+  const { id, thread, cwd, addDirs = [], allowedTools = [] } = session;
   const instructions = query.ids(thread).ofType('Thread').first(['instructions'])?.instructions;
   return {
     cwd: cwd!,
     addDirs,
+    allowedTools,
     ...(instructions && { instructions }),
     settings: () => {
       const now = sessionById(id) ?? session;
@@ -29,6 +31,12 @@ export function inputOf(session: AgentSession): Omit<SessionInput, 'ref'> {
     },
   };
 }
+
+/** What a session's agent may do without asking once it is allowed `more` */
+export const withGrants = ({ allowedTools = [], addDirs = [] }: AgentSession, more: Grants): Grants => ({
+  allowedTools: [...new Set([...allowedTools, ...more.allowedTools])],
+  addDirs: [...new Set([...addDirs, ...more.addDirs])],
+});
 
 /** Whether it is set to ask for as little as its agent can */
 export function asksLeast(session: AgentSession): boolean {

@@ -15,7 +15,7 @@
       :tone="choice === request.choices[0] ? 'accent' : 'neutral'"
       :loading="sent?.choice === choice.id"
       :disabled="sending && sent?.choice !== choice.id"
-      :aria-describedby="choice.settings && `${id}-${choice.id}`"
+      :aria-describedby="choice.settings || choice.grants ? `${id}-${choice.id}` : undefined"
       @click="$emit('answer', { kind: 'permission', choice: choice.id })"
       >{{ choice.label }}</Button
     >
@@ -28,6 +28,10 @@
           :settings="choice.settings"
           :schema="asker?.settings"
         />
+        <p v-if="choice.grants" :id="`${id}-${choice.id}`" class="break-words text-xs text-fg-subtle">
+          “{{ choice.label }}” covers <span class="font-mono">{{ Object.values(choice.grants).flat().join(', ') }}</span> for the rest of
+          this thread.
+        </p>
       </template>
     </template>
   </ChoicesOrWords>

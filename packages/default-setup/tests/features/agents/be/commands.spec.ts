@@ -129,6 +129,8 @@ describe('what is said', () => {
       await one.quiet();
     });
     expect(messages(byFlow)).toEqual([]);
+    // The agent is told that nobody typed it
+    expect(one.turns().map(({ composed }) => composed)).toEqual([undefined, true]);
   });
 });
 
@@ -294,6 +296,21 @@ describe('what a window reads', () => {
     transact(() => changeSession(one.session().id, { settings: claude.strict, goal: { text: 'All of it', state: 'active', turns: 1 } }));
     const held = claude.provider.towardsGoal!;
     await settles(() => expect(read()).toMatchObject([{ settings: held, plan: false, fixed: Object.keys(held) }, { plan: true }]));
+  });
+
+  it('is what the agent was allowed in the thread, until that is taken back', async () => {
+    const app = await openApp();
+    const one = chatWith(work, claude.provider);
+    const allowed = { allowedTools: ['WebFetch(domain:example.com)', 'WebSearch'], addDirs: ['/work/state'] };
+    transact(() => changeSession(one.session().id, allowed));
+    const view = app.watchView<SessionInfo[]>('agents', 'sessions', { threadId: one.thread });
+    await settles(() => expect(view.updates.at(-1)).toMatchObject({ value: [allowed] }));
+
+    const revoke = (grant: string) => app.asked('revoke', { threadId: one.thread, agent: claude.provider.id, grant });
+    for (const grant of ['WebSearch', '/work/state', 'Bash(rm:*)']) expect(await revoke(grant)).toMatchObject({ ok: true });
+    await settles(() =>
+      expect(view.updates.at(-1)).toMatchObject({ value: [{ allowedTools: ['WebFetch(domain:example.com)'], addDirs: [] }] }),
+    );
   });
 
   it('is whether the next turn plans as new threads do, for a thread where nothing was said yet of it', async () => {

@@ -36,7 +36,7 @@ export function standInFor(agent: AgentProvider, pause: Pause = (ms, signal) => 
     compact: (session, sink) =>
       perform(({ say }) => say('A stand-in has nothing to shorten.'), {
         agent: id,
-        turn: { ...session, text: '', images: [], plan: false },
+        turn: { ...session, text: '', composed: false, images: [], files: [], plan: false },
         sink,
         pause,
       }),

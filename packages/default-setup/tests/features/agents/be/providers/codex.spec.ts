@@ -18,12 +18,17 @@ import { createToolReader } from '#features/agents/be/providers/codex/tools.ts';
 import { settingsOf } from '#features/agents/be/settings-schema.ts';
 import type { RequestAnswer } from '#features/agents/be/types.ts';
 import { settingsOf as featureSettingsOf } from '#generated/settings.ts';
-import { agentsAtWork, listener, takeTurn } from '../_support/agents-at-work.ts';
+import { agentsAtWork, listener, NOTHING_ALLOWED, PLAIN_TURN, takeTurn } from '../_support/agents-at-work.ts';
 
 const work = agentsAtWork();
 
 const turn = (text: string, over: Parameters<typeof takeTurn>[3] = {}) => takeTurn(codexAgent, work.folder, text, over);
-const sessionAt = (ref: string): SessionAt => ({ ref, cwd: work.folder, addDirs: [], settings: () => settingsOf(codexAgent.settings) });
+const sessionAt = (ref: string): SessionAt => ({
+  ...NOTHING_ALLOWED,
+  ref,
+  cwd: work.folder,
+  settings: () => settingsOf(codexAgent.settings),
+});
 
 /** What the app server was asked by that name, oldest first */
 const askedOf = (method: string) =>
@@ -77,7 +82,7 @@ describe('its settings', () => {
     async function tunable(text: string, over: Partial<TurnInput> = {}) {
       const settings = settingsOf(codexAgent.settings);
       const { heard, sink } = listener();
-      const turnOf = { cwd: work.folder, addDirs: [], text, images: [], plan: false, settings: () => settings, ...over };
+      const turnOf = { ...PLAIN_TURN, cwd: work.folder, text, settings: () => settings, ...over };
       return { heard, settings, running: await codexAgent.start(turnOf, sink) };
     }
 

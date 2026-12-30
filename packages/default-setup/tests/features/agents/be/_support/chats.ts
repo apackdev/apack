@@ -54,7 +54,8 @@ export function chatWith(work: AgentsAtWork, provider: AgentProvider, settings: 
 export function inThread(thread: IdOf, { id: agent }: AgentProvider) {
   return {
     thread,
-    say: (text: string, over: Partial<SendArgs> = {}) => send({ threadId: thread, agent, plan: false, text, ...over }, scope),
+    say: (text: string, over: Partial<SendArgs> = {}) =>
+      send({ threadId: thread, agent, plan: false, text, ...over }, { ...scope, client: 'window-1' }),
     stop: () => stop({ threadId: thread }),
     set: (change: Record<string, unknown>) => changeSettings({ threadId: thread, agent, change }, scope),
     session: () => findSession(thread, agent)!,

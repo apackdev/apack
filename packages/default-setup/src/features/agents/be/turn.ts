@@ -387,10 +387,11 @@ async function begin(turn: Turn, provider: AgentProvider, sink: TurnSink): Promi
     {
       ...at,
       ref,
-      addDirs: [...new Set([...at.addDirs, ...attached.dirs])],
       ...toldBefore(turn, session),
       text: [attached.text, words].filter(Boolean).join('\n\n'),
+      composed: turn.composed === true || turn.text !== undefined || attached.text !== '',
       images: attached.images,
+      files: attached.files,
       plan: turn.plan === true,
     },
     sink,

@@ -89,6 +89,16 @@ export interface PermissionChoice {
   allows: boolean;
   /** What of the session's settings the choice changes, for the turns that follow */
   settings?: Record<string, unknown>;
+  /** What it allows for the rest of the thread, where the app is to remember that and not the agent */
+  grants?: Grants;
+}
+
+/** What an agent may do in a thread without asking, beside what it is set to */
+export interface Grants {
+  /** What it may use its tools for, each as the agent's own rules say it: `WebFetch(domain:example.com)` */
+  allowedTools: string[];
+  /** Folders beside its own */
+  addDirs: string[];
 }
 
 /** Shall it do what it planned? */

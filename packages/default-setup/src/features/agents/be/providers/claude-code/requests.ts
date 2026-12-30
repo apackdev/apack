@@ -5,11 +5,15 @@ import { stripVTControlCharacters } from 'node:util';
 import type { BlockQuestion } from '#features/threads/be/types.ts';
 import type { AskedRequest } from '../../provider.ts';
 import type { PermissionChoice, RequestAnswer } from '../../types.ts';
-import type { PermissionResult, ToolRequest } from './protocol.ts';
+import type { PermissionResult, PermissionUpdate, ToolRequest } from './protocol.ts';
+import { grantsIn, offeredWith } from './rules.ts';
 import { isEdit, summaryOf } from './tools.ts';
 
+/** The choice by which it needn't ask about the like again in this thread */
+const FOR_SESSION = 'allow-session';
+
 /** Whether it writes down the plan it makes, which it keeps in a file. That changes nothing of the user's */
-export const writesPlan = (tool: string, { file_path: file }: Record<string, unknown>): boolean =>
+export const writesPlan = ({ tool_name: tool, input: { file_path: file } }: ToolRequest): boolean =>
   tool === 'Write' && typeof file === 'string' && /(^|[\\/])\.claude[\\/]plans[\\/][^\\/]+\.md$/i.test(file);
 
 /**
@@ -36,9 +40,12 @@ export function requestFor(
     return questions.length > 0 ? { kind: 'question', questions } : undefined;
   }
   const offersEdits = isEdit(tool) && permissionMode === 'default' && !planning && (because ?? 'mode') === 'mode';
+  const grants = grantsIn(offeredWith(request));
+  const offersMore = grants.allowedTools.length + grants.addDirs.length > 0;
   const yes: PermissionChoice[] = [
     { id: 'allow', label: 'Allow', allows: true },
     ...(offersEdits ? [{ id: 'allow-edits', label: 'Allow all edits', allows: true, settings: { permissionMode: 'acceptEdits' } }] : []),
+    ...(offersMore ? [{ id: FOR_SESSION, label: 'Allow for session', allows: true, grants }] : []),
   ];
   const no: PermissionChoice = { id: 'deny', label: 'Deny', allows: false };
   return {
@@ -53,15 +60,20 @@ export function requestFor(
   };
 }
 
-/** The user's answer, as the CLI takes it. `mode` is the one it goes on in, where that is another than it is in */
-export function resultOf(answer: RequestAnswer, input: Record<string, unknown>, mode?: string): PermissionResult {
+/** The user's answer to what it asked, as the CLI takes it. `mode` is the one it goes on in, where that is another than it is in */
+export function resultOf(answer: RequestAnswer, request: ToolRequest, mode?: string): PermissionResult {
   if (answer.kind === 'plan' && answer.decision !== 'approve') {
     return { behavior: 'deny', message: `The user wants the plan changed:\n${answer.words || 'They did not say how'}` };
   }
+  const { input } = request;
+  const changes: PermissionUpdate[] = [
+    ...(answer.kind === 'permission' && answer.choice === FOR_SESSION ? offeredWith(request) : []),
+    ...(mode ? [{ type: 'setMode' as const, mode, destination: 'session' as const }] : []),
+  ];
   return {
     behavior: 'allow',
     updatedInput: answer.kind === 'question' ? { ...input, answers: answersIn(answer) } : input,
-    ...(mode && { updatedPermissions: [{ type: 'setMode', mode, destination: 'session' }] }),
+    ...(changes.length > 0 && { updatedPermissions: changes }),
   };
 }
 

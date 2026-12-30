@@ -106,6 +106,10 @@ export interface HeardTurn {
 
 type TurnOver = Partial<Omit<TurnInput, 'settings'>> & { settings?: Record<string, unknown> };
 
+/** What a session or a turn has where nothing is said of it */
+export const NOTHING_ALLOWED = { addDirs: [], allowedTools: [] };
+export const PLAIN_TURN = { ...NOTHING_ALLOWED, composed: false, images: [], files: [], plan: false };
+
 /** A listener, and what it has heard */
 export function listener(): { heard: Omit<HeardTurn, 'running'>; sink: TurnSink } {
   const text = new Map<string, string>();
@@ -195,6 +199,6 @@ export async function takeTurn(
   { settings, ...over }: TurnOver = {},
 ): Promise<HeardTurn> {
   const { heard, sink } = listener();
-  const turn = { cwd, addDirs: [], text, images: [], plan: false, settings: () => settingsOf(provider.settings, settings), ...over };
+  const turn = { ...PLAIN_TURN, cwd, text, settings: () => settingsOf(provider.settings, settings), ...over };
   return Object.assign(heard, { running: await provider.start(turn, sink) });
 }

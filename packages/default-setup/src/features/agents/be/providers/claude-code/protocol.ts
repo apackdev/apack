@@ -98,6 +98,10 @@ export interface ToolRequest {
   decision_reason_type?: string;
   /** What is done can't be made good again, so no is what a person should get by a key pressed too soon */
   default_to_no?: boolean;
+  /** What would keep it from asking about the like again, to be handed back with the answer */
+  permission_suggestions?: PermissionUpdate[];
+  /** It is to be allowed this once and no more, whatever is suggested */
+  suppress_always_allow_rule?: boolean;
   /** The agent that would use it, where that is one it started */
   agent_id?: string;
 }
@@ -132,5 +136,18 @@ export type PermissionResult =
   | { behavior: 'allow'; updatedInput: Record<string, unknown>; updatedPermissions?: PermissionUpdate[] }
   | { behavior: 'deny'; message: string };
 
-/** What an answer changes of what it may do. `session` is for as long as the process lives, and is written nowhere */
-export type PermissionUpdate = { type: 'setMode'; mode: string; destination: 'session' };
+/** What an answer changes of what it may do. It has more kinds of these, which take something back */
+export type PermissionUpdate = {
+  /** Where it is kept. `session` is for as long as the process lives, and most of the others are files of its settings */
+  destination: 'session' | 'localSettings' | 'projectSettings' | 'userSettings' | 'cliArg';
+} & (
+  | { type: 'setMode'; mode: string }
+  | { type: 'addRules'; rules: PermissionRule[]; behavior: 'allow' | 'deny' | 'ask' }
+  | { type: 'addDirectories'; directories: string[] }
+);
+
+/** What a tool may be used for, or the tool whatever it is used for */
+export interface PermissionRule {
+  toolName: string;
+  ruleContent?: string;
+}

@@ -22,6 +22,8 @@ export const AgentSession = entity(
     worktreeOf: optional(text()),
     /** Folders beside `cwd` it may use */
     addDirs: optional(list(text())),
+    /** What it may use its tools for without asking, as the user allowed for the thread: each a rule of the agent's own */
+    allowedTools: optional(list(text())),
     /** What the thread changed of the agent's settings, whose schema has the default of each of the others */
     settings: json<Record<string, unknown>>(),
     /** The model the agent said its last turn ran on */
@@ -51,6 +53,8 @@ export const Turn = entity(
     message: optional(id()),
     /** What the agent is told, where that is not what the user's message says */
     text: optional(text()),
+    /** Its message is not one the user typed: a flow said it, or the app, which had it hold a plan an agent made */
+    composed: optional(bool()),
     /** It plans, and changes nothing until the plan is approved */
     plan: optional(bool()),
     /** It shortens the session to a summary, which is not a reply */

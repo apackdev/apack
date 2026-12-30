@@ -6,6 +6,13 @@
     </section>
     <SessionGoal :thread-id="threadId" :agent="agent.id" :goal="session?.goal" />
     <SessionSettings :thread-id="threadId" :agent="agent" :settings="session?.settings" :plan="session?.plan" :fixed="session?.fixed" />
+    <SessionGrants
+      v-if="session"
+      :thread-id="threadId"
+      :agent="agent.id"
+      :allowed-tools="session.allowedTools"
+      :add-dirs="session.addDirs"
+    />
     <section v-if="session?.window" :aria-labelledby="id">
       <h4 :id="id" class="text-sm font-semibold text-fg">Context window</h4>
       <ContextWindow class="mt-2 min-w-full" :window="session.window" :model="session.model" />
@@ -30,6 +37,7 @@ import ContextWindow from '#extensions/blocks/display/ContextWindow.vue';
 import type { AgentInfo, SessionInfo } from '#features/agents/be/views.ts';
 import SessionFacts from './SessionFacts.vue';
 import SessionGoal from './SessionGoal.vue';
+import SessionGrants from './SessionGrants.vue';
 import SessionSettings from './SessionSettings.vue';
 
 /** A thread's session with one agent, or what the first would be */

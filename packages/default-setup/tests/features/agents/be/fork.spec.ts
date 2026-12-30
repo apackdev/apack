@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { settles } from '@apackdev/sdk/testing';
 import { fork } from '#features/agents/be/fork.ts';
-import { sessionsOf, turnsOf } from '#features/agents/be/repository.ts';
+import { changeSession, sessionsOf, turnsOf } from '#features/agents/be/repository.ts';
 import { revert, summarize } from '#features/agents/be/turn-back.ts';
 import { transact, update } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
@@ -49,12 +49,14 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     const one = chat();
     transact(() => update(one.thread, { topic: 'Colours', instructions: 'Be brief' }));
     await converse(one, 'say one');
+    const allowed = { allowedTools: ['WebFetch(domain:example.com)'], addDirs: ['/work/state'] };
+    transact(() => changeSession(one.session().id, allowed));
     const threads = [one.fork(), one.fork()].map(({ thread }) => threadQueries.byId(thread));
     expect(threads).toMatchObject([
       { topic: 'Fork 1 - Colours', instructions: 'Be brief', agent: provider.id, plan: false },
       { topic: 'Fork 2 - Colours' },
     ]);
-    expect(sessionsOf(threads[0]!.id)).toMatchObject([{ cwd: work.folder, settings: free }]);
+    expect(sessionsOf(threads[0]!.id)).toMatchObject([{ cwd: work.folder, settings: free, ...allowed }]);
   });
 
   it('has turns of its own, that say what those they are copies of do', async () => {

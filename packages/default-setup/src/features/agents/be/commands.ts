@@ -9,12 +9,14 @@ import { AgentNotFound } from './agent-process.ts';
 import {
   answer,
   changeSettings,
+  revoke,
   send,
   stop,
   unqueue,
   type AnswerArgs,
   type Answered,
   type ChangeSettingsArgs,
+  type RevokeArgs,
   type SendArgs,
   type Sent,
 } from './agents.ts';
@@ -72,6 +74,9 @@ export const agentCommands = {
 
   /** Changes what an agent is set to in a thread */
   changeSettings: (args: ChangeSettingsArgs, scope: CommandScope<'invalid'>): void => changeSettings(args, scope),
+
+  /** Takes back something an agent was allowed for the rest of a thread, from its next turn on */
+  revoke: (args: RevokeArgs): void => revoke(args),
 
   /** Takes a thread back to before a message, and with `restoreFiles` the files that were changed since */
   revert: (args: TurnBackArgs & { restoreFiles?: boolean }, scope: CommandScope<'gone'>): void => revert(args, scope),

@@ -23,11 +23,20 @@ import {
   sessionsOf,
   turnById,
 } from './repository.ts';
-import { findOpenRequest, refusalOfAnswer, saysNo, settingsChangedBy, settleRequest, type AskedOfUser } from './requests.ts';
-import { asksLeast } from './session-settings.ts';
+import {
+  findOpenRequest,
+  grantsBy,
+  needSameGrants,
+  refusalOfAnswer,
+  saysNo,
+  settingsChangedBy,
+  settleRequest,
+  type AskedOfUser,
+} from './requests.ts';
+import { asksLeast, withGrants } from './session-settings.ts';
 import { refusalOfChange } from './settings-schema.ts';
 import { cancelQueued, goOnWith, isHeld, retune, settleTurn, startTurn, stopTurn } from './turn.ts';
-import type { AgentRequest, PlanRequest, RequestAnswer } from './types.ts';
+import type { AgentRequest, PermissionRequest, PlanRequest, RequestAnswer } from './types.ts';
 
 /** Where something is said, and to whom */
 export interface Where {
@@ -93,22 +102,22 @@ export function placeFor(
   return { thread, session, agent: provider, plan: plans, started: !threadId };
 }
 
-/** Says something to a thread's agent, or starts a thread with it */
-export function send({ text, references, ...where }: SendArgs, scope: Refusing<'gone' | 'no-agent'>): Sent {
+/** Says something to a thread's agent, or starts a thread with it. What no window asks for, a flow does, and nobody typed it */
+export function send({ text, references, ...where }: SendArgs, scope: Refusing<'gone' | 'no-agent'> & Pick<CommandScope, 'client'>): Sent {
   return transact(() => {
     const { thread, session, plan, started } = placeFor(where, text, scope);
-    return { threadId: thread, messageId: say(thread, session, { text, references, plan }), started };
+    return { threadId: thread, messageId: say(thread, session, { text, references, plan, composed: !scope.client }), started };
   });
 }
 
-type Said = Pick<SendArgs, 'text' | 'references'> & { plan: boolean };
+type Said = Pick<SendArgs, 'text' | 'references'> & Record<'plan' | 'composed', boolean>;
 
 /** Adds a message and the turn that answers it. A turn under way is finished first; one that waits for the user gives way */
-function say(thread: IdOf, session: IdOf, { text, references, plan }: Said): IdOf {
+function say(thread: IdOf, session: IdOf, { text, references, plan, composed }: Said): IdOf {
   // One message waits at most: a later one takes its place
   cancelQueued(queuedTurnsOf(thread).filter(({ message }) => message));
   const waits = isHeld(thread);
-  const turn = addTurn({ thread, session, state: 'queued', requests: [], ...(plan && { plan }) });
+  const turn = addTurn({ thread, session, state: 'queued', requests: [], ...(plan && { plan }), ...(composed && { composed }) });
   const { id: messageId } = chatCommands.addMessage({
     threadId: thread,
     text,
@@ -179,7 +188,11 @@ function act(asked: AskedOfUser, response: RequestAnswer): Answered {
   }
 
   const session = sessionById(turn.session)!;
-  changeSession(session.id, { settings: { ...session.settings, ...settingsChangedBy(request, response) } });
+  const grants = grantsBy(request, response);
+  changeSession(session.id, {
+    settings: { ...session.settings, ...settingsChangedBy(request, response) },
+    ...(grants && withGrants(session, grants)),
+  });
   const afresh = response.kind === 'plan' && response.decision === 'approve-afresh';
   if (request.kind === 'plan' && response.kind === 'plan') {
     const approved = afresh || response.decision === 'approve';
@@ -194,7 +207,17 @@ function act(asked: AskedOfUser, response: RequestAnswer): Answered {
     return afresh ? { threadId: carryOutAfresh(turn.session, request as PlanRequest) } : {};
   }
   if (!goOnWith(turn.thread, open, response)) takeUpAgain(asked, response);
+  else if (grants && request.kind === 'permission') allowOpen(turn.id, (other) => needSameGrants(other, request));
   return {};
+}
+
+/** Allows what a turn still asks, where something else the user did settles it */
+function allowOpen(turn: IdOf, isSettled: (request: PermissionRequest) => boolean): void {
+  for (const { messageId, blockId } of turnById(turn)!.requests) {
+    const asked = findOpenRequest(messageId, blockId);
+    if (asked?.request.kind !== 'permission' || !isSettled(asked.request)) continue;
+    act(asked, { kind: 'permission', choice: asked.request.choices.find(({ allows }) => allows)!.id });
+  }
 }
 
 /** Has a turn that had no folder start in the one the user chose */
@@ -215,12 +238,12 @@ export function workFrom(folder: string): void {
 
 /** Has a thread of its own carry a plan out, whose agent starts from the plan alone */
 function carryOutAfresh(session: IdOf, { plan, settings }: PlanRequest): IdOf {
-  const { provider, cwd, worktreeOf, addDirs, settings: changed } = sessionById(session)!;
+  const { provider, cwd, worktreeOf, addDirs, allowedTools, settings: changed } = sessionById(session)!;
   const { id: thread } = threadCommands.create({ topic: headingOf(plan) ?? 'Implementation plan', instructions: '' });
   threadCommands.markAsVisited(thread);
   update(thread, { agent: provider, plan: false });
-  const own = addSession({ thread, provider, cwd, worktreeOf, addDirs, settings: { ...changed, ...settings } });
-  say(thread, own, { text: `Implement the following plan:\n\n${plan}`, plan: false });
+  const own = addSession({ thread, provider, cwd, worktreeOf, addDirs, allowedTools, settings: { ...changed, ...settings } });
+  say(thread, own, { text: `Implement the following plan:\n\n${plan}`, plan: false, composed: true });
   return thread;
 }
 
@@ -280,12 +303,25 @@ export function changeSettings({ threadId, agent, change }: ChangeSettingsArgs, 
 
     // What it asked by its settings alone, it would not ask any more. All else is still the user's to answer
     const turn = latestTurnOf(threadId);
-    if (turn?.session !== id || !asksLeast(sessionById(id)!)) return;
-    for (const { messageId, blockId } of turn.requests) {
-      const asked = findOpenRequest(messageId, blockId);
-      if (asked?.request.kind !== 'permission' || !asked.request.bySettings) continue;
-      const { choices } = asked.request;
-      act(asked, { kind: 'permission', choice: choices.find(({ allows }) => allows)!.id });
-    }
+    if (turn?.session === id && asksLeast(sessionById(id)!)) allowOpen(turn.id, ({ bySettings }) => bySettings === true);
+  });
+}
+
+export interface RevokeArgs {
+  threadId: IdOf;
+  /** The agent, by its id */
+  agent: string;
+  /** A rule or a folder, as its session has it */
+  grant: string;
+}
+
+/** Has an agent ask again about what it was allowed for the rest of a thread, from its next turn on */
+export function revoke({ threadId, agent, grant }: RevokeArgs): void {
+  transact(() => {
+    const session = findSession(threadId, agent);
+    if (!session) return;
+    const { id, allowedTools = [], addDirs = [] } = session;
+    const isAnother = (each: string) => each !== grant;
+    changeSession(id, { allowedTools: allowedTools.filter(isAnother), addDirs: addDirs.filter(isAnother) });
   });
 }

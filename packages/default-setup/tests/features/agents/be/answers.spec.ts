@@ -1,12 +1,15 @@
 // What an agent asks the user in a thread, and what each answer comes to: whichever agent it is.
+import { rm } from 'node:fs/promises';
 import * as path from 'node:path';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { settles } from '@apackdev/sdk/testing';
+import { revoke } from '#features/agents/be/agents.ts';
 import { addTurn, changeTurn, sessionById, turnById } from '#features/agents/be/repository.ts';
-import { findOpenRequest, putRequest, settleRequest } from '#features/agents/be/requests.ts';
+import { findOpenRequest, putRequest, settleRequest, type AskedOfUser } from '#features/agents/be/requests.ts';
 import { settleTurns } from '#features/agents/be/turn.ts';
 import { cliService } from '#features/code/be/services/cli.ts';
 import type { PlanArtifactContent } from '#features/threads/be/types.ts';
+import { shortened } from '#features/threads/one-line.ts';
 import { query, transact } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { threadQueries } from '#features/threads/be/repository/index.ts';
@@ -366,6 +369,94 @@ describe('what is open once the thread is set to ask for as little as its agent 
     permit(asked);
     // The second edit is one it was told to take by then
     expect(await one.quiet()).toMatchObject({ state: 'done' });
+    expect(askedLines(one)).toHaveLength(1);
+  });
+});
+
+describe('what is read and fetched', () => {
+  const [{ provider }] = AGENTS;
+  const [ask, edits] = ['default', 'acceptEdits'].map((permissionMode) => ({ permissionMode }));
+  /** Allows it for the rest of the thread */
+  const permitAll = (asked: AskedOfUser) => {
+    if (asked.request.kind !== 'permission') throw new Error(`It asks for ${asked.request.kind}`);
+    return reply(asked, { kind: 'permission', choice: asked.request.choices.find(({ grants }) => grants)!.id });
+  };
+  const SITE = ['https://example.com/a', 'https://example.com/b'];
+
+  it.each([
+    ['Ask', ask],
+    ['Edits', edits],
+  ])('is asked about where it is a site, or outside the folder, once where the thread allows it: %s', async (_, settings) => {
+    const one = chatWith(work, provider, settings);
+    one.say(`read notes.txt then fetch ${SITE.join(' & ')} then fetch ${SITE[0]} then read ../else.txt then say done`);
+    const [first, second] = await allAsked(one, 2);
+    expect([first, second].map(({ request }) => 'about' in request && request.about)).toEqual(SITE);
+    // One page of a site is as good as another
+    permitAll(second);
+    const outside = path.join(work.folder, '../else.txt');
+    const asked = await settles(async () => {
+      const now = await one.asked();
+      expect(now.request).toMatchObject({ about: outside });
+      return now;
+    });
+    permitAll(asked);
+    expect(await one.quiet()).toMatchObject({ state: 'done' });
+    expect(askedLines(one)).toEqual([...SITE, outside].map((about) => `asked: ✓ Approved — ${shortened(about, 60)}`));
+
+    one.say(`fetch ${SITE[1]} then read ../another.txt then say done again`);
+    expect(await one.quiet()).toMatchObject({ state: 'done' });
+    expect(askedLines(one)).toHaveLength(3);
+  });
+
+  it('is asked about in every thread that was not allowed it, and again once it was taken back', async () => {
+    const one = chatWith(work, provider, edits);
+    one.say(`fetch ${SITE[0]} then say done`);
+    permitAll(await one.asked());
+    await one.quiet();
+    const other = chatWith(work, provider, edits);
+    other.say(`fetch ${SITE[0]} then say done`);
+    permit(await other.asked(), false);
+    await other.quiet();
+
+    expect(one.session().allowedTools).toEqual(['WebFetch(domain:example.com)']);
+    revoke({ threadId: one.thread, agent: provider.id, grant: 'WebFetch(domain:example.com)' });
+    one.say(`fetch ${SITE[0]} then say done`);
+    permit(await one.asked());
+    await one.quiet();
+    expect(one.session().allowedTools).toEqual([]);
+  });
+
+  it('is asked about for each site by itself', async () => {
+    const one = chatWith(work, provider, edits);
+    one.say(`fetch ${SITE[0]} & https://example.org then say done`);
+    const [first] = await allAsked(one, 2);
+    permitAll(first);
+    const [left] = await allAsked(one, 1);
+    expect(left.request).toMatchObject({ about: 'https://example.org' });
+    permit(left);
+    expect(await one.quiet()).toMatchObject({ state: 'done' });
+  });
+
+  it('is allowed for the thread over a restart of the app, whichever turn asked for it', async () => {
+    const one = chatWith(work, provider, edits);
+    one.say(`fetch ${SITE[0]} then say done`);
+    await one.asked();
+    await restartApp(work);
+    permitAll(await one.asked());
+    expect(await one.quiet()).toMatchObject({ state: 'done' });
+    one.say(`fetch ${SITE[1]} then say done again`);
+    expect(await one.quiet()).toMatchObject({ state: 'done' });
+    expect(askedLines(one)).toHaveLength(1);
+  });
+
+  it('opens the folder of a file it is to write, and that alone', async () => {
+    const one = chatWith(work, provider, edits);
+    const folder = path.join(path.dirname(work.folder), `${path.basename(work.folder)}-else`);
+    onTestFinished(() => rm(folder, { recursive: true, force: true }));
+    one.say(`write ${folder}/a.txt one then write ${folder}/b.txt two then say done`);
+    permitAll(await one.asked());
+    expect(await one.quiet()).toMatchObject({ state: 'done' });
+    expect(one.session()).toMatchObject({ addDirs: [folder], allowedTools: [] });
     expect(askedLines(one)).toHaveLength(1);
   });
 });

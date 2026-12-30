@@ -14,14 +14,6 @@
         <dt :class="NAME">Worktree of</dt>
         <dd :class="VALUE"><PathText :path="session.worktreeOf" /></dd>
       </template>
-      <template v-if="session.addDirs.length > 0">
-        <dt :class="[NAME, 'self-start']">Other folders</dt>
-        <dd class="min-w-0">
-          <ul>
-            <li v-for="folder in session.addDirs" :key="folder" :class="VALUE"><PathText :path="folder" /></li>
-          </ul>
-        </dd>
-      </template>
       <template v-if="session.model">
         <dt :class="NAME">Last model used</dt>
         <dd :class="VALUE">

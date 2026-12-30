@@ -1,5 +1,5 @@
-// A thread's session with its agent: what the next turn goes by and how each of it is changed, its goal, and what is known
-// of the session. The two commands it asks for are carried out here as the agents feature carries them out
+// A thread's session with its agent: what the next turn goes by and how each of it is changed, what it was allowed, its goal,
+// and what is known of the session. The commands it asks for are carried out here as the agents feature carries them out
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick, reactive } from 'vue';
 import type { IdOf } from '@apackdev/sdk/define';
@@ -16,7 +16,10 @@ vi.mock('#generated/events.ts', () => ({ ask: doors.ask }));
 vi.mock('#generated/fe.ts', async (load) => ({
   ...(await load<object>()),
   openSurface: doors.openSurface,
-  useFeature: () => ({ view: { agents: doors.agents, sessions: doors.sessions } }),
+  useFeature: () => ({
+    view: { agents: doors.agents, sessions: doors.sessions },
+    run: { revoke: (args: object) => doors.ask('agents', 'revoke', args) },
+  }),
 }));
 
 const CLAUDE: AgentInfo = {
@@ -76,6 +79,7 @@ const rowOf = (agent: string, more: Partial<Row> = {}): Row => ({
   thread: 'Thread-1',
   agent,
   addDirs: [],
+  allowedTools: [],
   set: {},
   plan: false,
   turns: 0,
@@ -104,8 +108,9 @@ interface Asked {
   agent: string;
   change: Record<string, unknown>;
   text: string;
+  grant: string;
 }
-function carryOut(command: string, { threadId, agent, change, text }: Asked) {
+function carryOut(command: string, { threadId, agent, change, text, grant }: Asked) {
   let row = app.rows.find((one) => one.thread === threadId && one.agent === agent);
   if (!row) {
     app.rows.push(rowOf(agent, { thread: threadId }));
@@ -114,6 +119,11 @@ function carryOut(command: string, { threadId, agent, change, text }: Asked) {
   if (command === 'changeSettings') {
     row.set = Object.fromEntries(Object.entries({ ...row.set, ...change }).filter(([, value]) => value !== null));
     return {};
+  }
+  if (command === 'revoke') {
+    row.allowedTools = row.allowedTools.filter((each) => each !== grant);
+    row.addDirs = row.addDirs.filter((each) => each !== grant);
+    return undefined;
   }
   if (text === 'clear') row.goal = undefined;
   else if (text === 'pause') row.goal!.state = 'paused';
@@ -428,6 +438,33 @@ describe('a goal', () => {
   });
 });
 
+describe('what it was allowed in the thread', () => {
+  const items = () => [...document.querySelectorAll('[aria-label="Allowed in this thread"] li')].map((item) => item.textContent!.trim());
+
+  it('is not spoken of where it was allowed nothing', async () => {
+    await open([rowOf('claude-code')]);
+    expect(has('heading', 'Allowed in this thread')).toBe(false);
+  });
+
+  it('is its rules and the folders beside its own, each of which can be taken back', async () => {
+    await open([rowOf('claude-code', { allowedTools: ['WebFetch(domain:example.com)'], addDirs: ['/work/state'] })]);
+    expect(has('heading', 'Allowed in this thread')).toBe(true);
+    expect(items()).toEqual(['WebFetch(domain:example.com)', '/work/state']);
+
+    await choose('button', 'Remove WebFetch(domain:example.com)');
+    expect(items()).toEqual(['/work/state']);
+    await choose('button', 'Remove /work/state');
+    const revoked = { feature: 'agents', command: 'revoke', threadId: 'Thread-1', agent: 'claude-code' };
+    expect(asked()).toEqual([
+      { ...revoked, grant: 'WebFetch(domain:example.com)' },
+      { ...revoked, grant: '/work/state' },
+    ]);
+    // The keyboard stays where it was, rather than at the top of the window
+    expect(has('heading', 'Allowed in this thread')).toBe(true);
+    expect(document.activeElement).not.toBe(document.body);
+  });
+});
+
 describe('what is known of the session', () => {
   /** The rows of the list below the settings, as they are read */
   const facts = () =>
@@ -450,7 +487,6 @@ describe('what is known of the session', () => {
         ref: 'abc',
         cwd: '/work/apack-harbor',
         worktreeOf: '/work/apack',
-        addDirs: ['/work/state', '/work/link'],
         model: 'opus-5',
         terminal: 'claude --resume abc',
         turns: 4,
@@ -462,7 +498,6 @@ describe('what is known of the session', () => {
     expect(facts()).toEqual({
       Folder: '/work/apack-harbor',
       'Worktree of': '/work/apack',
-      'Other folders': '/work/state/work/link',
       'Last model used': 'opus-5',
       'Session ID': 'abc',
       'Terminal command': 'claude --resume abc',

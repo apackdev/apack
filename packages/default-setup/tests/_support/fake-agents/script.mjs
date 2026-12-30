@@ -5,7 +5,9 @@
 //
 //   say <words>                      streams the words
 //   think <words>                    streams them as its thinking
-//   read <file>                      uses a tool that needs nobody's permission
+//   read <file>                      uses a tool that needs nobody's permission. Claude Code asks where the file is outside its
+//                                    folders
+//   fetch <address> & <address> …    asks to read the pages, all at once (Claude Code alone); no network is reached
 //   run <command> & <command> …      asks to run the commands, all at once, and says each ran; nothing is run. One that
 //                                    begins with `dangerously` it asks about whatever it is set to
 //   write <file> <words>             writes the file with its tool, asking first where its settings say to; and where it is
@@ -19,7 +21,7 @@
 //   plan <words>                     hands over a plan; what follows is done once it is approved
 //   wait <name>                      goes on once the spec says so (`release`)
 //   recall                           says every message its session holds, which a fork or a revert has cut
-//   look                             says what images the message came with
+//   look                             says what images the message came with, and which files it put in the place of an `@`
 //   rules                            says what instructions it was given beside its own
 //   mumble                           says and asks what nobody can read, as another version of it might, and goes on once
 //                                    what it asked is answered
@@ -32,7 +34,9 @@ import { fileURLToPath } from 'node:url';
 /** The folder the fakes were installed in: their journal, and the files `release` leaves */
 export const HOME = path.dirname(fileURLToPath(import.meta.url));
 
-const VERBS = new Set('say think read run write make ask wonder confide delegate plan wait recall look rules mumble fail die'.split(' '));
+const VERBS = new Set(
+  'say think read fetch run write make ask wonder confide delegate plan wait recall look rules mumble fail die'.split(' '),
+);
 
 /** Between two words of a reply: long enough for them to arrive apart, short enough for nobody to wait on */
 const WORD_MS = 5;
@@ -87,10 +91,10 @@ export function questionIn(words) {
   };
 }
 
-/** What `look` says of the images a message came with, each by its kind and its bytes */
-export function sightOf(images) {
+/** What `look` says of the images a message came with, each by its kind and its bytes, and of `files` that were read for it */
+export function sightOf(images, files = []) {
   const seen = images.map(({ mimeType, data }) => `${mimeType} of ${Buffer.from(data, 'base64').length} bytes`);
-  return `I was shown: ${seen.join(', ') || 'nothing'}`;
+  return `I was shown: ${[...seen, ...files].join(', ') || 'nothing'}`;
 }
 
 export function note(entry) {

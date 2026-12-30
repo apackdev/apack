@@ -168,7 +168,7 @@ function converse() {
         asked.get(message.response.request_id)?.(message.response.response);
         asked.delete(message.response.request_id);
       } else if (message.type === 'user') {
-        turns.push(message.message.content);
+        turns.push(message);
         if (turns.length === 1) void takeTurns();
       }
     },
@@ -202,21 +202,49 @@ function converse() {
     });
   }
 
-  const allowed = new Set(optionsOf('--allowed-tools'));
   const folders = [process.cwd(), ...optionsOf('--add-dir')];
+  /** What it was allowed, by its settings as it was started and with an answer since. A pattern's signs are not escaped here */
+  const rules = new Set((JSON.parse(option('--settings') ?? '{}').permissions?.allow ?? []).map((rule) => rule.replace(/\\(.)/g, '$1')));
+
+  /** The rules that allow it to use a tool so. It suggests the last of them */
+  function rulesFor(tool, { file_path: file, command, url }) {
+    const top = file?.replace(/^([a-z]):/i, (_, drive) => `/${drive.toLowerCase()}`).replaceAll('\\', '/');
+    if (tool === 'Read') return [`Read(/${top})`, `Read(/${path.posix.dirname(top)}/**)`];
+    if (tool === 'WebFetch') return [`WebFetch(domain:${new URL(url).hostname})`];
+    if (tool === 'Bash') return [`Bash(${command.split(' ')[0]}:*)`];
+    return [];
+  }
+  const allow = (update) => {
+    if (update.type === 'setMode') goInto(update.mode);
+    if (update.type === 'addDirectories') folders.push(...update.directories);
+    if (update.type === 'addRules') for (const { toolName, ruleContent } of update.rules) rules.add(`${toolName}(${ruleContent})`);
+  };
+
   /** What has it ask before it uses a tool, by the CLI's own word for that; nothing where it goes ahead */
   function reasonToAsk(tool, input) {
     if (tool === 'AskUserQuestion' || tool === 'ExitPlanMode') return 'other';
     if (tool === 'Bash' && isGrave(input.command)) return 'safetyCheck';
-    if (tool === 'Agent' || allowed.has(tool) || mode === BYPASS) return undefined;
-    if (tool !== 'Write') return 'mode';
+    if (tool === 'Agent' || mode === BYPASS || rulesFor(tool, input).some((rule) => rules.has(rule))) return undefined;
+    if (tool !== 'Write' && tool !== 'Read') return 'mode';
     const place = placeOf(input.file_path, folders);
     if (place === 'outside') return 'workingDir';
+    if (tool === 'Read') return undefined;
     if (place === 'git') return 'safetyCheck';
     return mode === 'acceptEdits' ? undefined : 'mode';
   }
 
-  async function turn(content, signal) {
+  /** What it says could be allowed for good with what it asks: to be kept in its settings, but for a mode and a folder */
+  function suggestionsFor(tool, input, reason) {
+    if (tool === 'Write') {
+      const directories = [path.dirname(input.file_path)];
+      const folder = { type: 'addDirectories', directories, destination: 'session' };
+      return [...(reason === 'workingDir' ? [folder] : []), { type: 'setMode', mode: 'acceptEdits', destination: 'session' }];
+    }
+    const [, toolName, ruleContent] = /^(\w+)\((.*)\)$/.exec(rulesFor(tool, input).at(-1) ?? '') ?? [];
+    return toolName ? [{ type: 'addRules', rules: [{ toolName, ruleContent }], behavior: 'allow', destination: 'localSettings' }] : [];
+  }
+
+  async function turn({ message: { content }, client_composed: isComposed }, signal) {
     const started = Date.now();
     const text =
       typeof content === 'string'
@@ -315,6 +343,8 @@ function converse() {
         input,
         tool_use_id: toolUseId,
         decision_reason_type: asks,
+        permission_suggestions: suggestionsFor(tool, input, asks),
+        ...(asks === 'safetyCheck' && { suppress_always_allow_rule: true }),
         ...(by && { agent_id: by.id }),
       };
       const verdict = asks ? await ask(request, takenBack) : { behavior: 'allow', updatedInput: input };
@@ -323,7 +353,7 @@ function converse() {
         const block = { type: 'tool_result', tool_use_id: toolUseId, content: output, ...(isError && { is_error: true }) };
         tell({ type: 'user', uuid: randomUUID(), message: { role: 'user', content: [block] } }, by);
       };
-      for (const { type, mode: next } of verdict.updatedPermissions ?? []) if (type === 'setMode') goInto(next);
+      verdict.updatedPermissions?.forEach(allow);
       if (verdict.behavior !== 'allow') answered(`<tool_use_error>${verdict.message}</tool_use_error>`, true);
       else answered(await act(verdict.updatedInput, toolUseId));
       return verdict;
@@ -342,6 +372,11 @@ function converse() {
             break;
           case 'read':
             await use('Read', { file_path: path.resolve(said) }, () => `1\tthe contents of ${said}`, { by });
+            break;
+          case 'fetch':
+            await Promise.all(
+              said.split(' & ').map((url) => use('WebFetch', { url, prompt: 'What does it say?' }, () => `the page at ${url}`, { by })),
+            );
             break;
           case 'run':
             await Promise.all(
@@ -405,7 +440,7 @@ function converse() {
             await write('text', `I was told: ${told(lines).join(' | ')}`);
             break;
           case 'look':
-            await write('text', sightOf(imagesIn(content)));
+            await write('text', sightOf(imagesIn(content), isComposed ? [] : mentionedIn(text)));
             break;
           case 'rules':
             await write('text', `My rules: ${option('--append-system-prompt') ?? 'none'}`);
@@ -436,6 +471,9 @@ function converse() {
     }
   }
 }
+
+/** The files that a message names after an `@`, as far as there are such: what is in them goes in their place */
+const mentionedIn = (text) => [...text.matchAll(/(?:^|\s)@(\S+)/g)].map(([, file]) => file).filter((file) => fs.existsSync(file));
 
 const imagesIn = (content) =>
   typeof content === 'string'

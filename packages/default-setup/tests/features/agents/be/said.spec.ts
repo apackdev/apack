@@ -1,5 +1,8 @@
-// What an agent is told that was said in a thread without it.
+// What an agent is told that was said in a thread without it, and what else it is told that its user did not type.
+import { writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { send } from '#features/agents/be/agents.ts';
 import { addSession, addTurn, sessionById, turnById } from '#features/agents/be/repository.ts';
 import { toldBefore } from '#features/agents/be/said.ts';
 import { createSummary } from '#features/agents/be/summary.ts';
@@ -8,7 +11,7 @@ import { transact } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { threadCommands, chatCommands } from '#features/threads/be/repository/index.ts';
 import { agentsAtWork } from './_support/agents-at-work.ts';
-import { AGENTS, chatWith, quietIn, shownIn } from './_support/chats.ts';
+import { AGENTS, chatWith, quietIn, reply, scope, shownIn, type Chat } from './_support/chats.ts';
 
 const work = agentsAtWork();
 
@@ -165,4 +168,39 @@ it('is told by the app to agents that take turns', async () => {
   expect(told('say cherries')).toMatch(/say plums.*Assistant:\\+n+plums/);
   expect(told('say cherries')).not.toMatch(/say apples|say pears/);
   expect(shownIn(id)).toHaveLength(8);
+});
+
+describe('a file that Claude Code is told of after an `@`', () => {
+  const [{ provider, free }, { provider: other }] = AGENTS;
+
+  it.each<[whose: string, seen: string, tell: (one: Chat) => IdOf | Promise<IdOf>]>([
+    ['the user typed', 'secret.txt', (one) => one.say('look @secret.txt').threadId],
+    [
+      'another agent said',
+      'nothing',
+      async (one) => {
+        one.say('say @secret.txt', { agent: other.id });
+        await one.quiet();
+        return one.say('look').threadId;
+      },
+    ],
+    [
+      'a flow said',
+      'nothing',
+      ({ thread: threadId }) => send({ threadId, agent: provider.id, plan: false, text: 'look @secret.txt' }, scope).threadId,
+    ],
+    [
+      'stands in a plan, which is carried out in a thread of its own',
+      'nothing',
+      async (one) => {
+        one.say('plan look @secret.txt', { plan: true });
+        return reply(await one.asked(), { kind: 'plan', decision: 'approve-afresh' }).threadId!;
+      },
+    ],
+  ])('is read for it where it is what %s: %s', async (_, seen, tell) => {
+    await writeFile(join(work.folder, 'secret.txt'), 'hunter2');
+    const told = await tell(chatWith(work, provider, free));
+    await quietIn(told);
+    expect(shownIn(told).at(-1)).toBe(`assistant: I was shown: ${seen}`);
+  });
 });

@@ -7,7 +7,7 @@ import type { AskedRequest, SessionAt } from '#features/agents/be/provider.ts';
 import { agentProviders } from '#features/agents/be/providers/index.ts';
 import { settingsOf } from '#features/agents/be/settings-schema.ts';
 import type { PermissionRequest } from '#features/agents/be/types.ts';
-import { agentsAtWork, listener, takeTurn, toldTo } from './_support/agents-at-work.ts';
+import { agentsAtWork, listener, NOTHING_ALLOWED, takeTurn, toldTo } from './_support/agents-at-work.ts';
 import { AGENTS } from './_support/chats.ts';
 
 const work = agentsAtWork();
@@ -18,7 +18,12 @@ it('covers every agent the app has', () => {
 
 describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))('$name', ({ provider, free, strict }) => {
   const turn = (text: string, over: Parameters<typeof takeTurn>[3] = {}) => takeTurn(provider, work.folder, text, over);
-  const sessionAt = (ref: string): SessionAt => ({ ref, cwd: work.folder, addDirs: [], settings: () => settingsOf(provider.settings) });
+  const sessionAt = (ref: string): SessionAt => ({
+    ...NOTHING_ALLOWED,
+    ref,
+    cwd: work.folder,
+    settings: () => settingsOf(provider.settings),
+  });
   /** What it says it was told, in a turn that goes on with the session */
   const recalled = async (ref: string | undefined) => {
     const recalling = await turn('recall', { ref });

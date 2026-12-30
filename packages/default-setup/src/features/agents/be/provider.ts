@@ -7,6 +7,7 @@ import type { ToolKind } from '#features/threads/entities.ts';
 import type { SettingsSchema } from './settings-schema.ts';
 import type {
   ContextWindow,
+  Grants,
   InputRequest,
   PermissionRequest,
   PlanRequest,
@@ -104,12 +105,10 @@ export interface AgentProgram {
 }
 
 /** A session as the agent finds it, or the makings of one */
-export interface SessionInput {
+export interface SessionInput extends Grants {
   /** What the agent calls it; absent to start one */
   ref?: string;
   cwd: string;
-  /** Folders beside `cwd` it may use */
-  addDirs: string[];
   /** Added to the agent's own instructions */
   instructions?: string;
   /** What it is set to as of now: the user may change it while a turn runs */
@@ -129,7 +128,14 @@ export interface SessionLeft {
 export interface TurnInput extends SessionInput {
   /** What the user said, with the text of what they attached */
   text: string;
+  /**
+   * Not all of `text` was typed by the user: it holds a page they attached, say, or what an agent said, or it is a flow's. What
+   * an agent does by itself with the words of its user, such as to open a file they name, it is not to do with these
+   */
+  composed: boolean;
   images: TurnImage[];
+  /** The files they attached, by path, which it may read wherever they are. Nothing else opens with them */
+  files: string[];
   /** What was said in the thread that the session has not heard, which goes above `text` */
   unheard?: string;
   /** All that was said in the thread before, which goes there instead where the session is new, or turns out to be gone */

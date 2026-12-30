@@ -293,9 +293,11 @@ What the documentation leaves open, and a recording has to show. For phase 1, by
   without, also where the agent went into it by itself.
 - *What Codex asks all the same*: what still comes while its reviewer decides, and where what an agent asks that it started.
   That another reviewer holds within a turn.
-- *What is read and fetched unasked*: which tools are asked about where none is allowed from the start. Whether what is
-  proposed with a request holds from the answer on, and at the next start. That no path is read out of a message that says it
-  was composed.
+- *What is read and fetched unasked*: which tools are asked about where none is allowed from the start, for what reason, and
+  what is proposed with each. Whether a rule lets its tool through that was given with the answer, or as the program started
+  (`--settings`), and whether one with a parenthesis in what it is for does. That a rule for one file (`Read(//…)`) has that
+  file read outside the folders, also with a sign of a pattern in its name, and no other. That no path is read out of a
+  message that says it was composed, and what else is left out then.
 - *The programs a repository names*: what each program runs of them, with and without `--setting-sources user`, and with and
   without trust.
 - *Taking a Codex thread back*: that a copy ends at `lastTurnId`.
