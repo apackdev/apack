@@ -1,6 +1,7 @@
 <template>
-  <Dialog open title="A letter from the dev" @update:open="shell.closeDevLetter()">
-    <div class="flex flex-col gap-3 leading-relaxed">
+  <article class="overflow-y-auto" :aria-labelledby="id">
+    <div class="mx-auto flex max-w-2xl flex-col gap-3 px-6 py-10 text-base leading-relaxed text-fg">
+      <h2 :id="id" class="mb-1 text-xl font-semibold">A letter from the dev</h2>
       <p>Hello Testers,</p>
       <p>
         Welcome to apack! First off, thank you for being here early. Your feedback is invaluable as I work to make apack the best AI-powered
@@ -22,26 +23,30 @@
       <p>Your <Button variant="link" tone="accent" @click="openLink(DISCORD_URL)">feedback</Button> directly shapes what I build next.</p>
       <p>Thanks for taking a chance on this.</p>
       <p><em>— The Developer</em></p>
+      <div class="mt-5 flex justify-end gap-2">
+        <Button @click="shell.closeDevLetter()">Get started</Button>
+        <Button ref="around" variant="solid" tone="accent" :loading="isOpening" @click="showAround">Show me around</Button>
+      </div>
     </div>
-    <template #footer="{ close }">
-      <Button @click="close">Get started</Button>
-      <Button variant="solid" tone="accent" autofocus :loading="isOpening" @click="showAround">Show me around</Button>
-    </template>
-  </Dialog>
+  </article>
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
+import { onMounted, ref, useId, useTemplateRef, type ComponentPublicInstance } from 'vue';
 import Button from '@apackdev/ui/design/Button';
-import Dialog from '@apackdev/ui/design/Dialog';
-import { openLink, useShell } from '@apackdev/sdk/fe';
+import { focusUnlessCovered, openLink, useShell } from '@apackdev/sdk/fe';
 import { takeTour } from '../tour/fe/take-tour.ts';
 
 /**
- * What a person sees first. It is drawn by the app before any surface runs, so nothing here may read one, which this pack's
- * text viewer does through what it offers in a text: the letter is markup.
+ * What a person sees first, and `Setup` in its place once they leave it. It is drawn by the app before any surface runs, so
+ * nothing here may read one, which this pack's text viewer does through what it offers in a text: the letter is markup.
  */
+const id = useId();
 const shell = useShell();
+
+const around = useTemplateRef<ComponentPublicInstance>('around');
+// A letter that is longer than the window still begins at its top
+onMounted(() => focusUnlessCovered(() => (around.value!.$el as HTMLElement).focus({ preventScroll: true })));
 
 const isOpening = ref(false);
 /** The tour has a window of its own. Whoever closes that is back here, and goes on with setting up */

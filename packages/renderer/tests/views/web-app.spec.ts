@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { createApp, type App, type Component, type VNode } from 'vue';
 import { state, system } from '@apackdev/state';
 import { HOST, NEXT_ATTENTION_COMMAND, provideHostState } from '@apackdev/host/fe';
+import { fePacks } from '@/runtime/packs';
 import SurfacePopoutApp from '@/views/SurfacePopoutApp.vue';
 import WebApp from '@/views/WebApp.vue';
 
@@ -82,9 +83,20 @@ const shellInUse = (changes: Partial<typeof data>) =>
 let app: App;
 let sys: ReturnType<typeof system>;
 
-function open(window: Component = WebApp, changes: Partial<typeof data> = {}) {
+/** The shell while somebody new is welcomed */
+const shellAtFirstStart = state<
+  { data: typeof data; states: { onboarding: { states: { letter: object; wizard: object } } } },
+  { type: 'CLOSE' }
+>()({
+  data,
+  initial: 'onboarding',
+  states: { onboarding: { initial: 'letter', states: { letter: { on: { CLOSE: () => ({ at: 'onboarding.wizard' }) } }, wizard: {} } } },
+});
+
+function open(window: Component = WebApp, changes: Partial<typeof data> = {}, isNew = false) {
   sys = system({ side: 'window' });
-  sys.start(HOST.application, shellInUse(changes));
+  if (isNew) sys.start(HOST.application, shellAtFirstStart);
+  else sys.start(HOST.application, shellInUse(changes));
   app = createApp(window);
   provideHostState(app, sys);
   app.mount(document.body.appendChild(document.createElement('div')));
@@ -107,6 +119,22 @@ it.each([true, false])('leads to the settings of the surface that is open when i
   open();
   const rows = [...document.querySelectorAll('li')].map((row) => row.textContent);
   expect(rows).toEqual(['Open in new window', ...(areThere ? ['Settings'] : []), 'Main area']);
+});
+
+it('has somebody new read the letter of a pack in place of the chat, which sets up the app once that is closed', async () => {
+  open(WebApp, {}, true);
+  const chat = () => document.querySelector('[aria-label="Chat"]')!.textContent;
+  // The window is there before any pack's frontend, and the letter comes with one
+  expect(chat()).toBe('');
+  try {
+    fePacks.registerPackFE({ id: 'fixture', appExtensions: { welcome: { render: () => 'Hello' } } });
+    await expect.poll(chat).toBe('Hello');
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    sys.send({ ref: HOST.application }, { type: 'CLOSE' });
+    await expect.poll(chat).toBe('chat');
+  } finally {
+    fePacks.unregisterPackFE('fixture');
+  }
 });
 
 it.each([

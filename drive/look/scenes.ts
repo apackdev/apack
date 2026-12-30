@@ -66,7 +66,7 @@ const divider = (page: Page) => page.getByRole('separator', { name: 'Resize main
 /** Loads the window again, which greets whoever has not been through the first start. Nobody has in a fresh app */
 async function startAgain(page: Page) {
   await page.reload();
-  await page.getByRole('dialog').waitFor({ timeout: 60_000 });
+  await page.getByRole('heading', { name: 'A letter from the dev' }).waitFor({ timeout: 60_000 });
 }
 
 /** Leaves the first start as it is, for the next window to begin again */
@@ -460,8 +460,8 @@ export const SCENES: readonly Scene[] = [
     name: 'first start, after the letter',
     async open(page) {
       await startAgain(page);
-      await page.keyboard.press('Escape');
-      await page.getByRole('dialog').waitFor({ ...SOON, state: 'detached' });
+      await press(page, 'Get started');
+      await page.getByRole('heading', { name: 'Set up apack' }).waitFor(SOON);
     },
     leave: endFirstStart,
   },
