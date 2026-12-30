@@ -96,9 +96,9 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     });
 
     it("has the thread's instructions beside its own, and the folders it was given beside its own", async () => {
-      const heard = await turn('rules', { instructions: 'Answer in one line', addDirs: ['/another/folder'] });
+      const heard = await turn('rules Answer in one line', { instructions: 'Answer in one line', addDirs: ['/another/folder'] });
       await heard.ended;
-      expect(heard.text).toContain('My rules: Answer in one line');
+      expect(heard.text).toBe('My rules: Answer in one line');
       expect(toldTo(work.agents)).toContain('/another/folder');
     });
 

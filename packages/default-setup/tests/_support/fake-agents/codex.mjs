@@ -11,6 +11,7 @@ import {
   HOME,
   isGrave,
   isOld,
+  knownOf,
   note,
   oneShotAnswer,
   placeOf,
@@ -445,7 +446,7 @@ function serve() {
           await write('agentMessage', sightOf(imagesIn(input)));
           break;
         case 'rules':
-          await write('agentMessage', `My rules: ${thread.developerInstructions ?? 'none'}`);
+          await write('agentMessage', knownOf(words, thread.developerInstructions));
           break;
         case 'again': {
           const httpStatusCode = words === 'nothing' ? null : Number(words);

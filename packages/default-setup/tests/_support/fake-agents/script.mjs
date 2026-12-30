@@ -1,5 +1,7 @@
 // What both fake agents share: the script they act out, which is written in the message they are sent, and the
-// journal of what they were started with and told.
+// journal of what they were started with and told. In a recording of the real programs their model acts it out, as far as a
+// model can (`real-agents/play.ts`): it can not have them `wonder`, `confide`, `mumble` or `die`, and has nothing refused in
+// the middle of what it says, so `again`, `shorten` and `fail` come first there, or after a tool.
 //
 // A message is steps joined by ` then `, so a spec says in one line what the agent does with it:
 //
@@ -22,13 +24,14 @@
 //   wait <name>                      goes on once the spec says so (`release`)
 //   recall                           says every message its session holds, which a fork or a revert has cut
 //   look                             says what images the message came with, and which files it put in the place of an `@`
-//   rules                            says what instructions it was given beside its own
+//   rules <words> & <words> …        says which of these are among its instructions
 //   again <status>                   has no answer of its model but that HTTP status, or `nothing`, and says that it asks again
 //   shorten                          shortens the conversation by itself, which takes until `release('shorten')`
 //   mumble                           says and asks what nobody can read, as another version of it might, and goes on once
 //                                    what it asked is answered
 //   fail <words>                     ends the turn as one that failed
 //   die                              ends its process with the turn unfinished
+//   use <Tool> <input>               uses any tool of a real program, with an input in JSON (its model alone)
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -37,7 +40,9 @@ import { fileURLToPath } from 'node:url';
 export const HOME = path.dirname(fileURLToPath(import.meta.url));
 
 const VERBS = new Set(
-  'say think read fetch run write make ask wonder confide delegate plan wait recall look rules again shorten mumble fail die'.split(' '),
+  'say think read fetch run write make ask wonder confide delegate plan wait recall look rules again shorten mumble fail die use'.split(
+    ' ',
+  ),
 );
 
 /** Between two words of a reply: long enough for them to arrive apart, short enough for nobody to wait on */
@@ -97,6 +102,12 @@ export function questionIn(words) {
 export function sightOf(images, files = []) {
   const seen = images.map(({ mimeType, data }) => `${mimeType} of ${Buffer.from(data, 'base64').length} bytes`);
   return `I was shown: ${[...seen, ...files].join(', ') || 'nothing'}`;
+}
+
+/** What `rules` says: which of the `words` stand in the instructions it was given */
+export function knownOf(words, instructions = '') {
+  const known = words.split(' & ').filter((each) => instructions.includes(each));
+  return `My rules: ${known.join(', ') || 'none'}`;
 }
 
 export function note(entry) {

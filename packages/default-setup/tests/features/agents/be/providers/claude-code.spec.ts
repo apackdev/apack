@@ -14,7 +14,7 @@ import { settingsOf } from '#features/agents/be/settings-schema.ts';
 import { revert } from '#features/agents/be/turn-back.ts';
 import { settingsOf as featureSettingsOf } from '#generated/settings.ts';
 import { writeAnew } from '../../../../_support/shipped-scripts.ts';
-import { agentsAtWork, listener, NOTHING_ALLOWED, PLAIN_TURN, takeTurn } from '../_support/agents-at-work.ts';
+import { agentsAtWork, listener, NOTHING_ALLOWED, PLAIN_TURN, takeTurn, toldTo } from '../_support/agents-at-work.ts';
 import { chatWith, scope } from '../_support/chats.ts';
 
 const work = agentsAtWork();
@@ -583,14 +583,15 @@ describe('a plan', () => {
     ['carried out', false, 'advice-editing'],
   ])('is %s on advice the user may change, or take away', async (_, plan, advice) => {
     const rules = async (instructions?: string) => {
-      const heard = await turn('rules', { plan, instructions });
+      const heard = await turn('rules Be kind & Take your time', { plan, instructions });
       await heard.ended;
       return heard.text;
     };
     writeAnew(advice, '');
     expect(await rules()).toBe('My rules: none');
+    expect(toldTo(work.agents)).not.toContain('--append-system-prompt');
     writeAnew(advice, 'return "Take your time"');
-    expect(await rules('Be kind')).toBe('My rules: Be kind\n\nTake your time');
+    expect(await rules('Be kind')).toBe('My rules: Be kind, Take your time');
   });
 
   it('says which commands it wants to be allowed with it', async () => {

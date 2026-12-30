@@ -11,6 +11,7 @@ import {
   HOME,
   isGrave,
   isOld,
+  knownOf,
   note,
   oneShotAnswer,
   placeOf,
@@ -443,7 +444,7 @@ function converse() {
             await write('text', sightOf(imagesIn(content), isComposed ? [] : mentionedIn(text)));
             break;
           case 'rules':
-            await write('text', `My rules: ${option('--append-system-prompt') ?? 'none'}`);
+            await write('text', knownOf(said, option('--append-system-prompt')));
             break;
           case 'again': {
             end();
