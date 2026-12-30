@@ -11,14 +11,26 @@ import { sessionsOf } from '#features/agents/be/repository.ts';
 import { inputOf } from '#features/agents/be/session-input.ts';
 import { slash } from '#features/agents/be/slash.ts';
 import { requestForTrust } from '#features/agents/be/trust.ts';
-import { endAllTurns, isHeld } from '#features/agents/be/turn.ts';
+import { endAllTurns, endTurn, isHeld } from '#features/agents/be/turn.ts';
 import type { RepositoryRequest } from '#features/agents/be/types.ts';
 import { agentViews } from '#features/agents/be/views.ts';
 import { trustedRepositories } from '#features/sourceControl/be/trust.ts';
 import { threadQueries } from '#features/threads/be/repository/index.ts';
 import type { AgentId } from '../../../_support/agent-programs.ts';
 import { agentsAtWork, toldTo } from './_support/agents-at-work.ts';
-import { AGENTS, chatWith, inThread, reply, restartApp, scope, slowly, toldToFlows, type Chat } from './_support/chats.ts';
+import {
+  AGENTS,
+  chatWith,
+  inThread,
+  quietIn,
+  reply,
+  restartApp,
+  scope,
+  slowly,
+  toldToFlows,
+  toldWhile,
+  type Chat,
+} from './_support/chats.ts';
 import { claudeFilesOf, put, THEIRS, theirsIn, tracesIn, type Traces } from './_support/named-programs.ts';
 import { repositoryAt, type RepositoryFolder } from './_support/repository-folder.ts';
 
@@ -38,6 +50,8 @@ const NO = { kind: 'repository', trusted: false } as const;
 describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))('$name', ({ provider, free }) => {
   const { named, runs } = THEIRS[provider.id as AgentId];
   const chat = () => chatWith(work, provider, free);
+  /** A thread that works in another folder */
+  const chatIn = (folder: string) => inThread(slash({ agent: provider.id, name: 'model', text: '', folder }, scope).threadId, provider);
   /** Says something, and waits for the turn to be over */
   const said = (one: Chat, text: string) => {
     one.say(text);
@@ -96,6 +110,8 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       expect(await one.quiet()).toMatchObject({ state: 'done' });
       expect(one.shown()).toEqual(['user: say one', `asked: ✗ Not trusted — ${basename(work.folder)}`, 'assistant: one']);
       expect(await said(one, 'say two')).toMatchObject({ state: 'done' });
+      slash({ threadId: one.thread, agent: provider.id, name: 'compact', text: '' }, scope);
+      expect(await one.quiet()).toMatchObject({ state: 'done', compacts: true });
       expect(trustedRepositories()).toEqual([]);
       expect(await programs.ran()).toEqual([]);
 
@@ -114,12 +130,28 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       expect(await programs.ran()).toEqual(runs);
     });
 
-    it('starts nothing for a turn that is stopped in place of an answer', async () => {
+    it('goes without it for whatever else works in the thread, or carries out what was planned there', async () => {
+      const one = chat();
+      one.say('plan # A house then say built', { plan: true });
+      reply(await one.asked(), NO);
+      const { threadId } = reply(await one.asked(), { kind: 'plan', decision: 'approve-afresh' });
+      expect(await quietIn(threadId!)).toMatchObject({ state: 'done' });
+
+      const [other] = AGENTS.filter((agent) => agent.provider !== provider);
+      one.say('say one', { agent: other!.provider.id });
+      expect(await one.quiet()).toMatchObject({ state: 'done' });
+      expect(one.shown().at(-1)).toBe('assistant: one');
+      expect(await programs.ran()).toEqual([]);
+    });
+
+    it('starts nothing for a turn that is stopped in place of an answer, which took no time then', async () => {
       const one = chat();
       one.say('say one');
       await one.asked();
       one.stop();
-      expect(await one.quiet()).toMatchObject({ state: 'stopped' });
+      const turn = await one.quiet();
+      expect(turn.state).toBe('stopped');
+      expect(turn.startedAt).toBeUndefined();
       expect(one.shown()).toEqual(['user: say one', expect.stringMatching(/^asked: Canceled/)]);
       expect(toldTo(work.agents)).not.toContain('say one');
       expect(await programs.ran()).toEqual([]);
@@ -146,15 +178,21 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       expect(one.shown().at(-1)).toBe('assistant: one');
     });
 
-    it('goes on in every thread that waits for the same repository, by one answer', async () => {
-      const [one, other] = [chat(), chat()];
+    it('goes on in every thread that waits for the same repository, by one answer, and in no other', async () => {
+      const elsewhere = join(dirname(work.folder), 'elsewhere');
+      await put(theirsIn(elsewhere, programs));
+      const [one, other, third] = [chat(), chat(), chatIn(elsewhere)];
       one.say('say one');
       other.say('say two');
+      third.say('say three');
       const asked = await one.asked();
-      await other.asked();
-      reply(asked, YES);
+      await Promise.all([other.asked(), third.asked()]);
+      const waiting = third.shown();
+      // Code, which shows nothing of a repository that isn't trusted, looks at it again
+      expect(await toldWhile('CHECK_FOR_EXTERNAL_CHANGES', () => reply(asked, YES))).toHaveLength(1);
       expect(await one.quiet()).toMatchObject({ state: 'done' });
       expect(await other.quiet()).toMatchObject({ state: 'done' });
+      expect(third.shown()).toEqual(waiting);
     });
 
     it('goes without it in a copy of a thread that does', async () => {
@@ -205,6 +243,20 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
         expect(await programs.ran()).toEqual([]);
       });
 
+      it('starts nothing, and tells nobody that it did, once the thread is taken from it', async () => {
+        const goOn = slowly(provider, 'namedIn');
+        const one = chat();
+        const told = await toldToFlows(async () => {
+          one.say('say one');
+          await settles(() => expect(provider.namedIn).toHaveBeenCalled());
+          const over = endTurn(one.thread);
+          goOn();
+          await over;
+        });
+        expect(told).toEqual([]);
+        expect(one.shown()).toEqual(['user: say one']);
+      });
+
       it('fails with why where that can not be done, and starts nothing', async () => {
         const namedIn = vi.spyOn(provider, 'namedIn').mockRejectedValue(new Error('The disk is gone'));
         onTestFinished(() => namedIn.mockRestore());
@@ -235,8 +287,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
   it('asks for a folder that is in no repository by itself', async () => {
     const folder = join(dirname(work.folder), 'loose');
     await put(theirsIn(folder, programs));
-    const { threadId } = slash({ agent: provider.id, name: 'model', text: '', folder }, scope);
-    const one = inThread(threadId, provider);
+    const one = chatIn(folder);
     one.say('say one');
     const asked = await one.asked();
     expect(asked.request).toMatchObject({ repository: folder, folder, isInRepository: false });

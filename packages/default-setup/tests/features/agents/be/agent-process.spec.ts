@@ -1,6 +1,6 @@
 // The process an agent is, with Node standing in for the CLI: how each way it can end reaches whoever started it
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
+import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { describeEnd, runAgent, startAgent, type AgentProcess } from '#features/agents/be/agent-process.ts';
@@ -20,6 +20,9 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
+/** Says where it is, for in the folder that the app happens to run in it could find what a repository names */
+const WHERE = ['-e', 'console.log(JSON.stringify(process.cwd()))'];
+
 /** Every value it says, to its end */
 async function allOf(lines: AsyncIterable<unknown>): Promise<unknown[]> {
   const values: unknown[] = [];
@@ -33,6 +36,10 @@ describe('an agent run once', () => {
 
   it('answers with what it printed', async () => {
     await expect(runAgent(node, ['-e', "console.log('1.2.3')"])).resolves.toBe('1.2.3');
+  });
+
+  it("works in its user's home folder where it is given none", async () => {
+    await expect(runAgent(node, WHERE).then(JSON.parse)).resolves.toBe(await realpath(homedir()));
   });
 
   it("runs in the user's environment, without the app's own variables or its model key, which its tools would get", async () => {
@@ -123,6 +130,10 @@ describe('an agent talked to', () => {
     expect(await said).toEqual([{ say: 'one' }, { say: 'two' }]);
     expect(await agent.gone).toMatchObject({ exitCode: 0 });
     expect(agent.write({ say: 'three' })).toBe(false);
+  });
+
+  it("works in its user's home folder where it is given none", async () => {
+    expect(await allOf((await startAgent(node, WHERE, {})).lines)).toEqual([await realpath(homedir())]);
   });
 
   it('passes over a line that is no JSON', async () => {

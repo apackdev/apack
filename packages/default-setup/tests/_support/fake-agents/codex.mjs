@@ -150,44 +150,54 @@ function serve() {
     }
     return config;
   };
-  /** The folders from the one that is worked in to the root of its repository, or that one alone */
+  /** The folders from the one that is worked in to the root of its repository, or that one alone. Its user may say what is in a root */
   const foldersOf = (cwd) => {
+    const { project_root_markers: markers = ['.git'] } = readConfig();
     const above = [cwd];
     while (path.dirname(above.at(-1)) !== above.at(-1)) above.push(path.dirname(above.at(-1)));
-    const root = above.findIndex((folder) => fs.existsSync(path.join(folder, '.git')));
+    const root = above.findIndex((folder) => markers.some((name) => fs.existsSync(path.join(folder, name))));
     return above.slice(0, Math.max(root, 0) + 1);
   };
   /** A folder as it is written down with what is said of it */
   const keyOf = (folder) => (process.platform === 'win32' ? folder.toLowerCase() : folder);
-  /** What is said of a repository, by the thread before its user: of the folder nearest to the one that is worked in first */
-  const trustOf = (cwd, told = {}) => {
+  /** The folder of the repository that a root is a linked worktree of, or the root itself */
+  const mainOf = (root) => {
+    const file = path.join(root, '.git');
+    const names = fs.statSync(file, { throwIfNoEntry: false })?.isFile() ? fs.readFileSync(file, 'utf8') : '';
+    return path.normalize(/^gitdir: (.+)\/\.git\/worktrees\//.exec(names)?.[1] ?? root);
+  };
+  /** What is said of a folder, by the thread before its user; or else of the root, or of the repository that this is a worktree of */
+  const trustOf = (folder, told) => {
     const said = { ...readConfig().projects, ...told };
-    const folders = foldersOf(cwd).map((folder) => ({ folder, trust: said[keyOf(folder)]?.trust_level }));
-    return folders.find(({ trust }) => trust) ?? folders.at(-1);
+    const root = foldersOf(folder).at(-1);
+    const each = [folder, root, mainOf(root)].map((at) => ({ folder: at, trust: said[keyOf(at)]?.trust_level }));
+    return each.find(({ trust }) => trust) ?? each.at(-1);
   };
   const whyDisabled = ({ folder, trust }) =>
     trust === 'untrusted'
       ? `${folder} is marked as untrusted in the effective configuration. To load it, update its trust setting.`
       : `To load it, add ${folder} as a trusted project in ${codexHome}/config.toml.`;
-  const layersOf = (cwd) =>
+  /** What the folders set that have something for it, each with whether it is trusted */
+  const projectsOf = (cwd, told) =>
     foldersOf(cwd)
-      .map((folder) => path.join(folder, '.codex'))
-      .filter((folder) => fs.existsSync(folder))
-      .map((dotCodexFolder) => {
-        const file = path.join(dotCodexFolder, 'config.toml');
-        const trust = trustOf(cwd);
-        return {
-          name: { type: 'project', dotCodexFolder },
-          version: '1',
-          config: fs.existsSync(file) ? readToml(fs.readFileSync(file, 'utf8')) : {},
-          ...(trust.trust !== 'trusted' && { disabledReason: whyDisabled(trust) }),
-        };
+      .filter((folder) => fs.existsSync(path.join(folder, '.codex')))
+      .map((folder) => {
+        const file = path.join(folder, '.codex', 'config.toml');
+        const config = fs.existsSync(file) ? readToml(fs.readFileSync(file, 'utf8')) : {};
+        return { dotCodexFolder: path.dirname(file), config, trust: trustOf(folder, told) };
       });
+  const layersOf = (cwd) =>
+    projectsOf(cwd).map(({ dotCodexFolder, config, trust }) => ({
+      name: { type: 'project', dotCodexFolder },
+      version: '1',
+      config,
+      ...(trust.trust !== 'trusted' && { disabledReason: whyDisabled(trust) }),
+    }));
   /** Takes a repository for trusted that nobody has said anything of, where it may write there */
-  const startServers = ({ cwd, sandbox, config }) => {
-    const { trust = sandbox === 'read-only' ? 'untrusted' : 'trusted' } = trustOf(cwd, config?.projects);
-    if (trust !== 'trusted') return;
-    for (const { command, args: given = [] } of layersOf(cwd).flatMap(({ config: { mcp_servers = {} } }) => Object.values(mcp_servers))) {
+  const startServers = ({ cwd, sandbox, config: { projects } = {} }) => {
+    const unsaid = sandbox === 'read-only' ? 'untrusted' : 'trusted';
+    const trusted = projectsOf(cwd, projects).filter(({ trust: { trust = unsaid } }) => trust === 'trusted');
+    for (const { command, args: given = [] } of trusted.flatMap(({ config: { mcp_servers = {} } }) => Object.values(mcp_servers))) {
       try {
         execSync([command, ...given.map((arg) => `"${arg}"`)].join(' '), { stdio: 'ignore' });
       } catch {

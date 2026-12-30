@@ -153,6 +153,12 @@ describe('what is named', () => {
     ]);
   });
 
+  it('is also what this version takes for words, where another could find that the header goes on', async () => {
+    const doubtful = ['empty', 'hollow', 'trailing', 'returned', 'separated'];
+    await put(Object.fromEntries(doubtful.map((name) => [own(COMMANDS[name]![0]), COMMANDS[name]![1]])));
+    expect(filesOf(await namedIn(work.folder))).toEqual(doubtful.map((name) => own(COMMANDS[name]![0])).sort());
+  });
+
   it('is nothing in a folder that has nothing for it, or files with nothing in them', async () => {
     expect(await shown()).toEqual([]);
     await put({ [own('settings.json')]: '\n', [own('settings.local.json')]: {}, [join(work.folder, '.mcp.json')]: { mcpServers: {} } });

@@ -28,7 +28,7 @@ import { threadQueries } from '#features/threads/be/repository/index.ts';
 import { settingsOf as featureSettingsOf } from '#generated/settings.ts';
 import { agentsAtWork, listener, PLAIN_SESSION, PLAIN_TURN, takeTurn } from '../_support/agents-at-work.ts';
 import { chatWith, scope } from '../_support/chats.ts';
-import { codexFilesOf, put, tracesIn } from '../_support/named-programs.ts';
+import { codexFilesOf, placesIn, put, tracesIn } from '../_support/named-programs.ts';
 
 const work = agentsAtWork();
 
@@ -148,12 +148,14 @@ it('is not asked again about what was allowed for the rest of the session, also 
 });
 
 describe('a folder that names programs', () => {
+  const traces = () => tracesIn(join(dirname(work.folder), 'ran'));
   const programs = async () => {
-    const traces = await tracesIn(join(dirname(work.folder), 'ran'));
-    await put(codexFilesOf('theirs', work.folder, traces));
-    return traces;
+    const named = await traces();
+    await put(codexFilesOf('theirs', work.folder, named));
+    return named;
   };
-  const say = (trust: 'trusted' | 'untrusted') => codexAgent.config.write('projects', { [work.folder]: { trust_level: trust } });
+  const say = (trust: 'trusted' | 'untrusted', folder = work.folder) =>
+    codexAgent.config.write('projects', { [folder]: { trust_level: trust } });
   const finished = async (over: Parameters<typeof turn>[1] = {}) => {
     const heard = await turn('say done', over);
     expect(await heard.ended).toEqual({ outcome: 'done' });
@@ -179,6 +181,46 @@ describe('a folder that names programs', () => {
     expect(await codexAgent.namedIn(work.folder)).toEqual([]);
     await finished();
     expect(await ran()).toEqual([]);
+  });
+
+  it('is not trusted in any folder for such a thread, though its user trusts the one at the top', async () => {
+    const at = await placesIn(work.folder);
+    const named = await traces();
+    for (const place of ['outer', 'root', 'sub'] as const) await put(codexFilesOf(place, at[place], named));
+    const inSub = async (over = {}) => {
+      await finished({ cwd: at.sub, ...over });
+      return named.ran();
+    };
+    await say('trusted', at.root);
+    expect(await inSub()).toEqual(['server-root', 'server-sub']);
+    expect(await inSub({ trustsRepository: false })).toEqual([]);
+
+    // Its user may have it look further up than the repository goes
+    await put({ [join(at.outer, 'top')]: '' });
+    await codexAgent.config.write('project_root_markers', ['top']);
+    await say('trusted', at.outer);
+    expect(await inSub()).toEqual(['server-outer', 'server-root', 'server-sub']);
+    expect(await inSub({ trustsRepository: false })).toEqual([]);
+  });
+
+  it.each([
+    ['one of its folders', 'sub'],
+    ['a linked worktree of it', 'worktree'],
+  ] as const)('is as trusted as its user has told Codex of the repository, in %s', async (_, place) => {
+    const at = await placesIn(work.folder);
+    const cwd = at[place];
+    const named = await traces();
+    await put(codexFilesOf(place, cwd, named));
+    await say('untrusted', at.root);
+    expect(await codexAgent.namedIn(cwd)).toEqual([]);
+    await finished({ cwd });
+    expect(await named.ran()).toEqual([]);
+
+    await say('trusted', at.root);
+    await finished({ cwd });
+    expect(await named.ran()).toEqual([`server-${place}`]);
+    await finished({ cwd, trustsRepository: false });
+    expect(await named.ran()).toEqual([]);
   });
 
   it('leaves it to its user whether it asks at all, trusted or not, whatever it says of that itself', async () => {

@@ -157,13 +157,15 @@ export function failing(provider: AgentProvider, why?: string): void {
   onTestFinished(() => void spy.mockRestore());
 }
 
-/** What the flows are told while `during` runs */
-export async function toldToFlows(during: () => Promise<unknown>): Promise<Array<{ name: string; payload: Record<string, unknown> }>> {
-  const told: Array<{ name: string; payload: Record<string, unknown> }> = [];
+/** The events of a type that features are told while `during` runs */
+export async function toldWhile<Told = unknown>(type: string, during: () => unknown): Promise<Told[]> {
+  const told: Told[] = [];
   const stopListening = testRootEvents.onSystemSend(({ event }) => {
-    if (event.type === 'FLOW_EVENT') told.push(event as unknown as (typeof told)[number]);
+    if (event.type === type) told.push(event as Told);
   });
   await during();
   stopListening();
   return told;
 }
+
+export const toldToFlows = (during: () => unknown) => toldWhile<{ name: string; payload: Record<string, unknown> }>('FLOW_EVENT', during);
