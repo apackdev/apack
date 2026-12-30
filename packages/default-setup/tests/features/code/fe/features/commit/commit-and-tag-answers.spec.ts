@@ -76,6 +76,9 @@ const PUSHED = 'The last commit is already pushed.';
 
 it('asks before it amends a commit that is already pushed, and amends it where the person says so', async () => {
   const h = startCommit();
+  const said = Promise.withResolvers<boolean>();
+  const { confirm } = h.prompts;
+  h.prompts.confirm = async (question) => (await confirm(question)) && said.promise;
   type(h, 'Say it better');
   h.tell('composer', { type: 'AMEND' });
   expect(isCommitting(h)).toBe(true);
@@ -85,6 +88,7 @@ it('asks before it amends a commit that is already pushed, and amends it where t
   expect(h.prompts.confirmations).toMatchObject([{ text: PUSHED, action: 'Amend anyway', danger: true }]);
   expect(h.open().data.failure, 'a question is no failure').toBeNull();
 
+  said.resolve(true);
   await settle();
   expect(sent(h, 'amend').at(-1)).toMatchObject({ message: 'Say it better', evenIfPublished: true });
   expect(isCommitting(h)).toBe(true);

@@ -1,8 +1,11 @@
 // The stashes there are, and the files of those that were opened.
 import { given, type Read } from '@apackdev/state';
 import type { ChangedFile, StashEntry } from '@apackdev/git';
+import { ask } from '#generated/events.ts';
 import { state } from '#generated/fe.ts';
 import { folderOf, inFolder } from '../../utils/in-folder.ts';
+import { endOf, taking } from '../../utils/taking.ts';
+import { letGoOfMessage } from './composer.ts';
 import { failed, type PartReport } from './reports.ts';
 
 type StashesShape = {
@@ -73,12 +76,19 @@ export const stashesState = state<StashesShape, StashesEvent>()({
         };
       },
     }),
-    stash: single('sourceControl', 'stash', {
+    stash: single({
       whenPending: 'restart',
-      args: ({ message, stagedOnly, paths }, { directory }) => ({ directory, message, stagedOnly, paths: paths && [...paths] }),
-      done: (outcome, { input: { message = '', takesMessage }, report }) => {
+      args: ({ message, stagedOnly, paths, takesMessage }, { directory }) => ({
+        asked: { directory, message, stagedOnly, paths: paths && [...paths] },
+        takesMessage,
+      }),
+      work: ({ asked, takesMessage }) =>
+        taking(ask('sourceControl', 'stash', asked), () => {
+          if (takesMessage) letGoOfMessage(asked.directory, asked.message ?? '');
+        }),
+      done: (work, { report }) => {
+        const outcome = endOf(work);
         if (!outcome.ok) return failed(outcome, { report });
-        if (takesMessage) report({ type: 'MESSAGE_USED', message });
         report({ type: 'STATUS_MOVED' });
       },
     }),

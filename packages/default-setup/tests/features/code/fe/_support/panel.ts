@@ -31,7 +31,8 @@ export async function showPanel(name: PanelType, panel: Component, { settings = 
   const stored = fakeSettings({
     features: { 'default-setup/sourceControl': { trailersRemovedOnCommit: [], ...settings }, 'default-setup/terminal': terminal },
   });
-  startFeTestRuntime({ prompts, settings: stored, stateSystem: quietShell() });
+  // What a state asks as work of its own goes over the same port
+  startFeTestRuntime({ prompts, settings: stored, stateSystem: quietShell(), client: { ask: (...asked) => h.port.ask(...asked) } });
   const h = await startCode({ baseDirectory: REPOSITORY });
   h.send({ type: 'SELECT_PANEL', panel: name });
   onTestFinished(() => {

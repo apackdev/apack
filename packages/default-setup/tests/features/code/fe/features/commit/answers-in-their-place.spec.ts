@@ -16,7 +16,7 @@ it('leaves nothing busy and no write outstanding when the surface starts over an
 
   h.startOver('/work/two');
 
-  for (const ask of ['push', 'stash', 'switchWorktree', 'stage']) {
+  for (const ask of ['push', 'switchWorktree', 'stage']) {
     expect(h.latestAsk(ask).stopped, `${ask} is waited on by nobody`).toBe(true);
   }
   expect(h.part('remotes').pending.push).toBe(false);
@@ -25,6 +25,10 @@ it('leaves nothing busy and no write outstanding when the surface starts over an
   // The new folder's status is shown: no write of the folder before is waited on
   await h.latestAsk('readStatus').answer(statusOf({ files: [{ path: 'b.txt', status: 'modified', staged: false }] }));
   expect(h.open().data.files.map(({ path }) => path)).toEqual(['b.txt']);
+
+  // It may take a message, which is let go of once it has. Nothing else comes of it here
+  await h.latestAsk('stash').refuse('Nothing to stash', { kind: 'git' });
+  expect(h.open().data.failure).toBeNull();
 });
 
 it('does nothing with the yes to a question that was asked of the folder before', async () => {

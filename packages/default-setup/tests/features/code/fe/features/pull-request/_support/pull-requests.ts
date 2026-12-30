@@ -72,7 +72,8 @@ export const fileOf = (path: string, status: GitStatusFile['status'] = 'modified
 /** What the panel looks at once it is chosen, over `/repo`. `confirm` is what the person says to every question */
 export function startPullRequests({ isShown = true, confirm = true }: { isShown?: boolean; confirm?: boolean } = {}) {
   const prompts = fakePrompts({ confirm });
-  startFeTestRuntime({ prompts });
+  // What a state asks as work of its own goes over the same port
+  startFeTestRuntime({ prompts, client: { ask: (...asked) => h.port.ask(...asked) } });
   const h = startMachine(pullRequestState, { reports: ['PR_OPEN_DIFF', 'PR_OPEN_FILE', 'PR_SELECT_PANEL'] });
   onTestFinished(() => {
     h.stop();
