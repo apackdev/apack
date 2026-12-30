@@ -220,10 +220,9 @@ describe.runIf(isMac)('a program that is recorded', () => {
     ]);
   });
 
-  it('has a git that nothing keeps from its work', async () => {
-    const [{ did }] = await doing('claude-code', ['run', 'git', '--version']);
-    expect(did).toMatch(/^git version/);
-    expect(agents.journal().filter((entry) => 'complained' in entry)).toEqual([]);
+  it("has a git that isn't the one of the system, which would write beside the stage", async () => {
+    const said = await doing('claude-code', ['run', 'which', 'git'], ['run', 'git', '--version']);
+    expect(said).toEqual([{ did: `${join(stage, 'bin', 'git')}\n` }, { did: expect.stringMatching(/^git version/) }]);
   });
 
   it('has its home made for it, and is not installed where there is one', async () => {
@@ -236,7 +235,7 @@ describe('what is kept of a case', () => {
   const at = {
     stage: '/private/var/x/T/agents-1',
     model: 'http://127.0.0.1:5432',
-    person: { name: 'ada', home: '/Users/ada', computer: 'Adas-Mac' },
+    person: { name: 'ada', home: '/Volumes/Work/me', computer: 'Adas-Mac' },
   };
   const NOW = Date.UTC(2026, 11, 30, 5, 49);
   /** What is kept of these, had they been said */
@@ -313,8 +312,8 @@ describe('what is kept of a case', () => {
   it.each([
     ['their name', 'by Ada'],
     ['their computer', 'on Adas-Mac.local'],
-    ['their home folder', '/Users/ada/notes'],
-    ['their home folder as the name of another', '-Users-ada-notes'],
+    ['their home folder', '/Volumes/Work/me/notes'],
+    ['their home folder as the name of another', '-Volumes-Work-me-notes'],
     ['where they keep temporary files', '/var/x/T/other'],
   ])('is refused where it has %s', (_, text) => {
     expect(() => kept('all is well', text)).toThrow(/says who ran this/);
