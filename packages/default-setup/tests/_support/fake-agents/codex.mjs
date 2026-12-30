@@ -34,9 +34,18 @@ const codexHome = process.env.CODEX_HOME;
 if (!codexHome) throw new Error('The fake Codex keeps its threads in CODEX_HOME, which is not set');
 
 if (args[0] === '--version') print('codex-cli 0.174.0');
-else if (args[0] === 'exec') print(await oneShotAnswer());
+else if (args[0] === 'exec') await answerOnce();
 else if (args[0] === 'app-server') serve();
 else print(`The fake Codex does not answer ${args.join(' ')}`, 2);
+
+/** Refuses an option that its `exec` has not. `--ask-for-approval` is one: it belongs to the program in a terminal */
+async function answerOnce() {
+  const known = ['--sandbox', '--config', '--skip-git-repo-check', '--ephemeral'];
+  const unknown = args.find((arg) => arg.startsWith('-') && arg !== '-' && !known.includes(arg));
+  if (unknown === undefined) return print(await oneShotAnswer());
+  process.stderr.write(`error: unexpected argument '${unknown}' found\n`);
+  process.exit(2);
+}
 
 /** What a thread's sandbox is as a turn is told it */
 const POLICIES = { 'read-only': 'readOnly', 'workspace-write': 'workspaceWrite', 'danger-full-access': 'dangerFullAccess' };

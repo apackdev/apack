@@ -28,9 +28,10 @@ export const codexAgent: AgentProvider = {
   commands: codexCommands,
   config: codexConfig,
 
-  // What it is asked can be longer than a system takes on a command line, so it is piped in, which `-` says
+  // What it is asked can be longer than a system takes on a command line, so it is piped in, which `-` says. That nobody is
+  // there to be asked is a word of its configuration: the option for it is not one that `exec` has
   ask: ({ system, text, cwd, signal }) =>
-    runAgent(codex, ['exec', '-', '--sandbox', 'read-only', '--ask-for-approval', 'never', '--skip-git-repo-check', '--ephemeral'], {
+    runAgent(codex, ['exec', '-', '--sandbox', 'read-only', '--config', 'approval_policy=never', '--skip-git-repo-check', '--ephemeral'], {
       cwd,
       input: `${system}\n\n${text}`,
       signal,
