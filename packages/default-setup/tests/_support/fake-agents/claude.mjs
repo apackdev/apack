@@ -94,6 +94,8 @@ else if (has('--print')) converse();
 else print(`The fake Claude Code does not answer ${args.join(' ')}`, 2);
 
 async function answerOnce() {
+  // Where an error belongs it complains of other things, and answers all the same
+  process.stderr.write(`[claude-code:unrecognized_model] ${JSON.stringify({ model: 'fake-claude', query_source: 'sdk' })}\n`);
   const { refuses, says } = await oneShotAnswer();
   if (refuses === undefined) print(says);
   else print(refusalOf(refuses), 1);
