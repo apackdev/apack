@@ -1,8 +1,11 @@
 // A text that is saved as it is typed. Another window may type in the same page, and another program write the same file,
 // so a save says what was typed over: what others changed elsewhere in it is kept, and where both changed the same lines
-// the user is asked. Whatever was typed is kept until it is stored, also when its page isn't shown any more.
+// the user is asked. Whatever was typed is kept until it is stored, also when its page isn't shown any more, and when the
+// window is gone: it is saved then once its page is shown again.
 import { onScopeDispose, shallowReactive, shallowRef, watch } from 'vue';
+import { surfaceDrafts } from '@apackdev/sdk/fe';
 import type { Outcome } from '@apackdev/state';
+import { ref } from '#generated/ref.ts';
 
 interface Failure {
   readonly kind: string;
@@ -73,6 +76,21 @@ interface Draft {
 /** The texts this window shows, and those it couldn't store yet */
 const drafts = new Map<string, Draft>();
 
+/** What of a draft the next window needs. One on its way may be stored, though nobody is there to be answered any more */
+type Kept = Pick<Draft, 'text' | 'base' | 'unanswered'>;
+/** The drafts with something waiting in them, those of pages that weren't shown yet since the window opened among them */
+const kept = surfaceDrafts(ref('pages'));
+const PREFIX = 'text:';
+const keptOf = (whose: string): string[] => kept.names().filter((name) => name.startsWith(`${PREFIX}${whose}/`));
+
+function keep(draft: Draft): void {
+  const { name, text, base, sent, unanswered } = draft;
+  // What was typed in something that is gone isn't kept, whatever becomes of the save on its way
+  if (drafts.get(name) !== draft) return;
+  const waiting: Kept = { text, base, unanswered: sent === undefined ? unanswered : [...unanswered, sent] };
+  kept.set(PREFIX + name, isWaiting(draft) ? waiting : undefined);
+}
+
 /** The text `source` answers, to type in, until the calling scope ends. While it answers nothing there is no text */
 export function useSavedText(source: () => StoredText | undefined): SavedText {
   const shown = shallowRef<Draft>();
@@ -138,22 +156,24 @@ export function useSavedText(source: () => StoredText | undefined): SavedText {
 }
 
 function startDraft({ name, text, save }: StoredText): Draft {
+  const before = kept.get(PREFIX + name) as Kept | undefined;
   const draft: Draft = shallowReactive({
     name,
-    text,
-    base: text,
+    text: before?.text ?? text,
+    base: before?.base ?? text,
     stored: text,
     heard: 0,
     sent: undefined,
     sending: undefined,
     isAskedAgain: false,
-    unanswered: [],
+    unanswered: before?.unanswered ?? [],
     failure: undefined,
     save,
     shown: 0,
     timer: undefined,
   });
   drafts.set(name, draft);
+  if (isWaiting(draft)) saveIn(draft, PAUSE);
   return draft;
 }
 
@@ -173,9 +193,13 @@ function hear(draft: Draft, stored: string): void {
   follow(draft);
 }
 
-/** Shows what is stored, when nothing that was typed is missing there */
+/** Shows what is stored, when nothing that was typed is missing there, and keeps what is */
 function follow(draft: Draft): void {
-  if (draft.sent !== undefined) return;
+  if (draft.sent === undefined) takeIn(draft);
+  keep(draft);
+}
+
+function takeIn(draft: Draft): void {
   if (draft.unanswered.includes(draft.stored)) {
     // A save that nobody answered got there after all, and what was typed since was typed over it
     draft.base = draft.stored;
@@ -251,6 +275,10 @@ export async function saveTexts(whose: string): Promise<boolean> {
 
 /** Goes on with the texts of something that has another name now */
 export function renameTexts(before: string, now: string): void {
+  for (const name of keptOf(before)) {
+    kept.set(PREFIX + now + name.slice(PREFIX.length + before.length), kept.get(name));
+    kept.set(name, undefined);
+  }
   for (const draft of textsOf(before)) {
     drafts.delete(draft.name);
     draft.name = now + draft.name.slice(before.length);
@@ -262,6 +290,7 @@ export function renameTexts(before: string, now: string): void {
 
 /** Lets go of what was typed in the texts of something that is gone */
 export function dropTexts(whose: string): void {
+  for (const name of keptOf(whose)) kept.set(name, undefined);
   for (const draft of textsOf(whose)) {
     clearTimeout(draft.timer);
     drafts.delete(draft.name);

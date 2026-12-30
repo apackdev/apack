@@ -34,6 +34,9 @@ const { state: diff } = useState(() => child('diff', id.value));
 
 const isRefreshed = computed(() => Boolean(file.value?.armed.refreshed || diff.value?.armed.refreshed));
 
-/** Why what is shown may not be what is there now. Where nothing could be read, the tab itself says why */
-const failure = computed(() => (file.value?.data.kind ? file.value.data.failure : diff.value?.data.diff && diff.value.data.failure));
+/** Why what is shown may not be what is there now. Where nothing is shown, the tab itself says why */
+const failure = computed(() => {
+  const { kind, text, failure } = file.value?.data ?? {};
+  return kind || text ? failure : diff.value?.data.diff && diff.value.data.failure;
+});
 </script>

@@ -3,6 +3,8 @@
 // git processes in every window that nobody needs. A change in a tab is that tab's to read (`open-files.spec.ts`).
 import { expect, it } from 'vitest';
 import type { RepositoryChange } from '@apackdev/git';
+import { surfaceDrafts } from '@apackdev/sdk/fe';
+import { ref } from '#generated/ref.ts';
 import { changeOf, startCommit } from './_support/commit.ts';
 
 const askedAfter = (changed: Partial<RepositoryChange>) => {
@@ -84,7 +86,7 @@ it('stays shown when another folder is opened', () => {
   expect(h.read().at).toBe('open.shown');
 });
 
-it('forgets the message of one folder, and one being written for it, once another is opened or none is', async () => {
+it('has the message of each folder there, and one being written for a folder in no other', async () => {
   const h = startCommit({ directory: '/repo-a' });
   h.tell('composer', { type: 'TYPED', message: 'feat: repo a draft' });
   h.tell('composer', { type: 'GENERATE' });
@@ -97,9 +99,21 @@ it('forgets the message of one folder, and one being written for it, once anothe
   await writing.answer('feat: repo a');
   expect(h.part('composer').data.message).toBe('');
 
-  h.tell('composer', { type: 'TYPED', message: 'fix: repo b draft' });
+  h.tell('composer', { type: 'TYPED', message: 'fix: repo b draft\n\nSigned-off-by: B' });
   h.startOver('');
   expect(h.read().at).toBe('closed');
   h.startOver('/repo-b');
-  expect(h.part('composer').data.message).toBe('');
+  expect(h.part('composer').data).toMatchObject({ message: 'fix: repo b draft\n\nSigned-off-by: B', ending: 'Signed-off-by: B' });
+  h.startOver('/repo-a');
+  expect(h.part('composer').data).toMatchObject({ message: 'feat: repo a draft', ending: null });
+});
+
+it('keeps no message that a commit was made with', async () => {
+  const h = startCommit({ directory: '/repo-a' });
+  const kept = () => surfaceDrafts(ref('code')).names();
+  h.tell('composer', { type: 'TYPED', message: 'feat: done' });
+  expect(kept()).toEqual(['commit-message:/repo-a']);
+  h.tell('composer', { type: 'COMMIT' });
+  await h.latestAsk('commit').answer({ id: 'abc123' });
+  expect(kept()).toEqual([]);
 });

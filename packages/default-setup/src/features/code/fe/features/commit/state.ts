@@ -10,7 +10,7 @@ import { ref } from '#generated/ref.ts';
 import { state } from '#generated/fe.ts';
 import type { CheckoutStatus, GitProgressDuring } from '#features/sourceControl/be/types.ts';
 import { folderOf, inFolder } from '../../utils/in-folder.ts';
-import { composerState } from './composer.ts';
+import { composerState, leftIn } from './composer.ts';
 import { historyState } from './history.ts';
 import { recoveryState } from './recovery.ts';
 import { remotesState } from './remotes.ts';
@@ -190,7 +190,7 @@ export const commitState = state<CommitShape, CommitEvent>()({
       initial: (data) => (data.isShown ? 'shown' : 'hidden'),
       data: { directory: given, openedDirectory: given, ...UNREAD },
       starts: (start) => ({
-        composer: start(composerState, { given: folderOf }),
+        composer: start(composerState, { given: leftIn }),
         recovery: start(recoveryState, { given: folderOf }),
         history: start(historyState, { given: folderOf }),
         remotes: start(remotesState, { given: folderOf }),

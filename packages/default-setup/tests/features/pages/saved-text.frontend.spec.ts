@@ -2,12 +2,34 @@
 import { effectScope, shallowRef, type EffectScope } from 'vue';
 import { mergeText } from '@apackdev/sdk/utils/pure';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { dropTexts, renameTexts, saveTexts, useSavedText, type SavedText, type StoredText } from '#features/pages/fe/saved-text.ts';
+import type { SavedText, StoredText } from '#features/pages/fe/saved-text.ts';
 
-beforeEach(() => void vi.useFakeTimers());
+/** What the windows keep, the only thing that one has of the one before it */
+const disk = new Map<string, string>();
+const kept = () => [...disk.keys()].map((name) => name.replace(/^.*:text:/, ''));
+/** Where the texts of the window that is open are shown */
 const scopes: EffectScope[] = [];
-afterEach(() => {
+let unbind = () => {};
+function closeWindow() {
   for (const scope of scopes.splice(0)) scope.stop();
+  unbind();
+}
+let texts: typeof import('#features/pages/fe/saved-text.ts');
+async function openWindow() {
+  closeWindow();
+  vi.resetModules();
+  const { fakeDrafts, startFeTestRuntime } = await import('@apackdev/sdk/testing/fe');
+  unbind = startFeTestRuntime({ drafts: fakeDrafts(disk) });
+  texts = await import('#features/pages/fe/saved-text.ts');
+}
+
+beforeEach(async () => {
+  disk.clear();
+  await openWindow();
+  vi.useFakeTimers();
+});
+afterEach(() => {
+  closeWindow();
   vi.useRealTimers();
 });
 
@@ -65,7 +87,9 @@ function stored(text: string) {
       };
       const scope = effectScope();
       scopes.push(scope);
-      const typed = scope.run(() => useSavedText(() => ({ name: `${page}/${windows.indexOf(window)}`, text: window.view.value, save })))!;
+      const typed = scope.run(() =>
+        texts.useSavedText(() => ({ name: `${page}/${windows.indexOf(window)}`, text: window.view.value, save })),
+      )!;
       return Object.defineProperties({ close: () => scope.stop() }, Object.getOwnPropertyDescriptors(typed)) as SavedText & {
         close(): void;
       };
@@ -83,6 +107,13 @@ function stored(text: string) {
     },
     reconnect() {
       store.isCutOff = store.isDeaf = false;
+    },
+    /** The app ends and starts again: what is on its way arrives nowhere, and the page is open as it was */
+    async restart(): Promise<SavedText> {
+      await openWindow();
+      vi.clearAllTimers();
+      windows.splice(0);
+      return store$.open();
     },
   };
   return store$;
@@ -131,7 +162,7 @@ describe('a text typed in one window', () => {
     const scope = effectScope();
     scopes.push(scope);
     const typed = scope.run(() =>
-      useSavedText(() => {
+      texts.useSavedText(() => {
         const name = open.value;
         return {
           name: `${name}-${count}`,
@@ -274,7 +305,7 @@ describe('a text that could not be saved', () => {
     };
     const scope = effectScope();
     scopes.push(scope);
-    const typed = scope.run(() => useSavedText(() => ({ name, text: 'one', save })))!;
+    const typed = scope.run(() => texts.useSavedText(() => ({ name, text: 'one', save })))!;
     typed.text = 'one two';
     await pause();
     expect([file.text, typed.isSaved]).toEqual(['one two', true]);
@@ -295,7 +326,7 @@ describe('a text that could not be saved', () => {
     const open = () => {
       const scope = effectScope();
       scopes.push(scope);
-      return { scope, typed: scope.run(() => useSavedText(() => ({ name, text: page.text, save: async () => answer })))! };
+      return { scope, typed: scope.run(() => texts.useSavedText(() => ({ name, text: page.text, save: async () => answer })))! };
     };
     const first = open();
     first.typed.text = 'typed';
@@ -312,6 +343,83 @@ describe('a text that could not be saved', () => {
   });
 });
 
+describe('a text that was waiting as the app ended', () => {
+  it('is there again, and is saved then', async () => {
+    const page = stored('one');
+    page.open().text = 'one two';
+
+    const window = await page.restart();
+    expect([page.text, window.text, window.isSaved]).toEqual(['one', 'one two', false]);
+    await pause();
+    expect([page.text, window.isSaved, kept()]).toEqual(['one two', true, []]);
+  });
+
+  it('is not at odds with itself when it was stored and nobody was told', async () => {
+    const page = stored('one');
+    const before = page.open();
+    before.text = 'one two';
+    await vi.advanceTimersByTimeAsync(157);
+    expect([page.text, before.isSaved]).toEqual(['one two', false]);
+    before.text = 'one two three';
+
+    const window = await page.restart();
+    expect(window.text).toBe('one two three');
+    await settle();
+    expect([page.text, window.theirs, window.isSaved, kept()]).toEqual(['one two three', undefined, true, []]);
+  });
+
+  it('holds what others wrote elsewhere in it since', async () => {
+    const page = stored('one\n\ntwo');
+    page.open().text = 'one, typed\n\ntwo';
+    page.write('one\n\ntwo, theirs');
+
+    const window = await page.restart();
+    await settle();
+    expect([page.text, window.text]).toEqual(Array(2).fill('one, typed\n\ntwo, theirs'));
+  });
+
+  it('is asked about again when others changed the same line', async () => {
+    const page = stored('one');
+    const before = page.open();
+    before.text = 'mine';
+    page.write('theirs');
+    await settle();
+    expect(before.theirs).toBe('theirs');
+
+    const window = await page.restart();
+    expect(window.text).toBe('mine');
+    await settle();
+    expect([page.text, window.text, window.theirs]).toEqual(['theirs', 'mine', 'theirs']);
+    window.drop();
+    expect([window.text, kept()]).toEqual(['theirs', []]);
+  });
+
+  it('goes with its file, whether that is shown or not', async () => {
+    const page = stored('one');
+    page.open().text = 'one two';
+    const [whose, which] = kept()[0].split('/');
+    await page.restart();
+    await openWindow();
+
+    texts.renameTexts(whose, 'another');
+    expect(kept()).toEqual([`another/${which}`]);
+    texts.dropTexts('another');
+    expect(kept()).toEqual([]);
+  });
+
+  it('is not kept once its file is gone, however the save on its way ends', async () => {
+    const page = stored('one');
+    const window = page.open();
+    window.text = 'one two';
+    await vi.advanceTimersByTimeAsync(151);
+    expect(kept()).toHaveLength(1);
+    texts.dropTexts(kept()[0].split('/')[0]);
+    page.cutOff('both ways');
+    await pause();
+    expect(kept()).toEqual([]);
+  });
+});
+
 describe('the texts of a file that gets another name', () => {
   /** Files on a disk, and one of them that is open. A save is answered when the spec says */
   function openFile() {
@@ -322,7 +430,7 @@ describe('the texts of a file that gets another name', () => {
     const scope = effectScope();
     scopes.push(scope);
     const typed = scope.run(() =>
-      useSavedText(() => {
+      texts.useSavedText(() => {
         const at = file.value;
         return {
           name: `${at}/text`,
@@ -354,7 +462,7 @@ describe('the texts of a file that gets another name', () => {
         disk.delete(file.value);
       },
       follow(name: string) {
-        renameTexts(file.value, `${folder}/${name}`);
+        texts.renameTexts(file.value, `${folder}/${name}`);
         file.value = `${folder}/${name}`;
       },
     };
@@ -364,23 +472,23 @@ describe('the texts of a file that gets another name', () => {
     const { answer, disk, folder, typed } = openFile();
     typed.text = 'one two';
     let isStored: boolean | undefined;
-    void saveTexts(folder).then((stored) => (isStored = stored));
+    void texts.saveTexts(folder).then((stored) => (isStored = stored));
     typed.text = 'one two three';
     await answer();
     expect([disk.get(`${folder}/a.md`), isStored], 'the second one is on its way').toEqual(['one two', undefined]);
     await answer();
     expect([disk.get(`${folder}/a.md`), isStored]).toEqual(['one two three', true]);
-    expect(await saveTexts(folder), 'when nothing waits').toBe(true);
+    expect(await texts.saveTexts(folder), 'when nothing waits').toBe(true);
   });
 
   it('say so when they can’t be stored', async () => {
     const { answer, disk, folder, typed } = openFile();
     typed.text = 'one two';
     disk.clear();
-    const stored = saveTexts(`${folder}/a.md`);
+    const stored = texts.saveTexts(`${folder}/a.md`);
     await answer();
     expect(await stored).toBe(false);
-    expect(await saveTexts(`${folder}/a`), 'another file’s').toBe(true);
+    expect(await texts.saveTexts(`${folder}/a`), 'another file’s').toBe(true);
   });
 
   it('go on under the new name, and what was typed meanwhile is stored there', async () => {
@@ -404,11 +512,11 @@ describe('the texts of a file that gets another name', () => {
     disk.clear();
     close();
     await answer();
-    dropTexts(folder);
+    texts.dropTexts(folder);
     const scope = effectScope();
     scopes.push(scope);
     const save: StoredText['save'] = async (text) => ({ ok: true, value: { text } });
-    const next = scope.run(() => useSavedText(() => ({ name: `${folder}/a.md/text`, text: 'new', save })))!;
+    const next = scope.run(() => texts.useSavedText(() => ({ name: `${folder}/a.md/text`, text: 'new', save })))!;
     expect([next.text, next.isSaved]).toEqual(['new', true]);
   });
 });
