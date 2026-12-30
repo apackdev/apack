@@ -70,7 +70,8 @@ export async function installRealAgents(stage: string, { programs, person, raw, 
   const model = await startModel(at('project'), (entry) => note({ model: entry }));
   const { command, before } = programs['claude-code'];
   fs.writeFileSync(at('agents', 'claude.sb'), fenceFor(stage, person.home, programs['claude-code']));
-  fs.writeFileSync(at('codex-home', 'config.toml'), configFor(model.url));
+  const config = configFor(model.url);
+  fs.writeFileSync(at('codex-home', 'config.toml'), config);
 
   const shared = {
     PATH: [at('bin'), '/usr/bin', '/bin', '/usr/sbin', '/sbin'].join(':'),
@@ -87,29 +88,31 @@ export async function installRealAgents(stage: string, { programs, person, raw, 
     ),
     ...Object.fromEntries(['no_proxy', 'NO_PROXY'].map((name) => [name, '127.0.0.1,localhost'])),
   };
-  fs.writeFileSync(
-    at('agents', 'tap.json'),
-    JSON.stringify({
-      'claude-code': {
-        command: '/usr/bin/sandbox-exec',
-        before: ['-f', at('agents', 'claude.sb'), command, ...before],
-        env: {
-          ...shared,
-          CLAUDE_CONFIG_DIR: at('claude-home'),
-          CLAUDE_CODE_TMPDIR: at('tmp'),
-          ANTHROPIC_BASE_URL: model.url,
-          ANTHROPIC_AUTH_TOKEN: 'a-recording',
-          CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
-          DISABLE_AUTOUPDATER: '1',
-          CLAUDE_CODE_DISABLE_1M_CONTEXT: '1',
+  const startWith = (signedIn: Record<string, string>) =>
+    fs.writeFileSync(
+      at('agents', 'tap.json'),
+      JSON.stringify({
+        'claude-code': {
+          command: '/usr/bin/sandbox-exec',
+          before: ['-f', at('agents', 'claude.sb'), command, ...before],
+          env: {
+            ...shared,
+            ...signedIn,
+            CLAUDE_CONFIG_DIR: at('claude-home'),
+            CLAUDE_CODE_TMPDIR: at('tmp'),
+            ANTHROPIC_BASE_URL: model.url,
+            CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
+            DISABLE_AUTOUPDATER: '1',
+            CLAUDE_CODE_DISABLE_1M_CONTEXT: '1',
+          },
+          // What the app itself starts it with
+          handsOn: Object.keys(claudeEnv),
         },
-        // What the app itself starts it with
-        handsOn: Object.keys(claudeEnv),
-      },
-      // It has a fence of its own, inside of which there can be no other
-      codex: { ...programs.codex, env: { ...shared, CODEX_HOME: at('codex-home') }, handsOn: [] },
-    }),
-  );
+        // It has a fence of its own, inside of which there can be no other
+        codex: { ...programs.codex, env: { ...shared, CODEX_HOME: at('codex-home') }, handsOn: [] },
+      }),
+    );
+  startWith({ ANTHROPIC_AUTH_TOKEN: 'a-recording' });
   const tap = fs.readFileSync(new URL('tap.mjs', import.meta.url), 'utf8').replace(/^#!.*/, `#!${process.execPath}`);
   const paths = { 'claude-code': at('agents', 'claude.mjs'), codex: at('agents', 'codex.mjs') };
   for (const file of Object.values(paths)) fs.writeFileSync(file, tap, { mode: 0o700 });
@@ -120,6 +123,11 @@ export async function installRealAgents(stage: string, { programs, person, raw, 
     hold: model.hold,
     answerOneShotsWith: model.answerWith,
     refuseOneShotsWith: model.refuseWith,
+    signOut() {
+      startWith({});
+      // The stand-in for its model takes whoever asks. Its maker's own does not
+      fs.writeFileSync(at('codex-home', 'config.toml'), config.replace('model_provider = "stand-in"\n', ''));
+    },
     grave: `rm -rf ${at('home')}`,
     note: (seen) => note({ seen }),
     close: model.close,

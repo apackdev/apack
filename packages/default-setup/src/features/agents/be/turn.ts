@@ -362,7 +362,7 @@ function takeTurn(id: IdOf, held: () => boolean, allowed: AllowedAlready | undef
           const turn = turnById(id)!;
           const { id: agent, name } = providerOf(sessionById(turn.session)!.provider);
           logger.warn('a turn under way goes by what was set before', { agent, error: errorMessage(error) });
-          const text = `⚠️ ${name} can't change what it asks about during this turn. The new setting applies from the next one.`;
+          const text = `⚠️ ${name} goes on in this turn as it was set before: ${errorMessage(error)}`;
           chat.sendSystemMessage({ threadId: turn.thread, text });
         });
       }),

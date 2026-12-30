@@ -5,7 +5,7 @@ import * as fs from 'node:fs';
 export const AGENT_IDS = ['claude-code', 'codex'] as const;
 export type AgentId = (typeof AGENT_IDS)[number];
 
-/** Something an agent was started with, or was told by the app */
+/** Something an agent was started with, or was told by the app, or said to it */
 export interface JournalEntry {
   pid: number;
   /** On the entry of its start: which one it is, its arguments and its folder */
@@ -13,10 +13,15 @@ export interface JournalEntry {
   args?: string[];
   cwd?: string;
   env?: Record<string, string | undefined>;
-  /** A line it was sent */
+  /** A line it was sent, and one that it said */
   told?: Record<string, unknown>;
+  said?: Record<string, unknown>;
+  /** What one that is no conversation printed */
+  printed?: string;
   /** What a one-shot was asked on its standard input */
   asked?: string;
+  /** What a case of a recording noted, by its own names */
+  seen?: Record<string, unknown>;
 }
 
 export interface AgentPrograms {
@@ -32,6 +37,8 @@ export interface AgentPrograms {
   answerOneShotsWith(answer: string): void;
   /** Has the model refuse to answer one from here on, and say why */
   refuseOneShotsWith(why: string): void;
+  /** Has nobody be signed in to them any more */
+  signOut(): void;
   /** A command that they ask about whatever they are set to, since it may take what can't be brought back */
   grave: string;
 }

@@ -123,14 +123,16 @@ export interface ToolRequest {
   input: Record<string, unknown>;
   /** For a person, as a terminal shows it: colors and all */
   decision_reason?: string;
-  /** `mode` where the mode it is in is all that has it ask */
+  /** The kind of reason it is, such as `rule` or `safetyCheck`. It leaves that out where it asks for an edit, or for a site */
   decision_reason_type?: string;
-  /** What is done can't be made good again, so no is what a person should get by a key pressed too soon */
+  /** No is what a person should get by a key pressed too soon */
   default_to_no?: boolean;
   /** What would keep it from asking about the like again, to be handed back with the answer */
   permission_suggestions?: PermissionUpdate[];
-  /** It is to be allowed this once and no more, whatever is suggested */
+  /** It is to be allowed this once and no more, whatever is suggested: to remove the home folder, say */
   suppress_always_allow_rule?: boolean;
+  /** It is asked in every mode, for only a person can go on with it */
+  requires_user_interaction?: boolean;
   /** The agent that would use it, where that is one it started */
   agent_id?: string;
 }

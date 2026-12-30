@@ -60,17 +60,17 @@ export const claudeCode: AgentProvider = {
 
   async account() {
     const status = JSON.parse(await runAgent(claude, ['auth', 'status', '--json'], { saysNoWith: 1 })) as AuthStatus;
-    return status.loggedIn === true || status.authenticated === true ? (status.email ?? status.authMethod ?? 'an account') : undefined;
+    return status.loggedIn ? (status.email ?? status.authMethod.replaceAll('_', ' ')) : undefined;
   },
 };
 
 /** What the CLI says of who is signed in to it, as far as it is read here */
 interface AuthStatus {
-  loggedIn?: boolean;
-  /** What it says in place of that where it is given a key */
-  authenticated?: boolean;
+  loggedIn: boolean;
+  /** Where it is with an account */
   email?: string;
-  authMethod?: string;
+  /** Such as `claude.ai`, or `api_key_helper` where a program of the user's gives it a key */
+  authMethod: string;
 }
 
 /**

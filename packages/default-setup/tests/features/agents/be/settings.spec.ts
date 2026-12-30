@@ -58,17 +58,18 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       expect(one.shown()).toEqual(['user: wait go then run make it then say done', 'assistant: [ok] done']);
     });
 
-    it('is said to hold from the next turn on where the agent can not be told before that, and said once', async () => {
-      work.needsFakes().beOlder();
+    it('is said not to hold in it where the agent does not take it, with why, and said once', async () => {
+      const { forget } = work.needsFakes();
+      for (const request of ['set_permission_mode', 'turn/settings/update']) forget(request);
       const one = await underWay();
       one.set(provider.bypass);
-      const said = `system: ⚠️ ${provider.name} can't change what it asks about during this turn. The new setting applies from the next one.`;
-      await settles(() => expect(one.shown()).toContain(said));
+      const said = expect.stringMatching(new RegExp(`^system: ⚠️ ${provider.name} goes on in this turn as it was set before: \\w`));
+      await settles(() => expect(one.shown()).toContainEqual(said));
       one.set({ model: 'another' });
       work.agents.release('go');
       permit(await one.asked());
       expect(await one.quiet()).toMatchObject({ state: 'done' });
-      expect(one.shown().filter((line) => line === said)).toHaveLength(1);
+      expect(one.shown().filter((line) => line.startsWith('system:'))).toEqual([said]);
       one.say('run make it then say done');
       expect(await one.quiet()).toMatchObject({ state: 'done' });
       expect(one.shown().at(-1)).toBe('assistant: [ok] done');

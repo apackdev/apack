@@ -72,6 +72,8 @@ export interface Playing {
   answer: Extract<Act, { says: string } | { why: string }> | undefined;
   /** Whether it has refused to answer this before. From now on it has */
   hasRefused(what: string): boolean;
+  /** Which of its conversations begins so. An agent that a program starts has one of its own */
+  numberOf(beginning: string): number;
 }
 
 const only = (...acts: Act[]): Round => ({ acts, isFull: false });
@@ -96,6 +98,7 @@ export function playNext(at: Conversation, playing: Playing): Round {
 /** The script in something that was said: in a message, or in the no that a plan is given, which says what to do instead */
 const scriptOf = (said: Said) => (said.by === 'user' || (said.by === 'tool' && said.failed) ? scriptIn(said.text) : undefined);
 
+/** What a tool is called by says for which step it was, and is said of no other in all that a model has a program do */
 const CALLED = /_step(\d+)_/;
 /** The step that a tool was called for */
 const stepOf = ({ id }: Call) => Number(CALLED.exec(id)?.[1] ?? 0);
@@ -144,7 +147,7 @@ function playFrom(first: number, { steps, calls, at, playing }: Under): Round {
         if (playing.hasRefused(`${index} of ${at.said.length}`)) break;
         return refuses(words === 'nothing' ? undefined : Number(words), 'Ask me again');
       default: {
-        const done = useTools(verb, { index, words, calls, at, tools: playing.tools });
+        const done = useTools(verb, { index, words, calls, at, playing });
         acts.push(...done);
         if (done.some((act) => 'uses' in act)) return { acts, isFull: steps[index + 1]?.verb === 'shorten' };
         if (done.some((act) => 'ends' in act)) return only(...acts);
@@ -156,14 +159,21 @@ function playFrom(first: number, { steps, calls, at, playing }: Under): Round {
 
 function useTools(
   verb: string,
-  { index, words, calls, at, tools }: { index: number; words: string; calls: Call[]; at: Conversation; tools: Tools },
+  {
+    index,
+    words,
+    calls,
+    at,
+    playing: { tools, numberOf },
+  }: { index: number; words: string; calls: Call[]; at: Conversation; playing: Playing },
 ): Act[] {
   const tooled = tools[verb];
   if (!tooled) throw new Error(`No program can be had to \`${verb}\` by its model`);
   const before = calls.filter((call) => stepOf(call) === index);
   const answers = before.flatMap(({ id }) => at.said.filter((each) => each.by === 'tool').filter((each) => each.answers === id));
+  const conversation = numberOf(at.said.find((each) => each.by === 'user')!.text);
   return tooled({ words, before, answers }).map((act, nth) =>
-    'uses' in act ? { ...act, id: `call_step${index}_${at.said.length}_${nth}` } : act,
+    'uses' in act ? { ...act, id: `call_${conversation}_step${index}_${at.said.length}_${nth}` } : act,
   );
 }
 

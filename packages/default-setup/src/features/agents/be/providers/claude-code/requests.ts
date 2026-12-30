@@ -12,24 +12,33 @@ import { inPlain, isEdit, summaryOf } from './tools.ts';
 const FOR_SESSION = 'allow-session';
 const DENY = 'deny';
 
+/**
+ * Why it asks for what it would do unasked in the mode that asks for the least: for the mode it is in, because it runs a command
+ * (`other`), or because a file is outside its folders. In that mode too it asks where a rule or a hook of the user's says so, and
+ * before what can't be made good again
+ */
+const BY_MODE = ['mode', 'other', 'workingDir'];
+
 /** Whether it writes down the plan it makes, which it keeps in a file. That changes nothing of the user's */
 export const writesPlan = ({ tool_name: tool, input: { file_path: file } }: ToolRequest): boolean =>
   tool === 'Write' && typeof file === 'string' && /(^|[\\/])\.claude[\\/]plans[\\/][^\\/]+\.md$/i.test(file);
 
 /**
- * What the user is asked for a tool, in a session that is set to `permissionMode`, and may be `planning` before it goes by
- * that. Nothing where it asks a question that has none in it
+ * What the user is asked for a tool, in a session that is set to `permissionMode`: it may be `planning` before it goes by that,
+ * or be kept from it. Nothing where it asks a question that has none in it
  */
 export function requestFor(
   request: ToolRequest,
-  { permissionMode, planning }: { permissionMode: unknown; planning: boolean },
+  { permissionMode, planning, isKept }: { permissionMode: unknown; planning: boolean; isKept: boolean },
 ): AskedRequest | undefined {
   const {
     tool_name: tool,
     input,
     decision_reason: reason,
     decision_reason_type: because,
-    default_to_no: isGrave,
+    default_to_no: isNo = false,
+    suppress_always_allow_rule: isOnce = false,
+    requires_user_interaction: isForAPerson = false,
     agent_id: agent,
   } = request;
   if (tool === 'ExitPlanMode') {
@@ -39,6 +48,10 @@ export function requestFor(
     const questions = questionsIn(input);
     return questions.length > 0 ? { kind: 'question', questions } : undefined;
   }
+  // What it does not let be allowed for good can't be made good again
+  const isGrave = isNo || isOnce;
+  const bySettings = !planning && !isGrave && !isForAPerson && BY_MODE.includes(because ?? 'mode');
+  const why = bySettings && isKept ? "Claude Code can't run with “Everything” here, so it asks" : reason && inPlain(reason);
   const offersEdits = isEdit(tool) && permissionMode === 'default' && !planning && (because ?? 'mode') === 'mode';
   const grants = grantsIn(offeredWith(request));
   const offersMore = grants.allowedTools.length + grants.addDirs.length > 0;
@@ -52,8 +65,8 @@ export function requestFor(
     kind: 'permission',
     title: `${agent ? 'An agent Claude Code started' : 'Claude Code'} wants to use ${tool}`,
     about: summaryOf(input) || tool,
-    ...(reason && { reason: inPlain(reason) }),
-    ...(because === 'mode' && !planning && { bySettings: true }),
+    ...(why && { reason: why }),
+    ...(bySettings && { bySettings }),
     tool,
     input,
     choices: isGrave ? [no, ...yes] : [...yes, no],

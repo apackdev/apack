@@ -13,7 +13,7 @@ import { connect } from '#features/agents/be/providers/codex/app-server.ts';
 import { codexAgent } from '#features/agents/be/providers/codex/index.ts';
 import { codex } from '#features/agents/be/providers/codex/program.ts';
 import type { SandboxPolicy, UserInput } from '#features/agents/be/providers/codex/protocol.ts';
-import { agentsAtWork, listener, PLAIN_TURN, takeTurn, type HeardTurn } from './_support/agents-at-work.ts';
+import { agentsAtWork, listener, NOTHING_ALLOWED, PLAIN_TURN, takeTurn, type HeardTurn } from './_support/agents-at-work.ts';
 import { repositoryAt } from './_support/repository-folder.ts';
 
 const work = agentsAtWork();
@@ -94,7 +94,12 @@ async function turnWith(args: string[], content: string): Promise<HeardTurn> {
   });
 }
 
-const INITIALIZE = { type: 'control_request', request_id: 'initialize', request: { subtype: 'initialize', hooks: {} } };
+const asking = (request: { subtype: string; [field: string]: unknown }) => ({
+  type: 'control_request',
+  request_id: request.subtype,
+  request,
+});
+const INITIALIZE = asking({ subtype: 'initialize', hooks: {} });
 const message = (content: string, more: object = {}) => ({
   type: 'user',
   message: { role: 'user', content },
@@ -107,9 +112,11 @@ async function talk(args: string[], lines: object[], allowed?: string): Promise<
   const speaks = ['--print', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose'];
   const cli = await startAgent(claude, [...speaks, '--permission-prompt-tool', 'stdio', ...args], { cwd: work.folder, env: claudeEnv });
   for (const line of lines) cli.write(line);
-  const isOver = lines.at(-1) === INITIALIZE ? 'control_response' : 'result';
+  const last = lines.at(-1)!;
   await hearLines(claude, cli, (line: ClaudeLine) => {
-    if (line.type === isOver) void cli.close();
+    const isOver =
+      'request_id' in last ? line.type === 'control_response' && line.response.request_id === last.request_id : line.type === 'result';
+    if (isOver) void cli.close();
     if (line.type !== 'control_request') return;
     const { request_id, request } = line;
     const isAllowed = request.tool_name === allowed;
@@ -173,6 +180,35 @@ describe('Claude Code, asked', () => {
     await refuse({ ...heard, running });
   });
 
+  it.each([
+    ['a mode that it may not go into, as it is started', { subtype: 'set_permission_mode', mode: 'bypassPermissions' }],
+    ['what it does not know', { subtype: 'no_such_thing' }],
+  ])('what it answers to %s', async (_, request) => {
+    work.needsReal();
+    await talk([], [INITIALIZE, asking(request)]);
+  });
+
+  /** Has a hook of the person's own say something as `event` comes, and takes a turn that it is about */
+  async function withHook(event: string, says: object, permissionMode: string): Promise<HeardTurn> {
+    const said = JSON.stringify({ hookSpecificOutput: { hookEventName: event, ...says } });
+    // It thinks for a moment, in which the app was asked too
+    const hook = { type: 'command', command: `sleep 1; echo '${said}'` };
+    await put({ [join(process.env.CLAUDE_CONFIG_DIR!, 'settings.json')]: { hooks: { [event]: [{ matcher: 'Bash', hooks: [hook] }] } } });
+    return takeTurn(claudeCode, work.folder, 'run make it then say done', { settings: { permissionMode } });
+  }
+
+  it.each(['allow', 'deny'])("what it says where a hook of the person's own answers what it asks, with %s", async (behavior) => {
+    const real = work.needsReal();
+    const heard = await withHook('PermissionRequest', { decision: { behavior } }, 'default');
+    await heard.ended;
+    real.note({ asked: (await heard.asks().catch(() => undefined)) ?? 'nothing', withdrawn: heard.withdrawn.length });
+  });
+
+  it.each(['default', 'bypassPermissions'])("what it says where a hook of the person's own has it ask, in the mode %s", async (mode) => {
+    work.needsReal();
+    await refuse(await withHook('PreToolUse', { permissionDecision: 'ask', permissionDecisionReason: 'Mind this one' }, mode));
+  });
+
   it('which files a rule has it read, by a name with the signs of a pattern in it', async () => {
     work.needsReal();
     const allowed = ['plain.txt', 'a (b).txt', 'a [b].txt', 'a * b.txt', 'a {b,c}.txt', '#a.txt', '!a.txt'].map((name) => elsewhere(name));
@@ -188,6 +224,22 @@ describe('Claude Code, asked', () => {
     await put({ [join(process.env.CLAUDE_CONFIG_DIR!, 'settings.json')]: { permissions }, [join(work.folder, 'secret.txt')]: 'words' });
     const settings = { permissionMode: 'bypassPermissions' };
     await refuse(await takeTurn(claudeCode, work.folder, 'run one it & two it then read secret.txt then say done', { settings }));
+  });
+
+  it('how it writes how full a session is, of all that it says to its model by itself', async () => {
+    work.needsReal();
+    const config = process.env.CLAUDE_CONFIG_DIR!;
+    await put({
+      [join(work.folder, 'CLAUDE.md')]: 'Mind the gap. '.repeat(1_000),
+      [join(config, 'CLAUDE.md')]: 'Mind the gap.',
+      [join(config, 'skills', 'tidy', 'SKILL.md')]:
+        `---\nname: tidy\ndescription: ${'Has a room be tidy. '.repeat(40)}\n---\nSweep the floor.`,
+      [join(config, 'agents', 'sweeper.md')]: '---\nname: sweeper\ndescription: Sweeps the floor\n---\nSweep the floor.',
+    });
+    const heard = await takeTurn(claudeCode, work.folder, 'say done');
+    await heard.ended;
+    const session = { ...NOTHING_ALLOWED, ref: heard.ref, cwd: work.folder, settings: () => ({}) };
+    await claudeCode.readWindow!(session, new AbortController().signal);
   });
 
   it.each([
@@ -305,13 +357,11 @@ describe('Codex, asked', () => {
     const out = elsewhere('protocol');
     await mkdir(out, { recursive: true });
     await runAgent(codex, ['app-server', 'generate-json-schema', '--experimental', '--out', out], { cwd: work.folder });
-    // All of it in one file, beside one for each of its parts
-    const whole = (await readdir(out)).filter((name) => name.endsWith('.schemas.json')).sort();
-    if (whole.length === 0) throw new Error(`Codex wrote down no protocol in ${out}`);
-    for (const name of whole) real.note({ [name]: JSON.parse(await readFile(join(out, name), 'utf8')) as unknown });
+    // All of it in one file, beside one for each of its parts. Every spec with a fake goes by it (`recorded-agents.ts`)
+    real.note({ protocol: JSON.parse(await readFile(join(out, 'codex_app_server_protocol.schemas.json'), 'utf8')) as unknown });
   });
 });
 
-it.each([claudeCode, codexAgent])('who $name says is signed in where nobody is', async (agent) => {
+it.each([claudeCode, codexAgent])('who $name says is signed in as it is recorded', async (agent) => {
   work.needsReal().note({ account: (await agent.account()) ?? 'nobody' });
 });

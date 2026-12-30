@@ -309,22 +309,21 @@ describe('a permission', () => {
   ];
   it.each<[why: string, Partial<ToolRequest>, asked: object]>([
     [
-      'its mode alone, by which every edit can be allowed with it',
-      { decision_reason_type: 'mode' },
+      'nothing, as it does for an edit in its folder, by which every edit can be allowed with it',
+      {},
       { title: 'Claude Code wants to use Edit', bySettings: true, choices: [allow, allowEdits, deny] },
     ],
-    ['nothing, as an older version does', {}, { choices: [allow, allowEdits, deny] }],
     [
       'where the file is, in the colors of a terminal',
       { decision_reason_type: 'workingDir', decision_reason: '\u001b[1m/work\u001b[22m is outside its folders\n' },
-      { reason: '/work is outside its folders', choices: [allow, deny] },
+      { reason: '/work is outside its folders', bySettings: true, choices: [allow, deny] },
     ],
-    [
-      'that it can not be made good again, so no is nearest',
-      { decision_reason_type: 'safetyCheck', default_to_no: true },
-      { choices: [deny, allow] },
-    ],
-    ['an agent of its own', { agent_id: 'agent-1' }, { title: 'An agent Claude Code started wants to use Edit' }],
+    ['a rule of the user s', { decision_reason_type: 'rule' }, { choices: [allow, deny] }],
+    ['a hook of the user s', { decision_reason_type: 'hook' }, { choices: [allow, deny] }],
+    ['that only a person can go on with it', { requires_user_interaction: true }, { choices: [allow, allowEdits, deny] }],
+    ['that no is to be nearest', { decision_reason_type: 'safetyCheck', default_to_no: true }, { choices: [deny, allow] }],
+    ['that it is not to be allowed for good', { suppress_always_allow_rule: true }, { choices: [deny, allow, allowEdits] }],
+    ['an agent of its own', { agent_id: 'agent-1' }, { title: 'An agent Claude Code started wants to use Edit', bySettings: true }],
   ])('is asked for with why it has to: %s', async (_, why, asked) => {
     await saying(asks('Edit', EDIT, why));
     const heard = await turn('a question', { settings: { permissionMode: 'default' } });
@@ -357,9 +356,30 @@ describe('a permission', () => {
 
     const { grave } = work.agents;
     const free = await turn(`run ls then run ${grave}`, { settings: { permissionMode: 'bypassPermissions' } });
-    expect((await free.asks()).request).toMatchObject({ about: grave });
+    // No is nearest to hand
+    expect((await free.asks()).request).toMatchObject({ about: grave, choices: [deny, allow] });
     free.running.stop();
     await free.ended;
+  });
+
+  it('says whether its settings alone have it ask', async () => {
+    const outside = join(dirname(work.folder), 'notes.txt');
+    await writeFile(outside, 'words');
+    const byThem = ['make it', join(work.folder, 'a.txt'), outside, `${outside}.md`, 'https://example.com/a'];
+    const all = [...byThem, join(work.folder, '.git/hooks/pre-commit'), work.agents.grave];
+    const [make, write, read, elsewhere, site, hook, grave] = all;
+    const heard = await turn(
+      `run ${make} then write ${write} a then read ${read} then write ${elsewhere} b then fetch ${site} then write ${hook} c then run ${grave}`,
+      { settings: { permissionMode: 'default' } },
+    );
+    for (const about of all) {
+      const { id, request } = await heard.asks();
+      expect(request).toMatchObject({ about });
+      expect([about, 'bySettings' in request]).toEqual([about, byThem.includes(about)]);
+      if (about !== grave) heard.running.answer(id, { kind: 'permission', choice: 'allow' });
+    }
+    heard.running.stop();
+    await heard.ended;
   });
 
   it('is asked for a plan file too once the plan is approved', async () => {
@@ -422,7 +442,7 @@ describe('what it is allowed for good', () => {
     const told = await saying(asks('WebFetch', { url: 'https://example.com' }, why), DONE);
     const heard = await turn('a question');
     const { id, request } = await heard.asks();
-    expect(request).toMatchObject({ choices: [{ id: 'allow' }, { id: 'deny' }] });
+    expect(request.kind === 'permission' && request.choices.map((choice) => choice.id).toSorted()).toEqual(['allow', 'deny']);
     // As one that was given before the app was restarted
     heard.running.answer(id, { kind: 'permission', choice: 'allow-session' });
     await heard.ended;
@@ -439,10 +459,13 @@ describe('what it is allowed for good', () => {
   });
 
   it('is not asked about: neither what was allowed since, nor what it was told of as it was started', async () => {
-    await writeFile(join(dirname(work.folder), 'notes.txt'), 'words');
-    const site = 'fetch https://example.com/a';
-    const heard = await turn(`${site} then ${site} then read ../notes.txt then read ../notes.txt then say done`);
-    for (const about of ['https://example.com/a', join(dirname(work.folder), 'notes.txt')]) {
+    const outside = (name: string) => join(dirname(work.folder), 'outside', name);
+    await mkdir(outside(''));
+    await writeFile(outside('notes.txt'), 'words');
+    const [site, notes] = ['fetch https://example.com/a', `read ${outside('notes.txt')}`];
+    const writes = `write ${outside('a.txt')} one then write ${outside('b.txt')} two`;
+    const heard = await turn(`${site} then ${site} then ${notes} then ${notes} then ${writes} then say done`);
+    for (const about of ['https://example.com/a', outside('notes.txt'), outside('a.txt')]) {
       const { id, request } = await heard.asks();
       expect(request).toMatchObject({ about });
       heard.running.answer(id, { kind: 'permission', choice: 'allow-session' });
@@ -556,7 +579,7 @@ describe('the mode it is in', () => {
     await settles(() => expect(told()).toEqual(['started in acceptEdits', 'started in acceptEdits']));
     expect(heard.startedOver).toEqual([]);
     settings.permissionMode = 'bypassPermissions';
-    await expect(running.retune()).rejects.toThrow('It was told to go into the mode bypassPermissions, and is in acceptEdits');
+    await expect(running.retune()).rejects.toThrow('Cannot set permission mode to bypassPermissions');
     await running.retune();
     work.agents.release('go');
     expect(await heard.ended).toEqual({ outcome: 'done' });
@@ -564,6 +587,47 @@ describe('the mode it is in', () => {
 
     const next = await turn('say one', { settings });
     expect(await next.ended).toEqual({ outcome: 'failed', error: expect.stringContaining('cannot be used with root') });
+  });
+
+  describe('where its own settings forbid the one that asks for the least', () => {
+    const KEPT = "Claude Code can't run with “Everything” here, so it asks";
+    const forbid = () => {
+      const permissions = { disableBypassPermissionsMode: 'disable' };
+      return writeFile(join(process.env.CLAUDE_CONFIG_DIR!, 'settings.json'), JSON.stringify({ permissions }));
+    };
+
+    it('is another, in which it asks and says that it is for them', async () => {
+      await forbid();
+      const heard = await turn('run make it then say done', { settings: { permissionMode: 'bypassPermissions' } });
+      const { id, request } = await heard.asks();
+      expect(request).toMatchObject({ about: 'make it', reason: KEPT });
+      heard.running.answer(id, { kind: 'permission', choice: 'allow' });
+      expect(await heard.ended).toEqual({ outcome: 'done' });
+    });
+
+    it('is another once a plan is approved, too', async () => {
+      await forbid();
+      const settings = { permissionMode: 'bypassPermissions' };
+      const heard = await turn('plan a house then run make it then say built', { plan: true, settings });
+      heard.running.answer((await heard.asks()).id, { kind: 'plan', decision: 'approve' });
+      const { id, request } = await heard.asks();
+      expect(request).toMatchObject({ about: 'make it', reason: KEPT });
+      heard.running.answer(id, { kind: 'permission', choice: 'allow' });
+      expect(await heard.ended).toEqual({ outcome: 'done' });
+    });
+
+    it('is not changed in a turn either, and it says why', async () => {
+      await forbid();
+      const { heard, settings, running } = await tunable('wait go then run make it then say done', 'default');
+      settings.permissionMode = 'bypassPermissions';
+      await expect(running.retune()).rejects.toThrow('it is disabled by settings or configuration');
+      work.agents.release('go');
+      const { id, request } = await heard.asks();
+      expect(request).toMatchObject({ about: 'make it', reason: KEPT });
+      running.answer(id, { kind: 'permission', choice: 'allow' });
+      expect(await heard.ended).toEqual({ outcome: 'done' });
+      expect(told()).toEqual(['started in default', 'bypassPermissions']);
+    });
   });
 
   it('is found out once more where its session can not be gone on with as well', async () => {
@@ -800,6 +864,12 @@ describe("the user's configuration of it", () => {
   });
 });
 
+it('says what gives it a key where nobody is signed in to it, and that does', async () => {
+  work.agents.signOut();
+  await writeFile(join(process.env.CLAUDE_CONFIG_DIR!, 'settings.json'), JSON.stringify({ apiKeyHelper: 'echo a-key' }));
+  expect(await claudeCode.account()).toBe('api key helper');
+});
+
 it('lists the memory files and the skills it finds, the user s and those of the folder', async () => {
   const mine = process.env.CLAUDE_CONFIG_DIR!;
   const files = {
@@ -864,7 +934,8 @@ describe('how full a session is', () => {
 
 | Skill | Source | Tokens |
 |-------|--------|--------|
-| review | User | 120 |
+| review | User | ~120 |
+| tidy | Built-in | < 20 |
 `;
     expect(windowIn(report)).toEqual({
       tokens: 76_500,
@@ -876,7 +947,13 @@ describe('how full a session is', () => {
       ],
       lists: [
         { title: 'Memory files', items: [{ name: '/me/app/CLAUDE.md', tokens: 1500 }] },
-        { title: 'Skills', items: [{ name: 'review', tokens: 120 }] },
+        {
+          title: 'Skills',
+          items: [
+            { name: 'review', tokens: 120 },
+            { name: 'tidy', tokens: 20 },
+          ],
+        },
       ],
     });
   });

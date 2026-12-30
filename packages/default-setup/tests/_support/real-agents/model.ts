@@ -51,6 +51,7 @@ export async function startModel(folder: string, note: (entry: object) => void):
   const released = new Set<string>();
   const releases = new EventEmitter();
   const refused = new Set<string>();
+  const begun: string[] = [];
   let answer: Playing['answer'];
   let answers = 0;
 
@@ -76,7 +77,8 @@ export async function startModel(folder: string, note: (entry: object) => void):
     try {
       const read = protocol.read(asked, sent);
       const hasRefused = (what: string) => refused.has(what) || !refused.add(what);
-      round = 'says' in read ? { acts: [read], isFull: false } : playNext(read.at, { tools: read.tools, answer, hasRefused });
+      const numberOf = (beginning: string) => begun.indexOf(beginning) + 1 || begun.push(beginning);
+      round = 'says' in read ? { acts: [read], isFull: false } : playNext(read.at, { tools: read.tools, answer, hasRefused, numberOf });
     } catch (error) {
       // Said as a refusal that is not asked again, so that the case ends with why
       round = { acts: [{ refuses: 400, why: errorMessage(error) }], isFull: false };
@@ -115,6 +117,8 @@ export async function startModel(folder: string, note: (entry: object) => void):
   });
   server.on('connect', ({ url: host }, socket) => {
     note({ reached: host });
+    // Whoever asked may be gone before it is told
+    socket.on('error', () => {});
     socket.end('HTTP/1.1 403 Forbidden\r\n\r\n');
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));

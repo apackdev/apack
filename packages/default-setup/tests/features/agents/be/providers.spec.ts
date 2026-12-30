@@ -9,6 +9,7 @@ import type { AskedRequest, SessionAt } from '#features/agents/be/provider.ts';
 import { agentProviders } from '#features/agents/be/providers/index.ts';
 import { settingsOf } from '#features/agents/be/settings-schema.ts';
 import type { PermissionRequest } from '#features/agents/be/types.ts';
+import { settingsOf as featureSettingsOf } from '#generated/settings.ts';
 import { agentsAtWork, listener, NOTHING_ALLOWED, takeTurn, toldTo } from './_support/agents-at-work.ts';
 import { AGENTS } from './_support/chats.ts';
 
@@ -21,11 +22,7 @@ it('covers every agent the app has', () => {
   expect(AGENTS.map(({ provider }) => provider)).toEqual(agentProviders());
 });
 
-/** What each says where the model is asked for something, and refuses with these words */
-const REFUSALS = { 'claude-code': 'API Error: 400 the model is overloaded', codex: 'the model is overloaded' };
-
-describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))('$name', ({ provider, free, strict }) => {
-  const refusal = REFUSALS[provider.id as keyof typeof REFUSALS];
+describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))('$name', ({ provider, free, strict, refusal }) => {
   const turn = (text: string, over: Parameters<typeof takeTurn>[3] = {}) => takeTurn(provider, work.folder, text, over);
   const sessionAt = (ref: string): SessionAt => ({
     ...NOTHING_ALLOWED,
@@ -132,7 +129,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
 
     it('fails with what the agent says went wrong', async () => {
       const heard = await turn('say hello then read notes.txt then fail the model is overloaded');
-      expect(await heard.ended).toEqual({ outcome: 'failed', error: refusal });
+      expect(await heard.ended).toEqual({ outcome: 'failed', error: refusal('the model is overloaded') });
       expect(heard.text).toBe('hello');
     });
 
@@ -386,11 +383,12 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       expect(await recalled(heard.ref)).toBe('I was told: A summary of 2 messages | recall');
     });
 
-    it('says how full it is', async () => {
+    it('says how full it is, in numbers that can be kept', async () => {
       const heard = await turn('say one two three');
       await heard.ended;
       const window = heard.usage.window ?? (await provider.readWindow?.(sessionAt(heard.ref), new AbortController().signal));
       expect(window).toMatchObject({ tokens: expect.any(Number), max: 200_000, percentage: expect.any(Number) });
+      expect(JSON.parse(JSON.stringify(window))).toEqual(window);
     });
 
     it('is found by what was said in it, read turn by turn, and renamed', async () => {
@@ -434,16 +432,21 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     it('says why it has no answer, and nothing else', async () => {
       work.agents.refuseOneShotsWith('the model is overloaded');
       const asked = provider.ask({ system: 'Write one line', text: 'What changed?', cwd: work.folder });
-      await expect(asked).rejects.toEqual(new Error(`${provider.name} ended with exit code 1: ${refusal}`));
+      await expect(asked).rejects.toEqual(new Error(`${provider.name} ended with exit code 1: ${refusal('the model is overloaded')}`));
     });
 
-    it('says who is signed in, that nobody is, and what is wrong where it can not be asked', async () => {
-      const fakes = work.needsFakes();
-      expect(await provider.account()).toBe('user@example.com');
-      fakes.signOut();
+    it('says that nobody is signed in', async () => {
+      work.agents.signOut();
       expect(await provider.account()).toBeUndefined();
+    });
+
+    it('says who is signed in, and what is wrong where it can not be asked', async () => {
+      work.needsFakes();
+      expect(await provider.account()).toBe('user@example.com');
       provider.close?.();
-      writeFileSync(work.agents.paths[provider.id as 'codex'], '#!/bin/sh\necho out of order >&2\nexit 9\n');
+      const program = join(work.folder, 'broken');
+      writeFileSync(program, '#!/bin/sh\necho out of order >&2\nexit 9\n', { mode: 0o700 });
+      featureSettingsOf('agents').set({ path: ['agents', provider.id], value: { program } });
       await expect(provider.account()).rejects.toThrow(`${provider.name} ended with exit code 9: out of order`);
     });
 

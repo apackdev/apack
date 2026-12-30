@@ -16,7 +16,7 @@ import { AGENTS, chatWith, inThread, permit, reply, restartApp, scope, toldToFlo
 
 const work = agentsAtWork();
 
-describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))('$name', ({ provider, free, strict }) => {
+describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))('$name', ({ provider, free, strict, refusal }) => {
   const chat = (settings: Record<string, unknown> = free) => chatWith(work, provider, settings);
   /** Waits until the thread shows this line */
   const shows = (of: ReturnType<typeof chat>, line: string) => settles(() => expect(of.shown()).toContain(line));
@@ -86,8 +86,9 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     it('fails with why, said below what it had said', async () => {
       const one = chat();
       one.say('say hello then fail the model is overloaded');
-      expect(await one.quiet()).toMatchObject({ state: 'failed', error: 'the model is overloaded' });
-      expect(one.shown().at(-1)).toBe('assistant: hello\n\n⚠️ the model is overloaded');
+      const error = refusal('the model is overloaded');
+      expect(await one.quiet()).toMatchObject({ state: 'failed', error });
+      expect(one.shown().at(-1)).toBe(`assistant: hello\n\n⚠️ ${error}`);
     });
 
     it('fails with how to get the agent where it is not there, and leaves the thread to the next message', async () => {

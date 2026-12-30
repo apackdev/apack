@@ -61,6 +61,7 @@ function fileNameOf(name: string): string {
 
 const hashOf = (text: string) => createHash('sha256').update(text).digest('hex').slice(0, 8);
 
+/** The longest a text is kept, but for what the app reads as one: what an agent prints that is asked one thing */
 const LONGEST = 500;
 /** One that is longer is in a file of its own, which every case names that has it: so what an agent can do is kept once */
 const LONGEST_LINE = 2_500;
@@ -91,7 +92,7 @@ export function cleaned(
   /** Whether it is about when this was played, and says nothing else */
   const isNow = (time: number) => Math.abs(time - now) < 2 * DAY_MS;
   const host = new RegExp(`\\b${escaped(person.host)}\\b`, 'g');
-  const cleanText = (text: string) => {
+  const cleanText = (text: string, longest = LONGEST) => {
     const plain = names
       .reduce((named, [place, name]) => named.replaceAll(place, name), text.replaceAll(model, '<model>'))
       .replace(host, '<computer>')
@@ -102,10 +103,10 @@ export function cleaned(
         const time = hours === undefined ? '' : `T00${colon}00${colon}00${parts === undefined ? '' : '.000'}${zone}`;
         return `2026${dash}01${dash}01${time}`;
       });
-    return plain.length <= LONGEST ? plain : `${plain.slice(0, LONGEST)}… (${plain.length} characters)`;
+    return plain.length <= longest ? plain : `${plain.slice(0, longest)}… (${plain.length} characters)`;
   };
   const clean = (value: unknown, key = ''): unknown => {
-    if (typeof value === 'string') return cleanText(value);
+    if (typeof value === 'string') return cleanText(value, key === 'printed' ? Infinity : LONGEST);
     if (typeof value === 'number') {
       if (DURATION.test(key)) return 0;
       if (key === 'pid') return 1;

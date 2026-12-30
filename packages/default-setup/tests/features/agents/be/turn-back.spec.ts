@@ -13,7 +13,7 @@ import { AGENTS, chatWith, failing, namesLate, scope, slowly, toldToFlows } from
 
 const work = agentsAtWork();
 
-describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))('$name', ({ provider, free }) => {
+describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))('$name', ({ provider, free, refusal }) => {
   const chat = () => {
     const one = chatWith(work, provider, free);
     const { thread, say, quiet } = one;
@@ -251,7 +251,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       const [, second] = await one.converse('say one', 'say two then fail at it');
       one.summarize(second);
       expect(await one.quiet()).toMatchObject({ state: 'failed', compacts: true });
-      expect([one.shown().at(-1), one.hidden()]).toEqual(['system: ⚠️ at it', []]);
+      expect([one.shown().at(-1), one.hidden()]).toEqual([`system: ⚠️ ${refusal('at it')}`, []]);
       expect(await one.recalled()).toBe('assistant: I was told: say one | say two then fail at it | recall');
     });
 

@@ -22,12 +22,19 @@ export interface Agent {
   /** The settings with which it asks nothing, and those with which it asks before it changes a file */
   free: Record<string, unknown>;
   strict: Record<string, unknown>;
+  /** What it says where the model refuses what it is asked, and says `why` */
+  refusal: (why: string) => string;
 }
 
 /** Every agent the app has: what each of them has to do is asked of all of them */
 export const AGENTS: Agent[] = [
-  { provider: claudeCode, free: { permissionMode: 'bypassPermissions' }, strict: { permissionMode: 'default' } },
-  { provider: codexAgent, free: { sandbox: 'danger-full-access' }, strict: { sandbox: 'read-only' } },
+  {
+    provider: claudeCode,
+    free: { permissionMode: 'bypassPermissions' },
+    strict: { permissionMode: 'default' },
+    refusal: (why) => `API Error: 400 ${why}`,
+  },
+  { provider: codexAgent, free: { sandbox: 'danger-full-access' }, strict: { sandbox: 'read-only' }, refusal: (why) => why },
 ];
 
 /** What a command refuses with, as an error that says its kind */

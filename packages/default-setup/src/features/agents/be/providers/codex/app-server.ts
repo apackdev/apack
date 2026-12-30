@@ -206,7 +206,7 @@ async function begin(onGone: () => void): Promise<AppServer> {
     server.kill();
     throw error;
   }
-  server.write({ method: 'initialized', params: {} });
+  server.write({ method: 'initialized' });
 
   return {
     request,

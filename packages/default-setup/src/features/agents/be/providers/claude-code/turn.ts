@@ -106,6 +106,10 @@ export async function converse(
   let told = plan ? PLANNING : setTo();
   let mode = told;
   let mayBypass = true;
+  /** Whether it did not go into the one that asks for the least when it was told to: its settings may forbid that, or a company's */
+  let isForbidden = false;
+  /** Whether the session is set to that one all the same */
+  const isKept = () => isForbidden && setTo() === BYPASS;
 
   const begin = async ({ args, content, verbatim }: Opening) => {
     if (!plan) told = mode = setTo();
@@ -160,7 +164,7 @@ export async function converse(
     if (subtype !== 'can_use_tool' || !tool) return void refuse(id, `apack does not answer ${subtype}`);
     const request: ToolRequest = { ...why, tool_name: tool, input };
     const planning = mode === PLANNING;
-    const asks = planning && writesPlan(request) ? undefined : requestFor(request, { permissionMode: setTo(), planning });
+    const asks = planning && writesPlan(request) ? undefined : requestFor(request, { permissionMode: setTo(), planning, isKept: isKept() });
     if (!asks) {
       respond(id, { behavior: 'allow', updatedInput: input });
       return;
@@ -179,7 +183,12 @@ export async function converse(
   };
 
   const takeTurn = async (): Promise<TurnEnd> => {
-    const end = await read(cli, sink, tools, { ask, answered, withdrawn: (id) => asked.delete(id), isIn: (now) => (mode = now) });
+    const isIn = (now: string) => {
+      // Its model may have it plan without being told to
+      if (told === BYPASS && now !== BYPASS && now !== PLANNING) isForbidden = true;
+      mode = now;
+    };
+    const end = await read(cli, sink, tools, { ask, answered, withdrawn: (id) => asked.delete(id), isIn });
     for (const { resolve } of waiting.values()) resolve({});
     waiting.clear();
     if (end.outcome !== 'failed') return end;
@@ -206,7 +215,7 @@ export async function converse(
       if (!request) return;
       asked.delete(requestId);
       const isPlanned = answer.kind === 'plan' && answer.decision === 'approve';
-      const next = mode === PLANNING && !isPlanned ? PLANNING : setTo();
+      const next = (mode === PLANNING && !isPlanned) || isKept() ? mode : setTo();
       const response = resultOf(answer, request, next === mode ? undefined : next);
       if (response.behavior === 'deny') tools.denied(request.tool_use_id);
       respond(requestId, response);
@@ -219,9 +228,14 @@ export async function converse(
       told = wanted;
       // One that is being started once more is told as soon as it can be
       await beginning;
-      const { mode: now = wanted } = await request({ subtype: 'set_permission_mode', mode: wanted });
-      mode = String(now);
-      if (mode !== wanted) throw new Error(`It was told to go into the mode ${wanted}, and is in ${mode}`);
+      try {
+        await request({ subtype: 'set_permission_mode', mode: wanted });
+      } catch (error) {
+        isForbidden = wanted === BYPASS;
+        throw error;
+      }
+      mode = wanted;
+      isForbidden = false;
     },
     stop() {
       stopped = true;

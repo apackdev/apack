@@ -9,12 +9,14 @@ import {
   emit,
   fileIn,
   HOME,
+  isForgotten,
   isGrave,
-  isOld,
   knownOf,
+  mumble,
   note,
   oneShotAnswer,
   placeOf,
+  print,
   questionIn,
   readLines,
   released,
@@ -26,7 +28,6 @@ import {
 } from './script.mjs';
 
 const args = process.argv.slice(2);
-const print = (text, code = 0) => process.stdout.write(`${text}\n`, () => process.exit(code));
 
 note({ agent: 'codex', args, cwd: process.cwd(), env: { CODEX_HOME: process.env.CODEX_HOME } });
 
@@ -41,11 +42,7 @@ else if (args[0] === 'exec') await answerOnce();
 else if (args[0] === 'app-server') serve();
 else print(`The fake Codex does not answer ${args.join(' ')}`, 2);
 
-/** Refuses an option that its `exec` has not. `--ask-for-approval` is one: it belongs to the program in a terminal */
 async function answerOnce() {
-  const known = ['--json', '--sandbox', '--config', '--skip-git-repo-check', '--ephemeral'];
-  const unknown = args.find((arg) => arg.startsWith('-') && arg !== '-' && !known.includes(arg));
-  if (unknown !== undefined) return process.stderr.write(`error: unexpected argument '${unknown}' found\n`, () => process.exit(2));
   const { refuses, says } = await oneShotAnswer();
   if (!args.includes('--json')) return print('The fake Codex answers one question in lines of JSON alone', 2);
   const say = (...lines) => lines.map((line) => JSON.stringify(line)).join('\n');
@@ -142,7 +139,7 @@ function serve() {
   const going = new Map();
   const answers = {
     'initialize': async () => {
-      if (fs.existsSync(path.join(HOME, 'slow-start'))) await released('start', new AbortController().signal);
+      if (fs.existsSync(path.join(HOME, 'slow-start'))) await released('start');
       return { userAgent: 'fake-codex', codexHome };
     },
     'thread/start': (params) => open(newThread(), params),
@@ -186,7 +183,6 @@ function serve() {
       return {};
     },
     'turn/settings/update': ({ threadId, turnId, approvalsReviewer }) => {
-      if (isOld()) throw new Error('Invalid request: unknown variant `turn/settings/update`');
       if (going.get(threadId)?.id !== turnId) return { status: 'targetUnavailable' };
       live(threadId).approvalsReviewer = approvalsReviewer;
       return { status: 'applied' };
@@ -226,7 +222,7 @@ function serve() {
       }
       if (id === undefined) return;
       try {
-        if (!answers[method]) throw new Error(`the fake Codex does not answer ${method}`);
+        if (!answers[method] || isForgotten(method)) throw new Error(`Invalid request: unknown variant \`${method}\``);
         emit({ id, result: await answers[method](params) });
       } catch (error) {
         emit({ id, error: { code: -32600, message: error.message } });
@@ -248,10 +244,10 @@ function serve() {
       going.delete(thread.id);
       thread.updatedAt = Math.floor(Date.now() / 1000);
       keep();
-      say('turn/completed', { turn: { id, status, error } });
+      emit({ method: 'turn/completed', params: { threadId: thread.id, turn: { id, status, error } } });
     };
     setImmediate(async () => {
-      say('turn/started', { turn: { id, status: 'inProgress' } });
+      emit({ method: 'turn/started', params: { threadId: thread.id, turn: { id, status: 'inProgress' } } });
       try {
         await run({ id, thread, say, signal: stop.signal });
         over(stop.signal.aborted ? 'interrupted' : 'completed');
@@ -328,7 +324,7 @@ function serve() {
       return new Promise((resolve) => {
         const answered = (result) => {
           asked.delete(requestId);
-          say('serverRequest/resolved', { requestId });
+          emit({ method: 'serverRequest/resolved', params: { threadId: thread.id, requestId } });
           resolve(result);
         };
         asked.set(requestId, answered);
@@ -487,7 +483,7 @@ function serve() {
           break;
         }
         case 'mumble':
-          emit(null);
+          mumble();
           say('item/started');
           await ask('item/tool/requestUserInput');
           break;

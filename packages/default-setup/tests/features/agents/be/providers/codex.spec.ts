@@ -123,7 +123,7 @@ describe('its settings', () => {
     });
 
     it('are said not to be taken by a version that can not be told', async () => {
-      work.needsFakes().beOlder();
+      work.needsFakes().forget('turn/settings/update');
       const { heard, settings, running } = await tunable('wait go then say done');
       settings.approvals = 'auto_review';
       await expect(running.retune()).rejects.toThrow('unknown variant `turn/settings/update`');

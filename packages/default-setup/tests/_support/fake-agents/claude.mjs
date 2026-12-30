@@ -9,12 +9,14 @@ import {
   emit,
   fileIn,
   HOME,
+  isForgotten,
   isGrave,
-  isOld,
   knownOf,
+  mumble,
   note,
   oneShotAnswer,
   placeOf,
+  print,
   questionIn,
   readLines,
   released,
@@ -34,9 +36,9 @@ const optionsOf = (flag) => {
   const end = after.findIndex((arg) => arg.startsWith('--'));
   return end < 0 ? after : after.slice(0, end);
 };
-const print = (text, code = 0) => process.stdout.write(`${text}\n`, () => process.exit(code));
 /** The mode in which it asks for as little as it can. It goes into it only where it was started with a word for that */
 const BYPASS = 'bypassPermissions';
+const NOT_STARTED_SO = 'the session was not launched with --dangerously-skip-permissions';
 
 note({ agent: 'claude-code', args, cwd: process.cwd(), env: { CLAUDE_CONFIG_DIR: process.env.CLAUDE_CONFIG_DIR } });
 
@@ -77,15 +79,20 @@ const CONTEXT_REPORT = `## Context Usage
 |---|---|---|
 | Messages | 12k | 6.0% |
 | Free space | 188k | 94.0% |
+
+### Skills
+
+| Skill | Source | Tokens |
+|---|---|---|
+| tidy | User | ~480 |
+| sweep | Built-in | < 20 |
 `;
 
 /** What the model answers with where it refuses what it is asked, as it is said in the place of an answer */
 const refusalOf = (why) => `API Error: 400 ${why}`;
 
 if (has('--version')) print('2.1.0 (Claude Code)');
-else if (args[0] === 'auth' && fs.existsSync(path.join(HOME, 'signed-out')))
-  print(JSON.stringify({ loggedIn: false, authMethod: 'none' }), 1);
-else if (args[0] === 'auth') print(JSON.stringify({ loggedIn: true, authMethod: 'claude.ai', email: 'user@example.com' }));
+else if (args[0] === 'auth') sayWhoIsSignedIn();
 else if (has('--rewind-files')) rewindFiles(option('--resume'), option('--rewind-files'));
 else if (option('-p') === '/context') print(CONTEXT_REPORT);
 else if (has('-p')) await answerOnce();
@@ -125,15 +132,36 @@ function rewindFiles(id, uuid) {
 /** An error the turn ends with, which the CLI says on its result line */
 class TurnFailed extends Error {}
 
+/** What its user has set in its own file */
+function ownSettings() {
+  const file = path.join(configDir, 'settings.json');
+  return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
+}
+
+/** An account, and once that is signed out a program of its user's that gives it a key, where its settings name one */
+function sayWhoIsSignedIn() {
+  const isSignedOut = fs.existsSync(path.join(HOME, 'signed-out'));
+  if (!isSignedOut) print(JSON.stringify({ loggedIn: true, authMethod: 'claude.ai', email: 'user@example.com' }));
+  else if (ownSettings().apiKeyHelper) print(JSON.stringify({ loggedIn: true, authMethod: 'api_key_helper' }));
+  else print(JSON.stringify({ loggedIn: false, authMethod: 'none' }), 1);
+}
+
 function converse() {
-  let mode = option('--permission-mode') ?? 'default';
-  const mayBypass = mode === BYPASS || has('--allow-dangerously-skip-permissions');
-  if (mayBypass && fs.existsSync(path.join(HOME, 'no-bypass'))) {
+  const wanted = option('--permission-mode') ?? 'default';
+  const isToldThatItMay = wanted === BYPASS || has('--allow-dangerously-skip-permissions');
+  if (isToldThatItMay && fs.existsSync(path.join(HOME, 'no-bypass'))) {
     process.stderr.write('--dangerously-skip-permissions cannot be used with root/sudo privileges for security reasons\n');
     process.exit(1);
   }
-  const goInto = (wanted) => {
-    if (wanted !== BYPASS || mayBypass) mode = wanted;
+  const isForbidden = ownSettings().permissions?.disableBypassPermissionsMode === 'disable';
+  const mayBypass = isToldThatItMay && !isForbidden;
+  let mode = wanted === BYPASS && !mayBypass ? 'default' : wanted;
+  /** Goes into a mode, and says so where that is another than it is in. One that it may not go into still ends its planning */
+  const goInto = (told) => {
+    const next = told !== BYPASS || mayBypass ? told : mode === 'plan' ? 'default' : mode;
+    if (next === mode) return;
+    mode = next;
+    emit({ type: 'system', subtype: 'status', status: null, permissionMode: mode });
   };
 
   const resumed = option('--resume');
@@ -162,22 +190,22 @@ function converse() {
 
   /** What the app was asked and has not answered, by the request's id */
   const asked = new Map();
-  let stop = new AbortController();
-  let over = false;
   const turns = [];
 
   readLines(
     (message) => {
       if (message.type === 'control_request') {
-        const { subtype, mode: wanted } = message.request;
+        const { subtype, mode: next } = message.request;
         const respond = (response) => emit({ type: 'control_response', response: { request_id: message.request_id, ...response } });
-        if (subtype !== 'set_permission_mode') respond({ subtype: 'success', response: {} });
-        else if (isOld()) respond({ subtype: 'error', error: `Unsupported control request subtype: ${subtype}` });
-        else {
-          goInto(wanted);
+        if (isForgotten(subtype)) respond({ subtype: 'error', error: `Unsupported control request subtype: ${subtype}` });
+        else if (subtype !== 'set_permission_mode') respond({ subtype: 'success', response: {} });
+        else if (next === BYPASS && !mayBypass) {
+          const why = isForbidden ? 'it is disabled by settings or configuration' : NOT_STARTED_SO;
+          respond({ subtype: 'error', error: `Cannot set permission mode to ${next} because ${why}` });
+        } else {
+          goInto(next);
           respond({ subtype: 'success', response: { mode } });
         }
-        if (subtype === 'interrupt') stop.abort();
       } else if (message.type === 'control_response') {
         asked.get(message.response.request_id)?.(message.response.response);
         asked.delete(message.response.request_id);
@@ -186,30 +214,25 @@ function converse() {
         if (turns.length === 1) void takeTurns();
       }
     },
-    () => {
-      over = true;
-      // Closed with a turn going on is the app gone, and nobody to say anything to
-      process.exit(turns.length === 0 ? 0 : 1);
-    },
+    // Closed with a turn going on is the app gone, and nobody to say anything to
+    () => process.exit(turns.length === 0 ? 0 : 1),
   );
   process.on('SIGTERM', () => process.exit(143));
 
   async function takeTurns() {
-    while (turns.length > 0 && !over) {
-      stop = new AbortController();
-      await turn(turns[0], stop.signal);
+    while (turns.length > 0) {
+      await turn(turns[0]);
       turns.shift();
     }
   }
 
-  /** Asks the app for something, such as whether a tool may be used, and gives its answer; none where it gave none, the
-   *  turn is stopped or `takenBack` aborts */
+  /** Asks the app for something, such as whether a tool may be used, and gives its answer; none where `takenBack` aborts before */
   function ask(request, takenBack) {
     const requestId = randomUUID();
     emit({ type: 'control_request', request_id: requestId, request });
     return new Promise((resolve) => {
       asked.set(requestId, resolve);
-      AbortSignal.any([stop.signal, ...(takenBack ? [takenBack] : [])]).addEventListener('abort', () => {
+      takenBack?.addEventListener('abort', () => {
         emit({ type: 'control_cancel_request', request_id: requestId });
         resolve(undefined);
       });
@@ -220,12 +243,12 @@ function converse() {
   /** What it was allowed, by its settings as it was started and with an answer since. A pattern's signs are not escaped here */
   const rules = new Set((JSON.parse(option('--settings') ?? '{}').permissions?.allow ?? []).map((rule) => rule.replace(/\\(.)/g, '$1')));
 
-  /** The rules that allow it to use a tool so. It suggests the last of them */
+  /** The rules that allow it to use a tool so */
   function rulesFor(tool, { file_path: file, command, url }) {
     const top = file?.replace(/^([a-z]):/i, (_, drive) => `/${drive.toLowerCase()}`).replaceAll('\\', '/');
     if (tool === 'Read') return [`Read(/${top})`, `Read(/${path.posix.dirname(top)}/**)`];
     if (tool === 'WebFetch') return [`WebFetch(domain:${new URL(url).hostname})`];
-    if (tool === 'Bash') return [`Bash(${command.split(' ')[0]}:*)`];
+    if (tool === 'Bash') return [`Bash(${command.split(' ').slice(0, 2).join(' ')} *)`];
     return [];
   }
   const allow = (update) => {
@@ -234,32 +257,44 @@ function converse() {
     if (update.type === 'addRules') for (const { toolName, ruleContent } of update.rules) rules.add(`${toolName}(${ruleContent})`);
   };
 
-  /** What has it ask before it uses a tool, by the CLI's own word for that; nothing where it goes ahead */
-  function reasonToAsk(tool, input) {
-    if (tool === 'AskUserQuestion' || tool === 'ExitPlanMode') return 'other';
-    if (tool === 'Bash' && isGrave(input.command)) return 'safetyCheck';
-    if (tool === 'Agent' || mode === BYPASS || rulesFor(tool, input).some((rule) => rules.has(rule))) return undefined;
-    if (tool !== 'Write' && tool !== 'Read') return 'mode';
-    const place = placeOf(input.file_path, folders);
-    if (place === 'outside') return 'workingDir';
-    if (tool === 'Read') return undefined;
-    if (place === 'git') return 'safetyCheck';
-    return mode === 'acceptEdits' ? undefined : 'mode';
-  }
-
-  /** What it says could be allowed for good with what it asks: to be kept in its settings, but for a mode and a folder */
-  function suggestionsFor(tool, input, reason) {
-    if (tool === 'Write') {
-      const directories = [path.dirname(input.file_path)];
-      const folder = { type: 'addDirectories', directories, destination: 'session' };
-      return [...(reason === 'workingDir' ? [folder] : []), { type: 'setMode', mode: 'acceptEdits', destination: 'session' }];
+  /**
+   * What it says as it asks before it uses a tool: why, and what would keep it from asking about the like again. Nothing where
+   * it goes ahead
+   */
+  function asksFor(tool, input) {
+    if (tool === 'AskUserQuestion' || tool === 'ExitPlanMode') return { requires_user_interaction: true };
+    if (tool === 'Bash' && isGrave(input.command)) {
+      const decision_reason = `Dangerous operation: ${input.command}`;
+      return { ...why('safetyCheck', decision_reason), suppress_always_allow_rule: true, permission_suggestions: [] };
     }
-    const [, toolName, ruleContent] = /^(\w+)\((.*)\)$/.exec(rulesFor(tool, input).at(-1) ?? '') ?? [];
-    return toolName ? [{ type: 'addRules', rules: [{ toolName, ruleContent }], behavior: 'allow', destination: 'localSettings' }] : [];
+    if (tool === 'Agent' || mode === BYPASS || rulesFor(tool, input).some((rule) => rules.has(rule))) return undefined;
+    if (tool === 'Bash') return { ...why('other', 'This command requires approval'), ...suggesting(tool, input) };
+    if (tool === 'WebFetch') return suggesting(tool, input);
+    if (mode === 'plan') return tool === 'Write' ? { decision_reason_type: 'mode' } : undefined;
+    const outside = why('workingDir', 'Path is outside allowed working directories');
+    const place = placeOf(input.file_path, folders);
+    if (tool === 'Read') return place === 'outside' ? { ...outside, ...suggesting(tool, input, 'session') } : undefined;
+    const edits = mode === 'default' ? [{ type: 'setMode', mode: 'acceptEdits', destination: 'session' }] : [];
+    if (place === 'outside') {
+      const folder = { type: 'addDirectories', directories: [path.dirname(input.file_path)], destination: 'session' };
+      return { ...outside, permission_suggestions: [...edits, folder] };
+    }
+    if (place === 'git') {
+      const decision_reason = `Claude requested permissions to edit ${input.file_path} which is a sensitive file.`;
+      return { ...why('safetyCheck', decision_reason), permission_suggestions: edits };
+    }
+    return mode === 'acceptEdits' ? undefined : { permission_suggestions: edits };
+  }
+  const why = (decision_reason_type, decision_reason) => ({ decision_reason_type, decision_reason });
+  /** The last of the rules that allow it, to be kept in its settings, or for the session */
+  function suggesting(tool, input, destination = 'localSettings') {
+    const [, toolName, ruleContent] = /^(\w+)\((.*)\)$/.exec(rulesFor(tool, input).at(-1));
+    return { permission_suggestions: [{ type: 'addRules', rules: [{ toolName, ruleContent }], behavior: 'allow', destination }] };
   }
 
-  async function turn({ message: { content }, client_composed: isComposed }, signal) {
+  async function turn({ message: { content }, client_composed: isComposed }) {
     const started = Date.now();
+    const model = option('--model') ?? 'fake-claude';
     const text =
       typeof content === 'string'
         ? content
@@ -272,7 +307,7 @@ function converse() {
       subtype: 'init',
       session_id: id,
       cwd: process.cwd(),
-      model: option('--model') ?? 'fake-claude',
+      model,
       permissionMode: mode,
       tools: [],
     });
@@ -314,7 +349,7 @@ function converse() {
 
     const stream = (event) => has('--include-partial-messages') && emit({ type: 'stream_event', session_id: id, event });
     const begin = () => {
-      if (!writing) stream({ type: 'message_start', message: { id: randomUUID(), role: 'assistant', content: [] } });
+      if (!writing) stream({ type: 'message_start', message: messageOf([]) });
       writing = true;
     };
     const end = () => {
@@ -326,12 +361,13 @@ function converse() {
       if (!by) keep(line);
       emit({ ...line, session_id: id, parent_tool_use_id: by?.tool ?? null });
     };
-    const assistant = (block, by) => tell({ type: 'assistant', uuid: randomUUID(), message: { role: 'assistant', content: [block] } }, by);
+    const messageOf = (content) => ({ id: randomUUID(), type: 'message', role: 'assistant', model, content });
+    const assistant = (block, by) => tell({ type: 'assistant', uuid: randomUUID(), message: messageOf([block]) }, by);
     async function write(kind, words_) {
       begin();
       stream({ type: 'content_block_start', index: 0, content_block: { type: kind, [kind]: '' } });
       let written = '';
-      for await (const word of wordsOf(words_, signal)) {
+      for await (const word of wordsOf(words_)) {
         written += word;
         stream({ type: 'content_block_delta', index: 0, delta: { type: `${kind}_delta`, [kind]: word } });
       }
@@ -342,7 +378,7 @@ function converse() {
       assistant({ type: kind, [kind]: written });
     }
     /** Uses a tool, or has `by`, an agent of its own, use it: asks first where it has to, does it, and gives back what it was answered */
-    async function use(tool, input, act, { asks = reasonToAsk(tool, input), takenBack, by } = {}) {
+    async function use(tool, input, act, { asks = asksFor(tool, input), takenBack, by } = {}) {
       const toolUseId = `toolu_${randomUUID()}`;
       if (!by) {
         begin();
@@ -356,9 +392,7 @@ function converse() {
         tool_name: tool,
         input,
         tool_use_id: toolUseId,
-        decision_reason_type: asks,
-        permission_suggestions: suggestionsFor(tool, input, asks),
-        ...(asks === 'safetyCheck' && { suppress_always_allow_rule: true }),
+        ...asks,
         ...(by && { agent_id: by.id }),
       };
       const verdict = asks ? await ask(request, takenBack) : { behavior: 'allow', updatedInput: input };
@@ -376,7 +410,6 @@ function converse() {
     /** Does what the steps say. What `by` does, an agent of its own, nobody is told of but by the tools it uses */
     async function act(steps, by) {
       for (const { verb, words: said } of steps) {
-        if (signal.aborted) break;
         switch (verb) {
           case 'say':
             await write('text', said);
@@ -440,7 +473,7 @@ function converse() {
           }
           case 'wonder': {
             const takenBack = new AbortController();
-            void released('wonder', signal).then(() => takenBack.abort());
+            void released('wonder').then(() => takenBack.abort());
             await use('AskUserQuestion', questionsOf(said), () => 'User has answered your questions', { takenBack: takenBack.signal });
             break;
           }
@@ -451,7 +484,7 @@ function converse() {
             break;
           }
           case 'wait':
-            await released(said, signal);
+            await released(said);
             break;
           case 'recall':
             await write('text', `I was told: ${told(lines).join(' | ')}`);
@@ -472,11 +505,11 @@ function converse() {
           case 'shorten':
             end();
             emit({ type: 'system', subtype: 'status', status: 'compacting' });
-            await released('shorten', signal);
+            await released('shorten');
             emit({ type: 'system', subtype: 'status', status: null, compact_result: 'success' });
             break;
           case 'mumble':
-            emit(null);
+            mumble();
             stream();
             await ask();
             break;
@@ -492,8 +525,7 @@ function converse() {
     try {
       await act(stepsIn(text));
       end();
-      if (signal.aborted) result({ subtype: 'error_during_execution', is_error: true, errors: ['Request was aborted.'] });
-      else result({ subtype: 'success', is_error: false, result: answer });
+      result({ subtype: 'success', is_error: false, result: answer });
     } catch (error) {
       if (!(error instanceof TurnFailed)) throw error;
       end();

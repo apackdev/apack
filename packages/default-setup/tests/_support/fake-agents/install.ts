@@ -3,28 +3,24 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { readJournal, type AgentPrograms } from '../agent-programs.ts';
+import { placeProgram } from '../programs.ts';
 
 /** With what they alone can be had to do */
 export interface FakeAgents extends AgentPrograms {
   /** Has the Codex app server take until `release('start')` to answer as it starts */
   startSlowly(): void;
-  /** Has nobody signed in to them any more */
-  signOut(): void;
   /** Has Claude Code end as it is started with a word for the mode that asks for the least, as it does for root */
   forbidBypass(): void;
-  /** Has them be versions that can't be told in the middle of a turn what to ask about */
-  beOlder(): void;
+  /** Has them not know this request, as a version may that is without it */
+  forget(request: string): void;
 }
 
 const SOURCES = ['script.mjs', 'claude.mjs', 'codex.mjs'];
 
-/** Installs them in `directory`, which is theirs. They run on the Node this runs on, whatever starts them */
+/** Installs them in `directory`, which is theirs */
 export function installFakeAgents(directory: string): FakeAgents {
-  fs.mkdirSync(path.join(directory, 'released'), { recursive: true });
-  for (const name of SOURCES) {
-    const source = fs.readFileSync(new URL(name, import.meta.url), 'utf8').replace(/^#!.*/, `#!${process.execPath}`);
-    fs.writeFileSync(path.join(directory, name), source, { mode: 0o700 });
-  }
+  for (const name of ['released', 'forgotten']) fs.mkdirSync(path.join(directory, name), { recursive: true });
+  for (const name of SOURCES) placeProgram(new URL(name, import.meta.url), path.join(directory, name));
   const journalFile = path.join(directory, 'journal.jsonl');
   return {
     paths: { 'claude-code': path.join(directory, 'claude.mjs'), codex: path.join(directory, 'codex.mjs') },
@@ -37,6 +33,6 @@ export function installFakeAgents(directory: string): FakeAgents {
     startSlowly: () => fs.writeFileSync(path.join(directory, 'slow-start'), ''),
     signOut: () => fs.writeFileSync(path.join(directory, 'signed-out'), ''),
     forbidBypass: () => fs.writeFileSync(path.join(directory, 'no-bypass'), ''),
-    beOlder: () => fs.writeFileSync(path.join(directory, 'old'), ''),
+    forget: (request) => fs.writeFileSync(path.join(directory, 'forgotten', request.replaceAll('/', '-')), ''),
   };
 }

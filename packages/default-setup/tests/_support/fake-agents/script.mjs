@@ -83,8 +83,8 @@ export function placeOf(file, folders) {
   return within.split(path.sep)[0] === '.git' ? 'git' : 'inside';
 }
 
-/** Whether it is a version that can't be told in the middle of a turn what to ask about */
-export const isOld = () => fs.existsSync(path.join(HOME, 'old'));
+/** Whether it is a version without this request (`forget`) */
+export const isForgotten = (request) => fs.existsSync(path.join(HOME, 'forgotten', request.replaceAll('/', '-')));
 
 /** An `ask` step's question and its options */
 export function questionIn(words) {
@@ -130,22 +130,35 @@ export function readLines(onLine, onEnd) {
   process.stdin.on('end', onEnd);
 }
 
-export const emit = (message) => process.stdout.write(`${JSON.stringify(message)}\n`);
+/** Says a line to the app. What it is, a real agent was recorded to say, or to have written down (`recorded-agents.ts`) */
+export function emit(message) {
+  note({ said: message });
+  process.stdout.write(`${JSON.stringify(message)}\n`);
+}
+
+/** Prints its answer to the one thing it was started for, and ends */
+export function print(text, code = 0) {
+  note({ printed: text });
+  process.stdout.write(`${text}\n`, () => process.exit(code));
+}
+
+/** Says what is a line, and nothing that anybody could read */
+export const mumble = () => process.stdout.write('null\n');
 
 const after = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** The words of a reply, one at a time, for as long as the turn has not been stopped */
+/** The words of a reply, one at a time, until `signal` aborts */
 export async function* wordsOf(text, signal) {
   for (const word of text.split(/(?<= )/)) {
     await after(WORD_MS);
-    if (signal.aborted) return;
+    if (signal?.aborted) return;
     yield word;
   }
 }
 
-/** Waits for the spec to `release(name)`. It looks less often the longer that takes, for looking is work too: a wait in vain is to be found idle */
+/** Waits for the spec to `release(name)`, or for `signal` to abort. It looks less often the longer that takes, for looking is work too: a wait in vain is to be found idle */
 export async function released(name, signal) {
-  for (let looks = 1; !signal.aborted && !fs.existsSync(path.join(HOME, 'released', name)); looks++) await after(10 + looks / 2);
+  for (let looks = 1; !signal?.aborted && !fs.existsSync(path.join(HOME, 'released', name)); looks++) await after(10 + looks / 2);
 }
 
 /** A tool's file written, and what it held before, which a rewind puts back */
