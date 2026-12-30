@@ -18,7 +18,7 @@ import type { ChatStart, ThreadsSettings } from '../be/types.ts';
 import type { ThreadRow } from '#features/threads/be/thread-list.ts';
 import type { OutgoingThreadsEvents } from '#features/threads/be/types.ts';
 import type { ThreadsContext, ThreadsInboxEvent } from './contract.ts';
-import { getInitialView, persistDashboardView, persistKanbanView, persistListView } from './state/shared.ts';
+import { keepView, keptView } from './state/shared.ts';
 import { threadsCatalogState } from './state/catalog.ts';
 import { threadsActiveChatState, type ActiveChatEvent, type ActiveChatReport, type OpenedBy } from './state/active-chat.ts';
 import { keptTabs, threadsTabBarState, type ThreadsTabBarReport } from './state/tab-bar.ts';
@@ -162,10 +162,10 @@ const threadsState = state<ThreadsShape, ThreadsEvents>()({
     hasChat: true,
   },
   run: () => {
-    const initial = getInitialView();
-    if (initial !== 'list') {
-      return { at: initial, data: { navHistory: createNavHistory(initial) } };
-    }
+    const { at, parentThreadId } = keptView();
+    // What was written in the form is there again too (`useDraft`), and nothing in a list tells of it
+    if (at === 'create') return { at, data: { navHistory: createNavHistory('create'), ...createStart(parentThreadId) } };
+    if (at !== 'list') return { at, data: { navHistory: createNavHistory(at) } };
   },
   // Follows the pointer for as long as this surface runs, and takes its listener back when it stops.
   setup: () => {
@@ -302,7 +302,7 @@ const threadsState = state<ThreadsShape, ThreadsEvents>()({
   },
   states: {
     dashboard: {
-      run: () => persistDashboardView(),
+      run: () => keepView('dashboard'),
       follows: (follow) => ({
         opened: follow('threads', 'threads', {
           from: ['openId'],
@@ -311,9 +311,9 @@ const threadsState = state<ThreadsShape, ThreadsEvents>()({
         }),
       }),
     },
-    list: { run: () => persistListView() },
-    kanban: { run: () => persistKanbanView() },
-    create: { data: createStart() },
+    list: { run: () => keepView('list') },
+    kanban: { run: () => keepView('kanban') },
+    create: { data: createStart(), run: ({ data }) => keepView('create', data.parentThreadId) },
     view: {
       data: viewStart(''),
       follows: (follow) => ({

@@ -9,6 +9,7 @@ import type { FeClock } from '../fe/clock.ts';
 import type { TerminalViewStream } from '../fe/terminal-views.ts';
 import type { SettingsPort } from '../fe/settings.ts';
 import type { ShellPrompts } from '../fe/prompts.ts';
+import type { DraftStore } from '../fe/window-drafts.ts';
 import type { Component } from 'vue';
 import type { Port, System } from '@apackdev/state';
 import type { Surface } from '../fe/surface.ts';
@@ -59,6 +60,8 @@ export interface FeHostRuntime {
   client: FeClient;
   /** The packs whose frontends the renderer registered */
   packs: FePackRegistryView;
+  /** What was typed in this window and isn't saved. Without one it is gone with the window */
+  drafts?: DraftStore;
   /**
    * Opens a connection to a terminal broker, to draw its sessions (`terminalViews`, `@apackdev/sdk/fe`). A
    * resource of the window, so the window binds it: the connection is the main process's, and it ends with

@@ -21,7 +21,7 @@ says or else the development app. The answer goes into the environment the backe
 `getAppEnvironment()` for it. One app runs over one data folder (`single-instance.ts`), so several run side by side when
 their folders differ.
 
-The app does not update itself. It quits with its last window, except on macOS, where its dock icon opens one again.
+The app quits with its last window, except on macOS, where its dock icon opens one again.
 
 ## What a page asks (`src/ipc.ts`)
 
@@ -103,6 +103,19 @@ and where that is drawn, and hears what each page says of itself. Nothing here o
   app that a test starts as a person would. Bring a window to the front with `showWindow` (`src/app-window.ts`), and
   show a notification only where `canNotify()` (`notify-access.ts`) says so.
 
+## What was typed and isn't saved (`src/modules/drafts.ts`)
+
+**Nothing asks before the app quits, and nothing waits for a window then.** A window hands over what is typed within a
+second, and what is left as it closes (`runtime/drafts.ts` in the renderer). It is in a file before anything else is
+heard, so a crash loses that second at most, and the next window reads it before it draws anything.
+
+- Each window has its own, since two may hold different texts of the same thing. No popout opens with the app, so what is
+  left of theirs is the main window's as that starts. Until then it waits for the popout, and the main window says so.
+- The files are readable by this user alone and not encrypted, as the data is. **What a person typed goes into no log**,
+  also when a file of it can't be read.
+- When nothing can be written, the window tells the person while they can still save.
+- When everything is erased they go too, and none is kept until the app has started again, whatever a window still holds.
+
 ## The tour (`src/modules/tour.ts`)
 
 Whoever wants to be shown around gets a copy of the app: this app once more, started with `APACK_TOUR=1` over a folder
@@ -114,6 +127,26 @@ that is made for it. It drives itself over made-up work, which is the pack's par
 - **A copy uses nothing of the person's, and tells them nothing outside its own window.** Its data lies in its folder.
   What would go past that folder asks `getAppEnvironment().isTour`: the key to its secrets is in a file, since the
   system's credential store has one entry for the two, and no notification is shown.
+
+## Newer versions (`src/modules/app-updates.ts`)
+
+An installed app looks for a newer release of its channel once as it starts, and on a Mac also when the person chooses
+“Check for updates…” in the app's menu. Nothing looks again by itself. An app from source, a preview and a tour never do.
+
+- The windows are told what was found and how far it is, and the main one draws it (`views/updates/` in the renderer).
+  **Nothing is downloaded or installed until the person says so there.** They see first what a restart ends: what each
+  feature's `underWay` lists, and the downloads of the in-app browser.
+- On a Mac the new version is downloaded, held to its checksum and to the signature of the app that runs, and put beside
+  it. How that is done is the command line's as well (`@apackdev/host/app-releases`). On Windows and Linux the notice
+  leads to the release's page.
+- **It takes the app's place at the end of this process** (`will-quit`), when the windows and the backend have gone, and
+  at whichever quit comes first. Until then nothing of the app is changed, so whatever comes in the way leaves it as it
+  was, and `whatCameInTheWay` says what the person can do.
+- What starts the new version runs from the old bundle, so it is started before the swap and waits for this process. The
+  terminals that are kept running stay with their [broker](../../docs/references/broker.md#the-protocol), which goes on
+  from the files it was started from.
+- A test names the app it plays in `APACK_TEST_INSTALLED_APP`, as the JSON of an `InstalledApp`. Without it a test looks
+  for nothing. `tests/e2e/app-integration/app-update.spec.ts` goes from the notice to the start of the new version.
 
 ## What a page loads by an address of the app's
 

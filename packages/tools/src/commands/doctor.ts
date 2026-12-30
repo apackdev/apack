@@ -7,12 +7,11 @@ import { spawn } from 'node:child_process';
 import { connect } from 'node:net';
 import { parseArgs } from 'node:util';
 import { resolveAppEnvironment, appDataDirFor, type AppChannel } from '@apackdev/sdk/utils';
+import { PRODUCT_NAMES, validateAppBundle } from '@apackdev/host/app-releases';
 import { findRunningApp } from '@apackdev/host/database';
 import { inspectApiRuntimeFile, runtimeFilePath } from '@apackdev/host/transport/tool-socket';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { parseAppChannel } from '../utils.ts';
-import { PRODUCT_NAMES } from '../app/channels.ts';
-import { validateAppBundle } from '../app/installed-app.ts';
 
 const USAGE = 'Usage: apack doctor [--channel production|beta|preview] [--json | --logs [--follow] [--lines <count>]]';
 

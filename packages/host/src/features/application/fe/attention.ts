@@ -6,6 +6,7 @@ import type { AppSettings } from '@apackdev/sdk';
 import { opening } from './palette/handlers.ts';
 import type { ShellHandlers } from './shell-scope.ts';
 import type { AttentionListed, ShellCatalog, ShellContext, ShellOptions } from './types.ts';
+import { featuresWith, followInEach } from './window-views.ts';
 
 export interface WindowAttention extends AttentionItem {
   /** Its name in the whole window */
@@ -46,15 +47,12 @@ const withAttention = (list: readonly WindowAttention[], from: string, items: re
 const nextAttention = (list: readonly WindowAttention[], last: string | null): WindowAttention | undefined =>
   list[(list.findIndex(({ key }) => key === last) + 1) % list.length];
 
-/** The features that list something */
-const listing = (catalog: ShellCatalog) => catalog.offers().filter(({ hasAttention }) => hasAttention);
-
 /** What is left of the list when other packs run: one that left takes its own along */
 export function attentionLeft(
   { attention, attentionProblems }: Pick<ShellContext, 'attention' | 'attentionProblems'>,
   catalog: ShellCatalog,
 ): Pick<ShellContext, 'attention' | 'attentionProblems'> {
-  const features = new Set<string>(listing(catalog).map(({ ref }) => ref));
+  const features = new Set<string>(featuresWith('attention', catalog).map(({ ref }) => ref));
   return {
     attention: attention.filter(({ from }) => features.has(from)),
     attentionProblems: Object.fromEntries(Object.entries(attentionProblems).filter(([from]) => features.has(from))),
@@ -90,33 +88,13 @@ export const attentionHandlers = {
 } satisfies ShellHandlers;
 
 /** Follows what each feature lists, for as long as its pack runs */
-export function followAttention(
-  { catalog, client }: Pick<ShellOptions, 'catalog' | 'client'>,
+export const followAttention = (
+  options: Pick<ShellOptions, 'catalog' | 'client'>,
   heard: (listed: AttentionListed) => void,
-): () => void {
-  const following = new Map<string, () => void>();
-  const follow = () => {
-    const features = listing(catalog);
-    for (const [from, stop] of following) {
-      if (features.some(({ ref }) => ref === from)) continue;
-      stop();
-      following.delete(from);
-    }
-    for (const { ref: from, label } of features) {
-      if (following.has(from)) continue;
-      const stop = client.watchView({ ref: from, view: 'attention', args: {} }, (update) =>
-        heard({ type: 'ATTENTION_LISTED', from, label, update: update as AttentionListed['update'] }),
-      );
-      following.set(from, stop);
-    }
-  };
-  follow();
-  const stopCatalog = catalog.subscribe(follow);
-  return () => {
-    stopCatalog();
-    for (const stop of following.values()) stop();
-  };
-}
+): (() => void) =>
+  followInEach('attention', options, ({ ref: from, label }, update) =>
+    heard({ type: 'ATTENTION_LISTED', from, label, update: update as AttentionListed['update'] }),
+  );
 
 /** What the system tells of the list, as the app's settings say: a notification for each, and how many wait on the app's icon */
 export const attentionOutside = (

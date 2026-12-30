@@ -27,7 +27,7 @@
 <script setup lang="ts">
 import { computed, watch } from 'vue';
 import { HOST } from '@apackdev/host/fe';
-import { usePlace, useSurfaceDraft } from '@apackdev/sdk/fe';
+import { usePlace, useSurfaceMemory } from '@apackdev/sdk/fe';
 import Segmented from '@apackdev/ui/design/Segmented';
 import DataPage from './data/DataPage.vue';
 import LogsPage from './logs/LogsPage.vue';
@@ -49,7 +49,7 @@ const place = usePlace<DeveloperPlaces>();
 const mode = computed((): Mode => (['query', 'transaction', 'logs'] as const).find((name) => place.at(name)) ?? 'rows');
 
 /** Where the data page was left, to be back there from the logs, and at its rows from a console */
-const left = useSurfaceDraft<{ mode: Exclude<Mode, 'logs'>; rows?: RowsPlace }>(HOST.developer, 'left', { mode: 'rows' });
+const left = useSurfaceMemory<{ mode: Exclude<Mode, 'logs'>; rows?: RowsPlace }>(HOST.developer, 'left', { mode: 'rows' });
 watch(
   [mode, () => place.at('rows')],
   ([now, rows]) => {

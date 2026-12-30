@@ -91,9 +91,9 @@ A surface or a system is named as the pack's own code names it: its own by id, a
 `appPage` is Playwright's page and `electronApp` the app.
 
 - A spec that needs an app of its own calls `launchApp({ userDataDir, … })`, with `isTour` for the copy that shows a person
-  around, and deletes that folder with `removeDataDir` once it has closed the app: a process of Electron's may write in
-  it a moment longer. Playwright's `_electron` is refused elsewhere, since what it launches isn't closed and watched as
-  this is.
+  around and `env` for what else is in its environment, and deletes that folder with `removeDataDir` once it has closed the
+  app: a process of Electron's may write in it a moment longer. Playwright's `_electron` is refused elsewhere, since what
+  it launches isn't closed and watched as this is.
 - An app that has to find something as it first starts, such as a record of installed packs, comes from
   `createTest({ prepareDataDir(dir) { … } })`. The data dir is still the fixture's own.
 - An app under test keeps to itself: it opens no speaker, and has a clipboard of its own, for text. Copying in a field with

@@ -14,7 +14,7 @@ const mine = testPack({
       search: () => [],
       surface: { label: 'Board', icon: 'Kanban', state: './state.ts', canvas: './canvas.vue', palette },
     },
-    reminders: { attention: () => [] },
+    reminders: { attention: () => [], underWay: () => [] },
   },
 }).manifest;
 const running = (id: string) => ({ id, registrationId: `run-${id}`, manifest: mine });
@@ -82,8 +82,8 @@ it('lists what the packs that run offer the whole window, by feature', () => {
   expect(catalog.offers()).toEqual([]);
   tell({ packs, running: [running('mine')] });
   expect(catalog.offers()).toEqual([
-    { ref: 'mine/board', label: 'Board', palette, isSearched: true, hasAttention: false },
-    { ref: 'mine/reminders', label: 'reminders', palette: [], isSearched: false, hasAttention: true },
+    { ref: 'mine/board', label: 'Board', palette, isSearched: true, views: [] },
+    { ref: 'mine/reminders', label: 'reminders', palette: [], isSearched: false, views: ['attention', 'underWay'] },
   ]);
 });
 

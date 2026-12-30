@@ -8,7 +8,7 @@ component here draws a state and says what a person did.
 | `src/` | |
 |---|---|
 | `boot/` | what is there before the app: reports of errors, the theme, Monaco |
-| `runtime/` | what this window has one of (its packs, settings, clock, notices and questions, the shell), and its binding to the SDK |
+| `runtime/` | what this window has one of (its packs, settings, clock, notices and questions, drafts, the shell), and its binding to the SDK |
 | `transport/` | its connection to the backend |
 | `adapters/` | what this window gives the host's code to use: its storage, its notices, a pack's files |
 | `views/` | everything that is drawn |
@@ -21,6 +21,7 @@ nothing outside this package may write it.
 It runs from top to bottom, with the reason for a step's place beside it. A main window and a popout, which shows one
 surface, load the same page.
 
+- What was typed here before and isn't saved is read first (`runtime/drafts.ts`), since no component waits for its draft.
 - **No pack's frontend is registered here.** The shell loads each, the shipped one's too, once the backend says which
   packs run. Only the app's own screens are there from the start.
 - The page that says the app could not start is a script of its own (`public/error-page.js`), which imports nothing:

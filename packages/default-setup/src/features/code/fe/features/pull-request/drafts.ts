@@ -1,5 +1,5 @@
-// What a person writes and GitHub does not have yet, held for as long as the window is open: looking at something else, a
-// panel drawn anew and a refusal lose none of it. The state it is sent through lets go of it once GitHub has it.
+// What a person writes and GitHub does not have yet: looking at something else, a panel drawn anew, a refusal and a
+// restart of the app lose none of it. The state it is sent through lets go of it once GitHub has it.
 import type { Ref } from 'vue';
 import { useSurfaceDraft } from '@apackdev/sdk/fe';
 import { ref } from '#generated/ref.ts';

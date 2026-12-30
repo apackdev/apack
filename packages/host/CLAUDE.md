@@ -17,6 +17,7 @@ Folders are given from `packages/host`, and modules from its `src/`.
 | `src/secrets/`, `src/broker/` | The keys; the app's end of the terminal broker, which `services/terminal.ts` alone uses |
 | `src/database/`, `src/app-state/`, `src/migrations/`, `src/backup/` | The data: opening it, in the app or beside it; what the app keeps about itself; [migrations](src/migrations/CLAUDE.md); backups |
 | `src/transport/` | The socket for tools on this machine, and what every client of the backend has in common |
+| `src/app-releases/` | The app as it is published, and as it lies on a Mac: which release a channel installs, its download with its checksum and its signature, and the place of the installed app. The app updates itself by it, and so does the command line |
 | `src/fe/` | What a window has that is no feature's: the frontends it loaded, what the packs declare, the settings as it holds them, and the ports the renderer fills |
 | `src/build/` | What a build or a tool has to know of this app: which packages it shares with packs, and whether packages and packs are built |
 | `src/testing/` | A registry of packs and a served app, for the specs of other packages |
@@ -56,6 +57,7 @@ none is open.
 | | |
 |---|---|
 | `ears-db/`, `run-history/`, `media/` | The data, the runs of the last 30 days, and the files that belong to the data |
+| `drafts/` | What was typed in a window and isn't saved, a file for each thing it was typed in. The main process keeps them, a reset deletes them, and no backup has them |
 | `restore/` | While a backup is restored: what goes in place, what was there, and `record.json`, which says what is being replaced. **While that is there, the data is half the backup's** |
 | `packs/<id>/` | Exactly the files of an installed pack. **This is what says that a pack is installed** |
 | `installed-packs.json` | What the folder can't say: whether the person turned it off, where it came from, what the last update check found. A missing file is an empty one; a broken one is never written over |
@@ -145,8 +147,8 @@ no step of a machine: what a command tells goes out once its unit is committed, 
   three only for what publishing can't put right.
 - A pack with a frontend hears that a window is there once that window has loaded it (`clientReady`).
 - One watch of the data runs for each distinct view that is followed, however many windows follow it, and starts again
-  when a pack's registration changes. A feature's `attention` is read again as its machine changes too, which is why the
-  views are handed the systems (`createViewHost`).
+  when a pack's registration changes. A feature's `attention` and `underWay` are read again as its machine changes too,
+  which is why the views are handed the systems (`createViewHost`).
 - **A client's event is logged by its type, target and sender, never its payload** (`bus/client-events.ts`): a
   terminal's input is a keystroke, so it would write every password typed at a `sudo` or `ssh` prompt into the log.
   `tests/bus/client-events.spec.ts` looks for one.

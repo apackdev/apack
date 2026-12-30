@@ -73,7 +73,6 @@
     "@apackdev/sdk": "*",
     "@apackdev/state": "0.1.0",
     "@elmdb/ears": "0.1.0",
-    "@octokit/rest": "^21.1.1",
     "@vitejs/plugin-vue": "^6.0.1",
     "ajv": "^8.20.0",
     "autoprefixer": "^10.4.14",

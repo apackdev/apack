@@ -1,8 +1,8 @@
 // The console's memory: the code in its editor, the run that goes on, and how the last one ended. The window keeps it, so
-// a person can look at something else meanwhile and find it when they are back.
+// a person can look at something else meanwhile and find it when they are back. What they wrote is there after a restart too.
 import { computed, markRaw, type Ref } from 'vue';
 import { HOST, type CodeAnswer, type CodeRequest, type DeveloperFeature } from '@apackdev/host/fe';
-import { useFeature, useSurfaceDraft } from '@apackdev/sdk/fe';
+import { useFeature, useSurfaceDraft, useSurfaceMemory } from '@apackdev/sdk/fe';
 
 export type CodeKind = CodeRequest['kind'];
 
@@ -21,16 +21,10 @@ export type CodeEnd =
   /** The person waited no longer. The app ends a query by itself, unless it was let run as long as it needs */
   | { readonly kind: 'stopped'; readonly isUnlimited: boolean };
 
-const memoryOf =
-  (kind: CodeKind) =>
-  <T>(name: string, initial: T): Ref<T> =>
-    useSurfaceDraft(HOST.developer, `${kind}:${name}`, initial);
-
 /** The code in the editor. There is none until a person was there, or something was chosen for it */
 export function useConsoleCode(kind: CodeKind) {
-  const memory = memoryOf(kind);
-  const code = memory<string | undefined>('code', undefined);
-  const given = memory('given', '');
+  const code = useSurfaceDraft<string | undefined>(HOST.developer, `${kind}:code`, undefined);
+  const given = useSurfaceDraft(HOST.developer, `${kind}:given`, '');
   return {
     code,
     /** Takes the place of what is there: an example, saved code, what an agent wrote */
@@ -45,7 +39,7 @@ export function useConsoleCode(kind: CodeKind) {
 export function useConsole(kind: CodeKind) {
   const { run } = useFeature<DeveloperFeature>(HOST.developer);
   const { code, put } = useConsoleCode(kind);
-  const memory = memoryOf(kind);
+  const memory = <T>(name: string, initial: T): Ref<T> => useSurfaceMemory(HOST.developer, `${kind}:${name}`, initial);
 
   const running = memory<AbortController | undefined>('running', undefined);
   const last = memory<CodeEnd | undefined>('last', undefined);
@@ -70,7 +64,7 @@ export function useConsole(kind: CodeKind) {
     last.value = { kind: 'answered', answer: markRaw({ ...answer, result: left, count }) };
   }
 
-  const words = memory('words', '');
+  const words = useSurfaceDraft(HOST.developer, `${kind}:words`, '');
   const writing = memory<AbortController | undefined>('writing', undefined);
   const problem = memory<string | undefined>('problem', undefined);
 

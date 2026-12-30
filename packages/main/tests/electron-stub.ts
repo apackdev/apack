@@ -145,6 +145,7 @@ export const dialog = {
   showOpenDialog(_parent: unknown, _options: unknown): Promise<{ canceled: boolean; filePaths: string[] }> {
     return Promise.resolve({ canceled: true, filePaths: [] });
   },
+  showErrorBox(_title: string, _content: string): void {},
 };
 /** Electron's `BrowserWindow`: the windows a case has open (`openAppWindow`, `app-window.ts`) */
 export const BrowserWindow = {

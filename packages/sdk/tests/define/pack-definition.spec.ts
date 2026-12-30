@@ -62,6 +62,7 @@ const machine = state<{ data: { n: number } }, { type: 'RUN' }, { count: { args:
   answers: { count: (_args, { data }) => data.n },
 });
 const attention = () => [{ id: 'a', reason: 'question' as const, title: 'A card', since: 0, open: { type: 'SHOW' } }];
+const underWay = () => ['The lamp “A”'];
 const palette = [
   { id: 'dictate', title: 'Dictate', shortcut: 'cmd+r', everywhere: true, event: { type: 'START' }, released: { type: 'STOP' } },
 ] as const;
@@ -69,6 +70,7 @@ const board = defineFeature({
   description: 'A board',
   system: machine,
   attention,
+  underWay,
   surface: {
     label: 'Board',
     icon: 'Kanban',
@@ -185,6 +187,7 @@ describe('describePack', () => {
           designation: 'board',
           system: true,
           attention: true,
+          underWay: true,
           surface: {
             label: 'Board',
             icon: 'Kanban',
@@ -404,7 +407,7 @@ describe('describePack', () => {
         twin,
         board,
         other: defineFeature({ description: 'x', designation: 'board', system: answering, commands: { rename }, search }),
-        both: defineFeature({ description: 'x', commands: { search }, views: { attention }, search, attention }),
+        both: defineFeature({ description: 'x', commands: { search }, views: { attention, underWay }, search, attention, underWay }),
       },
       textEditor: { first: extensions, second: extensions },
     });
@@ -426,6 +429,7 @@ describe('describePack', () => {
       'The designation "board" is declared twice: features.board, features.other',
       'The ask "search" of both is answered twice: features.both.search, features.both.commands',
       'The view "attention" of both is declared twice: features.both.attention, features.both.views',
+      'The view "underWay" of both is declared twice: features.both.underWay, features.both.views',
       'The setting "greeting" of twin is shown twice: features.twin.settingsLayout[0], features.twin.settingsLayout[1]',
       'The text editor\'s extension "mention" is declared twice: textEditor.first.extensions, textEditor.second.extensions',
       'The ask "rename" of other is answered twice: features.other.commands, features.other.system',
@@ -552,10 +556,10 @@ describe('registrationOf', () => {
     expect(features?.notes?.views?.byId).toBe(byId);
   });
 
-  it('has the window ask for what a feature finds as for any command, and follow what needs a person as any view', () => {
+  it('has the window ask for what a feature finds as for any command, and follow what it says of itself as any view', () => {
     const { features } = registrationOf(pack, manifest);
     expect(features?.notes?.commands?.search?.run).toBe(search);
-    expect(features?.board?.views?.attention).toBe(attention);
+    expect(features?.board?.views).toEqual({ attention, underWay });
   });
 
   it('refuses code that came with the manifest of another build, naming what one has and the other has not', () => {

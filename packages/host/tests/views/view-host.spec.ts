@@ -343,7 +343,7 @@ describe('views', () => {
   });
 });
 
-describe('what needs the person', () => {
+describe.each(['attention', 'underWay'])('what a feature has for the whole window as its %s', (offer) => {
   /** A bell that rings until it is answered: what it holds is the system's alone, and no row says anything of it */
   const machine = state<{ data: { ringing: string | null } }, { type: 'RING'; who: string } | { type: 'ANSWER' }>()({
     data: { ringing: null },
@@ -354,7 +354,7 @@ describe('what needs the person', () => {
   });
   let bus: BackendBus;
 
-  const attention = ({ data }: { data: { ringing: string | null } }) => {
+  const ringing = ({ data }: { data: { ringing: string | null } }) => {
     // Somebody rings, and nobody has seen who
     if (data.ringing === '?') return undefined;
     const names = ears.query
@@ -368,13 +368,13 @@ describe('what needs the person', () => {
     features: {
       bell: {
         system: machine,
-        attention: attention as never,
+        [offer]: ringing as never,
         views: { args: (args: unknown) => args ?? 'none' },
       },
-      post: { attention: ((system: object) => [{ system }]) as never },
+      post: { [offer]: ((system: object) => [{ system }]) as never },
     },
   });
-  const follow = (ref: string, view = 'attention', args?: unknown) => {
+  const follow = (ref: string, view = offer, args?: unknown) => {
     const heard: ViewUpdate[] = [];
     views.watch({ ref, view, ...(args === undefined ? {} : { args }) }, (update) => heard.push(update));
     return { heard, last: () => (heard.at(-1) as { value?: unknown } | undefined)?.value };

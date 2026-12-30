@@ -146,6 +146,7 @@ const feature = z.strictObject({
   system: yes,
   search: yes,
   attention: yes,
+  underWay: yes,
   surface: surface.optional(),
   services: names.optional(),
   projections: names.optional(),

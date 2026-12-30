@@ -12,6 +12,7 @@ import { settingsOf } from '#generated/settings.ts';
 import { followPacks } from '#features/pages/pack-pages.ts';
 import type { PageId } from '#features/pages/entities.ts';
 import useReferences from '#features/pages/fe/references.ts';
+import { saveTexts } from '#features/pages/fe/saved-text.ts';
 import Transfers from '#features/pages/fe/Transfers.vue';
 import { palette } from '#features/pages/offers.ts';
 import { filesIn, folderOf } from '../../_support/folders.ts';
@@ -39,8 +40,10 @@ vi.mock(import('#features/pages/views.ts'), async (original) => {
   return { ...module, views: { ...module.views, byId: breakable('byId', byId), search: breakable('search', search) } };
 });
 
-afterEach(() => {
+afterEach(async () => {
   unmountAll();
+  // What was typed last is still on its way, and its answer comes to a window
+  await Promise.all(query.of('Document', { includeTrashed: true }).ids().map(saveTexts));
   vi.unstubAllGlobals();
   shipping.clear();
   broken.clear();

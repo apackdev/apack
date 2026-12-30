@@ -78,7 +78,7 @@ which is built on this.
 | Data: a database in a temporary folder, bound | `startTestRuntime()`, and `resetTestData()` for a new one between tests. Give it the `rowRules` of what the test stores: a field that nobody declared can be neither queried nor sorted by |
 | What packs registered, without a pack | `testPacks` |
 | A model, a key | `fakeInference`, `addTestSecret` |
-| A window, its settings, what a person is told and asked | `startFeTestRuntime(…)`, with `fakeSettings` and `fakePrompts`. What a test gives nothing for throws when it is used, and says what to pass |
+| A window, its settings, what a person is told and asked | `startFeTestRuntime(…)`, with `fakeSettings`, `fakePrompts` and `fakeDrafts`. What a test gives nothing for throws when it is used, and says what to pass |
 | What was sent, and the errors that were reported | `testRootEvents`, `takeSystemErrors()`. No bus runs: hear a `broadcast` with `onSurfaceSend` |
 | Something that happens a moment later | `settles(check)`, which has no clock |
 | A component, used by role, name and key | `mount`, `byRole`, `press` … of `@apackdev/sdk/testing/fe`, in a spec that starts with `// @vitest-environment jsdom` |

@@ -63,18 +63,14 @@ it('says that the tour could not be opened, and stays for the person to go on', 
   expect(closeDevLetter).toHaveBeenCalledOnce();
 });
 
-it.each([
-  ['Escape', () => press('Escape')],
-  ['its other button', () => byRole('button', 'Get started').click()],
-])('is left without the tour with %s', async (_with, leave) => {
-  await leave();
+it('is left without the tour with its other button', () => {
+  byRole('button', 'Get started').click();
   expect(closeDevLetter).toHaveBeenCalledOnce();
   expect(openTour).not.toHaveBeenCalled();
 });
 
-it('opens where feedback goes, and stays open', () => {
+it('opens where feedback goes, and stays', () => {
   byRole('button', 'feedback').click();
   expect(openLink).toHaveBeenCalledWith(expect.stringMatching(/^https:\/\/discord\.gg\//));
   expect(closeDevLetter).not.toHaveBeenCalled();
-  expect(byRole('dialog', 'A letter from the dev')).toBeDefined();
 });

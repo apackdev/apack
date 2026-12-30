@@ -1,7 +1,7 @@
 // What a pack's backend registers with the app: the facts its manifest states, and the code its definition holds for them.
 import type { AnyFeature } from '../define/feature.ts';
 import type { Migration, Pack } from '../define/pack.ts';
-import type { FeatureManifest, PackManifest } from './pack-manifest.ts';
+import { _WINDOW_VIEWS, type _WindowView, type FeatureManifest, type PackManifest } from './pack-manifest.ts';
 import type { PackEARS, PackFeature, PackMigration, PackRegistration } from './pack-registration.ts';
 
 /**
@@ -67,20 +67,21 @@ type InBoth = <T>(part: string, declared: Names, code: Readonly<Record<string, T
 
 const idsOf = (items: ReadonlyArray<{ id: string }> = []) => items.map(({ id }) => id);
 /** What a feature has for the whole window, by name */
-const offersOf = ({ search, attention }: { search?: unknown; attention?: unknown }) => ({
-  ...(search ? { search } : {}),
-  ...(attention ? { attention } : {}),
-});
+const offersOf = (feature: { readonly [Name in 'search' | _WindowView]?: unknown }) =>
+  Object.fromEntries((['search', ..._WINDOW_VIEWS] as const).flatMap((name) => (feature[name] ? [[name, feature[name]]] : [])));
 const byId = <T extends { id: string }>(items: readonly T[] = []) => Object.fromEntries(items.map((item) => [item.id, item]));
 
 function featureRegistration(feature: AnyFeature['definition'], declared: FeatureManifest, inBoth: InBoth): PackFeature {
   const views = inBoth('views', declared.views, feature.views);
   const commands = inBoth('commands', declared.commands, feature.commands);
   const projections = inBoth('projections', declared.projections, feature.projections);
-  const { system, search, attention } = feature;
-  // The window asks for the one as for any command, and follows the other as any view
+  const { system, search } = feature;
+  // The window asks for this as for any command, and follows the others as any view
   if (search) commands.push(['search', search]);
-  if (attention) views.push(['attention', attention]);
+  for (const name of _WINDOW_VIEWS) {
+    const view = feature[name];
+    if (view) views.push([name, view]);
+  }
   return {
     ...(declared.designation && { designation: declared.designation }),
     ...(system && { system }),

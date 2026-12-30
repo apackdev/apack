@@ -1,9 +1,5 @@
-// The welcome overlay a pack contributes, which this window has to draw on the one boot it is meant for.
-//
-// `App.vue` mounts before any pack's frontend has loaded — `main.ts` registers none, the shell loads every one,
-// the app's own included, once the bus says which packs are running — and the overlay is shown while the shell
-// has the `welcome` tag, which is that same window. So reading the slot once at setup was always `undefined`,
-// and a pack contributing a welcome screen had nothing drawn for it.
+// What the window draws around and over its surfaces: the tour a pack brings, what it asks and says, the recovery of the
+// settings, and the newer version of the app.
 //
 // Mocked here: `@/main`, which is the window's boot, and the four sibling views, none of which this case is
 // about. The registry is the real one (`@/runtime/packs`), and the pack registers through it as the loader does.
@@ -19,6 +15,7 @@ vi.mock('@/views/WebApp.vue', () => ({
   default: defineComponent({ render: () => h('div', { class: 'web-app' }, h('button', 'A surface')) }),
 }));
 vi.mock('@/views/palette/WindowPalette.vue', () => ({ default: defineComponent({ render: () => null }) }));
+vi.mock('@/views/updates/UpdateButton.vue', () => ({ default: defineComponent({ render: () => h('div', { class: 'update' }) }) }));
 vi.mock('@/views/SurfacePopoutApp.vue', () => ({ default: defineComponent({ render: () => h('div', { class: 'popout' }) }) }));
 vi.mock('@/views/settings/SettingsRecovery.vue', () => ({ default: defineComponent({ render: () => h('div', { class: 'recovery' }) }) }));
 // A real ref, not a plain object: `App.vue` branches on `v-if="recovery"`, and a plain `{ value: undefined }`
@@ -36,28 +33,31 @@ globalThis.ResizeObserver ??= class {
   disconnect() {}
 };
 
-const Welcome = defineComponent({ render: () => h('div', { class: 'pack-welcome' }, 'Hello') });
-
 const stubShellState = state<
   {
-    states: { onboarding: { states: { letter: Record<string, never>; wizard: Record<string, never> } } };
+    states: {
+      onboarding: { states: { letter: Record<string, never> } };
+      running: { states: { connecting: Record<string, never>; connected: Record<string, never> } };
+    };
   },
-  { type: 'CLOSE' }
+  { type: 'LOSE' } | { type: 'CONNECT' }
 >()({
   initial: 'onboarding',
   states: {
     onboarding: {
       initial: 'letter',
-      states: { letter: { on: { CLOSE: () => ({ at: 'onboarding.wizard' }) } }, wizard: {} },
+      states: { letter: {} },
+      on: { LOSE: () => ({ at: 'running.connecting' }) },
     },
+    running: { initial: 'connecting', states: { connecting: {}, connected: {} }, on: { CONNECT: () => ({ at: 'running.connected' }) } },
   },
 });
 
 const Tour = defineComponent({ render: () => h('div', { class: 'pack-tour' }, 'Shall I?') });
 
 /** A pack's frontend loading, as the loader does it */
-function registerWelcomePack(): void {
-  fePacks.registerPackFE({ id: 'welcome-pack', appExtensions: { welcome: Welcome, tour: Tour } });
+function registerTourPack(): void {
+  fePacks.registerPackFE({ id: 'tour-pack', appExtensions: { tour: Tour } });
 }
 
 let app: VueApp | undefined;
@@ -80,31 +80,8 @@ afterEach(() => {
   app = undefined;
   stateSys?.stop();
   stateSys = undefined;
-  fePacks.unregisterPackFE('welcome-pack');
+  fePacks.unregisterPackFE('tour-pack');
   recovery.current = undefined;
-});
-
-describe('the welcome overlay a pack contributes', () => {
-  it("is drawn once the pack's frontend registers, having mounted before it", async () => {
-    const mounted = render();
-    expect(mounted.querySelector('.pack-welcome')).toBeNull();
-
-    registerWelcomePack();
-    await settle();
-
-    expect(mounted.querySelector('.pack-welcome')).not.toBeNull();
-  });
-
-  it('goes again when the pack unregisters', async () => {
-    registerWelcomePack();
-    const mounted = render();
-    expect(mounted.querySelector('.pack-welcome')).not.toBeNull();
-
-    fePacks.unregisterPackFE('welcome-pack');
-    await settle();
-
-    expect(mounted.querySelector('.pack-welcome')).toBeNull();
-  });
 });
 
 describe('the tour a pack contributes', () => {
@@ -113,14 +90,14 @@ describe('the tour a pack contributes', () => {
   it('is drawn over all of the app in the copy that shows a person around', async () => {
     history.replaceState(null, '', '/?tour=1');
     const mounted = render();
-    registerWelcomePack();
+    registerTourPack();
     await settle();
     expect(mounted.querySelector('.web-app')).not.toBeNull();
     expect(mounted.lastElementChild?.className).toBe('pack-tour');
   });
 
   it('is not drawn in the app itself', async () => {
-    registerWelcomePack();
+    registerTourPack();
     const mounted = render();
     await settle();
     expect(mounted.querySelector('.pack-tour')).toBeNull();
@@ -145,21 +122,45 @@ describe('the keys every surface of the window has', () => {
   });
 });
 
-// The letter lies over every dialog: a question that came with it, a link's say, would be answered unseen
-it('asks what comes under the welcome letter once that is closed', async () => {
+// The wait for the backend lies over every dialog: a question that came with it, a link's say, would be answered unseen
+it('asks what comes while the backend is awaited once that is there', async () => {
   const mounted = document.body.appendChild(render());
   const question = () => document.querySelector('[role="alertdialog"]')?.textContent;
   try {
+    stateSys!.send({ ref: HOST.application } as never, { type: 'LOSE' } as never);
+    await settle();
     const answer = windowPrompts.confirm({ title: 'Install memos?', action: 'Install' });
     await settle();
     expect(question()).toBeUndefined();
-    stateSys!.send({ ref: HOST.application } as never, { type: 'CLOSE' } as never);
+    stateSys!.send({ ref: HOST.application } as never, { type: 'CONNECT' } as never);
     await settle();
     expect(question()).toContain('Install memos?');
     windowPrompts.asked[0].settle(false as never);
     await expect(answer).resolves.toBe(false);
   } finally {
     mounted.remove();
+  }
+});
+
+it('has the newer version of the app itself for as long as the main window has no toolbar', async () => {
+  const mounted = render();
+  const hasIt = () => mounted.querySelector('.update') !== null;
+  expect(hasIt(), 'somebody new is set up').toBe(true);
+  stateSys!.send({ ref: HOST.application } as never, { type: 'LOSE' } as never);
+  await settle();
+  expect(hasIt(), 'the toolbar is there').toBe(false);
+});
+
+it('has the newer version of the app beside settings that keep it from starting, and none in a popout', () => {
+  recovery.current = {};
+  expect(render().querySelector('.update')).not.toBeNull();
+  app!.unmount();
+  stateSys!.stop();
+  history.replaceState(null, '', '/?popout=surface&surfaceId=mine/notes');
+  try {
+    expect(render().querySelector('.update')).toBeNull();
+  } finally {
+    history.replaceState(null, '', '/');
   }
 });
 

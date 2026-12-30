@@ -13,9 +13,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, watch } from 'vue';
 import { getBlockBinding, useBlockDeclarations } from '@apackdev/sdk/fe';
 import type { IdOf } from '@apackdev/sdk/define';
+import { letGoOfBlock } from '#extensions/blocks/input/parts/block-draft.ts';
 import { tell } from '#generated/events.ts';
 import type { BlockResponse, ShownMessage, StoredBlock } from '../../../be/types.ts';
 
@@ -47,6 +48,7 @@ function propsOf({ id, type, props: own }: StoredBlock): Record<string, unknown>
 
 // ─── What was answered ──────────────────────────────────────────────
 const isAnswered = computed(() => !!props.message.responseTimestamp);
+watch(isAnswered, () => isAnswered.value && props.blocks.forEach(({ id }) => letGoOfBlock(id)), { immediate: true });
 
 /** The blocks an answer of this shape may be from, the likeliest first, unless it names its own */
 function mayHaveAnswered(response: BlockResponse): string[] {

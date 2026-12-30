@@ -25,13 +25,11 @@ const props = defineProps<{
   response?: BlockResponse | null;
 }>();
 
-const values = useBlockDraft<Record<string, boolean>>(props.blockId, 'values', {});
+const asGiven = () => Object.fromEntries(props.toggles.map((toggle) => [toggle.id, toggle.default ?? false]));
+const values = useBlockDraft<Record<string, boolean>>(props.blockId, 'values', asGiven());
 watch(
   () => props.toggles,
-  (toggles) => {
-    for (const toggle of toggles) values.value[toggle.id] ??= toggle.default ?? false;
-  },
-  { immediate: true },
+  () => (values.value = { ...asGiven(), ...values.value }),
 );
 
 const answered = computed(() => {

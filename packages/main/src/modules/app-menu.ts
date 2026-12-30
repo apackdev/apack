@@ -5,6 +5,8 @@ import { cliCommandName, installCliCommand } from './cli-command.ts';
 export interface AppMenuEnvironment {
   appName: string;
   isPackaged: boolean;
+  /** Looks for a newer version, in an app that has any */
+  lookForUpdate?: () => Promise<void>;
 }
 
 /**
@@ -28,7 +30,7 @@ export interface AppMenuEnvironment {
  */
 export function appMenuTemplate(
   platform: NodeJS.Platform,
-  { appName, isPackaged }: AppMenuEnvironment,
+  { appName, isPackaged, lookForUpdate }: AppMenuEnvironment,
 ): Electron.MenuItemConstructorOptions[] {
   if (platform !== 'darwin') {
     return [
@@ -54,6 +56,7 @@ export function appMenuTemplate(
       label: appName,
       submenu: [
         { role: 'about' },
+        ...(lookForUpdate ? [{ label: 'Check for updates…', click: () => void lookForUpdate() }] : []),
         { type: 'separator' },
         // Only packaged apps bundle the CLI; source runs use the workspace `apack`
         ...(isPackaged
@@ -101,6 +104,6 @@ export function appMenuTemplate(
 }
 
 /** Gives the app its menu, in place of the one Electron makes */
-export function installAppMenu({ name, isPackaged }: Pick<App, 'name' | 'isPackaged'>): void {
-  Menu.setApplicationMenu(Menu.buildFromTemplate(appMenuTemplate(process.platform, { appName: name, isPackaged })));
+export function installAppMenu({ name, isPackaged }: Pick<App, 'name' | 'isPackaged'>, lookForUpdate?: () => Promise<void>): void {
+  Menu.setApplicationMenu(Menu.buildFromTemplate(appMenuTemplate(process.platform, { appName: name, isPackaged, lookForUpdate })));
 }

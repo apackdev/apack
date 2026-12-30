@@ -6,6 +6,7 @@ import { state } from '#generated/fe.ts';
 import type { GitDiff, GitFailure } from '#features/sourceControl/be/types.ts';
 import type { PRFileDiffWhere } from '#features/pullRequests/be/types.ts';
 import { afterRead, afterSave, marked, textRead, type EditedText, type TextEvent, type TextReport } from './edited-text.ts';
+import { keepText } from './kept-texts.ts';
 
 export type DiffReport =
   | TextReport
@@ -14,13 +15,15 @@ export type DiffReport =
 
 type DiffShape = {
   data: {
+    /** Its tab's */
+    id: string;
     /** The folder it is of, whose checkout git names the file in */
     folder: string;
     path: string;
     isStaged: boolean;
     /** Nothing until it was read */
     diff: GitDiff | undefined;
-    /** The file as its right side, where that is text to edit, or was when something was typed into it */
+    /** The file as its right side, where that is text to edit, or was when something was typed into it, maybe before it was read */
     text: EditedText | undefined;
     /** The pieces staged or unstaged since it was read, which it still lists */
     applied: string[];
@@ -57,10 +60,18 @@ const fileTextOf = ({ staged, isImage, isOtherEncoding, modifiedContent }: GitDi
   staged || isImage || isOtherEncoding || modifiedContent.includes('\0') ? undefined : modifiedContent;
 
 export const diffState = state<DiffShape, DiffEvent>()({
-  data: { folder: given, path: given, isStaged: given, diff: undefined, text: undefined, applied: [], failure: undefined },
+  data: { id: given, folder: given, path: given, isStaged: given, diff: undefined, text: given, applied: [], failure: undefined },
   run: ({ call }) => {
     call('read');
   },
+  loads: (load) => ({
+    textKept: load({
+      from: ['id', 'folder', 'path', 'isStaged', 'text'],
+      args: ({ id, folder, path, isStaged, text }) => ({ tab: { kind: 'diff' as const, id, folder, path, isStaged }, text }),
+      work: ({ tab, text }) => keepText(tab, text),
+      done: () => {},
+    }),
+  }),
   arms: ({ single }) => ({
     /** For as long as it is said that the text shown was replaced by the disk's */
     refreshed: single({ after: 3000, expired: () => {} }),

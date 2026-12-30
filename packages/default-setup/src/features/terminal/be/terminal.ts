@@ -89,7 +89,7 @@ type TerminalShape = {
         /** The shell it has had until now, which is ended first */
         replaces: TerminalSession | null;
       };
-      states: { starting: {}; live: { data: { session: TerminalSession } } };
+      states: { starting: {}; live: { data: { session: TerminalSession; command: string | undefined } } };
     };
     closing: {};
     closed: {};
@@ -146,7 +146,7 @@ export function rowFrom({ at, data }: Value<TerminalShape>) {
 /** The terminal as every window is shown it */
 export function publishedTerminal({ at, data }: Value<TerminalShape>): TerminalInfo {
   const { id, title, customTitle, shell, cwd, target, recorded, kept, status, isReached } = data;
-  const session = at === 'running.live' ? data.session : undefined;
+  const { session, command } = at === 'running.live' ? data : {};
   return {
     id,
     title,
@@ -158,6 +158,7 @@ export function publishedTerminal({ at, data }: Value<TerminalShape>): TerminalI
     active: session !== undefined,
     ...(recorded && { recorded }),
     ...(kept && { kept }),
+    ...(command !== undefined && { command }),
     ...(target && { target: { ...target, ...(session?.target && { key: session.target }) } }),
     ...(session
       ? { session: session.id }
@@ -226,15 +227,19 @@ function takeStatus(
 
 /** Passes on what a program did that is not on its screen */
 function hear(event: TerminalEvent, scope: LiveScope) {
-  const { data, broadcast, tell } = scope;
+  const { data, broadcast, tell, report } = scope;
   const terminalId = data.id;
   switch (event.kind) {
     // A terminal is called after its folder, or as the person named it
     case 'title':
-    case 'commandStarted':
       return;
+    case 'commandStarted':
+      report({ type: 'CHANGED' });
+      return { data: { command: event.record.command ?? '' } };
     case 'commandFinished':
-      return tell('code', { type: 'CHECK_FOR_EXTERNAL_CHANGES' });
+      tell('code', { type: 'CHECK_FOR_EXTERNAL_CHANGES' });
+      report({ type: 'CHANGED' });
+      return { data: { command: undefined } };
     case 'cwdChanged':
       return followShell(event.cwd, scope);
     case 'programStatus':
@@ -384,6 +389,7 @@ export const terminalState: State<TerminalShape, TerminalEvents, TerminalAsks, k
               at: 'running.live',
               data: {
                 session,
+                command: undefined,
                 isReached: true,
                 recorded: session.recorded ?? recorded,
                 kept: session.id === resumes ? session.kept : kept,
@@ -394,7 +400,7 @@ export const terminalState: State<TerminalShape, TerminalEvents, TerminalAsks, k
         },
 
         live: {
-          data: { session: given },
+          data: { session: given, command: given },
           setup: ({ data, snapshot, raise, broadcast, report }) => {
             const { id, session, reason } = data;
             // The row of one that was taken up names it already

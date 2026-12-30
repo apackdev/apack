@@ -62,10 +62,14 @@
             @right-click="chatMaximized ? handleChatRestore() : handleChatMaximize()"
           />
 
-          <!-- The chat has what is left below the canvas. One that is shut is as tall as what it leaves there itself -->
+          <!-- The chat has what is left below the canvas. One that is shut is as tall as what it leaves there itself.
+               Somebody new reads the letter in its place first, and the chat then has them set up the app -->
           <section aria-label="Chat" class="relative flex flex-col bg-surface" :class="isShut ? 'flex-none' : 'min-h-0 flex-1'">
+            <template v-if="isWelcome">
+              <component :is="welcome" v-if="welcome" class="h-full" />
+            </template>
             <!-- The chat is the default pack's, so there is none until a pack has claimed the default -->
-            <SurfacePane v-if="defaultSurface" :surface="defaultSurface" area="chat" />
+            <SurfacePane v-else-if="defaultSurface" :surface="defaultSurface" area="chat" />
           </section>
         </div>
 
@@ -96,7 +100,7 @@ import { computed, useTemplateRef } from 'vue';
 import { within } from '@apackdev/state';
 import { CircleHelp, Settings as SettingsIcon, ExternalLink, PanelRight, PanelTop } from 'lucide-vue-next';
 import Toolbar from '@/views/layout/Toolbar.vue';
-import { popOut } from '@/views/layout/popout';
+import { popOut, useDraftsLeft } from '@/views/layout/popout';
 import { useSurfaceNavigation } from '@/views/layout/surface-navigation';
 import CanvasArea from '@/views/layout/CanvasArea.vue';
 import type { HeaderMenuItem } from '@/views/layout/SurfaceHeader.vue';
@@ -105,6 +109,7 @@ import PanelResizer from '@apackdev/ui/design/PanelResizer';
 import { applicationState } from '@/main';
 import { NEXT_ATTENTION_COMMAND, PALETTE_COMMAND, SIDE_PANEL_COMMAND, useHostState } from '@apackdev/host/fe';
 import { isChatShut, openSettings } from '@apackdev/sdk/fe';
+import { useAppExtension } from '@/runtime/packs';
 import { useHasSettings } from '@/runtime/settings';
 import SurfacePane from '@/views/layout/SurfacePane.vue';
 import { useSurfaceAwaited } from '@/views/layout/useSurfaceAwaited';
@@ -121,10 +126,13 @@ const shortcutOf = (command: string) => shell.value.data.windowCommands.find(({ 
 const hasSettings = useHasSettings();
 const chatMaximized = computed(() => shell.value.data.panelSizes.chatMaximized ?? false);
 const isOnboarding = computed(() => within(shell.value, 'onboarding'));
+const isWelcome = computed(() => within(shell.value, 'onboarding.letter'));
+const welcome = useAppExtension('welcome');
 /** The canvas is no more than its header, or the chat no more than its bar: never both */
 const isCanvasShut = computed(() => isOnboarding.value || chatMaximized.value);
 const isShut = computed(() => !isCanvasShut.value && isChatShut(shell.value.data.panelSizes));
 const isAwaited = useSurfaceAwaited();
+useDraftsLeft((id) => applicationState.surface(id));
 
 const activeSurface = computed(() => {
   void shell.value.data.surfaceGenerations[shell.value.data.activeSurfaceId];

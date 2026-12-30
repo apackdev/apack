@@ -4,7 +4,7 @@
 import { FEATURE_ID_PATTERN, PACK_ID_PATTERN } from '../ids/refs.ts';
 import { MIGRATION_TARGET_PATTERN } from './pack-registration.ts';
 import { _HOST_SERVICE_NAMES } from '../services/names.ts';
-import type { PackManifest } from './pack-manifest.ts';
+import { _WINDOW_VIEWS, type PackManifest } from './pack-manifest.ts';
 import type { SettingsDefinition } from './settings-definition.ts';
 
 /** @internal What is wrong with a pack, each a sentence that names the places. Nothing when all is well */
@@ -144,9 +144,10 @@ function* claims(manifest: PackManifest): Generator<[said: string, place: string
       yield [`The ask "search" of ${id} is answered`, `${at}.search`];
       if (feature.commands?.includes('search')) yield [`The ask "search" of ${id} is answered`, `${at}.commands`];
     }
-    if (feature.attention) {
-      yield [`The view "attention" of ${id} is declared`, `${at}.attention`];
-      if (feature.views?.includes('attention')) yield [`The view "attention" of ${id} is declared`, `${at}.views`];
+    for (const view of _WINDOW_VIEWS) {
+      if (!feature[view]) continue;
+      yield [`The view "${view}" of ${id} is declared`, `${at}.${view}`];
+      if (feature.views?.includes(view)) yield [`The view "${view}" of ${id} is declared`, `${at}.views`];
     }
     if (feature.designation !== undefined) yield [`The designation "${feature.designation}" is declared`, at];
     if (feature.surface?.default) yield ['The surface that opens first is declared', at];

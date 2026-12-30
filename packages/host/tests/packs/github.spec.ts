@@ -69,6 +69,25 @@ describe('githubFetch', () => {
     expect(headers.Authorization).toBeUndefined();
   });
 
+  // What the app asks for by itself says nothing of who uses it, and has no use for advice about a token it would not send
+  it('sends no token when it is to be anonymous, and speaks of none', async () => {
+    process.env.GITHUB_TOKEN = 'secret-value';
+    const said: string[] = [];
+    for (const [status, headers] of [
+      [401, {}],
+      [403, { 'x-ratelimit-remaining': '0' }],
+      [404, {}],
+    ] as const) {
+      const fetchMock = respond(status, headers);
+      vi.stubGlobal('fetch', fetchMock);
+      await githubFetch('https://api.github.com/x', { isAnonymous: true }).catch((error: Error) => said.push(error.message));
+      const [, init] = fetchMock.mock.calls[0] as unknown as [string, { headers: Record<string, string> }];
+      expect(init.headers).toEqual({ Accept: expect.any(String), 'User-Agent': 'apack' });
+    }
+    expect(said).toHaveLength(3);
+    for (const message of said) expect(message).not.toMatch(/GITHUB_TOKEN|your token/);
+  });
+
   describe('failure mapping', () => {
     it('reports an exhausted quota as rate-limited, with when it resets', async () => {
       const reset = Math.floor(Date.now() / 1000) + 600;
@@ -119,14 +138,14 @@ describe('githubFetch', () => {
       expect((await fail(respond(500))).reason).toBe('failed');
     });
 
-    it('reports a network error as a generic failure, keeping the cause in the message', async () => {
+    it('reports a network error as a generic failure, with the cause and what to do in the message', async () => {
       const err = await fail(
         vi.fn(async () => {
           throw new Error('ECONNREFUSED');
         }),
       );
       expect(err.reason).toBe('failed');
-      expect(err.message).toContain('ECONNREFUSED');
+      expect(err.message).toBe("GitHub couldn't be reached (ECONNREFUSED). Check your connection and try again.");
     });
   });
 

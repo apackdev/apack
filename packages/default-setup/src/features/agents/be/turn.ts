@@ -32,6 +32,7 @@ import {
   sessionById,
   turnById,
   turnsIn,
+  turnsLostOnQuit,
   turnsOf,
   type TurnChange,
 } from './repository.ts';
@@ -195,10 +196,7 @@ export function cancelQueued(turns: readonly Turn[]): void {
 export function settleTurns(): void {
   transact(() => {
     cancelQueued(turnsIn('queued'));
-    const waiting = turnsIn('waiting').filter(({ requests }) => requests.some(({ kind }) => kind === 'input'));
-    for (const turn of [...turnsIn('running'), ...waiting]) {
-      settleTurn(turn, { outcome: 'failed', error: 'apack was restarted before this was done' });
-    }
+    for (const turn of turnsLostOnQuit()) settleTurn(turn, { outcome: 'failed', error: 'apack was restarted before this was done' });
     // The user stopped it, and the app went before it had
     for (const turn of turnsIn('stopped')) if (turn.endedAt === undefined) settleTurn(turn, { outcome: 'stopped' });
   });

@@ -1,7 +1,7 @@
 import { app } from 'electron';
 import * as path from 'node:path';
 import { readFileSync } from 'node:fs';
-import { _inferElectronAppEnv, resolveAppEnvironment, type AppEnvironment } from '@apackdev/sdk/utils';
+import { _inferElectronAppEnv, appDataDirFor, resolveAppEnvironment, type AppEnvironment } from '@apackdev/sdk/utils';
 
 /** The app's environment and paths, plus the log directory only this process can resolve. */
 export interface MainAppEnvironment extends AppEnvironment {
@@ -32,9 +32,10 @@ function initialise(): MainAppEnvironment {
     channel,
     envVar: process.env.APACK_ENV,
   });
-  // Read before the assignment below, so this is the caller's choice and not the one made here
-  const isolated = Boolean(process.env.APACK_USER_DATA_DIR);
   const resolved = resolveAppEnvironment({ env });
+  // By the folder, and not by whether a variable names one: this process sets it below, and an app that is started again
+  // from here has it from then on
+  const isolated = resolved.userDataDir !== appDataDirFor(env);
 
   // Electron derives its userData dir and single-instance lock from these
   app.setName(resolved.appName);

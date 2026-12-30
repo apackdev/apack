@@ -276,6 +276,19 @@ describe('running one now', () => {
   });
 });
 
+it('says which flows end with the app: those that run, until they are over', async () => {
+  const underWay = app.watchView<string[]>('flows', 'underWay');
+  onTestFinished(() => underWay.stop());
+  const says = (...lines: string[]) => settles(() => expect(underWay.updates.at(-1)).toMatchObject({ ok: true, value: lines }));
+  const inner = create('Flow', document('Inner', [endless]));
+  const id = await on('Outer', [{ id: 'inner', type: 'run-flow', flow: inner }]);
+  await says();
+  flows.emit('rang');
+  await says('The flow “Outer”');
+  await answered(ask('flows', 'stop', { run: runs({ flow: id, limit: 1 })[0]!.id }));
+  await says();
+});
+
 describe('what needs the person', () => {
   const told = () => {
     const attention = app.watchView('flows', 'attention');

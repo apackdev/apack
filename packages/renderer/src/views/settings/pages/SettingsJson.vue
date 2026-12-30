@@ -2,7 +2,7 @@
   <SettingsPage v-bind="$props" fill>
     <template #actions>
       <SaveStatus v-bind="said" class="mr-2 min-w-0 truncate" :title="said.problems.join('; ')" />
-      <Button :disabled="!isDirty" @click="show">Discard changes</Button>
+      <Button :disabled="!written" @click="show">Discard changes</Button>
       <Button variant="solid" tone="accent" :disabled="!canSave" :loading="isSaving" @click="save">Save</Button>
     </template>
     <div class="min-h-0 flex-1 overflow-hidden rounded-lg border border-line">
@@ -13,9 +13,8 @@
 
 <script setup lang="ts">
 import { computed, onScopeDispose, ref, shallowRef, toRaw, useTemplateRef, watch } from 'vue';
-import { settingsProblems } from '@apackdev/host/fe';
-import type { SettingsSaveStatus } from '@apackdev/sdk/fe';
-import type { SettingsWriteCondition } from '@apackdev/sdk';
+import { HOST, settingsProblems } from '@apackdev/host/fe';
+import { useSurfaceDraft, type SettingsSaveStatus } from '@apackdev/sdk/fe';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import Button from '@apackdev/ui/design/Button';
 import CodeEditor from '@apackdev/ui/design/CodeEditor';
@@ -30,11 +29,11 @@ defineProps<PageHeading>();
 const snapshot = useWindowSettingsSnapshot();
 const catalog = computed(() => snapshot.value && toRaw(snapshot.value.catalog));
 
-const text = ref('');
-/** The text as it was shown, and what it stands for, which a save is made over */
-const shown = ref('');
-let condition: SettingsWriteCondition | undefined;
-const isDirty = computed(() => text.value !== shown.value);
+/** The settings as they are */
+const current = computed(() => (snapshot.value ? JSON.stringify(snapshot.value.values, null, 2) : ''));
+/** What was written over them as they were then, which a save is made over. Nothing where that is the same */
+const written = useSurfaceDraft<{ text: string; over: string } | undefined>(HOST.settings, 'json', undefined);
+const text = computed(() => written.value?.text ?? current.value);
 
 const problems = ref<readonly string[]>([]);
 const isSaving = ref(false);
@@ -43,7 +42,7 @@ const said = computed((): SettingsSaveStatus => {
   if (problems.value.length) return { status: 'refused', problems: problems.value };
   return { status: isSaved.value ? 'saved' : 'idle', problems: [] };
 });
-const canSave = computed(() => snapshot.value?.status === 'ready' && isDirty.value && problems.value.length === 0);
+const canSave = computed(() => snapshot.value?.status === 'ready' && written.value !== undefined && problems.value.length === 0);
 
 let saying: ReturnType<typeof setTimeout> | undefined;
 let isGone = false;
@@ -54,22 +53,13 @@ onScopeDispose(() => {
 
 /** Shows the settings as they are, without what was written */
 function show() {
-  if (!snapshot.value) return;
-  const { runId, values } = snapshot.value;
-  condition = { runId, expected: { exists: true, value: structuredClone(toRaw(values)) } };
-  text.value = shown.value = JSON.stringify(values, null, 2);
+  written.value = undefined;
   problems.value = [];
 }
-watch(
-  () => snapshot.value?.values,
-  () => {
-    if (!isDirty.value) show();
-  },
-  { immediate: true },
-);
 
 function write(next: string) {
-  text.value = next;
+  const over = written.value?.over ?? current.value;
+  written.value = next === over ? undefined : { text: next, over };
   problems.value = problemsIn(next);
 }
 
@@ -86,9 +76,10 @@ function problemsIn(draft: string): string[] {
 }
 
 async function save() {
-  if (!canSave.value || isSaving.value || !condition) return;
+  if (!canSave.value || isSaving.value || !written.value) return;
   isSaving.value = true;
-  const outcome = await windowSettings.replaceAll(JSON.parse(text.value), condition);
+  const expected = { exists: true, value: JSON.parse(written.value.over) };
+  const outcome = await windowSettings.replaceAll(JSON.parse(written.value.text), { runId: snapshot.value!.runId, expected });
   if (isGone) return;
   isSaving.value = false;
   if (outcome.status === 'refused') {
@@ -113,7 +104,5 @@ watch([model, jsonDefaults, catalogVersion], (_now, _before, onCleanup) => {
   if (!model.value || !jsonDefaults.value || !catalog.value) return;
   onCleanup(registerSettingsEditorSchema(jsonDefaults.value, catalog.value, model.value.uri.toString()));
 });
-watch(catalogVersion, () => {
-  if (isDirty.value) problems.value = problemsIn(text.value);
-});
+watch(catalogVersion, () => written.value && (problems.value = problemsIn(written.value.text)), { immediate: true });
 </script>

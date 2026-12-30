@@ -12,14 +12,15 @@
 //
 // **A view may be of another database** (`WatchedElsewhere`: the run history's, by `historyView`), which then watches it.
 //
-// **What needs the person may be told from a system** as well as from the rows: `attention` is given where its feature's
-// system is and what it holds, and restarts whenever that changes, as well as running after a commit. Of one that can't
-// say yet (`undefined`) nothing is told, so whoever subscribed keeps what it said before.
+// **What a feature has for the whole window may be told from a system** as well as from the rows: `attention` and `underWay`
+// are given where their feature's system is and what it holds, and restart whenever that changes, as well as running after
+// a commit. Of one that can't say yet (`undefined`) nothing is told, so whoever subscribed keeps what it said before.
 //
 // Who subscribes is the caller's: the server link bus holds one subscription per `@apackdev/link` follow, so a window
 // closing its link ends its own, and the test harness one per watch a spec opens.
 import type { Ears } from '@apackdev/sdk/ears';
 import {
+  _WINDOW_VIEWS,
   viewKey,
   type PackRegistration,
   type ViewRead,
@@ -69,8 +70,8 @@ export const feedView = <Args>(start: (args: Args, shown: Shown) => () => void):
 
 type ViewObserver = (update: ViewUpdate) => void;
 
-/** A feature's view of what needs the person (`attention` of `defineFeature`), the one that is given its system */
-const ATTENTION = 'attention';
+/** Whether it is one that is given its feature's system (`attention` and `underWay` of `defineFeature`) */
+const isGivenSystem = ({ view }: ViewRequest): boolean => _WINDOW_VIEWS.some((name) => name === view);
 
 /** What the views read: the data, and the packs that declare them */
 export interface ViewHostOptions {
@@ -151,14 +152,14 @@ export function createViewHost({ ears, packs, systems }: ViewHostOptions): ViewH
     return read;
   };
 
-  /** A view's read with what it is given: the arguments of the request, or for `attention` its feature's system */
+  /** A view's read with what it is given: the arguments of the request, or its feature's system */
   const reading = ({ request, packId, featureId }: SharedView, view: ViewRead): (() => unknown) => {
     const read = view as (given: unknown) => unknown;
-    if (request.view !== ATTENTION) return () => read(request.args);
+    if (!isGivenSystem(request)) return () => read(request.args);
     if (!packs.getPackRegistration(packId)?.features?.[featureId]?.system) return () => read({});
     return () => {
       const system = systems?.read(request.ref);
-      // Nothing is going on in a system that isn't running, so nothing there waits for anyone
+      // Nothing is going on in a system that isn't running, so nothing there waits for anyone or would end
       return system === undefined ? [] : read(system);
     };
   };
@@ -239,7 +240,7 @@ export function createViewHost({ ears, packs, systems }: ViewHostOptions): ViewH
       reading(shared, read),
       {
         next: (value, commit) => {
-          if (value === undefined && shared.request.view === ATTENTION) return;
+          if (value === undefined && isGivenSystem(shared.request)) return;
           deliver(shared, { ok: true, value, commit: at(commit) });
         },
         error: (error, commit) => deliver(shared, { ok: false, error: errorMessage(error), commit: at(commit) }),
@@ -262,7 +263,7 @@ export function createViewHost({ ears, packs, systems }: ViewHostOptions): ViewH
   const unlisten = [
     // One that names no feature is no pack's to answer
     packs.onRegistrationChanged(() => restart(({ packId }) => packId !== '')),
-    systems?.subscribe((changed) => restart(({ request }) => request.view === ATTENTION && changed.includes(request.ref))),
+    systems?.subscribe((changed) => restart(({ request }) => isGivenSystem(request) && changed.includes(request.ref))),
   ];
 
   return {
