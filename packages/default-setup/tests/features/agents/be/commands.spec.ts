@@ -187,7 +187,7 @@ it('answers, stops and takes back what is under way, and says so where there is 
   one.say('say one then wait go');
   const { messageId } = one.say('say two');
   expect(await app.asked('unqueue', { messageId })).toMatchObject({ ok: true });
-  work.fakes.release('go');
+  work.agents.release('go');
   await one.quiet();
   expect(one.shown()).toContain('user: (cancelled) say two');
 
@@ -216,12 +216,12 @@ describe('a short answer', () => {
 
   it('comes from the agent chosen for them, to whatever asks the role', async () => {
     await openApp();
-    work.fakes.answerOneShotsWith('Fruit\n');
+    work.agents.answerOneShotsWith('Fruit\n');
     for (const { provider } of AGENTS) {
       settings().set({ path: ['oneOffAgent'], value: provider.id });
       expect(await nameIt()).toMatchObject({ ok: true, value: 'Fruit' });
     }
-    const asked = work.fakes.journal().flatMap(({ agent }) => agent ?? []);
+    const asked = work.agents.journal().flatMap(({ agent }) => agent ?? []);
     expect(asked).toEqual(AGENTS.map(({ provider }) => provider.id));
   });
 

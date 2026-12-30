@@ -45,27 +45,27 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     const underWay = async () => {
       const one = chatWith(work, provider, strict);
       one.say('wait go then run make it then say done');
-      await settles(() => expect(toldTo(work.fakes)).toContain('wait go'));
+      await settles(() => expect(toldTo(work.agents)).toContain('wait go'));
       return one;
     };
 
     it('is gone by from there on, as far as it says what is asked about', async () => {
       const one = await underWay();
       one.set(provider.bypass);
-      await settles(() => expect(toldTo(work.fakes)).toMatch(/set_permission_mode|turn\/settings\/update/));
-      work.fakes.release('go');
+      await settles(() => expect(toldTo(work.agents)).toMatch(/set_permission_mode|turn\/settings\/update/));
+      work.agents.release('go');
       await one.quiet();
       expect(one.shown()).toEqual(['user: wait go then run make it then say done', 'assistant: [ok] done']);
     });
 
     it('is said to hold from the next turn on where the agent can not be told before that, and said once', async () => {
-      work.fakes.beOlder();
+      work.agents.beOlder();
       const one = await underWay();
       one.set(provider.bypass);
       const said = `system: ⚠️ ${provider.name} can't change what it asks about during this turn. The new setting applies from the next one.`;
       await settles(() => expect(one.shown()).toContain(said));
       one.set({ model: 'another' });
-      work.fakes.release('go');
+      work.agents.release('go');
       permit(await one.asked());
       expect(await one.quiet()).toMatchObject({ state: 'done' });
       expect(one.shown().filter((line) => line === said)).toHaveLength(1);

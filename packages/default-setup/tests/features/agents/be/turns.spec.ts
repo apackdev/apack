@@ -65,7 +65,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
         `system: ⚠️ ${provider.name} no longer has its session, so it starts a new one here and is given the conversation so far.`,
         'assistant: two',
       ]);
-      expect(toldTo(work.fakes)).toMatch(/You go on with a conversation the user had before.*say one/);
+      expect(toldTo(work.agents)).toMatch(/You go on with a conversation the user had before.*say one/);
     });
 
     it('is told to the flows as it starts, as it asks and as it ends', async () => {
@@ -99,7 +99,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       expect(error).toContain(program);
       expect(one.shown()).toEqual(['user: say hello', `assistant: ⚠️ ${error}`]);
 
-      const { paths } = work.fakes;
+      const { paths } = work.agents;
       settingsOf('agents').set({ path: ['agents', provider.id], value: { program: paths[provider.id as keyof typeof paths] } });
       one.say('say hello');
       expect(await one.quiet()).toMatchObject({ state: 'done' });
@@ -125,15 +125,15 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       const one = chat();
       one.say('again 529 then wait answer then say hello then wait end');
       await again(one);
-      work.fakes.release('answer');
+      work.agents.release('answer');
       await shows(one, 'assistant: hello');
       expect(delayOf(one)).toBeUndefined();
-      work.fakes.release('end');
+      work.agents.release('end');
       expect(await one.quiet()).toMatchObject({ state: 'done' });
     });
 
     it.each<[how: string, end: (of: ReturnType<typeof chat>) => unknown, state: string]>([
-      ['fails', () => work.fakes.release('answer'), 'failed'],
+      ['fails', () => work.agents.release('answer'), 'failed'],
       ['is stopped', (one) => one.stop(), 'stopped'],
       ['was under way as the app closed', () => restartApp(work), 'failed'],
     ])('says it no longer once it %s', async (_, end, state) => {
@@ -153,7 +153,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       one.say('say two');
       expect(one.shown()).toEqual(['user: wait go then say one', 'user: (queued) say two']);
       expect(one.turns().map(({ state }) => state)).toEqual(['running', 'queued']);
-      work.fakes.release('go');
+      work.agents.release('go');
       await one.quiet();
       expect(one.shown()).toEqual(['user: wait go then say one', 'assistant: one', 'user: say two', 'assistant: two']);
     });
@@ -163,7 +163,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       one.say('wait go then say one');
       one.say('say two');
       one.say('say three');
-      work.fakes.release('go');
+      work.agents.release('go');
       await one.quiet();
       expect(one.shown()).toEqual([
         'user: wait go then say one',
@@ -172,7 +172,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
         'user: say three',
         'assistant: three',
       ]);
-      expect(toldTo(work.fakes)).not.toContain('say two');
+      expect(toldTo(work.agents)).not.toContain('say two');
     });
 
     it('can be taken back until it goes', async () => {
@@ -181,7 +181,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       const second = one.say('say two');
       unqueue(second, scope);
       expect(() => unqueue(first, scope)).toThrow(expect.objectContaining({ kind: 'under-way' }));
-      work.fakes.release('go');
+      work.agents.release('go');
       await one.quiet();
       expect(one.shown()).toEqual(['user: wait go then say one', 'user: (cancelled) say two', 'assistant: one']);
       expect(one.turns()).toHaveLength(1);
@@ -191,7 +191,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       const one = chat();
       one.say('wait go then fail the model is overloaded');
       one.say('say two');
-      work.fakes.release('go');
+      work.agents.release('go');
       await one.quiet();
       expect(one.shown().at(-1)).toBe('assistant: two');
     });
@@ -226,7 +226,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       one.stop();
       expect(await one.quiet()).toMatchObject({ state: 'stopped' });
       expect(one.shown()).toEqual(['user: say hello']);
-      expect(toldTo(work.fakes)).not.toContain('say hello');
+      expect(toldTo(work.agents)).not.toContain('say hello');
     });
 
     it('is left alone where there is none', async () => {
@@ -281,7 +281,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       expect(one.turns()).toMatchObject([{ state: 'stopped' }, { state: 'running' }]);
       expect(await one.quiet()).toMatchObject({ state: 'done' });
       expect(one.shown().slice(0, 3)).toEqual(['user: run make it then say done', 'assistant: [stopped]', 'asked: ✓ Approved — make it']);
-      expect(toldTo(work.fakes)).toContain('They allow it');
+      expect(toldTo(work.agents)).toContain('They allow it');
     });
 
     it('ends a turn that the user had stopped, and that had not stopped yet', async () => {
@@ -315,7 +315,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       const one = startedWith('say hello');
       const asked = await one.asked();
       expect(asked.request.kind).toBe('folder');
-      expect(toldTo(work.fakes)).not.toContain('say hello');
+      expect(toldTo(work.agents)).not.toContain('say hello');
 
       reply(asked, { kind: 'folder', path: work.folder });
       await one.quiet();

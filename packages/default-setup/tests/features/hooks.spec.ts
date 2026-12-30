@@ -22,7 +22,7 @@ it.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     onShutdown();
 
     expect([first, second, starting].map(({ thread }) => isHeld(thread))).toEqual([false, false, false]);
-    await allGone(work.fakes);
-    expect(toldTo(work.fakes)).not.toContain('say never');
+    await allGone(work.agents);
+    expect(toldTo(work.agents)).not.toContain('say never');
   },
 );

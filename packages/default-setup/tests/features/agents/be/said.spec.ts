@@ -158,7 +158,7 @@ it('is told by the app to agents that take turns', async () => {
     await quietIn(id);
   }
   const told = (since: string) =>
-    work.fakes
+    work.agents
       .journal()
       .map(({ told: line }) => JSON.stringify(line ?? ''))
       .find((line) => line.includes(`${since}"`));

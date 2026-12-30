@@ -38,7 +38,7 @@ const sessionAt = (ref: string): SessionAt => ({
 
 /** What the app server was asked by that name, oldest first */
 const askedOf = (method: string) =>
-  work.fakes.journal().flatMap(({ told }) => (told?.method === method ? [told.params as Record<string, unknown>] : []));
+  work.agents.journal().flatMap(({ told }) => (told?.method === method ? [told.params as Record<string, unknown>] : []));
 
 describe('its settings', () => {
   it('are told with each turn, and never written into the configuration it has of its own', async () => {
@@ -119,12 +119,12 @@ describe('its settings', () => {
     });
 
     it('are said not to be taken by a version that can not be told', async () => {
-      work.fakes.beOlder();
+      work.agents.beOlder();
       const { heard, settings, running } = await tunable('wait go then say done');
       settings.approvals = 'auto_review';
       await expect(running.retune()).rejects.toThrow('unknown variant `turn/settings/update`');
       await running.retune();
-      work.fakes.release('go');
+      work.agents.release('go');
       expect(await heard.ended).toEqual({ outcome: 'done' });
     });
   });
@@ -220,19 +220,19 @@ it.each<[string, CodexErrorKind | null | undefined, TurnDelay]>([
 });
 
 describe('the app server', () => {
-  const starts = () => work.fakes.journal().filter(({ agent }) => agent === 'codex');
+  const starts = () => work.agents.journal().filter(({ agent }) => agent === 'codex');
 
   it('is started once, however many need it while it starts', async () => {
-    work.fakes.startSlowly();
+    work.agents.startSlowly();
     const both = Promise.all([turn('say one'), turn('say two')]);
     await settles(() => expect(starts()).toHaveLength(1));
-    work.fakes.release('start');
+    work.agents.release('start');
     for (const heard of await both) expect(await heard.ended).toEqual({ outcome: 'done' });
     expect(starts()).toHaveLength(1);
   });
 
   it('is started again where it could not be the first time', async () => {
-    const program = work.fakes.paths.codex;
+    const program = work.agents.paths.codex;
     featureSettingsOf('agents').set({ path: ['agents', 'codex'], value: { program: '/no/such/codex' } });
     await expect(turn('say one')).rejects.toThrow('nothing is at /no/such/codex');
     featureSettingsOf('agents').set({ path: ['agents', 'codex'], value: { program } });
@@ -250,7 +250,7 @@ describe('the app server', () => {
   it('takes one turn of a session at a time, whoever asks for the second', async () => {
     const waiting = await turn('wait go');
     await expect(turn('say one', { ref: waiting.ref })).rejects.toThrow('is in use in another thread');
-    work.fakes.release('go');
+    work.agents.release('go');
     expect(await waiting.ended).toEqual({ outcome: 'done' });
     expect(await (await turn('say one', { ref: waiting.ref })).ended).toEqual({ outcome: 'done' });
   });

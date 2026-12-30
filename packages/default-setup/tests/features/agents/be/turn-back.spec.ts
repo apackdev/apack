@@ -138,7 +138,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
         `system: ⚠️ Couldn't take ${provider.name}'s session back, so it starts a new one and is given the messages left here.${said}`,
         'assistant: three',
       ]);
-      expect(toldTo(work.fakes)).toMatch(/You go on with a conversation the user had before.*say one/);
+      expect(toldTo(work.agents)).toMatch(/You go on with a conversation the user had before.*say one/);
     });
 
     it('takes back a goal that was set since, and leaves one from before', async () => {
@@ -204,10 +204,10 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       expect(one.turns().at(-1)).toMatchObject({ state: 'done', compacts: true, compactsFrom: second });
       expect(one.shown().at(-1)).toBe('marker: two');
       expect(one.hidden()).toEqual(['say two', 'two', 'say three', 'three']);
-      expect(toldTo(work.fakes)).toContain('<message>\\nsay two\\n</message>');
+      expect(toldTo(work.agents)).toContain('<message>\\nsay two\\n</message>');
 
       expect(await one.recalled()).toBe('assistant: I was told: say one | recall');
-      expect(toldTo(work.fakes)).toContain('(A summary of what was said here)\\ntwo');
+      expect(toldTo(work.agents)).toContain('(A summary of what was said here)\\ntwo');
     });
 
     it('of all that was said is all its agent then knows of it', async () => {
@@ -217,7 +217,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       await one.quiet();
       expect(one.hidden()).toHaveLength(4);
       expect(await one.recalled()).toBe('assistant: I was told: recall');
-      expect(toldTo(work.fakes)).toMatch(/You go on with a conversation the user had before.*\(A summary of what was said here\)\\none/);
+      expect(toldTo(work.agents)).toMatch(/You go on with a conversation the user had before.*\(A summary of what was said here\)\\none/);
     });
 
     it('ends the turn under way, and is of what that did by then', async () => {
@@ -283,7 +283,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       one.revert(third);
       expect([one.shown().slice(2), one.hidden()]).toEqual([['user: say two', 'assistant: two'], []]);
       expect(await one.recalled()).toBe('assistant: I was told: say one | recall');
-      expect(toldTo(work.fakes)).toMatch(/this was said here without you:.*say two/);
+      expect(toldTo(work.agents)).toMatch(/this was said here without you:.*say two/);
     });
   });
 });

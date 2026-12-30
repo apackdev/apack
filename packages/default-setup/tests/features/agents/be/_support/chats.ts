@@ -107,9 +107,9 @@ export function shownIn(thread: IdOf): string[] {
 }
 
 /** Closes the app and opens it again, as far as its agents can tell: no process of theirs is left by then */
-export async function restartApp({ fakes }: AgentsAtWork): Promise<void> {
+export async function restartApp({ agents }: AgentsAtWork): Promise<void> {
   onShutdown();
-  await allGone(fakes);
+  await allGone(agents);
   onInit();
 }
 

@@ -100,7 +100,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       'user: say two',
       'assistant: two',
     ]);
-    expect(toldTo(work.fakes)).toMatch(/You go on with a conversation the user had before.*say one/);
+    expect(toldTo(work.agents)).toMatch(/You go on with a conversation the user had before.*say one/);
   });
 
   it('from a turn under way holds what was said by then, which its agent is told, and the turn goes on', async () => {
@@ -115,9 +115,9 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     expect(other.turns()).toHaveLength(1);
     await other.quiet();
     await converse(other, 'say here');
-    expect(toldTo(work.fakes)).toMatch(/Since you last answered, this was said here without you:.*say two/);
+    expect(toldTo(work.agents)).toMatch(/Since you last answered, this was said here without you:.*say two/);
 
-    work.fakes.release('go');
+    work.agents.release('go');
     await one.quiet();
     expect(one.shown().at(-1)).toBe('assistant: [ok] two\n\nthree');
   });
@@ -157,7 +157,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     goOn();
     await other.quiet();
     expect(other.shown()).toEqual(['user: say one', 'assistant: one', 'user: say three', 'assistant: three']);
-    const [, history] = /You go on with a conversation the user had before(.*)say three/.exec(toldTo(work.fakes))!;
+    const [, history] = /You go on with a conversation the user had before(.*)say three/.exec(toldTo(work.agents))!;
     expect(history).toContain('say one');
     expect(history).not.toContain('say two');
   });

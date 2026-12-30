@@ -36,7 +36,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     const one = chat();
     one.worksTowards('wait go then say on it');
     one.setGoal('say all of it is done: GOAL_MET', 1);
-    work.fakes.release('go');
+    work.agents.release('go');
     expect(await one.quiet()).toMatchObject({ state: 'done' });
     expect(one.shown()).toEqual([
       'assistant: on it',
@@ -44,7 +44,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       'system: Goal reached: say all of it is done: GOAL_MET',
     ]);
     expect(one.session().goal).toMatchObject({ state: 'reached', turns: 2 });
-    expect(toldTo(work.fakes)).toContain('Go on working towards your goal');
+    expect(toldTo(work.agents)).toContain('Go on working towards your goal');
   });
 
   it('is gone on with after a message of the user s, which goes first', async () => {
@@ -52,7 +52,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     one.worksTowards('wait go then say on it');
     one.say('say as you say');
     one.setGoal('say GOAL_MET', 1);
-    work.fakes.release('go');
+    work.agents.release('go');
     await one.quiet();
     expect(one.shown()).toEqual([
       'assistant: on it',

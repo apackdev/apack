@@ -38,16 +38,16 @@ const setProgram = (agent: AgentProvider, program: string) =>
 describe.each([claude, codex].map((agent) => ({ name: agent.name, agent })))('looking for $name', ({ agent }) => {
   it('says what it is started by and who is signed in to it', async () => {
     const app = await startApp({ systems: ['threads'] });
-    const program = work.fakes.paths[agent.id as keyof typeof work.fakes.paths];
+    const program = work.agents.paths[agent.id as keyof typeof work.agents.paths];
     const check = (): Promise<CheckedAgent> => answered(app.ask('agents', 'check', { agent: agent.id }));
     expect(await check()).toEqual({ program, account: 'user@example.com' });
-    work.fakes.signOut();
+    work.agents.signOut();
     expect(await check()).toEqual({ program });
   });
 
   it('says what is wrong where it can not be started, and finds it once its path is right', async () => {
     const app = await startApp({ systems: ['threads'] });
-    const program = work.fakes.paths[agent.id as keyof typeof work.fakes.paths];
+    const program = work.agents.paths[agent.id as keyof typeof work.agents.paths];
     setProgram(agent, '/no/such/program');
     const why = await refused(app.ask('agents', 'check', { agent: agent.id }));
     expect(why).toMatchObject({ kind: 'not-there', message: expect.stringMatching(new RegExp(`${agent.name}.*/no/such/program`)) });

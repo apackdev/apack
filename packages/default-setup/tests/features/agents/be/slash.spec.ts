@@ -122,7 +122,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     const one = chat();
     type(one.thread, '/status');
     transact(() => threadCommands.delete(one.thread));
-    await settles(() => expect(work.fakes.journal().filter(({ agent }) => agent).length).toBeGreaterThan(1));
+    await settles(() => expect(work.agents.journal().filter(({ agent }) => agent).length).toBeGreaterThan(1));
     expect(() => type(one.thread, '/status')).toThrow('This thread was deleted');
   });
 
@@ -188,7 +188,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     await one.quiet();
     one.say('wait go then say on it');
     expect((await one.types('/compact')).text).toContain('The agent is working');
-    work.fakes.release('go');
+    work.agents.release('go');
     await one.quiet();
 
     type(one.thread, '/compact the numbers');
@@ -221,12 +221,12 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     expect(threadOf(one.thread).topic).toBe('After "it" was there');
     expect(await provider.sessions.read(provider.sessions.nameOf(one.session().ref!))).toMatchObject({ title: 'After "it" was there' });
 
-    work.fakes.answerOneShotsWith(`"${'A long name '.repeat(10)}"\nfor a chat`);
+    work.agents.answerOneShotsWith(`"${'A long name '.repeat(10)}"\nfor a chat`);
     await one.types('/rename');
     const { topic } = threadOf(one.thread);
     expect(topic).toMatch(/^A long name A long .*…$/);
     expect(topic).toHaveLength(60);
-    const asked = work.fakes.journal().flatMap((entry) => entry.asked ?? []);
+    const asked = work.agents.journal().flatMap((entry) => entry.asked ?? []);
     expect(asked).toEqual([expect.stringContaining('[User] say hello\n\n[Assistant] hello')]);
   });
 
@@ -253,13 +253,13 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       'To change the goal, type "/goal" and the new one. It is now: wait go then say on it',
     );
     await one.types('/goal pause');
-    work.fakes.release('go');
+    work.agents.release('go');
     await one.quiet();
     expect(goal()).toMatchObject({ state: 'paused', turns: 1 });
     expect(one.turns()).toHaveLength(1);
 
     // The turn it goes on with waits as well: let go on, it takes one after another, up to as many as a goal may have
-    work.fakes.hold('go');
+    work.agents.hold('go');
     type(one.thread, '/goal resume');
     await settles(() => expect(one.turns()).toMatchObject([{ state: 'done' }, { state: 'running' }]));
     expect(goal(), 'it has all its turns again').toMatchObject({ state: 'active', turns: 1 });
@@ -273,15 +273,15 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     const one = chat(strict);
     const allowed = `While it works on this goal, ${provider.name} ${provider.bypassMeans}.`;
     one.say('wait go then run one then wait further then run two then say done');
-    await settles(() => expect(toldTo(work.fakes)).toContain('wait go'));
+    await settles(() => expect(toldTo(work.agents)).toContain('wait go'));
     expect((await one.types('/goal say GOAL_MET')).text).toBe(`After this turn, the agent starts on this goal: say GOAL_MET\n\n${allowed}`);
-    const timesTold = () => toldTo(work.fakes).match(/set_permission_mode/g)?.length;
+    const timesTold = () => toldTo(work.agents).match(/set_permission_mode/g)?.length;
     await settles(() => expect(timesTold()).toBe(1));
-    work.fakes.release('go');
+    work.agents.release('go');
     await settles(() => expect(one.shown().join()).toContain('[ok]'));
     await one.types('/goal pause');
     await settles(() => expect(timesTold()).toBe(2));
-    work.fakes.release('further');
+    work.agents.release('further');
     expect((await one.asked()).request).toMatchObject({ about: 'two' });
     one.stop();
     await one.quiet();
@@ -317,9 +317,9 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     expect(goal()).toMatchObject({ text: 'wait further then say GOAL_MET', state: 'active', turns: 0, first: first.id });
 
     // It is there with the first, and has yet to begin on this one
-    work.fakes.release('go');
+    work.agents.release('go');
     await settles(() => expect(goal()).toMatchObject({ state: 'active', turns: 1 }));
-    work.fakes.release('further');
+    work.agents.release('further');
     await one.quiet();
     expect(goal()).toMatchObject({ text: 'wait further then say GOAL_MET', state: 'reached', turns: 1 });
     expect(one.turns()).toHaveLength(2);
@@ -340,9 +340,9 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     expect((await one.types('/recap')).text).toBe("There's nothing to summarize yet.");
     await one.hears('read notes.txt then say done');
     writeAnew('recap', 'return "Sum it up"');
-    work.fakes.answerOneShotsWith('It read the notes.');
+    work.agents.answerOneShotsWith('It read the notes.');
     expect((await one.types('/recap')).text).toBe('It read the notes.');
-    const [asked] = work.fakes.journal().flatMap((entry) => entry.asked ?? []);
+    const [asked] = work.agents.journal().flatMap((entry) => entry.asked ?? []);
     expect(asked).toMatch(/\[User\] read notes\.txt then say done\n\n\[Assistant\] done\n\n\[Tools\]\n {2}- .*notes\.txt.* \(ok\)/);
     expect(asked).not.toContain('nothing to summarize');
   });
@@ -384,7 +384,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     expect(one.session().addDirs).toEqual(folders);
     expect(await provider.config.read(provider.config.folders)).toEqual([folders[1]]);
     await one.hears('say hello');
-    expect(work.fakes.journal().some((entry) => JSON.stringify(entry).includes(folders[0]))).toBe(true);
+    expect(work.agents.journal().some((entry) => JSON.stringify(entry).includes(folders[0]))).toBe(true);
   });
 
   it('/set-dir works in another folder, in another thread where this one has a session', async () => {
@@ -419,7 +419,7 @@ it('leaves what is under way as it is, and what waits for it', async () => {
   type(one.thread, '/model');
   await answerIn(one.thread);
   expect(queuedTurnsOf(one.thread)).toHaveLength(1);
-  work.fakes.release('go');
+  work.agents.release('go');
   await one.quiet();
   expect(one.shown()).toEqual(expect.arrayContaining(['assistant: one', 'user: say two', 'assistant: two']));
 });

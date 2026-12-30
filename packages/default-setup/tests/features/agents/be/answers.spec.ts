@@ -124,7 +124,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       permit(await one.asked());
       const { id } = one.turns()[1];
       expect(await one.quiet()).toMatchObject({ id, state: 'done' });
-      expect(toldTo(work.fakes)).toContain('waited for the user to allow this');
+      expect(toldTo(work.agents)).toContain('waited for the user to allow this');
     });
 
     it('that is not given after a restart of the app ends the turn', async () => {
@@ -159,7 +159,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       const one = chat();
       one.say('wait go then plan a house then say built', { plan: true });
       one.say('say something else');
-      work.fakes.release('go');
+      work.agents.release('go');
       await one.quiet();
       expect(one.shown()).toEqual([
         'user: wait go then plan a house then say built',
@@ -215,7 +215,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       const one = chat();
       one.say('wonder Which colour? red, blue then say blue it is');
       const asked = await one.asked();
-      work.fakes.release('wonder');
+      work.agents.release('wonder');
       await one.quiet();
       expect(one.shown().slice(-2)).toEqual([expect.stringMatching(/^asked: Canceled — /), 'assistant: blue it is']);
       const { props } = query.ids(asked.open.blockId).ofType('Block').first(['props'])!;
@@ -239,7 +239,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       if (asked.request.kind !== 'question') throw new Error(`It asks for ${asked.request.kind}`);
       reply(asked, { kind: 'question', answers: { [asked.request.questions[0].id]: { selected: ['blue'], words: 'but dark' } } });
       expect(await one.quiet()).toMatchObject({ state: 'done' });
-      expect(toldTo(work.fakes)).toMatch(/The user answered what you asked:.*Which colour\?.*blue, but dark/);
+      expect(toldTo(work.agents)).toMatch(/The user answered what you asked:.*Which colour\?.*blue, but dark/);
     });
   });
 
@@ -320,7 +320,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       reply(await askedIn(one.thread), { kind: 'plan', decision, words: 'smaller' });
       expect(one.turns()[1].plan).toBe(plan);
       expect(await one.quiet()).toMatchObject({ state: 'done' });
-      expect(toldTo(work.fakes)).toContain(words);
+      expect(toldTo(work.agents)).toContain(words);
     });
 
     it('that is turned down after a restart of the app ends the turn', async () => {
@@ -513,7 +513,7 @@ describe('a secret', () => {
     reply(asked, { kind: 'input', values: { secret: 'hunter2', where: 'The south' } });
     expect(await one.quiet()).toMatchObject({ state: 'done' });
     expect(one.shown().at(-1)).toBe('assistant: I was given: secret, where');
-    expect(toldTo(work.fakes)).toMatch(/hunter2.*The south/s);
+    expect(toldTo(work.agents)).toMatch(/hunter2.*The south/s);
     expect(JSON.stringify([query.of('Message').all(), query.of('Block').all(), query.of('Turn').all()])).not.toContain('hunter2');
   });
 

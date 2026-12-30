@@ -383,7 +383,7 @@ describe('what it is allowed for good', () => {
   const MODE: PermissionUpdate = { type: 'setMode', mode: 'acceptEdits', destination: 'session' };
   /** The settings that each of its processes was started with */
   const givenAtStart = () =>
-    work.fakes.journal().flatMap(({ args = [] }) => {
+    work.agents.journal().flatMap(({ args = [] }) => {
       const at = args.indexOf('--settings');
       return args.includes('--print') ? [at < 0 ? undefined : (JSON.parse(args[at + 1]) as object)] : [];
     });
@@ -468,7 +468,7 @@ describe('what it is allowed for good', () => {
 
 describe('what it is told that its user did not type', () => {
   /** Whether it was told to take the last message as it stands */
-  const isVerbatim = () => work.fakes.journal().findLast(({ told }) => told?.type === 'user')!.told!.client_composed === true;
+  const isVerbatim = () => work.agents.journal().findLast(({ told }) => told?.type === 'user')!.told!.client_composed === true;
 
   it('names no file that it is to read', async () => {
     await writeFile(join(work.folder, 'secret.txt'), 'hunter2');
@@ -497,7 +497,7 @@ describe('the mode it is in', () => {
   }
   /** The modes it was told to go into: as it was started, by themselves, and with an answer */
   const told = () =>
-    work.fakes.journal().flatMap(({ args, told: line }) => {
+    work.agents.journal().flatMap(({ args, told: line }) => {
       if (args?.includes('--print')) return [`started in ${args[args.indexOf('--permission-mode') + 1]}`];
       const { request, response } = (line ?? {}) as {
         request?: { subtype: string; mode: string };
@@ -515,7 +515,7 @@ describe('the mode it is in', () => {
     settings.permissionMode = 'bypassPermissions';
     await running.retune();
     await running.retune();
-    work.fakes.release('go');
+    work.agents.release('go');
     expect(await heard.ended).toEqual({ outcome: 'done' });
     expect(told()).toEqual(['started in default', 'bypassPermissions']);
     await expect(heard.asks()).rejects.toThrow('asked nothing');
@@ -546,7 +546,7 @@ describe('the mode it is in', () => {
   });
 
   it('may not be the one that asks for the least where that is forbidden: every other is, and it says so', async () => {
-    work.fakes.forbidBypass();
+    work.agents.forbidBypass();
     const { heard, settings, running } = await tunable('wait go then say done', 'acceptEdits');
     // It ended over the word for that, and was started again without it
     await settles(() => expect(told()).toEqual(['started in acceptEdits', 'started in acceptEdits']));
@@ -554,7 +554,7 @@ describe('the mode it is in', () => {
     settings.permissionMode = 'bypassPermissions';
     await expect(running.retune()).rejects.toThrow('It was told to go into the mode bypassPermissions, and is in acceptEdits');
     await running.retune();
-    work.fakes.release('go');
+    work.agents.release('go');
     expect(await heard.ended).toEqual({ outcome: 'done' });
     expect(told().slice(2)).toEqual(['bypassPermissions']);
 
@@ -563,7 +563,7 @@ describe('the mode it is in', () => {
   });
 
   it('is found out once more where its session can not be gone on with as well', async () => {
-    work.fakes.forbidBypass();
+    work.agents.forbidBypass();
     const heard = await turn('say one', { ref: `${(await finished('say zero')).ref}@no-such-reply`, history: 'Someone said: zero' });
     expect(await heard.ended).toEqual({ outcome: 'done' });
     expect(heard.startedOver).toEqual([expect.stringContaining('no-such-reply')]);
@@ -618,7 +618,7 @@ describe('a session', () => {
     expect(await heard.ended).toEqual({ outcome: 'done' });
     expect(heard.text).toBe('two');
     expect(heard.ref).not.toBe(first.ref);
-    const told = work.fakes.journal().flatMap(({ told: line }) => (line?.type === 'user' ? [(line as Told).message?.content] : []));
+    const told = work.agents.journal().flatMap(({ told: line }) => (line?.type === 'user' ? [(line as Told).message?.content] : []));
     expect(told).toEqual(['say one', 'say two', 'Someone said: one\n\nsay two']);
   });
 
@@ -645,7 +645,7 @@ describe('a session', () => {
     chat.say('recall');
     await chat.quiet();
     expect(chat.shown().at(-1)).toBe('assistant: I was told: say one | recall');
-    const heard = work.fakes.journal().findLast(({ told }) => told?.type === 'user')!.told as Told;
+    const heard = work.agents.journal().findLast(({ told }) => told?.type === 'user')!.told as Told;
     expect(heard.message?.content).toMatch(/this was said here without you:\n\nUser:\nfail at it/);
   });
 

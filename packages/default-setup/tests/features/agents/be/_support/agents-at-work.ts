@@ -14,7 +14,7 @@ import { settingsOf as featureSettingsOf } from '#generated/settings.ts';
 import { installFakeAgents, type FakeAgents } from '../../../../_support/fake-agents/install.ts';
 
 export interface AgentsAtWork {
-  fakes: FakeAgents;
+  agents: FakeAgents;
   /** The folder their turns run in */
   folder: string;
 }
@@ -27,7 +27,7 @@ export function agentsAtWork(): AgentsAtWork {
   beforeEach(async () => {
     home = realpathSync(await mkdtemp(join(tmpdir(), 'agents-')));
     work.folder = realpathSync(await mkdtemp(join(tmpdir(), 'project-')));
-    work.fakes = installFakeAgents(home);
+    work.agents = installFakeAgents(home);
     for (const [variable, name] of [
       ['CLAUDE_CONFIG_DIR', 'claude-home'],
       ['CODEX_HOME', 'codex-home'],
@@ -36,7 +36,7 @@ export function agentsAtWork(): AgentsAtWork {
       vi.stubEnv(variable, join(home, name));
     }
     for (const { id } of agentProviders()) {
-      const program = work.fakes.paths[id as keyof FakeAgents['paths']];
+      const program = work.agents.paths[id as keyof FakeAgents['paths']];
       featureSettingsOf('agents').set({ path: ['agents', id], value: { program } });
     }
   });
@@ -44,7 +44,7 @@ export function agentsAtWork(): AgentsAtWork {
   afterEach(async () => {
     endAllTurns();
     for (const provider of agentProviders()) provider.close?.();
-    await allGone(work.fakes);
+    await allGone(work.agents);
     vi.unstubAllEnvs();
     await rm(home, { recursive: true, force: true });
     await rm(work.folder, { recursive: true, force: true });
@@ -52,10 +52,10 @@ export function agentsAtWork(): AgentsAtWork {
   return work;
 }
 
-/** Waits for every fake that was started to have ended */
-export async function allGone(fakes: FakeAgents): Promise<void> {
+/** Waits for every agent that was started to have ended */
+export async function allGone(agents: FakeAgents): Promise<void> {
   await settles(() => {
-    const left = fakes.journal().filter(({ agent, pid }) => agent && isAlive(pid));
+    const left = agents.journal().filter(({ agent, pid }) => agent && isAlive(pid));
     if (left.length > 0) throw new Error(`still running: ${left.map(({ agent, args }) => `${agent} ${args?.join(' ')}`).join(', ')}`);
   });
 }
@@ -70,8 +70,8 @@ function isAlive(pid: number): boolean {
 }
 
 /** What an agent was told in lines or by its arguments, as one text to look for something in */
-export function toldTo(fakes: FakeAgents): string {
-  return fakes
+export function toldTo(agents: FakeAgents): string {
+  return agents
     .journal()
     .map(({ args, told }) => JSON.stringify(told ?? args))
     .join('\n');

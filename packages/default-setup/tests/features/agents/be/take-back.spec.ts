@@ -36,7 +36,7 @@ async function diffOf(one: Chat, script: string, meanwhile?: () => unknown): Pro
     one.say(`${script} then say so far then wait go`);
     await settles(() => expect(one.shown().at(-1)).toMatch(/^assistant:.* so far$/));
     await meanwhile();
-    work.fakes.release('go');
+    work.agents.release('go');
   } else one.say(script);
   await one.quiet();
   return diffsOf(one.thread).at(-1)!.id;

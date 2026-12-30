@@ -84,7 +84,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     await chat.quiet();
     chat.say('say \\*\\*two\\*\\*\n\nand three', { agent: provider.id });
     await chat.quiet();
-    expect(toldTo(work.fakes)).toContain('You go on with a conversation');
+    expect(toldTo(work.agents)).toContain('You go on with a conversation');
 
     const ref = provider.sessions.nameOf(findSession(chat.thread, provider.id)!.ref!);
     const listed = await provider.sessions.list({ cwd: work.folder, limit: 10 });

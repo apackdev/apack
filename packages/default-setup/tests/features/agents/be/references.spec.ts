@@ -82,7 +82,7 @@ it.each(AGENTS.map(({ provider }) => [provider.name, provider] as const))('comes
   // The other one reads of it later, by name
   one.say('say hello', { agent: other.id });
   await one.quiet();
-  const told = work.fakes.journal().map(({ told: line }) => JSON.stringify(line ?? ''));
+  const told = work.agents.journal().map(({ told: line }) => JSON.stringify(line ?? ''));
   expect(told.filter((line) => line.includes('[Attached file: /work/a.txt]'))).toHaveLength(1);
   expect(told.filter((line) => line.includes('[Attached: /work/a.txt, a screenshot]'))).toHaveLength(1);
 });
