@@ -23,6 +23,7 @@ const CLAUDE: AgentInfo = {
   id: 'claude-code',
   name: 'Claude Code',
   settings: claudeSettings,
+  atOnce: ['permissionMode'],
   commands: [],
   install: 'npm install -g claude',
   signIn: 'claude login',
@@ -31,6 +32,7 @@ const CODEX: AgentInfo = {
   id: 'codex',
   name: 'Codex',
   settings: codexSettings,
+  atOnce: ['approvals'],
   commands: [],
   install: 'npm install -g codex',
   signIn: 'codex login',
@@ -52,6 +54,7 @@ const THIRD: AgentInfo = {
       },
     },
   },
+  atOnce: [],
   commands: [],
   install: 'brew install third',
   signIn: 'third login',
@@ -252,6 +255,20 @@ describe('a setting', () => {
       expect(shown()).toBe(true);
     }
     expect(doors.ask).toHaveBeenCalledTimes(changes.length);
+  });
+
+  it('is said to hold from when it does: at once for what the agent asks about, or else from the next turn on', async () => {
+    const all = 'Changes apply from the next turn.';
+    await open([rowOf('claude-code')]);
+    expect(text()).toContain('A change to Permissions applies at once, any other from the next turn.');
+    // One that can't be changed for now is no change to speak of
+    app.rows[0]!.goal = { text: 'Every spec passes', state: 'active', turns: 3 };
+    await settle();
+    expect(text()).toContain(all);
+    unmountAll();
+    app.agents = [THIRD];
+    await open([rowOf('third')]);
+    expect(text()).toContain(all);
   });
 
   it('is said not to be all where the next turn plans', async () => {

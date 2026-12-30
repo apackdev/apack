@@ -18,6 +18,8 @@ export interface AgentInfo {
   name: string;
   /** What a thread may set for it */
   settings: SettingsSchema;
+  /** Which of them a turn under way goes by as soon as they are changed. The others hold from the next one on */
+  atOnce: string[];
   /** What may be typed for it after a slash */
   commands: Array<{ name: string; description: string; usage?: string }>;
   /** What installs it, typed in a terminal, and what signs a person in to it there */
@@ -72,6 +74,7 @@ export const agentViews = {
       id: agent.id,
       name: agent.name,
       settings: agent.settings,
+      atOnce: Object.keys(agent.bypass),
       commands: Object.entries(commandsOf(agent)).map(([name, { description, usage }]) => ({ name, description, usage })),
       install: agent.program.install,
       signIn: agent.program.signIn,

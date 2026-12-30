@@ -143,8 +143,8 @@ after it, so that it is the next thing the agent reads, and the agent goes on.
   before which the agent has to begin planning, or be done with it, where it can't within a turn (Codex); one that needs the
   session opened anew, or a folder it may not use yet; one that is sent while the conversation is shortened or summed up;
   `/compact`; and the next step towards a goal.
-- `retune` is called whenever what a session is set to changes: by the person, by an answer that changes a setting, or by a
-  goal that begins, pauses or ends.
+- `retune` is called whenever what a session is set to changes: by the person, or by a goal that begins, pauses or ends. What
+  an answer changes goes with the answer.
 - `unqueue` asks the session (`takeBack`), and is refused where the agent was quicker. Stop takes back all that waits. A turn
   that was said before a Stop and begins after it is ended as it begins, one asked for while the session is still opening
   never begins, and what the agent had read all the same is forgotten like a turn the thread was taken back past
@@ -231,7 +231,8 @@ came to handle:
 - An interruption spares the agents and workflows in the background only where the program was told, as it was started, that
   each can be stopped by itself (`perTaskStopAffordance` of `initialize`). Of commands its types say nothing.
 - `--allow-dangerously-skip-permissions` makes the mode that asks for nothing reachable and does not start in it, so
-  `set_permission_mode` can lead there at any time. Where a program ends over the flag, as it may for an administrator or by
+  `set_permission_mode` can lead there at any time, as its maker's SDK documents it. In a terminal it also has plan mode ask
+  for less, and by the documentation nowhere else. Where a program ends over the flag, as it may for an administrator or by
   an organization's rule, it is started without, and that mode is one `retune` can't reach. The answer to that request says
   which mode holds, and that is what the app shows.
 - What was allowed for the rest of a thread is given to its session each time that is opened (phase 1 keeps it on the row),
@@ -286,9 +287,12 @@ documented; and every name the app uses of Codex's protocol is in what Codex wro
 
 What the documentation leaves open, and a recording has to show. For phase 1, by its changes:
 
-- *What Claude Code asks all the same*: what *Edits* and *Everything* still ask about, and with what reason. What becomes of a
-  request that is open as another mode is set. Whether writing down a plan is asked about.
+- *What Claude Code asks all the same*: what each mode still asks about, and with what reason: which one a plain command and
+  a plain edit have. What becomes of a request that is open as another mode is set, and whether that is answered meanwhile.
+  Whether writing down a plan is asked about. That plan mode asks the same with `--allow-dangerously-skip-permissions` as
+  without, also where the agent went into it by itself.
 - *What Codex asks all the same*: what still comes while its reviewer decides, and where what an agent asks that it started.
+  That another reviewer holds within a turn.
 - *What is read and fetched unasked*: which tools are asked about where none is allowed from the start. Whether what is
   proposed with a request holds from the answer on, and at the next start. That no path is read out of a message that says it
   was composed.

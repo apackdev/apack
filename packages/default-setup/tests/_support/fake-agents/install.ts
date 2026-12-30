@@ -32,6 +32,10 @@ export interface FakeAgents {
   answerOneShotsWith(answer: string): void;
   /** Has nobody signed in to them any more */
   signOut(): void;
+  /** Has Claude Code end as it is started with a word for the mode that asks for the least, as it does for root */
+  forbidBypass(): void;
+  /** Has them be versions that can't be told in the middle of a turn what to ask about */
+  beOlder(): void;
 }
 
 const SOURCES = ['script.mjs', 'claude.mjs', 'codex.mjs'];
@@ -59,5 +63,7 @@ export function installFakeAgents(directory: string): FakeAgents {
     startSlowly: () => fs.writeFileSync(path.join(directory, 'slow-start'), ''),
     answerOneShotsWith: (answer) => fs.writeFileSync(path.join(directory, 'one-shot-answer'), answer),
     signOut: () => fs.writeFileSync(path.join(directory, 'signed-out'), ''),
+    forbidBypass: () => fs.writeFileSync(path.join(directory, 'no-bypass'), ''),
+    beOlder: () => fs.writeFileSync(path.join(directory, 'old'), ''),
   };
 }

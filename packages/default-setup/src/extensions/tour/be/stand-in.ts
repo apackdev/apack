@@ -23,13 +23,14 @@ type Pause = (ms: number, signal?: AbortSignal) => Promise<unknown>;
 
 /** What stands in for `agent`, in a tour */
 export function standInFor(agent: AgentProvider, pause: Pause = (ms, signal) => after(ms, undefined, { signal })): AgentProvider {
-  const { id, name, program, settings, bypass, towardsGoal, config } = agent;
+  const { id, name, program, settings, bypass, bypassMeans, towardsGoal, config } = agent;
   return {
     id,
     name,
     program,
     settings,
     bypass,
+    bypassMeans,
     towardsGoal,
     start: (turn, sink) => perform((stage) => partFor(turn)(stage, name), { agent: id, turn, sink, pause }),
     compact: (session, sink) =>
@@ -168,7 +169,7 @@ async function perform(part: (stage: Stage) => Promise<void>, performance: Perfo
     },
     (error: unknown) => sink.ended(stopping.signal.aborted ? { outcome: 'stopped' } : { outcome: 'failed', error: errorMessage(error) }),
   );
-  return { answer: (id, answer) => answers.get(id)?.(answer), stop: () => stopping.abort() };
+  return { answer: (id, answer) => answers.get(id)?.(answer), retune: async () => {}, stop: () => stopping.abort() };
 }
 
 type ShownTool = Pick<ToolUse, 'tool' | 'kind' | 'summary'>;

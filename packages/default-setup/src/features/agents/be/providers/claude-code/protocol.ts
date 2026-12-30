@@ -9,6 +9,7 @@ export type ClaudeLine =
   | ToolProgressLine
   | ToolSummaryLine
   | ControlRequestLine
+  | ControlResponseLine
   | { type: 'control_cancel_request'; request_id: string }
   | ResultLine;
 
@@ -19,6 +20,8 @@ interface SystemLine {
   session_id?: string;
   model?: string;
   cwd?: string;
+  /** The mode it is in from here on, on whichever of these lines says it */
+  permissionMode?: string;
 }
 
 /** An event of the model's own stream, passed on as it came */
@@ -82,7 +85,27 @@ export interface ToolSummaryLine {
 export interface ControlRequestLine {
   type: 'control_request';
   request_id: string;
-  request: { subtype: string; tool_name?: string; input?: Record<string, unknown> };
+  request: { subtype: string } & Partial<ToolRequest>;
+}
+
+/** What a `can_use_tool` request says: which tool, and why its mode and its rules don't settle it */
+export interface ToolRequest {
+  tool_name: string;
+  input: Record<string, unknown>;
+  /** For a person, as a terminal shows it: colors and all */
+  decision_reason?: string;
+  /** `mode` where the mode it is in is all that has it ask */
+  decision_reason_type?: string;
+  /** What is done can't be made good again, so no is what a person should get by a key pressed too soon */
+  default_to_no?: boolean;
+  /** The agent that would use it, where that is one it started */
+  agent_id?: string;
+}
+
+/** What it answers to what it was asked by that id */
+export interface ControlResponseLine {
+  type: 'control_response';
+  response: { request_id: string } & ({ subtype: 'success'; response?: Record<string, unknown> } | { subtype: 'error'; error: string });
 }
 
 /** The last line of a turn */
@@ -105,4 +128,9 @@ export interface ResultLine {
 }
 
 /** What a `can_use_tool` request is answered with. One allowed is run with `updatedInput`, which it must be given */
-export type PermissionResult = { behavior: 'allow'; updatedInput: Record<string, unknown> } | { behavior: 'deny'; message: string };
+export type PermissionResult =
+  | { behavior: 'allow'; updatedInput: Record<string, unknown>; updatedPermissions?: PermissionUpdate[] }
+  | { behavior: 'deny'; message: string };
+
+/** What an answer changes of what it may do. `session` is for as long as the process lives, and is written nowhere */
+export type PermissionUpdate = { type: 'setMode'; mode: string; destination: 'session' };

@@ -13,6 +13,8 @@ export const codexAgent: AgentProvider = {
   ...codex,
   settings: codexSettings,
   bypass: { approvals: 'auto_review' },
+  bypassMeans:
+    "has its own reviewer approve or deny what the sandbox doesn't allow. It still asks you where its rules say that a person has to decide",
   start: startTurn,
   compact,
   fork: forkThread,

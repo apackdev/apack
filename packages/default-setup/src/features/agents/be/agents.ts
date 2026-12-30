@@ -24,9 +24,9 @@ import {
   turnById,
 } from './repository.ts';
 import { findOpenRequest, refusalOfAnswer, saysNo, settingsChangedBy, settleRequest, type AskedOfUser } from './requests.ts';
-import { asksNothing } from './session-settings.ts';
+import { asksLeast } from './session-settings.ts';
 import { refusalOfChange } from './settings-schema.ts';
-import { cancelQueued, goOnWith, isHeld, settleTurn, startTurn, stopTurn } from './turn.ts';
+import { cancelQueued, goOnWith, isHeld, retune, settleTurn, startTurn, stopTurn } from './turn.ts';
 import type { AgentRequest, PlanRequest, RequestAnswer } from './types.ts';
 
 /** Where something is said, and to whom */
@@ -268,7 +268,7 @@ export interface ChangeSettingsArgs {
   change: Record<string, unknown>;
 }
 
-/** Changes what an agent is set to in a thread, which its turn under way goes by from there on too */
+/** Changes what an agent is set to in a thread. By what it says of what the agent asks about, a turn under way goes at once */
 export function changeSettings({ threadId, agent, change }: ChangeSettingsArgs, { refuse }: Refusing<'invalid'>): void {
   const problem = refusalOfChange(providerOf(agent).settings, change);
   if (problem) throw refuse('invalid', problem);
@@ -276,13 +276,14 @@ export function changeSettings({ threadId, agent, change }: ChangeSettingsArgs, 
     const { id, settings } = sessionById(sessionFor(threadId, agent))!;
     const changed = Object.entries({ ...settings, ...change }).filter(([, value]) => value !== null);
     changeSession(id, { settings: Object.fromEntries(changed) });
+    retune(id);
 
-    // What it waits to be allowed, it would not ask for any more. A plan or a question is still the user's to answer
+    // What it asked by its settings alone, it would not ask any more. All else is still the user's to answer
     const turn = latestTurnOf(threadId);
-    if (turn?.session !== id || !asksNothing(sessionById(id)!)) return;
+    if (turn?.session !== id || !asksLeast(sessionById(id)!)) return;
     for (const { messageId, blockId } of turn.requests) {
       const asked = findOpenRequest(messageId, blockId);
-      if (asked?.request.kind !== 'permission') continue;
+      if (asked?.request.kind !== 'permission' || !asked.request.bySettings) continue;
       const { choices } = asked.request;
       act(asked, { kind: 'permission', choice: choices.find(({ allows }) => allows)!.id });
     }

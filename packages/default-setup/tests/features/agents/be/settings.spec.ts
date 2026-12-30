@@ -1,13 +1,14 @@
 // What an agent is set to in a thread, and the folder it works in: what the next turn goes by, whichever agent it is.
 import { describe, expect, it } from 'vitest';
+import { settles } from '@apackdev/sdk/testing';
 import { send, sessionFor } from '#features/agents/be/agents.ts';
 import { changeSession, findSession, sessionsOf } from '#features/agents/be/repository.ts';
 import { inputOf, movedByWorktree, settingsNow } from '#features/agents/be/session-settings.ts';
 import { settingsOf } from '#features/agents/be/settings-schema.ts';
 import type { AgentSession } from '#features/agents/entities.ts';
 import { transact } from '#generated/ears.ts';
-import { agentsAtWork } from './_support/agents-at-work.ts';
-import { AGENTS, chatWith, quietIn, scope, shownIn } from './_support/chats.ts';
+import { agentsAtWork, toldTo } from './_support/agents-at-work.ts';
+import { AGENTS, chatWith, permit, quietIn, scope, shownIn } from './_support/chats.ts';
 
 const work = agentsAtWork();
 const [claude, codex] = AGENTS;
@@ -38,15 +39,41 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     one.set(strict);
     expect(other.session().settings).toEqual({});
   });
-});
 
-it('is changed by a turn under way, for the rest of it', async () => {
-  const one = chatWith(work, claude.provider, claude.strict);
-  one.say('wait go then run make it then say done');
-  one.set(claude.provider.bypass);
-  work.fakes.release('go');
-  await one.quiet();
-  expect(one.shown()).toEqual(['user: wait go then run make it then say done', 'assistant: [ok] done']);
+  describe('in a turn under way', () => {
+    /** A turn that asks to run something, once it is let */
+    const underWay = async () => {
+      const one = chatWith(work, provider, strict);
+      one.say('wait go then run make it then say done');
+      await settles(() => expect(toldTo(work.fakes)).toContain('wait go'));
+      return one;
+    };
+
+    it('is gone by from there on, as far as it says what is asked about', async () => {
+      const one = await underWay();
+      one.set(provider.bypass);
+      await settles(() => expect(toldTo(work.fakes)).toMatch(/set_permission_mode|turn\/settings\/update/));
+      work.fakes.release('go');
+      await one.quiet();
+      expect(one.shown()).toEqual(['user: wait go then run make it then say done', 'assistant: [ok] done']);
+    });
+
+    it('is said to hold from the next turn on where the agent can not be told before that, and said once', async () => {
+      work.fakes.beOlder();
+      const one = await underWay();
+      one.set(provider.bypass);
+      const said = `system: ⚠️ ${provider.name} can't change what it asks about during this turn. The new setting applies from the next one.`;
+      await settles(() => expect(one.shown()).toContain(said));
+      one.set({ model: 'another' });
+      work.fakes.release('go');
+      permit(await one.asked());
+      expect(await one.quiet()).toMatchObject({ state: 'done' });
+      expect(one.shown().filter((line) => line === said)).toHaveLength(1);
+      one.say('run make it then say done');
+      expect(await one.quiet()).toMatchObject({ state: 'done' });
+      expect(one.shown().at(-1)).toBe('assistant: [ok] done');
+    });
+  });
 });
 
 it('is one session for each agent of a thread, made as it is first needed, for the folder the last one works in', () => {

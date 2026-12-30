@@ -30,8 +30,8 @@ export function inputOf(session: AgentSession): Omit<SessionInput, 'ref'> {
   };
 }
 
-/** Whether what it is set to has it ask for no permission */
-export function asksNothing(session: AgentSession): boolean {
+/** Whether it is set to ask for as little as its agent can */
+export function asksLeast(session: AgentSession): boolean {
   const now = settingsNow(session);
   return Object.entries(providerOf(session.provider).bypass).every(([setting, value]) => isDeepStrictEqual(now[setting], value));
 }

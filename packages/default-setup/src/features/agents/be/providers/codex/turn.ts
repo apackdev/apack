@@ -2,9 +2,17 @@
 // made it is over, and what the user answers is told in another: the app's turn is as many of the server's as that takes.
 import { createLogger } from '@apackdev/sdk/events';
 import type { RunningTurn, SessionAt, SessionInput, TurnEnd, TurnImage, TurnInput, TurnSink } from '../../provider.ts';
-import { connect, type AppServer } from './app-server.ts';
-import type { CodexItem, CodexNotification, CodexRequest, TokenCounts, TurnOptions, UserInput } from './protocol.ts';
-import { answerWithoutAsking, requestFor, resultOf } from './requests.ts';
+import { connect, type AppServer, type Asker } from './app-server.ts';
+import {
+  UNANSWERED,
+  type CodexItem,
+  type CodexNotification,
+  type CodexRequest,
+  type TokenCounts,
+  type TurnOptions,
+  type UserInput,
+} from './protocol.ts';
+import { asksNothing, requestFor, resultOf } from './requests.ts';
 import { sandboxPolicyOf, type CodexSettings } from './settings.ts';
 import { openThread, reopenThread, type RunningThread } from './threads.ts';
 import { createToolReader, isTool } from './tools.ts';
@@ -51,9 +59,11 @@ function converse(
   const count = createTokenCounter(sink);
   /** What the server calls its turns so far, by which this one is dropped from the thread again */
   const turns: string[] = [];
-  /** The one that goes on, and whether one was asked for that is still to start */
+  /** The one that goes on, and what is over once one that was asked for has started */
   let current: string | undefined;
-  let starting = false;
+  let starting: PromiseWithResolvers<void> | undefined;
+  /** Who it was last told decides on what the sandbox doesn't allow */
+  let reviewer: string | undefined;
   let stopped = false;
   let over = false;
   let planning = plan;
@@ -83,8 +93,12 @@ function converse(
     }
   };
 
+  const startIsOver = () => {
+    starting?.resolve();
+    starting = undefined;
+  };
   const begun = (turnId: string) => {
-    starting = false;
+    startIsOver();
     current = turnId;
     turns.push(turnId);
     sink.turn(turns.join(','));
@@ -140,32 +154,34 @@ function converse(
     }
   };
 
-  const ask = (request: CodexRequest) => {
+  const ask = (request: CodexRequest, by: Asker) => {
     // It was on its way when the user stopped the turn, and is over with it
     if (stopped) return;
-    const standing = answerWithoutAsking(request, settings());
-    if (standing) return server.answer(request.id, standing);
+    if (asksNothing(request)) return server.answer(request.id, UNANSWERED[request.method]);
     asked.set(String(request.id), request);
-    sink.request(String(request.id), requestFor(request, tools.filesOf));
+    sink.request(String(request.id), requestFor(request, by));
   };
 
   const forget = server.listen(threadId, { heard, asked: ask, gone: fail });
   sink.session({ ref: threadId, cwd: session.cwd, model: runsOn.model });
 
   const begin = async (start: () => Promise<unknown>) => {
-    starting = true;
+    starting = Promise.withResolvers();
     made = '';
     problem = undefined;
     try {
       await start();
     } catch (error) {
-      starting = false;
+      startIsOver();
       if (turns.length === 0) forget();
       throw error;
     }
   };
-  const say = (input: UserInput[]) =>
-    begin(() => server.request('turn/start', { threadId, input, ...optionsOf(session, settings(), runsOn, planning) }));
+  const say = (input: UserInput[]) => {
+    const now = settings();
+    reviewer = now.approvals;
+    return begin(() => server.request('turn/start', { threadId, input, ...optionsOf(session, now, runsOn, planning) }));
+  };
 
   return {
     begin,
@@ -178,6 +194,16 @@ function converse(
       planning = !(answer.kind === 'plan' && answer.decision === 'approve');
       const words = answer.kind === 'plan' && planning ? answer.words : undefined;
       say([textInput(words || 'Approved. Implement the plan now.')]).catch((error: Error) => fail(error.message));
+    },
+    async retune() {
+      await starting?.promise;
+      const { approvals } = settings();
+      const turnId = current;
+      // With none of the server's turns going on, the next one starts with it
+      if (!turnId || approvals === reviewer) return;
+      reviewer = approvals;
+      const { status } = await server.request('turn/settings/update', { threadId, turnId, approvalsReviewer: approvals });
+      if (status !== 'applied' && turnId === current) throw new Error(`Codex says of the turn: ${status}`);
     },
     stop() {
       stopped = true;

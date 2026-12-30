@@ -605,6 +605,13 @@ describe('the focus', () => {
     expect(document.activeElement).toBe(byRole('button', 'Allow'));
   });
 
+  it('is on no where that comes first, as for what can not be made good again', async () => {
+    chat();
+    byRole('button', 'Copy').focus();
+    await show({ ...COMMAND, choices: COMMAND.choices.toReversed() });
+    expect(document.activeElement).toBe(byRole('button', 'Deny'));
+  });
+
   it('goes from one request that was answered with the keys to the next, which the same press does not answer', async () => {
     const { props } = await show(PLAN);
     await choose('Approve');

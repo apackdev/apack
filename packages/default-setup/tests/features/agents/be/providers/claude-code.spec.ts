@@ -3,9 +3,11 @@
 import { lstat, mkdir, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { SessionAt } from '#features/agents/be/provider.ts';
+import { settles } from '@apackdev/sdk/testing';
+import type { SessionAt, TurnInput } from '#features/agents/be/provider.ts';
 import { windowIn } from '#features/agents/be/providers/claude-code/context.ts';
 import { claudeCode } from '#features/agents/be/providers/claude-code/index.ts';
+import type { PermissionResult, ToolRequest } from '#features/agents/be/providers/claude-code/protocol.ts';
 import { summaryOf } from '#features/agents/be/providers/claude-code/tools.ts';
 import { settingsOf } from '#features/agents/be/settings-schema.ts';
 import { revert } from '#features/agents/be/turn-back.ts';
@@ -17,6 +19,12 @@ import { chatWith, scope } from '../_support/chats.ts';
 const work = agentsAtWork();
 
 const turn = (text: string, over: Parameters<typeof takeTurn>[3] = {}) => takeTurn(claudeCode, work.folder, text, over);
+/** One that is over */
+async function finished(...given: Parameters<typeof turn>) {
+  const heard = await turn(...given);
+  await heard.ended;
+  return heard;
+}
 const sessionAt = (ref: string, cwd = work.folder): SessionAt => ({
   ref,
   cwd,
@@ -66,10 +74,10 @@ const answers = (id: string, content: unknown, is_error = false) => ({
   type: 'user',
   message: { content: [{ type: 'tool_result', tool_use_id: id, content, is_error }] },
 });
-const asks = (tool_name: string | undefined, input: object = {}, request_id = 'request-1') => ({
+const asks = (tool_name: string | undefined, input: object = {}, why: Partial<ToolRequest> = {}) => ({
   type: 'control_request',
-  request_id,
-  request: { subtype: 'can_use_tool', tool_name, input },
+  request_id: 'request-1',
+  request: { subtype: 'can_use_tool', tool_name, input, ...why },
 });
 const DONE = { type: 'result', subtype: 'success', session_id: 'session-1', result: 'what the result says' };
 
@@ -170,13 +178,11 @@ describe('a permission', () => {
     (await told()).filter(({ type }) => type === 'control_response').map(({ response }) => response);
 
   it.each([
-    ['the edits of a session that takes them', { permissionMode: 'acceptEdits' }, false, asks('Edit', { file_path: 'a.txt' })],
-    ['every tool of a session that asks about none', { permissionMode: 'bypassPermissions' }, false, asks('Bash', { command: 'ls' })],
-    ['the plan it writes down while it plans', { permissionMode: 'default' }, true, asks('Write', { file_path: '/me/.claude/plans/a.md' })],
-    ['a question with nothing in it', { permissionMode: 'default' }, false, asks('AskUserQuestion', { questions: [] })],
-  ])('is given unasked to %s', async (_, settings, plan, request) => {
+    ['the plan it writes down while it plans', true, asks('Write', { file_path: '/me/.claude/plans/a.md' })],
+    ['a question with nothing in it', false, asks('AskUserQuestion', { questions: [] })],
+  ])('is given unasked to %s', async (_, plan, request) => {
     const told = await saying(request, DONE);
-    const heard = await turn('a question', { settings, plan });
+    const heard = await turn('a question', { settings: { permissionMode: 'default' }, plan });
     await heard.ended;
     expect(await answered(told)).toEqual([
       { subtype: 'success', request_id: 'request-1', response: { behavior: 'allow', updatedInput: request.request.input } },
@@ -186,6 +192,27 @@ describe('a permission', () => {
 
   it.each([
     ['a file while it plans', { permissionMode: 'acceptEdits' }, true, asks('Write', { file_path: 'a.md' }), 'permission'],
+    [
+      'a file that only looks like its plan',
+      { permissionMode: 'acceptEdits' },
+      true,
+      asks('Write', { file_path: '/me/.claude/plans/../settings.md' }),
+      'permission',
+    ],
+    [
+      'an edit it asks about where the session takes edits',
+      { permissionMode: 'acceptEdits' },
+      false,
+      asks('Edit', { file_path: 'a.txt' }),
+      'permission',
+    ],
+    [
+      'a command it asks about where the session allows everything',
+      { permissionMode: 'bypassPermissions' },
+      false,
+      asks('Bash', { command: 'ls' }),
+      'permission',
+    ],
     ['a plan, whatever the session allows', { permissionMode: 'bypassPermissions' }, false, asks('ExitPlanMode', { plan: '# It' }), 'plan'],
     [
       'a question, whatever the session allows',
@@ -213,26 +240,64 @@ describe('a permission', () => {
     ]);
   });
 
-  it('is asked for by what the settings are when it is, which the user may change while the turn runs', async () => {
-    const settings = { permissionMode: 'default' };
-    const { heard, sink } = listener();
-    const running = await claudeCode.start(
-      { cwd: work.folder, addDirs: [], text: 'run one then run two then say done', images: [], plan: false, settings: () => settings },
-      sink,
-    );
-    const { id } = await heard.asks();
-    settings.permissionMode = 'bypassPermissions';
-    running.answer(id, { kind: 'permission', choice: 'allow' });
-    expect(await heard.ended).toEqual({ outcome: 'done' });
-    expect(heard.states).toEqual(['running', 'ok', 'running', 'ok']);
-  });
-
-  it('for one edit can be given to all of them', async () => {
-    const heard = await turn('write notes.txt hello', { settings: { permissionMode: 'default' } });
+  const EDIT = { file_path: '/work/a.txt' };
+  const [allow, allowEdits, deny] = [
+    { id: 'allow', allows: true },
+    { id: 'allow-edits', allows: true, settings: { permissionMode: 'acceptEdits' } },
+    { id: 'deny', allows: false },
+  ];
+  it.each<[why: string, Partial<ToolRequest>, asked: object]>([
+    [
+      'its mode alone, by which every edit can be allowed with it',
+      { decision_reason_type: 'mode' },
+      { title: 'Claude Code wants to use Edit', bySettings: true, choices: [allow, allowEdits, deny] },
+    ],
+    ['nothing, as an older version does', {}, { choices: [allow, allowEdits, deny] }],
+    [
+      'where the file is, in the colors of a terminal',
+      { decision_reason_type: 'workingDir', decision_reason: '\u001b[1m/work\u001b[22m is outside its folders\n' },
+      { reason: '/work is outside its folders', choices: [allow, deny] },
+    ],
+    [
+      'that it can not be made good again, so no is nearest',
+      { decision_reason_type: 'safetyCheck', default_to_no: true },
+      { choices: [deny, allow] },
+    ],
+    ['an agent of its own', { agent_id: 'agent-1' }, { title: 'An agent Claude Code started wants to use Edit' }],
+  ])('is asked for with why it has to: %s', async (_, why, asked) => {
+    await saying(asks('Edit', EDIT, why));
+    const heard = await turn('a question', { settings: { permissionMode: 'default' } });
     const { request } = await heard.asks();
-    expect(request).toMatchObject({ choices: [{}, { allows: true, settings: { permissionMode: 'acceptEdits' } }, {}] });
+    expect(request).toMatchObject({ about: '/work/a.txt', tool: 'Edit', ...asked });
+    expect('bySettings' in request).toBe('bySettings' in asked);
+    expect('reason' in request).toBe('reason' in asked);
     heard.running.stop();
     await heard.ended;
+  });
+
+  it('for every edit is offered where the session takes none unasked, and it does not plan', async () => {
+    for (const over of [{ settings: { permissionMode: 'acceptEdits' } }, { settings: { permissionMode: 'default' }, plan: true }]) {
+      await saying(asks('Edit', EDIT, { decision_reason_type: 'mode' }));
+      const heard = await turn('a question', over);
+      expect((await heard.asks()).request).toMatchObject({ choices: [allow, deny] });
+      heard.running.stop();
+      await heard.ended;
+    }
+  });
+
+  it('is asked for what the mode does not cover: an edit of what git runs, or outside the folder, and what may not come back', async () => {
+    const edits = await turn('write notes.txt words then write .git/hooks/pre-commit words then write ../outside.txt words');
+    const hook = await edits.asks();
+    expect(hook.request).toMatchObject({ about: join(work.folder, '.git/hooks/pre-commit') });
+    edits.running.answer(hook.id, { kind: 'permission', choice: 'allow' });
+    expect((await edits.asks()).request).toMatchObject({ about: join(work.folder, '../outside.txt') });
+    edits.running.stop();
+    await edits.ended;
+
+    const free = await turn('run ls then run dangerously all of it', { settings: { permissionMode: 'bypassPermissions' } });
+    expect((await free.asks()).request).toMatchObject({ about: 'dangerously all of it' });
+    free.running.stop();
+    await free.ended;
   });
 
   it('is asked for a plan file too once the plan is approved', async () => {
@@ -244,6 +309,88 @@ describe('a permission', () => {
     expect((await heard.asks()).request).toMatchObject({ kind: 'permission', tool: 'Write' });
     heard.running.stop();
     await heard.ended;
+  });
+});
+
+describe('the mode it is in', () => {
+  /** Has it take a turn whose settings the spec may change while it runs */
+  async function tunable(text: string, permissionMode: string, over: Partial<TurnInput> = {}) {
+    const settings = { permissionMode };
+    const { heard, sink } = listener();
+    const turnOf = { cwd: work.folder, addDirs: [], text, images: [], plan: false, settings: () => settings, ...over };
+    return { heard, settings, running: await claudeCode.start(turnOf, sink) };
+  }
+  /** The modes it was told to go into: as it was started, by themselves, and with an answer */
+  const told = () =>
+    work.fakes.journal().flatMap(({ args, told: line }) => {
+      if (args?.includes('--print')) return [`started in ${args[args.indexOf('--permission-mode') + 1]}`];
+      const { request, response } = (line ?? {}) as {
+        request?: { subtype: string; mode: string };
+        response?: { response?: PermissionResult };
+      };
+      if (request?.subtype === 'set_permission_mode') return [request.mode];
+      const answer = response?.response;
+      return answer?.behavior === 'allow' ? (answer.updatedPermissions ?? []).map(({ mode }) => `${mode}, with an answer`) : [];
+    });
+
+  it('is told to it as it changes, and once', async () => {
+    const { heard, settings, running } = await tunable('wait go then run one then say done', 'default');
+    await running.retune();
+    settings.permissionMode = 'bypassPermissions';
+    await running.retune();
+    await running.retune();
+    work.fakes.release('go');
+    expect(await heard.ended).toEqual({ outcome: 'done' });
+    expect(told()).toEqual(['started in default', 'bypassPermissions']);
+    await expect(heard.asks()).rejects.toThrow('asked nothing');
+  });
+
+  it('is told to it with the answer that changes it', async () => {
+    const { heard, settings, running } = await tunable('write a.txt one then write b.txt two then say done', 'default');
+    const { id } = await heard.asks();
+    settings.permissionMode = 'acceptEdits';
+    running.answer(id, { kind: 'permission', choice: 'allow-edits' });
+    await running.retune();
+    expect(await heard.ended).toEqual({ outcome: 'done' });
+    expect(told()).toEqual(['started in default', 'acceptEdits, with an answer']);
+    await expect(heard.asks()).rejects.toThrow('asked nothing');
+  });
+
+  it('is to plan until its plan is approved, and what it is set to from there on', async () => {
+    const { heard, settings, running } = await tunable('plan a house then write house.md a house then say built', 'default', {
+      plan: true,
+    });
+    const { id } = await heard.asks();
+    settings.permissionMode = 'acceptEdits';
+    await running.retune();
+    expect(told()).toEqual(['started in plan']);
+    running.answer(id, { kind: 'plan', decision: 'approve' });
+    expect(await heard.ended).toEqual({ outcome: 'done' });
+    expect(told()).toEqual(['started in plan', 'acceptEdits, with an answer']);
+  });
+
+  it('may not be the one that asks for the least where that is forbidden: every other is, and it says so', async () => {
+    work.fakes.forbidBypass();
+    const { heard, settings, running } = await tunable('wait go then say done', 'acceptEdits');
+    // It ended over the word for that, and was started again without it
+    await settles(() => expect(told()).toEqual(['started in acceptEdits', 'started in acceptEdits']));
+    expect(heard.startedOver).toEqual([]);
+    settings.permissionMode = 'bypassPermissions';
+    await expect(running.retune()).rejects.toThrow('It was told to go into the mode bypassPermissions, and is in acceptEdits');
+    await running.retune();
+    work.fakes.release('go');
+    expect(await heard.ended).toEqual({ outcome: 'done' });
+    expect(told().slice(2)).toEqual(['bypassPermissions']);
+
+    const next = await turn('say one', { settings });
+    expect(await next.ended).toEqual({ outcome: 'failed', error: expect.stringContaining('cannot be used with root') });
+  });
+
+  it('is found out once more where its session can not be gone on with as well', async () => {
+    work.fakes.forbidBypass();
+    const heard = await turn('say one', { ref: `${(await finished('say zero')).ref}@no-such-reply`, history: 'Someone said: zero' });
+    expect(await heard.ended).toEqual({ outcome: 'done' });
+    expect(heard.startedOver).toEqual([expect.stringContaining('no-such-reply')]);
   });
 });
 

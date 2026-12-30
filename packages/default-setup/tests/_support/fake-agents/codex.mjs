@@ -9,8 +9,11 @@ import {
   emit,
   fileIn,
   HOME,
+  isGrave,
+  isOld,
   note,
   oneShotAnswer,
+  placeOf,
   questionIn,
   readLines,
   released,
@@ -29,7 +32,7 @@ note({ agent: 'codex', args, cwd: process.cwd(), env: { CODEX_HOME: process.env.
 const codexHome = process.env.CODEX_HOME;
 if (!codexHome) throw new Error('The fake Codex keeps its threads in CODEX_HOME, which is not set');
 
-if (args[0] === '--version') print('codex-cli 0.150.0');
+if (args[0] === '--version') print('codex-cli 0.174.0');
 else if (args[0] === 'exec') print(await oneShotAnswer());
 else if (args[0] === 'app-server') serve();
 else print(`The fake Codex does not answer ${args.join(' ')}`, 2);
@@ -78,11 +81,14 @@ function serve() {
     reasoningEffort: 'medium',
     cwd: thread.cwd,
   });
-  const described = ({ id, name, cwd, updatedAt, turns }, withTurns = false) => ({
+  const described = ({ id, name, cwd, updatedAt, turns, agent }, withTurns = false) => ({
     id,
     name,
     cwd,
     updatedAt,
+    parentThreadId: agent?.worksFor ?? null,
+    agentNickname: agent?.name ?? null,
+    agentRole: agent?.role ?? null,
     preview: turns[0] ? textOf(turns[0].items[0].content) : '',
     turns: withTurns ? turns : [],
   });
@@ -109,7 +115,7 @@ function serve() {
   };
 
   // ─── What the app asks of it ───────────────────────────────────────────────
-  /** The turns going on, by thread: how to stop each */
+  /** The turns going on, by thread: what each is called, and how it is stopped */
   const going = new Map();
   const answers = {
     'initialize': async () => {
@@ -133,7 +139,8 @@ function serve() {
     },
     'thread/list': ({ cwd, searchTerm }) => ({
       data: [...threads.values()]
-        .filter((thread) => !cwd || [cwd].flat().includes(thread.cwd))
+        // One that an agent of its own works in is none of a person's, which is all it is asked for
+        .filter((thread) => !thread.agent && (!cwd || [cwd].flat().includes(thread.cwd)))
         .map((thread) => described(thread))
         .filter((thread) => !searchTerm || `${thread.name} ${thread.preview}`.includes(searchTerm))
         .sort((a, b) => b.updatedAt - a.updatedAt),
@@ -150,8 +157,14 @@ function serve() {
       return { turn: { id: begin(thread, (turn) => act(turn, params)) } };
     },
     'turn/interrupt': ({ threadId }) => {
-      going.get(threadId)?.abort();
+      going.get(threadId)?.stop.abort();
       return {};
+    },
+    'turn/settings/update': ({ threadId, turnId, approvalsReviewer }) => {
+      if (isOld()) throw new Error('Invalid request: unknown variant `turn/settings/update`');
+      if (going.get(threadId)?.id !== turnId) return { status: 'targetUnavailable' };
+      live(threadId).approvalsReviewer = approvalsReviewer;
+      return { status: 'applied' };
     },
     'config/read': () => ({ config: readConfig(), origins: {}, layers: null }),
     'config/value/write': ({ keyPath, value }) => {
@@ -201,7 +214,7 @@ function serve() {
   function begin(thread, run) {
     const id = randomUUID();
     const stop = new AbortController();
-    going.set(thread.id, stop);
+    going.set(thread.id, { id, stop });
     const say = (method, params) => emit({ method, params: { threadId: thread.id, turnId: id, ...params } });
     const over = (status, error = null) => {
       going.delete(thread.id);
@@ -296,11 +309,11 @@ function serve() {
         waits.addEventListener('abort', () => asked.has(requestId) && answered(undefined));
       });
     }
-    /** Uses a tool: asks first where it has to, and says how it went */
-    async function use(item, { asks, request, act: run }) {
+    /** Uses a tool: asks first where it has to, a person where only one may decide, and says how it went */
+    async function use(item, { asks, onlyPerson = false, request, act: run }) {
       say('item/started', { item: { ...item, status: 'inProgress' } });
       let decision = 'accept';
-      if (asks && thread.approvalsReviewer === 'auto_review') {
+      if (asks && !onlyPerson && thread.approvalsReviewer === 'auto_review') {
         say('item/autoApprovalReview/completed', { targetItemId: item.id, review: { status: 'approved' } });
       } else if (asks) {
         decision = (await ask(request.method, { itemId: item.id, reason: null, ...request.params }))?.decision ?? 'cancel';
@@ -343,7 +356,8 @@ function serve() {
               use(
                 { type: 'commandExecution', id: randomUUID(), command, cwd: thread.cwd },
                 {
-                  asks: sandbox !== 'dangerFullAccess' && !thread.accepted?.includes(command),
+                  asks: isGrave(command) || (sandbox !== 'dangerFullAccess' && !thread.accepted?.includes(command)),
+                  onlyPerson: isGrave(command),
                   request: { method: 'item/commandExecution/requestApproval', key: command, params: { command, cwd: thread.cwd } },
                   act: () => ({ exitCode: 0, aggregatedOutput: `ran ${command}` }),
                 },
@@ -353,11 +367,13 @@ function serve() {
           break;
         case 'write': {
           const change = fileIn(words, thread.cwd);
+          const isInside = placeOf(change.file, [thread.cwd, ...(thread.sandboxPolicy?.writableRoots ?? [])]) === 'inside';
+          const mayWrite = sandbox === 'dangerFullAccess' || (sandbox === 'workspaceWrite' && isInside);
           const kind = fs.existsSync(change.file) ? { type: 'update', move_path: null } : { type: 'add' };
           await use(
             { type: 'fileChange', id: randomUUID(), changes: [{ path: change.file, kind, diff: '' }] },
             {
-              asks: sandbox === 'readOnly' && !thread.accepted?.includes(change.file),
+              asks: !mayWrite && !thread.accepted?.includes(change.file),
               request: { method: 'item/fileChange/requestApproval', key: change.file, params: { grantRoot: null } },
               act: () => {
                 writeFile(change);
@@ -397,6 +413,21 @@ function serve() {
           const given = await ask('item/tool/requestUserInput', confidenceOf(words));
           const names = Object.entries(given?.answers ?? {}).flatMap(([name, { answers }]) => (answers.length > 0 ? [name] : []));
           await write('agentMessage', `I was given: ${names.join(', ') || 'nothing'}`);
+          break;
+        }
+        case 'delegate': {
+          const { cwd, sandbox: opened, sandboxPolicy: policy, approvalsReviewer: reviewer } = thread;
+          const agent = { worksFor: thread.id, name: 'Ada', role: 'worker' };
+          const child = newThread({ cwd, sandbox: opened, sandboxPolicy: policy, approvalsReviewer: reviewer, agent });
+          threads.set(child.id, child);
+          loaded.add(child.id);
+          const item = { type: 'collabAgentToolCall', id: randomUUID(), tool: 'spawnAgent', senderThreadId: thread.id, prompt: words };
+          say('item/started', { item: { ...item, status: 'inProgress', receiverThreadIds: [] } });
+          const done = Promise.withResolvers();
+          signal.addEventListener('abort', done.resolve);
+          begin(child, (its) => act(its, { input: [{ type: 'text', text: words }] }).finally(done.resolve));
+          add({ ...item, status: 'completed', receiverThreadIds: [child.id] });
+          await done.promise;
           break;
         }
         case 'plan':

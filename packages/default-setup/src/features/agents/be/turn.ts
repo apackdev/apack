@@ -52,6 +52,8 @@ interface Hold {
   stop(): void;
   /** What the user answered to something it asked, and goes on with */
   answer?(open: OpenRequest, answer: RequestAnswer): void;
+  /** Has it go by what its session is set to now */
+  retune?(): void;
   /** Settles once nothing of it runs */
   readonly over: Promise<void>;
 }
@@ -174,6 +176,14 @@ export function goOnWith(thread: IdOf, open: OpenRequest, answer: RequestAnswer)
   const hold = slots.getHandle(thread);
   hold?.answer?.(open, answer);
   return hold !== undefined;
+}
+
+/** Has a session's turn go by what the session is set to now, where one is under way. Any other goes by it as it starts */
+export function retune(session: IdOf): void {
+  const { thread } = sessionById(session)!;
+  const turn = latestTurnOf(thread);
+  // One that shortens the conversation asks about nothing
+  if (turn?.session === session && !turn.compacts) slots.getHandle(thread)?.retune?.();
 }
 
 /** Takes back what waits for a thread to be free: the agent is never told it */
@@ -341,6 +351,17 @@ function takeTurn(id: IdOf, held: () => boolean, allowed: AllowedAlready | undef
       if (transact(() => settleRequest(turnById(id)!, open, answer))) reply?.goOn();
       say((running) => running.answer(open.id, answer));
     },
+    retune: () =>
+      say((running) => {
+        running.retune().catch((error: unknown) => {
+          if (stopping || !held()) return;
+          const turn = turnById(id)!;
+          const { id: agent, name } = providerOf(sessionById(turn.session)!.provider);
+          logger.warn('a turn under way goes by what was set before', { agent, error: errorMessage(error) });
+          const text = `⚠️ ${name} can't change what it asks about during this turn. The new setting applies from the next one.`;
+          chat.sendSystemMessage({ threadId: turn.thread, text });
+        });
+      }),
     run: () =>
       run().catch((error: unknown) => {
         // No agent's doing, and still no reason to have the thread wait for ever, or to leave the user without a word

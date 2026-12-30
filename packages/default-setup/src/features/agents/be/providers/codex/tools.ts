@@ -8,12 +8,8 @@ const TOOLS = new Set<string>(['commandExecution', 'fileChange', 'mcpToolCall'] 
 export const isTool = (item: CodexItem): item is ToolItem => TOOLS.has(item.type);
 
 export function createToolReader(sink: Pick<TurnSink, 'tool' | 'changed'>) {
-  /** The files each change is of, by its item: what asks for it to be allowed names the item alone */
-  const changing = new Map<string, string[]>();
-
   return {
     started(item: ToolItem): void {
-      if (item.type === 'fileChange') changing.set(item.id, filesIn(item.changes));
       sink.tool(item.id, { ...describe(item), status: 'running' });
     },
     completed(item: ToolItem): void {
@@ -21,7 +17,6 @@ export function createToolReader(sink: Pick<TurnSink, 'tool' | 'changed'>) {
       sink.tool(item.id, { ...describe(item), status: statusOf(item), ...(durationMs && { durationMs }) });
       if (item.type === 'fileChange' && item.status === 'completed') sink.changed(filesIn(item.changes));
     },
-    filesOf: (itemId: string) => changing.get(itemId) ?? [],
   };
 }
 
@@ -63,6 +58,6 @@ function summaryOf({ path, kind }: FileChange): string {
 }
 
 /** The files a change is of: one that was moved is two, where it was and where it went */
-function filesIn(changes: FileChange[]): string[] {
+export function filesIn(changes: FileChange[]): string[] {
   return changes.flatMap(({ path, kind }) => (kind.type === 'update' && kind.move_path ? [path, kind.move_path] : [path]));
 }

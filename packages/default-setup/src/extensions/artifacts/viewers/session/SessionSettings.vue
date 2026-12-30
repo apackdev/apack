@@ -1,7 +1,7 @@
 <template>
   <section :aria-labelledby="id">
     <h4 :id="id" class="text-sm font-semibold text-fg">Settings</h4>
-    <p class="mt-0.5 text-xs text-fg-subtle">Changes apply from the next turn.</p>
+    <p class="mt-0.5 text-xs text-fg-subtle">{{ applies }}</p>
     <p v-if="plan" class="mt-0.5 text-xs text-fg-subtle"
       >Plan mode is on: the agent changes nothing until you approve its plan, whatever is allowed below.</p
     >
@@ -46,6 +46,12 @@ const {
 const id = useId();
 const all = computed(() => Object.entries(agent.settings.properties));
 const held = computed(() => all.value.filter(([name]) => fixed.includes(name)).map(([name, setting]) => ({ name, setting })));
+/** From when on a change holds, which for some of them is a turn under way */
+const applies = computed(() => {
+  const atOnce = agent.atOnce.filter((name) => !fixed.includes(name)).map((name) => agent.settings.properties[name].title);
+  if (atOnce.length === 0) return 'Changes apply from the next turn.';
+  return `A change to ${atOnce.join(' or ')} applies at once, any other from the next turn.`;
+});
 const free = computed(() => ({ ...agent.settings, properties: Object.fromEntries(all.value.filter(([name]) => !fixed.includes(name))) }));
 const values = computed(() => settings ?? startOf(free.value));
 

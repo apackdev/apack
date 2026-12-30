@@ -9,8 +9,11 @@ import {
   emit,
   fileIn,
   HOME,
+  isGrave,
+  isOld,
   note,
   oneShotAnswer,
+  placeOf,
   questionIn,
   readLines,
   released,
@@ -24,7 +27,15 @@ import {
 const args = process.argv.slice(2);
 const has = (flag) => args.includes(flag);
 const option = (flag) => (has(flag) ? args[args.indexOf(flag) + 1] : undefined);
+/** The values of a flag that takes several */
+const optionsOf = (flag) => {
+  const after = has(flag) ? args.slice(args.indexOf(flag) + 1) : [];
+  const end = after.findIndex((arg) => arg.startsWith('--'));
+  return end < 0 ? after : after.slice(0, end);
+};
 const print = (text, code = 0) => process.stdout.write(`${text}\n`, () => process.exit(code));
+/** The mode in which it asks for as little as it can. It goes into it only where it was started with a word for that */
+const BYPASS = 'bypassPermissions';
 
 note({ agent: 'claude-code', args, cwd: process.cwd(), env: { CLAUDE_CONFIG_DIR: process.env.CLAUDE_CONFIG_DIR } });
 
@@ -101,6 +112,16 @@ function rewindFiles(id, uuid) {
 class TurnFailed extends Error {}
 
 function converse() {
+  let mode = option('--permission-mode') ?? 'default';
+  const mayBypass = mode === BYPASS || has('--allow-dangerously-skip-permissions');
+  if (mayBypass && fs.existsSync(path.join(HOME, 'no-bypass'))) {
+    process.stderr.write('--dangerously-skip-permissions cannot be used with root/sudo privileges for security reasons\n');
+    process.exit(1);
+  }
+  const goInto = (wanted) => {
+    if (wanted !== BYPASS || mayBypass) mode = wanted;
+  };
+
   const resumed = option('--resume');
   let lines = [];
   let refusal;
@@ -134,8 +155,15 @@ function converse() {
   readLines(
     (message) => {
       if (message.type === 'control_request') {
-        emit({ type: 'control_response', response: { subtype: 'success', request_id: message.request_id, response: {} } });
-        if (message.request.subtype === 'interrupt') stop.abort();
+        const { subtype, mode: wanted } = message.request;
+        const respond = (response) => emit({ type: 'control_response', response: { request_id: message.request_id, ...response } });
+        if (subtype !== 'set_permission_mode') respond({ subtype: 'success', response: {} });
+        else if (isOld()) respond({ subtype: 'error', error: `Unsupported control request subtype: ${subtype}` });
+        else {
+          goInto(wanted);
+          respond({ subtype: 'success', response: { mode } });
+        }
+        if (subtype === 'interrupt') stop.abort();
       } else if (message.type === 'control_response') {
         asked.get(message.response.request_id)?.(message.response.response);
         asked.delete(message.response.request_id);
@@ -174,10 +202,19 @@ function converse() {
     });
   }
 
-  const mode = option('--permission-mode') ?? 'default';
-  const allowed = new Set(args.slice(args.indexOf('--allowed-tools') + 1));
-  const mayUse = (tool) =>
-    allowed.has(tool) || mode === 'bypassPermissions' || (mode === 'acceptEdits' && (tool === 'Write' || tool === 'Edit'));
+  const allowed = new Set(optionsOf('--allowed-tools'));
+  const folders = [process.cwd(), ...optionsOf('--add-dir')];
+  /** What has it ask before it uses a tool, by the CLI's own word for that; nothing where it goes ahead */
+  function reasonToAsk(tool, input) {
+    if (tool === 'AskUserQuestion' || tool === 'ExitPlanMode') return 'other';
+    if (tool === 'Bash' && isGrave(input.command)) return 'safetyCheck';
+    if (tool === 'Agent' || allowed.has(tool) || mode === BYPASS) return undefined;
+    if (tool !== 'Write') return 'mode';
+    const place = placeOf(input.file_path, folders);
+    if (place === 'outside') return 'workingDir';
+    if (place === 'git') return 'safetyCheck';
+    return mode === 'acceptEdits' ? undefined : 'mode';
+  }
 
   async function turn(content, signal) {
     const started = Date.now();
@@ -242,11 +279,12 @@ function converse() {
       if (writing) stream({ type: 'message_stop' });
       writing = false;
     };
-    const assistant = (block) => {
-      const line = { type: 'assistant', uuid: randomUUID(), message: { role: 'assistant', content: [block] } };
-      keep(line);
-      emit({ ...line, session_id: id });
+    /** Says a line, which the session keeps but for what an agent of its own says and does */
+    const tell = (line, by) => {
+      if (!by) keep(line);
+      emit({ ...line, session_id: id, parent_tool_use_id: by?.tool ?? null });
     };
+    const assistant = (block, by) => tell({ type: 'assistant', uuid: randomUUID(), message: { role: 'assistant', content: [block] } }, by);
     async function write(kind, words_) {
       begin();
       stream({ type: 'content_block_start', index: 0, content_block: { type: kind, [kind]: '' } });
@@ -261,29 +299,38 @@ function converse() {
       words += written.trim().split(' ').length;
       assistant({ type: kind, [kind]: written });
     }
-    /** Uses a tool: asks first unless it may, does it, and gives back what it answered */
-    async function use(tool, input, act, { asks = !mayUse(tool), takenBack } = {}) {
-      begin();
+    /** Uses a tool, or has `by`, an agent of its own, use it: asks first where it has to, does it, and gives back what it was answered */
+    async function use(tool, input, act, { asks = reasonToAsk(tool, input), takenBack, by } = {}) {
       const toolUseId = `toolu_${randomUUID()}`;
-      stream({ type: 'content_block_start', index: 0, content_block: { type: 'tool_use', id: toolUseId, name: tool, input: {} } });
-      stream({ type: 'content_block_stop', index: 0 });
-      assistant({ type: 'tool_use', id: toolUseId, name: tool, input });
-      end();
-      const request = { subtype: 'can_use_tool', tool_name: tool, input, tool_use_id: toolUseId };
+      if (!by) {
+        begin();
+        stream({ type: 'content_block_start', index: 0, content_block: { type: 'tool_use', id: toolUseId, name: tool, input: {} } });
+        stream({ type: 'content_block_stop', index: 0 });
+      }
+      assistant({ type: 'tool_use', id: toolUseId, name: tool, input }, by);
+      if (!by) end();
+      const request = {
+        subtype: 'can_use_tool',
+        tool_name: tool,
+        input,
+        tool_use_id: toolUseId,
+        decision_reason_type: asks,
+        ...(by && { agent_id: by.id }),
+      };
       const verdict = asks ? await ask(request, takenBack) : { behavior: 'allow', updatedInput: input };
       if (!verdict) return undefined;
       const answered = (output, isError) => {
         const block = { type: 'tool_result', tool_use_id: toolUseId, content: output, ...(isError && { is_error: true }) };
-        const line = { type: 'user', uuid: randomUUID(), message: { role: 'user', content: [block] } };
-        keep(line);
-        emit({ ...line, session_id: id });
+        tell({ type: 'user', uuid: randomUUID(), message: { role: 'user', content: [block] } }, by);
       };
+      for (const { type, mode: next } of verdict.updatedPermissions ?? []) if (type === 'setMode') goInto(next);
       if (verdict.behavior !== 'allow') answered(`<tool_use_error>${verdict.message}</tool_use_error>`, true);
-      else answered(act(verdict.updatedInput));
+      else answered(await act(verdict.updatedInput, toolUseId));
       return verdict;
     }
 
-    async function act(steps) {
+    /** Does what the steps say. What `by` does, an agent of its own, nobody is told of but by the tools it uses */
+    async function act(steps, by) {
       for (const { verb, words: said } of steps) {
         if (signal.aborted) break;
         switch (verb) {
@@ -294,21 +341,28 @@ function converse() {
             await write('thinking', said);
             break;
           case 'read':
-            await use('Read', { file_path: path.resolve(said) }, () => `1\tthe contents of ${said}`);
+            await use('Read', { file_path: path.resolve(said) }, () => `1\tthe contents of ${said}`, { by });
             break;
           case 'run':
             await Promise.all(
-              said.split(' & ').map((command) => use('Bash', { command, description: 'A command' }, () => `ran ${command}`)),
+              said.split(' & ').map((command) => use('Bash', { command, description: 'A command' }, () => `ran ${command}`, { by })),
             );
             break;
           case 'write': {
             const { file, content: written } = fileIn(said, process.cwd());
-            await use('Write', { file_path: file, content: written }, () => {
+            const save = () => {
               keep({ type: 'file-history', file, before: writeFile({ file, content: written }) });
               return `File created successfully at: ${file}`;
-            });
+            };
+            await use('Write', { file_path: file, content: written }, save, { by });
             break;
           }
+          case 'delegate':
+            await use('Agent', { description: said, prompt: said }, async (_input, tool) => {
+              await act(stepsIn(said), { id: randomUUID(), tool });
+              return 'It is done';
+            });
+            break;
           case 'make': {
             const { file, content: written } = fileIn(said, process.cwd());
             await use(

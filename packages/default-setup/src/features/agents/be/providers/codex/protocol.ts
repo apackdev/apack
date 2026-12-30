@@ -19,6 +19,11 @@ export interface CodexMethods {
   'turn/start': { takes: TurnOptions & { threadId: string; input: UserInput[] }; answers: unknown };
   /** Answers once the turn is stopped, which `turn/completed` says as well */
   'turn/interrupt': { takes: { threadId: string; turnId: string }; answers: unknown };
+  /** Has a turn that goes on ask somebody else from here on. What it has asked stays with whoever it asked */
+  'turn/settings/update': {
+    takes: { threadId: string; turnId: string; approvalsReviewer: string };
+    answers: { status: 'applied' | 'targetUnavailable' };
+  };
   'account/read': {
     takes: { refreshToken: boolean };
     answers: { account?: { type?: string; email?: string } | null; requiresOpenaiAuth?: boolean };
@@ -111,6 +116,11 @@ export interface CodexThread {
   updatedAt?: number;
   /** Oldest first, where they were asked for */
   turns?: CodexTurn[];
+  /** The thread whose agent started this one, for an agent of its own to work in */
+  parentThreadId?: string | null;
+  /** What that agent is called, and what it is for */
+  agentNickname?: string | null;
+  agentRole?: string | null;
 }
 
 export interface CodexTurn {

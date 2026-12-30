@@ -1,8 +1,8 @@
 // What Codex asks before it goes on: to do what the sandbox keeps from it, and what its model wants to know.
 import type { AskedRequest } from '../../provider.ts';
 import type { RequestAnswer } from '../../types.ts';
-import { UNANSWERED, type CodexQuestion, type CodexRequest } from './protocol.ts';
-import type { CodexSettings } from './settings.ts';
+import type { Asker } from './app-server.ts';
+import type { CodexQuestion, CodexRequest } from './protocol.ts';
 
 const CHOICES = [
   { id: 'accept', label: 'Allow', allows: true },
@@ -10,22 +10,20 @@ const CHOICES = [
   { id: 'decline', label: 'Deny', allows: false },
 ];
 
-/** What a request is answered with where the user is not asked: it asks nothing, or they have said since not to be */
-export function answerWithoutAsking({ method, params }: CodexRequest, { approvals }: CodexSettings): object | undefined {
-  if (method === 'item/tool/requestUserInput') return params.questions.length === 0 ? UNANSWERED[method] : undefined;
-  return approvals === 'auto_review' ? { decision: 'acceptForSession' } : undefined;
-}
+/** Whether it is a question with none in it */
+export const asksNothing = ({ method, params }: CodexRequest): boolean =>
+  method === 'item/tool/requestUserInput' && params.questions.length === 0;
 
-/** What the user is asked. `filesOf` has the files of an item, which a request to change them does not name */
-export function requestFor({ method, params }: CodexRequest, filesOf: (itemId: string) => string[]): AskedRequest {
-  if (method === 'item/tool/requestUserInput') return questionsFor(params.questions);
+/** What the user is asked. What Codex's own reviewer may decide, it is asked and not they, so what comes here is theirs to answer */
+export function requestFor({ method, params }: CodexRequest, { agent, files }: Asker): AskedRequest {
+  const who = agent ? (agent.name ? `${agent.name}, an agent Codex started,` : 'An agent Codex started') : 'Codex';
+  if (method === 'item/tool/requestUserInput') return questionsFor(params.questions, who);
   const reason = params.reason ? { reason: params.reason } : {};
   if (method === 'item/fileChange/requestApproval') {
-    const files = filesOf(params.itemId);
     const more = params.grantRoot ? { andAnythingUnder: params.grantRoot } : {};
     return {
       kind: 'permission',
-      title: 'Codex wants to change files',
+      title: `${who} wants to change files`,
       about: files.join(', ') || 'File changes',
       tool: 'file_change',
       input: { files, ...more },
@@ -36,7 +34,7 @@ export function requestFor({ method, params }: CodexRequest, filesOf: (itemId: s
   const { command, cwd, networkApprovalContext: network } = params;
   return {
     kind: 'permission',
-    title: network ? `Codex wants to connect to ${network.host}` : 'Codex wants to run a command',
+    title: network ? `${who} wants to connect to ${network.host}` : `${who} wants to run a command`,
     about: network?.host || command || 'A command',
     tool: 'command',
     input: { ...(command && { command }), ...(cwd && { cwd }) },
@@ -53,11 +51,11 @@ export function resultOf(request: CodexRequest, answer: RequestAnswer): object {
 }
 
 /** Questions the chat can ask, or fields to fill in where an answer is not to be kept in it */
-function questionsFor(questions: CodexQuestion[]): AskedRequest {
+function questionsFor(questions: CodexQuestion[], who: string): AskedRequest {
   if (questions.some(({ isSecret }) => isSecret)) {
     return {
       kind: 'input',
-      title: 'Codex needs your input',
+      title: `${who} needs your input`,
       fields: questions.map(({ id, question, isSecret, options }) => ({
         id,
         label: question,

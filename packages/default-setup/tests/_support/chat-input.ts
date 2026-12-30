@@ -21,6 +21,7 @@ const AGENT: AgentInfo = {
   id: 'claude-code',
   name: 'Claude Code',
   settings: { type: 'object', properties: {} },
+  atOnce: [],
   commands: [{ name: 'goal', description: 'Work until it is reached', usage: '<goal>' }],
   install: '',
   signIn: '',

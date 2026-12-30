@@ -3,12 +3,17 @@ import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { settles } from '@apackdev/sdk/testing';
-import type { SessionAt, ToolUse } from '#features/agents/be/provider.ts';
-import { connect } from '#features/agents/be/providers/codex/app-server.ts';
+import type { SessionAt, ToolUse, TurnInput } from '#features/agents/be/provider.ts';
+import { connect, type Asker } from '#features/agents/be/providers/codex/app-server.ts';
 import { codexAgent } from '#features/agents/be/providers/codex/index.ts';
-import type { CodexNotification, CodexQuestion, CodexRequest, CommandAction } from '#features/agents/be/providers/codex/protocol.ts';
-import { answerWithoutAsking, requestFor, resultOf } from '#features/agents/be/providers/codex/requests.ts';
-import type { CodexSettings } from '#features/agents/be/providers/codex/settings.ts';
+import type {
+  CodexNotification,
+  CodexQuestion,
+  CodexRequest,
+  CodexThread,
+  CommandAction,
+} from '#features/agents/be/providers/codex/protocol.ts';
+import { asksNothing, requestFor, resultOf } from '#features/agents/be/providers/codex/requests.ts';
 import { createToolReader } from '#features/agents/be/providers/codex/tools.ts';
 import { settingsOf } from '#features/agents/be/settings-schema.ts';
 import type { RequestAnswer } from '#features/agents/be/types.ts';
@@ -67,19 +72,50 @@ describe('its settings', () => {
     expect([...askedOf('thread/fork'), ...askedOf('thread/resume')]).toEqual([]);
   });
 
-  it('answer what it asks once the user has handed that to its reviewer, also in the turn that goes on', async () => {
-    const settings = { ...settingsOf(codexAgent.settings) };
-    const { heard, sink } = listener();
-    const text = 'run one then run two then say done';
-    const running = await codexAgent.start(
-      { cwd: work.folder, addDirs: [], text, images: [], plan: false, settings: () => settings },
-      sink,
-    );
-    const { id } = await heard.asks();
-    settings.approvals = 'auto_review';
-    running.answer(id, { kind: 'permission', choice: 'accept' });
-    expect(await heard.ended).toEqual({ outcome: 'done' });
-    expect(heard.states).toEqual(['running', 'ok', 'running', 'ok']);
+  describe('of who decides on what the sandbox does not allow', () => {
+    /** Has it take a turn whose settings the spec may change while it runs */
+    async function tunable(text: string, over: Partial<TurnInput> = {}) {
+      const settings = settingsOf(codexAgent.settings);
+      const { heard, sink } = listener();
+      const turnOf = { cwd: work.folder, addDirs: [], text, images: [], plan: false, settings: () => settings, ...over };
+      return { heard, settings, running: await codexAgent.start(turnOf, sink) };
+    }
+
+    it('are told to a turn under way as they change, and once. What it has asked by then stays with the user', async () => {
+      const { heard, settings, running } = await tunable('run one then run two then say done');
+      await running.retune();
+      const { id } = await heard.asks();
+      settings.approvals = 'auto_review';
+      await running.retune();
+      await running.retune();
+      expect(askedOf('turn/settings/update')).toEqual([{ threadId: heard.ref, turnId: heard.turn, approvalsReviewer: 'auto_review' }]);
+      running.answer(id, { kind: 'permission', choice: 'accept' });
+      expect(await heard.ended).toEqual({ outcome: 'done' });
+      expect(heard.states).toEqual(['running', 'ok', 'running', 'ok']);
+      await expect(heard.asks()).rejects.toThrow('asked nothing');
+    });
+
+    it('go with the turn that carries a plan out, where they change while the plan waits', async () => {
+      const { heard, settings, running } = await tunable('plan a house then run one then say built', { plan: true });
+      const { id } = await heard.asks();
+      settings.approvals = 'auto_review';
+      await running.retune();
+      running.answer(id, { kind: 'plan', decision: 'approve' });
+      await running.retune();
+      expect(await heard.ended).toEqual({ outcome: 'done' });
+      expect(askedOf('turn/start').map(({ approvalsReviewer }) => approvalsReviewer)).toEqual(['user', 'auto_review']);
+      expect(askedOf('turn/settings/update')).toEqual([]);
+    });
+
+    it('are said not to be taken by a version that can not be told', async () => {
+      work.fakes.beOlder();
+      const { heard, settings, running } = await tunable('wait go then say done');
+      settings.approvals = 'auto_review';
+      await expect(running.retune()).rejects.toThrow('unknown variant `turn/settings/update`');
+      await running.retune();
+      work.fakes.release('go');
+      expect(await heard.ended).toEqual({ outcome: 'done' });
+    });
   });
 });
 
@@ -151,55 +187,131 @@ describe('the app server', () => {
     expect(await waiting.ended).toEqual({ outcome: 'done' });
     expect(await (await turn('say one', { ref: waiting.ref })).ended).toEqual({ outcome: 'done' });
   });
+});
 
-  it('is answered whatever it asks: by the turn it is for, or for nobody, or that the app does not know it', async () => {
+describe('what the app server asks', () => {
+  /** The threads that agents of Codex's own work in, but for `nobody`, whose turn is over */
+  const threads: Record<string, Partial<CodexThread>> = {
+    'nobody': {},
+    'agent-1': { parentThreadId: 'thread-1', agentNickname: 'Ada', agentRole: 'worker' },
+    'agent-2': { parentThreadId: 'agent-1', agentRole: 'explorer' },
+    'agent-3': { parentThreadId: 'thread-1' },
+  };
+  const command = (id: number, threadId: string) => ({
+    id,
+    method: 'item/commandExecution/requestApproval',
+    params: { threadId, itemId: `tool-${id}`, command: 'ls' },
+  });
+  const settled = (requestId: number, threadId: string) => ({ method: 'serverRequest/resolved', params: { threadId, requestId } });
+
+  /** Listens to `thread-1` of a server that says these lines each time it is told a name, a list of them for each */
+  async function listening(...said: object[][]) {
     const program = join(work.folder, 'codex.cjs');
-    const question = { id: 'store', header: 'Store', question: 'Which store?', isOther: true, isSecret: false, options: null };
-    const requests = [
-      { id: 1, method: 'item/commandExecution/requestApproval', params: { threadId: 'thread-1', itemId: 'tool-1', command: 'ls' } },
-      { id: 2, method: 'item/fileChange/requestApproval', params: { threadId: 'nobody', itemId: 'tool-1' } },
-      { id: 3, method: 'item/tool/requestUserInput', params: { threadId: 'nobody', itemId: 'tool-1', questions: [question] } },
-      { id: 4, method: 'item/tool/call', params: { threadId: 'thread-1' } },
-    ];
-    // It asks all of it once it is told a name, and says each answer it gets back as a message of the thread
+    // It says each answer it gets as a message of the thread, for the spec to hear
     await writeFile(
       program,
       `#!${process.execPath}
+const said = ${JSON.stringify(said)};
 const say = (message) => console.log(JSON.stringify(message));
 const tell = (text) => say({ method: 'item/completed', params: { threadId: 'thread-1', item: { type: 'agentMessage', id: '1', text } } });
 require('node:readline').createInterface({ input: process.stdin }).on('line', (line) => {
-  const { method, id } = JSON.parse(line);
+  const { method, id, params } = JSON.parse(line);
   if (method === undefined) tell(line);
-  else if (id !== undefined) say({ id, result: {} });
-  if (method === 'thread/name/set') for (const request of ${JSON.stringify(requests)}) say(request);
+  else if (id !== undefined) say({ id, result: method === 'thread/read' ? { thread: ${JSON.stringify(threads)}[params.threadId] } : {} });
+  if (method === 'thread/name/set') said.shift().forEach(say);
 });
 `,
       { mode: 0o700 },
     );
     featureSettingsOf('agents').set({ path: ['agents', 'codex'], value: { program } });
     const server = await connect();
-    const asked: CodexRequest[] = [];
-    const answers: object[] = [];
+    const asked: Array<Asker & { id: number }> = [];
+    const answers: Array<{ id: number }> = [];
+    const resolved: number[] = [];
     const heard = ({ method, params }: CodexNotification) => {
       if (method === 'item/completed' && params.item.type === 'agentMessage') answers.push(JSON.parse(params.item.text));
+      else if (method === 'serverRequest/resolved') resolved.push(params.requestId);
     };
-    server.listen('thread-1', { heard, asked: (request) => asked.push(request), gone: () => undefined });
-    await server.request('thread/name/set', { threadId: 'thread-1', name: 'go' });
+    const stop = server.listen('thread-1', { heard, asked: ({ id }, by) => asked.push({ id, ...by }), gone: () => undefined });
+    const goOn = () => server.request('thread/name/set', { threadId: 'thread-1', name: 'go on' });
+    return { server, asked, answers, resolved, stop, goOn };
+  }
+  const byId = (a: { id: number }, b: { id: number }) => a.id - b.id;
 
-    await settles(() => expect(answers).toHaveLength(3));
-    expect(asked.map(({ id }) => id)).toEqual([1]);
-    expect(answers).toEqual([
+  it('is answered whatever it is: by the turn it is for, or for nobody, or that the app does not know it', async () => {
+    const question = { id: 'store', header: 'Store', question: 'Which store?', isOther: true, isSecret: false, options: null };
+    const { server, asked, answers, goOn } = await listening([
+      command(1, 'thread-1'),
+      { id: 2, method: 'item/fileChange/requestApproval', params: { threadId: 'nobody', itemId: 'tool-1' } },
+      { id: 3, method: 'item/tool/requestUserInput', params: { threadId: 'nobody', itemId: 'tool-1', questions: [question] } },
+      { id: 4, method: 'item/tool/call', params: { threadId: 'thread-1' } },
+      command(5, 'a thread it does not know'),
+    ]);
+    await goOn();
+    await settles(() => expect(answers).toHaveLength(4));
+    expect(asked).toEqual([{ id: 1, files: [] }]);
+    expect(answers.toSorted(byId)).toEqual([
       { id: 2, result: { decision: 'decline' } },
       { id: 3, result: { answers: {} } },
       { id: 4, error: { code: -32601, message: 'apack does not answer item/tool/call' } },
+      { id: 5, result: { decision: 'decline' } },
     ]);
     server.answer(1, { decision: 'accept' });
     await settles(() => expect(answers.at(-1)).toEqual({ id: 1, result: { decision: 'accept' } }));
   });
+
+  it('for an agent that Codex started goes to the turn that agent works for, with what it is called', async () => {
+    const changes = [{ path: 'a.txt', kind: { type: 'add' }, diff: '' }];
+    const { server, asked, answers, stop, goOn } = await listening([
+      command(1, 'agent-1'),
+      {
+        method: 'item/started',
+        params: { threadId: 'agent-2', item: { type: 'fileChange', id: 'tool-2', status: 'inProgress', changes } },
+      },
+      { id: 2, method: 'item/fileChange/requestApproval', params: { threadId: 'agent-2', itemId: 'tool-2' } },
+      command(3, 'agent-3'),
+    ]);
+    await goOn();
+    await settles(() => expect(asked).toHaveLength(3));
+    expect(asked.toSorted(byId)).toEqual([
+      { id: 1, agent: { name: 'Ada (worker)' }, files: [] },
+      { id: 2, agent: { name: 'explorer' }, files: ['a.txt'] },
+      { id: 3, agent: { name: undefined }, files: [] },
+    ]);
+    server.answer(2, { decision: 'accept' });
+    await settles(() => expect(answers).toEqual([{ id: 2, result: { decision: 'accept' } }]));
+
+    // The turn ends, and the agents work on: nobody answers them any more
+    stop();
+    server.listen('thread-1', {
+      heard: ({ method, params }) => {
+        if (method === 'item/completed' && params.item.type === 'agentMessage') answers.push(JSON.parse(params.item.text));
+      },
+      asked: () => undefined,
+      gone: () => undefined,
+    });
+    await settles(() => expect(answers).toHaveLength(3));
+    expect(answers.slice(1).toSorted(byId)).toEqual([1, 3].map((id) => ({ id, result: { decision: 'decline' } })));
+  });
+
+  it('for such an agent is over for the turn once Codex says that it waits no more, and not asked at all where it says so at once', async () => {
+    const { asked, answers, resolved, stop, goOn } = await listening(
+      [command(1, 'agent-1'), settled(1, 'agent-1'), command(2, 'agent-1')],
+      [settled(2, 'agent-1'), command(3, 'thread-1')],
+    );
+    await goOn();
+    await settles(() => expect(asked.map(({ id }) => id)).toEqual([2]));
+    expect(resolved).toEqual([]);
+    await goOn();
+    await settles(() => expect(asked.map(({ id }) => id)).toEqual([2, 3]));
+    expect(resolved).toEqual([2]);
+    stop();
+    expect(answers).toEqual([]);
+  });
 });
 
 describe('what it asks', () => {
-  const settings = settingsOf(codexAgent.settings) as unknown as CodexSettings;
+  const itself: Asker = { files: [] };
   const ofTurn = { threadId: 'thread-1', turnId: 'turn-1', itemId: 'item-1' };
   const question = (id: string, options: string[] = [], over: Partial<CodexQuestion> = {}): CodexQuestion => ({
     id,
@@ -222,8 +334,10 @@ describe('what it asks', () => {
       method: 'item/fileChange/requestApproval',
       params: { ...ofTurn, reason: 'outside the folder', grantRoot: '/etc' },
     };
-    expect(requestFor(request, (item) => (item === 'item-1' ? ['/etc/hosts'] : []))).toMatchObject({
+    expect(requestFor(request, { files: ['/etc/hosts'] })).toMatchObject({
       kind: 'permission',
+      title: 'Codex wants to change files',
+      about: '/etc/hosts',
       reason: 'outside the folder',
       input: { files: ['/etc/hosts'], andAnythingUnder: '/etc' },
       choices: [{ allows: true }, { id: 'acceptForSession', allows: true }, { allows: false }],
@@ -236,10 +350,21 @@ describe('what it asks', () => {
       method: 'item/commandExecution/requestApproval',
       params: { ...ofTurn, command: 'npm install', networkApprovalContext: { host: 'registry.npmjs.org' } },
     };
-    expect(requestFor(request, () => [])).toMatchObject({
+    expect(requestFor(request, itself)).toMatchObject({
       title: 'Codex wants to connect to registry.npmjs.org',
       input: { command: 'npm install' },
     });
+  });
+
+  it('is said to be for an agent it started, by its name where it has one', () => {
+    const request: CodexRequest = {
+      id: 1,
+      method: 'item/commandExecution/requestApproval',
+      params: { ...ofTurn, command: 'make it' },
+    };
+    const titleFor = (agent: Asker['agent']) => requestFor(request, { agent, files: [] });
+    expect(titleFor({ name: 'Ada (worker)' })).toMatchObject({ title: 'Ada (worker), an agent Codex started, wants to run a command' });
+    expect(titleFor({})).toMatchObject({ title: 'An agent Codex started wants to run a command' });
   });
 
   it.each<[string, CodexQuestion[], RequestAnswer, object]>([
@@ -279,7 +404,7 @@ describe('what it asks', () => {
 
   it('is a form where an answer is a secret, which is asked for apart from the conversation', () => {
     const request = questions(question('token', [], { isSecret: true }), question('region', ['EU', 'US']));
-    expect(requestFor(request, () => [])).toEqual({
+    expect(requestFor(request, itself)).toEqual({
       kind: 'input',
       title: 'Codex needs your input',
       fields: [
@@ -301,8 +426,8 @@ describe('what it asks', () => {
   });
 
   it('is nothing to ask of the user where no question is in it', () => {
-    expect(answerWithoutAsking(questions(), settings)).toEqual({ answers: {} });
-    expect(answerWithoutAsking(questions(question('store')), { ...settings, approvals: 'auto_review' })).toBeUndefined();
+    expect(asksNothing(questions())).toBe(true);
+    expect(asksNothing(questions(question('store')))).toBe(false);
   });
 });
 

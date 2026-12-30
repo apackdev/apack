@@ -188,15 +188,15 @@ const everyAgents: Readonly<Record<string, SlashCommand>> = {
   },
 
   'bypass': {
-    description: 'Let the agent do everything without asking, or have it ask again',
+    description: 'Let the agent do nearly everything without asking, or have it ask again',
     run(_text, { thread, session }) {
       const { provider, settings } = sessionById(session)!;
-      const { bypass, settings: schema } = providerOf(provider);
+      const { name, bypass, bypassMeans, settings: schema } = providerOf(provider);
       const now = settingsOf(schema, settings);
       const isOn = Object.entries(bypass).every(([setting, value]) => isDeepStrictEqual(now[setting], value));
       const change = isOn ? Object.fromEntries(Object.keys(bypass).map((setting) => [setting, null])) : bypass;
       changeSettings({ threadId: thread, agent: provider, change }, saying);
-      return isOn ? 'The agent asks for permission again.' : 'The agent no longer asks for permission in this thread.';
+      return isOn ? 'The agent asks for permission again.' : `In this thread, ${name} ${bypassMeans}.`;
     },
   },
 

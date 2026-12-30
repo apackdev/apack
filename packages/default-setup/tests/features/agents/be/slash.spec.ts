@@ -12,7 +12,7 @@ import type { IdOf } from '@apackdev/sdk/define';
 import { threadQueries, threadCommands } from '#features/threads/be/repository/index.ts';
 import { settingsOf } from '#generated/settings.ts';
 import { writeAnew } from '../../../_support/shipped-scripts.ts';
-import { agentsAtWork } from './_support/agents-at-work.ts';
+import { agentsAtWork, toldTo } from './_support/agents-at-work.ts';
 import { AGENTS, chatWith, inThread, scope, toldToFlows, type Chat } from './_support/chats.ts';
 
 const work = agentsAtWork();
@@ -230,14 +230,12 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     expect(asked).toEqual([expect.stringContaining('[User] say hello\n\n[Assistant] hello')]);
   });
 
-  it('/bypass has it ask for nothing, and ask again', async () => {
+  it('/bypass has it ask for as little as it can, says what it asks about all the same, and has it ask again', async () => {
     const one = chat(strict);
-    one.say('run make it then say done');
-    await one.asked();
-    type(one.thread, '/bypass');
-    expect(await one.quiet()).toMatchObject({ state: 'done' });
-    expect(one.shown()).toContain('assistant: The agent no longer asks for permission in this thread.');
+    expect((await one.types('/bypass')).text).toBe(`In this thread, ${provider.name} ${provider.bypassMeans}.`);
     expect(one.session().settings).toMatchObject(provider.bypass);
+    one.say('run make it then say done');
+    expect(await one.quiet()).toMatchObject({ state: 'done' });
     expect((await one.types('/bypass')).text).toBe('The agent asks for permission again.');
     for (const setting of Object.keys(provider.bypass)) expect(one.session().settings).not.toHaveProperty(setting);
   });
@@ -271,6 +269,26 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     expect(goal()).toBeUndefined();
   });
 
+  it.runIf(provider.towardsGoal)('/goal says what it may do for that, from there on and until it is paused', async () => {
+    const one = chat(strict);
+    const allowed = `While it works on this goal, ${provider.name} ${provider.bypassMeans}.`;
+    one.say('wait go then run one then wait further then run two then say done');
+    await settles(() => expect(toldTo(work.fakes)).toContain('wait go'));
+    expect((await one.types('/goal say GOAL_MET')).text).toBe(`After this turn, the agent starts on this goal: say GOAL_MET\n\n${allowed}`);
+    const timesTold = () => toldTo(work.fakes).match(/set_permission_mode/g)?.length;
+    await settles(() => expect(timesTold()).toBe(1));
+    work.fakes.release('go');
+    await settles(() => expect(one.shown().join()).toContain('[ok]'));
+    await one.types('/goal pause');
+    await settles(() => expect(timesTold()).toBe(2));
+    work.fakes.release('further');
+    expect((await one.asked()).request).toMatchObject({ about: 'two' });
+    one.stop();
+    await one.quiet();
+    expect((await one.types('/goal say GOAL_MET')).text).toBe(allowed);
+    expect(await one.quiet()).toMatchObject({ state: 'done' });
+  });
+
   it('/goal takes it back at any of its words for that, alone', async () => {
     const one = chat();
     for (const word of ['clear', 'stop', 'off', 'reset', 'none', 'cancel']) {
@@ -293,8 +311,8 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     type(one.thread, '/goal wait go then say GOAL_MET');
     await settles(() => expect(goal()).toMatchObject({ turns: 1 }));
     const [first] = one.turns();
-    expect((await one.types('/goal wait further then say GOAL_MET')).text).toBe(
-      'After this turn, the agent starts on this goal: wait further then say GOAL_MET',
+    expect((await one.types('/goal wait further then say GOAL_MET')).text).toMatch(
+      /^After this turn, the agent starts on this goal: wait further then say GOAL_MET(\n|$)/,
     );
     expect(goal()).toMatchObject({ text: 'wait further then say GOAL_MET', state: 'active', turns: 0, first: first.id });
 

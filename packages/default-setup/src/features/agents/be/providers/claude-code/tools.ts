@@ -33,8 +33,6 @@ export function isEdit(tool: string): boolean {
   return kind === 'write' || kind === 'edit';
 }
 
-export const asksTheUser = (tool: string) => QUESTIONS.has(tool);
-
 export function createToolReader(sink: Pick<TurnSink, 'tool' | 'changed'>) {
   /** The tools that are running, each with the file it was told to change where it is one that does */
   const running = new Map<string, string | undefined>();
@@ -46,7 +44,7 @@ export function createToolReader(sink: Pick<TurnSink, 'tool' | 'changed'>) {
 
   return {
     called({ id, name, input = {} }: ToolUseBlock): void {
-      if (!id || asksTheUser(name)) return;
+      if (!id || QUESTIONS.has(name)) return;
       const file = FILE_FIELDS.map((field) => input[field]).find((value) => typeof value === 'string');
       running.set(id, isEdit(name) ? (file as string | undefined) : undefined);
       shown.add(id);

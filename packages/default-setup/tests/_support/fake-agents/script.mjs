@@ -6,12 +6,16 @@
 //   say <words>                      streams the words
 //   think <words>                    streams them as its thinking
 //   read <file>                      uses a tool that needs nobody's permission
-//   run <command> & <command> …      asks to run the commands, all at once, and says each ran; nothing is run
-//   write <file> <words>             writes the file with its tool, asking first where its settings say to
+//   run <command> & <command> …      asks to run the commands, all at once, and says each ran; nothing is run. One that
+//                                    begins with `dangerously` it asks about whatever it is set to
+//   write <file> <words>             writes the file with its tool, asking first where its settings say to; and where it is
+//                                    git's, or outside its folder, unless it may do anything
 //   make <file> <words>              has a command write the file, which says nothing of what it wrote
 //   ask <question>? <option>, …      asks the user, and says what they chose
 //   wonder <question>? <option>, …   asks the user, and goes on without an answer at `release('wonder')`
 //   confide <what>                   asks for a secret and where it is for, and says which it was given (Codex alone)
+//   delegate <step>                  has an agent of its own do the step, a `read`, `run` or `write`, which asks as it does
+//                                    itself, and waits for that
 //   plan <words>                     hands over a plan; what follows is done once it is approved
 //   wait <name>                      goes on once the spec says so (`release`)
 //   recall                           says every message its session holds, which a fork or a revert has cut
@@ -28,7 +32,7 @@ import { fileURLToPath } from 'node:url';
 /** The folder the fakes were installed in: their journal, and the files `release` leaves */
 export const HOME = path.dirname(fileURLToPath(import.meta.url));
 
-const VERBS = new Set('say think read run write make ask wonder confide plan wait recall look rules mumble fail die'.split(' '));
+const VERBS = new Set('say think read run write make ask wonder confide delegate plan wait recall look rules mumble fail die'.split(' '));
 
 /** Between two words of a reply: long enough for them to arrive apart, short enough for nobody to wait on */
 const WORD_MS = 5;
@@ -56,6 +60,20 @@ export function fileIn(words, cwd) {
   const [file, ...content] = words.split(' ');
   return { file: path.resolve(cwd, file), content: `${content.join(' ')}\n` };
 }
+
+/** Whether a command is one of those that no setting has an agent run unasked: it may take what can't be brought back */
+export const isGrave = (command) => command.startsWith('dangerously');
+
+/** Where a file is for an agent that works in `folders`: in one of them, in what git keeps there, or in none */
+export function placeOf(file, folders) {
+  const places = folders.map((folder) => path.relative(folder, file));
+  const within = places.find((place) => !place.startsWith('..') && !path.isAbsolute(place));
+  if (within === undefined) return 'outside';
+  return within.split(path.sep)[0] === '.git' ? 'git' : 'inside';
+}
+
+/** Whether it is a version that can't be told in the middle of a turn what to ask about */
+export const isOld = () => fs.existsSync(path.join(HOME, 'old'));
 
 /** An `ask` step's question and its options */
 export function questionIn(words) {

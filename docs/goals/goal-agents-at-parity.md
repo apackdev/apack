@@ -18,7 +18,7 @@ without the owner's word, copy nothing from pull request 390, and publish, push 
 
 # Agents at parity with their own apps
 
-Status: proposed, 2026-12-30. Nothing of it is implemented.
+Status: phase 1 is under way since 2026-12-30.
 
 ## Scope
 
@@ -61,15 +61,16 @@ Entry points: `packages/default-setup/src/features/agents` (`be/provider.ts`, `b
 
 ## Current handoff
 
-- Nothing is written of it, and no branch of it exists. This document,
+- Phase 1 is under way on the branch `session/agents-parity-plan`, which has this document,
   [the design](../plans/agent-sessions-that-stay-open.md) and
-  [the decision](../references/adr/agents-by-their-own-protocol.md) wait for the owner's word.
-- Next is phase 1: a script that records the real programs, and nine changes that need nothing of each other and nothing of
-  the later phases.
-- The script starts the installed programs, which takes the owner's word once ([open decision 1](#open)). Until then *What
-  Claude Code asks all the same*, *What Codex asks all the same*, *What is read and fetched unasked*, *Taking a Codex thread
-  back*, *Why nothing happens* and *A wide table* can be written, by what is documented. All but the last are done once
-  [their recording](../plans/agent-sessions-that-stay-open.md#recordings-of-the-real-programs) shows it.
+  [the decision](../references/adr/agents-by-their-own-protocol.md) too.
+- Written, by what is documented, and passing with the fake programs: *What Claude Code asks all the same* and *What Codex
+  asks all the same*.
+- Next, by what is documented: *What is read and fetched unasked*, *Taking a Codex thread back*, *Why nothing happens* and *A
+  wide table*. Then the script.
+- The script starts the installed programs, which takes the owner's word once ([open decision 1](#open)). All that is written
+  but *A wide table* is done once [its recording](../plans/agent-sessions-that-stay-open.md#recordings-of-the-real-programs)
+  shows it, and the other changes begin with theirs.
 
 ## Decisions
 
@@ -121,7 +122,7 @@ Desktop, "CLI" Claude Code in a terminal.
 
 | | What a person can do | Elsewhere | Here with Claude Code, 2026-12-30 | Here with Codex |
 |---|---|---|---|---|
-| **1** | Be asked what the agent still asks in the mode they chose | both | The app says yes in their place, in *Edits*, where a thread starts, and in *Everything* | With *Approvals* on *Auto-review*, the app allows what still comes for the whole session. What an agent asks that Codex started, it refuses |
+| **1** | Be asked what the agent still asks in the mode they chose | both | Written, to be recorded: asked with its reason, and another mode holds at once | Written, to be recorded: asked, for an agent that Codex started too. *Auto-review* holds at once, from 0.156.0 on |
 | | Be asked before it reads elsewhere, and before it fetches from a site | both | Never asked, in any mode | It reads all. Its commands have no network until that is switched on, and it searches the web, in cached pages, from the start |
 | | Be asked before a repository's own programs run | CLI | Never asked. Its hooks and its MCP servers start with the first turn | Never asked, and the first turn can mark the repository as trusted |
 | | Take a conversation back, or go on from the middle of it | both | Done | Broken since Codex 0.156.0: it starts again, and is told what is left |
@@ -176,22 +177,21 @@ Desktop, "CLI" Claude Code in a terminal.
 recordings an oldest version of each agent (decision 10). And nine changes, each by itself, which are done once the recording
 shows what they go by:
 
-- *What Claude Code asks all the same.* It asks about some things in every mode, and its documentation names them. In *Edits*
-  they are a file outside its folders, and files such as the hooks of git and what a shell runs as it starts; in
-  *Everything*, removing the home folder or the root, and what the person's own rules have it ask about. `isAllowed` in
-  `be/providers/claude-code/requests.ts` answers each with yes, and nobody sees it. A thread starts in *Edits*. So what the
-  program asks goes to the person with its reason, and `isAllowed` goes, but for the file a plan is written down in, until a
-  recording shows whether that is asked about. The program is told of another mode instead: `RunningTurn` gets `retune`,
-  called as a setting is changed, as an answer changes one, and as a goal begins, pauses or ends. How a running program is
-  brought into *Everything*, and which mode follows a plan, stands in
+- *What Claude Code asks all the same* (written). It asks about some things in every mode, and its documentation names them.
+  In *Edits* they are a file outside its folders, and files such as the hooks of git and what a shell runs as it starts; in
+  *Everything*, removing the home folder or the root, and what the person's own rules have it ask about. All it asks goes to
+  the person with its reason (`be/providers/claude-code/requests.ts`), but for the file a plan is written down in, until a
+  recording shows whether that is asked about. The program is told of another mode while it works (`retune` of
+  `RunningTurn`), as a setting is changed and as a goal begins, pauses or ends, and with the answer where that is what
+  changes it. How a running program is brought into *Everything*, and which mode follows a plan, stands in
   [the design](../plans/agent-sessions-that-stay-open.md#claude-codes-half). Choosing *Everything* also answers what is open,
   where the mode alone made it ask, which each request says (`decision_reason_type`). Another mode answers nothing.
-- *What Codex asks all the same.* While its own reviewer decides, `answerWithoutAsking` allows what still comes, for the
-  whole session, though its text doesn't say whether anything does. And what an agent asks that Codex started is refused, and
-  nobody hears of it (`leaveUnanswered` in `app-server.ts`). Both are asked in the turn, the second with the agent it is
-  from. Choosing *Auto-review* answers nothing that is open, as it does today with a yes: it says who decides, and allows
-  nothing by itself. `/bypass` and a goal, which takes a Claude Code session into *Everything*, say what is asked all the
-  same.
+- *What Codex asks all the same* (written). While its own reviewer decides, a person is still asked where a rule says that
+  one has to, and where the reviewer comes to no decision. And an agent that Codex started asks in a thread of its own, which
+  names the one it works for (`thread/read`). Both are asked in the turn, the second with what the agent is called
+  (`app-server.ts`). *Auto-review* is told to a turn under way (`turn/settings/update`, experimental, from 0.156.0 on), and
+  answers nothing that is open: it says who decides, and allows nothing by itself. `/bypass` and a goal, which takes a Claude
+  Code session into *Everything*, say what is asked all the same.
 - *What is read and fetched unasked.* `READ_ONLY_TOOLS` in `be/providers/claude-code/turn.ts` allows `Read` and `WebFetch`
   from the start, in every mode, as tools that Claude Code never asks about. By its documentation it asks before it reads
   most files outside its folders, and in *Edits* too before it fetches from a site that isn't allowed yet. With both let

@@ -26,8 +26,10 @@ export interface AgentProvider {
    * has a session made in a git worktree of its own, whose folder it says once it has it
    */
   readonly settings: SettingsSchema;
-  /** The settings under which it asks for no permission */
+  /** The settings under which it asks for as little as it can */
   readonly bypass: Readonly<Record<string, unknown>>;
+  /** What it does under them, and what it asks about all the same: the rest of a sentence that begins with its name */
+  readonly bypassMeans: string;
   /** What of them holds while it works towards a goal, for an agent that would stop to ask about each step */
   readonly towardsGoal?: Readonly<Record<string, unknown>>;
 
@@ -144,8 +146,13 @@ export interface TurnImage {
 
 /** A turn under way, for whoever has something to tell it */
 export interface RunningTurn {
-  /** What the user answered to something it asked, which goes on with the turn: an answer that says no stops it instead */
+  /**
+   * What the user answered to something it asked, which goes on with the turn: an answer that says no stops it instead.
+   * What the answer changed of the settings holds from there on
+   */
   answer(requestId: string, answer: RequestAnswer): void;
+  /** Has it go by what it is now set to ask about. Rejects where it does so from its next turn on, and not before */
+  retune(): Promise<void>;
   /** Has it stop where it is. The sink hears that it ended, once nothing of it runs any more */
   stop(): void;
 }

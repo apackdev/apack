@@ -8,20 +8,22 @@ import { windowIn } from './context.ts';
 import { claude, claudeEnv } from './program.ts';
 import { copyOf, idOf, resuming } from './session-ref.ts';
 import { hasReply, listSessions, readSession, renameSession } from './sessions.ts';
-import { claudeSettings } from './settings.ts';
+import { BYPASS, claudeSettings } from './settings.ts';
 import { converse, startTurn } from './turn.ts';
 
-const bypass = { permissionMode: 'bypassPermissions' };
+const bypass = { permissionMode: BYPASS };
 
 export const claudeCode: AgentProvider = {
   ...claude,
   settings: claudeSettings,
   bypass,
+  bypassMeans:
+    'does nearly everything without asking. It still asks before a command that could remove your home folder or the whole disk, and where your own permission rules say so',
   towardsGoal: bypass,
   start: startTurn,
   compact: ({ words, ...session }, sink) =>
     converse({ ...session, plan: true }, sink, {
-      opening: { args: ['--permission-mode', 'plan', ...resuming(session.ref)], content: `/compact ${words ?? ''}`.trim() },
+      opening: { args: resuming(session.ref), content: `/compact ${words ?? ''}`.trim() },
     }),
 
   // Both are a copy, which it makes as it takes the next turn

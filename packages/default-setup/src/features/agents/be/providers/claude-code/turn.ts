@@ -1,13 +1,24 @@
 // A turn of Claude Code: a process of its own, told one message, and read line by line until it is gone.
+import { randomUUID } from 'node:crypto';
+import { answerWhileWorking } from '@apackdev/sdk/progress';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { describeEnd, hearLines, startAgent, type AgentProcess } from '../../agent-process.ts';
 import { promptText } from '../../prompts.ts';
 import type { RunningTurn, TurnEnd, TurnImage, TurnInput, TurnSink } from '../../provider.ts';
 import { claude, claudeEnv } from './program.ts';
-import type { AssistantLine, ClaudeLine, ControlRequestLine, PermissionResult, ResultLine, UserLine } from './protocol.ts';
-import { isAllowed, requestFor, resultOf } from './requests.ts';
+import type {
+  AssistantLine,
+  ClaudeLine,
+  ControlRequestLine,
+  ControlResponseLine,
+  PermissionResult,
+  ResultLine,
+  UserLine,
+} from './protocol.ts';
+import { requestFor, resultOf, writesPlan } from './requests.ts';
 import { idOf, resuming } from './session-ref.ts';
 import { hasSession } from './sessions.ts';
+import { BYPASS } from './settings.ts';
 import { createToolReader, textOf } from './tools.ts';
 
 /** The tools that change nothing and reach nothing of the user's, which it never asks about */
@@ -29,6 +40,17 @@ const READ_ONLY_TOOLS = [
   'SyntheticOutput',
 ];
 
+/** The mode in which it makes a plan and changes nothing. Which one comes after that, the session is set to */
+const PLANNING = 'plan';
+
+/**
+ * Without it, a process goes into the mode that asks for the least only where it was started in it. That is all it does
+ * here: by its documentation plan mode asks for less with it too, but in a terminal alone
+ */
+const MAY_BYPASS = '--allow-dangerously-skip-permissions';
+/** What it says where it isn't started so: as root, by a version that doesn't know the flag */
+const MAY_NOT_BYPASS = /dangerously-skip-permissions/;
+
 /** What it says of a session it can't go on with, or not from where it is told to */
 const CAN_NOT_GO_ON = /No conversation found with session ID|No message found with message\.uuid|Failed to resume session/i;
 
@@ -44,14 +66,12 @@ interface Opening {
 
 export async function startTurn(turn: TurnInput, sink: TurnSink): Promise<RunningTurn> {
   const { ref, cwd, images, text } = turn;
-  const { model, effort, permissionMode, worktree } = turn.settings();
+  const { model, effort, worktree } = turn.settings();
   const advice = await promptText(turn.plan ? 'advice-planning' : 'advice-editing');
   const instructions = [turn.instructions, advice].filter(Boolean).join('\n\n');
   const args = [
     ...(model ? ['--model', String(model)] : []),
     ...(effort ? ['--effort', String(effort)] : []),
-    '--permission-mode',
-    turn.plan ? 'plan' : String(permissionMode),
     '--allowed-tools',
     ...READ_ONLY_TOOLS,
     ...(instructions ? ['--append-system-prompt', instructions] : []),
@@ -81,36 +101,70 @@ function contentOf(text: string, images: TurnImage[]): Content {
 }
 
 /**
- * Starts the CLI on `opening` and reads it to its end. Where the session that was to go on with is gone, it is started
- * once more, on `otherwise`.
+ * Starts the CLI on `opening` and reads it to its end. It is started once more where the session it was to go on with is
+ * gone, on `otherwise`; and without `MAY_BYPASS` where it ended over that.
  */
 export async function converse(
   { cwd, plan, settings }: Pick<TurnInput, 'cwd' | 'settings'> & { plan: boolean },
   sink: TurnSink,
   { opening, otherwise }: { opening: Opening; otherwise?: Opening },
 ): Promise<RunningTurn> {
+  const setTo = () => String(settings().permissionMode);
+  /** The mode it was last told to go into, and the one it is in as far as it said */
+  let told = plan ? PLANNING : setTo();
+  let mode = told;
+  let mayBypass = true;
+
   const begin = async ({ args, content }: Opening) => {
-    const started = await startAgent(claude, [...STREAMING, ...args], { cwd, env: claudeEnv });
+    if (!plan) told = mode = setTo();
+    const started = await startAgent(claude, [...STREAMING, '--permission-mode', mode, ...(mayBypass ? [MAY_BYPASS] : []), ...args], {
+      cwd,
+      env: claudeEnv,
+    });
     started.write({ type: 'control_request', request_id: 'initialize', request: { subtype: 'initialize', hooks: {} } });
     started.write({ type: 'user', message: { role: 'user', content }, parent_tool_use_id: null });
     return started;
   };
 
-  let cli = await begin(opening);
+  let beginning = begin(opening);
+  let cli = await beginning;
+  const beginAgain = async () => {
+    beginning = begin(opening);
+    cli = await beginning;
+  };
   let stopped = false;
-  let planning = plan;
   /** What each tool it asked about, and was not answered on, would be called with */
   const asked = new Map<string, Record<string, unknown>>();
+  /** What it was asked and has not answered */
+  const waiting = new Map<string, PromiseWithResolvers<Record<string, unknown>>>();
 
   const respond = (requestId: string, response: PermissionResult) =>
     cli.write({ type: 'control_response', response: { subtype: 'success', request_id: requestId, response } });
   const refuse = (requestId: string, error: string) =>
     cli.write({ type: 'control_response', response: { subtype: 'error', request_id: requestId, error } });
 
-  const askUser = ({ request_id: id, request: { subtype, tool_name: tool, input = {} } }: ControlRequestLine) => {
+  /** Asks something of it. One that is gone, or goes before it answers, has nothing to say */
+  const request = (what: { subtype: string; [field: string]: unknown }): Promise<Record<string, unknown>> => {
+    const id = randomUUID();
+    const answer = Promise.withResolvers<Record<string, unknown>>();
+    waiting.set(id, answer);
+    if (!cli.write({ type: 'control_request', request_id: id, request: what })) answer.resolve({});
+    return answerWhileWorking(answer.promise, { work: cli.work, what: claude.name });
+  };
+  const answered = ({ response }: ControlResponseLine) => {
+    const asker = waiting.get(response.request_id);
+    waiting.delete(response.request_id);
+    if (response.subtype === 'error') asker?.reject(new Error(response.error));
+    else asker?.resolve(response.response ?? {});
+  };
+
+  const askUser = ({ request_id: id, request: { subtype, tool_name: tool, input = {}, ...why } }: ControlRequestLine) => {
     if (subtype !== 'can_use_tool' || !tool) return void refuse(id, `apack does not answer ${subtype}`);
-    const { permissionMode } = settings();
-    const request = isAllowed(tool, input, permissionMode, planning) ? undefined : requestFor(tool, input, permissionMode);
+    const planning = mode === PLANNING;
+    const request =
+      planning && writesPlan(tool, input)
+        ? undefined
+        : requestFor({ ...why, tool_name: tool, input }, { permissionMode: setTo(), planning });
     if (!request) {
       respond(id, { behavior: 'allow', updatedInput: input });
       return;
@@ -129,12 +183,20 @@ export async function converse(
   };
 
   const takeTurn = async (): Promise<TurnEnd> => {
-    const end = await read(cli, sink, { ask, withdraw: (id) => asked.delete(id) });
-    if (stopped && end.outcome === 'failed') return { outcome: 'stopped' };
-    if (!otherwise || end.outcome !== 'failed' || !CAN_NOT_GO_ON.test(end.error)) return end;
-    cli = await begin(otherwise);
-    sink.startsOver(end.error);
-    otherwise = undefined;
+    const end = await read(cli, sink, { ask, answered, withdrawn: (id) => asked.delete(id), isIn: (now) => (mode = now) });
+    for (const { resolve } of waiting.values()) resolve({});
+    waiting.clear();
+    if (end.outcome !== 'failed') return end;
+    if (stopped) return { outcome: 'stopped' };
+    if (mayBypass && mode !== BYPASS && MAY_NOT_BYPASS.test(end.error)) {
+      mayBypass = false;
+      await beginAgain();
+    } else if (otherwise && CAN_NOT_GO_ON.test(end.error)) {
+      opening = otherwise;
+      otherwise = undefined;
+      await beginAgain();
+      sink.startsOver(end.error);
+    } else return end;
     if (stopped) cli.kill();
     return takeTurn();
   };
@@ -147,8 +209,21 @@ export async function converse(
       const input = asked.get(requestId);
       if (!input) return;
       asked.delete(requestId);
-      if (answer.kind === 'plan' && answer.decision === 'approve') planning = false;
-      respond(requestId, resultOf(answer, input));
+      const isPlanned = answer.kind === 'plan' && answer.decision === 'approve';
+      const next = mode === PLANNING && !isPlanned ? PLANNING : setTo();
+      respond(requestId, resultOf(answer, input, next === mode ? undefined : next));
+      told = mode = next;
+    },
+    async retune() {
+      const wanted = setTo();
+      // It plans until its plan is approved, and is told with that what it goes on in
+      if (mode === PLANNING || wanted === told) return;
+      told = wanted;
+      // One that is being started once more is told as soon as it can be
+      await beginning;
+      const { mode: now = wanted } = await request({ subtype: 'set_permission_mode', mode: wanted });
+      mode = String(now);
+      if (mode !== wanted) throw new Error(`It was told to go into the mode ${wanted}, and is in ${mode}`);
     },
     stop() {
       stopped = true;
@@ -172,12 +247,20 @@ const STREAMING = [
   'stdio',
 ];
 
+/** What it says beside what the turn does */
+interface Exchange {
+  /** It asks something, and waits */
+  ask(line: ControlRequestLine): void;
+  /** It waits for that no more */
+  withdrawn(requestId: string): void;
+  /** It answers what it was asked */
+  answered(line: ControlResponseLine): void;
+  /** The mode it is in from here on */
+  isIn(mode: string): void;
+}
+
 /** Reads what the CLI says to the turn's result, and on until it is gone */
-async function read(
-  cli: AgentProcess,
-  sink: TurnSink,
-  { ask, withdraw }: { ask: (line: ControlRequestLine) => void; withdraw: (requestId: string) => void },
-): Promise<TurnEnd> {
+async function read(cli: AgentProcess, sink: TurnSink, { ask, withdrawn, answered, isIn }: Exchange): Promise<TurnEnd> {
   const tools = createToolReader(sink);
   let result = undefined as ResultLine | undefined;
   /** What the session calls the user's message, and the last of the reply so far */
@@ -221,6 +304,7 @@ async function read(
   await hearLines(claude, cli, (line: ClaudeLine) => {
     switch (line.type) {
       case 'system':
+        if (line.permissionMode) isIn(line.permissionMode);
         if (line.subtype === 'init' && line.session_id) sink.session({ ref: line.session_id, cwd: line.cwd, model: line.model });
         break;
       case 'stream_event':
@@ -247,8 +331,11 @@ async function read(
       case 'control_request':
         ask(line);
         break;
+      case 'control_response':
+        answered(line);
+        break;
       case 'control_cancel_request':
-        withdraw(line.request_id);
+        withdrawn(line.request_id);
         sink.withdrawn(line.request_id);
         break;
       case 'result':

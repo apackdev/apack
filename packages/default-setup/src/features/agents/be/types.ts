@@ -73,9 +73,12 @@ export interface PermissionRequest {
   about: string;
   /** Why it has to, where it says */
   reason?: string;
+  /** Its settings alone have it ask: under those that have it ask for as little as it can, it would not */
+  bySettings?: true;
   tool: string;
   /** What it would call the tool with */
   input?: Record<string, unknown>;
+  /** The first is the one nearest to hand */
   choices: PermissionChoice[];
 }
 

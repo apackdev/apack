@@ -1,15 +1,18 @@
 import type { SettingsSchema } from '../../settings-schema.ts';
 
+/** The mode in which it asks for as little as it can */
+export const BYPASS = 'bypassPermissions';
+
 export const claudeSettings: SettingsSchema = {
   type: 'object',
   properties: {
     permissionMode: {
       type: 'string',
       title: 'Permissions',
-      description: 'What the agent may do without asking: only read, edit files too, or anything.',
+      description: 'What the agent may do without asking: only read, edit the files in its folder too, or nearly anything.',
       default: 'acceptEdits',
-      enum: ['default', 'acceptEdits', 'bypassPermissions'],
-      'x-labels': { default: 'Ask', acceptEdits: 'Edits', bypassPermissions: 'Everything' },
+      enum: ['default', 'acceptEdits', BYPASS],
+      'x-labels': { default: 'Ask', acceptEdits: 'Edits', [BYPASS]: 'Everything' },
       'x-control': 'segmented',
     },
     model: {

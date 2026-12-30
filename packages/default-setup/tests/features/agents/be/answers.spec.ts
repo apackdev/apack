@@ -1,4 +1,5 @@
 // What an agent asks the user in a thread, and what each answer comes to: whichever agent it is.
+import * as path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { settles } from '@apackdev/sdk/testing';
 import { addTurn, changeTurn, sessionById, turnById } from '#features/agents/be/repository.ts';
@@ -10,7 +11,7 @@ import { query, transact } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { threadQueries } from '#features/threads/be/repository/index.ts';
 import { agentsAtWork, toldTo } from './_support/agents-at-work.ts';
-import { AGENTS, askedIn, chatWith, permit, quietIn, reply, restartApp, shownIn } from './_support/chats.ts';
+import { AGENTS, askedIn, chatWith, permit, quietIn, reply, restartApp, shownIn, type Chat } from './_support/chats.ts';
 
 const work = agentsAtWork();
 
@@ -24,18 +25,22 @@ const planContentsOf = (thread: IdOf) =>
 /** How far each of them is */
 const plansOf = (thread: IdOf) => planContentsOf(thread).map(({ notes, status }) => `${notes}: ${status}`);
 
+/** Every request that is open, in the order it was asked, once there are as many */
+const allAsked = (of: Chat, count: number) =>
+  settles(() => {
+    const open = of.turns().at(-1)!.requests;
+    expect(open).toHaveLength(count);
+    return open.map(({ messageId, blockId }) => findOpenRequest(messageId, blockId)!);
+  });
+
+/** What a thread shows of what was asked in it */
+const askedLines = (of: Chat) => of.shown().filter((line) => line.startsWith('asked'));
+
 /** A turn of which nothing runs, the user having said no */
 const over = { state: 'stopped', requests: [], endedAt: expect.any(Number) };
 
 describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))('$name', ({ provider, free, strict }) => {
   const chat = (settings: Record<string, unknown> = strict) => chatWith(work, provider, settings);
-  /** Every request that is open, in the order it was asked */
-  const allAsked = (of: ReturnType<typeof chat>, count: number) =>
-    settles(() => {
-      const open = of.turns().at(-1)!.requests;
-      expect(open).toHaveLength(count);
-      return open.map(({ messageId, blockId }) => findOpenRequest(messageId, blockId)!);
-    });
 
   describe('a permission', () => {
     it('is asked in a message of its own, and what comes after it is said below', async () => {
@@ -90,14 +95,22 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       ]);
     });
 
-    it('is given to what waits for it once the thread is set to ask nothing', async () => {
+    it('is asked for an agent that it started, and said to be for that', async () => {
       const one = chat();
-      one.say('run one & two then run three then say done');
-      await allAsked(one, 2);
-      one.set(provider.bypass);
+      one.say('delegate run make it then say done');
+      const asked = await one.asked();
+      expect(asked.request).toMatchObject({ title: expect.stringMatching(/\ban agent .+ started\b/i), about: 'make it' });
+      permit(asked);
       expect(await one.quiet()).toMatchObject({ state: 'done' });
-      expect(one.shown().at(-1)).toBe('assistant: [ok] done');
-      expect(one.shown().filter((line) => line.startsWith('asked'))).toEqual(['asked: ✓ Approved — one', 'asked: ✓ Approved — two']);
+      expect(one.shown().at(-1)).toMatch(/done$/);
+    });
+
+    it('is asked for whatever the thread is set to, where no setting gives it', async () => {
+      const one = chat({ ...strict, ...provider.bypass });
+      one.say('run make it & dangerously make it then say done');
+      permit(await one.asked());
+      expect(await one.quiet()).toMatchObject({ state: 'done' });
+      expect(askedLines(one)).toEqual(['asked: ✓ Approved — dangerously make it']);
     });
 
     it('is asked for no more once it is given, over a restart of the app', async () => {
@@ -322,6 +335,38 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       expect(one.turns()).toMatchObject([over]);
       expect(await quietIn(threadId!)).toMatchObject({ state: 'done' });
     });
+  });
+});
+
+describe('what is open once the thread is set to ask for as little as its agent can', () => {
+  it.each([
+    { ...AGENTS[0], left: ['dangerously two'], since: 'its settings alone had it ask for the other' },
+    { ...AGENTS[1], left: ['one', 'dangerously two'], since: 'its reviewer decides on what it asks from then on' },
+  ])('stays the user s to answer, $provider.name: $left, since $since', async ({ provider, strict, left }) => {
+    const one = chatWith(work, provider, strict);
+    one.say('run one & dangerously two then run three then say done');
+    await allAsked(one, 2);
+    one.set(provider.bypass);
+    const open = await allAsked(one, left.length);
+    expect(open.map(({ request }) => 'about' in request && request.about)).toEqual(left);
+    for (const asked of open) permit(asked);
+    expect(await one.quiet()).toMatchObject({ state: 'done' });
+    expect(askedLines(one)).toEqual(['asked: ✓ Approved — one', 'asked: ✓ Approved — dangerously two']);
+    expect(one.shown().at(-1)).toBe('assistant: [ok] done');
+  });
+
+  it('is all of it where the thread is set to anything else', async () => {
+    const [{ provider, strict }] = AGENTS;
+    const one = chatWith(work, provider, strict);
+    one.say('write a.txt one then write b.txt two then say done');
+    const asked = await one.asked();
+    expect(asked.request).toMatchObject({ about: path.join(work.folder, 'a.txt') });
+    one.set({ permissionMode: 'acceptEdits' });
+    expect(one.turns()).toMatchObject([{ state: 'waiting' }]);
+    permit(asked);
+    // The second edit is one it was told to take by then
+    expect(await one.quiet()).toMatchObject({ state: 'done' });
+    expect(askedLines(one)).toHaveLength(1);
   });
 });
 
