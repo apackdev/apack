@@ -67,7 +67,8 @@ export const RESET_USAGE = [
   'Usage: apack db reset [--force] [options]',
   '',
   "Deletes all of the app's data, as Reset apack in Settings → Your data does: the database, the run history, the pictures",
-  'and files, and the stored API keys, which no backup holds: each is entered again in Settings → Providers.',
+  "and files, what was typed and isn't saved, and the stored API keys, which no backup holds: each is entered again in",
+  'Settings → Providers.',
   'apack creates its default data again on its next start, and shows onboarding. A running apack does that as soon as it hears.',
   "The packs stay, and aren't read: data that this apack or its packs can't read is deleted too.",
   '',
@@ -110,6 +111,7 @@ export async function dbReset(args: string[], io: DbIo): Promise<void> {
   if (history) io.out(`${deleting} the run history (${paths.runHistory})`);
   sayUnreadable(history);
   if (fs.existsSync(paths.media)) io.out(`${deleting} the pictures and files (${paths.media})`);
+  if (fs.existsSync(paths.drafts)) io.out(`${deleting} what was typed and isn't saved (${paths.drafts})`);
   const howMany = 'found' in keys ? `${keys.found.length} stored API key(s)` : 'the stored API keys';
   // Named, because no backup holds them: the provider and the account's label are what it takes to enter one again
   io.out(keepKeys ? `Keeping ${howMany} (--keep-keys)` : `${deleting} ${howMany}, which no backup holds:`);
@@ -120,7 +122,7 @@ export async function dbReset(args: string[], io: DbIo): Promise<void> {
     return;
   }
 
-  fs.rmSync(paths.media, { recursive: true, force: true, maxRetries: 5 });
+  for (const folder of [paths.media, paths.drafts]) fs.rmSync(folder, { recursive: true, force: true, maxRetries: 5 });
   if (history) emptyDatabase(paths.runHistory, { inUse });
   if (!keepKeys) secrets.clearAll();
   // The app's own database goes last: emptying that is what a running app hears

@@ -114,6 +114,12 @@ const electronAPI = {
     set: tells('attention:set'),
     onOpen: hears('attention:open'),
   },
+  drafts: {
+    read: asks('drafts:read'),
+    keep: asks('drafts:keep'),
+    onLeft: hears('drafts:left'),
+    erase: asks('drafts:erase'),
+  },
   protocolAction: {
     onAction: hears('protocol-action'),
   },

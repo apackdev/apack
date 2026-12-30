@@ -1448,22 +1448,24 @@ describe('apack db reset', () => {
   it('lists what it would delete, and deletes the data and stored keys only with --force', async () => {
     const dir = await appDataDir();
     const secretsFile = await withKey(dir);
-    const { media } = _appDataPaths(dir);
+    const { media, drafts } = _appDataPaths(dir);
     fs.mkdirSync(path.join(media, 'Document-a'), { recursive: true });
     fs.writeFileSync(path.join(media, 'Document-a', 'picture.png'), 'png');
+    fs.mkdirSync(drafts);
     const dry = await ok(['reset', '--data-dir', dir]);
     expect(dry.out).toContain('Would delete the database');
     expect(dry.out).toContain('  Document: 2');
     expect(dry.out).toMatch(/Would delete 1 stored API key\(s\)[\s\S]*Anthropic — Work/);
     expect(dry.out).toContain(`Would delete the run history (${_appDataPaths(dir).runHistory})`);
     expect(dry.out).toContain(`Would delete the pictures and files (${media})`);
-    expect(fs.existsSync(path.join(media, 'Document-a', 'picture.png'))).toBe(true);
+    expect(dry.out).toContain(`Would delete what was typed and isn't saved (${drafts})`);
+    expect([path.join(media, 'Document-a', 'picture.png'), drafts].filter((path) => fs.existsSync(path))).toHaveLength(2);
     expect(dry.out).toContain('Dry run: nothing was changed');
     expect(JSON.parse(fs.readFileSync(secretsFile, 'utf-8')).secrets).toHaveLength(1);
 
     const forced = await ok(['reset', '--force', '--data-dir', dir]);
     expect(forced.out).toContain('Reset.');
-    expect(fs.existsSync(media)).toBe(false);
+    expect([media, drafts].filter((folder) => fs.existsSync(folder))).toEqual([]);
     expect(JSON.parse(fs.readFileSync(secretsFile, 'utf-8')).secrets).toEqual([]);
     expect((await ok(['runs', '--data-dir', dir])).out, 'emptied in place, since a running app holds it open').not.toContain('flow');
     const after = await ok(['query', 'return query.allEntities({ includeTrashed: true }).ids()', '--data-dir', dir, '-o', 'json']);

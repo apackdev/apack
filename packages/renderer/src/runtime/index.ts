@@ -1,9 +1,9 @@
 import { createRendererClockLifecycle, type RendererClockLifecycle } from './clock.ts';
 // The renderer's side of the SDK's frontend port (bindFeHost): the app shell, the app's settings, what the window tells
-// and asks, its client to the API, its registered pack frontends, its shared clock, and its connection to the terminal
-// broker
+// and asks, its client to the API, its registered pack frontends, its shared clock, what was typed in it, and its
+// connection to the terminal broker
 import type { System } from '@apackdev/state';
-import { bindFeHost } from '@apackdev/sdk/runtime';
+import { bindFeHost, type FeHostRuntime } from '@apackdev/sdk/runtime';
 import type { _HostBridge } from '@apackdev/sdk/fe';
 import { feClient } from '@/transport/client';
 import { fePacks } from '@/runtime/packs';
@@ -34,9 +34,9 @@ export function disposeRendererRuntime(): void {
 
 /**
  * Binds the SDK's frontend port to this window's app, before the application actor is created (creating it already
- * builds its surfaces' state) and before any pack frontend runs. `application` gives the actor once it exists.
+ * builds its surfaces' state) and before any pack frontend runs. `stateSystem` gives the actor's system once it exists.
  */
-export function bindRendererHost(stateSystem: () => System | undefined): void {
+export function bindRendererHost(stateSystem: () => System | undefined, drafts?: FeHostRuntime['drafts']): void {
   const lifecycle = createRendererClockLifecycle();
   lifecycle.onDispose(windowPrompts.close);
   try {
@@ -51,6 +51,7 @@ export function bindRendererHost(stateSystem: () => System | undefined): void {
       prompts: windowPrompts,
       client: feClient,
       packs: fePacks,
+      ...(drafts && { drafts }),
       clock: lifecycle.clock,
       onDispose: (listener) => lifecycle.onDispose(listener),
       terminalViews: (target) => {

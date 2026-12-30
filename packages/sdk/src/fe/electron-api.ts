@@ -194,6 +194,20 @@ export interface _HostBridge {
     /** Hears of the one whose notification was clicked: in the main window, which is in front by then */
     onOpen: (callback: (key: string) => void) => () => void;
   };
+  /** What was typed in this window and isn't saved, which the app keeps on disk. Host-only: a feature has `useDraft` */
+  drafts: {
+    /**
+     * Those there are for this window, each by its name. `surface` is the one a popout shows. The main window's are also
+     * those of the popouts that have been closed
+     */
+    read: (surface?: string) => Promise<(readonly [name: string, draft: unknown])[]>;
+    /** Keeps one in the place of what was there under its name, or lets go of it (`undefined`). It rejects when it can't */
+    keep: (name: string, draft: unknown) => Promise<void>;
+    /** Hears that a popout was closed which has some, by the surface it showed: in the main window, which has them from its next start on */
+    onLeft: (callback: (surface: string) => void) => () => void;
+    /** Deletes those of every window, and keeps none until the app starts again, which it is about to: all of its data was erased */
+    erase: () => Promise<void>;
+  };
   protocolAction: {
     onAction: (callback: (data: { action: string; params: Record<string, string> }) => void) => () => void;
   };
@@ -277,10 +291,10 @@ export interface _AppUpdate {
 /**
  * The bridge as pack code sees it, which is what `window.electronAPI` is declared as.
  *
- * Host-only members (`backendPort`, `pageKeys`, `attention`, `update` and `apiStatus.openLogFile`) are omitted so pack
- * authors are not pointed at the host's own transport, keys, list, installer and logs.
+ * Host-only members (`backendPort`, `pageKeys`, `attention`, `drafts`, `update` and `apiStatus.openLogFile`) are omitted
+ * so pack authors are not pointed at the host's own transport, keys, list, files, installer and logs.
  */
-type PackFacingBridge = Omit<_HostBridge, 'backendPort' | 'pageKeys' | 'attention' | 'update'> & {
+type PackFacingBridge = Omit<_HostBridge, 'backendPort' | 'pageKeys' | 'attention' | 'drafts' | 'update'> & {
   apiStatus: Omit<_HostBridge['apiStatus'], 'openLogFile'>;
 };
 

@@ -42,6 +42,10 @@ export interface WindowAsks {
   'browser:get-state': _HostBridge['browser']['getState'];
   'browser:clear-data': _HostBridge['browser']['clearData'];
   'update:get': _HostBridge['update']['get'];
+
+  'drafts:read': _HostBridge['drafts']['read'];
+  'drafts:keep': _HostBridge['drafts']['keep'];
+  'drafts:erase': _HostBridge['drafts']['erase'];
 }
 
 /** What a window tells, and hears nothing back */
@@ -93,6 +97,7 @@ export interface MainTells {
   'browser:downloads': Heard<_HostBridge['browser']['onDownloads']>;
   'browser:shortcut': Heard<_HostBridge['pageKeys']['onPressed']>;
   'attention:open': Heard<_HostBridge['attention']['onOpen']>;
+  'drafts:left': Heard<_HostBridge['drafts']['onLeft']>;
   'update:changed': Heard<_HostBridge['update']['onChange']>;
   'update:open': Heard<_HostBridge['update']['onOpen']>;
 }

@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createApp, defineComponent, h, nextTick, readonly, shallowRef, type App } from 'vue';
 import type { SettingsSnapshot, SettingsWriteResult } from '@apackdev/sdk';
+import { startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing/fe';
+import { HOST } from '@apackdev/host/fe';
+import { surfaceDrafts } from '@apackdev/sdk/fe';
 import type { JsonDefaults } from '@/views/settings/schema';
 
 const { replaceAll, monaco } = vi.hoisted(() => ({
@@ -35,6 +38,7 @@ const snapshot = shallowRef<SettingsSnapshot>();
 let app: App | undefined;
 let options: JsonDefaults['diagnosticsOptions'];
 beforeEach(() => {
+  startFeTestRuntime();
   snapshot.value = {
     runId: 'editor-run',
     revision: 0,
@@ -70,6 +74,7 @@ beforeEach(() => {
 afterEach(() => {
   app?.unmount();
   app = undefined;
+  stopFeTestRuntime();
   vi.clearAllMocks();
 });
 function render() {
@@ -165,6 +170,27 @@ it('keeps a dirty draft on catalog changes, marks it from the new schemas and re
   app?.unmount();
   app = undefined;
   expect(options.schemas).toEqual([]);
+});
+
+it('has a draft again the next time, checks it, and saves it over what it was written over', async () => {
+  const original = structuredClone(snapshot.value!.values);
+  await edit(render(), { ...original, general: {} });
+  app?.unmount();
+  snapshot.value = { ...snapshot.value!, runId: 'next-run' };
+  let el = render();
+  expect(el.textContent).toContain('"general" isn\'t allowed here');
+
+  const next = structuredClone(original);
+  next.packs.fixture.assistant = { name: 'Ada' };
+  await edit(el, next);
+  app?.unmount();
+  el = render();
+  expect(JSON.parse(el.querySelector('textarea')!.value)).toEqual(next);
+  saveButton(el).click();
+  await nextTick();
+  expect(replaceAll).toHaveBeenCalledExactlyOnceWith(next, { runId: 'next-run', expected: { exists: true, value: original } });
+  await nextTick();
+  expect(surfaceDrafts(HOST.settings).names()).toEqual([]);
 });
 
 it('holds a draft during data replacement and discards it without resetting stored preferences', async () => {

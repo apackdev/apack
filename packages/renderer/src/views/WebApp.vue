@@ -96,7 +96,7 @@ import { computed, useTemplateRef } from 'vue';
 import { within } from '@apackdev/state';
 import { CircleHelp, Settings as SettingsIcon, ExternalLink, PanelRight, PanelTop } from 'lucide-vue-next';
 import Toolbar from '@/views/layout/Toolbar.vue';
-import { popOut } from '@/views/layout/popout';
+import { popOut, useDraftsLeft } from '@/views/layout/popout';
 import { useSurfaceNavigation } from '@/views/layout/surface-navigation';
 import CanvasArea from '@/views/layout/CanvasArea.vue';
 import type { HeaderMenuItem } from '@/views/layout/SurfaceHeader.vue';
@@ -125,6 +125,7 @@ const isOnboarding = computed(() => within(shell.value, 'onboarding'));
 const isCanvasShut = computed(() => isOnboarding.value || chatMaximized.value);
 const isShut = computed(() => !isCanvasShut.value && isChatShut(shell.value.data.panelSizes));
 const isAwaited = useSurfaceAwaited();
+useDraftsLeft((id) => applicationState.surface(id));
 
 const activeSurface = computed(() => {
   void shell.value.data.surfaceGenerations[shell.value.data.activeSurfaceId];

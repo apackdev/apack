@@ -12,6 +12,8 @@ export interface _AppDataPaths {
   /** The user's secrets (values encrypted; the data key sits beside it) */
   secretsFile: string;
   media: string;
+  /** What was typed in the app's windows and isn't saved */
+  drafts: string;
 }
 
 const DATA_DIRS: _AppDataPaths = {
@@ -19,6 +21,7 @@ const DATA_DIRS: _AppDataPaths = {
   runHistory: 'run-history',
   secretsFile: 'secrets.json',
   media: 'media',
+  drafts: 'drafts',
 };
 
 /**

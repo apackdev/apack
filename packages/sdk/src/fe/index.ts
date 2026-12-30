@@ -24,11 +24,12 @@ export type { PackFEFeature, PackFERegistration } from './pack-fe-registration.t
 export { useFeature, type FeatureClient } from './feature.ts';
 export { packWindow } from './pack-window.ts';
 export { usePageCommands, usePlace, type Place } from './place.ts';
-export { useDraft, type Draft, type Edits } from './draft.ts';
+export { _OWNER, useDraft, type Draft, type Edits } from './draft.ts';
 export { pageSurface, type PageSurfaceOptions } from './page-surface.ts';
 export { frontendRegistrationOf, type PackFrontend } from './pack-frontend.ts';
 export { surfaceStorage, type SurfaceStorage } from './surface-storage.ts';
-export { useSurfaceDraft } from './surface-draft.ts';
+export { surfaceDrafts, useSurfaceDraft, type SurfaceDrafts } from './surface-draft.ts';
+export { useSurfaceMemory } from './surface-memory.ts';
 export { pasteIntoElement } from './input-paste.ts';
 export { untypedUseView, type UseViewOptions, type ViewState } from './views.ts';
 export { freshKey } from './fresh-key.ts';

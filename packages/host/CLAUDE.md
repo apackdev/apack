@@ -57,6 +57,7 @@ none is open.
 | | |
 |---|---|
 | `ears-db/`, `run-history/`, `media/` | The data, the runs of the last 30 days, and the files that belong to the data |
+| `drafts/` | What was typed in a window and isn't saved, a file for each thing it was typed in. The main process keeps them, a reset deletes them, and no backup has them |
 | `restore/` | While a backup is restored: what goes in place, what was there, and `record.json`, which says what is being replaced. **While that is there, the data is half the backup's** |
 | `packs/<id>/` | Exactly the files of an installed pack. **This is what says that a pack is installed** |
 | `installed-packs.json` | What the folder can't say: whether the person turned it off, where it came from, what the last update check found. A missing file is an empty one; a broken one is never written over |

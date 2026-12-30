@@ -14,7 +14,7 @@ const isWindows = () => process.platform === 'win32';
 const TRANSIENT_RENAME_ERRORS = new Set(['EPERM', 'EBUSY', 'EACCES']);
 const RENAME_ATTEMPTS = 10;
 
-const errorCode = (error: unknown) => (error as NodeJS.ErrnoException | undefined)?.code;
+export const errorCode = (error: unknown) => (error as NodeJS.ErrnoException | undefined)?.code;
 
 function sleepSync(ms: number): void {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
@@ -90,7 +90,8 @@ export async function syncTreeMeanwhile(root: string): Promise<void> {
   syncDirectory(root);
 }
 
-async function syncFileMeanwhile(file: string): Promise<void> {
+/** Persist a file while the process goes on with its other work */
+export async function syncFileMeanwhile(file: string): Promise<void> {
   let handle: fsp.FileHandle;
   try {
     handle = await fsp.open(file, isWindows() ? 'r+' : 'r');

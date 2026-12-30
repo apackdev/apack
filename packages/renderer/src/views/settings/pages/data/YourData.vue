@@ -34,13 +34,14 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import type { Outcome } from '@apackdev/state';
 import { HOST, type SettingsFeature } from '@apackdev/host/fe';
-import { confirm, notify, useFeature, useSurfaceDraft } from '@apackdev/sdk/fe';
+import { confirm, notify, useFeature, useSurfaceMemory } from '@apackdev/sdk/fe';
 import type { BackupSummary } from '@apackdev/sdk/services';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import ActionRow from '@apackdev/ui/design/ActionRow';
 import Button from '@apackdev/ui/design/Button';
 import Section from '@apackdev/ui/design/Section';
 import TransferEnd from '@apackdev/ui/components/TransferEnd';
+import { eraseDrafts } from '@/runtime/drafts';
 import SettingsPage, { type PageHeading } from '@/views/settings/SettingsPage.vue';
 import { restartApp } from '@/views/settings/restart';
 import BackUp, { type Refusal } from './BackUp.vue';
@@ -63,8 +64,8 @@ onBeforeUnmount(() => {
 });
 
 const folder = useFolder('backup-folder');
-const name = useSurfaceDraft(HOST.settings, 'backup-name', '');
-const withRunHistory = useSurfaceDraft(HOST.settings, 'backup-with-run-history', false);
+const name = useSurfaceMemory(HOST.settings, 'backup-name', '');
+const withRunHistory = useSurfaceMemory(HOST.settings, 'backup-with-run-history', false);
 /** What is wrong with a field of the backup, until one of them changes */
 const refusal = ref<Refusal>();
 watch([folder, name], () => (refusal.value = undefined));
@@ -136,7 +137,7 @@ async function restore(from: string, backup: BackupSummary, madeIn?: string) {
 async function reset(madeIn?: string) {
   const sure = await confirm({
     title: 'Erase everything in apack?',
-    text: `${backedUpIn(madeIn)}This deletes your content, images and files, settings, flow run history and API keys. Backups never include API keys. Installed packs are kept. apack then restarts. This can't be undone.`,
+    text: `${backedUpIn(madeIn)}This deletes your content, unsaved changes, images and files, settings, flow run history and API keys. Backups never include API keys. Installed packs are kept. apack then restarts. This can't be undone.`,
     action: 'Erase everything',
     danger: true,
     instead: madeIn ? undefined : backUpFirst((folder) => void reset(folder)),
@@ -145,6 +146,7 @@ async function reset(madeIn?: string) {
   const outcome = await ask('reset', () => run.resetApp());
   if (!outcome.ok) return tell('reset', outcome);
   try {
+    await eraseDrafts();
     await restartApp();
   } catch (error) {
     notify({ kind: 'warning', title: 'Everything was erased', text: errorMessage(error) });

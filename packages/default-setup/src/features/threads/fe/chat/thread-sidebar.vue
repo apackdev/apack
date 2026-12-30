@@ -34,7 +34,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { Archive, FolderMinus, FolderPlus, MessageCircle, Plus, X } from 'lucide-vue-next';
-import { ask, useSurfaceDraft } from '@apackdev/sdk/fe';
+import { ask, useSurfaceMemory } from '@apackdev/sdk/fe';
 import EmptyState from '@apackdev/ui/design/EmptyState';
 import IconButton from '@apackdev/ui/design/IconButton';
 import LoadState from '@apackdev/ui/design/LoadState';
@@ -68,7 +68,7 @@ const items = computed((): readonly ThreadItem[] => {
 });
 
 /** The headings that are open. All are shut at first, which shows what there is */
-const expanded = useSurfaceDraft<string[]>(featureRef('threads'), 'sidebar-open', []);
+const expanded = useSurfaceMemory<string[]>(featureRef('threads'), 'sidebar-open', []);
 
 /** What the menu of a thread does with the groups of the tabs. A thread that is no tab yet becomes one */
 function groupEntries([{ id }]: readonly ThreadRow[]): MenuItem[] {

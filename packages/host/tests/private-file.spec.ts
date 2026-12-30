@@ -28,7 +28,7 @@ vi.mock('node:fs', async (importOriginal) => {
   };
 });
 
-const { writePrivateFile, writePrivateRuntimeFile } = await import('../src/private-file.ts');
+const { writePrivateFile, writePrivateFileMeanwhile, writePrivateRuntimeFile } = await import('../src/private-file.ts');
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -160,6 +160,33 @@ describe('writePrivateFile', () => {
     expect(error.cause).toMatchObject({ code: 'EXDEV' });
     expect(error.errors).toEqual([error.cause, cleanup]);
     expect(fs.readFileSync(file, 'utf8')).toBe('incumbent');
+  });
+});
+
+// What a process writes that may end at any time, and may not be held up
+describe('writePrivateFileMeanwhile', () => {
+  it('has the file in place as it is called, for the user alone, and settles once it is persisted', async () => {
+    const dir = tempDir(),
+      file = path.join(dir, 'draft.json');
+    const sync = vi.spyOn(fs, 'fsyncSync');
+    const persisted = writePrivateFileMeanwhile(file, 'typed');
+    expect(fs.readFileSync(file, 'utf8')).toBe('typed');
+    if (platform !== 'win32') expect(fs.statSync(file).mode & 0o777).toBe(0o600);
+    expect(sync, 'the process is not held up for it').not.toHaveBeenCalled();
+    await persisted;
+    expect(fs.readdirSync(dir)).toEqual(['draft.json']);
+  });
+
+  it('is done with a file that was removed since, and rejects with what kept it from writing one', async () => {
+    const file = path.join(tempDir(), 'draft.json');
+    const persisted = writePrivateFileMeanwhile(file, 'typed');
+    fs.rmSync(file);
+    await persisted;
+
+    renameFailures.code = 'ENOSPC';
+    renameFailures.count = 1;
+    await expect(writePrivateFileMeanwhile(file, 'typed')).rejects.toThrow('ENOSPC');
+    expect(fs.existsSync(file)).toBe(false);
   });
 });
 
