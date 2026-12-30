@@ -441,7 +441,14 @@ const checks: Step[] = [
   {
     name: 'test:e2e',
     run: 'node scripts/with-source.mjs playwright test',
-    inputs: [...TOOLS, 'tests/e2e', 'playwright.config.ts', ...APP],
+    inputs: [
+      ...TOOLS,
+      'tests/e2e',
+      'playwright.config.ts',
+      // The agents that a chat is tested with
+      ...['fake-agents', 'agent-programs.ts', 'programs.ts'].map((name) => `${PACK_DIR}/tests/_support/${name}`),
+      ...APP,
+    ],
     leaves: ['.apack/tests/results'],
     cores,
     sealed: false,

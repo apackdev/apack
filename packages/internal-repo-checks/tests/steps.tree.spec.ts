@@ -86,6 +86,12 @@ it('runs for a spec the suite that it is in, and none of the others beside it', 
   expect(suitesOver('packages/default-setup/tests/extensions/app/setup.frontend.spec.ts')).toEqual(['test:unit:default-setup:frontend']);
 });
 
+it("runs the end-to-end tests for the agents that a chat is tested with, which are among the pack's specs", () => {
+  const e2e = STEPS.find(({ name }) => name === 'test:e2e')!;
+  for (const name of ['fake-agents/claude.mjs', 'agent-programs.ts', 'programs.ts'])
+    expect(readsFile(e2e, `packages/default-setup/tests/_support/${name}`), name).toBe(true);
+});
+
 it('reads of a workspace what its importers read, and nothing of what the app starts from disk', () => {
   const main = STEPS.find(({ name }) => name === 'typecheck:main')!;
   expect(readsFile(main, 'packages/host/src/bus/index.ts')).toBe(true);
