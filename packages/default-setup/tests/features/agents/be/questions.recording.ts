@@ -689,6 +689,21 @@ describe('Codex, asked', () => {
     await (await connect()).request('config/read', { cwd: at[where], includeLayers: true });
   });
 
+  it('what it says that is set by rules alone, by what is no TOML, by one that its user distrusts, and in a folder that is gone', async () => {
+    const at = await places();
+    const own = join(process.env.CODEX_HOME!, 'config.toml');
+    await writeFile(own, `${await readFile(own, 'utf8')}\n[projects.${JSON.stringify(at.loose)}]\ntrust_level = "untrusted"\n`);
+    await put({
+      [join(at.sub, '.codex', 'rules', 'default.rules')]: 'prefix_rule(pattern = ["make"], decision = "allow")\n',
+      [join(at.root, '.codex', 'config.toml')]: 'model_verbosity = \n',
+      [join(at.loose, '.codex', 'config.toml')]: 'model_verbosity = "low"\n',
+    });
+    const server = await connect();
+    for (const cwd of [at.sub, at.loose, elsewhere('gone')]) {
+      await server.request('config/read', { cwd, includeLayers: true }).catch(() => undefined);
+    }
+  });
+
   it.each([
     [
       'its root and its folder are not trusted, though its user trusts them',
