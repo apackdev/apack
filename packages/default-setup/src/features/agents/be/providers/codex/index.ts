@@ -1,9 +1,9 @@
 // Codex, by its app server: one process for every session, which keeps them all.
-import { runAgent } from '../../agent-process.ts';
 import type { AgentProvider } from '../../provider.ts';
 import { connect, disconnect } from './app-server.ts';
 import { codexCommands } from './commands.ts';
 import { codexConfig } from './config.ts';
+import { askExec } from './exec.ts';
 import { codex } from './program.ts';
 import { codexSettings } from './settings.ts';
 import { forkThread, listThreads, readThread, renameThread } from './threads.ts';
@@ -27,16 +27,7 @@ export const codexAgent: AgentProvider = {
   },
   commands: codexCommands,
   config: codexConfig,
-
-  // What it is asked can be longer than a system takes on a command line, so it is piped in, which `-` says. That nobody is
-  // there to be asked is a word of its configuration: the option for it is not one that `exec` has
-  ask: ({ system, text, cwd, signal }) =>
-    runAgent(codex, ['exec', '-', '--sandbox', 'read-only', '--config', 'approval_policy=never', '--skip-git-repo-check', '--ephemeral'], {
-      cwd,
-      input: `${system}\n\n${text}`,
-      signal,
-      timeoutMs: 60_000,
-    }),
+  ask: askExec,
 
   async account() {
     const server = await connect();

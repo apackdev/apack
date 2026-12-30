@@ -156,13 +156,16 @@ export function writeFile({ file, content }) {
   return before;
 }
 
-/** Reads what a one-shot asks, and answers with what the spec left for it, or a line that says it was asked */
+/** Reads what a one-shot asks, and `says` what the spec left for it, or that it was asked. Or why the model `refuses` to, where the spec has it so */
 export async function oneShotAnswer() {
   let asked = '';
   // Or a letter that is cut in two by where a piece of it ends would be lost
   process.stdin.setEncoding('utf8');
   for await (const chunk of process.stdin) asked += chunk;
   note({ asked });
-  const answer = path.join(HOME, 'one-shot-answer');
-  return fs.existsSync(answer) ? fs.readFileSync(answer, 'utf8') : 'chore: a one-shot answer';
+  const left = (name) => {
+    const file = path.join(HOME, name);
+    return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : undefined;
+  };
+  return { refuses: left('one-shot-refusal'), says: left('one-shot-answer') ?? 'chore: a one-shot answer' };
 }

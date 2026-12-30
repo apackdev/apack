@@ -51,10 +51,11 @@ export const claudeCode: AgentProvider = {
   commands: claudeCommands,
   config: claudeConfig,
 
-  // What it is asked can be longer than a system takes on a command line, so it is piped in
+  // What it is asked can be longer than a system takes on a command line, so it is piped in. Where it has no answer it prints
+  // why in the place of one
   ask({ system, text, cwd, signal }) {
     const args = ['-p', 'Here is what you are given:', '--system-prompt', system, '--tools', '', '--no-session-persistence'];
-    return runAgent(claude, args, { cwd, input: text, signal, env: claudeEnv, timeoutMs: 60_000 });
+    return runAgent(claude, args, { cwd, input: text, signal, env: claudeEnv, timeoutMs: 60_000, whyIn: (printed) => printed });
   },
 
   async account() {

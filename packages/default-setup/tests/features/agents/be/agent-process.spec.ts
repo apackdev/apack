@@ -52,6 +52,19 @@ describe('an agent run once', () => {
     await expect(failed).rejects.toThrow('Node ended with exit code 2: not signed in');
   });
 
+  it('fails with why, wherever it says that: where it is known to, where an error belongs, or in all it printed', async () => {
+    const says = (printed: string, complained: string) => [
+      '-e',
+      `console.log(${JSON.stringify(printed)}); console.error(${JSON.stringify(complained)}); process.exitCode = 1`,
+    ];
+    const whyIn = (printed: string) => printed.split('because ')[1];
+    const failing = (args: string[], asking = {}) => runAgent(node, args, asking).catch((error: Error) => error.message);
+
+    expect(await failing(says('no, because it is late', 'a warning'), { whyIn })).toBe('Node ended with exit code 1: it is late');
+    expect(await failing(says('no', 'it is broken'), { whyIn })).toBe('Node ended with exit code 1: it is broken');
+    expect(await failing(says('it is broken', ''))).toBe('Node ended with exit code 1: it is broken');
+  });
+
   it('is only ever the one its settings name in a test run, where another would act as whoever runs it', async () => {
     settingsOf('agents').set({ path: ['agents', 'node'], value: {} });
     await expect(runAgent(node, [])).rejects.toThrow('A test run starts only the Node set as its path, and none is set');

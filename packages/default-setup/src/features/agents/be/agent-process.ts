@@ -37,13 +37,15 @@ export interface AgentAsking extends AgentRunOptions {
   timeoutMs?: number;
   /** The exit code by which it says no. What it printed is an answer then too */
   saysNoWith?: number;
+  /** Finds why it failed in what it printed, for one that says it there. What it writes where an error belongs may be another thing */
+  whyIn?: (printed: string) => string | undefined;
 }
 
 /** Runs the agent once, on `input` where it reads any, and gives what it printed. Rejects with what went wrong, in words for the user */
 export async function runAgent(
   agent: AgentIdentity,
   args: readonly string[],
-  { cwd, env, input, signal, timeoutMs = 30_000, saysNoWith }: AgentAsking = {},
+  { cwd, env, input, signal, timeoutMs = 30_000, saysNoWith, whyIn }: AgentAsking = {},
 ): Promise<string> {
   const program = programOf(agent);
   // The caller's clock, and the only one: the rest of its life is `runProcess`'s
@@ -61,9 +63,11 @@ export async function runAgent(
   switch (failure.kind) {
     case 'not-started':
       throw notStarted(agent, { program, cwd }, failure.error);
-    case 'exited':
-      if (failure.exitCode === saysNoWith && failure.stdout.trim()) return failure.stdout.trim();
-      throw new Error(describeEnd(agent, failure));
+    case 'exited': {
+      const printed = failure.stdout.trim();
+      if (failure.exitCode === saysNoWith && printed) return printed;
+      throw new Error(describeEnd(agent, { ...failure, stderr: whyIn?.(printed) || failure.stderr.trim() || printed }));
+    }
     // Whichever signal aborted first is the reason it was stopped for
     case 'aborted':
       if (failure.reason !== deadline.reason) throw failure.reason;

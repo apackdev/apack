@@ -4,6 +4,7 @@ import { createLogger } from '@apackdev/sdk/events';
 import type { RunningTurn, SessionAt, SessionInput, TurnEnd, TurnImage, TurnInput, TurnSink } from '../../provider.ts';
 import { connect, type AppServer, type Asker } from './app-server.ts';
 import { delayOf } from './delays.ts';
+import { reasonIn } from './failures.ts';
 import {
   UNANSWERED,
   type CodexItem,
@@ -109,7 +110,7 @@ function converse(
   const completed = (status: 'completed' | 'interrupted' | 'failed', error = problem) => {
     current = undefined;
     if (status === 'interrupted') end({ outcome: 'stopped' });
-    else if (status === 'failed') fail(error ?? "Codex didn't say what went wrong");
+    else if (status === 'failed') fail(error ? reasonIn(error) : "Codex didn't say what went wrong");
     else if (planning && made && !stopped) {
       asked.set(PLAN, PLAN);
       sink.request(PLAN, { kind: 'plan', plan: made });

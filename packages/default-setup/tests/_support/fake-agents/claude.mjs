@@ -79,16 +79,25 @@ const CONTEXT_REPORT = `## Context Usage
 | Free space | 188k | 94.0% |
 `;
 
+/** What the model answers with where it refuses what it is asked, as it is said in the place of an answer */
+const refusalOf = (why) => `API Error: 400 ${why}`;
+
 if (has('--version')) print('2.1.0 (Claude Code)');
 else if (args[0] === 'auth' && fs.existsSync(path.join(HOME, 'signed-out')))
   print(JSON.stringify({ loggedIn: false, authMethod: 'none' }), 1);
 else if (args[0] === 'auth') print(JSON.stringify({ loggedIn: true, authMethod: 'claude.ai', email: 'user@example.com' }));
 else if (has('--rewind-files')) rewindFiles(option('--resume'), option('--rewind-files'));
 else if (option('-p') === '/context') print(CONTEXT_REPORT);
-else if (has('-p')) print(await oneShotAnswer());
+else if (has('-p')) await answerOnce();
 else if (['doctor', 'mcp', 'agents'].includes(args[0])) print(`The fake Claude Code was asked for: ${args.join(' ')}`);
 else if (has('--print')) converse();
 else print(`The fake Claude Code does not answer ${args.join(' ')}`, 2);
+
+async function answerOnce() {
+  const { refuses, says } = await oneShotAnswer();
+  if (refuses === undefined) print(says);
+  else print(refusalOf(refuses), 1);
+}
 
 /** Puts back what the session's tools had changed since the user's message `uuid`, where it still has the copies */
 function rewindFiles(id, uuid) {
@@ -470,7 +479,7 @@ function converse() {
             await ask();
             break;
           case 'fail':
-            throw new TurnFailed(said);
+            throw new TurnFailed(refusalOf(said));
           case 'die':
             process.stderr.write('fake-claude: gone\n');
             process.exit(3);
@@ -486,7 +495,7 @@ function converse() {
     } catch (error) {
       if (!(error instanceof TurnFailed)) throw error;
       end();
-      result({ subtype: 'error_during_execution', is_error: true, errors: [error.message] });
+      result({ subtype: 'success', is_error: true, result: error.message, api_error_status: 400, terminal_reason: 'api_error' });
     }
   }
 }

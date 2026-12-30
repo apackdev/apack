@@ -21,7 +21,11 @@ it('covers every agent the app has', () => {
   expect(AGENTS.map(({ provider }) => provider)).toEqual(agentProviders());
 });
 
+/** What each says where the model is asked for something, and refuses with these words */
+const REFUSALS = { 'claude-code': 'API Error: 400 the model is overloaded', codex: 'the model is overloaded' };
+
 describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))('$name', ({ provider, free, strict }) => {
+  const refusal = REFUSALS[provider.id as keyof typeof REFUSALS];
   const turn = (text: string, over: Parameters<typeof takeTurn>[3] = {}) => takeTurn(provider, work.folder, text, over);
   const sessionAt = (ref: string): SessionAt => ({
     ...NOTHING_ALLOWED,
@@ -128,7 +132,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
 
     it('fails with what the agent says went wrong', async () => {
       const heard = await turn('say hello then read notes.txt then fail the model is overloaded');
-      expect(await heard.ended).toEqual({ outcome: 'failed', error: expect.stringContaining('the model is overloaded') });
+      expect(await heard.ended).toEqual({ outcome: 'failed', error: refusal });
       expect(heard.text).toBe('hello');
     });
 
@@ -425,6 +429,12 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       const told = JSON.stringify(work.agents.journal());
       expect(told).toContain('Write one line');
       expect(told).toContain(text);
+    });
+
+    it('says why it has no answer, and nothing else', async () => {
+      work.agents.refuseOneShotsWith('the model is overloaded');
+      const asked = provider.ask({ system: 'Write one line', text: 'What changed?', cwd: work.folder });
+      await expect(asked).rejects.toEqual(new Error(`${provider.name} ended with exit code 1: ${refusal}`));
     });
 
     it('says who is signed in, that nobody is, and what is wrong where it can not be asked', async () => {

@@ -33,6 +33,9 @@ note({ agent: 'codex', args, cwd: process.cwd(), env: { CODEX_HOME: process.env.
 const codexHome = process.env.CODEX_HOME;
 if (!codexHome) throw new Error('The fake Codex keeps its threads in CODEX_HOME, which is not set');
 
+/** What the model answers with where it refuses what it is asked: the body of that answer, as it came */
+const refusalOf = (why) => JSON.stringify({ error: { message: why, type: 'invalid_request_error', param: null, code: null } });
+
 if (args[0] === '--version') print('codex-cli 0.174.0');
 else if (args[0] === 'exec') await answerOnce();
 else if (args[0] === 'app-server') serve();
@@ -40,11 +43,20 @@ else print(`The fake Codex does not answer ${args.join(' ')}`, 2);
 
 /** Refuses an option that its `exec` has not. `--ask-for-approval` is one: it belongs to the program in a terminal */
 async function answerOnce() {
-  const known = ['--sandbox', '--config', '--skip-git-repo-check', '--ephemeral'];
+  const known = ['--json', '--sandbox', '--config', '--skip-git-repo-check', '--ephemeral'];
   const unknown = args.find((arg) => arg.startsWith('-') && arg !== '-' && !known.includes(arg));
-  if (unknown === undefined) return print(await oneShotAnswer());
-  process.stderr.write(`error: unexpected argument '${unknown}' found\n`);
-  process.exit(2);
+  if (unknown !== undefined) return process.stderr.write(`error: unexpected argument '${unknown}' found\n`, () => process.exit(2));
+  const { refuses, says } = await oneShotAnswer();
+  if (!args.includes('--json')) return print('The fake Codex answers one question in lines of JSON alone', 2);
+  const say = (...lines) => lines.map((line) => JSON.stringify(line)).join('\n');
+  const begun = say({ type: 'thread.started', thread_id: randomUUID() }, { type: 'turn.started' });
+  if (refuses !== undefined) {
+    const message = refusalOf(refuses);
+    return print(`${begun}\n${say({ type: 'error', message }, { type: 'turn.failed', error: { message } })}`, 1);
+  }
+  const usage = { input_tokens: 100, cached_input_tokens: 20, output_tokens: 1, reasoning_output_tokens: 0 };
+  const item = { id: 'item_0', type: 'agent_message', text: says };
+  print(`${begun}\n${say({ type: 'item.completed', item }, { type: 'turn.completed', usage })}`);
 }
 
 /** What a thread's sandbox is as a turn is told it */
@@ -245,7 +257,7 @@ function serve() {
         over(stop.signal.aborted ? 'interrupted' : 'completed');
       } catch (error) {
         if (!(error instanceof TurnFailed)) throw error;
-        say('error', { error: { message: error.message }, willRetry: false });
+        say('error', { error: { message: error.message, codexErrorInfo: 'other', additionalDetails: null }, willRetry: false });
         over('failed', { message: error.message });
       }
     });
@@ -481,7 +493,7 @@ function serve() {
           await ask('item/tool/requestUserInput');
           break;
         case 'fail':
-          throw new TurnFailed(words);
+          throw new TurnFailed(refusalOf(words));
         case 'die':
           keep();
           process.stderr.write('fake-codex: gone\n');
