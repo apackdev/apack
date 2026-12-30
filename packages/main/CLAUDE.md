@@ -117,8 +117,8 @@ that is made for it. It drives itself over made-up work, which is the pack's par
 
 ## Newer versions (`src/modules/app-updates.ts`)
 
-An installed app looks for a newer release of its channel once as it starts, and when the person chooses “Check for
-updates…” in the app's menu. Nothing looks again by itself. An app from source, a preview and a tour never do.
+An installed app looks for a newer release of its channel once as it starts, and on a Mac also when the person chooses
+“Check for updates…” in the app's menu. Nothing looks again by itself. An app from source, a preview and a tour never do.
 
 - The windows are told what was found and how far it is, and the main one draws it (`views/updates/` in the renderer).
   **Nothing is downloaded or installed until the person says so there.** They see first what a restart ends: what each

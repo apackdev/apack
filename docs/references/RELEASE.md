@@ -66,9 +66,10 @@ may not start until run with `--no-sandbox` (not yet tried on a desktop, 2026-11
 
 ## How an Installed App Is Updated
 
-An app looks for a newer release of its own channel when it starts, and when its user chooses “Check for updates…” in the
-app's menu. On a Mac one button installs it and starts the app again; on Windows and Linux the button opens the release's
-page. `apack upgrade` does the same from a terminal, also for an app that no longer starts.
+An app looks for a newer release of its own channel when it starts, and on a Mac also when its user chooses “Check for
+updates…” in the app's menu. There one button installs it and starts the app again. On Windows and Linux, where no menu is
+drawn, the button opens the release's page. On a Mac `apack upgrade` does the same from a terminal, also for an app that no
+longer starts.
 
 - **Newer means a higher version.** Two builds of one version aren't told apart, so a beta that testers are to be offered
   needs a version of its own: `npm run release -- minor --beta`, then `npm run release -- --beta` for each one after it.
