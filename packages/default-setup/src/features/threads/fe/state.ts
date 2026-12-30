@@ -18,7 +18,7 @@ import type { ChatStart, ThreadsSettings } from '../be/types.ts';
 import type { ThreadRow } from '#features/threads/be/thread-list.ts';
 import type { OutgoingThreadsEvents } from '#features/threads/be/types.ts';
 import type { ThreadsContext, ThreadsInboxEvent } from './contract.ts';
-import { keepView, keptView } from './state/shared.ts';
+import { keepForm, keepView, keptView, letGoOfForm } from './state/shared.ts';
 import { threadsCatalogState } from './state/catalog.ts';
 import { threadsActiveChatState, type ActiveChatEvent, type ActiveChatReport, type OpenedBy } from './state/active-chat.ts';
 import { keptTabs, threadsTabBarState, type ThreadsTabBarReport } from './state/tab-bar.ts';
@@ -313,9 +313,10 @@ const threadsState = state<ThreadsShape, ThreadsEvents>()({
     },
     list: { run: () => keepView('list') },
     kanban: { run: () => keepView('kanban') },
-    create: { data: createStart(), run: ({ data }) => keepView('create', data.parentThreadId) },
+    create: { data: createStart(), run: ({ data }) => keepForm(data.parentThreadId) },
     view: {
       data: viewStart(''),
+      run: () => letGoOfForm(),
       follows: (follow) => ({
         viewed: follow('threads', 'threads', {
           from: ['viewedId'],
