@@ -108,7 +108,7 @@ export async function startShell(
     label,
     palette,
     isSearched: false,
-    hasAttention: false,
+    views: [],
   }));
   const registry = createFePackRegistry();
   registry.registerPackFE({

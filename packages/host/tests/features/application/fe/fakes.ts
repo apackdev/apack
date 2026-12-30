@@ -187,7 +187,7 @@ export function fakeShell(start: {
         label: offer.ref,
         palette: [],
         isSearched: false,
-        hasAttention: false,
+        views: [],
         ...offer,
         ref: offer.ref as FeatureRef,
       }));

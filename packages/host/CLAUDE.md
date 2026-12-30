@@ -146,8 +146,8 @@ no step of a machine: what a command tells goes out once its unit is committed, 
   three only for what publishing can't put right.
 - A pack with a frontend hears that a window is there once that window has loaded it (`clientReady`).
 - One watch of the data runs for each distinct view that is followed, however many windows follow it, and starts again
-  when a pack's registration changes. A feature's `attention` is read again as its machine changes too, which is why the
-  views are handed the systems (`createViewHost`).
+  when a pack's registration changes. A feature's `attention` and `underWay` are read again as its machine changes too,
+  which is why the views are handed the systems (`createViewHost`).
 - **A client's event is logged by its type, target and sender, never its payload** (`bus/client-events.ts`): a
   terminal's input is a keystroke, so it would write every password typed at a `sudo` or `ssh` prompt into the log.
   `tests/bus/client-events.spec.ts` looks for one.

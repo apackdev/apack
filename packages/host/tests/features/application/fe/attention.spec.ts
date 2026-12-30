@@ -52,7 +52,11 @@ beforeEach(() => {
     following.set(ref, hear);
     return () => following.delete(ref);
   });
-  shell.offer({ ref: 'mine/start' }, { ref: 'mine/board', label: 'Board', hasAttention: true }, { ref: 'mine/chat', hasAttention: true });
+  shell.offer(
+    { ref: 'mine/start' },
+    { ref: 'mine/board', label: 'Board', views: ['attention'] },
+    { ref: 'mine/chat', views: ['attention'] },
+  );
   const attention = {
     set: told,
     onOpen(callback: typeof click) {
@@ -86,7 +90,7 @@ it('hears of it once a new person has been shown around, and for as long as the 
   lists('mine/board', item('a'));
   lists('mine/chat', item('b'));
 
-  shell.offer({ ref: 'mine/chat', hasAttention: true }, { ref: 'other/terminal', hasAttention: true });
+  shell.offer({ ref: 'mine/chat', views: ['attention'] }, { ref: 'other/terminal', views: ['attention'] });
   expect([...following.keys()]).toEqual(['mine/chat', 'other/terminal']);
   expect(keys()).toEqual(['mine/chat/b']);
 });
@@ -160,7 +164,7 @@ it('says which feature can’t list anything, beside what that listed last', () 
   expect(shown().attentionProblems).toEqual({});
 
   following.get('mine/board')!({ ok: false, error: 'No such table', commit: 0 });
-  shell.offer({ ref: 'mine/chat', hasAttention: true });
+  shell.offer({ ref: 'mine/chat', views: ['attention'] });
   expect(shown().attentionProblems).toEqual({});
 });
 

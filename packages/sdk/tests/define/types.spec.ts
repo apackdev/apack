@@ -225,6 +225,13 @@ describe('a feature', () => {
         },
       }),
       defineFeature({ description: 'x', system: running, attention: ({ at }) => (at === 'idle' ? [] : undefined) }),
+      defineFeature({
+        description: 'x',
+        system: running,
+        underWay: ({ at, data }) => (at === 'busy' ? Object.keys(data.waiting) : undefined),
+      }),
+      // @ts-expect-error a line is a text
+      defineFeature({ description: 'x', underWay: () => [{ title: 'a' }] }),
       // @ts-expect-error a hit that opens nothing
       defineFeature({ description: 'x', search: ({ text }) => [{ id: text, title: text }] }),
       defineFeature({

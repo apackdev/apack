@@ -596,6 +596,7 @@ export const flowEvents = {
 |---|---|
 | `surface.opens` | The entities it opens, from a link anywhere. A page finds the id at `place.at('Scribble')`; a machine hears `OPEN_ENTITY` |
 | `surface.palette`, `search`, `attention` | What it does by name, what a search finds in it, and what of it needs the person: [three lists](#the-palette-the-search-and-what-needs-the-person) that the window draws |
+| `underWay` | What goes on in it that ends when the app does, a line for each: `The terminal “site”: npm run dev`. The person is shown them before the app restarts as a newer version. It is handed what `attention` is, and read again as that is |
 | `references` | What the text editor's `@` offers |
 | `flowEvents` | What flows can start on. `emitFlowEvent('scribble.saved', { … })` says that it happened, and goes out once the write is committed |
 | `services` | What scripts call, the person's own as well, as `services.scribbles.write(…)`: one object with what they use, no factory and no type of a library in it. Each opens its own unit. The `declare module` is what types it there. Code of the pack imports the module instead |

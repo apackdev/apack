@@ -1,6 +1,7 @@
-// What Flows offers outside its own page: what needs the person, what the search across everything finds, and what the
-// palette lists.
+// What Flows offers outside its own page: what needs the person, what would end with the app, what the search across
+// everything finds, and what the palette lists.
 import type { AttentionItem, PaletteEntry, SearchArgs, SearchHit } from '@apackdev/sdk/define';
+import { historyView, services } from '@apackdev/sdk/services';
 import { searchHits } from '#features/scripts/model/search.ts';
 import { findFlow, findFlows } from './find.ts';
 import { attentionItem, type Notice } from './model/notices.ts';
@@ -8,6 +9,9 @@ import { attentionItem, type Notice } from './model/notices.ts';
 /** What flows told the person, but for the failures of one that was turned off or deleted since */
 export const attention = ({ data }: { data: { notices: readonly Notice[] } }): AttentionItem[] =>
   data.notices.filter(({ failed }) => !failed || findFlow(failed.flow)?.enabled).map(attentionItem);
+
+/** The runs that go on: none of them outlives the app */
+export const underWay = historyView(() => services.runHistory.findRuns({ status: 'active' }).map(({ label }) => `The flow “${label}”`));
 
 export const search = (args: SearchArgs): SearchHit[] => searchHits(findFlows(), args, 'Flow');
 

@@ -54,6 +54,12 @@ export const queuedTurnsOf = (thread: IdOf): Turn[] =>
 
 export const turnsIn = (state: Turn['state']): Turn[] => query.of('Turn').where('state', state).all();
 
+/** The turns under way that the app can't go on with once it was closed. One that waits for the user can, but for a secret */
+export const turnsLostOnQuit = (): Turn[] => [
+  ...turnsIn('running'),
+  ...turnsIn('waiting').filter(({ requests }) => requests.some(({ kind }) => kind === 'input')),
+];
+
 /** The turns of every thread that began at a moment or after it, in the order their rows were made */
 export const turnsSince = (since: number): Turn[] => query.of('Turn').where('startedAt', { gte: since }).all();
 

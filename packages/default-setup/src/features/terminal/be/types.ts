@@ -42,6 +42,11 @@ export interface TerminalInfo {
   /** Whether its shell goes on running when the app is not, which a window asks for with `KEEP` */
   kept?: boolean;
   /**
+   * What its shell is running, empty where the shell didn't say what. Absent at a prompt, and for what a shell was running
+   * already when it was taken up. A window is told no news of it.
+   */
+  command?: string;
+  /**
    * Where it runs when that is not this machine: the setting's id and label, and the `key` a window
    * draws its session from (`terminalViews`), which is there once a session on the target has been
    * reached. Absent for a terminal on this machine.

@@ -58,6 +58,10 @@ export interface StepManifest extends Drawn {
   readonly output?: ParamSchema;
 }
 
+/** The views a feature may have for the whole window, which follows them by these names. Each is given the feature's system */
+export const _WINDOW_VIEWS = ['attention', 'underWay'] as const satisfies readonly (keyof FeatureManifest)[];
+export type _WindowView = (typeof _WINDOW_VIEWS)[number];
+
 export interface FeatureManifest {
   readonly description: string;
   readonly designation?: string;
@@ -68,9 +72,10 @@ export interface FeatureManifest {
   readonly views?: readonly string[];
   readonly commands?: readonly string[];
   readonly system?: true;
-  /** It has these for the whole window, which asks for the first as a command and follows the second as a view, by these names */
+  /** It has these for the whole window, which asks for the first as a command and follows the others as views, by these names */
   readonly search?: true;
   readonly attention?: true;
+  readonly underWay?: true;
   readonly surface?: SurfaceManifest;
   readonly services?: readonly string[];
   readonly projections?: readonly string[];

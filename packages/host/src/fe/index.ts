@@ -28,8 +28,10 @@ export { surfaceNavigationItems, type SurfaceNavigationItem } from './surface-na
 export { computeCrumbs, type BreadcrumbItem, type TrailSurfaceState, type UpdateData } from '../features/application/fe/trail.ts';
 export type { ShellNotify, ShellOptions, ShellParams, ShellStorage } from '../features/application/fe/types.ts';
 
-// What the palette lists and searches, and what needs the person (`features/application/fe/{palette,attention.ts}`)
+// What the palette lists and searches, what needs the person, and what would end with the app
+// (`features/application/fe/{palette,attention.ts,under-way.ts}`)
 export { describeAttention, isWaiting, type WindowAttention } from '../features/application/fe/attention.ts';
+export { followUnderWay, type UnderWay } from '../features/application/fe/under-way.ts';
 export { conflictsOf, isInitialShortcut, type WindowCommand } from '../features/application/fe/palette/commands.ts';
 export {
   COMMANDS,

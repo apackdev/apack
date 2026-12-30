@@ -20,15 +20,17 @@ export {
   type PackPackage,
 } from './describe.ts';
 export { _manifestProblems } from './manifest-problems.ts';
-export type {
-  ContentManifest,
-  EntityManifest,
-  FeatureManifest,
-  PackManifest,
-  ReferencesManifest,
-  ScriptManifest,
-  StepManifest,
-  SurfaceManifest,
+export {
+  _WINDOW_VIEWS,
+  type _WindowView,
+  type ContentManifest,
+  type EntityManifest,
+  type FeatureManifest,
+  type PackManifest,
+  type ReferencesManifest,
+  type ScriptManifest,
+  type StepManifest,
+  type SurfaceManifest,
 } from './pack-manifest.ts';
 export { _appSettingsDefinition } from '../define/app-settings.ts';
 export { _withDefinitionFiles } from '../define/source.ts';

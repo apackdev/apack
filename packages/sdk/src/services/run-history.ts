@@ -99,7 +99,7 @@ export interface RunHistory {
   /** A node and every node under it, or undefined */
   tree(id: RunNodeId): RunTree | undefined;
   /** Runs, newest first: of the flow `flowId`, those another flow started included, or of all flows, without those */
-  findRuns(options?: { flowId?: string; limit?: number; cursor?: RunNodeId }): FlowRunNode[];
+  findRuns(options?: { flowId?: string; status?: RunStatus; limit?: number; cursor?: RunNodeId }): FlowRunNode[];
   /** Marks every node still `active` as `stopped`: what is left of runs that the app closing ended */
   stopActive(): void;
   /** Removes whole runs: every one that is not active and ended before `before`. Returns how many */
@@ -231,8 +231,9 @@ export function _createRunHistory(runs: Ears): RunHistory {
       const grow = (parent: RunNode): RunTree => ({ ...parent, children: (childrenOf.get(parent.id) ?? []).map(grow) });
       return grow(root);
     },
-    findRuns: ({ flowId, limit, cursor } = {}) => {
-      const ids = flowId === undefined ? roots() : idsWhere('flowId', flowId);
+    findRuns: ({ flowId, status, limit, cursor } = {}) => {
+      const found = flowId === undefined ? roots() : nodes().where('flowId', flowId);
+      const ids = (status === undefined ? found : found.where('status', status)).ids() as RunNodeId[];
       return rows(paged(ids, { reverse: true, limit, cursor })) as FlowRunNode[];
     },
     stopActive() {
@@ -244,7 +245,7 @@ export function _createRunHistory(runs: Ears): RunHistory {
     prune({ before }) {
       let removed = 0;
       write('prune', () => {
-        for (const root of rows(roots())) {
+        for (const root of rows(roots().ids() as RunNodeId[])) {
           if (root.status === 'active' || (root.completedAt ?? root.startedAt) >= before) continue;
           for (const id of idsWhere('rootId', root.id)) runs.destroy(id);
           removed++;
@@ -255,6 +256,6 @@ export function _createRunHistory(runs: Ears): RunHistory {
     watch: (...watching) => runs.watch(...watching),
   };
   /** The runs that nothing else started */
-  const roots = () => nodes().where('kind', 'flow').where('parentId', { isNull: true }).ids() as RunNodeId[];
+  const roots = () => nodes().where('kind', 'flow').where('parentId', { isNull: true });
   return history;
 }

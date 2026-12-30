@@ -254,6 +254,7 @@ function describeFeature(
     system: definition.system && true,
     search: definition.search && true,
     attention: definition.attention && true,
+    underWay: definition.underWay && true,
     surface: definition.surface && describeSurface(definition.surface, [...at, 'surface'], take),
     services: namesOf(definition.services),
     projections: namesOf(definition.projections),

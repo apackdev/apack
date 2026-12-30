@@ -6,6 +6,7 @@ import { send, unqueue } from '#features/agents/be/agents.ts';
 import { changeSession, changeTurn, turnById } from '#features/agents/be/repository.ts';
 import { slash } from '#features/agents/be/slash.ts';
 import { endAllTurns, endTurn, isHeld, settleTurns } from '#features/agents/be/turn.ts';
+import { agentsUnderWay } from '#features/agents/be/under-way.ts';
 import { transact } from '#generated/ears.ts';
 import { threadQueries } from '#features/threads/be/repository/index.ts';
 import { settingsOf } from '#generated/settings.ts';
@@ -269,6 +270,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       endAllTurns();
       const [{ id }] = one.turns();
       transact(() => changeTurn(id, { state: 'waiting', requests: [{ id: 'r1', kind: 'input', messageId: id, blockId: id }] }));
+      expect(agentsUnderWay(), 'and says beforehand that it would').toEqual([`${provider.name} in “A chat”`]);
       settleTurns();
       expect(turnById(id)).toMatchObject({ state: 'failed', requests: [] });
     });

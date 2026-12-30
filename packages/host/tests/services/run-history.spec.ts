@@ -137,6 +137,19 @@ describe.each(Object.keys(STORES))('the run history %s', (where) => {
     expect(history.findRuns({ flowId: 'my-pack/log' })).toHaveLength(12);
   });
 
+  it('finds the runs that go on, of every flow or of one, without the steps and the runs within them', () => {
+    const history = fresh();
+    const [over, going, other] = ['Flow-a', 'Flow-a', 'Flow-b'].map((flowId) => node(history, { kind: 'flow', flowId }));
+    const step = node(history, { kind: 'step', parentId: going });
+    const within = node(history, { kind: 'flow', flowId: 'Flow-b', parentId: step });
+    history.finish(over!, 'completed');
+    const found = (of: Parameters<RunHistory['findRuns']>[0]) => history.findRuns(of).map((run) => run.id);
+    expect(found({ status: 'active' })).toEqual([other, going]);
+    expect(found({ status: 'active', limit: 1 })).toEqual([other]);
+    expect(found({ status: 'active', flowId: 'Flow-b' })).toEqual([within, other]);
+    expect(found({ status: 'completed' })).toEqual([over]);
+  });
+
   it('keeps what started a run and what a step said, answered or failed with', () => {
     const history = fresh();
     const run = history.start({

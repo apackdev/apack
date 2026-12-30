@@ -189,6 +189,11 @@ export interface FeatureDefinition<
    * feature that can't say yet, as while its system starts, answers `undefined`: what it listed before stays until it can.
    */
   attention?(system: SystemValue<M>): readonly AttentionItem[] | undefined;
+  /**
+   * What goes on here that ends when the app does, a line for each: who is about to restart the app is shown them. Live as
+   * `attention` is, and given the same. A line names the thing, as in `The terminal “site”: npm run dev`.
+   */
+  underWay?(system: SystemValue<M>): readonly string[] | undefined;
   /** Its place in the app's menu, and what draws it */
   surface?: AnySurface<Opens, Entry>;
   /** The part it plays for the app, which finds it by this rather than by name: `{ role: 'agents' }` */

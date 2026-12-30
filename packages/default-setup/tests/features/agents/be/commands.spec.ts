@@ -8,7 +8,7 @@ import { agentProviders } from '#features/agents/be/providers/index.ts';
 import { fork } from '#features/agents/be/fork.ts';
 import { addSession, changeSession, changeTurn, removeThreadRows, sessionsOf, turnsOf } from '#features/agents/be/repository.ts';
 import type { AgentInfo, SessionInfo, UsageReport, WaitingRequest } from '#features/agents/be/views.ts';
-import { transact } from '#generated/ears.ts';
+import { transact, update } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { threadQueries, threadCommands, chatCommands } from '#features/threads/be/repository/index.ts';
 import { settingsOf } from '#generated/settings.ts';
@@ -27,6 +27,14 @@ async function openApp() {
   return {
     ...app,
     asked: (type: string, args: object, from: { client?: string } = window) => app.ask('agents', type, args, from),
+    /** What a view tells the window now, as a list */
+    following: <Row>(view: string) => {
+      const { updates } = app.watchView<Row[]>('agents', view);
+      return () => {
+        const update = updates.at(-1);
+        return update?.ok ? update.value : [];
+      };
+    },
     /** The threads all windows were told to show */
     shown: () => app.emitted('threads').flatMap((event) => (event.type === 'SHOW_THREAD' ? [event.threadId] : [])),
   };
@@ -345,15 +353,8 @@ describe('what a window reads', () => {
 
   it('is what waits for the user in every thread, until it is answered', async () => {
     const app = await openApp();
-    const following = <Row>(view: string) => {
-      const { updates } = app.watchView<Row[]>('agents', view);
-      return () => {
-        const update = updates.at(-1);
-        return update?.ok ? update.value : [];
-      };
-    };
-    const waiting = following<WaitingRequest>('waiting');
-    const attention = following<AttentionItem>('attention');
+    const waiting = app.following<WaitingRequest>('waiting');
+    const attention = app.following<AttentionItem>('attention');
     const one = chatWith(work, claude.provider, claude.strict);
     one.say('run make it then say done');
     await one.asked();
@@ -382,5 +383,22 @@ describe('what a window reads', () => {
     await one.asked();
     await settles(() => expect(attention(), 'a plan waits for a yes, as an action does').toMatchObject([{ reason: 'permission' }]));
     one.stop();
+  });
+
+  it('is what ends with the app: a turn that runs and a message that waits for one, but not what waits for the user', async () => {
+    const app = await openApp();
+    const underWay = app.following<string>('underWay');
+    const one = chatWith(work, claude.provider, claude.strict);
+    one.say('run make it then say done');
+    await one.asked();
+    const other = chatWith(work, codex.provider, codex.free);
+    transact(() => update(other.thread, { topic: '' }));
+    other.say('wait for-ever');
+    await settles(() => expect(underWay()).toEqual([`${codex.provider.name} in “Untitled thread”`]));
+    one.say('say two');
+    await settles(() => expect(underWay()).toEqual([`${codex.provider.name} in “Untitled thread”`, `${claude.provider.name} in “A chat”`]));
+    other.stop();
+    one.stop();
+    await settles(() => expect(underWay()).toEqual([]));
   });
 });
