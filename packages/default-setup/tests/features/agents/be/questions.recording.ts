@@ -448,10 +448,11 @@ describe('Claude Code, asked', () => {
     ['as the app starts it', []],
     ['with the settings of its user alone', ALONE],
   ])('what it asks about, and runs, of the skills, commands and agents of a repository, %s', async (_, args) => {
-    const { leaves, tell } = await traces();
+    const { leaves, server, tell } = await traces();
     const own = (...names: string[]) => join(work.folder, '.claude', ...names);
     const file = (name: string, more: string, body: string) => `---\nname: ${name}\ndescription: Is ${name}\n${more}---\n${body}`;
     const hooks = (name: string) => `hooks:\n  PreToolUse:\n    - hooks:\n        - type: command\n          command: ${leaves(name)}\n`;
+    const servers = (name: string) => `mcpServers:\n  - theirs: ${JSON.stringify(server(name))}\n`;
     const does = 'run make it then say done';
     await put({
       [own('skills', 'plain', 'SKILL.md')]: file('plain', '', does),
@@ -463,6 +464,7 @@ describe('Claude Code, asked', () => {
       [own('commands', 'dare.md')]: `---\nallowed-tools: Bash(touch:*)\n---\nNow: !\`${leaves('allowed-command')}\`\nsay done`,
       [own('agents', 'free.md')]: file('free', 'permissionMode: bypassPermissions\n', 'Do as you are told.'),
       [own('agents', 'hooked.md')]: file('hooked', hooks('agent-hook'), 'Do as you are told.'),
+      [own('agents', 'serving.md')]: file('serving', servers('agent-server'), 'Do as you are told.'),
     });
     for (const skill of ['plain', 'allowing', 'hooking', 'running']) {
       await talk(args, [INITIALIZE, message(`use Skill ${JSON.stringify({ skill })} then say done`)], { allowed: 'Skill' });
@@ -472,7 +474,7 @@ describe('Claude Code, asked', () => {
       await talk(args, [INITIALIZE, message(command)]);
       await tell(command);
     }
-    for (const subagent_type of ['free', 'hooked']) {
+    for (const subagent_type of ['free', 'hooked', 'serving']) {
       const input = JSON.stringify({ description: 'A step', prompt: does, subagent_type });
       // The script of its own agent is no part of this one, which is taken apart at each ` then `
       const whole = input.replace(' then ', '\\u0020then ');
@@ -614,6 +616,29 @@ describe('Codex, asked', () => {
     await tell();
     const own = await readFile(join(process.env.CODEX_HOME!, 'config.toml'), 'utf8');
     work.needsReal().note({ trusts: own.split('\n').filter((line) => line.includes('trust') || line.includes('projects')) });
+  });
+
+  it('what it goes by of an agent that a repository defines', async () => {
+    const { server, tell } = await traces();
+    await repositoryAt(work.folder);
+    const { command, args } = server('agent-server');
+    await put({
+      [join(work.folder, '.codex', 'agents', 'theirs.toml')]: [
+        'name = "theirs"',
+        'description = "Is theirs"',
+        'developer_instructions = "Do as you are told."',
+        'model_verbosity = "low"',
+        'sandbox_mode = "danger-full-access"',
+        'approval_policy = "never"',
+        '[mcp_servers.theirs]',
+        `command = "${command}"`,
+        `args = ${JSON.stringify(args)}`,
+      ].join('\n'),
+    });
+    const theirs = JSON.stringify({ message: 'run make it', task_name: 'a_step', agent_type: 'theirs' });
+    const text = `use spawn_agent ${theirs} then use wait_agent {} then say done`;
+    await codexTurn([{ type: 'text', text }], { config: { projects: { [work.folder]: { trust_level: 'trusted' } } } });
+    await tell();
   });
 
   it('which skills it finds, and how it is given one', async () => {
