@@ -30,6 +30,9 @@ and [what a pack ships](references/adr/what-a-pack-ships.md). How a window and t
 [a fourth](references/adr/one-message-path.md), and [what a site that lists packs reads](references/adr/packs-are-listed-by-their-releases.md)
 a fifth.
 
+How the app drives Claude Code and Codex is [a decision that is proposed](references/adr/agents-by-their-own-protocol.md), and
+[a goal](goals/goal-agents-at-parity.md) lists what a person can do with them elsewhere and not yet here.
+
 Goals and plans carry their own status, and this index is not a second backlog. Consult a document's status rather than
 treating historical handoffs as additional instructions.
 

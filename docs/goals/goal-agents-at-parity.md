@@ -1,0 +1,410 @@
+```text
+# Goal: what a person does with Claude Code and Codex elsewhere, they can do in apack
+
+Implement docs/goals/goal-agents-at-parity.md. Follow CLAUDE.md and docs/AGENTS.md.
+Read Scope, Current handoff, Decisions, Parity, Phases and Constraints before continuing.
+The initial survey was made at 27f8e87352 on master; inspect current code before relying on it.
+Take the phases in order. Each lands by itself, with its rows of the parity table brought up to date.
+
+Finished when:
+- Every row of the parity table is done on current source, for each agent that has the thing.
+- The checks each phase names pass, npm run chain passes, and the evidence is recorded.
+- Help, the guides and docs/references describe what there is.
+- Outcome is recorded, completed work archived, links repaired and closure committed.
+
+Commit usable checkpoints as you go. Do not expand or reduce scope without user authorization. Start no real agent
+without the owner's word, copy nothing from pull request 390, and publish, push or open nothing unless asked.
+```
+
+# Agents at parity with their own apps
+
+Status: proposed, 2026-12-30. Nothing of it is implemented.
+
+## Scope
+
+A person who works with Claude Code in Claude Desktop or in a terminal finds in apack's chat what they use there, as a part
+of this app and not as a window onto that one: in its own controls, beside its threads, code, terminals and flows. The same
+goes for Codex, for whatever Codex has.
+
+[Pull request 390](https://github.com/apackdev/apack/pull/390) set out for the same, on the app as it was before it was
+rewritten. What it let a person do is where the list below comes from, and
+[each thing it had](../references/evidence/pull-request-390.md) is listed with what becomes of it. How it did it is not taken
+over, for the reasons in [the decision](../references/adr/agents-by-their-own-protocol.md): it ran one release of Claude Code
+in a hidden terminal and read that one's dialogs out of it. Nor can it be merged, for the feature it changed is another one
+now.
+
+**Here already**, and so not in the table: thinking, images and files, sent messages brought back, dictation, summarizing,
+goals, other folders an agent may use, questions answered in own words, a plan carried out in a new thread, and the agent's
+own sessions listed, resumed and imported. With Claude Code, which makes it itself, also a worktree for a thread.
+
+**Surveyed** at `27f8e87352`, on 2026-12-30: this repository, Claude Code's documentation, the published types of its SDK
+(0.3.358) and the source of Codex's app server. No real agent was started, so what is said of one here is what its maker says.
+Entry points: `packages/default-setup/src/features/agents` (`be/provider.ts`, `be/turn.ts`, `be/providers/`), the chat in
+`src/features/threads/fe/chat`, and the blocks in `src/extensions/blocks`.
+
+**Left out**, each for its reason:
+
+- *Teams of agents*: Claude Code has them in a terminal alone.
+- *The sessions Claude Code's command line keeps in the background*: a thread goes on here without being looked at. One that was
+  started there is taken up with `/resume`.
+- *Sessions in the cloud, on a phone or on another machine, and talking with one aloud*: they are services of the maker's.
+  Threads run where the app does, and dictation is here.
+- *Control of the screen, of the person's own browser or of the iOS Simulator*: tools with a reach of their own, which would
+  need a design first.
+- *A pull request that is kept going by itself* (*Auto-fix* in Claude Desktop, `/steward` in a terminal): nothing tells a
+  desktop app that a check failed (decision 11). From phase 7 on, a click hands one over.
+- *Tools of the app's for an agent*, such as its browser, its terminals and its threads: wanted, and
+  [a goal of its own](#deferred), for a page an agent reads can tell it what to do.
+- *The looks and keys of the command line*: themes, status line, Vim mode, key bindings, its editor. The app has its own.
+- *Channels*, by which a chat app writes into a session: a flow does that here, from phase 8 on.
+- *Screens for administrators, and publishing plugins*: nobody who uses this app needs them yet.
+
+## Current handoff
+
+- Nothing is written of it, and no branch of it exists. This document,
+  [the design](../plans/agent-sessions-that-stay-open.md) and
+  [the decision](../references/adr/agents-by-their-own-protocol.md) wait for the owner's word.
+- Next is phase 1: a script that records the real programs, and eight changes that need nothing of each other and nothing of
+  the later phases.
+- The script starts the installed programs, which takes the owner's word once ([open decision 1](#open)). *What is asked all
+  the same*, *What is read and fetched unasked*, *Taking a Codex thread back*, *Why nothing happens* and *A wide table* can
+  be done before it.
+
+## Decisions
+
+1. **The documented protocol, and nothing else.**
+   [Why, and what that gives up](../references/adr/agents-by-their-own-protocol.md).
+2. **The contract first.** What an agent can do is a member of `AgentProvider`, and every agent has it or says that it has
+   not. The chat draws what the contract says and knows no agent by name. A thing that one agent alone has shows only there.
+3. **A session stays open between turns.** [The design](../plans/agent-sessions-that-stay-open.md).
+4. **The app's own place for each thing.** A command that opens a dialog in the terminal leads to where the app has that:
+   `/usage` to Usage, `/permissions` and `/effort` to the picker under the message, `/tasks` to what runs, `/btw` to a side
+   question, `/clear` to a new thread. Each phase adds the commands that lead to what it makes. What the app has no command
+   for goes to the agent as it was typed.
+5. **A repository's own programs run once the person said so.** There is one list of trusted repositories, the one git asks
+   for already (`TrustedRepository`), since to trust a repository's hooks is to trust its code. A folder outside any
+   repository counts as one. Nobody is asked about a repository that names nothing to run.
+6. **The mode is the agent's to apply, and what it asks is the person's to answer.** The app tells an agent which mode holds
+   and answers nothing in the person's place. To choose a mode in which the agent would not have asked is an answer. No code
+   here knows what a mode allows.
+7. **What is said while an agent works is read between two of its steps.** There is one way to send, not two.
+8. **A bare no stops, and a no with words goes on with them.** Today every no ends the turn, but for a plan that is to be
+   changed.
+9. **Nothing waits without a word.** What keeps a turn from going on is said in the chat for as long as it does.
+10. **One oldest version of each agent**, the oldest that was recorded, and of Claude Code none before 2.1.277, where a
+    session that was gone on with counted its cost from zero. Of an older one the app says that it has to be updated, and how.
+11. **No clock asks GitHub.** Nothing tells a desktop app that a check failed. So the state of a pull request is read when
+    its page opens, when the window comes to the front, and when an agent's turn has pushed.
+
+### Open
+
+1. **Who runs the real programs for the recordings.** No test may, and no session does without being told to.
+   [The script](../plans/agent-sessions-that-stay-open.md#recordings-of-the-real-programs) gives them a stand-in for the
+   model and folders of their own, so it takes a word, and neither an account nor money. Blocks the end of phase 1, not its
+   start.
+2. **How many sessions stay open that have nothing to do.** Decided by a measurement, made along with the recordings of
+   phase 2.
+3. **Whether a picker under the message holds model, effort and permissions together, or each has its own.** Three controls
+   beside the two there are is a lot for a narrow chat. Together is what is proposed. Blocks the first part of phase 4.
+
+## Parity
+
+What a person can do, where they have it, and what there is of it here for each agent. A phase brings its rows up to date, and
+the goal is done when both last columns say "done", or that the agent has no such thing. "Desktop" is the Code tab of Claude
+Desktop, "CLI" Claude Code in a terminal.
+
+| | What a person can do | Elsewhere | Here with Claude Code, 2026-12-30 | Here with Codex |
+|---|---|---|---|---|
+| **1** | Be asked what the agent still asks in the mode they chose | both | The app says yes in their place, in *Edits*, where a thread starts, and in *Everything* | With *Approvals* on *Auto-review*, the app allows what still comes for the whole session |
+| | Be asked before it reads elsewhere, and before it fetches from a site | both | Never asked, in any mode | It reads all, and the network is off until it is switched on |
+| | Be asked before a repository's own programs run | CLI | Never asked. Its hooks and its MCP servers start with the first turn | Never asked, and the first turn can mark the repository as trusted |
+| | Take a conversation back, or go on from the middle of it | both | Done | Broken since Codex 0.156.0: it starts again, and is told what is left |
+| | See what a turn cost, and all of them together | CLI | Wrong: a turn after the first counts all before it again, and Usage adds those up | It tells no cost |
+| | Pick a skill or a command, their own or one that comes with the agent | both | Not in the list. One that is typed in full works, but not where earlier talk or an attachment goes above it | Not in the list |
+| | See why nothing happens: trying again, a limit, a conversation being shortened | CLI | Nothing is shown | Nothing is shown |
+| | Read a table wider than the chat | both | The columns that don't fit are cut off | The same |
+| **2** | Stop, and go on at once with all that was running | both | Stop ends the program and what it had running | Done: Stop ends the turn alone |
+| | See what runs in the background, read it, and stop it | both | Not shown. It holds the turn up, or is ended after two minutes without work | Not shown |
+| | Hear from the agent when that is done | both | Not possible | Its protocol names nothing of the kind |
+| | See what fills the conversation | both | After each turn that is done, by one more start of the program | Done |
+| | Go on in a terminal, and come back | both | Opens in a terminal, with the whole of it even after a revert. What is said there does not come back | The same |
+| **3** | Say something while it works | both | One message waits for the end of the turn, and the next one replaces it | The same |
+| **4** | Change model, effort and permission where one writes | both | In the session's panel, or with `/model` and `/bypass`, the model by typing its name | The same |
+| | Let it decide by itself what is safe (auto mode), and see what it refused | both | No | Its reviewer can be chosen. What that refused is not shown |
+| | See who asks and why, and allow something for good, for this session, project or everywhere | CLI | Allow, allow all edits where it is one, or deny | Why, and also for the session |
+| | Say no, and what to do instead, and have it go on | CLI | The turn ends, and a new one is told. A plan takes words | The same |
+| | Change a plan by hand, and choose how it is carried out as it is approved | both | Approve, approve in a new thread, or ask for changes | The same |
+| | Compare what a question offers | CLI | Names and descriptions, no previews | Done: it has no previews |
+| | Keep its commands in a sandbox | CLI | With `/config`, for every session at once | Done |
+| | Choose how it writes: short, explaining | CLI | With `/config`, for every session at once | It has no such thing |
+| | Run a command oneself, with the agent knowing what came of it (`!`) | CLI | It is sent to the agent as words | The same |
+| | Name a file of the project while writing, with `@` | both | `#` names pages and threads. A file is attached, from a dialog or by dropping it | The same |
+| **5** | See the MCP servers, add one, turn it off, sign in to it | both | `/mcp` prints a list, and adds and removes by the words of the command line | `/mcp` prints a list |
+| | Answer what a server asks: a form, a link | CLI | Refused without the person hearing of it | The same |
+| | Find, add, update and remove plugins | both | No | No |
+| | See which skills, agents, hooks, permission rules and memory hold, from where, and change them | both | `/skills`, `/agents` and `/memory` print lists | `/skills` prints a list |
+| **6** | Follow an agent that the agent started | both | A row for it and one for each tool it uses, without whose they are, or what it says | Not shown |
+| | See what it means to do, and how far it is | CLI | A row for each time it changes the list | Not shown |
+| | Have a hundred steps in a few lines, and the whole of a long output | both | A card that folds, with a row for each step and its output in a popover | The same |
+| | See a picture that a tool gave, such as one of the screen | Desktop | Only the text beside it | Not shown |
+| | Read a formula | Pull request 390 | It stands as it is written | The same |
+| | Be offered what to say next | both | No | No |
+| **7** | Write notes on the lines of a change or a plan, and hand them over together | Desktop | Words for the whole of a plan, none for a change | The same |
+| | Have the findings of a review fixed one by one | Desktop | They are text | The same |
+| | Hand over a failed check or a review comment | Desktop | Shown on the pull request's page, and handed to nobody | The same |
+| | Put the files back with a revert, and see before which | CLI | Without what its commands changed. It asks first, and names no file | The files stay as they are |
+| | Ask something beside the conversation | both | A new thread, which stays | The same |
+| **8** | Be told that a turn is over while in another app | Desktop | Only of what waits for an answer | The same |
+| | Have an agent work on a schedule, or when something happens | both | A flow can ask an agent one question, without tools or a thread | The same |
+| | Go on after a limit or a restart | CLI | The turn failed, and one writes again. One that waited for an answer goes on | The same |
+| | Have the computer stay awake while an agent works | Desktop | No | No |
+| | See what is left of the plan's limits | both | No | No |
+
+## Phases
+
+### 1. What is wrong today
+
+**Deliverable.** First the script that
+[records the real programs](../plans/agent-sessions-that-stay-open.md#recordings-of-the-real-programs), since the rest goes by
+what those do. Then eight changes, each by itself:
+
+- *What is asked all the same.* Claude Code asks about some things in every mode, and its documentation names them. In
+  *Edits* they are a file outside its folders, and files such as the hooks of git and what a shell runs as it starts; in
+  *Everything*, removing the home folder or the root, and what the person's own rules have it ask about. `isAllowed` in
+  `be/providers/claude-code/requests.ts` answers each with yes, and nobody sees it. A thread starts in *Edits*. So the
+  program is told of another mode as it is chosen (`set_permission_mode`), what it asks goes to the person with its reason,
+  and `isAllowed` goes, but for the file a plan is written down in, until a recording shows whether that is asked about. A
+  request that is open as another mode is chosen is settled by that only where the mode alone made it ask, which each request
+  says (`decision_reason_type`). Codex's half has a line like it (`answerWithoutAsking`): what still comes while its reviewer
+  decides is allowed for the whole session, though its text doesn't say whether anything does. And a goal, which takes a
+  session into *Everything*, says so where it is set.
+- *What is read and fetched unasked.* `READ_ONLY_TOOLS` in `be/providers/claude-code/turn.ts` allows `Read` and `WebFetch`
+  from the start, in every mode, as tools that Claude Code never asks about. By its documentation it asks before it reads
+  most files outside its folders, and in *Edits* too before it fetches from a site that isn't allowed yet. With both let
+  through, a page or a file that tells an agent to can have it carry away what it reads, for an address can hold that, and
+  nobody is asked. The list goes. Such a request can also be allowed for the rest of the thread, by the rule the program
+  proposes with it (`permission_suggestions`): the session's row keeps the rule, and each start is given it. And where `@`
+  and a path stand in a message, the program puts that file's content, unasked. A message in which the app put a page, or
+  what another agent said, says that it was composed (`client_composed`), which keeps it from that.
+- *The programs a repository names.* With `--print`, Claude Code runs the hooks of `.claude/settings.json` and starts the
+  servers of `.mcp.json` in a folder that nobody trusted, and says so in its documentation. Codex, by its own, can mark a
+  repository as trusted because a thread was started in it. So nothing of an agent's is started in such a repository, a
+  command such as `/mcp` neither, before the thread has asked, as it asks for a folder: this is what it would run, and from
+  which file. *Trust this repository* goes on, and a no stops. *Work without them* starts the agent with the person's own
+  settings alone (`--setting-sources user`), for this thread. That leaves out the project's instructions, skills and
+  permission rules too, which the question says. A provider says what a folder has it run, and starts without it. Codex's
+  option not to trust by itself (`disableImplicitProjectTrust`) is marked as experimental, and older servers ignore it;
+  whether to use it is decided here.
+- *Taking a Codex thread back.* `be/providers/codex/threads.ts` cuts one with `thread/rollback`, which Codex removed in
+  0.156.0. So a revert of a Codex thread, and a fork from any message but its last, end in a notice and a new session that is
+  told what is left. `thread/fork` with `lastTurnId` does both, as a copy, the way Claude Code is cut already, and by Codex's
+  own tests the copy keeps the names of its turns. The fake program loses the request with the client: without it 18 specs
+  fail today.
+- *What a turn cost.* `usageOf` in `be/providers/claude-code/turn.ts` takes `total_cost_usd` for what the turn cost. It is
+  what the session has cost so far, also where it was gone on with or copied. `AgentSession` is to keep the last total, and a
+  turn costs the difference. The total goes with the row into a fork, begins at nothing with a new session, and is taken as
+  it is where it is less than the last one. A session that was begun elsewhere has none, so its first turn here tells no cost;
+  nor does a turn that was stopped, whose cost is then in the next one's. No spec shows any of it, since the fake program says
+  0.01 for each turn: it comes to count as the real one does.
+- *Its skills and commands.* The answer to `initialize`, which is not read today, names those there are in a folder: the
+  person's, the project's, and those that come with Claude Code, such as `/init` and `/code-review`. Codex has
+  `skills/list`, and takes one as an input of its own. They stand in the `/` list under the app's own and the pages, as the
+  last start in the folder named them. Where there was none yet, the program is asked once as the list is first opened, with
+  hooks and servers off, and without what is the project's where that isn't trusted. What is chosen goes to the agent and not
+  through the app's own commands, and `/clear` leads to a new thread in the same folder. What was said with another agent, and
+  what is attached, goes before it as a line of its own that begins no turn (`shouldQuery: false`), so that the command is
+  still the first thing in its message. If the recording shows that it is no command then, it runs without them, the thread
+  says so, and they go with the next message.
+- *Why nothing happens.* `api_retry`, `rate_limit_event`, `status` and `permission_denied` are skipped as they are read, and
+  Codex's `error` that is tried again goes to the log alone. The reply says them: that it tries again and when, which limit is
+  reached and until when, and that the conversation is being shortened, each for as long as it lasts; and what was refused, at
+  its step.
+- *A wide table.* The box around a message cuts off what is wider than it: of a table with twelve columns, a chat of 640
+  pixels shows eight, and the rest can't be reached (measured with the app's stylesheet on 2026-12-30). It scrolls, as the
+  one in an editor does.
+
+**Dependencies.** The owner's word for the recordings, to end it.
+
+**Done when** each is a spec, with the fake programs where an agent is in it:
+
+- An edit outside the folder is asked about in *Edits*, and so is a git hook. Removing the home folder is asked about in
+  *Everything*.
+- A file outside the folder is asked about in *Ask*, and so is a site, in *Edits* too; each once only where the thread allows
+  it. A path that stands after an `@` in a page is not read.
+- A first turn in a repository with a hook starts no process before the answer, which an end-to-end test gives. A second one
+  does not ask again, and nobody is asked about a repository with nothing to run.
+- A Codex thread that was taken back, or gone on with from the middle, knows what is left and nothing else.
+- The turns of a session that was begun here add up to its last total. One that a fork copied counts in its thread, and once
+  in Usage.
+- A skill of the folder is offered and runs, also after a change of agents, and the message after it still finds an agent that
+  knows the earlier talk.
+- Each of the four notices shows. Three go again, and a refusal stays.
+- The last column of a wide table can be scrolled to.
+
+### 2. A session that stays open
+
+**Deliverable.** [The contract, the runner and both agents' halves](../plans/agent-sessions-that-stay-open.md). What a person
+notices: Stop ends the turn and nothing else, and the next message goes to a program that is there. What runs in the
+background is listed at the thread, with its output and a Stop of its own: commands, agents, workflows. A turn the agent
+begins itself shows as one, with what it is over. The app asks before it quits, updates or reverts while something runs. And a
+conversation that went on in a terminal is in the thread when they come back.
+
+It lands in three steps: the contract, with both agents behind it as they work today; Claude Code in one process, with what
+runs beside its turns; the terminal and back.
+
+**Dependencies.** The recordings of this phase.
+
+**Done when** the design's cases for it pass for each agent that has the thing, a fake program says nothing that no recording
+has, the tour goes through, and an end-to-end test stops a command that outlived its turn.
+
+### 3. Saying something while it works
+
+**Deliverable.** A message goes to the agent as it is sent and stands where it was read. Several may wait, each with a way to
+take it back where the agent has one.
+
+**Dependencies.** Phase 2.
+
+**Done when** the design's cases for it pass, and an end-to-end test sends two messages into a turn and takes one back.
+
+### 4. What it asks, and how far it may go
+
+**Deliverable.**
+
+- *Under the message*: model, effort, permission and, where the model has it, fast mode, from the list the agent gives. A
+  permission holds at once, the others by the next turn. A right click says what new threads start with, as it does for the
+  agent today. The panel keeps the rest, and gets two that Claude Code has: a sandbox, in which its commands change nothing
+  outside the folder and reach only sites that are allowed (macOS and Linux), and its output style.
+- *Auto mode*, where the account and the model have it. What it refused is listed with the reason, and can be allowed. A goal
+  can go by it in place of *Everything*. Where the agent goes back to asking, the app shows what holds and not what was chosen.
+- *A permission* says which agent asks and why, in the agent's words, and offers what the agent proposes to allow for good,
+  each with where that is kept: this session, this project for you, this project for all, or everywhere.
+- *A no with words* goes to the turn that asked. What is typed while it waits is such an answer,
+  [whatever it waits for](../plans/agent-sessions-that-stay-open.md#what-is-typed-while-it-waits).
+- *A plan* can be changed by hand, and is approved with how it is carried out: asking for each edit, allowing edits, or by
+  itself. The agent goes by the plan as it was approved.
+- *A question* shows the previews of its options side by side.
+- *`@`* names a file of the folder, found by the search Code has, or one of the agent's own agents, as `#` names a page or a
+  thread. Of a file the agent is told as of one that is attached.
+- *`!`* before a line has the app run it in the thread's folder, as the person's own command. What comes out stands in the
+  chat, and the agent hears of it with the next message.
+
+**Dependencies.** Phase 2, for the lists between turns, and phase 3, for what is typed while it waits. What a permission
+says, the previews, `@` and `!` need nothing.
+
+**Done when** each is a case both agents pass or are said not to have, the design's among them; the agent doesn't ask again,
+in a new session either, about what a rule allows; and an end-to-end test changes the permission in the middle of a turn and
+the model for the next.
+
+### 5. What it has
+
+**Deliverable.** A page for each agent, for the folder of the thread, opened from the session's panel and from Settings:
+
+- *MCP servers*, with their state and why one failed; on, off, connect again, and sign in, which opens the maker's page. One
+  is added with what `claude mcp add` takes, or on a Mac taken over from Claude Desktop, in the dialog that Claude Code
+  has for it in a terminal.
+- *What a server asks* is a request of the turn: a form of fields, or a link that is shown whole before it is opened.
+- *Plugins*: found, with what each holds before it is added, then updated, turned off and removed, by the commands the agent
+  documents. Open sessions take up the change.
+- *Skills, agents, hooks, permission rules and memory*: which hold and from where, each opened in Code to change it, for the
+  app makes no editor of its own for a file it can open. A rule that was allowed for good is taken back here.
+
+**Dependencies.** Phase 2, for the state of a server between turns.
+
+**Done when** a server of the tests' own is seen to fail, is mended, asks for a form and gets it; a plugin from a folder of
+the tests is added, used, turned off and removed; and `/mcp`, `/plugin`, `/skills`, `/agents`, `/hooks` and `/memory` lead
+here.
+
+### 6. Seeing the work
+
+**Deliverable.** An agent that the agent started has a conversation of its own, opened beside the chat from its row, while it
+runs too (Claude Code says it with `forwardSubagentText`). The list of what it means to do is one list that fills in. Steps of
+a kind are one line that opens, a long output is kept whole and opens in a tab, and a picture that a tool gave is shown with
+its step. Formulas are set. What the agent suggests to say next stands in the empty field, to be taken with Tab.
+
+**Dependencies.** None. What an agent says while it runs in the background needs phase 2.
+
+**Done when** a turn of two hundred steps and three agents draws while what is being read stays where it is
+([what a reply costs to keep](../plans/streamed-reply-writes.md) still holds), and each has a frontend spec.
+
+### 7. From work to review
+
+**Deliverable.**
+
+- *Notes on lines*, in the changes of a turn, the changes of a folder, a file and a plan. They gather, and go to the agent
+  together, each with its file, its lines and what stands there.
+- *Findings*: what a review reports is a list, each with its place in the code, and *Fix* hands over one or all.
+- *A pull request*: a failed check goes to an agent with the part of its log that says why, and a comment with its place, in
+  a thread that works on the branch.
+- *A revert* says first which files it would change, and puts them back from the copies the app takes before each turn
+  (`be/changes.ts`, `be/take-back.ts`), for both agents. Those hold what a command or a started agent changed, which Claude
+  Code's own copies do not. It asks about a file that may hold the person's own work, as taking back one turn does today. A
+  folder outside a repository has no copy of the app's, and there Claude Code's stay.
+- *A side question* is answered in a panel beside the conversation, without tools, by a copy of the session that is kept
+  nowhere (`--fork-session` with `--no-session-persistence`, `thread/fork` with `ephemeral`).
+
+**Dependencies.** None.
+
+**Done when** notes on two files arrive as one message that names both places; a finding is fixed and marked so; a failed
+check of a repository of the tests is handed over with its log; the files that change with a revert are the ones it named, one
+that a command wrote among them; and neither the thread nor the agent knows of a side question.
+
+### 8. While they are away
+
+**Deliverable.** A turn that ends while the person is in another app is told by the system, as what waits for an answer is,
+and can be turned off. A flow can say something to an agent in a thread, new or not, and goes on with the answer. Flows start
+on a schedule or an event already, so this covers scheduled tasks. A turn that a limit or a restart cut off has *Go on*.
+Where the person wants it, the computer is kept awake while an agent works. The limits of the plan stand beside the
+conversation's own, where the agent says them.
+
+**Dependencies.** None. Claude Code tells of its limits with each turn; to ask for them at any time is marked experimental,
+and is used only where it is there.
+
+**Done when** each has a spec, and an end-to-end test has a flow on a schedule give an agent work in a thread.
+
+## Evidence
+
+Each phase records its own under `docs/references/evidence/agents-at-parity.md`, made with the first of them. What this
+survey rests on, all of 2026-12-30:
+
+- *Read in Claude Code's documentation*: [what runs before a folder is trusted](https://code.claude.com/docs/en/permissions),
+  [what each mode still asks](https://code.claude.com/docs/en/permission-modes),
+  [what each tool asks](https://code.claude.com/docs/en/tools-reference),
+  [what a path after an `@` does](https://code.claude.com/docs/en/common-workflows),
+  [what a resumed session's cost holds](https://code.claude.com/docs/en/agent-sdk/cost-tracking),
+  [a message during a response](https://code.claude.com/docs/en/agent-sdk/streaming-vs-single-mode),
+  [the program without a terminal](https://code.claude.com/docs/en/headless),
+  [its commands](https://code.claude.com/docs/en/commands),
+  [its sandbox](https://code.claude.com/docs/en/sandboxing),
+  [which files it keeps copies of](https://code.claude.com/docs/en/agent-sdk/file-checkpointing) and
+  [an address of one's own for the model](https://code.claude.com/docs/en/llm-gateway), as
+  [Codex has it too](https://learn.chatgpt.com/docs/config-file/config-advanced).
+- *Read in Codex's published source*: `thread/rollback` is in the protocol of 0.155.0 and not in that of 0.156.0, nor in any
+  read since, up to 0.180.0. It is the only one of the 29 names the app uses of that protocol that is gone. Codex's own text
+  on its app server has the rest that is said of it here.
+- *Tried with the fake programs*: asked in *Edits* to change a file outside the folder and a git hook, and in *Everything* to
+  remove the home folder, the app answered yes and showed nothing. With `thread/rollback` taken out of the fake Codex, 18
+  specs of reverts and forks fail.
+- None of it was seen with a real program yet. The table's width was measured.
+
+These files of pull request 390, at `85eeb8e096`, speak the documented protocol. They are worth reading for the cases they
+came to handle before the same thing is written here, and nothing else of it is a source: in
+`packages/default-setup/src/features/code/be/services/claude-code/`, `conversation.ts` (when a message counts as read, and
+what a result ends), `nested-activity.ts` (what an agent that was started says), `background-tasks.ts`,
+`session-controls.ts` (what a revert would change), `plugins.ts` and `mcp.ts`; and `mcp-elicitation-form.ts` and
+`print-mcp-authentication.ts` in `src/features/code/common/`.
+
+## Deferred
+
+- **The app's browser, terminals and threads as tools of an agent**, and a page an agent checks its own work on. Design
+  first: what an agent reads there can hold instructions, so what it may do with them, on which sites, and who says so comes
+  before any tool. It would be taken up after phase 4, whose permissions it needs.
+- **An MCP server's own pages in the chat.** They wait for the way to keep foreign pages apart that
+  [pack isolation](goal-pack-security-isolation.md) decides.
+- **A third agent.** Nothing here is in its way: it is a folder in `be/providers/`.
+
+## Constraints
+
+- No test starts a real agent, and none reads or writes `~/.claude` or `~/.codex`.
+- What a person types for an agent as a secret goes to that agent alone: into no draft, no row, no log and no event.
+- No session is in the mode that asks for nothing unless its owner chose that, or set it a goal and was told.
+- The agents are called by their names in text, and the app uses no logo or name of theirs as its own.
