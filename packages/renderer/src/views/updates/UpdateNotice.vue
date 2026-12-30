@@ -29,7 +29,7 @@
     </template>
   </div>
   <div class="flex shrink-0 justify-end gap-2 border-t border-line px-4 py-2">
-    <Button v-if="step.is === 'downloading'" @click="emit('cancel')">Cancel</Button>
+    <Button v-if="step.is === 'downloading'" @click="cancel">Cancel</Button>
     <Button v-else-if="step.is === 'ready'" variant="solid" tone="accent" @click="emit('restart')">Restart now</Button>
     <template v-else-if="step.is === 'failed'">
       <Button @click="emit('openPage')">Open its page</Button>
@@ -69,16 +69,23 @@ const problem = computed(() => {
 const restarts = computed(() => step.value.is !== 'available' || step.value.canInstall);
 
 const underWay = useUnderWay();
-/** What the person was shown as going on when they asked for the update and the restart: it may end */
-const accepted = shallowRef<readonly string[]>([]);
+/** What the person was shown as going on when they asked for the update and the restart: it may end. Nothing once they gave it up */
+const accepted = shallowRef<readonly string[] | undefined>([]);
 const install = () => {
   accepted.value = underWay.value.lines;
   emit('install');
 };
+const cancel = () => {
+  accepted.value = undefined;
+  emit('cancel');
+};
 
 // The restart was asked for along with the update. It waits for the person all the same once they have closed this, which
-// nothing here outlives, or when something goes on that they weren't shown
-const restartsByItself = computed(() => underWay.value.isComplete && underWay.value.lines.every((line) => accepted.value.includes(line)));
+// nothing here outlives, or when something goes on that they weren't shown. It may still be ready after they gave it up
+const restartsByItself = computed(() => {
+  const { value: shown } = accepted;
+  return shown !== undefined && underWay.value.isComplete && underWay.value.lines.every((line) => shown.includes(line));
+});
 watch(step, (now, before) => {
   if (before.is === 'downloading' && now.is === 'ready' && restartsByItself.value) emit('restart');
 });

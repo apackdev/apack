@@ -126,10 +126,22 @@ export function offerUpdates(app: App, openMainWindow: () => Promise<BrowserWind
     }
   };
 
+  /** Leaves nothing of a new version that is ready, which the person doesn't want by now */
+  const takeAway = (): void => {
+    if (!staged) return;
+    const { at, held } = staged;
+    using _held = held;
+    staged = undefined;
+    step(waits);
+    fs.rmSync(at, { recursive: true, force: true, maxRetries: 5 });
+  };
+
   const install = async (chosen: AppRelease, signal: AbortSignal): Promise<void> => {
     step({ is: 'downloading', part: 0 });
     try {
       staged = await stage(chosen, signal);
+      // The person may have given it up as the last of it was done, which nothing looked at any more
+      if (signal.aborted) return takeAway();
       step({ is: 'ready' });
     } catch (error) {
       if (signal.aborted) return step(waits);
@@ -143,7 +155,8 @@ export function offerUpdates(app: App, openMainWindow: () => Promise<BrowserWind
     const over = install(release, giveUp.signal).finally(() => (downloading = undefined));
     downloading = { giveUp, over };
   });
-  onTell('update:cancel', () => downloading?.giveUp.abort());
+  // It may be ready by the time this is heard, which the window hadn't heard as the person gave it up
+  onTell('update:cancel', () => (downloading ? downloading.giveUp.abort() : takeAway()));
 
   /** A copy of the app that another data folder was given to. The files under it would become those of the new version */
   const otherCopy = (): AppProcess | undefined =>

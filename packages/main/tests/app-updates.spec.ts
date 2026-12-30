@@ -273,6 +273,32 @@ describe.skipIf(platform !== 'darwin')('installing it on a Mac', () => {
     expect(inApplications()).toEqual([]);
   });
 
+  it('is given up as well where that is only heard once it is all but ready, or ready', async () => {
+    await found();
+    const rm = fs.promises.rm.bind(fs.promises);
+    // The last there is to do, which nothing can call off
+    const cleared = vi.spyOn(fs.promises, 'rm').mockImplementationOnce((...args) => {
+      window.tell('update:cancel');
+      return rm(...args);
+    });
+    window.tell('update:install');
+    await reaches('available');
+    expect(cleared).toHaveBeenCalled();
+    expect(steps()).toEqual(['available', 'downloading', 'available']);
+    expect(inApplications()).toEqual([]);
+
+    window.tell('update:install');
+    await reaches('ready');
+    window.tell('update:cancel');
+    expect((await latest())?.is).toBe('available');
+    expect(inApplications()).toEqual([]);
+
+    window.tell('update:restart');
+    expect(app.hasQuit).toBe(false);
+    app.quit();
+    expect(installedVersion(bundle)).toBe('0.4.0');
+  });
+
   it.each<[string, () => Promise<void>, string]>([
     ['is signed by somebody else', () => found({ signer: 'somebody else' }), "The download isn't signed by who signed the app"],
     [
