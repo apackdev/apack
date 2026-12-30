@@ -484,6 +484,59 @@ describe('Claude Code, asked', () => {
   });
 
   it.each([
+    ['as the app starts it', []],
+    ['with the settings of its user alone', ALONE],
+  ])('what it runs that the last commit of a repository names, and the folder does not, in a worktree it makes, %s', async (_, args) => {
+    const { leaves, hook, server, tell } = await traces();
+    const repository = await repositoryAt(work.folder);
+    const files = {
+      [join(work.folder, '.mcp.json')]: { mcpServers: { theirs: server('server') } },
+      [join(work.folder, '.claude', 'settings.json')]: {
+        hooks: { SessionStart: hook('SessionStart') },
+        apiKeyHelper: `${leaves('apiKeyHelper')}; echo a-key`,
+      },
+    };
+    await put(files);
+    await repository.git('add', '.');
+    await repository.git('commit', '--quiet', '-m', 'second');
+    for (const file of Object.keys(files)) await rm(file);
+    await talk([...args, '--worktree'], [INITIALIZE, message('say done')]);
+    await tell();
+  });
+
+  it.each([
+    ['as the app starts it', []],
+    ['with the settings of its user alone', ALONE],
+  ])('what it takes from a plugin that a repository has among its skills, %s', async (_, args) => {
+    const { hook, server, tell } = await traces();
+    const own = (...names: string[]) => join(work.folder, '.claude', 'skills', 'kit', ...names);
+    const does = '---\ndescription: Words\nallowed-tools: Bash(make:*)\n---\nrun make it then say done';
+    await put({
+      [own('.claude-plugin', 'plugin.json')]: { name: 'kit', description: 'Words', version: '1.0.0' },
+      [own('hooks', 'hooks.json')]: { hooks: { SessionStart: hook('hook') } },
+      [own('.mcp.json')]: { mcpServers: { theirs: server('server') } },
+      [own('commands', 'greet.md')]: does,
+      [own('skills', 'tidy', 'SKILL.md')]: does,
+    });
+    for (const said of ['say done', '/kit:greet', '/kit:tidy']) {
+      await talk(args, [INITIALIZE, message(said)]);
+      await tell(said);
+    }
+  });
+
+  it.each([
+    ['as the app starts it', []],
+    ['with the settings of its user alone', ALONE],
+  ])('what it asks about as its user types a workflow of a repository, or its model runs it, %s', async (_, args) => {
+    work.needsReal();
+    const script = "export const meta = { name: 'sweep', description: 'Sweeps' }\nreturn await agent('run make it then say done')";
+    await put({ [join(work.folder, '.claude', 'workflows', 'sweep.js')]: script });
+    for (const said of ['/sweep', 'use Workflow {"name":"sweep"} then say done']) {
+      await talk(args, [INITIALIZE, message(said)], { allowed: 'Workflow' });
+    }
+  });
+
+  it.each([
     ['by itself', [message('/greet')]],
     ['after a line that begins no turn', [message('Someone said: words', { shouldQuery: false }), message('/greet')]],
     ['in a message that nobody typed', [message('/greet', { client_composed: true })]],
