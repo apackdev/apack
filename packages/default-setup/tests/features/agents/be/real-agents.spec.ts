@@ -205,12 +205,13 @@ describe.runIf(isMac)('a program that is recorded', () => {
   });
 
   it("finds the commands that a script has it run, and none by which it would reach what is the person's", async () => {
+    // Asked for what would touch nothing of theirs either, if one of these were the system's own
     const said = await doing(
       'codex',
       ['run', 'make', 'tides'],
       ['run', '/bin/zsh', '-lc', 'make waves'],
       ['run', 'security', 'help'],
-      ['run', 'pbpaste'],
+      ['run', 'osascript', '-e', '1'],
     );
     expect(said).toMatchObject([
       { did: 'ran make tides\n' },
