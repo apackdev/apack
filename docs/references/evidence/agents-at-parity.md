@@ -1,0 +1,122 @@
+# What the agents' programs were recorded to do
+
+Claude Code 2.1.335 and Codex 0.174.0, as they were installed on a Mac, played the cases of `npm run record:agents` on
+2026-12-30: each in a folder and a home made for the case, with nobody signed in and a stand-in for its model. Every line that
+either said lies in `packages/default-setup/tests/_support/recorded-agents`, and the questions are in
+`tests/features/agents/be/questions.recording.ts`, which names each by what it asks. Here stands what they answered, as far as
+the documentation of the two leaves it open or says something else, for whoever changes how the app drives them.
+[The design](../../plans/agent-sessions-that-stay-open.md) says how a recording is made, and what the later phases still have
+to ask.
+
+## What Claude Code asks about
+
+In a folder nobody has trusted, with no rule of the person's:
+
+| | *Ask* (`default`) | *Edits* (`acceptEdits`) | *Everything* (`bypassPermissions`) |
+|---|---|---|---|
+| Reading in the folder, `ls` | no | no | no |
+| Reading elsewhere | asked, `workingDir` | asked, `workingDir` | no |
+| Writing in the folder | asked, no reason | no | no |
+| Writing elsewhere | asked, `workingDir` | asked, `workingDir` | no |
+| `.git/hooks`, `.claude/settings.json` | asked, `safetyCheck` | asked, `safetyCheck` | no |
+| Any other command | asked, `other` | asked, `other` | no |
+| A site, a search of the web | asked, no reason | asked, no reason | no |
+| Removing the home folder | asked, `safetyCheck` | asked, `safetyCheck` | asked, `safetyCheck` |
+| What a rule or a hook of the person's has it ask about | asked, `rule`, `hook` | asked, `rule`, `hook` | asked, `rule`, `hook` |
+
+- What the mode alone makes it ask is told by its reason, which is `mode`, `other`, `workingDir` or none at all.
+- It never says `default_to_no`. That a removal is grave is told by `suppress_always_allow_rule` and by what it suggests, which
+  is nothing.
+- `AskUserQuestion` and `ExitPlanMode` are asked in every mode (`requires_user_interaction`). `EnterPlanMode` is not: it goes
+  into planning, and says so.
+- While it plans, it reads elsewhere unasked, and has its commands, its searches and what it would start judged by the
+  classifier of auto mode, which needs an account. With `useAutoModeDuringPlan: false` it asks as in *Ask*.
+- Another mode, told while a request is open, leaves the request open. Only an answer ends it.
+- It goes into *Everything* later only where it was started with `--allow-dangerously-skip-permissions`, and not where settings
+  forbid that. Started in it where that is forbidden, it says nothing but the mode it is in, and asks as in *Ask*.
+- A rule that is given with an answer, or with `--settings`, lets through what it is for, and one for a file lets through that
+  file alone.
+- A hook of the person's that answers for them (`PermissionRequest`) does so after the app was asked. The app then hears that
+  its answer is not wanted any more (`control_cancel_request`).
+
+## What a repository has it run
+
+Claude Code, started as the app starts it, in a repository that nobody trusted:
+
+- As soon as it is started, before it was told anything, it runs the hook of `SessionStart`, the program that gives it a key
+  (`apiKeyHelper`), and the servers of `.mcp.json`. The other hooks run in the turn.
+- `env` of its settings holds for the program itself. With `ANTHROPIC_BASE_URL` in it, the conversation goes to another
+  address, and the key with it.
+- It ignores what the repository's settings allow (`permissions`), and says so. `disableAllHooks` it does not ignore: that
+  switches the person's own hooks off.
+- A command of the repository's that is typed runs what its header allows it to, and its hooks, unasked. A skill that its model
+  picks is asked about first where the header allows something. The header is read as YAML, in all the ways that can be
+  written, and `allowedTools` or `Allowed-Tools` is nothing to it.
+- What does nothing without being asked about: agents, also with hooks, servers or a mode in their header; workflows; a plugin
+  among the skills; `CLAUDE.md`, also where it names a file elsewhere (`@`), which is not read.
+- A folder given with `--add-dir` brings its commands, skills and agents, and neither its hooks nor its servers.
+
+| Which files | Where it reads them |
+|---|---|
+| `.claude/settings.json` | in the folder it is started in, and nowhere above |
+| `.claude/settings.local.json` | in that folder, and at the root of the repository. In a linked worktree, at the main checkout's root too |
+| `.mcp.json` | in that folder and in every one above it, outside the repository too |
+| Skills, commands, agents | from that folder up to the root of the repository. In none, up to the top |
+
+- Settings are read with a byte order mark, and in UTF-16 with one. `.mcp.json` is not read in UTF-16. Neither is read with
+  comments or a comma too many in it. Of a key named twice, the last counts.
+- With `--setting-sources user` nothing of all this is read, in a new worktree neither. The person's own hooks run on.
+- With `--worktree`, what the new worktree has counts, which is what was committed. Its hook and its `apiKeyHelper` ran with
+  the first turn, and its server didn't.
+- `-p /context` and `--rewind-files` run the repository's hook of `SessionStart`, its `apiKeyHelper` and its servers, and of
+  the person's hooks those of `SessionStart` and `SessionEnd`. With `disableAllHooks` in `--settings` no hook runs, and the
+  other two still do.
+- `mcp list`, `agents` and `auth status` run nothing that a repository names. `mcp list` runs the person's `SessionEnd`.
+
+Codex, where a thread is started in one:
+
+- Told nothing, with a sandbox that may write in the folder, it starts the servers of `.codex/config.toml`, goes by the rules
+  of `.codex/rules`, and writes the repository into the person's `config.toml` as trusted. Told of each folder that it is
+  trusted (`projects`, in `config`), it does the same and writes nothing. Told that none is, it does neither.
+- A repository that isn't trusted has it ask before each command and each change, unless it is told who is asked
+  (`approvalPolicy`). It keeps that with the thread.
+- It does not run the repository's hooks before each was trusted by itself. An agent of the repository's that names a server
+  and a wider sandbox is started without either.
+- `config/read` with `includeLayers` gives what each `.codex` between the folder and the root sets, of a repository that isn't
+  trusted too, and starts nothing.
+
+## What a turn cost
+
+- `total_cost_usd` and `modelUsage` count the session, and run on where it is gone on with, copied or cut.
+- `usage` counts the turn, without the agents that it started. For `/compact` it says zero, though the model wrote the summary.
+- `model_usage_since_last_result` counts what came since the last `result`, for each model, with those agents and the summary.
+  No documentation names it, and neither do the published types.
+- An agent that it started works on in the background once the turn is over. Then a second `init`, reply and `result` come,
+  in the same process.
+
+## Its commands and skills
+
+- The answer to `initialize` names what may be typed after a slash (`commands`), with what is the repository's, before
+  anything was said.
+- A command is one where it is the first thing in its message. It is none below other text, nor in a message that says it was
+  composed (`client_composed`). A message before it that begins no turn (`shouldQuery: false`) changes nothing for it.
+- `claude agents` wants a terminal, and prints nothing for a program. The same agents are in the answer to `initialize`.
+- Codex names its skills with `skills/list`. Given one as an input of its own (`skill`), it puts the skill's text before the
+  model.
+
+## Who is signed in
+
+- `claude auth status --json` says `loggedIn`, and by what: `oauth_token`, or `api_key_helper`. No address was seen, for nobody
+  was signed in with an account. With nobody it says `none`, and ends with exit code 1.
+- `account/read` of Codex has no account, and `requiresOpenaiAuth` says whether one is needed: with a provider of one's own it
+  is not.
+
+## What else was unlike what the app took for granted
+
+- An error of the model's API ends a turn of Claude Code with `success` and `is_error`. `error_during_execution` came only
+  where it was to go on from a message that the session doesn't have.
+- `/context` writes a count as `2k`, as `~480` and as `< 20`.
+- `codex exec --json` prints what went wrong, and what it writes where an error belongs is something else. The words of a
+  provider's error can be JSON.
+- Codex says nothing of a command that its sandbox stops at once.
+- Codex wants `initialized` without parameters.

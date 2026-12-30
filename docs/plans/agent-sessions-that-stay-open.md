@@ -286,36 +286,13 @@ is to be taken. What it keeps of a case is committed, in a folder by the agent a
 (`tests/_support/recorded-agents`). Times and ids are the same in it whoever runs it and when, and a line is refused that
 holds the name, the computer or a path of that person. All of it as it came stays beside the builds
 (`.apack/tests/recordings`), which git ignores. Codex also writes down the protocol of the version it is
-(`codex app-server generate-json-schema --experimental`), and that is kept too. With the first recordings come three specs
-that hold them: the readers take every recorded line; a fake program says no line that no recording has, in kind and in
-shape, but for a list of those that need an account, each with where it is documented; and every name the app uses of Codex's
-protocol is in what Codex wrote down.
+(`codex app-server generate-json-schema --experimental`), and that is kept too. Specs hold them. Every recorded turn is
+played to the app, which has to hear in it what is there. And at the end of each spec with a fake program, what that said and
+what the app told it has to be in a recording, in kind and in shape, or in what Codex wrote down of its protocol, but for what
+needs an account.
 
-What the documentation leaves open, and a recording has to show. For phase 1, by its changes:
-
-- *What Claude Code asks all the same*: what each mode still asks about, and with what reason: which one a plain command and
-  a plain edit have. What becomes of a request that is open as another mode is set, and whether that is answered meanwhile.
-  Whether writing down a plan is asked about. That plan mode asks the same with `--allow-dangerously-skip-permissions` as
-  without, also where the agent went into it by itself.
-- *What Codex asks all the same*: what still comes while its reviewer decides, and where what an agent asks that it started.
-  That another reviewer holds within a turn.
-- *What is read and fetched unasked*: which tools are asked about where none is allowed from the start, for what reason, and
-  what is proposed with each. Whether a rule lets its tool through that was given with the answer, or as the program started
-  (`--settings`), and whether one with a parenthesis in what it is for does. That a rule for one file (`Read(//…)`) has that
-  file read outside the folders, also with a sign of a pattern in its name, and no other. That no path is read out of a
-  message that says it was composed, and what else is left out then.
-- *The programs a repository names*: what each program runs of them, with and without `--setting-sources user`, and with and
-  without trust. What Codex then has in its configuration.
-- *Taking a Codex thread back*: that a copy ends with `lastTurnId`, calls its turns what they were called, and is as short as
-  the thread was by then: before one was shortened, and right after it.
-- *What Codex is asked beside a thread*: that it answers, however long what it is given is.
-- *What a turn cost*: what the totals start from in a session that is gone on with, in a copy, and in a copy that is cut.
-- *Its skills and commands*: whether a command is still one when a line with `shouldQuery: false` came before it.
-- *Why nothing happens*: what is said as it tries again, by what the model answers it, and as the conversation is shortened;
-  and what comes first as each is over. What is said of a tool that a rule or a mode refuses, and whether before what the
-  model is told of it.
-
-For the later ones:
+What the recordings of phase 1 showed is [written down](../references/evidence/agents-at-parity.md). What the documentation
+leaves open for the later phases, and a recording has to show:
 
 - *Phase 2*: the lines around an interruption, and what it leaves of the commands, agents and workflows in the background.
   What a `result` counts in a process that had several, tokens and cost. When a request of an agent in the background comes,
@@ -330,8 +307,8 @@ For the later ones:
 What comes from an account can't be recorded so: the limits of a plan, what it may use, signing in. For those the
 documentation stands until somebody has seen them, and the list of the exceptions names them.
 
-The oldest version recorded is the oldest the app takes. Each program says which it is as it starts (`claude_code_version`,
-and Codex in its `userAgent`), and of an older one the app says that it has to be updated, and how.
+The oldest version recorded is to be the oldest the app takes. Each program says which it is as it starts
+(`claude_code_version`, and Codex in its `userAgent`), and of an older one the app says that it has to be updated, and how.
 
 ## Acceptance cases
 
