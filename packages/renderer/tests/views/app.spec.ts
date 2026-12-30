@@ -19,6 +19,7 @@ vi.mock('@/views/WebApp.vue', () => ({
   default: defineComponent({ render: () => h('div', { class: 'web-app' }, h('button', 'A surface')) }),
 }));
 vi.mock('@/views/palette/WindowPalette.vue', () => ({ default: defineComponent({ render: () => null }) }));
+vi.mock('@/views/updates/UpdateButton.vue', () => ({ default: defineComponent({ render: () => h('div', { class: 'update' }) }) }));
 vi.mock('@/views/SurfacePopoutApp.vue', () => ({ default: defineComponent({ render: () => h('div', { class: 'popout' }) }) }));
 vi.mock('@/views/settings/SettingsRecovery.vue', () => ({ default: defineComponent({ render: () => h('div', { class: 'recovery' }) }) }));
 // A real ref, not a plain object: `App.vue` branches on `v-if="recovery"`, and a plain `{ value: undefined }`
@@ -40,16 +41,18 @@ const Welcome = defineComponent({ render: () => h('div', { class: 'pack-welcome'
 
 const stubShellState = state<
   {
-    states: { onboarding: { states: { letter: Record<string, never>; wizard: Record<string, never> } } };
+    states: { onboarding: { states: { letter: Record<string, never>; wizard: Record<string, never> } }; running: Record<string, never> };
   },
-  { type: 'CLOSE' }
+  { type: 'CLOSE' } | { type: 'FINISH' }
 >()({
   initial: 'onboarding',
   states: {
     onboarding: {
       initial: 'letter',
       states: { letter: { on: { CLOSE: () => ({ at: 'onboarding.wizard' }) } }, wizard: {} },
+      on: { FINISH: () => ({ at: 'running' }) },
     },
+    running: {},
   },
 });
 
@@ -160,6 +163,28 @@ it('asks what comes under the welcome letter once that is closed', async () => {
     await expect(answer).resolves.toBe(false);
   } finally {
     mounted.remove();
+  }
+});
+
+it('has the newer version of the app itself for as long as the main window has no toolbar', async () => {
+  const mounted = render();
+  const hasIt = () => mounted.querySelector('.update') !== null;
+  expect(hasIt(), 'somebody new is set up').toBe(true);
+  stateSys!.send({ ref: HOST.application } as never, { type: 'FINISH' } as never);
+  await settle();
+  expect(hasIt(), 'the toolbar is there').toBe(false);
+});
+
+it('has the newer version of the app beside settings that keep it from starting, and none in a popout', () => {
+  recovery.current = {};
+  expect(render().querySelector('.update')).not.toBeNull();
+  app!.unmount();
+  stateSys!.stop();
+  history.replaceState(null, '', '/?popout=surface&surfaceId=mine/notes');
+  try {
+    expect(render().querySelector('.update')).toBeNull();
+  } finally {
+    history.replaceState(null, '', '/');
   }
 });
 

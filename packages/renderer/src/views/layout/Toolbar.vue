@@ -36,6 +36,7 @@
           />
         </div>
       </nav>
+      <UpdateButton />
       <div v-if="isDev" class="mb-3 flex justify-center pb-3 pt-1"><Badge tone="warning">DEV</Badge></div>
     </div>
   </ContextMenu>
@@ -52,6 +53,7 @@ import IconButton from '@apackdev/ui/design/IconButton';
 import type { MenuItem } from '@apackdev/ui/design/Menu';
 import type { Surface } from '@/types';
 import AttentionButton from '@/views/attention/AttentionButton.vue';
+import UpdateButton from '@/views/updates/UpdateButton.vue';
 import ToolbarSurface from './ToolbarSurface.vue';
 import WindowControls from './WindowControls.vue';
 

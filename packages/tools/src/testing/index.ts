@@ -427,6 +427,8 @@ export interface LaunchAppOptions {
   readonly isTour?: boolean;
   /** Arguments after the app's own, such as `--remote-debugging-port=0` */
   readonly args?: readonly string[];
+  /** What it finds in its environment besides, such as the app that it keeps up to date (`APACK_TEST_INSTALLED_APP`) */
+  readonly env?: Readonly<Record<string, string>>;
   /** A file its output is appended to, which a failed close names */
   readonly logFile?: string;
 }
@@ -474,10 +476,11 @@ export async function launchApp({
   environment = 'test',
   isTour = false,
   args = [],
+  env: more = {},
   logFile,
 }: LaunchAppOptions): Promise<LaunchedApp> {
   const launch = electronLaunch(resolveTestHost({}));
-  const env = appLaunchEnv(process.env, userDataDir);
+  const env = { ...appLaunchEnv(process.env, userDataDir), ...more };
   if (isTour) env.APACK_TOUR = '1';
   if (environment === 'development') {
     // Playwright's own marker makes the app resolve `test`, which has no debug port

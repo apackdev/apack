@@ -21,7 +21,7 @@ says or else the development app. The answer goes into the environment the backe
 `getAppEnvironment()` for it. One app runs over one data folder (`single-instance.ts`), so several run side by side when
 their folders differ.
 
-The app does not update itself. It quits with its last window, except on macOS, where its dock icon opens one again.
+The app quits with its last window, except on macOS, where its dock icon opens one again.
 
 ## What a page asks (`src/ipc.ts`)
 
@@ -114,6 +114,26 @@ that is made for it. It drives itself over made-up work, which is the pack's par
 - **A copy uses nothing of the person's, and tells them nothing outside its own window.** Its data lies in its folder.
   What would go past that folder asks `getAppEnvironment().isTour`: the key to its secrets is in a file, since the
   system's credential store has one entry for the two, and no notification is shown.
+
+## Newer versions (`src/modules/app-updates.ts`)
+
+An installed app looks for a newer release of its channel once as it starts, and when the person chooses “Check for
+updates…” in the app's menu. Nothing looks again by itself. An app from source, a preview and a tour never do.
+
+- The windows are told what was found and how far it is, and the main one draws it (`views/updates/` in the renderer).
+  **Nothing is downloaded or installed until the person says so there.** They see first what a restart ends: what each
+  feature's `underWay` lists, and the downloads of the in-app browser.
+- On a Mac the new version is downloaded, held to its checksum and to the signature of the app that runs, and put beside
+  it. How that is done is the command line's as well (`@apackdev/host/app-releases`). On Windows and Linux the notice
+  leads to the release's page.
+- **It takes the app's place at the end of this process** (`will-quit`), when the windows and the backend have gone, and
+  at whichever quit comes first. Until then nothing of the app is changed, so whatever comes in the way leaves it as it
+  was, and `whatCameInTheWay` says what the person can do.
+- What starts the new version runs from the old bundle, so it is started before the swap and waits for this process. The
+  terminals that are kept running stay with their [broker](../../docs/references/broker.md#the-protocol), which goes on
+  from the files it was started from.
+- A test names the app it plays in `APACK_TEST_INSTALLED_APP`, as the JSON of an `InstalledApp`. Without it a test looks
+  for nothing. `tests/e2e/app-integration/app-update.spec.ts` goes from the notice to the start of the new version.
 
 ## What a page loads by an address of the app's
 

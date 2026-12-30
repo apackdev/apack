@@ -321,6 +321,18 @@ describe.skipIf(platform !== 'darwin')('installing it on a Mac', () => {
     expect(fs.readdirSync(applications)).toEqual(before);
   });
 
+  // What a disk image answers, and a full disk. Neither is made here: whatever fails on the way fails with its code
+  it.each([
+    ['EROFS', 'Move it to your Applications folder'],
+    ['ENOSPC', "There isn't enough space on the disk"],
+  ])('says what the person can do where the disk answers %s', async (code, says) => {
+    await found();
+    vi.stubGlobal('fetch', () => Promise.reject(Object.assign(new Error(`${code}: open`), { code })));
+    window.tell('update:install');
+    await reaches('failed');
+    expect(await latest()).toEqual({ is: 'failed', message: expect.stringContaining(says) });
+  });
+
   it('can be tried again after it failed', async () => {
     await found();
     const zip = path.join(published, 'apack-0.5.0-mac-arm64.zip');

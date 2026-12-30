@@ -64,13 +64,25 @@ Each channel installs as its own package beside the others: the deb's package is
 The AppImage has none, and Ubuntu 24.04 restricts the unprivileged user namespaces Chromium's sandbox uses, so there it
 may not start until run with `--no-sandbox` (not yet tried on a desktop, 2026-11-19).
 
+## How an Installed App Is Updated
+
+An app looks for a newer release of its own channel when it starts, and when its user chooses “Check for updates…” in the
+app's menu. On a Mac one button installs it and starts the app again; on Windows and Linux the button opens the release's
+page. `apack upgrade` does the same from a terminal, also for an app that no longer starts.
+
+- **Newer means a higher version.** Two builds of one version aren't told apart, so a beta that testers are to be offered
+  needs a version of its own: `npm run release -- minor --beta`, then `npm run release -- --beta` for each one after it.
+- A release is offered on a platform once it holds that platform's file and the `.sha256` beside it.
+- **A Mac app takes no version that another team signed**, or that isn't signed. A release under another team or another
+  bundle identifier would be refused by every app there is, and each user would have to install it by hand.
+
 ## How a Release Works
 
 ```
 1. npm run release          (or: npm run release:minor)
 2. Typecheck and advisories → version bump → changelog → tag → push
 3. GitHub Actions builds, signs, notarizes, publishes
-4. Users download from GitHub Releases
+4. Users download from GitHub Releases, and an installed app offers it when it next starts
 ```
 
 The release script (`build/release/release.sh`) runs these steps:
