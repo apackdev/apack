@@ -38,6 +38,8 @@ export interface RealPrograms {
 }
 
 export interface RealAgents extends AgentPrograms {
+  /** The address of the stand-in for their model */
+  model: string;
   /** Writes down something that was seen beside what is said */
   note(seen: object): void;
   /** Ends the stand-in for their model */
@@ -118,6 +120,7 @@ export async function installRealAgents(stage: string, { programs, person, raw, 
   for (const file of Object.values(paths)) fs.writeFileSync(file, tap, { mode: 0o700 });
   return {
     paths,
+    model: model.url,
     journal: () => readJournal(journal),
     release: model.release,
     hold: model.hold,

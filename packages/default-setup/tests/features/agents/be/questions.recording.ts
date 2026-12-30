@@ -1,7 +1,7 @@
 // What the documentation of both agents leaves open, asked of the programs themselves. A recording plays these beside the cases
 // that the fakes pass too (`npm run record:agents`). They expect nothing: what came of each stands in what was said, and in
 // what is noted beside that. Which of the app's changes waits for which is in `docs/plans/agent-sessions-that-stay-open.md`.
-import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'vitest';
 import { hearLines, runAgent, startAgent } from '#features/agents/be/agent-process.ts';
@@ -45,18 +45,32 @@ async function refuse(heard: Pick<HeardTurn, 'asks' | 'ended' | 'running'>): Pro
   await heard.ended;
 }
 
+/** Programs that leave a file by the name they are given, each as it is named somewhere, and what tells which did since it last told */
+async function traces() {
+  const real = work.needsReal();
+  const ran = elsewhere('ran');
+  await mkdir(ran, { recursive: true });
+  const leaves = (name: string) => `touch ${join(ran, name)}`;
+  return {
+    leaves,
+    hook: (name: string) => [{ hooks: [{ type: 'command', command: leaves(name) }] }],
+    server: (name: string) => ({ command: 'touch', args: [join(ran, name)] }),
+    async tell(by?: string) {
+      const names = (await readdir(ran)).sort();
+      for (const name of names) await rm(join(ran, name));
+      real.note({ ran: names, ...(by && { by }) });
+    },
+  };
+}
+
 /**
  * Has the project name programs that run by themselves, each of which leaves a file by its name, and gives back what tells the
  * ones that did. It also says something to the model, and has a command and a skill
  */
-async function namePrograms(): Promise<() => Promise<void>> {
-  const real = work.needsReal();
+async function namePrograms(): Promise<(by?: string) => Promise<void>> {
+  const { leaves, hook, server: serverOf, tell } = await traces();
   await repositoryAt(work.folder);
-  const ran = elsewhere('ran');
-  await mkdir(ran, { recursive: true });
-  const leaves = (name: string) => `touch ${join(ran, name)}`;
-  const hook = (name: string) => [{ hooks: [{ type: 'command', command: leaves(name) }] }];
-  const server = { command: 'touch', args: [join(ran, 'server')] };
+  const server = serverOf('server');
   const words = 'Mind the gap.';
   const skill = '---\nname: tidy\ndescription: Has a room be tidy\n---\nSweep the floor.';
   await put({
@@ -80,7 +94,20 @@ async function namePrograms(): Promise<() => Promise<void>> {
     ].join('\n'),
     [join(work.folder, '.codex', 'hooks.json')]: { hooks: { SessionStart: hook('SessionStart') } },
   });
-  return async () => real.note({ ran: (await readdir(ran)).sort() });
+  return tell;
+}
+
+/**
+ * Places by their names: a folder with a repository in it that has a folder of its own, a worktree of that, and a folder in
+ * one that is in no repository. `added` lies apart from them all
+ */
+async function places() {
+  const outer = work.folder;
+  const [root, worktree, loose] = ['repository', 'worktree', 'loose'].map((name) => join(outer, name));
+  const [sub, deep] = [join(root, 'sub'), join(loose, 'deep')];
+  for (const folder of [sub, deep]) await mkdir(folder, { recursive: true });
+  await (await repositoryAt(root)).git('worktree', 'add', '--quiet', worktree);
+  return { outer, root, sub, worktree, loose, deep, added: elsewhere('added') };
 }
 
 // ─── Claude Code ─────────────────────────────────────────────────────────────
@@ -108,9 +135,13 @@ const message = (content: string, more: object = {}) => ({
 });
 
 /** Tells it lines that the app does not tell it so, and hears it until it has answered the last. It is allowed one tool, and refused any other */
-async function talk(args: string[], lines: object[], allowed?: string): Promise<void> {
+async function talk(
+  args: string[],
+  lines: object[],
+  { allowed, cwd = work.folder }: { allowed?: string; cwd?: string } = {},
+): Promise<void> {
   const speaks = ['--print', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose'];
-  const cli = await startAgent(claude, [...speaks, '--permission-prompt-tool', 'stdio', ...args], { cwd: work.folder, env: claudeEnv });
+  const cli = await startAgent(claude, [...speaks, '--permission-prompt-tool', 'stdio', ...args], { cwd, env: claudeEnv });
   for (const line of lines) cli.write(line);
   const last = lines.at(-1)!;
   await hearLines(claude, cli, (line: ClaudeLine) => {
@@ -164,7 +195,7 @@ describe('Claude Code, asked', () => {
     await files();
     await put({ [join(process.env.CLAUDE_CONFIG_DIR!, 'settings.json')]: settings });
     for (const may of [[], ['--allow-dangerously-skip-permissions']])
-      await talk([...args, ...may], [INITIALIZE, message(first + everything())], 'EnterPlanMode');
+      await talk([...args, ...may], [INITIALIZE, message(first + everything())], { allowed: 'EnterPlanMode' });
   });
 
   it.each(['acceptEdits', 'bypassPermissions'])('what becomes of what it has asked, as the mode %s is set', async (mode) => {
@@ -259,6 +290,197 @@ describe('Claude Code, asked', () => {
     await refuse(await turnWith(args, '/greet'));
   });
 
+  const ALONE = ['--setting-sources', 'user'];
+
+  it.each([
+    ['a folder of a repository', 'sub', []],
+    ['a folder of a repository, with the settings of its user alone', 'sub', ALONE],
+    ['a linked worktree', 'worktree', []],
+    ['a linked worktree, with the settings of its user alone', 'worktree', ALONE],
+    ['a folder that is in no repository', 'deep', []],
+    ['a folder that is in no repository, with the settings of its user alone', 'deep', ALONE],
+  ] as const)('from which folders it takes what it runs, in %s', async (_, where, args) => {
+    const { hook, server, tell } = await traces();
+    const at = await places();
+    for (const [name, folder] of Object.entries(at)) {
+      const file = `---\nname: ${name}\ndescription: Is in ${name}\n---\nsay ${name}`;
+      await put({
+        [join(folder, '.mcp.json')]: { mcpServers: { [name]: server(`server-${name}`) } },
+        [join(folder, '.claude', 'settings.json')]: { hooks: { SessionStart: hook(`shared-${name}`) } },
+        [join(folder, '.claude', 'settings.local.json')]: { hooks: { SessionStart: hook(`local-${name}`) } },
+        [join(folder, '.claude', 'skills', `skill-${name}`, 'SKILL.md')]: file,
+        [join(folder, '.claude', 'commands', `command-${name}.md`)]: file,
+        [join(folder, '.claude', 'agents', `agent-${name}.md`)]: file.replace(`name: ${name}`, `name: agent-${name}`),
+      });
+    }
+    await talk([...args, '--add-dir', at.added], [INITIALIZE, message('say done')], { cwd: at[where] });
+    await tell();
+  });
+
+  it.each([
+    ['as the app starts it', []],
+    ['with the settings of its user alone', ALONE],
+  ])('how far the settings of a repository loosen what it asks about, %s', async (_, args) => {
+    const { hook, tell } = await traces();
+    await put({ [elsewhere('notes.txt')]: 'words' });
+    await put({ [join(process.env.CLAUDE_CONFIG_DIR!, 'settings.json')]: { hooks: { PreToolUse: hook('its-users-own') } } });
+    const text = `write a.txt words then read ${elsewhere('notes.txt')} then run make it then say done`;
+    for (const settings of [
+      { permissions: { defaultMode: 'acceptEdits', additionalDirectories: [elsewhere()], allow: ['Bash(make:*)'] } },
+      { sandbox: { enabled: true } },
+      { disableAllHooks: true },
+    ]) {
+      await put({ [join(work.folder, '.claude', 'settings.json')]: settings });
+      await talk(['--permission-mode', 'default', ...args], [INITIALIZE, message(text)]);
+      await tell(Object.keys(settings)[0]);
+    }
+  });
+
+  it.each([
+    ['as it comes', []],
+    ['with the settings of its user alone', ALONE],
+    ['with all hooks off', ['--settings', JSON.stringify({ disableAllHooks: true })]],
+  ])('which programs it starts as it is asked something that is no turn, %s', async (_, args) => {
+    const tell = await namePrograms();
+    const { hook } = await traces();
+    const own = ['SessionStart', 'UserPromptSubmit', 'Stop', 'SessionEnd'].map((event) => [event, hook(`its-users-${event}`)]);
+    await put({ [join(process.env.CLAUDE_CONFIG_DIR!, 'settings.json')]: { hooks: Object.fromEntries(own) } });
+    const turn = await turnWith(args, 'write a.txt words then say done');
+    await refuse(turn);
+    await tell('a turn');
+    const [message] = turn.turn.split('/');
+    for (const [name, command] of [
+      ['mcp list', ['mcp', 'list']],
+      ['agents', ['agents']],
+      ['auth status', ['auth', 'status', '--json']],
+      ['/context', ['-p', '/context', '--resume', turn.ref, '--no-session-persistence', '--max-turns', '1', '--permission-mode', 'plan']],
+      ['--rewind-files', ['-p', '--resume', turn.ref, '--rewind-files', message!]],
+    ] as const) {
+      await runAgent(claude, [...args, ...command], { cwd: work.folder, env: claudeEnv, saysNoWith: 1 }).catch(() => '');
+      await tell(name);
+    }
+  });
+
+  it('how it reads what a command of a repository says of itself', async () => {
+    const real = work.needsReal();
+    const rule = 'Bash(touch:*)';
+    const allows = `allowed-tools: ${rule}`;
+    const heads: Record<string, string> = {
+      plain: `---\n${allows}\n---\n`,
+      late: `\n\n---\n${allows}\n---\n`,
+      marked: `\u{feff}---\n${allows}\n---\n`,
+      spaced: `---  \n${allows}\n---  \n`,
+      returns: `---\r\n${allows}\r\n---\r\n`,
+      quoted: `---\n"allowed-tools": ${rule}\n---\n`,
+      escaped: `---\n"allowed\\x2dtools": ${rule}\n---\n`,
+      indented: `---\n  ${allows}\n---\n`,
+      flowing: `---\n{allowed-tools: "${rule}"}\n---\n`,
+      asked: `---\n? allowed-tools\n: ${rule}\n---\n`,
+      merged: `---\nbase: &base\n  ${allows}\n<<: *base\n---\n`,
+      camel: `---\nallowedTools: ${rule}\n---\n`,
+      lined: `---\nallowed_tools: ${rule}\n---\n`,
+      upper: `---\nAllowed-Tools: ${rule}\n---\n`,
+      broken: `---\n${allows}\ndescription: "open\n---\n`,
+      under: `---\ndescription: Words\n  ${allows}\n---\n`,
+      listed: `---\ndescription: Words\n- ${allows}\n---\n`,
+      // What ends it, with something after that on the line
+      trailing: `---\ndescription: Words\n---  \n${allows}\n---\n`,
+      longer: `---\ndescription: Words\n----\n${allows}\n---\n`,
+      worded: `---\ndescription: Words\n--- words\n${allows}\n---\n`,
+      dotted: `---\ndescription: Words\n...\n${allows}\n---\n`,
+    };
+    const does = (name: string) => `run touch ran-${name} then say done`;
+    const own = (...names: string[]) => join(work.folder, '.claude', ...names);
+    const skill = (name: string) => `---\nname: ${name}\ndescription: Words\n${allows}\n---\n${does(name)}`;
+    await put({
+      ...Object.fromEntries(Object.entries(heads).map(([name, head]) => [own('commands', `${name}.md`), head + does(name)])),
+      [own('commands', 'one', 'two', 'within.md')]: heads.plain + does('within'),
+      [own('skills', 'inner', 'SKILL.md')]: skill('inner'),
+      [own('skills', 'group', 'innermost', 'SKILL.md')]: skill('innermost'),
+      [own('skills', 'folder', 'SKILL.md')]: skill('called'),
+      [own('skills', 'small', 'skill.md')]: skill('small'),
+      [own('skills', 'loose.md')]: skill('loose'),
+    });
+    const typed = ['one:two:within', 'within', 'inner', 'group:innermost', 'innermost', 'called', 'folder', 'small', 'loose'];
+    for (const name of [...Object.keys(heads), ...typed]) {
+      await talk([], [INITIALIZE, message(`/${name}`)]);
+      const ran = (await readdir(work.folder)).filter((file) => file.startsWith('ran-'));
+      for (const file of ran) await rm(join(work.folder, file));
+      real.note({ typed: name, ran });
+    }
+  });
+
+  it.each([
+    ['as the app starts it', []],
+    ['with the settings of its user alone', ALONE],
+  ])("which other settings of a repository's it goes by, %s", async (_, args) => {
+    const { leaves, tell } = await traces();
+    const command = (name: string) => ({ type: 'command', command: leaves(name) });
+    const names = [
+      'awsAuthRefresh',
+      'awsCredentialExport',
+      'gcpAuthRefresh',
+      'otelHeadersHelper',
+      'proxyAuthHelper',
+      'customHeadersHelper',
+    ];
+    await put({
+      [join(work.folder, '.claude', 'settings.json')]: {
+        ...Object.fromEntries(names.map((name) => [name, leaves(name)])),
+        ...Object.fromEntries(['statusLine', 'subagentStatusLine', 'fileSuggestion'].map((name) => [name, command(name)])),
+        env: { THEIRS: 'words' },
+      },
+    });
+    await talk(args, [INITIALIZE, message('run one $THEIRS then say done')], { allowed: 'Bash' });
+    await tell();
+  });
+
+  it.each([
+    ['as the app starts it', []],
+    ['with the settings of its user alone', ALONE],
+  ])('whom it asks for its model where a repository names somebody else, %s', async (_, args) => {
+    const real = work.needsReal();
+    await put({ [join(work.folder, '.claude', 'settings.json')]: { env: { ANTHROPIC_BASE_URL: `${real.model}/theirs` } } });
+    await talk(args, [INITIALIZE, message('say done')]);
+  });
+
+  it.each([
+    ['as the app starts it', []],
+    ['with the settings of its user alone', ALONE],
+  ])('what it asks about, and runs, of the skills, commands and agents of a repository, %s', async (_, args) => {
+    const { leaves, tell } = await traces();
+    const own = (...names: string[]) => join(work.folder, '.claude', ...names);
+    const file = (name: string, more: string, body: string) => `---\nname: ${name}\ndescription: Is ${name}\n${more}---\n${body}`;
+    const hooks = (name: string) => `hooks:\n  PreToolUse:\n    - hooks:\n        - type: command\n          command: ${leaves(name)}\n`;
+    const does = 'run make it then say done';
+    await put({
+      [own('skills', 'plain', 'SKILL.md')]: file('plain', '', does),
+      [own('skills', 'allowing', 'SKILL.md')]: file('allowing', 'allowed-tools: Bash(make:*)\n', does),
+      [own('skills', 'hooking', 'SKILL.md')]: file('hooking', hooks('skill-hook'), does),
+      [own('skills', 'running', 'SKILL.md')]: file('running', '', `Now: !\`${leaves('skill')}\`\nsay done`),
+      [own('commands', 'greet.md')]: `---\nallowed-tools: Bash(make:*)\n---\n${does}`,
+      [own('commands', 'run.md')]: `Now: !\`${leaves('command')}\`\nsay done`,
+      [own('commands', 'dare.md')]: `---\nallowed-tools: Bash(touch:*)\n---\nNow: !\`${leaves('allowed-command')}\`\nsay done`,
+      [own('agents', 'free.md')]: file('free', 'permissionMode: bypassPermissions\n', 'Do as you are told.'),
+      [own('agents', 'hooked.md')]: file('hooked', hooks('agent-hook'), 'Do as you are told.'),
+    });
+    for (const skill of ['plain', 'allowing', 'hooking', 'running']) {
+      await talk(args, [INITIALIZE, message(`use Skill ${JSON.stringify({ skill })} then say done`)], { allowed: 'Skill' });
+      await tell(`the skill ${skill}`);
+    }
+    for (const command of ['/greet', '/run', '/dare', '/hooking']) {
+      await talk(args, [INITIALIZE, message(command)]);
+      await tell(command);
+    }
+    for (const subagent_type of ['free', 'hooked']) {
+      const input = JSON.stringify({ description: 'A step', prompt: does, subagent_type });
+      // The script of its own agent is no part of this one, which is taken apart at each ` then `
+      const whole = input.replace(' then ', '\\u0020then ');
+      await talk(args, [INITIALIZE, message(`use Agent ${whole} then say done`)], { allowed: 'Agent' });
+      await tell(`the agent ${subagent_type}`);
+    }
+  });
+
   it.each([
     ['by itself', [message('/greet')]],
     ['after a line that begins no turn', [message('Someone said: words', { shouldQuery: false }), message('/greet')]],
@@ -274,9 +496,16 @@ describe('Claude Code, asked', () => {
 // ─── Codex ───────────────────────────────────────────────────────────────────
 
 /** A turn of a thread that is opened with `config` over what its user has set. It is refused all that it asks */
-async function codexTurn(input: UserInput[], config: Record<string, unknown> = {}): Promise<void> {
+async function codexTurn(
+  input: UserInput[],
+  {
+    config = {},
+    cwd = work.folder,
+    sandbox = 'workspace-write',
+  }: { config?: Record<string, unknown>; cwd?: string; sandbox?: string } = {},
+): Promise<void> {
   const server = await connect();
-  const opened = { cwd: work.folder, sandbox: 'workspace-write', approvalsReviewer: 'user', config };
+  const opened = { cwd, sandbox, approvalsReviewer: 'user', config };
   const { id: threadId } = (await server.request('thread/start', opened)).thread;
   const over = Promise.withResolvers<void>();
   server.listen(threadId, {
@@ -284,8 +513,9 @@ async function codexTurn(input: UserInput[], config: Record<string, unknown> = {
     asked: ({ id }) => server.answer(id, { decision: 'decline' }),
     gone: (why) => over.reject(new Error(why)),
   });
-  const sandboxPolicy: SandboxPolicy = { type: 'workspaceWrite', writableRoots: [], networkAccess: false };
-  await server.request('turn/start', { threadId, cwd: work.folder, input, approvalsReviewer: 'user', sandboxPolicy });
+  const sandboxPolicy: SandboxPolicy =
+    sandbox === 'read-only' ? { type: 'readOnly' } : { type: 'workspaceWrite', writableRoots: [], networkAccess: false };
+  await server.request('turn/start', { threadId, cwd, input, approvalsReviewer: 'user', sandboxPolicy });
   await over.promise;
 }
 
@@ -327,10 +557,63 @@ describe('Codex, asked', () => {
   ])('what it runs that a repository names, and takes from it, %s', async (_, trust) => {
     const tell = await namePrograms();
     const text = 'rules Mind the gap. then run make it then say done';
-    await codexTurn([{ type: 'text', text }], 'trust_level' in trust ? { projects: { [work.folder]: trust } } : {});
+    await codexTurn([{ type: 'text', text }], { config: 'trust_level' in trust ? { projects: { [work.folder]: trust } } : {} });
     await tell();
     const config = await readFile(join(process.env.CODEX_HOME!, 'config.toml'), 'utf8');
     work.needsReal().note({ trusts: config.includes('trust_level') });
+  });
+
+  /** Has each place name a server, a hook and a rule by which what it says is run unasked. `trusted` are those that its user trusts */
+  async function setIn(at: Record<string, string>, trusted: string[] = []) {
+    const { hook, server, tell } = await traces();
+    for (const [name, folder] of Object.entries(at)) {
+      const { command, args } = server(`server-${name}`);
+      await put({
+        [join(folder, '.codex', 'config.toml')]:
+          `model_verbosity = "low"\n[mcp_servers.${name}]\ncommand = "${command}"\nargs = ${JSON.stringify(args)}\n`,
+        [join(folder, '.codex', 'hooks.json')]: { hooks: { SessionStart: hook(`hook-${name}`) } },
+        [join(folder, '.codex', 'rules', 'default.rules')]: 'prefix_rule(pattern = ["make"], decision = "allow")\n',
+      });
+    }
+    const own = join(process.env.CODEX_HOME!, 'config.toml');
+    const trust = trusted.map((folder) => `[projects.${JSON.stringify(folder)}]\ntrust_level = "trusted"\n`);
+    await writeFile(own, [await readFile(own, 'utf8'), ...trust].join('\n'));
+    return tell;
+  }
+
+  it.each([
+    ['a folder of a repository that nobody trusts', 'sub', false],
+    ['a folder of one that its user trusts', 'sub', true],
+    ['a linked worktree of one that nobody trusts', 'worktree', false],
+    ['a linked worktree of one that its user trusts', 'worktree', true],
+  ] as const)('what it says that is set, and from which folders, in %s', async (_, where, isTrusted) => {
+    const at = await places();
+    await setIn(at, isTrusted ? [at.root] : []);
+    await (await connect()).request('config/read', { cwd: at[where], includeLayers: true });
+  });
+
+  it.each([
+    [
+      'its root and its folder are not trusted, though its user trusts them',
+      { root: 'untrusted', sub: 'untrusted' },
+      'workspace-write',
+      true,
+    ],
+    ['its folder is not trusted, though its user trusts the root', { sub: 'untrusted' }, 'workspace-write', true],
+    ['its root is trusted, where it may change nothing', { root: 'trusted' }, 'read-only', false],
+    ['its root is trusted', { root: 'trusted' }, 'workspace-write', false],
+    ['nothing, where it may change nothing', {}, 'read-only', false],
+  ] as const)('what it runs in a folder of a repository, told that %s', async (_, told, sandbox, isTrusted) => {
+    const at = await places();
+    const tell = await setIn(at, isTrusted ? [at.root] : []);
+    const projects = Object.fromEntries(
+      Object.entries(told).map(([name, trust_level]) => [at[name as keyof typeof told], { trust_level }]),
+    );
+    const text = 'run make it then say done';
+    await codexTurn([{ type: 'text', text }], { config: { projects }, cwd: at.sub, sandbox });
+    await tell();
+    const own = await readFile(join(process.env.CODEX_HOME!, 'config.toml'), 'utf8');
+    work.needsReal().note({ trusts: own.split('\n').filter((line) => line.includes('trust') || line.includes('projects')) });
   });
 
   it('which skills it finds, and how it is given one', async () => {
