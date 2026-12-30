@@ -1,4 +1,4 @@
-{"process":1,"agent":"claude-code","args":["-p","Here is what you are given:","--system-prompt","Write one line","--tools","","--no-session-persistence"],"cwd":"<project>"}
+{"process":1,"agent":"claude-code","args":["-p","Here is what you are given:","--system-prompt","Write one line","--tools","","--no-session-persistence","--setting-sources","user","--settings","{\"disableAllHooks\":true}"],"cwd":"<project>"}
 {"process":1,"asked":"What changed?"}
 {"model":{"does":[{"refuses":400,"why":"the model is overloaded"}]}}
 {"model":{"does":[{"refuses":400,"why":"the model is overloaded"}]}}

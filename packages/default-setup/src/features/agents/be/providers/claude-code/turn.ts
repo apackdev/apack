@@ -6,7 +6,7 @@ import { describeEnd, hearLines, startAgent, type AgentProcess } from '../../age
 import { promptText } from '../../prompts.ts';
 import type { RunningTurn, TurnEnd, TurnImage, TurnInput, TurnSink } from '../../provider.ts';
 import { delayOf } from './delays.ts';
-import { claude, claudeEnv } from './program.ts';
+import { claude, claudeEnv, sourcesFor } from './program.ts';
 import type {
   AssistantLine,
   ClaudeLine,
@@ -58,6 +58,7 @@ export async function startTurn(turn: TurnInput, sink: TurnSink): Promise<Runnin
   const instructions = [turn.instructions, advice].filter(Boolean).join('\n\n');
   const allow = [...turn.allowedTools, ...turn.files.flatMap(rulesToRead)];
   const args = [
+    ...sourcesFor(turn),
     ...(model ? ['--model', String(model)] : []),
     ...(effort ? ['--effort', String(effort)] : []),
     ...(allow.length > 0 ? ['--settings', JSON.stringify({ permissions: { allow } })] : []),

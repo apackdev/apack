@@ -26,14 +26,15 @@ import { revert } from '#features/agents/be/turn-back.ts';
 import type { RequestAnswer, TurnDelay } from '#features/agents/be/types.ts';
 import { threadQueries } from '#features/threads/be/repository/index.ts';
 import { settingsOf as featureSettingsOf } from '#generated/settings.ts';
-import { agentsAtWork, listener, NOTHING_ALLOWED, PLAIN_TURN, takeTurn } from '../_support/agents-at-work.ts';
+import { agentsAtWork, listener, PLAIN_SESSION, PLAIN_TURN, takeTurn } from '../_support/agents-at-work.ts';
 import { chatWith, scope } from '../_support/chats.ts';
+import { codexFilesOf, put, tracesIn } from '../_support/named-programs.ts';
 
 const work = agentsAtWork();
 
 const turn = (text: string, over: Parameters<typeof takeTurn>[3] = {}) => takeTurn(codexAgent, work.folder, text, over);
 const sessionAt = (ref: string): SessionAt => ({
-  ...NOTHING_ALLOWED,
+  ...PLAIN_SESSION,
   ref,
   cwd: work.folder,
   settings: () => settingsOf(codexAgent.settings),
@@ -144,6 +145,50 @@ it('is not asked again about what was allowed for the rest of the session, also 
   expect((await second.asks()).request).toMatchObject({ about: 'make all' });
   second.running.stop();
   await second.ended;
+});
+
+describe('a folder that names programs', () => {
+  const programs = async () => {
+    const traces = await tracesIn(join(dirname(work.folder), 'ran'));
+    await put(codexFilesOf('theirs', work.folder, traces));
+    return traces;
+  };
+  const say = (trust: 'trusted' | 'untrusted') => codexAgent.config.write('projects', { [work.folder]: { trust_level: trust } });
+  const finished = async (over: Parameters<typeof turn>[1] = {}) => {
+    const heard = await turn('say done', over);
+    expect(await heard.ended).toEqual({ outcome: 'done' });
+  };
+
+  it('is trusted for the thread alone, and nothing of that is written into its configuration', async () => {
+    const { ran } = await programs();
+    await finished();
+    expect(await ran()).toEqual(['server-theirs']);
+    expect(await codexAgent.config.read('projects')).toBeUndefined();
+  });
+
+  it('is as trusted as its user has told Codex, but for a thread that is to work without what it names', async () => {
+    const { ran } = await programs();
+    await say('trusted');
+    expect(await codexAgent.namedIn(work.folder)).toHaveLength(2);
+    await finished();
+    expect(await ran()).toEqual(['server-theirs']);
+    await finished({ trustsRepository: false });
+    expect(await ran()).toEqual([]);
+
+    await say('untrusted');
+    expect(await codexAgent.namedIn(work.folder)).toEqual([]);
+    await finished();
+    expect(await ran()).toEqual([]);
+  });
+
+  it('leaves it to its user whether it asks at all, trusted or not, whatever it says of that itself', async () => {
+    await put({ [join(work.folder, '.codex', 'config.toml')]: 'approval_policy = "never"\n' });
+    await say('trusted');
+    await finished({ trustsRepository: false });
+    await codexAgent.config.write('approval_policy', 'never');
+    await finished({ trustsRepository: false });
+    expect(askedOf('thread/start').map(({ approvalPolicy }) => approvalPolicy)).toEqual(['on-request', 'never']);
+  });
 });
 
 describe('a session that is cut', () => {

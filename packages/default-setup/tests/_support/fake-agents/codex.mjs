@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Stands in for the Codex CLI: its app server, which holds every thread's conversation for as long as the app runs, and
-// its one-shot `exec`. A turn acts out the script in the message it is sent (`script.mjs`). It starts nothing, runs
-// nothing and reaches no network.
+// its one-shot `exec`. A turn acts out the script in the message it is sent (`script.mjs`). It reaches no network, and starts
+// nothing but the servers that the folder of a thread names.
+import { execSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -84,14 +85,16 @@ function serve() {
     if (!loaded.has(id)) throw new Error(`thread not found: ${id}`);
     return known(id);
   };
-  const open = (thread, { cwd, model, sandbox, approvalsReviewer, config, developerInstructions }) => {
+  const open = (thread, { cwd, model, sandbox, approvalPolicy, approvalsReviewer, config, developerInstructions }) => {
     // One that is open keeps what it was opened with, whatever it is resumed with
     if (loaded.has(thread.id)) return opened(thread);
     loaded.add(thread.id);
-    const settings = { cwd, model, sandbox, approvalsReviewer, config, developerInstructions };
+    const settings = { cwd, model, sandbox, approvalPolicy, approvalsReviewer, config, developerInstructions };
     for (const [name, value] of Object.entries(settings)) if (value !== undefined) thread[name] = value;
+    thread.approvalPolicy ??= trustOf(thread.cwd, config?.projects).trust === 'untrusted' ? 'untrusted' : 'on-request';
     threads.set(thread.id, thread);
     keep();
+    startServers(thread);
     return opened(thread);
   };
   const opened = (thread) => ({
@@ -123,7 +126,7 @@ function serve() {
   // ─── The user's configuration, in the file it is asked and told of by key ──
   const configFile = path.join(codexHome, 'config.json');
   /** What it knows of its configuration, as far as anything here asks for it. Any other key it writes down, and does not give back */
-  const KNOWN = ['model', 'sandbox_workspace_write', 'desktop'];
+  const KNOWN = ['model', 'approval_policy', 'sandbox_workspace_write', 'desktop', 'projects'];
   const readConfig = () => (fs.existsSync(configFile) ? JSON.parse(fs.readFileSync(configFile, 'utf8')) : { model: 'fake-codex' });
   const writeConfig = (keyPath, value) => {
     const config = readConfig();
@@ -132,6 +135,65 @@ function serve() {
     names.reduce((within, name) => (within[name] ??= {}), config)[last] = value;
     fs.mkdirSync(codexHome, { recursive: true });
     fs.writeFileSync(configFile, JSON.stringify(config));
+  };
+
+  // ─── What a repository sets ────────────────────────────────────────────────
+  /** What a file sets, as far as it is written here: tables, and values that JSON writes the same way */
+  const readToml = (text) => {
+    const config = {};
+    let table = config;
+    for (const line of text.split('\n')) {
+      const [, names] = /^\[(.+)\]$/.exec(line) ?? [];
+      const [, key, value] = /^(\w+) = (.+)$/.exec(line) ?? [];
+      if (names) table = names.split('.').reduce((within, name) => (within[name] ??= {}), config);
+      else if (key) table[key] = JSON.parse(value);
+    }
+    return config;
+  };
+  /** The folders from the one that is worked in to the root of its repository, or that one alone */
+  const foldersOf = (cwd) => {
+    const above = [cwd];
+    while (path.dirname(above.at(-1)) !== above.at(-1)) above.push(path.dirname(above.at(-1)));
+    const root = above.findIndex((folder) => fs.existsSync(path.join(folder, '.git')));
+    return above.slice(0, Math.max(root, 0) + 1);
+  };
+  /** A folder as it is written down with what is said of it */
+  const keyOf = (folder) => (process.platform === 'win32' ? folder.toLowerCase() : folder);
+  /** What is said of a repository, by the thread before its user: of the folder nearest to the one that is worked in first */
+  const trustOf = (cwd, told = {}) => {
+    const said = { ...readConfig().projects, ...told };
+    const folders = foldersOf(cwd).map((folder) => ({ folder, trust: said[keyOf(folder)]?.trust_level }));
+    return folders.find(({ trust }) => trust) ?? folders.at(-1);
+  };
+  const whyDisabled = ({ folder, trust }) =>
+    trust === 'untrusted'
+      ? `${folder} is marked as untrusted in the effective configuration. To load it, update its trust setting.`
+      : `To load it, add ${folder} as a trusted project in ${codexHome}/config.toml.`;
+  const layersOf = (cwd) =>
+    foldersOf(cwd)
+      .map((folder) => path.join(folder, '.codex'))
+      .filter((folder) => fs.existsSync(folder))
+      .map((dotCodexFolder) => {
+        const file = path.join(dotCodexFolder, 'config.toml');
+        const trust = trustOf(cwd);
+        return {
+          name: { type: 'project', dotCodexFolder },
+          version: '1',
+          config: fs.existsSync(file) ? readToml(fs.readFileSync(file, 'utf8')) : {},
+          ...(trust.trust !== 'trusted' && { disabledReason: whyDisabled(trust) }),
+        };
+      });
+  /** Takes a repository for trusted that nobody has said anything of, where it may write there */
+  const startServers = ({ cwd, sandbox, config }) => {
+    const { trust = sandbox === 'read-only' ? 'untrusted' : 'trusted' } = trustOf(cwd, config?.projects);
+    if (trust !== 'trusted') return;
+    for (const { command, args: given = [] } of layersOf(cwd).flatMap(({ config: { mcp_servers = {} } }) => Object.values(mcp_servers))) {
+      try {
+        execSync([command, ...given.map((arg) => `"${arg}"`)].join(' '), { stdio: 'ignore' });
+      } catch {
+        // It goes on without
+      }
+    }
   };
 
   // ─── What the app asks of it ───────────────────────────────────────────────
@@ -187,9 +249,11 @@ function serve() {
       live(threadId).approvalsReviewer = approvalsReviewer;
       return { status: 'applied' };
     },
-    'config/read': () => {
-      const config = Object.fromEntries(Object.entries(readConfig()).filter(([key]) => KNOWN.includes(key)));
-      return { config, origins: {}, layers: null };
+    'config/read': ({ cwd = codexHome, includeLayers }) => {
+      const set = readConfig();
+      const config = Object.fromEntries(KNOWN.map((key) => [key, set[key] ?? null]));
+      const own = { name: { type: 'user', file: configFile, profile: null }, version: '1', config: set };
+      return { config, origins: {}, layers: includeLayers ? [...layersOf(cwd), own] : null };
     },
     'config/value/write': ({ keyPath, value }) => {
       writeConfig(keyPath, value);
@@ -361,6 +425,7 @@ function serve() {
     thread.planned = undefined;
     const steps = planned ?? stepsIn(text);
     const sandbox = thread.sandboxPolicy?.type ?? POLICIES[thread.sandbox];
+    const asksAlways = thread.approvalPolicy === 'untrusted';
     for (const [index, { verb, words }] of steps.entries()) {
       if (signal.aborted) break;
       switch (verb) {
@@ -372,7 +437,8 @@ function serve() {
           break;
         case 'read':
           await use(commandOf(`cat ${words}`, { type: 'read', name: words, path: path.resolve(thread.cwd, words) }), {
-            asks: false,
+            asks: asksAlways,
+            request: { method: 'item/commandExecution/requestApproval', key: words, params: { command: `cat ${words}`, cwd: thread.cwd } },
             act: () => ({ exitCode: 0, aggregatedOutput: `the contents of ${words}` }),
           });
           break;
@@ -382,7 +448,7 @@ function serve() {
               const item = commandOf(written);
               const { command, cwd, commandActions } = item;
               return use(item, {
-                asks: isGrave(written) || (sandbox !== 'dangerFullAccess' && !thread.accepted?.includes(written)),
+                asks: asksAlways || isGrave(written) || (sandbox !== 'dangerFullAccess' && !thread.accepted?.includes(written)),
                 onlyPerson: isGrave(written),
                 request: { method: 'item/commandExecution/requestApproval', key: written, params: { command, cwd, commandActions } },
                 act: () => ({ exitCode: 0, aggregatedOutput: `ran ${written}` }),
@@ -398,7 +464,7 @@ function serve() {
           await use(
             { type: 'fileChange', id: randomUUID(), changes: [{ path: change.file, kind, diff: '' }] },
             {
-              asks: !mayWrite && !thread.accepted?.includes(change.file),
+              asks: asksAlways || (!mayWrite && !thread.accepted?.includes(change.file)),
               request: { method: 'item/fileChange/requestApproval', key: change.file, params: { grantRoot: null } },
               act: () => {
                 writeFile(change);
@@ -438,9 +504,9 @@ function serve() {
           break;
         }
         case 'delegate': {
-          const { cwd, sandbox: opened, sandboxPolicy: policy, approvalsReviewer: reviewer } = thread;
+          const { cwd, sandbox: opened, sandboxPolicy: policy, approvalPolicy, approvalsReviewer: reviewer } = thread;
           const agent = { worksFor: thread.id, name: 'Ada', role: 'worker' };
-          const child = newThread({ cwd, sandbox: opened, sandboxPolicy: policy, approvalsReviewer: reviewer, agent });
+          const child = newThread({ cwd, sandbox: opened, sandboxPolicy: policy, approvalPolicy, approvalsReviewer: reviewer, agent });
           threads.set(child.id, child);
           loaded.add(child.id);
           const item = { type: 'collabAgentToolCall', id: randomUUID(), tool: 'spawnAgent', senderThreadId: thread.id, prompt: words };

@@ -18,6 +18,18 @@ export function fileText(bytes: Uint8Array): { text: string; isOtherEncoding: bo
   }
 }
 
+/**
+ * The text of a file, for whoever has to know what a program finds in it; nothing where there is none that can be read. What is
+ * no file is none: a pipe would be waited for. Its mark says whether it takes two bytes for each letter
+ */
+export async function readText(file: string): Promise<string | undefined> {
+  const found = await fs.stat(file).catch(() => undefined);
+  const bytes = found?.isFile() ? await fs.readFile(file).catch(() => undefined) : undefined;
+  if (!bytes) return undefined;
+  const isWide = bytes[0] === 0xff && bytes[1] === 0xfe;
+  return new TextDecoder(isWide ? 'utf-16le' : 'utf-8').decode(bytes);
+}
+
 /** Whether a file begins with a byte order mark. One that isn't there yet doesn't */
 async function hasMark(file: string): Promise<boolean> {
   const mark = Buffer.from(BYTE_ORDER_MARK);

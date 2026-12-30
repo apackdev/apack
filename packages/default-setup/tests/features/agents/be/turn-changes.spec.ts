@@ -8,6 +8,7 @@ import { claudeCode } from '#features/agents/be/providers/claude-code/index.ts';
 import { changeSession } from '#features/agents/be/repository.ts';
 import { takeBack } from '#features/agents/be/take-back.ts';
 import { cliService } from '#features/code/be/services/cli.ts';
+import { rememberTrust } from '#features/sourceControl/be/trust.ts';
 import type { Message } from '#features/threads/entities.ts';
 import { transact } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
@@ -176,6 +177,8 @@ it('is called by the names of its files, as far as they fit', async () => {
 it('is read in the worktree an agent made for itself, from its first turn on', async () => {
   const main = await repositoryFolder();
   main.write('b.txt', 'mine, in the checkout\n');
+  // What a new worktree names is not known before it is there, so one of any other repository is asked about first
+  rememberTrust(join(main.directory, '.git'));
   const one = chatWith(work, claudeCode, { permissionMode: 'bypassPermissions', worktree: true });
   transact(() => changeSession(one.session().id, { cwd: main.directory }));
   const worktree = folderAt(join(main.directory, '.claude', 'worktrees', 'its-own'));

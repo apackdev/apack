@@ -9,7 +9,8 @@ export const codexConfig: AgentConfig = {
   async read(key, cwd) {
     const server = await connect();
     const { config } = await server.request('config/read', { includeLayers: false, ...(cwd !== undefined && { cwd }) });
-    return valueAt(config, key);
+    // It says `null` of what it knows and nobody has set
+    return valueAt(config, key) ?? undefined;
   },
 
   async write(key, value) {

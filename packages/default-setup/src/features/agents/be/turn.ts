@@ -38,10 +38,13 @@ import {
 } from './repository.ts';
 import { closeRequest, putRequest, settleRequest } from './requests.ts';
 import { toldBefore } from './said.ts';
-import { inputOf, movedByWorktree, needsWorktree } from './session-settings.ts';
+import { inputOf } from './session-input.ts';
+import { movedByWorktree, needsWorktree } from './session-settings.ts';
 import { createSummary } from './summary.ts';
+import { requestForTrust } from './trust.ts';
 import { createTurnSlots } from './turn-slots.ts';
-import type { AgentRequest, OpenRequest, PermissionRequest, RequestAnswer } from './types.ts';
+import type { AgentRequest, OpenRequest, PermissionRequest, RepositoryRequest, RequestAnswer } from './types.ts';
+import { stopAsides, untilStopped } from './until-stopped.ts';
 import type { Turn } from '../entities.ts';
 
 const logger = createLogger('agents');
@@ -62,12 +65,6 @@ interface Hold {
 type Work = Omit<Hold, 'over'> & { run(): Promise<void> };
 
 const slots = createTurnSlots<Hold>((hold) => hold.stop());
-
-/** Ends what is asked of the agents beside their turns */
-let asides = new AbortController();
-
-/** Aborts once the app is closing, or the pack is stopping */
-export const untilStopped = (): AbortSignal => asides.signal;
 
 /**
  * Holds a thread for as long as `begin`'s work runs, which starts once what is written now is kept. `held` says whether
@@ -119,8 +116,7 @@ export function endTurn(thread: IdOf): Promise<void> {
 /** The app is closing, or the pack is stopping */
 export function endAllTurns(): void {
   for (const hold of slots.takeAll()) hold.stop();
-  asides.abort();
-  asides = new AbortController();
+  stopAsides();
 }
 
 /** Something the user has allowed already, and is not asked about again */
@@ -235,12 +231,26 @@ function takeTurn(id: IdOf, held: () => boolean, allowed: AllowedAlready | undef
     }
   };
 
+  /** Leaves the turn to begin once the user has answered. What was said meanwhile asks for itself, and is told what this one was */
+  const askFirst = (request: RepositoryRequest) =>
+    transact(() => {
+      changeTurn(id, { startedAt: undefined });
+      const turn = turnById(id)!;
+      if (queuedTurnsOf(turn.thread).length > 0) settleTurn(turn, { outcome: 'stopped' });
+      else ask(turn, 'repository', request);
+    });
+
   const run = async () => {
     const turn = turnById(id);
     const session = turn && sessionById(turn.session);
     // What started it was undone
     if (!turn || !session) return;
     const provider = providerOf(session.provider);
+    // Where that can't be found out, the agent can't be started either, and the turn fails with why
+    const untrusted = await requestForTrust(session).catch(() => undefined);
+    if (!held()) return;
+    if (untrusted && !stopping) return askFirst(untrusted);
+
     const written = turn.compacts ? createSummary(turn, provider.name) : createReply(turn);
     reply = written;
     if (!turn.compacts) emitFlowEvent('agent.turn.started', named(turn, provider.id));
@@ -317,7 +327,7 @@ function takeTurn(id: IdOf, held: () => boolean, allowed: AllowedAlready | undef
     };
 
     await start;
-    if (!stopping) await forgetDropped(session.id, provider);
+    if (!stopping) await forgetDropped(session.id, provider, held);
     if (stopping) ended.resolve({ outcome: 'stopped' });
     else {
       // That it is asked for a summary is no part of the conversation, so it is to forget that, however it ends
@@ -332,7 +342,7 @@ function takeTurn(id: IdOf, held: () => boolean, allowed: AllowedAlready | undef
     transact(() => closeRequests(id));
     written.end(how);
     // At once, for how full it is then is what the user did it for
-    if (turn.compactsFrom) await forgetDropped(session.id, provider);
+    if (turn.compactsFrom) await forgetDropped(session.id, provider, held);
     // Read while the thread is still held: what the next turn changes would read as this one's
     const diff = start && (await diffOfTurn(await start, { folder: sessionById(session.id)!.cwd!, edited }));
     if (!held()) return;
@@ -379,7 +389,7 @@ function takeTurn(id: IdOf, held: () => boolean, allowed: AllowedAlready | undef
 async function begin(turn: Turn, provider: AgentProvider, sink: TurnSink): Promise<RunningTurn> {
   const session = sessionById(turn.session)!;
   const { ref } = session;
-  const at = inputOf(session);
+  const at = await inputOf(session);
   if (turn.compacts && !turn.compactsFrom) {
     if (ref === undefined) throw new Error(`Nothing to compact: ${provider.name} has no session in this thread`);
     return provider.compact({ ...at, ref, words: turn.text }, sink);
@@ -424,7 +434,7 @@ async function readWindowOf(id: IdOf, provider: AgentProvider): Promise<void> {
   try {
     const session = sessionById(id);
     if (session?.ref === undefined) return;
-    const at = { ...inputOf(session), ref: session.ref };
+    const at = { ...(await inputOf(session)), ref: session.ref };
     const window = provider.readWindow ? await provider.readWindow(at, untilStopped()) : session.window;
     if (window) noteWindow(id, window);
   } catch (error) {

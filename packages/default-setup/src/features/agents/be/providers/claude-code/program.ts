@@ -3,6 +3,7 @@
 import * as os from 'node:os';
 import * as path from 'node:path';
 import type { AgentIdentity } from '../../programs.ts';
+import type { SessionInput } from '../../provider.ts';
 
 export const claude: AgentIdentity = {
   id: 'claude-code',
@@ -27,6 +28,14 @@ export const claude: AgentIdentity = {
 
 /** The folder it keeps the user's settings and all its sessions in */
 export const configFolder = () => process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude');
+
+/** Has it go by what is its user's alone, and by nothing that the folder it works in has for it */
+export const USER_ALONE = ['--setting-sources', 'user'];
+
+export const sourcesFor = ({ trustsRepository }: Pick<SessionInput, 'trustsRepository'>): string[] => (trustsRepository ? [] : USER_ALONE);
+
+/** Has it run no hooks, for what is no turn: its user's own are for the sessions they work in */
+export const NO_HOOKS = ['--settings', JSON.stringify({ disableAllHooks: true })];
 
 export const claudeEnv = {
   // Its tools are listed to the model from the start. Left to search for them, it finds no `ExitPlanMode` in a session's

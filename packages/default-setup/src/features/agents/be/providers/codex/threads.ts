@@ -4,6 +4,7 @@ import type { SessionAt, SessionInput, SessionLeft, SessionSummary, SessionTrans
 import { nameFrom } from '../../session-name.ts';
 import type { SessionCut } from '../../types.ts';
 import { connect, type AppServer, type OpenThread } from './app-server.ts';
+import { trustFor } from './named.ts';
 import type { CodexThread, ThreadOpened, ThreadOptions } from './protocol.ts';
 import type { CodexSettings } from './settings.ts';
 
@@ -35,13 +36,13 @@ export async function openThread(server: AppServer, session: SessionInput, sink:
 }
 
 async function startThread(server: AppServer, session: SessionInput): Promise<RunningThread> {
-  const options = optionsOf(session);
+  const options = await optionsOf(server, session);
   return opened(server, options, await server.request('thread/start', { ...options, cwd: session.cwd }), true);
 }
 
 /** The session's thread, open on its settings. Rejects where Codex no longer has it */
 export async function reopenThread(server: AppServer, session: SessionAt): Promise<RunningThread> {
-  const options = optionsOf(session);
+  const options = await optionsOf(server, session);
   const open = server.open.get(session.ref);
   if (open?.openedOn === openedOn(options)) return { id: session.ref, model: open.model, effort: open.effort, isNew: false };
   // A thread that is open keeps what it was opened with, so what has changed since is given to a copy, which goes on
@@ -52,7 +53,7 @@ export async function reopenThread(server: AppServer, session: SessionAt): Promi
 
 /** A copy of the session's thread, open on its settings, which ends with the turn called `lastTurnId` where that is given */
 async function copyThread(server: AppServer, session: SessionAt, lastTurnId?: string): Promise<RunningThread> {
-  const options = optionsOf(session);
+  const options = await optionsOf(server, session);
   const upTo = lastTurnId !== undefined && { lastTurnId };
   const { ref: threadId, cwd } = session;
   return opened(server, options, await server.request('thread/fork', { ...options, threadId, cwd, excludeTurns: true, ...upTo }), false);
@@ -120,13 +121,16 @@ export async function renameThread(ref: string, title: string): Promise<void> {
 
 // ─── What it says of them ────────────────────────────────────────────────────
 
-function optionsOf({ settings, instructions }: SessionInput): ThreadOptions {
+async function optionsOf(server: AppServer, session: SessionInput): Promise<ThreadOptions> {
+  const { settings, instructions } = session;
+  const { projects, approvalPolicy } = await trustFor(server, session);
   const { model, sandbox, approvals, webSearch } = settings() as unknown as CodexSettings;
   return {
     ...(model && { model }),
     sandbox,
+    ...(approvalPolicy !== undefined && { approvalPolicy }),
     approvalsReviewer: approvals,
-    config: { web_search: webSearch },
+    config: { web_search: webSearch, ...(projects && { projects }) },
     ...(instructions && { developerInstructions: instructions }),
   };
 }

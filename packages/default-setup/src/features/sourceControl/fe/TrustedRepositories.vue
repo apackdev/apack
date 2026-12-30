@@ -1,7 +1,7 @@
 <template>
   <div class="flex min-w-0 flex-col gap-2">
     <p class="max-w-prose text-xs text-fg-subtle">
-      Git can run the programs that these repositories' settings and hooks name. If you remove one, apack asks again before Git runs there.
+      Git and the agents can run what the files of these repositories name for them. If you remove one, apack asks again before either does.
     </p>
     <LoadState inset :of="trusted" what="the trusted repositories" />
     <NamesToRemove v-if="trusted.data" label="Trusted repositories" :names="trusted.data" @remove="forget" />
@@ -14,7 +14,7 @@ import LoadState from '@apackdev/ui/design/LoadState';
 import NamesToRemove from '@apackdev/ui/design/NamesToRemove';
 import { useFeature } from '#generated/fe.ts';
 
-/** The repositories that Code asked about, and was told to trust */
+/** The repositories that Code or an agent asked about, and was told to trust */
 const { view, run } = useFeature('sourceControl');
 const trusted = view.trustedRepositories();
 

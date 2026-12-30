@@ -5,6 +5,7 @@ import type { CommandScope } from '@apackdev/sdk/framework';
 import { query, transact, update } from '#generated/ears.ts';
 import { tell } from '#generated/events.ts';
 import type { IdOf } from '@apackdev/sdk/define';
+import { rememberTrust } from '#features/sourceControl/be/trust.ts';
 import { chatCommands, threadCommands } from '#features/threads/be/repository/index.ts';
 import { inOneLine, shortened } from '#features/threads/one-line.ts';
 import type { MessageReferences } from '#features/threads/be/types.ts';
@@ -22,6 +23,7 @@ import {
   sessionById,
   sessionsOf,
   turnById,
+  turnsIn,
 } from './repository.ts';
 import {
   findOpenRequest,
@@ -139,7 +141,8 @@ export function sessionFor(thread: IdOf, provider: string): IdOf {
   if (found) return found.id;
   const last = latestTurnOf(thread);
   const before = last ? sessionById(last.session) : sessionsOf(thread).find((each) => each.cwd ?? each.asksFolder);
-  return addSession({ thread, provider, cwd: before?.cwd, asksFolder: before?.asksFolder, addDirs: before?.addDirs });
+  const { cwd, asksFolder, distrusts, addDirs } = before ?? {};
+  return addSession({ thread, provider, cwd, asksFolder, distrusts, addDirs });
 }
 
 /** Stops what a thread's agent does, and takes back what waits for it */
@@ -184,6 +187,11 @@ function act(asked: AskedOfUser, response: RequestAnswer): Answered {
   const { turn, open, request } = asked;
   if (response.kind === 'folder') {
     workIn(asked, response);
+    return {};
+  }
+  if (request.kind === 'repository' && response.kind === 'repository') {
+    if (response.trusted) trust(request.repository);
+    else workWithout(asked, request.repository);
     return {};
   }
 
@@ -231,6 +239,30 @@ function workIn({ turn, open }: AskedOfUser, answer: Extract<RequestAnswer, { ki
   startTurn(turn.id);
 }
 
+/** Has a repository be trusted, for Git as for every agent, and each turn that waits for that start */
+function trust(repository: string): void {
+  rememberTrust(repository);
+  afterCommit(() => tell('code', { type: 'CHECK_FOR_EXTERNAL_CHANGES' }));
+  for (const turn of turnsIn('waiting')) {
+    for (const { messageId, blockId } of turn.requests) {
+      const asked = findOpenRequest(messageId, blockId);
+      if (asked?.request.kind === 'repository' && asked.request.repository === repository) startAsked(asked, true);
+    }
+  }
+}
+
+/** Has the agent of a turn work without what its repository names, for the rest of the thread */
+function workWithout(asked: AskedOfUser, repository: string): void {
+  changeSession(asked.turn.session, { distrusts: repository });
+  startAsked(asked, false);
+}
+
+/** Starts a turn that was asked about its repository first */
+function startAsked({ turn, open }: AskedOfUser, trusted: boolean): void {
+  settleRequest(turn, open, { kind: 'repository', trusted });
+  startTurn(turn.id);
+}
+
 /** Has the app work in a folder the user chose from now on: it opens in Code, and new threads work in the one open there */
 export function workFrom(folder: string): void {
   afterCommit(() => tell('code', { type: 'SET_BASE_DIRECTORY', path: folder }));
@@ -238,11 +270,11 @@ export function workFrom(folder: string): void {
 
 /** Has a thread of its own carry a plan out, whose agent starts from the plan alone */
 function carryOutAfresh(session: IdOf, { plan, settings }: PlanRequest): IdOf {
-  const { provider, cwd, worktreeOf, addDirs, allowedTools, settings: changed } = sessionById(session)!;
+  const { provider, cwd, worktreeOf, distrusts, addDirs, allowedTools, settings: changed } = sessionById(session)!;
   const { id: thread } = threadCommands.create({ topic: headingOf(plan) ?? 'Implementation plan', instructions: '' });
   threadCommands.markAsVisited(thread);
   update(thread, { agent: provider, plan: false });
-  const own = addSession({ thread, provider, cwd, worktreeOf, addDirs, allowedTools, settings: { ...changed, ...settings } });
+  const own = addSession({ thread, provider, cwd, worktreeOf, distrusts, addDirs, allowedTools, settings: { ...changed, ...settings } });
   say(thread, own, { text: `Implement the following plan:\n\n${plan}`, plan: false, composed: true });
   return thread;
 }
@@ -323,5 +355,13 @@ export function revoke({ threadId, agent, grant }: RevokeArgs): void {
     const { id, allowedTools = [], addDirs = [] } = session;
     const isAnother = (each: string) => each !== grant;
     changeSession(id, { allowedTools: allowedTools.filter(isAnother), addDirs: addDirs.filter(isAnother) });
+  });
+}
+
+/** Has an agent that works without what its repository names go by whether that is trusted again. Its next turn asks where it isn't */
+export function forgetDistrust({ threadId, agent }: Pick<RevokeArgs, 'threadId' | 'agent'>): void {
+  transact(() => {
+    const session = findSession(threadId, agent);
+    if (session) changeSession(session.id, { distrusts: undefined });
   });
 }

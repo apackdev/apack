@@ -1,4 +1,4 @@
-{"process":1,"agent":"claude-code","args":["-p","Here is what you are given:","--system-prompt","Write one line","--tools","","--no-session-persistence"],"cwd":"<project>"}
+{"process":1,"agent":"claude-code","args":["-p","Here is what you are given:","--system-prompt","Write one line","--tools","","--no-session-persistence","--setting-sources","user","--settings","{\"disableAllHooks\":true}"],"cwd":"<project>"}
 {"process":1,"asked":"What changed? 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 … (480014 characters)"}
 {"model":{"does":[{"says":"feat: a thing"}]}}
 {"process":1,"printed":"feat: a thing\n"}

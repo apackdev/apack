@@ -30,13 +30,24 @@ export interface CodexMethods {
     takes: { refreshToken: boolean };
     answers: { account?: { type?: string; email?: string } | null; requiresOpenaiAuth?: boolean };
   };
-  /** The configuration as it holds in a folder, every layer of it put together */
-  'config/read': { takes: { includeLayers: boolean; cwd?: string }; answers: { config?: Record<string, unknown> } };
+  /** The configuration as it holds in a folder, every layer of it put together, and each by itself where that is asked for */
+  'config/read': {
+    takes: { includeLayers: boolean; cwd?: string };
+    answers: { config?: Record<string, unknown>; layers?: ConfigLayer[] | null };
+  };
   'config/value/write': { takes: { keyPath: string; value: unknown; mergeStrategy: 'replace' }; answers: unknown };
   'model/list': { takes: { limit: number; includeHidden: boolean }; answers: { data: CodexModel[] } };
   /** For each of the folders, the skills it finds there */
   'skills/list': { takes: { cwds?: string[]; forceReload: boolean }; answers: { data: Array<{ skills?: CodexSkill[] }> } };
   'mcpServerStatus/list': { takes: { limit: number; detail: 'toolsAndAuthOnly' }; answers: { data: McpServer[] } };
+}
+
+/** What one file sets, or the folder of a repository that such a file would be in */
+export interface ConfigLayer {
+  name: { type: string; /** Where it is a repository's */ dotCodexFolder?: string };
+  config: Record<string, unknown>;
+  /** Why it isn't gone by, where it isn't */
+  disabledReason?: string | null;
 }
 
 interface CodexModel {
@@ -61,6 +72,9 @@ interface McpServer {
 export interface ThreadOptions {
   model?: string;
   sandbox: string;
+  /** Whether it asks at all, in the words of its user's configuration. Whoever opens a thread again with none has the one it had */
+  approvalPolicy?: unknown;
+  /** Who is asked */
   approvalsReviewer: string;
   /** Over the user's own configuration, by its keys */
   config: Record<string, unknown>;

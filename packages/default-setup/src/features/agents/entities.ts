@@ -20,6 +20,8 @@ export const AgentSession = entity(
     asksFolder: optional(bool()),
     /** Where that is a git worktree the agent made for itself: the folder it made it from */
     worktreeOf: optional(text()),
+    /** The repository that its agent works without what that names, as the user chose for the thread: by what trust in it goes by */
+    distrusts: optional(text()),
     /** Folders beside `cwd` it may use */
     addDirs: optional(list(text())),
     /** What it may use its tools for without asking, as the user allowed for the thread: each a rule of the agent's own */

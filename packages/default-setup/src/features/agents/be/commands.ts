@@ -9,6 +9,7 @@ import { AgentNotFound } from './agent-process.ts';
 import {
   answer,
   changeSettings,
+  forgetDistrust,
   revoke,
   send,
   stop,
@@ -77,6 +78,9 @@ export const agentCommands = {
 
   /** Takes back something an agent was allowed for the rest of a thread, from its next turn on */
   revoke: (args: RevokeArgs): void => revoke(args),
+
+  /** Has an agent that works without what its repository names ask about that again */
+  forgetDistrust: (args: Pick<RevokeArgs, 'threadId' | 'agent'>): void => forgetDistrust(args),
 
   /** Takes a thread back to before a message, and with `restoreFiles` the files that were changed since */
   revert: (args: TurnBackArgs & { restoreFiles?: boolean }, scope: CommandScope<'gone'>): void => revert(args, scope),

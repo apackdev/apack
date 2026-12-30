@@ -11,7 +11,7 @@ import { stop, type Refusing } from './agents.ts';
 import { cutThread, dropTurns } from './cut.ts';
 import { providerOf } from './providers/index.ts';
 import { addTurn, changeSession, removeTurns, sessionsOf } from './repository.ts';
-import { inputOf } from './session-settings.ts';
+import { inputOf } from './session-input.ts';
 import { summaryPrompt } from './summary.ts';
 import { endTurn, holdThread, settleTurn, takeNext } from './turn.ts';
 import type { AgentSession } from '../entities.ts';
@@ -86,7 +86,7 @@ async function putFilesBack(session: AgentSession, turnRef: string): Promise<voi
   const provider = providerOf(session.provider);
   try {
     if (!provider.rewindFiles) throw new Error(`${provider.name} doesn't keep copies of them.`);
-    await provider.rewindFiles({ ...inputOf(session), ref: session.ref! }, turnRef);
+    await provider.rewindFiles({ ...(await inputOf(session)), ref: session.ref! }, turnRef);
     tell('code', { type: 'CHECK_FOR_EXTERNAL_CHANGES' });
   } catch (error) {
     chat.sendSystemMessage({ threadId: session.thread, text: `⚠️ Couldn't restore the files. ${errorMessage(error)}` });

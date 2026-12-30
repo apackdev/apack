@@ -18,7 +18,10 @@ vi.mock('#generated/fe.ts', async (load) => ({
   openSurface: doors.openSurface,
   useFeature: () => ({
     view: { agents: doors.agents, sessions: doors.sessions },
-    run: { revoke: (args: object) => doors.ask('agents', 'revoke', args) },
+    run: {
+      revoke: (args: object) => doors.ask('agents', 'revoke', args),
+      forgetDistrust: (args: object) => doors.ask('agents', 'forgetDistrust', args),
+    },
   }),
 }));
 
@@ -123,6 +126,10 @@ function carryOut(command: string, { threadId, agent, change, text, grant }: Ask
   if (command === 'revoke') {
     row.allowedTools = row.allowedTools.filter((each) => each !== grant);
     row.addDirs = row.addDirs.filter((each) => each !== grant);
+    return undefined;
+  }
+  if (command === 'forgetDistrust') {
+    row.distrusts = undefined;
     return undefined;
   }
   if (text === 'clear') row.goal = undefined;
@@ -461,6 +468,27 @@ describe('what it was allowed in the thread', () => {
     ]);
     // The keyboard stays where it was, rather than at the top of the window
     expect(has('heading', 'Allowed in this thread')).toBe(true);
+    expect(document.activeElement).not.toBe(document.body);
+  });
+});
+
+describe('the repository that it was told not to trust', () => {
+  const NAME = 'Not trusted in this thread';
+  const items = () => [...document.querySelectorAll(`[aria-label="${NAME}"] li`)].map((item) => item.textContent!.trim());
+
+  it('is not spoken of where there is none', async () => {
+    await open([rowOf('claude-code')]);
+    expect(has('heading', NAME)).toBe(false);
+  });
+
+  it('is one that the agent asks about again once it is removed', async () => {
+    await open([rowOf('claude-code', { distrusts: '/work/site/.git' })]);
+    expect(items()).toEqual(['/work/site/.git']);
+    await choose('button', 'Remove /work/site/.git');
+    expect(items()).toEqual([]);
+    expect(asked()).toEqual([{ feature: 'agents', command: 'forgetDistrust', threadId: 'Thread-1', agent: 'claude-code' }]);
+    // The keyboard stays where it was, rather than at the top of the window
+    expect(has('heading', NAME)).toBe(true);
     expect(document.activeElement).not.toBe(document.body);
   });
 });

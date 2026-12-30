@@ -59,11 +59,12 @@ function turnsIn(entries: JournalEntry[]): RecordedTurn[] {
   const results = new Map(entries.flatMap(({ said }) => (said && isAnswer(said) ? [[said.id, said.result] as const] : [])));
   /** How each thread was opened, whichever way */
   const opened = new Map<string, unknown>();
-  const others: Played['answers'] = { 'turn/interrupt': {} };
+  /** What it was not asked in every case: that nothing is set, and that it stops */
+  const others: Played['answers'] = { 'config/read': { config: {}, layers: [] }, 'turn/interrupt': {} };
   for (const { told } of entries) {
     const result = (told && results.get(told.id)) as { thread?: { id: string } } | undefined;
     if (!told || !result) continue;
-    if (told.method === 'initialize') others.initialize = result;
+    if (told.method === 'initialize' || told.method === 'config/read') others[told.method] = result;
     else if (told.method === 'thread/read') others[`thread/read ${paramsOf(told).threadId}`] = result;
     else if (result.thread) opened.set(result.thread.id, result);
   }

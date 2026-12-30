@@ -1,5 +1,6 @@
 // What a turn asks the user, kept where the user sees it: each request is a message of the thread, whose block of type
 // `request` shows it and takes the answer. The turn's row names the ones that are open.
+import { basename } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { query } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
@@ -102,6 +103,8 @@ function titleOf(request: AgentRequest): string {
       return request.questions.length > 1 ? `The agent has ${request.questions.length} questions` : request.questions[0].question;
     case 'folder':
       return 'Which folder should the agent work in?';
+    case 'repository':
+      return `Trust this ${request.isInRepository ? 'repository' : 'folder'}?`;
     default:
       return request.title;
   }
@@ -112,6 +115,7 @@ function summaryOf(request: AgentRequest, answer: RequestAnswer | undefined): st
   const about = shortened(aboutOf(request), 60);
   if (!answer) return `Canceled — ${about}`;
   if (answer.kind === 'folder') return `Selected: ${answer.path}`;
+  if (answer.kind === 'repository') return `${answer.trusted ? '✓ Trusted' : '✗ Not trusted'} — ${about}`;
   if (answer.kind === 'plan' && answer.decision === 'revise') return `Changes requested — ${about}`;
   if (answer.kind === 'plan' || answer.kind === 'permission') return `${saysNo(request, answer) ? '✗ Denied' : '✓ Approved'} — ${about}`;
   return `Answered — ${about}`;
@@ -129,6 +133,8 @@ function aboutOf(request: AgentRequest): string {
       return request.title;
     case 'folder':
       return 'Folder';
+    case 'repository':
+      return basename(request.folder);
   }
 }
 

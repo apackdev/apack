@@ -20,6 +20,7 @@ import type {
   PermissionRequest,
   PlanRequest,
   QuestionRequest,
+  RepositoryRequest,
   RequestAnswer,
 } from '../../../src/features/agents/be/types.ts';
 import RequestInput from '../../../src/extensions/blocks/input/RequestInput.vue';
@@ -129,6 +130,17 @@ const KEYS: InputRequest = {
   ],
 };
 const FOLDER: FolderRequest = { kind: 'folder', worktree: true };
+const REPOSITORY: RepositoryRequest = {
+  kind: 'repository',
+  repository: '/work/site/.git',
+  folder: '/work/site',
+  isInRepository: true,
+  names: [
+    { what: 'Hook SessionStart', value: 'make check', file: '.claude/settings.json' },
+    { what: 'Server docs', value: 'node docs.js', file: '.mcp.json' },
+  ],
+  without: 'Without trust, Coder leaves out the instructions there too, for the rest of this thread.',
+};
 
 let blocks = 0;
 
@@ -476,6 +488,61 @@ it.each([
   expect(doors.ask).toHaveBeenCalledExactlyOnceWith('agents', 'stop', { threadId: 'Thread-1' });
 });
 
+describe('a repository', () => {
+  const textOf = (element: Element) => element.textContent!.replace(/\s+/g, ' ').trim();
+
+  it('is said with what its files name, and with what goes without trust', async () => {
+    const { root } = await show(REPOSITORY);
+    expect(textOf(root)).toContain('/work/site');
+    expect(Array.from(root.querySelectorAll('li'), (item) => Array.from(item.querySelectorAll('span, pre'), textOf))).toEqual([
+      ['Hook SessionStart', '.claude/settings.json', 'make check'],
+      ['Server docs', '.mcp.json', 'node docs.js'],
+    ]);
+    const without = byRole('button', 'Work without trusting it').getAttribute('aria-describedby')!;
+    expect(document.getElementById(without)!.textContent).toBe(REPOSITORY.without);
+  });
+
+  it.each([
+    ['Trust this repository', true],
+    ['Work without trusting it', false],
+  ])('is answered with %s', async (name, trusted) => {
+    await show(REPOSITORY);
+    await choose(name);
+    expect(answered()).toEqual({ kind: 'repository', trusted });
+  });
+
+  it('is called a folder where it is none', async () => {
+    await show({ ...REPOSITORY, repository: '/work/site', isInRepository: false });
+    await choose('Trust this folder');
+    expect(answered()).toEqual({ kind: 'repository', trusted: true });
+  });
+
+  it('says that what a new worktree names is not known yet, whether anything else is or not', async () => {
+    const { root } = await show({ ...REPOSITORY, makesWorktree: true });
+    expect(textOf(root)).toContain("What the files there name besides can't be known before that.");
+    unmountAll();
+    const { root: alone } = await show({ ...REPOSITORY, names: [], makesWorktree: true });
+    expect(textOf(alone)).toContain("What the files there would run can't be known before that.");
+    expect(alone.querySelector('ul')).toBeNull();
+  });
+
+  it('is left without an answer, which ends the turn', async () => {
+    await show(REPOSITORY);
+    await choose('Stop without answering');
+    expect(doors.ask).toHaveBeenCalledExactlyOnceWith('agents', 'stop', { threadId: 'Thread-1' });
+  });
+
+  it.each([
+    [true, 'Trusted'],
+    [false, 'Not trusted'],
+  ])('keeps what it named once it is answered with %s', async (trusted, said) => {
+    const { root } = await show(REPOSITORY, { closed: true, answer: { kind: 'repository', trusted } });
+    expect(textOf(root)).toContain('node docs.js');
+    expect(textOf(root).endsWith(said)).toBe(true);
+    expect(buttons()).toEqual([]);
+  });
+});
+
 describe('an answer on its way', () => {
   it('is said by the button that was pressed, and no other is sent before the block is closed', async () => {
     const settled = holdAnswer();
@@ -623,6 +690,15 @@ describe('the focus', () => {
     byRole('button', 'Copy').focus();
     await show({ ...COMMAND, choices: COMMAND.choices.toReversed() });
     expect(document.activeElement).toBe(byRole('button', 'Deny'));
+  });
+
+  it('is on all of what is allowed for good, which no press answers before the next tab', async () => {
+    chat();
+    byRole('button', 'Copy').focus();
+    await show(REPOSITORY);
+    expect(document.activeElement).toBe(byRole('group', 'Repository'));
+    await press('Enter');
+    expect(doors.ask).not.toHaveBeenCalled();
   });
 
   it('goes from one request that was answered with the keys to the next, which the same press does not answer', async () => {

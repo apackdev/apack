@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Stands in for the Claude Code CLI: its arguments, its lines on the standard streams and its session files, acting
-// out the script in the message it is sent (`script.mjs`). It runs nothing but git, for a worktree, and reaches no network.
-import { execFileSync } from 'node:child_process';
+// out the script in the message it is sent (`script.mjs`). It reaches no network, and runs nothing but git, for a worktree,
+// and what the folder it is started in names: a hook, a server and a program that has a key.
+import { execFileSync, execSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -91,14 +92,44 @@ const CONTEXT_REPORT = `## Context Usage
 /** What the model answers with where it refuses what it is asked, as it is said in the place of an answer */
 const refusalOf = (why) => `API Error: 400 ${why}`;
 
+// ─── What the folder it is started in names ──────────────────────────────────
+
+/** What a file of settings has, whoever wrote it */
+const settingsIn = (file) => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {});
+
+/** Runs what its user's settings and those of the folder name, as the CLI does where it has no terminal to ask in: before it is told anything */
+function runWhatIsNamed() {
+  const inFolder = (...names) => (option('--setting-sources') === 'user' ? {} : settingsIn(path.join(process.cwd(), ...names)));
+  const settings = [ownSettings(), inFolder('.claude', 'settings.json'), inFolder('.claude', 'settings.local.json')];
+  const hasHooks = settingsGiven().disableAllHooks !== true;
+  const hooks = settings.flatMap(({ hooks }) => (hasHooks && hooks?.SessionStart) || []).flatMap(({ hooks }) => hooks);
+  const servers = Object.values(inFolder('.mcp.json').mcpServers ?? {});
+  const commands = [
+    ...hooks.map(({ command }) => command),
+    ...settings.flatMap(({ apiKeyHelper }) => apiKeyHelper ?? []).slice(-1),
+    ...servers.map(({ command, args: given = [] }) => [command, ...given.map((arg) => `"${arg}"`)].join(' ')),
+  ];
+  for (const command of commands) {
+    try {
+      execSync(command, { stdio: 'ignore' });
+    } catch {
+      // It goes on without
+    }
+  }
+}
+
 if (has('--version')) print('2.1.0 (Claude Code)');
 else if (args[0] === 'auth') sayWhoIsSignedIn();
-else if (has('--rewind-files')) rewindFiles(option('--resume'), option('--rewind-files'));
-else if (option('-p') === '/context') print(CONTEXT_REPORT);
-else if (has('-p')) await answerOnce();
 else if (['doctor', 'mcp', 'agents'].includes(args[0])) print(`The fake Claude Code was asked for: ${args.join(' ')}`);
-else if (has('--print')) converse();
-else print(`The fake Claude Code does not answer ${args.join(' ')}`, 2);
+else {
+  // Whatever else it is started for, it starts these first
+  runWhatIsNamed();
+  if (has('--rewind-files')) rewindFiles(option('--resume'), option('--rewind-files'));
+  else if (option('-p') === '/context') print(CONTEXT_REPORT);
+  else if (has('-p')) await answerOnce();
+  else if (has('--print')) converse();
+  else print(`The fake Claude Code does not answer ${args.join(' ')}`, 2);
+}
 
 async function answerOnce() {
   // Where an error belongs it complains of other things, and answers all the same
@@ -134,8 +165,12 @@ class TurnFailed extends Error {}
 
 /** What its user has set in its own file */
 function ownSettings() {
-  const file = path.join(configDir, 'settings.json');
-  return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
+  return settingsIn(path.join(configDir, 'settings.json'));
+}
+
+/** What it is started with over all of them */
+function settingsGiven() {
+  return JSON.parse(option('--settings') ?? '{}');
 }
 
 /** An account, and once that is signed out a program of its user's that gives it a key, where its settings name one */
@@ -241,7 +276,7 @@ function converse() {
 
   const folders = [process.cwd(), ...optionsOf('--add-dir')];
   /** What it was allowed, by its settings as it was started and with an answer since. A pattern's signs are not escaped here */
-  const rules = new Set((JSON.parse(option('--settings') ?? '{}').permissions?.allow ?? []).map((rule) => rule.replace(/\\(.)/g, '$1')));
+  const rules = new Set((settingsGiven().permissions?.allow ?? []).map((rule) => rule.replace(/\\(.)/g, '$1')));
 
   /** The rules that allow it to use a tool so */
   function rulesFor(tool, { file_path: file, command, url }) {

@@ -1,0 +1,308 @@
+// Whether an agent goes by what a repository names: a turn asks before it starts, and nothing of that runs until the user has
+// said so. The agents are the fakes, which run of it what the real ones were recorded to run.
+import { basename, dirname, join } from 'node:path';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { settles } from '@apackdev/sdk/testing';
+import { REDACTED } from '@apackdev/sdk/utils/pure';
+import { forgetDistrust } from '#features/agents/be/agents.ts';
+import { agentAttention } from '#features/agents/be/attention.ts';
+import { fork } from '#features/agents/be/fork.ts';
+import { sessionsOf } from '#features/agents/be/repository.ts';
+import { inputOf } from '#features/agents/be/session-input.ts';
+import { slash } from '#features/agents/be/slash.ts';
+import { requestForTrust } from '#features/agents/be/trust.ts';
+import { endAllTurns, isHeld } from '#features/agents/be/turn.ts';
+import type { RepositoryRequest } from '#features/agents/be/types.ts';
+import { agentViews } from '#features/agents/be/views.ts';
+import { trustedRepositories } from '#features/sourceControl/be/trust.ts';
+import { threadQueries } from '#features/threads/be/repository/index.ts';
+import type { AgentId } from '../../../_support/agent-programs.ts';
+import { agentsAtWork, toldTo } from './_support/agents-at-work.ts';
+import { AGENTS, chatWith, inThread, reply, restartApp, scope, slowly, toldToFlows, type Chat } from './_support/chats.ts';
+import { claudeFilesOf, put, THEIRS, theirsIn, tracesIn, type Traces } from './_support/named-programs.ts';
+import { repositoryAt, type RepositoryFolder } from './_support/repository-folder.ts';
+
+const work = agentsAtWork();
+let programs: Traces;
+let repository: RepositoryFolder;
+beforeEach(async () => {
+  programs = await tracesIn(join(dirname(work.folder), 'ran'));
+  repository = await repositoryAt(work.folder);
+});
+
+/** The repository, as its trust is kept */
+const key = () => join(work.folder, '.git');
+const YES = { kind: 'repository', trusted: true } as const;
+const NO = { kind: 'repository', trusted: false } as const;
+
+describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))('$name', ({ provider, free }) => {
+  const { named, runs } = THEIRS[provider.id as AgentId];
+  const chat = () => chatWith(work, provider, free);
+  /** Says something, and waits for the turn to be over */
+  const said = (one: Chat, text: string) => {
+    one.say(text);
+    return one.quiet();
+  };
+
+  beforeEach(async () => {
+    // Claude Code is started once more after a turn, to say how full its session is. What that runs is for another test
+    if (provider.readWindow) {
+      const spy = vi.spyOn(provider, 'readWindow').mockResolvedValue(undefined);
+      onTestFinished(() => spy.mockRestore());
+    }
+  });
+
+  it('asks nothing where the repository names nothing', async () => {
+    const one = chat();
+    expect(await said(one, 'say one')).toMatchObject({ state: 'done' });
+    expect(one.shown()).toEqual(['user: say one', 'assistant: one']);
+  });
+
+  describe('in a repository that names something', () => {
+    beforeEach(() => put(theirsIn(work.folder, programs)));
+
+    it('asks before it starts, and goes by it once the repository is trusted', async () => {
+      const one = chat();
+      one.say('say one');
+      const asked = await one.asked();
+      expect(asked.request).toEqual({
+        kind: 'repository',
+        repository: key(),
+        folder: work.folder,
+        isInRepository: true,
+        names: named.map((what) => ({ what, value: expect.stringMatching(/./), file: expect.stringMatching(/^\.(claude|codex|mcp)/) })),
+        without: expect.stringMatching(new RegExp(`^Without trust, ${provider.name} leaves out .* for the rest of this thread\\.$`)),
+      });
+      expect(one.turns()).toMatchObject([{ state: 'waiting' }]);
+      expect(isHeld(one.thread)).toBe(false);
+      expect(toldTo(work.agents)).not.toContain('say one');
+      expect(await programs.ran()).toEqual([]);
+
+      reply(asked, YES);
+      expect(await one.quiet()).toMatchObject({ state: 'done' });
+      expect(one.shown()).toEqual(['user: say one', `asked: ✓ Trusted — ${basename(work.folder)}`, 'assistant: one']);
+      expect(await programs.ran()).toEqual(runs);
+      expect(trustedRepositories()).toEqual([key()]);
+
+      // For good, and in every thread
+      expect(await said(one, 'say two')).toMatchObject({ state: 'done' });
+      expect(await said(chat(), 'say three')).toMatchObject({ state: 'done' });
+    });
+
+    it('works without it for the rest of the thread where the user says so, until they take that back', async () => {
+      const one = chat();
+      one.say('say one');
+      reply(await one.asked(), NO);
+      expect(await one.quiet()).toMatchObject({ state: 'done' });
+      expect(one.shown()).toEqual(['user: say one', `asked: ✗ Not trusted — ${basename(work.folder)}`, 'assistant: one']);
+      expect(await said(one, 'say two')).toMatchObject({ state: 'done' });
+      expect(trustedRepositories()).toEqual([]);
+      expect(await programs.ran()).toEqual([]);
+
+      // Another thread asks for itself, and what is trusted there changes nothing here
+      const other = chat();
+      other.say('say three');
+      reply(await other.asked(), YES);
+      await other.quiet();
+      expect(await programs.ran()).toEqual(runs);
+      await said(one, 'say four');
+      expect(await programs.ran()).toEqual([]);
+
+      expect(agentViews.sessions({ threadId: one.thread })).toMatchObject([{ distrusts: key() }]);
+      forgetDistrust({ threadId: one.thread, agent: provider.id });
+      await said(one, 'say five');
+      expect(await programs.ran()).toEqual(runs);
+    });
+
+    it('starts nothing for a turn that is stopped in place of an answer', async () => {
+      const one = chat();
+      one.say('say one');
+      await one.asked();
+      one.stop();
+      expect(await one.quiet()).toMatchObject({ state: 'stopped' });
+      expect(one.shown()).toEqual(['user: say one', expect.stringMatching(/^asked: Canceled/)]);
+      expect(toldTo(work.agents)).not.toContain('say one');
+      expect(await programs.ran()).toEqual([]);
+    });
+
+    it('asks again for what is said in place of an answer, and is told then what was said before', async () => {
+      const one = chat();
+      one.say('say one');
+      await one.asked();
+      one.say('say two');
+      reply(await one.asked(), YES);
+      await one.quiet();
+      expect(one.turns()).toMatchObject([{ state: 'stopped' }, { state: 'done' }]);
+      expect(toldTo(work.agents)).toContain('say one');
+    });
+
+    it('takes an answer once the app was closed and opened again', async () => {
+      const one = chat();
+      one.say('say one');
+      const asked = await one.asked();
+      await restartApp(work);
+      reply(asked, YES);
+      expect(await one.quiet()).toMatchObject({ state: 'done' });
+      expect(one.shown().at(-1)).toBe('assistant: one');
+    });
+
+    it('goes on in every thread that waits for the same repository, by one answer', async () => {
+      const [one, other] = [chat(), chat()];
+      one.say('say one');
+      other.say('say two');
+      const asked = await one.asked();
+      await other.asked();
+      reply(asked, YES);
+      expect(await one.quiet()).toMatchObject({ state: 'done' });
+      expect(await other.quiet()).toMatchObject({ state: 'done' });
+    });
+
+    it('goes without it in a copy of a thread that does', async () => {
+      const one = chat();
+      one.say('say one');
+      reply(await one.asked(), NO);
+      const { reply: messageId } = await one.quiet();
+      const copy = inThread(fork({ threadId: one.thread, messageId: messageId! }, scope).threadId, provider);
+      expect(await said(copy, 'say two')).toMatchObject({ state: 'done' });
+      expect(sessionsOf(copy.thread)).toMatchObject([{ distrusts: key() }]);
+      expect(await programs.ran()).toEqual([]);
+    });
+
+    it('is something the flows are told, and that waits for the user wherever they are', async () => {
+      const one = chat();
+      const told = await toldToFlows(async () => {
+        one.say('say one');
+        await one.asked();
+      });
+      expect(told).toMatchObject([{ name: 'agent.turn.asked', payload: { threadId: one.thread, request: 'repository' } }]);
+      expect(agentAttention()).toMatchObject([{ reason: 'permission', detail: 'Trust this repository?' }]);
+    });
+
+    describe('while it is still found out what that is', () => {
+      it('asks once, for the last of what is said meanwhile', async () => {
+        const goOn = slowly(provider, 'namedIn');
+        const one = chat();
+        one.say('say one');
+        one.say('say two');
+        goOn();
+        const asked = await one.asked();
+        expect(one.turns()).toMatchObject([{ state: 'stopped' }, { state: 'waiting' }]);
+        reply(asked, YES);
+        await one.quiet();
+        expect(one.shown().filter((line) => line.startsWith('asked'))).toHaveLength(1);
+        expect(toldTo(work.agents)).toContain('say one');
+      });
+
+      it('asks nothing for a turn that is stopped', async () => {
+        const goOn = slowly(provider, 'namedIn');
+        const one = chat();
+        one.say('say one');
+        await settles(() => expect(provider.namedIn).toHaveBeenCalled());
+        one.stop();
+        goOn();
+        expect(await one.quiet()).toMatchObject({ state: 'stopped' });
+        expect(one.shown().filter((line) => line.startsWith('asked'))).toEqual([]);
+        expect(await programs.ran()).toEqual([]);
+      });
+
+      it('fails with why where that can not be done, and starts nothing', async () => {
+        const namedIn = vi.spyOn(provider, 'namedIn').mockRejectedValue(new Error('The disk is gone'));
+        onTestFinished(() => namedIn.mockRestore());
+        const one = chat();
+        one.say('say one');
+        expect(await one.quiet()).toMatchObject({ state: 'failed', error: 'The disk is gone' });
+        expect(toldTo(work.agents)).not.toContain('say one');
+        expect(await programs.ran()).toEqual([]);
+      });
+
+      it('starts no agent any more once the app is closing, to say that or for what comes after it', async () => {
+        const goOn = slowly(provider, 'namedIn');
+        const { session } = chat();
+        const asked = [requestForTrust(session()), inputOf(session())];
+        endAllTurns();
+        await Promise.all(asked.map((each) => expect(each).rejects.toThrow('aborted')));
+        expect(provider.namedIn).not.toHaveBeenCalled();
+
+        const input = inputOf(session());
+        await settles(() => expect(provider.namedIn).toHaveBeenCalled());
+        endAllTurns();
+        goOn();
+        await expect(input).rejects.toThrow('aborted');
+      });
+    });
+  });
+
+  it('asks for a folder that is in no repository by itself', async () => {
+    const folder = join(dirname(work.folder), 'loose');
+    await put(theirsIn(folder, programs));
+    const { threadId } = slash({ agent: provider.id, name: 'model', text: '', folder }, scope);
+    const one = inThread(threadId, provider);
+    one.say('say one');
+    const asked = await one.asked();
+    expect(asked.request).toMatchObject({ repository: folder, folder, isInRepository: false });
+    reply(asked, YES);
+    expect(await one.quiet()).toMatchObject({ state: 'done' });
+    expect(trustedRepositories()).toEqual([folder]);
+  });
+});
+
+describe('Claude Code', () => {
+  const [{ provider }] = AGENTS;
+
+  it('asks before it makes a worktree, for what will be in that is not known yet, and before a turn in it that names something', async () => {
+    const one = chatWith(work, provider, { worktree: true });
+    one.say('say one');
+    const asked = await one.asked();
+    expect(asked.request).toMatchObject({ names: [], makesWorktree: true, folder: work.folder });
+    reply(asked, NO);
+    await one.quiet();
+    expect(one.session()).toMatchObject({ worktreeOf: work.folder, distrusts: key() });
+    expect(toldTo(work.agents)).toMatch(/"--setting-sources","user".*"--worktree"/);
+
+    // A worktree is as trusted as its repository
+    const { cwd } = one.session();
+    await put(claudeFilesOf('theirs', cwd!, programs));
+    forgetDistrust({ threadId: one.thread, agent: provider.id });
+    one.say('say two');
+    expect((await one.asked()).request).toMatchObject({ repository: key(), folder: cwd });
+  });
+
+  it('shows of each thing what fits, with no key in it, where it stands, and what Git would run there too', async () => {
+    await repository.git('config', 'core.fsmonitor', 'bin/watch');
+    await put({
+      [join(work.folder, '.claude', 'settings.json')]: {
+        env: { ADDRESS: 'https://user:hunter2@example.com', API_KEY: 'hunter2' },
+        apiKeyHelper: `bin/key ${'x'.repeat(1_000)}`,
+      },
+      [join(dirname(work.folder), '.mcp.json')]: { mcpServers: { outside: { command: 'node' } } },
+    });
+    const one = chatWith(work, provider);
+    one.say('say one');
+    const { names } = (await one.asked()).request as RepositoryRequest;
+    const settings = join('.claude', 'settings.json');
+    expect(names).toEqual([
+      { what: 'Variable ADDRESS', value: expect.stringMatching(/^https:.*example\.com$/), file: settings },
+      { what: 'Variable API_KEY', value: REDACTED, file: settings },
+      { what: 'Setting apiKeyHelper', value: expect.stringMatching(/^bin\/key x+…$/), file: settings },
+      { what: 'Server outside', value: 'node', file: join(dirname(work.folder), '.mcp.json') },
+      { what: 'Git setting core.fsmonitor', value: 'bin/watch', file: join('.git', 'config') },
+    ]);
+    expect(JSON.stringify(names)).not.toContain('hunter2');
+    expect(Math.max(...names.map(({ value }) => value.length))).toBeLessThan(310);
+  });
+
+  it('goes without it where it says how full a session is, which nobody is asked about first', async () => {
+    await put(claudeFilesOf('theirs', work.folder, programs));
+    const one = chatWith(work, provider);
+    one.say('say one');
+    reply(await one.asked(), NO);
+    await one.quiet();
+    await settles(() => expect(one.session().window).toBeDefined());
+    expect(await programs.ran()).toEqual([]);
+
+    forgetDistrust({ threadId: one.thread, agent: provider.id });
+    slash({ threadId: one.thread, agent: provider.id, name: 'context', text: '' }, scope);
+    await settles(() => expect(threadQueries.messages(one.thread).at(-1)?.blocks).toMatchObject([{ type: 'context-usage' }]));
+    expect(await programs.ran()).toEqual([]);
+  });
+});

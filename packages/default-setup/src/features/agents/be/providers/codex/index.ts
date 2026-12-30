@@ -4,6 +4,7 @@ import { connect, disconnect } from './app-server.ts';
 import { codexCommands } from './commands.ts';
 import { codexConfig } from './config.ts';
 import { askExec } from './exec.ts';
+import { namedIn } from './named.ts';
 import { codex } from './program.ts';
 import { codexSettings } from './settings.ts';
 import { forkThread, listThreads, readThread, renameThread } from './threads.ts';
@@ -15,6 +16,8 @@ export const codexAgent: AgentProvider = {
   bypass: { approvals: 'auto_review' },
   bypassMeans:
     "has its own reviewer approve or deny what the sandbox doesn't allow. It still asks you where its rules say that a person has to decide",
+  namedIn,
+  doesWithout: 'leaves out the instructions and rules there too',
   start: startTurn,
   compact,
   fork: forkThread,

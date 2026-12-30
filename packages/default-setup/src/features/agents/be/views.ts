@@ -28,7 +28,8 @@ export interface AgentInfo {
 }
 
 /** A thread's session with an agent, as the panel shows it */
-export interface SessionInfo extends Grants, Pick<AgentSession, 'id' | 'ref' | 'cwd' | 'worktreeOf' | 'model' | 'window' | 'goal'> {
+export interface SessionInfo
+  extends Grants, Pick<AgentSession, 'id' | 'ref' | 'cwd' | 'worktreeOf' | 'distrusts' | 'model' | 'window' | 'goal'> {
   /** The agent, by its id */
   agent: string;
   /** What its next turn goes by */
@@ -93,7 +94,7 @@ export const agentViews = {
     return sessionsOf(threadId)
       .toSorted((a, b) => a.createdAt - b.createdAt)
       .map((session) => {
-        const { id, provider, ref, cwd, worktreeOf, addDirs = [], allowedTools = [], model, window, goal } = session;
+        const { id, provider, ref, cwd, worktreeOf, distrusts, addDirs = [], allowedTools = [], model, window, goal } = session;
         const agent = providerOf(provider);
         const own = turns.filter((turn) => turn.session === id);
         const costs = own.flatMap(({ cost }) => (cost === undefined ? [] : [cost]));
@@ -103,6 +104,7 @@ export const agentViews = {
           ref,
           cwd,
           worktreeOf,
+          distrusts,
           addDirs,
           allowedTools,
           model,

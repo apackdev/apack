@@ -154,8 +154,8 @@ export interface HeardTurn {
 type TurnOver = Partial<Omit<TurnInput, 'settings'>> & { settings?: Record<string, unknown> };
 
 /** What a session or a turn has where nothing is said of it */
-export const NOTHING_ALLOWED = { addDirs: [], allowedTools: [] };
-export const PLAIN_TURN = { ...NOTHING_ALLOWED, composed: false, images: [], files: [], plan: false };
+export const PLAIN_SESSION = { trustsRepository: true, addDirs: [], allowedTools: [] };
+export const PLAIN_TURN = { ...PLAIN_SESSION, composed: false, images: [], files: [], plan: false };
 
 /** A listener, and what it has heard */
 export function listener(): { heard: Omit<HeardTurn, 'running'>; sink: TurnSink } {

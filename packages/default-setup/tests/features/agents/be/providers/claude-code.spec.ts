@@ -15,8 +15,9 @@ import { settingsOf } from '#features/agents/be/settings-schema.ts';
 import { revert } from '#features/agents/be/turn-back.ts';
 import { settingsOf as featureSettingsOf } from '#generated/settings.ts';
 import { writeAnew } from '../../../../_support/shipped-scripts.ts';
-import { agentsAtWork, listener, NOTHING_ALLOWED, PLAIN_TURN, takeTurn, toldTo } from '../_support/agents-at-work.ts';
+import { agentsAtWork, listener, PLAIN_SESSION, PLAIN_TURN, takeTurn, toldTo } from '../_support/agents-at-work.ts';
 import { chatWith, scope } from '../_support/chats.ts';
+import { claudeFilesOf, put, tracesIn } from '../_support/named-programs.ts';
 import { repositoryAt } from '../_support/repository-folder.ts';
 
 const work = agentsAtWork();
@@ -29,7 +30,7 @@ async function finished(...given: Parameters<typeof turn>) {
   return heard;
 }
 const sessionAt = (ref: string, cwd = work.folder): SessionAt => ({
-  ...NOTHING_ALLOWED,
+  ...PLAIN_SESSION,
   ref,
   cwd,
   settings: () => settingsOf(claudeCode.settings),
@@ -491,6 +492,46 @@ describe('what it is allowed for good', () => {
       expect(rulesToRead('/gone/it.txt')).toEqual(['Read(//gone/it.txt)']);
     },
   );
+});
+
+describe('a folder that is not trusted', () => {
+  /** What the folder's files and its user's own settings have run. Each leaves its name */
+  async function programs() {
+    const traces = await tracesIn(join(dirname(work.folder), 'ran'));
+    await put({
+      ...claudeFilesOf('theirs', work.folder, traces),
+      [join(process.env.CLAUDE_CONFIG_DIR!, 'settings.json')]: { hooks: { SessionStart: traces.hook('own') } },
+    });
+    return traces;
+  }
+
+  it('leaves its user what they set themselves: their own hooks, and what the thread was allowed', async () => {
+    const { ran } = await programs();
+    const heard = await turn('run make it then say done', { trustsRepository: false, allowedTools: ['Bash(make it *)'] });
+    await expect(heard.asks()).rejects.toThrow('The turn ended and asked nothing more');
+    expect(await heard.ended).toEqual({ outcome: 'done' });
+    expect(await ran()).toEqual(['own']);
+  });
+
+  it('runs nothing for what is no turn, nor does its user, who has hooks for turns', async () => {
+    const { ran } = await programs();
+    const cwd = work.folder;
+    const { ref, turn: message } = await finished('write notes.txt words');
+    expect(await ran()).toEqual(['local-theirs', 'own', 'server-theirs', 'shared-theirs']);
+
+    const asked = async (trustsRepository: boolean) => {
+      const session = { ...sessionAt(ref, cwd), trustsRepository };
+      await claudeCode.readWindow!(session, new AbortController().signal);
+      const read = await ran();
+      await claudeCode.rewindFiles!(session, message);
+      return { read, rewound: await ran() };
+    };
+    expect(await asked(true)).toEqual({ read: ['server-theirs'], rewound: ['server-theirs'] });
+    expect(await asked(false)).toEqual({ read: [], rewound: [] });
+    work.agents.answerOneShotsWith('done');
+    expect(await claudeCode.ask({ system: 'Write one line', text: 'What changed?', cwd })).toBe('done');
+    expect(await ran()).toEqual([]);
+  });
 });
 
 describe('what it is told that its user did not type', () => {

@@ -12,7 +12,7 @@ import type { SessionLeft } from './provider.ts';
 import { providerOf } from './providers/index.ts';
 import { completeMessages } from './reply.ts';
 import { addSession, addTurn, changeTurn, sessionsOf } from './repository.ts';
-import { inputOf } from './session-settings.ts';
+import { inputOf } from './session-input.ts';
 import { holdThread } from './turn.ts';
 import type { SessionCut } from './types.ts';
 import type { AgentSession } from '../entities.ts';
@@ -31,8 +31,8 @@ export function fork({ threadId, messageId }: ForkArgs, { refuse }: Refusing<'go
     const thread = startThreadLike(threadId);
 
     const copies = sessionsOf(threadId).map((session) => {
-      const { provider, cwd, worktreeOf, addDirs, allowedTools, settings, model } = session;
-      const id = addSession({ thread, provider, cwd, worktreeOf, addDirs, allowedTools, settings, model });
+      const { provider, cwd, worktreeOf, distrusts, addDirs, allowedTools, settings, model } = session;
+      const id = addSession({ thread, provider, cwd, worktreeOf, distrusts, addDirs, allowedTools, settings, model });
       return { id, of: session, cut: cutSession(session, cut) };
     });
     const sessions = new Map(copies.map(({ of, id }) => [of.id, id]));
@@ -106,7 +106,7 @@ async function copySession(
   let left: SessionLeft | undefined;
   let why = '';
   try {
-    left = await provider.fork({ ...inputOf(of), ref: of.ref }, cut);
+    left = await provider.fork({ ...(await inputOf(of)), ref: of.ref }, cut);
   } catch (error) {
     why = ` ${errorMessage(error)}`;
   }

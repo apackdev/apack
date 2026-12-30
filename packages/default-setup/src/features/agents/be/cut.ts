@@ -7,7 +7,7 @@ import { messagesIn } from '#features/threads/be/repository/messages.ts';
 import * as chat from '#features/threads/be/services/chat.ts';
 import type { AgentProvider, SessionLeft } from './provider.ts';
 import { changeSession, changeTurn, sessionById, sessionsOf, turnsOf } from './repository.ts';
-import { inputOf } from './session-settings.ts';
+import { inputOf } from './session-input.ts';
 import type { SessionCut } from './types.ts';
 import type { AgentSession, Turn } from '../entities.ts';
 
@@ -57,19 +57,21 @@ export function dropTurn(id: IdOf, ref: string): void {
 
 /**
  * Has an agent forget what was dropped from its session, which is done as it takes its next turn: by then the thread may
- * have been taken back further. Where it can't, it starts again, and is told what is left.
+ * have been taken back further. Where it can't, it starts again, and is told what is left. `held` says whether the turn still
+ * has the thread: where it doesn't, this is for the next one to do.
  */
-export async function forgetDropped(id: IdOf, provider: AgentProvider): Promise<void> {
+export async function forgetDropped(id: IdOf, provider: AgentProvider, held: () => boolean): Promise<void> {
   const session = sessionById(id);
   if (!session?.cut) return;
   const { thread, ref, cut } = session;
   let left: SessionLeft | undefined;
   let why = '';
   try {
-    left = ref === undefined ? undefined : await provider.fork({ ...inputOf(session), ref }, cut);
+    left = ref === undefined ? undefined : await provider.fork({ ...(await inputOf(session)), ref }, cut);
   } catch (error) {
     why = ` ${errorMessage(error)}`;
   }
+  if (!held()) return;
   // With nothing of its own to keep, it has nothing to forget by starting again
   if (ref !== undefined && !left && cut.kept.length > 0) {
     const text = `⚠️ Couldn't take ${provider.name}'s session back, so it starts a new one and is given the messages left here.${why}`;

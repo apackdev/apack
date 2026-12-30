@@ -1,13 +1,13 @@
 {"process":1,"agent":"codex","args":["app-server","--listen","stdio://"],"cwd":"<home>"}
 {"process":1,"told":{"id":1,"method":"initialize","params":{"clientInfo":{"name":"apack","version":"0.0.0-test"},"capabilities":{"experimentalApi":true}}}}
 {"process":1,"said":{"id":1,"result":{"userAgent":"apack/0.174.0 (Mac OS) unknown (apack; 0.0.0-test)","codexHome":"<codex-home>","platformFamily":"unix","platformOs":"macos"}}}
+{"process":1,"said":{"method":"remoteControl/status/changed","params":{"status":"disabled","serverName":"<computer>","installationId":"00000000-0000-4000-8000-000000000001","environmentId":null},"emittedAtMs":0}}
 {"process":1,"told":{"method":"initialized"}}
 {"process":1,"told":{"id":2,"method":"skills/list","params":{"cwds":["<project>"],"forceReload":false}}}
-{"process":1,"said":{"method":"remoteControl/status/changed","params":{"status":"disabled","serverName":"<computer>","installationId":"00000000-0000-4000-8000-000000000001","environmentId":null},"emittedAtMs":0}}
 {"process":1,"long":"long/9ce47cdb.json"}
 {"process":1,"told":{"id":3,"method":"thread/start","params":{"cwd":"<project>","sandbox":"workspace-write","approvalsReviewer":"user","config":{}}}}
-{"model":{"reached":"github.com:443"}}
 {"process":1,"said":{"method":"configWarning","params":{"summary":"Ignored unsupported project-local config keys in <project>/.codex/config.toml: notify. If you want these settings to apply, manually set them in your user-level config.toml.","details":null},"emittedAtMs":0}}
+{"model":{"reached":"github.com:443"}}
 {"model":{"reached":"api.github.com:443"}}
 {"model":{"reached":"chatgpt.com:443"}}
 {"process":1,"said":{"id":3,"result":{"thread":{"id":"00000000-0000-7000-8000-000000000002","environments":[{"environmentId":"local","cwd":"<project>","runtimeWorkspaceRoots":["<project>"]}],"extra":null,"sessionId":"00000000-0000-7000-8000-000000000002","forkedFromId":null,"attachedToThreadId":null,"parentThreadId":null,"preview":"","ephemeral":false,"section":null,"sectionEnteredAt":null,"projectId":null,"historyMode":"paginated","modelProvider":"stand-in","model":"gpt-6.2-sol","reasoningEffort":null,"createdAt":1767225600,"updatedAt":1767225600,"recencyAt":1767225600,"status":{"type":"idle"},"path":"<codex-home>/sessions/2026/01/01/rollout-2026-01-01T00-00-00-00000000-0000-7000-8000-000000000002.jsonl","cwd":"<project>","cliVersion":"0.174.0","originator":"apack","source":"vscode","canAcceptDirectInput":true,"threadSource":null,"agentNickname":null,"agentRole":null,"gitInfo":null,"name":null,"daybreakEnabled":null,"daybreakProgramPropagationEnrolled":false,"turns":[]},"model":"gpt-6.2-sol","modelProvider":"stand-in","serviceTier":null,"disabledPluginIds":[],"cwd":"<project>","runtimeWorkspaceRoots":["<project>"],"instructionSources":["<project>/AGENTS.md"],"approvalPolicy":"on-request","approvalsReviewer":"user","sandbox":{"type":"workspaceWrite","writableRoots":[],"networkAccess":false,"excludeTmpdirEnvVar":false,"excludeSlashTmp":false},"activePermissionProfile":null,"reasoningEffort":null,"multiAgentMode":"explicitRequestOnly"}}}

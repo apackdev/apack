@@ -121,7 +121,7 @@ export async function restartApp({ agents }: AgentsAtWork): Promise<void> {
 }
 
 /** Has something an agent does take until it is let go on */
-export function slowly(provider: AgentProvider, what: 'fork' | 'start'): () => void {
+export function slowly(provider: AgentProvider, what: 'fork' | 'start' | 'namedIn'): () => void {
   const { promise, resolve } = Promise.withResolvers<void>();
   const original = provider[what] as (...args: unknown[]) => Promise<never>;
   const spy = vi.spyOn(provider, what).mockImplementation(async (...args: unknown[]) => {

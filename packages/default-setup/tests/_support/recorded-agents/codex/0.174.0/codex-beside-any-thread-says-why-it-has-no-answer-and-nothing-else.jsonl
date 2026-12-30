@@ -1,6 +1,6 @@
 {"process":1,"agent":"codex","args":["exec","-","--json","--sandbox","read-only","--config","approval_policy=never","--skip-git-repo-check","--ephemeral"],"cwd":"<project>"}
 {"process":1,"asked":"Write one line\n\nWhat changed?"}
-{"model":{"does":[{"refuses":400,"why":"the model is overloaded"}]}}
 {"model":{"reached":"github.com:443"}}
+{"model":{"does":[{"refuses":400,"why":"the model is overloaded"}]}}
 {"process":1,"printed":"{\"type\":\"thread.started\",\"thread_id\":\"00000000-0000-7000-8000-000000000001\"}\n{\"type\":\"turn.started\"}\n{\"type\":\"error\",\"message\":\"{\\\"error\\\":{\\\"message\\\":\\\"the model is overloaded\\\",\\\"type\\\":\\\"invalid_request_error\\\",\\\"param\\\":null,\\\"code\\\":null}}\"}\n{\"type\":\"turn.failed\",\"error\":{\"message\":\"{\\\"error\\\":{\\\"message\\\":\\\"the model is overloaded\\\",\\\"type\\\":\\\"invalid_request_error\\\",\\\"param\\\":null,\\\"code\\\":null}}\"}}\n"}
 {"process":1,"ended":{"code":1,"signal":null}}

@@ -5,7 +5,8 @@ import type { SessionCut } from '../../types.ts';
 import { claudeCommands } from './commands.ts';
 import { claudeConfig } from './config.ts';
 import { windowIn } from './context.ts';
-import { claude, claudeEnv } from './program.ts';
+import { namedIn } from './named.ts';
+import { claude, claudeEnv, NO_HOOKS, sourcesFor, USER_ALONE } from './program.ts';
 import { copyOf, idOf, resuming } from './session-ref.ts';
 import { hasReply, listSessions, readSession, renameSession } from './sessions.ts';
 import { BYPASS, claudeSettings } from './settings.ts';
@@ -20,19 +21,22 @@ export const claudeCode: AgentProvider = {
   bypassMeans:
     'does nearly everything without asking. It still asks before a command that could remove your home folder or the whole disk, and where your own permission rules say so',
   towardsGoal: bypass,
+  namedIn,
+  doesWithout: 'leaves out the instructions, skills and permission rules there too',
   start: startTurn,
   compact: ({ words, ...session }, sink) =>
     converse({ ...session, plan: true }, sink, {
-      opening: { args: resuming(session.ref), content: `/compact ${words ?? ''}`.trim() },
+      opening: { args: [...sourcesFor(session), ...resuming(session.ref)], content: `/compact ${words ?? ''}`.trim() },
     }),
 
   // It makes the copy as it takes the next turn
   fork: cutTo,
 
-  async rewindFiles({ ref, cwd }, turnRef) {
+  async rewindFiles({ ref, cwd, trustsRepository }, turnRef) {
     const [message] = turnRef.split('/');
     if (!message) throw new Error("Claude Code didn't give this message an ID");
-    await runAgent(claude, ['-p', '--resume', idOf(ref), '--rewind-files', message], { cwd, env: claudeEnv });
+    const args = ['-p', '--resume', idOf(ref), '--rewind-files', message, ...sourcesFor({ trustsRepository }), ...NO_HOOKS];
+    await runAgent(claude, args, { cwd, env: claudeEnv });
   },
 
   sessions: {
@@ -43,8 +47,9 @@ export const claudeCode: AgentProvider = {
     commandFor: (ref) => `claude --resume ${idOf(ref)}`,
   },
 
-  async readWindow({ ref, cwd }, signal) {
-    const args = ['-p', '/context', ...resuming(ref), '--no-session-persistence', '--max-turns', '1', '--permission-mode', 'plan'];
+  async readWindow({ ref, cwd, trustsRepository }, signal) {
+    const once = ['--no-session-persistence', '--max-turns', '1', '--permission-mode', 'plan'];
+    const args = ['-p', '/context', ...resuming(ref), ...once, ...sourcesFor({ trustsRepository }), ...NO_HOOKS];
     return windowIn(await runAgent(claude, args, { cwd, signal, env: claudeEnv, timeoutMs: 60_000 }));
   },
 
@@ -54,7 +59,8 @@ export const claudeCode: AgentProvider = {
   // What it is asked can be longer than a system takes on a command line, so it is piped in. Where it has no answer it prints
   // why in the place of one
   ask({ system, text, cwd, signal }) {
-    const args = ['-p', 'Here is what you are given:', '--system-prompt', system, '--tools', '', '--no-session-persistence'];
+    const once = ['--tools', '', '--no-session-persistence', ...USER_ALONE, ...NO_HOOKS];
+    const args = ['-p', 'Here is what you are given:', '--system-prompt', system, ...once];
     return runAgent(claude, args, { cwd, input: text, signal, env: claudeEnv, timeoutMs: 60_000, whyIn: (printed) => printed });
   },
 

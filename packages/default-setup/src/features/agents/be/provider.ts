@@ -9,6 +9,7 @@ import type {
   ContextWindow,
   Grants,
   InputRequest,
+  NamedByRepository,
   PermissionRequest,
   PlanRequest,
   QuestionRequest,
@@ -34,6 +35,14 @@ export interface AgentProvider {
   readonly bypassMeans: string;
   /** What of them holds while it works towards a goal, for an agent that would stop to ask about each step */
   readonly towardsGoal?: Readonly<Record<string, unknown>>;
+
+  /**
+   * What it would go by unasked, as it is started in a folder, that the user of the repository there did not choose: programs
+   * that run by themselves, and settings that could do harm. Found with nothing of that started. Rejects where it can't be
+   */
+  namedIn(cwd: string): Promise<NamedByRepository[]>;
+  /** What else it does without, where it is started without that (`trustsRepository`): the rest of a sentence that begins with its name */
+  readonly doesWithout: string;
 
   /**
    * Has it take up what it is told. Resolves once it has, and rejects when it could not be started at all; how the
@@ -111,6 +120,8 @@ export interface SessionInput extends Grants {
   /** What the agent calls it; absent to start one */
   ref?: string;
   cwd: string;
+  /** Whether it may go by what the repository there names (`trust.ts`). It is started without that otherwise */
+  trustsRepository: boolean;
   /** Added to the agent's own instructions */
   instructions?: string;
   /** What it is set to as of now: the user may change it while a turn runs */

@@ -4,10 +4,10 @@
 {"process":1,"said":{"method":"remoteControl/status/changed","params":{"status":"disabled","serverName":"<computer>","installationId":"00000000-0000-4000-8000-000000000001","environmentId":null},"emittedAtMs":0}}
 {"process":1,"told":{"method":"initialized"}}
 {"process":1,"told":{"id":2,"method":"config/read","params":{"cwd":"<project>/repository/sub","includeLayers":true}}}
-{"process":1,"long":"long/972a5615.json"}
+{"process":1,"long":"long/25d0b957.json"}
 {"process":1,"told":{"id":3,"method":"config/read","params":{"cwd":"<project>/loose","includeLayers":true}}}
-{"process":1,"long":"long/7a13c319.json"}
+{"process":1,"long":"long/3cb2bd03.json"}
 {"process":1,"told":{"id":4,"method":"config/read","params":{"cwd":"<stage>/elsewhere/gone","includeLayers":true}}}
-{"process":1,"long":"long/8a59194e.json"}
-{"process":1,"ended":{"code":0,"signal":null}}
+{"process":1,"long":"long/aea9c0ce.json"}
 {"model":{"reached":"github.com:443"}}
+{"process":1,"ended":{"code":0,"signal":null}}

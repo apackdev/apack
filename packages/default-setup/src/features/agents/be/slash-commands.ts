@@ -21,7 +21,7 @@ import type { AgentCommand, AgentProvider, SessionSummary } from './provider.ts'
 import { providerOf } from './providers/index.ts';
 import { recapOf, titleOf } from './recap.ts';
 import { addSession, addTurn, changeSession, sessionById, turnsOf } from './repository.ts';
-import { inputOf } from './session-settings.ts';
+import { inputOf } from './session-input.ts';
 import { findNamed, isUnused, startThreadWith, takeOver, threadsBySession } from './sessions.ts';
 import { settingsOf } from './settings-schema.ts';
 import { assertFree, takeNext } from './turn.ts';
@@ -140,7 +140,7 @@ const everyAgents: Readonly<Record<string, SlashCommand>> = {
       const { ref } = session;
       if (ref === undefined) return `${agent.name} has no session in this thread yet.`;
       if (agent.readWindow) meanwhile(`Asking ${agent.name}…`);
-      const window = agent.readWindow ? await agent.readWindow({ ...inputOf(session), ref }, signal) : session.window;
+      const window = agent.readWindow ? await agent.readWindow({ ...(await inputOf(session)), ref }, signal) : session.window;
       if (!window) return `${agent.name} doesn't say how full its context window is.`;
       transact(() => changeSession(id, { window }));
       return { text: '', blocks: [{ type: 'context-usage', props: { window, model: session.model } }] };

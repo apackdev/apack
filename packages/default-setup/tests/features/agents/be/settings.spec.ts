@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { settles } from '@apackdev/sdk/testing';
 import { send, sessionFor } from '#features/agents/be/agents.ts';
 import { changeSession, findSession, sessionsOf } from '#features/agents/be/repository.ts';
-import { inputOf, movedByWorktree, settingsNow } from '#features/agents/be/session-settings.ts';
+import { inputOf } from '#features/agents/be/session-input.ts';
+import { movedByWorktree, settingsNow } from '#features/agents/be/session-settings.ts';
 import { settingsOf } from '#features/agents/be/settings-schema.ts';
 import type { AgentSession } from '#features/agents/entities.ts';
 import { transact } from '#generated/ears.ts';
@@ -106,12 +107,12 @@ describe('a session', () => {
     expect(movedByWorktree(session(inWorktree))).toEqual({ cwd: '/work', worktreeOf: undefined, ref: undefined });
   });
 
-  it('is still set to a worktree once it is in one, and makes no second', () => {
+  it('is still set to a worktree once it is in one, and makes no second', async () => {
     const one = chatWith(work, claude.provider, { worktree: true });
-    const given = () => inputOf(one.session()).settings();
-    expect(given()).toMatchObject({ worktree: true });
+    const given = async () => (await inputOf(one.session())).settings();
+    expect(await given()).toMatchObject({ worktree: true });
     transact(() => changeSession(one.session().id, { worktreeOf: '/work' }));
-    expect(given()).toMatchObject({ worktree: false });
+    expect(await given()).toMatchObject({ worktree: false });
     expect(settingsNow(one.session())).toMatchObject({ worktree: true });
   });
 

@@ -1,7 +1,7 @@
 // Taking a thread back to an earlier message: what is left of the thread and of its files, and what its agent remembers.
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { settles } from '@apackdev/sdk/testing';
 import { addSession, addTurn, changeSession } from '#features/agents/be/repository.ts';
 import { revert, summarize } from '#features/agents/be/turn-back.ts';
@@ -9,7 +9,7 @@ import { transact } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { threadQueries, chatCommands } from '#features/threads/be/repository/index.ts';
 import { agentsAtWork, toldTo } from './_support/agents-at-work.ts';
-import { AGENTS, chatWith, failing, namesLate, scope, slowly, toldToFlows } from './_support/chats.ts';
+import { AGENTS, chatWith, failing, namesLate, restartApp, scope, slowly, toldToFlows } from './_support/chats.ts';
 
 const work = agentsAtWork();
 
@@ -99,6 +99,23 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       goOn();
       await one.quiet();
       expect(one.shown().at(-1)).toBe('assistant: I was told: say one | say here | recall');
+    });
+
+    it('is left to the next turn where the app closes while the agent is at it', async () => {
+      const one = chat();
+      const [, second] = await one.converse('say one', 'say two');
+      one.revert(second);
+      const { promise, reject } = Promise.withResolvers<never>();
+      const fork = vi.spyOn(provider, 'fork').mockReturnValueOnce(promise);
+      onTestFinished(() => fork.mockRestore());
+      one.say('say three');
+      await settles(() => expect(fork).toHaveBeenCalled());
+      const restarted = restartApp(work);
+      reject(new Error('It is gone'));
+      await restarted;
+      const lost = ['user: say three', 'assistant: ⚠️ apack was restarted before this was done'];
+      expect(one.shown()).toEqual(['user: say one', 'assistant: one', ...lost]);
+      expect(await one.recalled()).toBe('assistant: I was told: say one | recall');
     });
 
     it('takes back what waits to be said, too', async () => {

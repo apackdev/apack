@@ -55,6 +55,7 @@ const lines = computed((): Line[] => {
   if (request.kind === 'input' && answer?.kind === 'input') {
     return request.fields.map((field) => ({ asked: field.label, said: typed(field, answer.values[field.id]) }));
   }
+  if (answer?.kind === 'repository') return [{ said: answer.trusted ? 'Trusted' : 'Not trusted', isNo: !answer.trusted }];
   if (answer?.kind === 'folder') return [{ said: answer.worktree ? `${answer.path}, in its own worktree` : answer.path }];
   return [];
 });

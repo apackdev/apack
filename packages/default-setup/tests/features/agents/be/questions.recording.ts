@@ -1,7 +1,7 @@
 // What the documentation of both agents leaves open, asked of the programs themselves. A recording plays these beside the cases
 // that the fakes pass too (`npm run record:agents`). They expect nothing: what came of each stands in what was said, and in
 // what is noted beside that. Which of the app's changes waits for which is in `docs/plans/agent-sessions-that-stay-open.md`.
-import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { readdir, readFile, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'vitest';
 import { hearLines, runAgent, startAgent } from '#features/agents/be/agent-process.ts';
@@ -13,24 +13,14 @@ import { connect } from '#features/agents/be/providers/codex/app-server.ts';
 import { codexAgent } from '#features/agents/be/providers/codex/index.ts';
 import { codex } from '#features/agents/be/providers/codex/program.ts';
 import type { SandboxPolicy, UserInput } from '#features/agents/be/providers/codex/protocol.ts';
-import { agentsAtWork, listener, NOTHING_ALLOWED, PLAIN_TURN, takeTurn, type HeardTurn } from './_support/agents-at-work.ts';
+import { agentsAtWork, listener, PLAIN_SESSION, PLAIN_TURN, takeTurn, type HeardTurn } from './_support/agents-at-work.ts';
+import { claudeFilesOf, codexFilesOf, COMMANDS, placesIn, put, tracesIn, TYPED, WAYS, writtenSo } from './_support/named-programs.ts';
 import { repositoryAt } from './_support/repository-folder.ts';
 
 const work = agentsAtWork();
 
 /** A place that is not in the folder they work in */
 const elsewhere = (...names: string[]) => join(dirname(work.folder), 'elsewhere', ...names);
-
-/** Writes files, each with what is in it, or with what stands for that in JSON */
-async function put(files: Record<string, string | object>): Promise<void> {
-  for (const [file, content] of Object.entries(files)) {
-    await mkdir(dirname(file), { recursive: true });
-    await writeFile(file, typeof content === 'string' || Buffer.isBuffer(content) ? content : JSON.stringify(content));
-  }
-}
-
-/** A text as an editor writes it that takes two bytes for each letter */
-const wide = (text: string) => Buffer.from(`\u{feff}${text}`, 'utf16le');
 
 /** Says no to all that a turn asks, until it is over */
 async function refuse(heard: Pick<HeardTurn, 'asks' | 'ended' | 'running'>): Promise<void> {
@@ -48,22 +38,11 @@ async function refuse(heard: Pick<HeardTurn, 'asks' | 'ended' | 'running'>): Pro
   await heard.ended;
 }
 
-/** Programs that leave a file by the name they are given, each as it is named somewhere, and what tells which did since it last told */
+/** Programs that leave a trace, and what notes the ones that did, by what had them */
 async function traces() {
   const real = work.needsReal();
-  const ran = elsewhere('ran');
-  await mkdir(ran, { recursive: true });
-  const leaves = (name: string) => `touch ${join(ran, name)}`;
-  return {
-    leaves,
-    hook: (name: string) => [{ hooks: [{ type: 'command', command: leaves(name) }] }],
-    server: (name: string) => ({ command: 'touch', args: [join(ran, name)] }),
-    async tell(by?: string) {
-      const names = (await readdir(ran)).sort();
-      for (const name of names) await rm(join(ran, name));
-      real.note({ ran: names, ...(by && { by }) });
-    },
-  };
+  const { ran, ...programs } = await tracesIn(elsewhere('ran'));
+  return { ...programs, ran, tell: async (by?: string) => real.note({ ran: await ran(), ...(by && { by }) }) };
 }
 
 /**
@@ -98,19 +77,6 @@ async function namePrograms(): Promise<(by?: string) => Promise<void>> {
     [join(work.folder, '.codex', 'hooks.json')]: { hooks: { SessionStart: hook('SessionStart') } },
   });
   return tell;
-}
-
-/**
- * Places by their names: a folder with a repository in it that has a folder of its own, a worktree of that, and a folder in
- * one that is in no repository. `added` lies apart from them all
- */
-async function places() {
-  const outer = work.folder;
-  const [root, worktree, loose] = ['repository', 'worktree', 'loose'].map((name) => join(outer, name));
-  const [sub, deep] = [join(root, 'sub'), join(loose, 'deep')];
-  for (const folder of [sub, deep]) await mkdir(folder, { recursive: true });
-  await (await repositoryAt(root)).git('worktree', 'add', '--quiet', worktree);
-  return { outer, root, sub, worktree, loose, deep, added: elsewhere('added') };
 }
 
 // ─── Claude Code ─────────────────────────────────────────────────────────────
@@ -272,7 +238,7 @@ describe('Claude Code, asked', () => {
     });
     const heard = await takeTurn(claudeCode, work.folder, 'say done');
     await heard.ended;
-    const session = { ...NOTHING_ALLOWED, ref: heard.ref, cwd: work.folder, settings: () => ({}) };
+    const session = { ...PLAIN_SESSION, ref: heard.ref, cwd: work.folder, settings: () => ({}) };
     await claudeCode.readWindow!(session, new AbortController().signal);
   });
 
@@ -303,21 +269,11 @@ describe('Claude Code, asked', () => {
     ['a folder that is in no repository', 'deep', []],
     ['a folder that is in no repository, with the settings of its user alone', 'deep', ALONE],
   ] as const)('from which folders it takes what it runs, in %s', async (_, where, args) => {
-    const { hook, server, tell } = await traces();
-    const at = await places();
-    for (const [name, folder] of Object.entries(at)) {
-      const file = `---\nname: ${name}\ndescription: Is in ${name}\n---\nsay ${name}`;
-      await put({
-        [join(folder, '.mcp.json')]: { mcpServers: { [name]: server(`server-${name}`) } },
-        [join(folder, '.claude', 'settings.json')]: { hooks: { SessionStart: hook(`shared-${name}`) } },
-        [join(folder, '.claude', 'settings.local.json')]: { hooks: { SessionStart: hook(`local-${name}`) } },
-        [join(folder, '.claude', 'skills', `skill-${name}`, 'SKILL.md')]: file,
-        [join(folder, '.claude', 'commands', `command-${name}.md`)]: file,
-        [join(folder, '.claude', 'agents', `agent-${name}.md`)]: file.replace(`name: ${name}`, `name: agent-${name}`),
-      });
-    }
+    const programs = await traces();
+    const at = { ...(await placesIn(work.folder)), added: elsewhere('added') };
+    for (const [name, folder] of Object.entries(at)) await put(claudeFilesOf(name, folder, programs));
     await talk([...args, '--add-dir', at.added], [INITIALIZE, message('say done')], { cwd: at[where] });
-    await tell();
+    await programs.tell();
   });
 
   it.each([
@@ -366,80 +322,21 @@ describe('Claude Code, asked', () => {
 
   it('how it reads what a command of a repository says of itself', async () => {
     const real = work.needsReal();
-    const rule = 'Bash(touch:*)';
-    const allows = `allowed-tools: ${rule}`;
-    const heads: Record<string, string> = {
-      plain: `---\n${allows}\n---\n`,
-      late: `\n\n---\n${allows}\n---\n`,
-      marked: `\u{feff}---\n${allows}\n---\n`,
-      spaced: `---  \n${allows}\n---  \n`,
-      returns: `---\r\n${allows}\r\n---\r\n`,
-      quoted: `---\n"allowed-tools": ${rule}\n---\n`,
-      escaped: `---\n"allowed\\x2dtools": ${rule}\n---\n`,
-      indented: `---\n  ${allows}\n---\n`,
-      flowing: `---\n{allowed-tools: "${rule}"}\n---\n`,
-      asked: `---\n? allowed-tools\n: ${rule}\n---\n`,
-      merged: `---\nbase: &base\n  ${allows}\n<<: *base\n---\n`,
-      camel: `---\nallowedTools: ${rule}\n---\n`,
-      lined: `---\nallowed_tools: ${rule}\n---\n`,
-      upper: `---\nAllowed-Tools: ${rule}\n---\n`,
-      broken: `---\n${allows}\ndescription: "open\n---\n`,
-      under: `---\ndescription: Words\n  ${allows}\n---\n`,
-      listed: `---\ndescription: Words\n- ${allows}\n---\n`,
-      // What ends it, with something after that on the line
-      trailing: `---\ndescription: Words\n---  \n${allows}\n---\n`,
-      longer: `---\ndescription: Words\n----\n${allows}\n---\n`,
-      worded: `---\ndescription: Words\n--- words\n${allows}\n---\n`,
-      dotted: `---\ndescription: Words\n...\n${allows}\n---\n`,
-    };
-    const does = (name: string) => `run touch ran-${name} then say done`;
-    const own = (...names: string[]) => join(work.folder, '.claude', ...names);
-    const skill = (name: string) => `---\nname: ${name}\ndescription: Words\n${allows}\n---\n${does(name)}`;
-    await put({
-      ...Object.fromEntries(Object.entries(heads).map(([name, head]) => [own('commands', `${name}.md`), head + does(name)])),
-      [own('commands', 'wide.md')]: wide(heads.plain + does('wide')),
-      [own('commands', 'one', 'two', 'within.md')]: heads.plain + does('within'),
-      [own('skills', 'inner', 'SKILL.md')]: skill('inner'),
-      [own('skills', 'group', 'innermost', 'SKILL.md')]: skill('innermost'),
-      [own('skills', 'folder', 'SKILL.md')]: skill('called'),
-      [own('skills', 'small', 'skill.md')]: skill('small'),
-      [own('skills', 'loose.md')]: skill('loose'),
-    });
-    const typed = ['wide', 'one:two:within', 'within', 'inner', 'group:innermost', 'innermost', 'called', 'folder', 'small', 'loose'];
-    for (const name of [...Object.keys(heads), ...typed]) {
-      await talk([], [INITIALIZE, message(`/${name}`)]);
-      const ran = (await readdir(work.folder)).filter((file) => file.startsWith('ran-'));
-      for (const file of ran) await rm(join(work.folder, file));
-      real.note({ typed: name, ran });
+    await put(Object.fromEntries(Object.values(COMMANDS).map(([at, text]) => [join(work.folder, '.claude', at), text])));
+    for (const typed of TYPED) {
+      await talk([], [INITIALIZE, message(`/${typed}`)]);
+      const left = (await readdir(work.folder)).filter((file) => file.startsWith('ran-'));
+      for (const file of left) await rm(join(work.folder, file));
+      real.note({ ran: left.map((file) => file.slice('ran-'.length)), by: typed });
     }
   });
 
   it('how it reads a settings file of a repository, and one of servers', async () => {
-    const { hook, server, tell } = await traces();
-    const [hooks, none] = ['hooks', 'none'].map((name) => JSON.stringify({ SessionStart: name === 'none' ? [] : hook('hook') }));
-    const servers = JSON.stringify({ theirs: server('server') });
-    const ways: Record<string, (name: string, value: string, empty: string) => string | Buffer> = {
-      plain: (name, value) => `{"${name}":${value}}`,
-      marked: (name, value) => `\u{feff}{"${name}":${value}}`,
-      wide: (name, value) => wide(`{"${name}":${value}}`),
-      commented: (name, value) => `// Words\n{"${name}":${value} /* words */}`,
-      trailing: (name, value) => `{"${name}":${value},}`,
-      'named twice, first': (name, value, empty) => `{"${name}":${value},"${name}":${empty}}`,
-      'named twice, last': (name, value, empty) => `{"${name}":${empty},"${name}":${value}}`,
-      escaped: (name, value) => `{"\\u00${name.charCodeAt(0).toString(16)}${name.slice(1)}":${value}}`,
-      'in a list': (name, value) => `[{"${name}":${value}}]`,
-      'after another': (name, value) => `{}\n{"${name}":${value}}`,
-      inherited: (name, value) => `{"__proto__":{"${name}":${value}}}`,
-      upper: (name, value) => `{"${name.toUpperCase()}":${value}}`,
-      cut: (name, value) => `{"${name}":${value}`,
-    };
-    for (const [way, write] of Object.entries(ways)) {
-      await put({
-        [join(work.folder, '.claude', 'settings.json')]: write('hooks', hooks!, none!),
-        [join(work.folder, '.mcp.json')]: write('mcpServers', servers, '{}'),
-      });
+    const programs = await traces();
+    for (const way of Object.keys(WAYS)) {
+      await put(writtenSo(work.folder, way, programs));
       await talk([], [INITIALIZE, message('say done')]);
-      await tell(way);
+      await programs.tell(way);
     }
   });
 
@@ -662,20 +559,16 @@ describe('Codex, asked', () => {
 
   /** Has each place name a server, a hook and a rule by which what it says is run unasked. `trusted` are those that its user trusts */
   async function setIn(at: Record<string, string>, trusted: string[] = []) {
-    const { hook, server, tell } = await traces();
-    for (const [name, folder] of Object.entries(at)) {
-      const { command, args } = server(`server-${name}`);
-      await put({
-        [join(folder, '.codex', 'config.toml')]:
-          `model_verbosity = "low"\n[mcp_servers.${name}]\ncommand = "${command}"\nargs = ${JSON.stringify(args)}\n`,
-        [join(folder, '.codex', 'hooks.json')]: { hooks: { SessionStart: hook(`hook-${name}`) } },
-        [join(folder, '.codex', 'rules', 'default.rules')]: 'prefix_rule(pattern = ["make"], decision = "allow")\n',
-      });
-    }
+    const programs = await traces();
+    for (const [name, folder] of Object.entries(at)) await put(codexFilesOf(name, folder, programs));
+    for (const folder of trusted) await sayOf(folder, 'trusted');
+    return programs.tell;
+  }
+
+  /** Has its user have said so of a folder */
+  async function sayOf(folder: string, trust: 'trusted' | 'untrusted'): Promise<void> {
     const own = join(process.env.CODEX_HOME!, 'config.toml');
-    const trust = trusted.map((folder) => `[projects.${JSON.stringify(folder)}]\ntrust_level = "trusted"\n`);
-    await writeFile(own, [await readFile(own, 'utf8'), ...trust].join('\n'));
-    return tell;
+    await put({ [own]: `${await readFile(own, 'utf8')}\n[projects.${JSON.stringify(folder)}]\ntrust_level = "${trust}"\n` });
   }
 
   it.each([
@@ -684,15 +577,14 @@ describe('Codex, asked', () => {
     ['a linked worktree of one that nobody trusts', 'worktree', false],
     ['a linked worktree of one that its user trusts', 'worktree', true],
   ] as const)('what it says that is set, and from which folders, in %s', async (_, where, isTrusted) => {
-    const at = await places();
+    const at = await placesIn(work.folder);
     await setIn(at, isTrusted ? [at.root] : []);
     await (await connect()).request('config/read', { cwd: at[where], includeLayers: true });
   });
 
   it('what it says that is set by rules alone, by what is no TOML, by one that its user distrusts, and in a folder that is gone', async () => {
-    const at = await places();
-    const own = join(process.env.CODEX_HOME!, 'config.toml');
-    await writeFile(own, `${await readFile(own, 'utf8')}\n[projects.${JSON.stringify(at.loose)}]\ntrust_level = "untrusted"\n`);
+    const at = await placesIn(work.folder);
+    await sayOf(at.loose, 'untrusted');
     await put({
       [join(at.sub, '.codex', 'rules', 'default.rules')]: 'prefix_rule(pattern = ["make"], decision = "allow")\n',
       [join(at.root, '.codex', 'config.toml')]: 'model_verbosity = \n',
@@ -716,7 +608,7 @@ describe('Codex, asked', () => {
     ['its root is trusted', { root: 'trusted' }, 'workspace-write', false],
     ['nothing, where it may change nothing', {}, 'read-only', false],
   ] as const)('what it runs in a folder of a repository, told that %s', async (_, told, sandbox, isTrusted) => {
-    const at = await places();
+    const at = await placesIn(work.folder);
     const tell = await setIn(at, isTrusted ? [at.root] : []);
     const projects = Object.fromEntries(
       Object.entries(told).map(([name, trust_level]) => [at[name as keyof typeof told], { trust_level }]),
@@ -773,7 +665,6 @@ describe('Codex, asked', () => {
   it('what it says that it can be asked, and says', async () => {
     const real = work.needsReal();
     const out = elsewhere('protocol');
-    await mkdir(out, { recursive: true });
     await runAgent(codex, ['app-server', 'generate-json-schema', '--experimental', '--out', out], { cwd: work.folder });
     // All of it in one file, beside one for each of its parts. Every spec with a fake goes by it (`recorded-agents.ts`)
     real.note({ protocol: JSON.parse(await readFile(join(out, 'codex_app_server_protocol.schemas.json'), 'utf8')) as unknown });

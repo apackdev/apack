@@ -3,15 +3,18 @@
 // themselves, so a case has nothing in it that a real one could not do (`needsFakes` where it has to).
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { settles } from '@apackdev/sdk/testing';
 import type { AskedRequest, SessionAt } from '#features/agents/be/provider.ts';
 import { agentProviders } from '#features/agents/be/providers/index.ts';
 import { settingsOf } from '#features/agents/be/settings-schema.ts';
 import type { PermissionRequest } from '#features/agents/be/types.ts';
 import { settingsOf as featureSettingsOf } from '#generated/settings.ts';
-import { agentsAtWork, listener, NOTHING_ALLOWED, takeTurn, toldTo } from './_support/agents-at-work.ts';
+import type { AgentId } from '../../../_support/agent-programs.ts';
+import { agentsAtWork, listener, PLAIN_SESSION, takeTurn, toldTo } from './_support/agents-at-work.ts';
 import { AGENTS } from './_support/chats.ts';
+import { put, THEIRS, theirsIn, tracesIn, type Traces } from './_support/named-programs.ts';
+import { repositoryAt } from './_support/repository-folder.ts';
 
 const work = agentsAtWork();
 
@@ -25,7 +28,7 @@ it('covers every agent the app has', () => {
 describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))('$name', ({ provider, free, strict, refusal }) => {
   const turn = (text: string, over: Parameters<typeof takeTurn>[3] = {}) => takeTurn(provider, work.folder, text, over);
   const sessionAt = (ref: string): SessionAt => ({
-    ...NOTHING_ALLOWED,
+    ...PLAIN_SESSION,
     ref,
     cwd: work.folder,
     settings: () => settingsOf(provider.settings),
@@ -415,6 +418,49 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       await provider.sessions.rename(ref, 'The one about one');
       expect((await provider.sessions.read(ref))?.title).toBe('The one about one');
       expect(await provider.sessions.read('no-such-session')).toBeUndefined();
+    });
+  });
+
+  describe('what the repository it works in names', () => {
+    const { named, runs } = THEIRS[provider.id as AgentId];
+    let programs: Traces;
+    beforeEach(async () => {
+      programs = await tracesIn(join(dirname(work.folder), 'ran'));
+      await repositoryAt(work.folder);
+      await put(theirsIn(work.folder, programs));
+      leave('notes.txt');
+    });
+
+    it('is said, with nothing of it started', async () => {
+      expect((await provider.namedIn(work.folder)).map(({ what }) => what)).toEqual(named);
+      expect(await programs.ran()).toEqual([]);
+    });
+
+    it('runs where it is trusted', async () => {
+      const heard = await turn('say done');
+      expect(await heard.ended).toEqual({ outcome: 'done' });
+      expect(await programs.ran()).toEqual(runs);
+    });
+
+    it('does not run where it is not trusted, and the agent may do there what it is set to', async () => {
+      const text = 'read notes.txt then run make it then write a.txt words then say done';
+      const heard = await turn(text, { settings: free, trustsRepository: false });
+      await expect(heard.asks()).rejects.toThrow('The turn ended and asked nothing more');
+      expect(await heard.ended).toEqual({ outcome: 'done' });
+
+      const careful = await turn('run make it then say done', { settings: strict, trustsRepository: false });
+      const { id, request } = await careful.asks();
+      careful.running.answer(id, { kind: 'permission', choice: allowing(request) });
+      expect(await careful.ended).toEqual({ outcome: 'done' });
+      expect(await programs.ran()).toEqual([]);
+    });
+
+    it('runs in a session that goes on once it is trusted, which asks no more than any other', async () => {
+      const heard = await turn('say one', { settings: free, trustsRepository: false });
+      expect(await heard.ended).toEqual({ outcome: 'done' });
+      const next = await turn('run make it then say done', { ref: heard.ref, settings: free });
+      await expect(next.asks()).rejects.toThrow('The turn ended and asked nothing more');
+      expect(await programs.ran()).toEqual(runs);
     });
   });
 

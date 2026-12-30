@@ -1,6 +1,7 @@
 // The process an agent is: run once for what it prints, or talked to in lines of JSON for as long as it lives.
 import { spawn } from 'node:child_process';
 import * as fs from 'node:fs';
+import { homedir } from 'node:os';
 import type { Readable } from 'node:stream';
 import { withoutAppProcessEnv } from '@apackdev/sdk/utils';
 import { createLogger } from '@apackdev/sdk/events';
@@ -16,6 +17,7 @@ const logger = createLogger('agent-process');
 const KILL_GRACE_MS = 10_000;
 
 export interface AgentRunOptions {
+  /** The folder it is to work in. Absent for what is about none, which is done in the user's own */
   cwd?: string;
   /** What the agent's environment has beside the user's own */
   env?: NodeJS.ProcessEnv;
@@ -45,7 +47,7 @@ export interface AgentAsking extends AgentRunOptions {
 export async function runAgent(
   agent: AgentIdentity,
   args: readonly string[],
-  { cwd, env, input, signal, timeoutMs = 30_000, saysNoWith, whyIn }: AgentAsking = {},
+  { cwd = homedir(), env, input, signal, timeoutMs = 30_000, saysNoWith, whyIn }: AgentAsking = {},
 ): Promise<string> {
   const program = programOf(agent);
   // The caller's clock, and the only one: the rest of its life is `runProcess`'s
@@ -102,7 +104,7 @@ export interface AgentProcess {
 export async function startAgent(
   agent: AgentIdentity,
   args: readonly string[],
-  { cwd, env, killGraceMs = KILL_GRACE_MS }: AgentRunOptions & { killGraceMs?: number },
+  { cwd = homedir(), env, killGraceMs = KILL_GRACE_MS }: AgentRunOptions & { killGraceMs?: number },
 ): Promise<AgentProcess> {
   const program = programOf(agent);
   const child = spawn(program, args, { cwd, env: environmentOf(env), stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
@@ -178,10 +180,10 @@ export class AgentNotFound extends Error {
   }
 }
 
-function notStarted(agent: AgentIdentity, at: { program: string; cwd?: string }, error: Error): Error {
+function notStarted(agent: AgentIdentity, at: { program: string; cwd: string }, error: Error): Error {
   const { code } = error as NodeJS.ErrnoException;
   // A folder that is gone reads as the program not being there
-  if (at.cwd !== undefined && !fs.existsSync(at.cwd)) return new Error(`The folder ${at.cwd} no longer exists`, { cause: error });
+  if (!fs.existsSync(at.cwd)) return new Error(`The folder ${at.cwd} no longer exists`, { cause: error });
   return code === 'ENOENT' || code === 'EACCES' ? new AgentNotFound(agent, at.program, error) : error;
 }
 
