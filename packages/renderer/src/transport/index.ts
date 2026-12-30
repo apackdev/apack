@@ -3,7 +3,8 @@
 //
 // It is one `Port` for as long as the window lives. What is told, asked or followed while there is no connection waits
 // for the next, in the order it was made. An ask ends with the connection it was made over, answered `disconnected`; a
-// view is followed again over the next.
+// view is followed again over the next. What the backend tells while the window still starts waits for its shell, which
+// is only connected once it heard the first of it.
 import { dial, join, type Failure, type Link, type Port } from '@apackdev/link';
 import type { ShellFailure } from '@apackdev/host/fe';
 import { clientEnd } from '@apackdev/host/transport/client-end';
@@ -51,6 +52,8 @@ export function createWindowTransport(
   let failure: ShellFailure | undefined;
   let bridged = false;
   const subscribers = new Set<TransportSubscriber>();
+  /** What came over this connection before anybody listened, for the first who does */
+  const unheard: Message[] = [];
   const waiting = new Set<Waiting>();
   const thrown = (error: unknown) => console.error('[transport]', error);
 
@@ -58,6 +61,7 @@ export function createWindowTransport(
     if (!connection) return;
     const { link } = connection;
     connection = undefined;
+    unheard.length = 0;
     link.close();
     for (const subscriber of subscribers) subscriber.onDisconnected();
   }
@@ -76,6 +80,7 @@ export function createWindowTransport(
       link,
       clientEnd((to, event, how) => {
         const message: Message = { to, event: event as Message['event'], ...(how?.cause && { by: how.cause }) };
+        if (subscribers.size === 0) unheard.push(message);
         for (const subscriber of subscribers) subscriber.onMessage(message);
       }),
       { thrown },
@@ -150,8 +155,13 @@ export function createWindowTransport(
       const already = connection;
       const why = failure;
       // As it stood before anybody was told, once the caller has what unsubscribes it
-      if (already) queueMicrotask(() => connection === already && subscribers.has(subscriber) && subscriber.onConnected());
-      else if (why !== undefined) queueMicrotask(() => failure === why && subscribers.has(subscriber) && subscriber.onFailed(why));
+      if (already) {
+        queueMicrotask(() => {
+          if (connection !== already || !subscribers.has(subscriber)) return;
+          subscriber.onConnected();
+          for (const message of unheard.splice(0)) subscriber.onMessage(message);
+        });
+      } else if (why !== undefined) queueMicrotask(() => failure === why && subscribers.has(subscriber) && subscriber.onFailed(why));
       return () => {
         subscribers.delete(subscriber);
       };

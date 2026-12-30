@@ -239,6 +239,30 @@ describe('a subscriber', () => {
     expect(after.heard).toEqual([['failed', { message: '[backend] db corrupt', stack: 'at open' }]]);
   });
 
+  it('hears what was told before anybody listened, over the connection there is', async () => {
+    const main = windowOf();
+    const early = main.connect();
+    early.tell('host/application', { type: 'CLIENT_CONNECTED', of: 1 });
+    await arrived();
+    const backend = main.connect();
+    backend.tell('host/application', { type: 'CLIENT_CONNECTED', of: 2 });
+    backend.tell('ext/notes', { type: 'NOTE_ADDED' });
+    await arrived();
+    const [first, second] = [subscriber(), subscriber()];
+    main.transport.subscribe(first.on);
+    main.transport.subscribe(second.on);
+    await arrived();
+    backend.tell('ext/notes', { type: 'NOTE_GONE' });
+    await arrived();
+    expect(first.heard).toEqual([
+      'connected',
+      { to: 'host/application', event: { type: 'CLIENT_CONNECTED', of: 2 } },
+      { to: 'ext/notes', event: { type: 'NOTE_ADDED' } },
+      { to: 'ext/notes', event: { type: 'NOTE_GONE' } },
+    ]);
+    expect(second.heard).toEqual(['connected', { to: 'ext/notes', event: { type: 'NOTE_GONE' } }]);
+  });
+
   it('hears what a system tells a surface', async () => {
     const main = windowOf();
     const { on, heard } = subscriber();
