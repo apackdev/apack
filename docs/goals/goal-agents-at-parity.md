@@ -79,16 +79,17 @@ Entry points: `packages/default-setup/src/features/agents` (`be/provider.ts`, `b
    not. The chat draws what the contract says and knows no agent by name. A thing that one agent alone has shows only there.
 3. **A session stays open between turns.** [The design](../plans/agent-sessions-that-stay-open.md).
 4. **The app's own place for each thing.** A command that opens a dialog in the terminal leads to where the app has that:
-   `/usage` to Usage, `/permissions` and `/effort` to the picker under the message, `/tasks` to what runs, `/btw` to a side
-   question, `/clear` to a new thread. Each phase adds the commands that lead to what it makes. What the app has no command
-   for goes to the agent as it was typed.
+   `/usage` to Usage, `/permissions`, `/plan` and `/effort` to the pickers under the message, `/tasks` to what runs, `/btw`
+   to a side question, `/clear` to a new thread. Each phase adds the commands that lead to what it makes. What the app has no
+   command for goes to the agent as it was typed.
 5. **A repository's own programs run once the person said so.** There is one list of trusted repositories, the one git asks
    for already (`TrustedRepository`), since to trust a repository's hooks is to trust its code. A folder outside any
    repository counts as one. Nobody is asked about a repository that names nothing to run.
 6. **The mode is the agent's to apply, and what it asks is the person's to answer.** The app tells an agent which mode holds
    and answers nothing in the person's place. To choose *Everything* is an answer to what the mode alone made the agent ask.
    What any other mode allows, no code here knows.
-7. **What is said while an agent works is read between two of its steps.** There is one way to send, not two.
+7. **What is said while an agent works is read between two of its steps.** Sent with ⌘↩ (Ctrl+Enter), it waits until the turn
+   is over, as in Claude Code's desktop app.
 8. **A bare no stops, and a no with words goes on with them.** Today every no ends the turn, but for a plan that is to be
    changed.
 9. **Nothing waits without a word.** What keeps a turn from going on is said in the chat for as long as it does.
@@ -96,6 +97,10 @@ Entry points: `packages/default-setup/src/features/agents` (`be/provider.ts`, `b
     session that was gone on with counted its cost from zero. Of an older one the app says that it has to be updated, and how.
 11. **No clock asks GitHub.** Nothing tells a desktop app that a check failed. So the state of a pull request is read when
     its page opens, when the window comes to the front, and when an agent's turn has pushed.
+12. **Planning is one of the modes.** The switch between *Plan* and *Edit* goes, and the model with its effort stands in its
+    place. An agent names its modes: Claude Code those it has itself (*Ask*, *Edits*, *Plan*, *Auto*, *Everything*); Codex
+    *Plan*, and sets of what its panel holds one by one (who approves, and what the sandbox lets it change). What an approved
+    plan goes on in is chosen as it is approved.
 
 ### Open
 
@@ -105,8 +110,8 @@ Entry points: `packages/default-setup/src/features/agents` (`be/provider.ts`, `b
    start.
 2. **How many sessions stay open that have nothing to do.** Decided by a measurement, made along with the recordings of
    phase 2.
-3. **Whether a picker under the message holds model, effort and permissions together, or each has its own.** Three controls
-   beside the two there are is a lot for a narrow chat. Together is what is proposed. Blocks the first part of phase 4.
+3. **In which mode a new thread starts.** Today it plans first (`plansFirst`), which neither agent does by itself. *Edits* is
+   what is proposed. Blocks the pickers of phase 4.
 
 ## Parity
 
@@ -129,8 +134,9 @@ Desktop, "CLI" Claude Code in a terminal.
 | | Hear from the agent when that is done | both | Not possible | Its protocol names nothing of the kind |
 | | See what fills the conversation | both | After each turn that is done, by one more start of the program | How full it is, and its protocol says no more |
 | | Go on in a terminal, and come back | both | Opens in a terminal, with the whole of it even after a revert. What is said there does not come back | The same |
-| **3** | Say something while it works | both | One message waits for the end of the turn, and the next one replaces it | The same |
-| **4** | Change model, effort and permission where one writes | both | In the session's panel, or with `/model` and `/bypass`, the model by typing its name | The same |
+| **3** | Say something while it works, to be read at once or when the turn is over | both | One message waits for the end of the turn, and the next one replaces it | The same |
+| **4** | Change model, effort and mode where one writes, planning among the modes | both | A switch for planning stands there. The rest is in the session's panel, or `/model` and `/bypass` do it, the model by typing its name | The same |
+| | See and choose where one writes: the folder, the branch, a worktree | Desktop | The folder is shown, and chosen as a thread is begun. A worktree is chosen in the panel, and the branch is shown nowhere | The same, without a worktree |
 | | Let it decide by itself what is safe (auto mode), and see what it refused | both | No | Its reviewer can be chosen. What that refused is not shown |
 | | See who asks and why, and allow something for good, for this session, project or everywhere | CLI | Allow, allow all edits where it is one, or deny | Why, and also for the session |
 | | Say no, and what to do instead, and have it go on | CLI | The turn ends, and a new one is told. A plan takes words | The same |
@@ -275,21 +281,27 @@ goes through, and an end-to-end test stops a command that outlived its turn.
 
 ### 3. Saying something while it works
 
-**Deliverable.** A message goes to the agent as it is sent and stands where it was read. Several may wait, each with a way to
-take it back where the agent has one.
+**Deliverable.** A message goes to the agent as it is sent and stands where it was read. Sent with ⌘↩, it waits until the turn
+is over. Several may wait, each with a way to take it back: always where it waits here, and where the agent has one otherwise.
 
 **Dependencies.** Phase 2, and the recordings of this one.
 
-**Done when** the design's cases for it pass, and an end-to-end test sends two messages into a turn and takes one back.
+**Done when** the design's cases for it pass, and an end-to-end test sends two messages into a turn, takes one back, and has a
+third go once the turn is over.
 
 ### 4. What it asks, and how far it may go
 
 **Deliverable.**
 
-- *Under the message*: model, effort, permission and, where the model has it, fast mode, from the list the agent gives. A
-  permission holds at once with Claude Code, and all else by the next turn. A right click says what new threads start with,
-  as it does for the agent today. The panel keeps the rest, and gets two that Claude Code has: a sandbox, in which its
-  commands change nothing outside the folder and reach only sites that are allowed (macOS and Linux), and its output style.
+- *Under the message*: the agent, its model, and its mode, each a picker with what the agent has. The model's holds the
+  effort too and, where the model has it, fast mode. The mode's holds planning, and takes the place of the switch between
+  *Plan* and *Edit*, of the names and colors those have in the settings, and of `/bypass`. It is colored where the agent does
+  everything unasked. Shift+Tab goes through the modes, as in both command lines. A mode holds at once with Claude Code, and
+  all else by the next turn. A right click says what new threads start with, as it does for the agent today.
+- *Where it works* stands there too: the folder, its branch, and whether that is a worktree. Each can be chosen until the
+  thread has begun.
+- *The panel* keeps the rest, and gets two that Claude Code has: a sandbox, in which its commands change nothing outside the
+  folder and reach only sites that are allowed (macOS and Linux), and its output style.
 - *Auto mode*, where the account and the model have it. What it refused is listed with the reason, and can be allowed. A goal
   can go by it in place of *Everything*. Where the agent goes back to asking, the app shows what holds and not what was chosen.
 - *A permission* says which agent asks and why, in the agent's words, and offers what the agent proposes to allow for good,
@@ -304,8 +316,9 @@ take it back where the agent has one.
 - *`!`* before a line has the app run it in the thread's folder, as the person's own command. What comes out stands in the
   chat, and the agent hears of it with the next message.
 
-**Dependencies.** Phase 2, for the lists between turns, phase 3, for what is typed while it waits, and the recordings of this
-one. What a permission says, the previews, `@` and `!` need nothing.
+**Dependencies.** Phase 3, for what is typed while it waits, and the recordings of this one. The pickers need phase 1 alone,
+which tells a running agent its mode and keeps what `initialize` answers, the models among it: they come first, before phase 2.
+What a permission says, the previews, `@` and `!` need nothing.
 
 **Done when** each is a case both agents pass or are said not to have, the design's among them; the agent doesn't ask again,
 in a new session either, about what a rule allows; and an end-to-end test changes the permission in the middle of a turn and
@@ -402,6 +415,9 @@ survey rests on, all of 2026-12-30:
   remove the home folder, the app answered yes and showed nothing. In *Ask* as in *Edits* the program is started with `Read`
   and `WebFetch` allowed, and what a page says after an `@` is told to it like the person's own words. With `thread/rollback`
   taken out of the fake Codex, 18 specs of reverts and forks fail.
+- *Seen in Claude Code's desktop app*, in a picture of what stands under its input while an agent works: the folder, where it
+  runs and the branch on the left, the model with its effort and the mode on the right, and the words "⌘⏎ to queue". It has no
+  switch for planning.
 - None of it was seen with a real program yet. The table's width was measured.
 
 These files of pull request 390, at `85eeb8e096`, speak the documented protocol. They are worth reading for the cases they

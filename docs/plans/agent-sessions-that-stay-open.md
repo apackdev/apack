@@ -39,8 +39,8 @@ export interface RunningSession {
    * it runs on
    */
   stop(): void;
-  /** Has it go by what it is set to as of now. False where it has to be opened anew for that */
-  retune(): Promise<boolean>;
+  /** Has it go by what it is set to as of now. Rejects where it has to be opened anew for that */
+  retune(): Promise<void>;
   /** Ends it, and what runs in it. Settles once nothing does, and the sink knows the name of each turn that began */
   close(): Promise<void>;
 
@@ -88,9 +88,10 @@ export type TurnDelay =
   | { kind: 'compacting' };
 ```
 
-- `TurnInput` no longer extends `SessionInput`. It is the text, the images, what the session has not heard, all that was said
-  in the thread before, and whether it is to plan. What it was told since it was opened, a session has heard, also where that
-  turn has no name of the agent's yet (`said.ts` goes by the name today).
+- `TurnInput` no longer extends `SessionInput`. It is the text, the images, what the session has not heard, and all that was
+  said in the thread before. What it was told since it was opened, a session has heard, also where that turn has no name of
+  the agent's yet (`said.ts` goes by the name today). Whether it plans is no longer said with a turn: it is one of the modes a
+  session is set to (decision 12 of [the goal](../goals/goal-agents-at-parity.md#decisions)), and `retune` goes for it too.
 - `say` and `compact` are given the id of the row `Turn`, and not of a message, for some turns have none: a step towards a
   goal, one that is taken up again after a restart, a summary.
 - What a `TurnSink` hears of the session goes to the session's sink. It keeps the rest, and that nothing is heard after
@@ -138,9 +139,10 @@ after it, so that it is the next thing the agent reads, and the agent goes on.
 - **What is sent while a turn runs goes to the session at once** (phase 3; until then one message waits for the end of the
   turn, as today), and is `queued` until the session says that its turn began. Several may wait. What begins a turn is
   `running` as soon as it is said, and `queued` again where the agent had just begun one of its own.
-- **These wait until the turn is over instead**: a message to the thread's other agent; one that is to plan while this turn
-  carries out, or the other way round; one that needs the session opened anew, or a folder it may not use yet; one that is
-  sent while the conversation is shortened or summed up; `/compact`; and the next step towards a goal.
+- **These wait until the turn is over instead**: a message that was sent to wait (⌘↩); one to the thread's other agent; one
+  before which the agent has to begin planning, or be done with it, where it can't within a turn (Codex); one that needs the
+  session opened anew, or a folder it may not use yet; one that is sent while the conversation is shortened or summed up;
+  `/compact`; and the next step towards a goal.
 - `retune` is called whenever what a session is set to changes: by the person, by an answer that changes a setting, or by a
   goal that begins, pauses or ends.
 - `unqueue` asks the session (`takeBack`), and is refused where the agent was quicker. Stop takes back all that waits. A turn
