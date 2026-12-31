@@ -28,7 +28,10 @@ be good enough anyway. And all of it is for one of the two agents.
 - **What only its own screen has stays there.** A session can be opened in a terminal of the app, and gone on with here.
 - **A thing counts as there once the documentation or the published types name it, and a recording of the real program
   shows it.** The second is no formality: Codex took a request out of its protocol in 0.156.0 of September 2026, and the
-  app went on asking for it, with every spec passing against a program of the tests that still answered.
+  app went on asking for it, with every spec passing against a program of the tests that still answered. There is one
+  exception, `model_usage_since_last_result`, by which a turn of Claude Code tells what it cost. Neither names it. What they
+  do name counts the session since it began, so a turn's own part can't be told once the session was gone on with elsewhere.
+  Where a version is without that field, its turns tell no cost, and nothing else is missing.
 - **What is marked as experimental** is used only for a thing that can be missing without breaking another.
 
 ## What it gives up

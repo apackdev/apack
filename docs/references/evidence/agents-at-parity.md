@@ -87,12 +87,29 @@ Codex, where a thread is started in one:
 
 ## What a turn cost
 
+Claude Code says it with each `result`:
+
 - `total_cost_usd` and `modelUsage` count the session, and run on where it is gone on with, copied or cut.
 - `usage` counts the turn, without the agents that it started. For `/compact` it says zero, though the model wrote the summary.
 - `model_usage_since_last_result` counts what came since the last `result`, for each model, with those agents and the summary.
-  No documentation names it, and neither do the published types.
+  No documentation names it, and neither do the published types. In every recorded turn it comes to what the session's totals
+  grew by.
 - An agent that it started works on in the background once the turn is over. Then a second `init`, reply and `result` come,
   in the same process.
+
+Codex says it with `thread/tokenUsage/updated`, and tells no cost:
+
+- `total` counts the thread since it began, and runs on where it is gone on with. A copy begins with what the thread had by
+  the turn that it ends with.
+- `last` is one answer of its model. It is told once for each, after the tool that the answer ends with or at the end of the
+  turn. An answer that is cut short by Stop is not told, and one that waits for a permission is.
+- The same count is told again where nothing more was used: as a thread is opened again, with the last turn's id, and as it
+  begins to be shortened. Once it is short, `last` is zero but for `totalTokens`, an estimate of how long it is by then.
+- What an agent used that Codex started is told of the thread of that agent. Its turns name the one that they are work for
+  (`rootTurnId`).
+- By its source, the count is told again too where the plan allows no more; an answer that broke off adds to `total` and is
+  no `last`; a thread that no longer fits its model begins to count from nothing; and what OpenAI's own way of shortening a
+  thread used is in no count.
 
 ## Its commands and skills
 

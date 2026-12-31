@@ -295,10 +295,9 @@ What the recordings of phase 1 showed is [written down](../references/evidence/a
 leaves open for the later phases, and a recording has to show:
 
 - *Phase 2*: the lines around an interruption, and what it leaves of the commands, agents and workflows in the background.
-  What a `result` counts in a process that had several, tokens and cost. When a request of an agent in the background comes,
-  and whether it outlasts the turn's `result`. How a turn begins that nobody asked for, and whether a timer fires. What
-  happens to what runs as the input closes. Whether a copy can be given its name beforehand. What an open session takes at
-  rest.
+  When a request of an agent in the background comes, and whether it outlasts the turn's `result`. How a turn begins that
+  nobody asked for, and whether a timer fires. What happens to what runs as the input closes. Whether a copy can be given its
+  name beforehand. What an open session takes at rest.
 - *Phase 3*: what says first that a message was read. What is said of one that was taken back. Whether a session can end at a
   call that has no answer.
 - *Phase 4*: the order in which a no and the message before it are read. What an answer that allows something for good

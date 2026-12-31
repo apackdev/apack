@@ -71,8 +71,8 @@ Entry points: `packages/default-setup/src/features/agents` (`be/provider.ts`, `b
   and refuse a fake program that says what no recording has.
 - Done, and shown by the recordings: *What Claude Code asks all the same*, *What Codex asks all the same*, *What is read and
   fetched unasked*, *The programs a repository names*, *Taking a Codex thread back*, *What Codex is asked beside a thread*,
-  *Why nothing happens* and *A wide table*.
-- Next: *What a turn cost*, *Its skills and commands*, and the oldest version of each agent (decision 10).
+  *What a turn cost*, *Why nothing happens* and *A wide table*.
+- Next: *Its skills and commands*, and the oldest version of each agent (decision 10).
 
 ## Decisions
 
@@ -129,7 +129,7 @@ Desktop, "CLI" Claude Code in a terminal.
 | | Be asked before it reads elsewhere, and before it fetches from a site | both | Done: asked about each, and before it searches the web, once or for the rest of the thread | It reads all. Its commands have no network until that is switched on, and it searches the web, in cached pages, from the start |
 | | Be asked before a repository's own programs run | CLI | Done | Done |
 | | Take a conversation back, or go on from the middle of it | both | Done | Done: Codex goes on in a copy that ends there |
-| | See what a turn cost, and all of them together | CLI | Wrong: a turn after the first counts all before it again, and Usage adds those up. The tokens leave out the agents it started | It tells no cost |
+| | See what a turn cost, and all of them together | CLI | Done: tokens and cost, with the agents it started. A turn that is stopped tells neither yet | Done: the tokens, with the agents it started. It tells no cost |
 | | Pick a skill or a command, their own or one that comes with the agent | both | Not in the list. One that is typed in full works, but not where earlier talk or an attachment goes above it | Not in the list |
 | | See why nothing happens: trying again, a limit, a conversation being shortened | CLI | Done: each while it lasts, and why something was refused. It waits for no limit yet | Done: trying again, and shortening |
 | | Read a table wider than the chat | both | Done | Done |
@@ -230,13 +230,16 @@ its first recordings an oldest version of each agent (decision 10). And ten chan
   thread goes to `codex exec`. The app gave it an option that the program has in a terminal alone (`--ask-for-approval`), and
   `exec` refuses that, so nothing was answered. That nobody is there to be asked is a word of its configuration now
   (`approval_policy`), and the fake program refuses what the real one does.
-- *What a turn cost.* `usageOf` in `be/providers/claude-code/turn.ts` takes `total_cost_usd` for what the turn cost. It is
-  what the session has cost so far, also where it was gone on with or copied. The tokens beside it (`usage`) are the turn's
-  own, without those of the agents it started. `modelUsage` has both of all of them, and runs on as the cost does. So the
-  provider says these totals, `AgentSession` keeps the last, and the runner gives a turn the difference. A new session begins
-  at nothing. Where a copy begins, of a fork or a cut, the recording has to show. A session that was begun elsewhere has no
-  last total, so its first turn here tells no cost; nor does a turn that was stopped, whose program is ended before it says.
-  No spec shows any of it, since the fake program says 0.01 for each turn: it comes to count as the real one does.
+- *What a turn cost* (written). `total_cost_usd` is what a session of Claude Code has cost so far, also where it was gone on
+  with or copied, and the app took that for the turn's. The tokens beside it (`usage`) leave out the agents that the turn
+  started. One field has both, for each model and since the `result` before it (`model_usage_since_last_result`), so the app
+  adds that up. [No documentation names it](../references/adr/agents-by-their-own-protocol.md#decision): a turn without it
+  tells no cost, and nothing else changes. Codex says after each answer what its thread has used since it began, and says that
+  again as it opens a thread or begins to shorten it, which the app counted once more. Now a turn is told what came since the
+  count before, and also what the agents used that Codex started for it, for each of their turns names the one that it is work
+  for (`rootTurnId`). It tells no cost. A turn of Claude Code that is stopped tells nothing, for its program is ended before
+  it says; that comes with a session that stays open. The fake programs count as the real ones do, and what the app makes of
+  every recorded turn is held against the program's own totals.
 - *Its skills and commands.* The answer to `initialize`, which is not read today, names those there are in a folder: the
   person's, the project's, and those that come with Claude Code, such as `/init` and `/code-review`. Codex has
   `skills/list`, and takes one as an input of its own. They are kept in a row for the agent and the folder, and stand in the
