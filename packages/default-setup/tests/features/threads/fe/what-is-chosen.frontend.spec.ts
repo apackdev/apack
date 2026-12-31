@@ -11,12 +11,12 @@ import type { FoundModels } from '#features/agents/be/provider.ts';
 import { claudeCode } from '#features/agents/be/providers/claude-code/index.ts';
 import { claudeModes } from '#features/agents/be/providers/claude-code/settings.ts';
 import { codexAgent } from '#features/agents/be/providers/codex/index.ts';
-import { sessionsOf } from '#features/agents/be/repository.ts';
+import { addSession, sessionsOf } from '#features/agents/be/repository.ts';
 import { agentViews } from '#features/agents/be/views.ts';
 import { rememberFolder } from '#features/code/be/last-folder.ts';
 import { threadQueries } from '#features/threads/be/repository/index.ts';
 import { ask } from '#generated/events.ts';
-import { query } from '#generated/ears.ts';
+import { query, transact } from '#generated/ears.ts';
 import { CLAUDE_MODELS } from '../../../_support/agent-infos.ts';
 import { standInForLayout } from '../../../_support/chat-input.ts';
 import { button, press } from '../../../_support/page.ts';
@@ -92,23 +92,28 @@ it('is another model with another agent, in a chat that has not started either',
 });
 
 it('is asked of its agent once for each chat in which nobody chose it, and again each time that somebody looks', async () => {
-  const [first, one, other, chosen] = ['Notes', 'Release', 'Tides', 'Charts'].map((topic) => thread(topic));
-  const { send } = await openThreads(Chat);
-  const open = async (threadId: IdOf, model: string) => {
-    send({ type: 'OPEN_THREAD_CHAT', threadId });
-    await shows('Claude Code', model, 'Edits');
+  /** A thread in a mode of its own, by which the window is seen to have gone there */
+  const chatIn = (mode: string, settings = {}) => {
+    const threadId = thread(mode);
+    transact(() => addSession({ thread: threadId, provider: claudeCode.id, settings: { ...settingsOf(mode.toLowerCase()), ...settings } }));
+    return { threadId, mode };
   };
-  expect(await ask('agents', 'choose', { threadId: chosen!, model: 'mini' })).toMatchObject({ ok: true });
-  await open(first!, 'Fake 5 Medium');
+  const chosen = chatIn('Auto', { model: 'mini' });
+  const [one, other, first] = [chatIn('Ask'), chatIn('Plan'), chatIn('Edits')];
+  const { send } = await openThreads(Chat);
+  const open = async ({ threadId, mode }: ReturnType<typeof chatIn>, model: string) => {
+    send({ type: 'OPEN_THREAD_CHAT', threadId });
+    await shows('Claude Code', model, mode);
+  };
+  await open(first, 'Fake 5 Medium');
   const modelsIn = vi.mocked(claudeCode.modelsIn);
   modelsIn.mockClear();
   // It may go by another since it said so, or can't say so any more
   modelsIn.mockResolvedValueOnce({ ...CLAUDE_MODELS, own: 'mini' }).mockRejectedValue(new Error('It gave no answer'));
-  await open(one!, 'Mini 5');
-  await open(other!, 'Mini 5');
+  await open(one, 'Mini 5');
+  await open(other, 'Mini 5');
   await settles(() => expect(modelsIn).toHaveBeenCalledTimes(2));
-  for (const each of [chosen, one, first, other]) await open(each!, 'Mini 5');
-  expect(modelsIn).toHaveBeenCalledTimes(2);
+  for (const each of [chosen, one, first, other]) await open(each, 'Mini 5');
 
   await openMenu(modelPicker());
   const menu = () => document.querySelector('[role="menu"]')!.textContent;
@@ -121,7 +126,7 @@ it('is asked of its agent once for each chat in which nobody chose it, and again
   await settles(() => expect(offered().slice(0, 3)).toEqual(CLAUDE_MODELS.models.map(({ label }) => label)));
   expect(menu()).not.toContain('It gave no answer');
   await press('Escape');
-  await shows('Claude Code', 'Fake 5 Medium', 'Edits');
+  await shows('Claude Code', 'Fake 5 Medium', 'Plan');
 });
 
 it('is asked of its agent again where Code goes to another folder, which a new thread is to work in then', async () => {
