@@ -47,7 +47,7 @@ out for the reasons given there and in [how agents are driven](../adr/agents-by-
 | Pictures that a tool gave | Phase 6 |
 | What it draws in a terminal's cells, by itself or by what was added to it: panes, buttons, pictures | Left out |
 | What it thinks | Here already |
-| Formulas, and tables wider than the chat | Formulas: phase 6. Tables: phase 1, for they are cut off today |
+| Formulas, and tables wider than the chat | Formulas: phase 6. Tables: phase 1, for they were cut off |
 
 ## The conversation
 

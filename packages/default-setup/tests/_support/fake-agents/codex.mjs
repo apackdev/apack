@@ -444,7 +444,6 @@ function serve() {
         waits.addEventListener('abort', () => asked.has(requestId) && answered(undefined));
       });
     }
-    /** Uses a tool: asks first where it has to, a person where only one may decide, and says how it went */
     /** A command as an item: by the line that has the user's shell run it, and by what Codex can tell of what it does */
     const commandOf = (written, action = { type: 'unknown' }) => ({
       type: 'commandExecution',
@@ -453,7 +452,7 @@ function serve() {
       cwd: thread.cwd,
       commandActions: [{ ...action, command: written }],
     });
-
+    /** Uses a tool: asks first where it has to, a person where only one may decide, and says how it went */
     async function use(item, { asks, onlyPerson = false, request, act: run }) {
       say('item/started', { item: { ...item, status: 'inProgress' } });
       let decision = 'accept';

@@ -228,11 +228,11 @@ it has said so: an older one may not know what it was started with. And these ch
   its files and no more (`additionalDirectories`), which `/add-dir` and the `/` list say.
 - *Taking a Codex thread back* (written). Codex removed `thread/rollback` in 0.156.0, by which the app cut a thread. So a
   revert, and a fork from any message but the last, ended in a notice and a new session that was told what is left. Both go
-  on in a copy now, as with Claude Code, which ends with the last turn that is kept (`thread/fork` with `lastTurnId`). By
-  Codex's own tests a copy calls its turns what they were called, so it can be cut again. One that ends before the thread was
-  shortened has all that was said by then. One that ends after that stays short, for the app keeps the name of the turn that
-  shortened it too. What Codex names in place of the lost request, `thread/revert`, refuses a thread whose history it doesn't
-  keep in pages.
+  on in a copy now, as with Claude Code, which ends with the last turn that is kept (`thread/fork` with `lastTurnId`). Both
+  agents keep the one before it, and `/import` leaves that out. By Codex's own tests a copy calls its turns what they were
+  called, so it can be cut again. One that ends before the thread was shortened has all that was said by then. One that ends
+  after that stays short, for the app keeps the name of the turn that shortened it too. What Codex names in place of the
+  lost request, `thread/revert`, refuses a thread whose history it doesn't keep in pages.
 - *What Codex is asked beside a thread* (written). A commit message, a recap, the question of a flow and whatever else has no
   thread goes to `codex exec`. The app gave it an option that the program has in a terminal alone (`--ask-for-approval`), and
   `exec` refuses that, so nothing was answered. That nobody is there to be asked is a word of its configuration now
@@ -460,14 +460,15 @@ survey rests on, all of 2026-12-30:
   read since, up to 0.180.0. It was the only one of the 29 names the app used of that protocol that is gone. Its `exec` has
   had no `--ask-for-approval` in any release read, from 0.100.0 on. Codex's own text on its app server has the rest that is
   said of it here.
-- *Tried with the fake programs*: asked in *Edits* to change a file outside the folder and a git hook, and in *Everything* to
-  remove the home folder, the app answered yes and showed nothing. In *Ask* as in *Edits* the program is started with `Read`
-  and `WebFetch` allowed, and what a page says after an `@` is told to it like the person's own words. The fake Codex still
-  took `thread/rollback` then: without it 18 specs of reverts and forks failed.
+- *Tried with the fake programs, before phase 1*: asked in *Edits* to change a file outside the folder and a git hook, and in
+  *Everything* to remove the home folder, the app answered yes and showed nothing. In *Ask* as in *Edits* the program was
+  started with `Read` and `WebFetch` allowed, and what a page said after an `@` was told to it like the person's own words. The
+  fake Codex still took `thread/rollback` then: without it 18 specs of reverts and forks failed.
 - *Seen in Claude Code's desktop app*, in a picture of what stands under its input while an agent works: the folder, where it
   runs and the branch on the left, the model with its effort and the mode on the right, and the words "⌘⏎ to queue". It has no
   switch for planning.
-- None of it was seen with a real program yet. The table's width was measured.
+- The table's width was measured. No real program was started for any of this: what they do is
+  [recorded](../references/evidence/agents-at-parity.md) since phase 1.
 
 These files of pull request 390, at `85eeb8e096`, speak the documented protocol. They are worth reading for the cases they
 came to handle before the same thing is written here, and nothing else of it is a source: in
