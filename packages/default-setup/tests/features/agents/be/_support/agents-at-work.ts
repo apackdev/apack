@@ -160,6 +160,9 @@ export interface HeardTurn {
 
 type TurnOver = Partial<Omit<TurnInput, 'settings'>> & { settings?: Record<string, unknown> };
 
+/** One pixel, as an image that a program looks into has to be one */
+export const PIXEL = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+
 /** What a session or a turn has where nothing is said of it */
 export const PLAIN_SESSION = { trustsRepository: true, addDirs: [], allowedTools: [] };
 export const PLAIN_TURN = { ...PLAIN_SESSION, composed: false, images: [], files: [], plan: false };

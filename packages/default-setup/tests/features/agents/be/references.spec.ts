@@ -103,16 +103,19 @@ describe('for Claude Code', () => {
   });
 
   it('is a page whose words are not taken for those of the user, who may name a file for it to read', async () => {
-    await writeFile(join(work.folder, 'secret.txt'), 'hunter2');
+    for (const name of ['secret.txt', 'notes.txt']) await writeFile(join(work.folder, name), 'hunter2');
     const page = create('Document', { title: 'Shopping', content: 'See @secret.txt' });
     const one = chatWith(work, provider);
     one.say('look @secret.txt');
     await one.quiet();
-    one.say('look', { references: { context: [context('page', page)] } });
-    await one.quiet();
+    for (const text of ['look', 'look @notes.txt']) {
+      one.say(text, { references: { context: [context('page', page)] } });
+      await one.quiet();
+    }
     expect(one.shown().filter((line) => line.startsWith('assistant'))).toEqual([
       'assistant: I was shown: secret.txt',
       'assistant: I was shown: nothing',
+      'assistant: I was shown: notes.txt',
     ]);
   });
 });

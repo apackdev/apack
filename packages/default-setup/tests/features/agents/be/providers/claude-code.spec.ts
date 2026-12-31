@@ -3,7 +3,7 @@
 import { randomUUID } from 'node:crypto';
 import { lstat, mkdir, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { dirname, join, posix, sep } from 'node:path';
-import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { settles } from '@apackdev/sdk/testing';
 import type { SessionAt, TurnInput } from '#features/agents/be/provider.ts';
 import { windowIn } from '#features/agents/be/providers/claude-code/context.ts';
@@ -15,9 +15,19 @@ import { settingsOf } from '#features/agents/be/settings-schema.ts';
 import { revert } from '#features/agents/be/turn-back.ts';
 import { settingsOf as featureSettingsOf } from '#generated/settings.ts';
 import { writeAnew } from '../../../../_support/shipped-scripts.ts';
-import { agentsAtWork, agentThat, leftRunning, listener, PLAIN_SESSION, PLAIN_TURN, takeTurn, toldTo } from '../_support/agents-at-work.ts';
+import {
+  agentsAtWork,
+  agentThat,
+  leftRunning,
+  listener,
+  PIXEL,
+  PLAIN_SESSION,
+  PLAIN_TURN,
+  takeTurn,
+  toldTo,
+} from '../_support/agents-at-work.ts';
 import { chatWith, scope } from '../_support/chats.ts';
-import { claudeFilesOf, put, tracesIn } from '../_support/named-programs.ts';
+import { claudeFilesOf, put, tidyIn, tracesIn } from '../_support/named-programs.ts';
 import { repositoryAt } from '../_support/repository-folder.ts';
 
 const work = agentsAtWork();
@@ -38,9 +48,15 @@ const sessionAt = (ref: string, cwd = work.folder): SessionAt => ({
 
 // ─── A CLI that says what a case has it say ──────────────────────────────────
 
-type Told = { type: string; message?: { content?: unknown }; response?: object };
+const DONE = { type: 'result', subtype: 'success', session_id: 'session-1', result: 'what the result says' };
+const isIn = (state: string) => ({ type: 'system', subtype: 'session_state_changed', state });
 
-/** Has Claude Code be a program that says `lines` once it is told a message, and ends once no more comes. Gives back a way to read what it was told */
+type Told = { type: string; message?: { content?: unknown }; response?: object; shouldQuery?: boolean; client_composed?: boolean };
+
+/**
+ * Has Claude Code be a program that says `lines` once it is told a message, and ends once no more comes. It is done with a line
+ * above that before it reads the message, and says so. Gives back a way to read what it was told
+ */
 async function saying(...lines: object[]): Promise<() => Promise<Told[]>> {
   const told = join(work.folder, 'told.jsonl');
   const program = join(work.folder, 'claude.mjs');
@@ -52,7 +68,9 @@ import { createInterface } from 'node:readline';
 createInterface({ input: process.stdin })
   .on('line', (line) => {
     appendFileSync(${JSON.stringify(told)}, line + '\\n');
-    if (JSON.parse(line).type === 'user') for (const said of ${JSON.stringify(lines)}) console.log(JSON.stringify(said));
+    const { type, uuid, shouldQuery } = JSON.parse(line);
+    const over = [{ ...${JSON.stringify(DONE)}, result: '', user_message_uuid: uuid }, ${JSON.stringify(isIn('idle'))}];
+    if (type === 'user') for (const said of shouldQuery === false ? over : ${JSON.stringify(lines)}) console.log(JSON.stringify(said));
   })
   .on('close', () => process.exit(0));
 `,
@@ -90,7 +108,6 @@ const denies = (tool_use_id: string) => ({
   decision_reason_type: 'rule',
   decision_reason: '\u001b[1mA rule of yours forbids ls\u001b[22m',
 });
-const DONE = { type: 'result', subtype: 'success', session_id: 'session-1', result: 'what the result says' };
 
 describe('the reply', () => {
   it.each([
@@ -312,7 +329,6 @@ describe('what goes on in the background', () => {
 
   it('is not waited for where it is no work of its own', async () => {
     const tasks = [{ task_id: 'watch-1', task_type: 'local_bash', ambient: true }];
-    const isIn = (state: string) => ({ type: 'system', subtype: 'session_state_changed', state });
     const changed = { type: 'system', subtype: 'background_tasks_changed', tasks };
     await saying(isIn('running'), changed, whole('done'), DONE, isIn('idle'));
     expect((await finished('a question')).text).toBe('done');
@@ -321,7 +337,9 @@ describe('what goes on in the background', () => {
   it('is no longer heard of where its user has it say nothing of what it does: the turn is over with the reply', async () => {
     const env = { CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS: '0' };
     await put({ [join(process.env.CLAUDE_CONFIG_DIR!, 'settings.json')]: { env } });
-    const heard = await turn('say done');
+    // Not with the line above the message, which has a result of its own: what it asks after that is answered
+    const heard = await turn('run make it then say done', { history: 'Someone said: tides', settings: { permissionMode: 'default' } });
+    heard.running.answer((await heard.asks()).id, { kind: 'permission', choice: 'allow' });
     expect(await heard.ended).toEqual({ outcome: 'done' });
     expect(heard.text).toBe('done');
   });
@@ -673,24 +691,76 @@ describe('a folder that is not trusted', () => {
   });
 });
 
-describe('what it is told that its user did not type', () => {
-  /** Whether it was told to take the last message as it stands */
-  const isVerbatim = () => work.agents.journal().findLast(({ told }) => told?.type === 'user')!.told!.client_composed === true;
+/** What it was told as its user's, in all */
+const saidToIt = () => work.agents.journal().flatMap(({ told }) => (told?.type === 'user' ? [told as Told] : []));
 
-  it('names no file that it is to read', async () => {
-    await writeFile(join(work.folder, 'secret.txt'), 'hunter2');
-    const typed = await finished('look @secret.txt');
-    expect(typed.text).toBe('I was shown: secret.txt');
-    for (const over of [{ composed: true }, { history: 'Someone said: @secret.txt' }]) {
-      expect((await finished('look @secret.txt', over)).text).toBe('I was shown: nothing');
-      expect(isVerbatim()).toBe(true);
+describe('what it is told that its user did not type', () => {
+  it('names no file that it is to read, and the words of its user below it do', async () => {
+    await put({ [join(work.folder, 'secret.txt')]: 'hunter2', [join(work.folder, 'notes.txt')]: 'words' });
+    const [words, others] = ['look @notes.txt', 'Someone said: @secret.txt'];
+    const typed = await finished(words);
+    expect(typed.text).toBe('I was shown: notes.txt');
+    expect((await finished(words, { composed: true })).text).toBe('I was shown: nothing');
+    for (const over of [{ history: others }, { attached: others }, { ref: typed.ref, unheard: others }]) {
+      expect((await finished(words, over)).text).toBe('I was shown: notes.txt');
     }
-    expect((await finished('look', { ref: typed.ref, unheard: 'Someone said: @secret.txt' })).text).toBe('I was shown: nothing');
   });
 
-  it('is said to be so only where it could name one', async () => {
+  it('is said to be so only where it could name one, or call something', async () => {
     await finished('say hello', { composed: true, history: 'Someone said: hello' });
-    expect(isVerbatim()).toBe(false);
+    await finished('say hello', { attached: 'Mail me @ home' });
+    await finished('/tidy hello', { composed: true, history: 'Someone said: hello' });
+    expect(saidToIt().map((line) => line.client_composed === true)).toEqual([false, false, true, false, false, true]);
+  });
+
+  it('has its input kept open though it is done with that before it reads the message: it may ask about what that says', async () => {
+    const told = await saying(isIn('running'), asks('Bash', { command: 'ls' }));
+    const heard = await turn('a question', { attached: 'A page', settings: { permissionMode: 'default' } });
+    heard.running.answer((await heard.asks()).id, { kind: 'permission', choice: 'allow' });
+    await settles(async () => expect(await answered(told)).toHaveLength(1));
+    heard.running.stop();
+    await heard.ended;
+  });
+
+  it('is a picture alone where there is nothing else: the API of its model refuses a text that says nothing', async () => {
+    const heard = await finished('look', { images: [{ mimeType: 'image/png', data: PIXEL }] });
+    expect(heard.text).toBe('I was shown: image/png of 70 bytes');
+    expect(saidToIt()[0].message?.content).toEqual([expect.objectContaining({ type: 'image' })]);
+  });
+
+  it('is the message itself where they type nothing', async () => {
+    const heard = await finished('', { history: 'Someone said: tides', attached: 'say done' });
+    expect(heard.text).toBe('done');
+    expect(saidToIt().map(({ shouldQuery, message }) => [shouldQuery, message?.content])).toEqual([
+      [undefined, 'Someone said: tides\n\nsay done'],
+    ]);
+  });
+});
+
+describe('a skill of the folder', () => {
+  beforeEach(() => put(tidyIn(work.folder)));
+
+  it('is none where the folder is not trusted, and its name is words', async () => {
+    expect((await finished('/tidy say done', { trustsRepository: false })).text).toBe('I heard: /tidy say done');
+  });
+
+  it('is what a turn is called by, and not what stands above it, so its files are put back as those of any', async () => {
+    const file = join(work.folder, 'notes.txt');
+    await writeFile(file, 'before');
+    const { ref, turn: message } = await finished('/tidy write notes.txt after', { history: 'Someone said: tides' });
+    expect(await readFile(file, 'utf8')).toBe('after\n');
+    await claudeCode.rewindFiles!(sessionAt(ref), message);
+    expect(await readFile(file, 'utf8')).toBe('before');
+  });
+
+  it('is told as it was called where its session is read', async () => {
+    const { ref, turn: message } = await finished('/tidy say done with it', { history: 'Someone said: tides' });
+    await finished('say more', { ref });
+    expect((await claudeCode.sessions.read(ref))?.turns).toMatchObject([
+      { ref: message, user: 'Someone said: tides\n\n/tidy say done with it', reply: 'done with it' },
+      { user: 'say more', reply: 'more' },
+    ]);
+    expect(await claudeCode.sessions.list({ cwd: work.folder, limit: 1 })).toMatchObject([{ title: '/tidy say done with it' }]);
   });
 });
 
@@ -877,8 +947,7 @@ describe('a session', () => {
     expect(await heard.ended).toEqual({ outcome: 'done' });
     expect(heard.text).toBe('two');
     expect(heard.ref).not.toBe(first.ref);
-    const told = work.agents.journal().flatMap(({ told: line }) => (line?.type === 'user' ? [(line as Told).message?.content] : []));
-    expect(told).toEqual(['say one', 'say two', 'Someone said: one\n\nsay two']);
+    expect(saidToIt().map(({ message }) => message?.content)).toEqual(['say one', 'say two', 'Someone said: one', 'say two']);
   });
 
   it('can not be cut at a turn from before it was compacted, which it does not load any more', async () => {
@@ -904,8 +973,8 @@ describe('a session', () => {
     chat.say('recall');
     await chat.quiet();
     expect(chat.shown().at(-1)).toBe('assistant: I was told: say one | recall');
-    const heard = work.agents.journal().findLast(({ told }) => told?.type === 'user')!.told as Told;
-    expect(heard.message?.content).toMatch(/this was said here without you:\n\nUser:\nfail at it/);
+    const [above] = saidToIt().slice(-2);
+    expect(above.message?.content).toMatch(/this was said here without you:\n\nUser:\nfail at it/);
   });
 
   it('puts the files back as they were before a turn, or says that it can not', async () => {
@@ -1015,6 +1084,21 @@ describe('the sessions it keeps', () => {
       { ref: 'user-1/reply-2', user: 'one', reply: 'First.\n\nThen this.', at: Date.parse('2026-01-02T03:04:05.000Z') },
       { ref: 'user-2/', user: 'two', reply: '' },
     ]);
+  });
+
+  it('are read without the news it had of what went on in the background, which its reply goes on over', async () => {
+    const news = { origin: { kind: 'task-notification' } };
+    await keep('-me-app', 'session-1', [
+      said('<task-notification>The build is done</task-notification>', { uuid: 'news-1', ...news }),
+      said('one', { uuid: 'user-1' }),
+      replied('It runs.', { uuid: 'reply-1' }),
+      said('<task-notification>The build is done</task-notification>', { uuid: 'news-2', ...news }),
+      replied('It is done.', { uuid: 'reply-2' }),
+    ]);
+    expect(await claudeCode.sessions.read('session-1')).toMatchObject({
+      title: 'one',
+      turns: [{ ref: 'user-1/reply-2', user: 'one', reply: 'It runs.\n\nIt is done.' }],
+    });
   });
 
   it('are none by a name that leads out of where they are kept', async () => {

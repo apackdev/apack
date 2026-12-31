@@ -11,15 +11,12 @@ import { settingsOf } from '#features/agents/be/settings-schema.ts';
 import type { PermissionRequest } from '#features/agents/be/types.ts';
 import { settingsOf as featureSettingsOf } from '#generated/settings.ts';
 import type { AgentId } from '../../../_support/agent-programs.ts';
-import { agentsAtWork, listener, PLAIN_SESSION, takeTurn, toldTo, type HeardTurn } from './_support/agents-at-work.ts';
+import { agentsAtWork, listener, PIXEL, PLAIN_SESSION, takeTurn, toldTo, type HeardTurn } from './_support/agents-at-work.ts';
 import { AGENTS } from './_support/chats.ts';
-import { put, THEIRS, theirsIn, tracesIn, type Traces } from './_support/named-programs.ts';
+import { put, THEIRS, theirsIn, tidyIn, tracesIn, type Traces } from './_support/named-programs.ts';
 import { repositoryAt } from './_support/repository-folder.ts';
 
 const work = agentsAtWork();
-
-/** One pixel, as an image that a program looks into has to be one */
-const PIXEL = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 
 it('covers every agent the app has', () => {
   expect(AGENTS.map(({ provider }) => provider)).toEqual(agentProviders());
@@ -157,6 +154,36 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       await one.ended;
       expect([one.text, other.text]).toEqual(['left', 'right']);
       expect(one.ref).not.toBe(other.ref);
+    });
+  });
+
+  describe('a skill that its user calls by its name', () => {
+    beforeEach(() => put(tidyIn(work.folder)));
+
+    it('goes to its model with the words after the name', async () => {
+      const heard = await finished('/tidy rules Sweep the floor then say done');
+      expect(heard.text).toBe('My rules: Sweep the floor\n\ndone');
+      expect(await recalled(heard.ref)).toBe('I was told: rules Sweep the floor then say done | recall');
+    });
+
+    it('does so below what was said without the agent, what is attached and a picture, which the next turn knows of as well', async () => {
+      const heard = await finished('/tidy rules Sweep the floor & tides & lists then look', {
+        history: 'Someone said: tides',
+        attached: 'A page: lists',
+        images: [{ mimeType: 'image/png', data: PIXEL }],
+      });
+      expect(heard.text).toBe('My rules: Sweep the floor, tides, lists\n\nI was shown: image/png of 70 bytes');
+      const next = await finished('/tidy rules tides & lists & moons', { ref: heard.ref, unheard: 'Someone said: moons' });
+      expect(next.text).toBe('My rules: tides, lists, moons');
+    });
+
+    it('is none where it has none of that name, or where a message begins with a path: those are words', async () => {
+      expect((await finished('/sweep the floor')).text).toBe('I heard: /sweep the floor');
+      expect((await finished('/tmp/notes.txt is full')).text).toBe('I heard: /tmp/notes.txt is full');
+    });
+
+    it('is not called by what its user did not type', async () => {
+      expect((await finished('/tidy say done', { composed: true })).text).toBe('I heard: /tidy say done');
     });
   });
 

@@ -27,7 +27,8 @@
 //   wait <name>                      goes on once the spec says so (`release`)
 //   recall                           says every message its session holds, which a fork or a revert has cut
 //   look                             says what images the message came with, and which files it put in the place of an `@`
-//   rules <words> & <words> …        says which of these are among its instructions
+//   rules <words> & <words> …        says which of these it was told of: by its instructions, by a skill, or by its user beside
+//                                    a script
 //   again <status>                   has no answer of its model but that HTTP status, or `nothing`, and says that it asks again
 //   shorten                          shortens the conversation by itself, which takes until `release('shorten')`
 //   mumble                           says and asks what nobody can read, as another version of it might, and goes on once
@@ -54,13 +55,12 @@ const VERBS = new Set(
 /** Between two words of a reply: long enough for them to arrive apart, short enough for nobody to wait on */
 const WORD_MS = 5;
 
+/** The lines of a message, each without the name that Codex is handed a skill by: `$tidy` */
+const linesOf = (text) => text.split('\n').map((line) => line.trim().replace(/^\$\S+ /, ''));
+const isScript = (line) => line.split(' then ').every((step) => VERBS.has(step.trim().split(' ')[0]));
+
 /** The last line of a message that is a script: the app puts what was said before, and the files attached, above it */
-export function scriptIn(text) {
-  return text
-    .split('\n')
-    .map((line) => line.trim())
-    .findLast((line) => line.split(' then ').every((step) => VERBS.has(step.trim().split(' ')[0])));
-}
+export const scriptIn = (text) => linesOf(text).findLast(isScript);
 
 /** What a message has the agent do. One that is no script is answered with what was heard */
 export function stepsIn(text) {
@@ -110,11 +110,15 @@ export function sightOf(images, files = []) {
   return `I was shown: ${[...seen, ...files].join(', ') || 'nothing'}`;
 }
 
-/** What `rules` says: which of the `words` stand in the instructions it was given */
-export function knownOf(words, instructions = '') {
-  const known = words.split(' & ').filter((each) => instructions.includes(each));
+/** What `rules` says: which of the `words` stand in the instructions it was given, or in what its user told it but for the scripts */
+export function knownOf(words, instructions = '', messages = []) {
+  const told = [instructions, ...messages.flatMap(linesOf).filter((line) => !isScript(line))];
+  const known = words.split(' & ').filter((each) => told.some((text) => text.includes(each)));
   return `My rules: ${known.join(', ') || 'none'}`;
 }
+
+/** The text of a skill or a command in `file`, without the header that says what it is */
+export const textOfSkill = (file) => fs.readFileSync(file, 'utf8').replace(/^---\n[^]*?\n---\n/, '');
 
 export function note(entry) {
   fs.appendFileSync(path.join(HOME, 'journal.jsonl'), `${JSON.stringify({ pid: process.pid, ...entry })}\n`);

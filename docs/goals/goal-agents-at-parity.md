@@ -130,7 +130,7 @@ Desktop, "CLI" Claude Code in a terminal.
 | | Be asked before a repository's own programs run | CLI | Done | Done |
 | | Take a conversation back, or go on from the middle of it | both | Done | Done: Codex goes on in a copy that ends there |
 | | See what a turn cost, and all of them together | CLI | Done: tokens and cost, with the agents it started. A turn that is stopped tells neither yet | Done: the tokens, with the agents it started. It tells no cost |
-| | Pick a skill or a command, their own or one that comes with the agent | both | Not in the list. One that is typed in full works, but not where earlier talk or an attachment goes above it | Not in the list |
+| | Pick a skill or a command, their own or one that comes with the agent | both | Not in the list. One that is typed in full works, also where earlier talk, an attachment or a picture goes with it | The same, of its skills |
 | | See why nothing happens: trying again, a limit, a conversation being shortened | CLI | Done: each while it lasts, and why something was refused. It waits for no limit yet | Done: trying again, and shortening |
 | | Read a table wider than the chat | both | Done | Done |
 | **2** | Stop, and go on at once with all that was running | both | Stop ends the program and what it had running | Done: Stop ends the turn alone |
@@ -203,10 +203,10 @@ its first recordings an oldest version of each agent (decision 10). And ten chan
   asks how not to be asked again (`permission_suggestions`). The answer hands that back (`updatedPermissions`), the session's
   row keeps it, each start is given it (`rules.ts`), and the session's panel lists it and takes it back. A file that is
   attached can be read for that turn wherever it is, and nothing else opens with it. And in the place of an `@` and a path
-  the program puts that file's content, asking nobody, for it takes a message for what its user typed. One that holds a page,
-  what another agent said, or the words of a flow or of a plan says that it was composed (`client_composed`), and then no
-  file is read for it. That also keeps the program from naming its skills as the turn begins, so it is said only where there
-  is an `@`.
+  the program puts that file's content, asking nobody, for it takes a message for what its user typed. A line that holds a
+  page, what another agent said, or the words of a flow or of a plan says that it was composed (`client_composed`), and then
+  no file is read for it. That also keeps the program from naming its skills as the turn begins, so it is said only where
+  there is an `@`, or a command that nobody typed.
 - *The programs a repository names* (written). In a folder that nobody trusted, Claude Code runs a hook, a program for its
   key and the servers that the files there name as soon as it is started, and Codex trusts a repository by itself as a thread
   starts in it that may write there.
@@ -248,14 +248,16 @@ its first recordings an oldest version of each agent (decision 10). And ten chan
   [That waits for its agents, and not for a command that it left running](../references/evidence/agents-at-parity.md#what-goes-on-in-the-background),
   so the app waits for one as long as it works. The row of either runs until it is over, and then has what came of it.
 - *Its skills and commands.* The answer to `initialize`, which is not read today, names those there are in a folder: the
-  person's, the project's, and those that come with Claude Code, such as `/init` and `/code-review`. Codex has
-  `skills/list`, and takes one as an input of its own. They are kept in a row for the agent and the folder, and stand in the
-  `/` list under the app's own and the pages, as the last start in the folder named them. Where there was none yet, the
-  program is asked once as the list is first opened, with hooks and servers off, and without what is the project's where that
-  isn't trusted. What is chosen goes to the agent and not through the app's own commands, and `/clear` leads to a new thread
-  in the same folder. What was said with another agent, and what is attached, goes before it as a line of its own that begins
-  no turn (`shouldQuery: false`), so that the command is still the first thing in its message. If the recording shows that it
-  is no command then, it runs without them, the thread says so, and they go with the next message.
+  person's, the project's, and those that come with Claude Code, such as `/init` and `/code-review`. Codex has `skills/list`,
+  and takes one as an input of its own. They are kept in a row for the agent and the folder, and stand in the `/` list under
+  the app's own and the pages, as the last start in the folder named them. Where there was none yet, the program is asked
+  once as the list is first opened, with hooks and servers off, and without what is the project's where that isn't trusted.
+  What is chosen goes to the agent and not through the app's own commands, and `/clear` leads to a new thread in the same
+  folder. What is written of this is that one works wherever it is typed in full. Claude Code takes a message for a command
+  only where nothing else is in it, so what was said before, what is attached and pictures go above it, in a line of their
+  own that begins no turn (`shouldQuery: false`), and its model is given that with the message. Codex finds a skill by a sign
+  of its own, which goes in the place of the slash, and is handed the skill with that (`own-command.ts`, `codex/skills.ts`).
+  What nobody typed, such as a message of a flow, calls nothing.
 - *Why nothing happens* (written). While an agent tried again, or shortened the conversation, the chat went on saying
   “Thinking…”, or nothing. Now it says so below the reply, for as long as that lasts
   ([`delayed`](../plans/agent-sessions-that-stay-open.md#the-contract)): that the model is overloaded, or can't be reached,
@@ -275,8 +277,8 @@ its first recordings an oldest version of each agent (decision 10). And ten chan
   *Everything*. A mode that is chosen in the middle of a turn is told to the program.
 - What an agent asks that Codex started is the person's to answer.
 - A file outside the folder is asked about in *Ask*, and so is a site, in *Edits* too; each once only where the thread allows
-  it, and again once that is taken back. A file that is attached is read, and the one beside it is asked about. A message in
-  which the app put a page says that it was composed.
+  it, and again once that is taken back. A file that is attached is read, and the one beside it is asked about. The line in
+  which the app puts a page says that it was composed.
 - A first turn in a repository with a hook starts no process before the answer, which an end-to-end test gives. A second one
   does not ask again, and nobody is asked about a repository with nothing to run.
 - A Codex thread that was taken back, or gone on with from the middle, knows what is left and nothing else.

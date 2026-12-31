@@ -134,15 +134,32 @@ person's own settings can have it say nothing.
 - What it is told of one that is over is kept in the session's file as a line of the user's, with a `task-notification` as its
   `origin`.
 
-## Its commands and skills
+## Their commands and skills
+
+Claude Code:
 
 - The answer to `initialize` names what may be typed after a slash (`commands`), with what is the repository's, before
-  anything was said.
-- A command is one where it is the first thing in its message. It is none below other text, nor in a message that says it was
-  composed (`client_composed`). A message before it that begins no turn (`shouldQuery: false`) changes nothing for it.
-- `claude agents` wants a terminal, and prints nothing for a program. The same agents are in the answer to `initialize`.
-- Codex names its skills with `skills/list`. Given one as an input of its own (`skill`), it puts the skill's text before the
-  model.
+  anything was said. `claude agents` wants a terminal, and prints nothing for a program. The same agents are in that answer.
+- A command is one where it is all that is in its message. It is none below other text, beside a picture, or in a message
+  that says it was composed (`client_composed`). A name that the program doesn't know goes to its model as words, and so does
+  a path.
+- One that its model takes up is said back, and kept in the session's file, as its name and the words after that, each in a
+  tag (`<command-name>`, `<command-args>`). What the model is told in its place is the file's next line, with `isMeta`. One
+  that the program answers by itself, such as `/usage`, is never said back.
+- A message before it that begins no turn (`shouldQuery: false`) changes nothing for it. That line has an `init` and a
+  `result` of its own, with `num_turns: 0`, and with its `uuid` as the `user_message_uuid` where it was given one. If nothing
+  else was told by then, the program says `idle` over it.
+- Its model is told such a line together with the message, as a text right before that, and has it in later turns too. It
+  sees a picture in it. An `@` and a path in it are replaced by that file, as in any message, unless it says that it was
+  composed. A hook of the person's that is shown each message (`UserPromptSubmit`) is not shown this one.
+- `--rewind-files` takes the name of the message, and not that of the line above it.
+
+Codex:
+
+- `skills/list` names those of the folder (`.agents/skills`, `.codex/skills`), whether that is trusted or not, those of the
+  person's, and those that come with it. One that the person switched off is not `enabled`.
+- It takes a skill by a `$` and its name, wherever in the text that is, or as an input of its own (`skill`), and puts the
+  skill's text before its model. A name that no skill has is words.
 
 ## Who is signed in
 

@@ -28,7 +28,7 @@ import { threadQueries } from '#features/threads/be/repository/index.ts';
 import { settingsOf as featureSettingsOf } from '#generated/settings.ts';
 import { agentsAtWork, listener, PLAIN_SESSION, PLAIN_TURN, takeTurn } from '../_support/agents-at-work.ts';
 import { chatWith, scope } from '../_support/chats.ts';
-import { codexFilesOf, placesIn, put, tracesIn } from '../_support/named-programs.ts';
+import { codexFilesOf, placesIn, put, tidyIn, tracesIn } from '../_support/named-programs.ts';
 
 const work = agentsAtWork();
 
@@ -145,6 +145,15 @@ it('is not asked again about what was allowed for the rest of the session, also 
   expect((await second.asks()).request).toMatchObject({ about: 'make all' });
   second.running.stop();
   await second.ended;
+});
+
+it('has a skill that its user switched off called by nothing: its name is words', async () => {
+  await put(tidyIn(work.folder));
+  const path = join(work.folder, '.agents', 'skills', 'tidy', 'SKILL.md');
+  await codexAgent.config.write('skills.config', [{ path, enabled: false }]);
+  const heard = await turn('/tidy say done');
+  await heard.ended;
+  expect(heard.text).toBe('I heard: /tidy say done');
 });
 
 describe('a folder that names programs', () => {

@@ -136,7 +136,7 @@ function playFrom(first: number, { steps, calls, at, playing }: Under): Round {
         acts.push({ says: seenIn(at) });
         break;
       case 'rules':
-        acts.push({ says: knownOf(words, `${at.instructions}\n${at.beside}`) });
+        acts.push({ says: knownOf(words, `${at.instructions}\n${at.beside}`, textsIn(at.said)) });
         break;
       case 'shorten':
         // Its program was to have done that by now
@@ -197,9 +197,11 @@ function sumUp({ said }: Conversation, steps: Under['steps'], reached: number): 
   return only({ waits: 'shorten' }, { says: [summary, left.join(' then ')].filter(Boolean).join('\n') });
 }
 
+const textsIn = (said: Said[]): string[] => said.flatMap((each) => (each.by === 'user' ? [each.text] : []));
+
 /** The messages of the user's, those from before the last summary as that */
 function toldIn(said: Said[]): string[] {
-  const texts = said.flatMap((each) => (each.by === 'user' ? [each.text] : []));
+  const texts = textsIn(said);
   const told = texts.slice(
     Math.max(
       0,

@@ -24,6 +24,7 @@ import {
   scriptIn,
   sightOf,
   stepsIn,
+  textOfSkill,
   wordsOf,
   writeFile,
 } from './script.mjs';
@@ -286,7 +287,9 @@ function serve() {
       account: fs.existsSync(path.join(HOME, 'signed-out')) ? null : { type: 'chatgpt', email: 'user@example.com', planType: 'plus' },
       requiresOpenaiAuth: true,
     }),
-    'skills/list': () => ({ data: [{ cwd: process.cwd(), skills: [{ name: 'a-skill', path: '/skills/a-skill' }], errors: [] }] }),
+    'skills/list': ({ cwds = [process.cwd()] }) => ({
+      data: cwds.map((cwd) => ({ cwd, skills: skillsAt(cwd, readConfig().skills?.config), errors: [] })),
+    }),
     'mcpServerStatus/list': () => ({ data: [], nextCursor: null }),
   };
 
@@ -578,7 +581,7 @@ function serve() {
           await write('agentMessage', sightOf(imagesIn(input)));
           break;
         case 'rules':
-          await write('agentMessage', knownOf(words, thread.developerInstructions));
+          await write('agentMessage', knownOf(words, thread.developerInstructions, toldIn(thread)));
           break;
         case 'again': {
           const httpStatusCode = words === 'nothing' ? null : Number(words);
@@ -641,9 +644,40 @@ function confidenceOf(secret) {
   };
 }
 
+/** The skills it finds as it works in a folder, that one's and its user's, each as it is `set` to be */
+function skillsAt(cwd, set = []) {
+  const places = {
+    repo: [path.join(cwd, '.agents', 'skills'), path.join(cwd, '.codex', 'skills')],
+    user: [path.join(codexHome, 'skills')],
+  };
+  return Object.entries(places).flatMap(([scope, folders]) =>
+    folders
+      .flatMap((folder) => (fs.existsSync(folder) ? fs.readdirSync(folder).map((name) => path.join(folder, name, 'SKILL.md')) : []))
+      .filter((file) => fs.existsSync(file))
+      .map((file) => {
+        const [name, description] = ['name', 'description'].map(
+          (field) => new RegExp(`^${field}: (.*)$`, 'm').exec(fs.readFileSync(file, 'utf8'))?.[1],
+        );
+        const { enabled = true } = set.find((each) => each.path === file) ?? {};
+        return { name, description, path: file, scope, enabled };
+      }),
+  );
+}
+
+/** Where the turns of a thread begin that its model has as they were: after the last time that it was compacted */
+const compactedIn = ({ turns }) => turns.findLastIndex(({ items: [{ type }] }) => type === 'contextCompaction') + 1;
+
+/** What its model has of what its user said, with the text of each skill that came with a message */
+const toldIn = (thread) =>
+  thread.turns.slice(compactedIn(thread)).flatMap(({ items: [{ content }] }) => {
+    const skills = content.filter(({ type }) => type === 'skill');
+    return [...skills.map((skill) => textOfSkill(skill.path)), textOf(content)];
+  });
+
 /** The messages of the user's a thread holds, those from before it was last compacted as a summary */
-function told({ turns }) {
-  const compacted = turns.findLastIndex(({ items: [{ type }] }) => type === 'contextCompaction') + 1;
+function told(thread) {
+  const { turns } = thread;
+  const compacted = compactedIn(thread);
   const messages = turns.map(({ items: [{ type, content }] }) => (type === 'userMessage' ? textOf(content) : undefined));
   const summedUp = messages.slice(0, compacted).filter((text) => text !== undefined);
   return [

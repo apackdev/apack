@@ -157,11 +157,12 @@ it('is told by the app to agents that take turns', async () => {
     say(text, { agent: agent.id });
     await quietIn(id);
   }
-  const told = (since: string) =>
-    work.agents
-      .journal()
-      .map(({ told: line }) => JSON.stringify(line ?? ''))
-      .find((line) => line.includes(`${since}"`));
+  /** What an agent was told as its user said something: the line with that, and the one before, for Claude Code has the rest there */
+  const told = (said: string) => {
+    const lines = work.agents.journal().flatMap(({ told: line }) => (line ? [JSON.stringify(line)] : []));
+    const at = lines.findIndex((line) => line.includes(`${said}"`));
+    return lines.slice(at - 1, at + 1).join('\n');
+  };
   expect(told('say pears')).toMatch(/say apples.*Assistant:\\+n+apples/);
   expect(told('say plums')).toMatch(/say pears.*Assistant:\\+n+pears/);
   expect(told('say plums')).not.toContain('say apples');

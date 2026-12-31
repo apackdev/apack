@@ -24,6 +24,7 @@ import {
   scriptIn,
   sightOf,
   stepsIn,
+  textOfSkill,
   wordsOf,
   writeFile,
 } from './script.mjs';
@@ -97,9 +98,12 @@ const refusalOf = (why) => `API Error: 400 ${why}`;
 /** What a file of settings has, whoever wrote it */
 const settingsIn = (file) => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {});
 
+/** Whether it goes by what the folder has for it. It can be told to go by what its user has alone */
+const goesByFolder = () => option('--setting-sources') !== 'user';
+
 /** Runs what its user's settings and those of the folder name, as the CLI does where it has no terminal to ask in: before it is told anything */
 function runWhatIsNamed() {
-  const inFolder = (...names) => (option('--setting-sources') === 'user' ? {} : settingsIn(path.join(process.cwd(), ...names)));
+  const inFolder = (...names) => (goesByFolder() ? settingsIn(path.join(process.cwd(), ...names)) : {});
   const settings = [ownSettings(), inFolder('.claude', 'settings.json'), inFolder('.claude', 'settings.local.json')];
   const hasHooks = settingsGiven().disableAllHooks !== true;
   const hooks = settings.flatMap(({ hooks }) => (hasHooks && hooks?.SessionStart) || []).flatMap(({ hooks }) => hooks);
@@ -116,6 +120,24 @@ function runWhatIsNamed() {
       // It goes on without
     }
   }
+}
+
+/**
+ * What a message calls of its user's commands and skills, and the folder's: how the session keeps such a message, and what its
+ * model is told with it. Nothing where none has that name
+ */
+function calledBy(message) {
+  const [, name, words] = /^\/(\S+)\s*([^]*)$/.exec(message) ?? [];
+  if (name === undefined) return undefined;
+  const folders = [configDir, ...(goesByFolder() ? [path.join(process.cwd(), '.claude')] : [])];
+  const file = folders
+    .flatMap((folder) => [path.join(folder, 'skills', name, 'SKILL.md'), path.join(folder, 'commands', `${name}.md`)])
+    .find((each) => fs.existsSync(each));
+  if (!file) return undefined;
+  const written = textOfSkill(file);
+  const text = written.includes('$ARGUMENTS') ? written.replaceAll('$ARGUMENTS', words) : `${written}\n\nARGUMENTS: ${words}`;
+  const tags = Object.entries({ message: name, name: `/${name}`, ...(words && { args: words }) });
+  return { kept: tags.map(([tag, said]) => `<command-${tag}>${said}</command-${tag}>`).join('\n'), text };
 }
 
 if (has('--version')) print('2.1.0 (Claude Code)');
@@ -229,6 +251,8 @@ function converse() {
   /** What the app was asked and has not answered, by the request's id */
   const asked = new Map();
   const turns = [];
+  /** What it was told that begins no turn, since the last message that did. Its model is told it with the next */
+  let above = [];
   /** The message it took last, which what comes of something in the background is about as well */
   let taken;
   let isBusy = false;
@@ -258,9 +282,11 @@ function converse() {
         }
       } else if (message.type === 'control_response') {
         asked.get(message.response.request_id)?.(message.response.response);
-      } else if (message.type === 'user') {
+      } else if (message.type === 'user' && refusal) giveUp();
+      else if (message.type === 'user') {
         turns.push(message);
-        if (!isBusy) void work();
+        // Once it has read whatever came with it
+        setImmediate(() => !isBusy && turns.length > 0 && void work());
       }
     },
     () => {
@@ -271,6 +297,41 @@ function converse() {
     },
   );
   process.on('SIGTERM', () => process.exit(143));
+
+  /** Says that it can't go on with the session as it was told to, and ends */
+  function giveUp() {
+    const nothing = { duration_ms: 0, num_turns: 0, total_cost_usd: 0 };
+    emit({ type: 'result', subtype: 'error_during_execution', is_error: true, session_id: id, ...nothing, errors: [refusal] });
+    process.stdout.write('', () => process.exit(1));
+  }
+
+  const sayWhereItIs = () =>
+    emit({
+      type: 'system',
+      subtype: 'init',
+      session_id: id,
+      cwd: process.cwd(),
+      model: option('--model') ?? 'fake-claude',
+      permissionMode: mode,
+      tools: [],
+    });
+  /** Keeps a message of the user's, and says it back where it was started to */
+  const take = (content, uuid = randomUUID(), more = {}) => {
+    keep({ type: 'user', uuid, message: { role: 'user', content }, ...more });
+    const said = { type: 'user', uuid, session_id: id, message: { role: 'user', content }, isReplay: true };
+    if (has('--replay-user-messages')) emit(said);
+  };
+
+  /** Takes a line that begins no turn. It has a result of its own, by which whoever wrote it knows it where they gave it an id */
+  function takeAbove(line) {
+    const { uuid, message } = line;
+    above.push(line);
+    sayWhereItIs();
+    take(message.content, uuid, { queueTranscriptOnly: true });
+    const nothing = { duration_ms: 0, num_turns: 0, result: '', total_cost_usd: cost, model_usage_since_last_result: {} };
+    const about = uuid && { user_message_uuid: uuid, user_message_uuids: [uuid] };
+    emit({ type: 'result', subtype: 'success', is_error: false, session_id: id, ...nothing, ...about });
+  }
 
   /** Told that nothing more comes, it ends once nothing is left to do */
   function endOnceDone() {
@@ -284,8 +345,13 @@ function converse() {
     saysThatItIs('running');
     while (turns.length > 0 || hasNews || hasAgents()) {
       if (turns.length > 0) {
-        [taken] = turns;
-        await turn(taken);
+        const [message] = turns;
+        if (message.shouldQuery === false) takeAbove(message);
+        else {
+          taken = { ...message, above };
+          above = [];
+          await turn(taken);
+        }
         turns.shift();
       } else if (hasNews) await turn(taken, { hears: true });
       else await oneIsOver.promise;
@@ -403,25 +469,15 @@ function converse() {
   }
 
   /** Takes a turn over a message, or one more over it as its model `hears` what came of something in the background */
-  async function turn({ message: { content }, client_composed: isComposed }, { hears = false } = {}) {
+  async function turn(taken, { hears = false } = {}) {
     const started = Date.now();
     const model = option('--model') ?? 'fake-claude';
-    const text =
-      typeof content === 'string'
-        ? content
-        : content
-            .filter((b) => b.type === 'text')
-            .map((b) => b.text)
-            .join('\n');
-    emit({
-      type: 'system',
-      subtype: 'init',
-      session_id: id,
-      cwd: process.cwd(),
-      model,
-      permissionMode: mode,
-      tools: [],
-    });
+    const { above } = taken;
+    const { content } = taken.message;
+    const text = textIn(content);
+    /** What it calls, where it is nothing but text that somebody typed */
+    const called = typeof content === 'string' && !taken.client_composed ? calledBy(content) : undefined;
+    sayWhereItIs();
     let answer = '';
     /** The assistant message being written, which a tool's answer ends */
     let writing = false;
@@ -457,16 +513,12 @@ function converse() {
       own = { ...NOTHING };
       ofAgents = { ...NOTHING };
     };
-    if (refusal) {
-      result({ subtype: 'error_during_execution', is_error: true, errors: [refusal], model_usage_since_last_result: undefined });
-      return;
-    }
     if (text.trim() === '/context') {
       result({ subtype: 'success', result: CONTEXT_REPORT });
       return;
     }
     if (text.startsWith('/compact')) {
-      const kept = lines.filter((line) => line.type === 'user').length;
+      const kept = messagesIn(lines).length;
       lines = [];
       keep({
         type: 'user',
@@ -481,9 +533,9 @@ function converse() {
     }
 
     if (!hears) {
-      const userUuid = randomUUID();
-      keep({ type: 'user', uuid: userUuid, message: { role: 'user', content } });
-      if (has('--replay-user-messages')) emit({ type: 'user', uuid: userUuid, session_id: id, message: { role: 'user', content } });
+      take(called?.kept ?? content);
+      const beside = called && { role: 'user', content: [{ type: 'text', text: called.text }] };
+      if (beside) keep({ type: 'user', uuid: randomUUID(), isMeta: true, message: beside });
     }
 
     const stream = (event) => has('--include-partial-messages') && emit({ type: 'stream_event', session_id: id, event });
@@ -674,13 +726,13 @@ function converse() {
             await released(said);
             break;
           case 'recall':
-            await write('text', `I was told: ${told(lines).join(' | ')}`);
+            await write('text', `I was told: ${messagesIn(lines).map(gistOf).join(' | ')}`);
             break;
           case 'look':
-            await write('text', sightOf(imagesIn(content), isComposed ? [] : mentionedIn(text)));
+            await write('text', sightOf([...above, taken].flatMap(imagesIn), [...above, taken].flatMap(mentionedIn)));
             break;
           case 'rules':
-            await write('text', knownOf(said, option('--append-system-prompt')));
+            await write('text', knownOf(said, option('--append-system-prompt'), messagesIn(lines)));
             break;
           case 'again': {
             end();
@@ -714,7 +766,7 @@ function converse() {
       if (hears) {
         hasNews = false;
         await act(left.slice(left.findIndex(({ verb }) => verb === 'hear') + 1));
-      } else await act(stepsIn(text));
+      } else await act(stepsIn([...above.map(({ message }) => textIn(message.content)), called?.text ?? text].join('\n')));
       end();
       answered();
       result({ subtype: 'success', is_error: false, result: answer });
@@ -729,10 +781,21 @@ function converse() {
 /** The steps that it does with a tool, or with several at once */
 const TAKE_A_TOOL = ['read', 'fetch', 'run', 'write', 'make', 'ask', 'wonder', 'delegate', 'plan', 'use'];
 
-/** The files that a message names after an `@`, as far as there are such: what is in them goes in their place */
-const mentionedIn = (text) => [...text.matchAll(/(?:^|\s)@(\S+)/g)].map(([, file]) => file).filter((file) => fs.existsSync(file));
+const textIn = (content) =>
+  typeof content === 'string'
+    ? content
+    : content
+        .filter((b) => b.type === 'text')
+        .map((b) => b.text)
+        .join('\n');
 
-const imagesIn = (content) =>
+/** The files that a line names after an `@`, as far as there are such: what is in them goes in their place, where its user typed it */
+const mentionedIn = ({ message, client_composed: isComposed }) =>
+  [...(isComposed ? '' : textIn(message.content)).matchAll(/(?:^|\s)@(\S+)/g)]
+    .map(([, file]) => file)
+    .filter((file) => fs.existsSync(file));
+
+const imagesIn = ({ message: { content } }) =>
   typeof content === 'string'
     ? []
     : content.filter((b) => b.type === 'image').map(({ source }) => ({ mimeType: source.media_type, data: source.data }));
@@ -744,19 +807,25 @@ function questionsOf(words) {
   return { questions: [{ question, header: 'A choice', multiSelect: false, options: choices }] };
 }
 
-/** The messages of the user's a session holds, a tool's answers aside */
-function told(lines) {
-  return lines
-    .filter((line) => line.type === 'user')
-    .map((line) => line.message.content)
-    .map((content) =>
-      typeof content === 'string'
-        ? content
-        : content
-            .filter((b) => b.type === 'text')
-            .map((b) => b.text)
-            .join('\n'),
-    )
-    .filter(Boolean)
-    .map((text) => scriptIn(text) ?? text.trim().split('\n').at(-1));
+/**
+ * The messages of the user's that a session holds, as its model is told them: each with the lines above it, and with the text of
+ * what it calls. A tool's answers are none
+ */
+function messagesIn(lines) {
+  const messages = [];
+  let above = [];
+  for (const { type, message, isMeta, queueTranscriptOnly } of lines) {
+    const text = type === 'user' && textIn(message.content);
+    if (!text) continue;
+    if (queueTranscriptOnly) above.push(text);
+    else if (isMeta) messages.push(`${messages.pop()}\n${text}`);
+    else {
+      messages.push([...above, text].join('\n'));
+      above = [];
+    }
+  }
+  return messages;
 }
+
+/** What `recall` says of a message: its script, or its last line */
+const gistOf = (text) => scriptIn(text) ?? text.trim().split('\n').at(-1);

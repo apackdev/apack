@@ -15,7 +15,16 @@ import { connect } from '#features/agents/be/providers/codex/app-server.ts';
 import { codexAgent } from '#features/agents/be/providers/codex/index.ts';
 import { codex } from '#features/agents/be/providers/codex/program.ts';
 import type { SandboxPolicy, UserInput } from '#features/agents/be/providers/codex/protocol.ts';
-import { agentsAtWork, agentThat, listener, PLAIN_SESSION, PLAIN_TURN, takeTurn, type HeardTurn } from './_support/agents-at-work.ts';
+import {
+  agentsAtWork,
+  agentThat,
+  listener,
+  PIXEL,
+  PLAIN_SESSION,
+  PLAIN_TURN,
+  takeTurn,
+  type HeardTurn,
+} from './_support/agents-at-work.ts';
 import { claudeFilesOf, codexFilesOf, COMMANDS, placesIn, put, tracesIn, TYPED, WAYS, writtenSo } from './_support/named-programs.ts';
 import { repositoryAt } from './_support/repository-folder.ts';
 
@@ -124,6 +133,8 @@ interface Talking {
   /** The one tool that it may use */
   allowed?: string;
   cwd?: string;
+  /** What it is told once it is idle over the rest */
+  later?: object;
   /** Whether that is the line after which it is told that nothing comes, where that is not the answer to the last */
   isLast?(line: ClaudeLine): boolean;
   heard?(line: ClaudeLine): void;
@@ -133,7 +144,7 @@ interface Talking {
  * Tells it lines that the app does not tell it so, and hears it until it has answered the last. It is refused any tool that it is
  * not allowed. Answers which session that was
  */
-async function talk(args: string[], lines: object[], { allowed, cwd = work.folder, isLast, heard }: Talking = {}): Promise<string> {
+async function talk(args: string[], lines: object[], { allowed, cwd = work.folder, later, isLast, heard }: Talking = {}): Promise<string> {
   let session = '';
   const speaks = ['--print', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose'];
   const cli = await startAgent(claude, [...speaks, '--permission-prompt-tool', 'stdio', ...args], { cwd, env: claudeEnv });
@@ -142,7 +153,10 @@ async function talk(args: string[], lines: object[], { allowed, cwd = work.folde
   const answersLast = (line: ClaudeLine) =>
     'request_id' in last ? line.type === 'control_response' && line.response.request_id === last.request_id : line.type === 'result';
   await hearLines(claude, cli, (line: ClaudeLine) => {
-    if ((isLast ?? answersLast)(line)) void cli.close();
+    if (later && isIdle(line)) {
+      cli.write(later);
+      later = undefined;
+    } else if ((isLast ?? answersLast)(line)) void cli.close();
     heard?.(line);
     if (line.type === 'result') session = line.session_id ?? '';
     if (line.type !== 'control_request') return;
@@ -154,15 +168,7 @@ async function talk(args: string[], lines: object[], { allowed, cwd = work.folde
   return session;
 }
 
-/** One pixel */
-const IMAGE = {
-  type: 'image',
-  source: {
-    type: 'base64',
-    media_type: 'image/png',
-    data: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
-  },
-};
+const IMAGE = { type: 'image', source: { type: 'base64', media_type: 'image/png', data: PIXEL } };
 
 const OWN = [
   'agents',
@@ -656,6 +662,11 @@ describe('Claude Code, asked', () => {
       await talk(['--replay-user-messages'], [INITIALIZE, ABOVE, message(`/${said}`)], { isLast: isIdle });
       real.note({ by: said });
     }
+  });
+
+  it('whether it is idle over a line that begins no turn, where the message comes only after that', async () => {
+    work.needsReal();
+    await talk([], [INITIALIZE, ABOVE], { later: message('recall'), isLast: isIdle });
   });
 
   it('what its model is told of a line that begins no turn, in that turn and in the one after it', async () => {

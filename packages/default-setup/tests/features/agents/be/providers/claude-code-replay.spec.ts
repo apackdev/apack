@@ -96,6 +96,7 @@ describe.each(recordingsOf('claude-code'))('Claude Code $version', ({ cases }) =
   }
 
   const isMessage = ({ type }: Line) => type === 'user';
+  const isAbove = ({ shouldQuery }: Line) => shouldQuery === false;
   const conversations = cases.flatMap((each) => {
     const talks = processesOf(each).filter((entries) => entries.some(({ told }) => told && isMessage(told)));
     return talks.length > 0 ? [[each.name, talks] as const] : [];
@@ -116,16 +117,24 @@ describe.each(recordingsOf('claude-code'))('Claude Code $version', ({ cases }) =
         }),
       );
       const said = entries.flatMap((entry) => (entry.said ? [entry.said] : []));
-      const [first] = entries.flatMap(({ told }) => (told && isMessage(told) ? [told] : []));
-      const isTold = (line: Line) => line === first || line.type === 'control_response';
+      const messages = entries.flatMap(({ told }) => (told && isMessage(told) ? [told] : []));
+      const above = messages.find(isAbove);
+      const first = messages.find((line) => !isAbove(line));
+      const isTold = (line: Line) => line === above || line === first || line.type === 'control_response';
       const { ended } = entries.at(-1) as { ended: { code: number } } & JournalEntry;
       // One that the app ended waits for nothing either
       const byItself = ended.code !== 0 || !said.some(({ type }) => type === 'result');
-      await playing('claude-code', work.folder, { lines: linesToSay(entries, isTold), answers: {}, end: { code: ended.code, byItself } });
+      await playing('claude-code', work.folder, {
+        lines: linesToSay(entries, isTold),
+        answers: {},
+        named: above?.uuid as string | undefined,
+        end: { code: ended.code, byItself },
+      });
 
       const { heard: hearing, sink } = listener();
       const settings = () => settingsOf(claudeCode.settings, mode === 'plan' ? {} : { permissionMode: mode });
-      const turn = { ...PLAIN_TURN, cwd: work.folder, text: 'a question', plan: mode === 'plan', settings };
+      const attached = above && 'a page';
+      const turn = { ...PLAIN_TURN, cwd: work.folder, text: 'a question', attached, plan: mode === 'plan', settings };
       const heard = Object.assign(hearing, { running: await claudeCode.start(turn, sink) });
       await answerAsRecorded(heard, (id, request) => {
         const behavior = answers.get(id)?.behavior;

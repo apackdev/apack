@@ -8,6 +8,7 @@ import { reasonIn } from './failures.ts';
 import { UNANSWERED, type CodexItem, type CodexNotification, type CodexRequest, type TurnOptions, type UserInput } from './protocol.ts';
 import { asksNothing, requestFor, resultOf } from './requests.ts';
 import { sandboxPolicyOf, type CodexSettings } from './settings.ts';
+import { saidTo } from './skills.ts';
 import { openThread, reopenThread, type RunningThread } from './threads.ts';
 import { createToolReader, isTool } from './tools.ts';
 import { createTokenCounter } from './usage.ts';
@@ -20,9 +21,10 @@ const PLAN = 'plan';
 export async function startTurn(turn: TurnInput, sink: TurnSink): Promise<RunningTurn> {
   const server = await connect();
   const thread = await openThread(server, turn, sink);
+  const { text, skill } = await saidTo(server, turn);
+  const said = [thread.isNew ? turn.history : turn.unheard, turn.attached, text].filter(Boolean).join('\n\n');
   const conversation = converse(server, thread, turn, sink, turn.plan);
-  const before = thread.isNew ? turn.history : turn.unheard;
-  await conversation.say([textInput(before ? `${before}\n\n${turn.text}` : turn.text), ...turn.images.map(imageInput)]);
+  await conversation.say([...(skill ? [skill] : []), textInput(said), ...turn.images.map(imageInput)]);
   return conversation;
 }
 

@@ -184,6 +184,8 @@ export interface ResultLine {
   subtype?: string;
   is_error?: boolean;
   session_id?: string;
+  /** The line that it is about, where whoever wrote that gave it a `uuid` */
+  user_message_uuid?: string;
   result?: string;
   errors?: string[];
   /**

@@ -157,7 +157,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     goOn();
     await other.quiet();
     expect(other.shown()).toEqual(['user: say one', 'assistant: one', 'user: say three', 'assistant: three']);
-    const [, history] = /You go on with a conversation the user had before(.*)say three/.exec(toldTo(work.agents))!;
+    const [, history] = /You go on with a conversation the user had before(.*)/.exec(toldTo(work.agents))!;
     expect(history).toContain('say one');
     expect(history).not.toContain('say two');
   });

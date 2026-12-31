@@ -6,4 +6,4 @@ export function stepsIn(text: string): Array<{ verb: string; words: string }>;
 export function fileIn(words: string, cwd: string): { file: string; content: string };
 export function questionIn(words: string): { question: string; options: string[] };
 export function sightOf(images: readonly TurnImage[], files?: readonly string[]): string;
-export function knownOf(words: string, instructions?: string): string;
+export function knownOf(words: string, instructions?: string, messages?: readonly string[]): string;

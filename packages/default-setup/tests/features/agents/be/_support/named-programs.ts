@@ -96,6 +96,15 @@ export const THEIRS: Record<AgentId, { named: string[]; runs: string[] }> = {
   codex: { named: ['Server theirs', 'Rules default.rules'], runs: ['server-theirs'] },
 };
 
+/** A skill of a folder that is called `/tidy` and says to sweep the floor, where each agent looks for one. Claude Code puts the words after its name in */
+export const tidyIn = (folder: string): Record<string, string> =>
+  Object.fromEntries(
+    ['.claude', '.agents'].map((of) => [
+      join(folder, of, 'skills', 'tidy', 'SKILL.md'),
+      '---\nname: tidy\ndescription: Keeps a place tidy\n---\nSweep the floor.\n\n$ARGUMENTS\n',
+    ]),
+  );
+
 // ─── How a command says that it may run something ────────────────────────────
 
 const RULE = 'Bash(touch:*)';

@@ -34,7 +34,7 @@ export const codexCommands: Readonly<Record<string, AgentCommand>> = {
       const { data } = await server.request('skills/list', { ...(cwd && { cwds: [cwd] }), forceReload: asked(words, 'reload') });
       const skills = data.flatMap((found) => found.skills ?? []);
       return listOf(
-        skills.map(({ name, path }) => `\`${name}\`${path ? ` ${path}` : ''}`),
+        skills.map(({ name, path }) => `\`${name}\` ${path}`),
         'No skills found.',
       );
     },

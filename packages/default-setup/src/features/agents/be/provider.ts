@@ -139,17 +139,19 @@ export interface SessionLeft {
 }
 
 export interface TurnInput extends SessionInput {
-  /** What the user said, with the text of what they attached */
+  /** What the user said. One that begins with a slash and a name may call a command or a skill of the agent's own (`own-command.ts`) */
   text: string;
   /**
-   * Not all of `text` was typed by the user: it holds a page they attached, say, or what an agent said, or it is a flow's. What
-   * an agent does by itself with the words of its user, such as to open a file they name, it is not to do with these
+   * The user did not type `text`: a flow said it, say, or it holds what an agent said. What an agent does by itself with the
+   * words of its user, such as to open a file they name or to run a command they begin with, it is not to do with these
    */
   composed: boolean;
+  /** The text of what they attached: a page, say. It is as little typed as what was said before, and goes above `text` with that */
+  attached?: string;
   images: TurnImage[];
   /** The files they attached, by path, which it may read wherever they are. Nothing else opens with them */
   files: string[];
-  /** What was said in the thread that the session has not heard, which goes above `text` */
+  /** What was said in the thread that the session has not heard, which goes above all of it */
   unheard?: string;
   /** All that was said in the thread before, which goes there instead where the session is new, or turns out to be gone */
   history?: string;

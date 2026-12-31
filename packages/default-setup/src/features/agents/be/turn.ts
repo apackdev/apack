@@ -18,6 +18,7 @@ import { diffOfTurn, noteWritten, startOfTurn } from './changes.ts';
 import { noteWindow } from './context-window.ts';
 import { dropTurn, dropTurns, forgetDropped } from './cut.ts';
 import { goOnWithGoal } from './goal.ts';
+import { toldAs } from './own-command.ts';
 import { keepPlan, noteBranch } from './plans.ts';
 import type { AgentProvider, RunningTurn, TurnEnd, TurnSink } from './provider.ts';
 import { providerOf } from './providers/index.ts';
@@ -402,8 +403,9 @@ async function begin(turn: Turn, provider: AgentProvider, sink: TurnSink): Promi
       ...at,
       ref,
       ...toldBefore(turn, session),
-      text: [attached.text, words].filter(Boolean).join('\n\n'),
-      composed: turn.composed === true || turn.text !== undefined || attached.text !== '',
+      text: toldAs(words),
+      composed: turn.composed === true || turn.text !== undefined,
+      ...(attached.text && { attached: attached.text }),
       images: attached.images,
       files: attached.files,
       plan: turn.plan === true,

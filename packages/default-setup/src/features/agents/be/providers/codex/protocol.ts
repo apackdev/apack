@@ -57,9 +57,12 @@ interface CodexModel {
   hidden?: boolean;
 }
 
-interface CodexSkill {
+export interface CodexSkill {
   name: string;
-  path?: string;
+  /** Its file */
+  path: string;
+  /** Not where its user has switched it off */
+  enabled: boolean;
 }
 
 interface McpServer {
@@ -119,7 +122,11 @@ export type SandboxPolicy =
   | { type: 'dangerFullAccess' };
 
 /** What a turn is told: text, or an image by its address, which may hold all of it (`data:`) */
-export type UserInput = { type: 'text'; text: string } | { type: 'image'; url: string };
+export type UserInput =
+  | { type: 'text'; text: string }
+  | { type: 'image'; url: string }
+  /** A skill whose text is to go with the words. It is found by `path` */
+  | { type: 'skill'; name: string; path: string };
 
 /** A session, as Codex calls it */
 export interface CodexThread {

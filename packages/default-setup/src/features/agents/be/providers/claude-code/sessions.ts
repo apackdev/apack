@@ -17,6 +17,10 @@ interface SessionLine {
   cwd?: string;
   timestamp?: string;
   message?: { role?: string; content?: unknown };
+  /** It began no turn: it was said above the next message, and its model is given it with that */
+  queueTranscriptOnly?: boolean;
+  /** What it is of, where the user did not say it */
+  origin?: { kind?: string };
   /** Said by an agent that the session's own started */
   isSidechain?: boolean;
   /** Written by the CLI for the model, and nothing the user said */
@@ -59,12 +63,20 @@ export async function readSession(ref: string): Promise<SessionTranscript | unde
   const file = await findFile(ref);
   if (!file) return undefined;
   const turns: SessionTranscript['turns'] = [];
-  for await (const { type, uuid = '', message, timestamp, ...line } of linesOf(file.path)) {
+  /** What was said above the message that comes next */
+  let above: string[] = [];
+  for await (const line of linesOf(file.path)) {
+    const { type, uuid = '', message, timestamp } = line;
     if (line.isSidechain || line.isMeta || line.isCompactSummary) continue;
     const text = textOf(message?.content);
-    // What a tool answered is a line of the user's as well, with no text on it
-    if (type === 'user' && text && !text.startsWith('[Request interrupted by user')) {
-      turns.push({ ref: `${uuid}/`, user: text, reply: '', ...(timestamp && { at: Date.parse(timestamp) }) });
+    if (isOfUser(line) && text) {
+      if (line.queueTranscriptOnly) {
+        above.push(text);
+        continue;
+      }
+      const user = [...above, asSaid(text)].join('\n\n');
+      above = [];
+      turns.push({ ref: `${uuid}/`, user, reply: '', ...(timestamp && { at: Date.parse(timestamp) }) });
     }
     const turn = turns.at(-1);
     if (type !== 'assistant' || !turn) continue;
@@ -150,6 +162,20 @@ function orNone(error: NodeJS.ErrnoException): never[] {
 
 // ─── What is in them ─────────────────────────────────────────────────────────
 
+/**
+ * Whether a line has something that the user said. The CLI writes others in their name: what a tool answered, which has no text
+ * on it, that a turn was stopped, and what came of something that went on in the background
+ */
+const isOfUser = ({ type, message, origin }: SessionLine): boolean =>
+  type === 'user' && origin?.kind !== 'task-notification' && !textOf(message?.content).startsWith('[Request interrupted by user');
+
+/** A message as the user said it. Of one that called a command, the CLI keeps the name and the words after it each in a tag */
+function asSaid(text: string): string {
+  if (!/^<command-(name|message)>/.test(text)) return text;
+  const [name, words] = ['name', 'args'].map((tag) => new RegExp(`<command-${tag}>([^]*)</command-${tag}>`).exec(text)?.[1]);
+  return [name, words].filter(Boolean).join(' ');
+}
+
 /** A session's lines. One that is no JSON is the one the CLI was writing as it was ended */
 async function* linesOf(file: string): AsyncGenerator<SessionLine> {
   for await (const line of decodeNdjson(fs.createReadStream(file))) if (line.ok) yield line.value as SessionLine;
@@ -161,7 +187,7 @@ async function summaryOf({ ref, path: file, size, updatedAt }: SessionFile): Pro
   let title = await titleIn(file, size);
   for await (const line of linesOf(file)) {
     cwd ??= line.cwd;
-    if (line.type === 'user' && !line.isMeta) title ||= nameFrom(textOf(line.message?.content));
+    if (isOfUser(line) && !line.isMeta && !line.queueTranscriptOnly) title ||= nameFrom(asSaid(textOf(line.message?.content)));
     if (cwd && title) break;
   }
   return { ref, title: title || `Session ${ref.slice(0, 8)}`, cwd, updatedAt };

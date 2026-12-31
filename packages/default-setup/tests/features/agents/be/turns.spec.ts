@@ -13,6 +13,7 @@ import { threadQueries } from '#features/threads/be/repository/index.ts';
 import { settingsOf } from '#generated/settings.ts';
 import { agentsAtWork, toldTo } from './_support/agents-at-work.ts';
 import { AGENTS, chatWith, inThread, permit, reply, restartApp, scope, toldToFlows } from './_support/chats.ts';
+import { put, tidyIn } from './_support/named-programs.ts';
 
 const work = agentsAtWork();
 
@@ -52,6 +53,24 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       one.say('recall');
       await one.quiet();
       expect(one.shown().at(-1)).toBe('assistant: I was told: say one | recall');
+    });
+
+    it('calls a skill of its own by the name in a message, also right after a change of agents, and still knows the talk before that', async () => {
+      await put(tidyIn(work.folder));
+      const one = chat();
+      one.say('say tides', { agent: AGENTS.find((agent) => agent.provider !== provider)!.provider.id });
+      await one.quiet();
+      // As the editor writes it, which keeps each sign from being taken for Markdown's
+      for (const text of ['/tidy rules Sweep the floor & tides then say \\*done\\*', 'rules tides']) {
+        one.say(text);
+        await one.quiet();
+      }
+      expect(one.shown().slice(2)).toEqual([
+        'user: /tidy rules Sweep the floor & tides then say \\*done\\*',
+        'assistant: My rules: Sweep the floor, tides\n\n*done*',
+        'user: rules tides',
+        'assistant: My rules: tides',
+      ]);
     });
 
     it('says in the thread that the agent starts over, where it no longer has its session', async () => {

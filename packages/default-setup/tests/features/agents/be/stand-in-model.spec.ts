@@ -315,9 +315,11 @@ describe.each(PROGRAMS)('asked as by %s', (_, program) => {
       beside: 'Mind the gap.',
       images: [{ mimeType: 'image/png', data: Buffer.from('dots').toString('base64') }],
     };
-    expect((await one.tell('look then rules Be kind & Hurry up & Take your time & Mind the gap', given)).said).toEqual([
+    // What stood in a message above its script is known as well, and no script is
+    const rules = ['Be kind', 'Hurry up', 'Take your time', 'Mind the gap', 'said: two', 'run two'];
+    expect((await one.tell(`look then rules ${rules.join(' & ')}`, given)).said).toEqual([
       'I was shown: image/png of 4 bytes',
-      'My rules: Be kind, Take your time, Mind the gap',
+      'My rules: Be kind, Take your time, Mind the gap, said: two',
     ]);
     expect((await one.tell('rules Mind the gap then look')).said).toEqual(['My rules: none', 'I was shown: nothing']);
   });

@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { answerWhileWorking } from '@apackdev/sdk/progress';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { describeEnd, hearLines, startAgent, type AgentProcess } from '../../agent-process.ts';
+import { calledIn } from '../../own-command.ts';
 import { promptText } from '../../prompts.ts';
 import type { RunningTurn, TurnEnd, TurnImage, TurnInput, TurnSink } from '../../provider.ts';
 import { delayOf } from './delays.ts';
@@ -44,12 +45,22 @@ type Content =
   | string
   | Array<{ type: 'text'; text: string } | { type: 'image'; source: { type: 'base64'; media_type: string; data: string } }>;
 
-/** What a process is started with, and told */
-interface Opening {
-  args: string[];
+/** A line that a process is told as its user's */
+interface Message {
   content: Content;
-  /** The content is to be taken as it stands */
+  /**
+   * It is to be taken as it stands. The CLI takes a line for what its user typed: in the place of an `@` and a path it puts what
+   * is in that file, and one that begins with the name of a command it runs, asking nobody. To say so also keeps it from naming
+   * its skills to its model with the line, so that is done only where there is something of the kind in it
+   */
   verbatim?: boolean;
+}
+
+/** What a process is started with, and told */
+interface Opening extends Message {
+  args: string[];
+  /** What it is told first, which begins no turn by itself: its model is given it with the message, right before that */
+  above?: Message;
 }
 
 export async function startTurn(turn: TurnInput, sink: TurnSink): Promise<RunningTurn> {
@@ -77,19 +88,21 @@ export async function startTurn(turn: TurnInput, sink: TurnSink): Promise<Runnin
 }
 
 /**
- * What it is told, with what was said before above it. In the place of an `@` and a path the CLI puts what is in that file, and
- * asks nobody, for it takes a message for what its user typed. One that holds words of others is said to be taken as it stands.
- * That also keeps the CLI from naming its skills with the message, so it is said only where there is an `@`
+ * What it is told. The user's words are a message by themselves, for the CLI takes one for a command only where there is nothing
+ * else in it, no picture either. What was said before and what is attached go above it. Without any words, they are the message
  */
-function tellingOf({ text, composed, images }: TurnInput, before: string | undefined): Pick<Opening, 'content' | 'verbatim'> {
-  const said = before ? `${before}\n\n${text}` : text;
-  return { content: contentOf(said, images), verbatim: (composed || before !== undefined) && said.includes('@') };
+function tellingOf({ text, attached, composed, images }: TurnInput, before: string | undefined): Omit<Opening, 'args'> {
+  const above = [before, attached].filter(Boolean).join('\n\n');
+  const rest: Message = { content: contentOf(above, images), verbatim: above.includes('@') };
+  if (text.trim() === '') return rest;
+  const words: Message = { content: text, verbatim: composed && (text.includes('@') || calledIn(text) !== undefined) };
+  return above || images.length > 0 ? { ...words, above: rest } : words;
 }
 
 function contentOf(text: string, images: TurnImage[]): Content {
   if (images.length === 0) return text;
   return [
-    { type: 'text', text },
+    ...(text ? [{ type: 'text' as const, text }] : []),
     ...images.map(({ mimeType, data }) => ({ type: 'image' as const, source: { type: 'base64' as const, media_type: mimeType, data } })),
   ];
 }
@@ -113,19 +126,25 @@ export async function converse(
   /** Whether the session is set to that one all the same */
   const isKept = () => isForbidden && setTo() === BYPASS;
 
-  const begin = async ({ args, content, verbatim }: Opening) => {
+  /** What the session is to call the line above the message, by which what is said of it is known */
+  const aboveId = randomUUID();
+  const begin = async ({ args, above, ...message }: Opening) => {
     if (!plan) told = mode = setTo();
     const started = await startAgent(claude, [...STREAMING, '--permission-mode', mode, ...(mayBypass ? [MAY_BYPASS] : []), ...args], {
       cwd,
       env: claudeEnv,
     });
     started.write({ type: 'control_request', request_id: 'initialize', request: { subtype: 'initialize', hooks: {} } });
-    started.write({
-      type: 'user',
-      message: { role: 'user', content },
-      parent_tool_use_id: null,
-      ...(verbatim && { client_composed: true }),
-    });
+    const tell = ({ content, verbatim }: Message, more: object = {}) =>
+      started.write({
+        type: 'user',
+        message: { role: 'user', content },
+        parent_tool_use_id: null,
+        ...(verbatim && { client_composed: true }),
+        ...more,
+      });
+    if (above) tell(above, { uuid: aboveId, shouldQuery: false });
+    tell(message);
     return started;
   };
 
@@ -190,7 +209,7 @@ export async function converse(
       if (told === BYPASS && now !== BYPASS && now !== PLANNING) isForbidden = true;
       mode = now;
     };
-    const end = await read(cli, sink, tools, { ask, answered, withdrawn: (id) => asked.delete(id), isIn });
+    const end = await read(cli, sink, tools, { aboveId, ask, answered, withdrawn: (id) => asked.delete(id), isIn });
     for (const { resolve } of waiting.values()) resolve({});
     waiting.clear();
     if (stopped) return { outcome: 'stopped' };
@@ -263,6 +282,8 @@ const STREAMING = [
 
 /** What it says beside what the turn does */
 interface Exchange {
+  /** What the session calls the line above the message. That line has a result of its own, for the turn it doesn't begin */
+  aboveId: string;
   /** It asks something, and waits */
   ask(line: ControlRequestLine): void;
   /** It waits for that no more */
@@ -278,7 +299,12 @@ interface Exchange {
  * told so once it is idle, and not before: an agent that it started works on when its model is done, and then its model has
  * more to say. Neither could ask for anything any more
  */
-async function read(cli: AgentProcess, sink: TurnSink, tools: ToolReader, { ask, withdrawn, answered, isIn }: Exchange): Promise<TurnEnd> {
+async function read(
+  cli: AgentProcess,
+  sink: TurnSink,
+  tools: ToolReader,
+  { aboveId, ask, withdrawn, answered, isIn }: Exchange,
+): Promise<TurnEnd> {
   const results: ResultLine[] = [];
   /** What the session calls the user's message, and the last of the reply so far */
   let message = '';
@@ -324,7 +350,8 @@ async function read(cli: AgentProcess, sink: TurnSink, tools: ToolReader, { ask,
       case 'session_state_changed':
         saysState = true;
         callOffEnd();
-        if (line.state !== 'idle') break;
+        // The line above the message may have been all that it had been told by then
+        if (line.state !== 'idle' || results.length === 0) break;
         // A command that it left running is waited for while that works, for its model is told what came of it. A server does
         // nothing until somebody asks it something, and is not
         if (hasTasks) callOffEnd = cli.endUnlessWorking();
@@ -355,7 +382,7 @@ async function read(cli: AgentProcess, sink: TurnSink, tools: ToolReader, { ask,
   const readUser = (line: UserLine) => {
     tools.answered(line);
     // The message is said back twice, and named only once the session has it
-    if (message || !line.uuid || !textOf(line.message?.content)) return;
+    if (message || !line.uuid || line.uuid === aboveId || !textOf(line.message?.content)) return;
     message = line.uuid;
     sink.turn(`${message}/${reply}`);
   };
@@ -398,6 +425,7 @@ async function read(cli: AgentProcess, sink: TurnSink, tools: ToolReader, { ask,
         sink.withdrawn(line.request_id);
         break;
       case 'result':
+        if (line.user_message_uuid === aboveId) break;
         results.push(line);
         if (!saysState) void cli.close();
         break;
