@@ -29,7 +29,7 @@ export const claudeModes: readonly AgentMode[] = [
   {
     id: AUTO,
     label: 'Auto',
-    means: 'asks nobody: a second model checks what it is about to do, and stops what you would not want',
+    means: 'asks a second model instead of you: that checks what it is about to do, and stops what you would not want',
     settings: { permissionMode: AUTO },
   },
   {

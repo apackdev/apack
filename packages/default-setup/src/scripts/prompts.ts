@@ -51,7 +51,7 @@ Be concise — use bullet points and section headers. Don't editorialize.`;
 export const planAdvice = definePrompt({
   id: 'advice-planning',
   label: 'Advice while planning',
-  description: 'Sent to Claude Code with every message in plan mode. Leave it empty to send nothing',
+  description: 'Sent to Claude Code with every message while its mode is Plan. Leave it empty to send nothing',
   category,
   run() {
     return `If the user's message is unrelated to the planning task, handle it directly. Take the user's request literally before reinterpreting through prior context. Use the simplest tool for the job — don't launch agents when a single Read/Grep suffices.`;
@@ -61,9 +61,9 @@ export const planAdvice = definePrompt({
 export const editAdvice = definePrompt({
   id: 'advice-editing',
   label: 'Advice while editing',
-  description: 'Sent to Claude Code with every message in edit mode. Leave it empty to send nothing',
+  description: 'Sent to Claude Code with every message while its mode is any but Plan. Leave it empty to send nothing',
   category,
   run() {
-    return `Implement only what the plan specifies. If something unexpected comes up, flag it instead of working around it.`;
+    return `Where there is a plan, implement only what it specifies. If something unexpected comes up, flag it instead of working around it.`;
   },
 });
