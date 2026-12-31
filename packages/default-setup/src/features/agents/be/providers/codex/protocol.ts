@@ -7,7 +7,7 @@
 export interface CodexMethods {
   'initialize': {
     takes: { clientInfo: { name: string; version: string }; capabilities: { experimentalApi: boolean } };
-    /** It calls itself what the app calls itself, with a version of its own: `apack/0.174.0 (Mac OS …) …` */
+    /** It calls itself what the app does, with its own version, before what says those of the system and the app: `apack/0.174.0 (…) …` */
     answers: { userAgent: string };
   };
   'thread/start': { takes: ThreadOptions & { cwd: string }; answers: ThreadOpened };

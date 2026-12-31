@@ -221,7 +221,7 @@ function serve() {
   const answers = {
     'initialize': async () => {
       if (fs.existsSync(path.join(HOME, 'slow-start'))) await released('start');
-      return { userAgent: `apack/${VERSION} (Mac OS) unknown (apack; 0.0.0-test)`, codexHome };
+      return { userAgent: `apack/${VERSION} (Mac OS) unknown (apack; 0.1.0)`, codexHome };
     },
     'thread/start': (params) => open(newThread(), params),
     'thread/resume': ({ threadId, ...params }) => {

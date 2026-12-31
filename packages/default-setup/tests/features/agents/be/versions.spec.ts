@@ -38,6 +38,8 @@ describe.each(AGENTS)('$provider.name', ({ provider }) => {
     chat.say('say two');
     expect(await chat.quiet()).toMatchObject({ state: 'done' });
     expect(chat.shown().at(-1)).toBe('assistant: two');
+    // It said both times which one it is, so nothing is started to ask for that
+    expect(fakes.journal().filter(({ args }) => args?.includes('--version'))).toEqual([]);
   });
 
   it('is asked for its version where it ends over what it is started with, which may be too new for it', async () => {

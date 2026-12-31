@@ -513,10 +513,14 @@ describe('what the app server asks', () => {
 const said = ${JSON.stringify(said)};
 const say = (message) => console.log(JSON.stringify(message));
 const tell = (text) => say({ method: 'item/completed', params: { threadId: 'thread-1', item: { type: 'agentMessage', id: '1', text } } });
+const answers = {
+  'initialize': () => ({ userAgent: 'apack/${codexAgent.program.oldest}' }),
+  'thread/read': ({ threadId }) => ({ thread: ${JSON.stringify(threads)}[threadId] }),
+};
 require('node:readline').createInterface({ input: process.stdin }).on('line', (line) => {
   const { method, id, params } = JSON.parse(line);
   if (method === undefined) tell(line);
-  else if (id !== undefined) say({ id, result: method === 'thread/read' ? { thread: ${JSON.stringify(threads)}[params.threadId] } : {} });
+  else if (id !== undefined) say({ id, result: answers[method]?.(params) ?? {} });
   if (method === 'thread/name/set') said.shift().forEach(say);
 });
 `,

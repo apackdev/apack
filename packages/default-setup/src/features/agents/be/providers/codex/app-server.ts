@@ -216,7 +216,7 @@ async function begin(onGone: () => void): Promise<AppServer> {
       await assertNewEnough(codex);
       throw error;
     });
-    await assertNewEnough(codex, userAgent);
+    await assertNewEnough(codex, userAgent.split(' ')[0]);
   } catch (error) {
     server.kill();
     throw error;
