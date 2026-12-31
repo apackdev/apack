@@ -214,13 +214,18 @@ describe('the models that it has', () => {
   it('are those that it shows, and the one that is configured, which it may hide or not know', async () => {
     const before = (await found()).models.map(({ id }) => id);
     const { data } = await (await connect()).request('model/list', { limit: 100, includeHidden: true });
-    const hidden = data.find((model) => model.hidden)!.id;
-    expect(before).not.toContain(hidden);
-    for (const id of [hidden, 'fake-large']) {
+    const hidden = data.find((model) => model.hidden)!;
+    expect(before).not.toContain(hidden.id);
+    for (const [id, label, isKnown] of [
+      [hidden.id, hidden.displayName, true],
+      ['fake-large', 'fake-large', false],
+    ] as const) {
       await configure({ model: id });
       const { models, own } = await found();
       expect(own).toBe(id);
       expect(models.map((model) => model.id).sort()).toEqual([...before, id].sort());
+      const added = models.find((model) => model.id === id)!;
+      expect([added.label, added.efforts.length > 0]).toEqual([label, isKnown]);
     }
   });
 
