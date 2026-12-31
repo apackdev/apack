@@ -28,6 +28,22 @@ test('cuts the name of the open thread off where the bar under the chat has no r
   expect(await title.locator('span').evaluate((name) => name.scrollWidth > name.clientWidth), 'and what is left out is marked').toBe(true);
 });
 
+test('leaves the agent, its model and its mode to be pressed, however narrow the chat is', async ({ app, appPage }) => {
+  await app.navigate('default-setup/threads');
+  const { width, height } = await appPage.evaluate(() => ({ width: innerWidth, height: innerHeight }));
+  const chosen = chatIn(appPage).getByRole('group', { name: 'Agent, model and mode' }).getByRole('button');
+  await expect(chosen).toHaveCount(3);
+  try {
+    for (const narrow of [width, 560, 380]) {
+      await appPage.setViewportSize({ width: narrow, height });
+      // Whole, with nothing of it cut away by what stands around it
+      for (const button of await chosen.all()) await expect(button, `at ${narrow} px`).toBeInViewport({ ratio: 1 });
+    }
+  } finally {
+    await appPage.setViewportSize({ width, height });
+  }
+});
+
 // What has the focus hears each key before the window does, as only the app puts them together
 test('hears the keys of the chat in the middle of a message, and from another surface', async ({ app, appPage }) => {
   await app.navigate(PAGES);

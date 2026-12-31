@@ -1,9 +1,14 @@
 <template>
   <Menu v-model:open="isOpen" :items="items">
     <ContextMenu :items="[{ heading }, ...ofNewThreads]" :label="heading" @open="emit('open')">
-      <Button :variant="isWarning ? 'soft' : 'ghost'" :tone="isWarning ? 'warning' : 'neutral'" class="min-w-0 !rounded-none">
+      <!-- In a narrow chat they all stay there to be pressed, each cut short a little -->
+      <Button
+        :variant="isWarning ? 'soft' : 'ghost'"
+        :tone="isWarning ? 'warning' : 'neutral'"
+        class="min-w-0 !shrink !rounded-none !px-2 @md:!px-3"
+      >
         <span class="truncate"><slot /></span>
-        <ChevronDown :size="14" class="shrink-0" aria-hidden="true" />
+        <ChevronDown :size="14" class="hidden shrink-0 @md:block" aria-hidden="true" />
       </Button>
     </ContextMenu>
   </Menu>
