@@ -183,7 +183,7 @@ describe('a command', () => {
 
   it.each<[string, Given]>([
     ['at once', {}],
-    ['also at work, in a mode that holds from the next turn on', { agent: CODEX, isWorking: true }],
+    ['also at work, where that begins to plan with its next turn', { agent: CODEX, isWorking: true }],
     ['also at work, where it plans already', { chosen: { mode: 'plan' }, isWorking: true }],
   ])('says what is to be planned to the agent, with the mode for it: %s', async (_when, given) => {
     const { types, choices, said } = await open(given);

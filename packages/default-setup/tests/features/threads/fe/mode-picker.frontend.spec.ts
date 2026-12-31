@@ -136,13 +136,16 @@ it.each([
   { agent: CODEX, isWorking: true, waits: true },
   { agent: CODEX, isWorking: false, waits: false },
   { agent: CLAUDE_CODE, isWorking: true, waits: false },
-])('says that one holds from the next turn on where it does: $agent.name, at work: $isWorking', async ({ agent, isWorking, waits }) => {
-  const { choices } = await open('edits', { agent, isWorking });
-  await openMenu(button());
-  expect(menu().startsWith('From the next turn on')).toBe(waits);
-  await take('Ask');
-  expect(choices).toEqual([{ mode: 'ask' }]);
-});
+])(
+  'says that one holds in full from the next turn on where it does: $agent.name, at work: $isWorking',
+  async ({ agent, isWorking, waits }) => {
+    const { choices } = await open('edits', { agent, isWorking });
+    await openMenu(button());
+    expect(menu().startsWith('In full from the next turn on')).toBe(waits);
+    await take('Ask');
+    expect(choices).toEqual([{ mode: 'ask' }]);
+  },
+);
 
 it('has nothing to choose for an agent without modes, and before it is known who answers', async () => {
   const { props } = await open(undefined, { agent: THIRD });

@@ -33,7 +33,7 @@ export interface AgentInfo {
 
 /** One of an agent's modes */
 export interface ModeInfo extends Omit<AgentMode, 'settings'> {
-  /** A turn under way goes into it at once, and not the next one alone */
+  /** A turn under way goes by all of it at once. Otherwise it does so by a part at most, and the next one by all */
   atOnce: boolean;
 }
 

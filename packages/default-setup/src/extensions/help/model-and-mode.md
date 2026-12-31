@@ -14,7 +14,9 @@ Under the message box are the agent, its model and its mode. Each opens a menu.
 - **Auto**: it asks a second model instead of you. That checks what it is about to do, and stops what you wouldn't want.
 - **Everything**: it does nearly everything without asking. The button is colored for as long as that is so.
 
-You can choose another mode while the agent works. Claude Code goes by it at once, and Codex from its next turn on. **Shift+Tab** in the message box takes the next mode, but never **Everything**.
+You can choose another mode while the agent works. Claude Code goes by it at once. Codex goes by it from its next turn on, but who it asks changes at once: you, or with **Auto** and **Everything** its own reviewer.
+
+**Shift+Tab** in the message box takes the next mode, but never **Everything**.
 
 **The model's menu** has how much it thinks too, and its fast mode if it has one, with what that costs. What you choose there holds from the next turn on.
 

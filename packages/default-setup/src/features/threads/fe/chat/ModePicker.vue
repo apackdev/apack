@@ -52,7 +52,7 @@ const rowsOf = (current: string | undefined, take: (mode: string) => void): Menu
 const toModes = computed((): MenuItem[] => {
   const rows = rowsOf(chosen?.mode, (mode) => emit('choose', { mode }));
   if (chosen?.isModeHeld) return [{ heading: 'Held by its goal' }, ...rows];
-  return isWorking && !modes.value.every(({ atOnce }) => atOnce) ? [{ heading: 'From the next turn on' }, ...rows] : rows;
+  return isWorking && !modes.value.every(({ atOnce }) => atOnce) ? [{ heading: 'In full from the next turn on' }, ...rows] : rows;
 });
 
 /** What a new thread with the agent starts as */
