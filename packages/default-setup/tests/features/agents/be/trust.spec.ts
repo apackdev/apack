@@ -361,8 +361,10 @@ describe('Claude Code', () => {
     reply(await other.asked(), YES);
     await other.quiet();
     expect(await foundIn(other)).toEqual({ theirs: ['theirs', 'command-theirs'] });
-    // The one that is to work without them does
+    // The one that is to work without them does, and what its user asks for in it says so too
     expect(await foundIn(one)).toEqual(withoutThem);
+    slash({ threadId: one.thread, agent: provider.id, name: 'skills', text: '' }, scope);
+    await settles(() => expect(threadQueries.messages(one.thread).at(-1)?.text).toMatch(new RegExp(`\\n\\n${withoutThem.without}$`)));
   });
 
   it('goes without it where it says how full a session is, which nobody is asked about first', async () => {

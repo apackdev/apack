@@ -120,11 +120,13 @@ export function knownOf(words, instructions = '', messages = []) {
 /** What says what a skill, a command or an agent is, at the start of its file */
 const HEADER = /^---\n([^]*?)\n---\n/;
 
-/** Its fields, those within others too */
-export function headerOf(file) {
-  const [, header = ''] = HEADER.exec(fs.readFileSync(file, 'utf8')) ?? [];
-  return Object.fromEntries([...header.matchAll(/^ *([\w-]+): (.+)$/gm)].map(([, field, value]) => [field, value]));
-}
+/** The fields of a text in YAML, those within others too */
+const fieldsOf = (yaml) => Object.fromEntries([...yaml.matchAll(/^ *([\w-]+): (.+)$/gm)].map(([, field, value]) => [field, value]));
+
+export const headerOf = (file) => fieldsOf(HEADER.exec(fs.readFileSync(file, 'utf8'))?.[1] ?? '');
+
+/** Those of a file, which has none where it isn't there */
+export const fieldsIn = (file) => (fs.existsSync(file) ? fieldsOf(fs.readFileSync(file, 'utf8')) : {});
 
 /** What it says below that */
 export const textOfSkill = (file) => fs.readFileSync(file, 'utf8').replace(HEADER, '');

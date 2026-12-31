@@ -25,7 +25,18 @@ import {
   takeTurn,
   type HeardTurn,
 } from './_support/agents-at-work.ts';
-import { claudeFilesOf, codexFilesOf, COMMANDS, placesIn, put, tracesIn, TYPED, WAYS, writtenSo } from './_support/named-programs.ts';
+import {
+  claudeFilesOf,
+  codexFilesOf,
+  COMMANDS,
+  placesIn,
+  put,
+  tidyIn,
+  tracesIn,
+  TYPED,
+  WAYS,
+  writtenSo,
+} from './_support/named-programs.ts';
 import { repositoryAt } from './_support/repository-folder.ts';
 
 const work = agentsAtWork();
@@ -899,6 +910,16 @@ describe('Codex, asked', () => {
     const text = (name: string) => `---\nname: ${name}\ndescription: Is ${name}\n---\nSweep the floor.`;
     await put(Object.fromEntries(skills.map(([folder, own, name]) => [join(folder!, own!, 'skills', name!, 'SKILL.md'), text(name!)])));
     await (await connect()).request('skills/list', { cwds: [at.sub], forceReload: true });
+  });
+
+  it('which skills it finds that were written since it looked, and once it is told to look again', async () => {
+    work.needsReal();
+    const server = await connect();
+    const look = (forceReload: boolean) => server.request('skills/list', { cwds: [work.folder], forceReload });
+    await look(false);
+    await put(tidyIn(work.folder));
+    await look(false);
+    await look(true);
   });
 
   it('what it prints in lines of JSON of a question that belongs to no thread', async () => {

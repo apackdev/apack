@@ -2,6 +2,7 @@
 // its sessions in
 import { randomUUID } from 'node:crypto';
 import { lstat, mkdir, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises';
+import { homedir } from 'node:os';
 import { dirname, join, posix, sep } from 'node:path';
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { settles } from '@apackdev/sdk/testing';
@@ -795,10 +796,17 @@ describe('what it has of its own', () => {
   });
 
   it('is what its user has alone where no folder is chosen yet, with nothing said of any', async () => {
+    // It is started somewhere all the same: in their home folder, whose files count as those of any other
+    const home = join(dirname(work.folder), 'home');
+    expect(homedir()).toBe(home);
+    const traces = await tracesIn(join(dirname(work.folder), 'ran'));
+    await put(claudeFilesOf('theirs', home, traces));
     const found = await claudeCode.skillsIn(undefined, signal);
     expect(found.skills.length).toBeGreaterThan(0);
+    expect(found.skills.filter(({ name }) => name.includes('theirs'))).toEqual([]);
     expect(found).not.toHaveProperty('without', expect.anything());
-    expect(await agentsIn()).not.toContain('trusted');
+    expect(await agentsIn()).not.toMatch(/theirs|trusted/);
+    expect(await traces.ran()).toEqual([]);
   });
 
   it('has nothing of what comes with it that is about its terminal, or for a session that stays open, but for one of its user’s by that name', async () => {

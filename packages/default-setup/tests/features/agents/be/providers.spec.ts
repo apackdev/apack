@@ -198,6 +198,14 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       expect(await offeredIn()).toEqual([greet]);
       expect((await finished('/greet rules Be polite')).text).toBe('My rules: Be polite');
     });
+
+    it('is offered as soon as it is written, by an agent that was asked before too', async () => {
+      const folder = { cwd: work.folder, trustsRepository: true, addDirs: [] };
+      const offered = async () => (await provider.skillsIn(folder, new AbortController().signal)).skills.map(({ name }) => name);
+      expect(await offered()).not.toContain('greet');
+      await put(skillIn(ownSkillsOf(provider.id as AgentId), 'greet', 'Says hello', 'Be polite.'));
+      expect(await offered()).toContain('greet');
+    });
   });
 
   describe('what a turn used', () => {

@@ -15,6 +15,7 @@ import { settingsOf } from '#generated/settings.ts';
 import { answered, refused } from '../../../_support/asks.ts';
 import { agentsAtWork, takeTurn } from './_support/agents-at-work.ts';
 import { AGENTS } from './_support/chats.ts';
+import { put } from './_support/named-programs.ts';
 
 const work = agentsAtWork();
 const [claude, codex] = AGENTS.map(({ provider }) => provider);
@@ -48,9 +49,11 @@ describe.each([claude, codex].map((agent) => ({ name: agent.name, agent })))('lo
   it('says what is wrong where it can not be started, and finds it once its path is right', async () => {
     const app = await startApp({ systems: ['threads'] });
     const program = work.agents.paths[agent.id as keyof typeof work.agents.paths];
-    setProgram(agent, '/no/such/program');
+    const file = path.join(work.folder, 'notes.txt');
+    await put({ [file]: 'No program' });
+    setProgram(agent, file);
     const why = await refused(app.ask('agents', 'check', { agent: agent.id }));
-    expect(why).toMatchObject({ kind: 'not-there', message: expect.stringMatching(new RegExp(`${agent.name}.*/no/such/program`)) });
+    expect(why).toMatchObject({ kind: 'not-there', message: `${agent.name} wasn't found at "${file}"` });
     setProgram(agent, program);
     expect(await answered(app.ask('agents', 'check', { agent: agent.id }))).toMatchObject({ program });
   });

@@ -1,6 +1,6 @@
 // What a window asks of the agents and reads of them, by the way it has to: the app's asks and its live views.
 import { mkdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { AttentionItem } from '@apackdev/sdk/define';
 import { untypedAsk } from '@apackdev/sdk/events';
@@ -9,7 +9,7 @@ import { startApp } from '@apackdev/tools/testing/harness';
 import type { FoundSkills } from '#features/agents/be/provider.ts';
 import { agentProviders } from '#features/agents/be/providers/index.ts';
 import { fork } from '#features/agents/be/fork.ts';
-import { addSession, changeSession, changeTurn, removeThreadRows, sessionsOf, turnsOf } from '#features/agents/be/repository.ts';
+import { addSession, addTurn, changeSession, changeTurn, removeThreadRows, sessionsOf, turnsOf } from '#features/agents/be/repository.ts';
 import type { AgentInfo, SessionInfo, UsageReport, WaitingRequest } from '#features/agents/be/views.ts';
 import { transact, update } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
@@ -243,8 +243,25 @@ describe('what an agent has of its own for a message to begin with', () => {
       // The other one would go on there
       expect(await offers({ threadId: thread, agent: other.id })).toBe(false);
       expect(sessionsOf(thread)).toHaveLength(1);
+      // Once it works somewhere else, each is asked about its own
+      transact(() => {
+        const session = addSession({ thread, provider: other.id, cwd: work.folder });
+        addTurn({ thread, session, state: 'done', requests: [] });
+      });
+      expect(await offers({ threadId: thread, agent: other.id })).toBe(true);
+      expect(await offers({ threadId: thread, agent: provider.id })).toBe(false);
     }
     expect(threadQueries.all()).toHaveLength(threads + AGENTS.length);
+  });
+
+  it('is also that of a folder which was added for the agent that the thread had before', async () => {
+    const app = await openApp();
+    const beside = join(dirname(work.folder), 'beside');
+    await put(tidyIn(beside));
+    const { thread } = chatWith(work, codex.provider);
+    transact(() => changeSession(sessionsOf(thread)[0].id, { addDirs: [beside] }));
+    const { skills } = await answered<FoundSkills>(app.asked('findSkills', { threadId: thread, agent: claude.provider.id }));
+    expect(skills.map(({ name }) => name)).toContain('tidy');
   });
 
   it('is told in a line each, however much its agent has to read of it', async () => {
@@ -260,9 +277,11 @@ describe('what an agent has of its own for a message to begin with', () => {
     const app = await openApp();
     const one = chatWith(work, claude.provider);
     expect(await refused(app.asked('findSkills', { threadId: one.thread, agent: 'gone' }))).toMatchObject({ kind: 'no-agent' });
+    const file = join(work.folder, 'notes.txt');
+    await put({ [file]: 'No program' });
     for (const { provider } of AGENTS) {
-      settings().set({ path: ['agents', provider.id, 'program'], value: '/no/such/program' });
-      const why = { kind: 'not-there', message: expect.stringMatching(new RegExp(`${provider.name}.*/no/such/program`)) };
+      settings().set({ path: ['agents', provider.id, 'program'], value: file });
+      const why = { kind: 'not-there', message: `${provider.name} wasn't found at "${file}"` };
       expect(await refused(app.asked('findSkills', { agent: provider.id, folder: work.folder }))).toMatchObject(why);
     }
     transact(() => threadCommands.delete(one.thread));

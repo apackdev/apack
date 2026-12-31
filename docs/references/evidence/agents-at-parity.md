@@ -165,7 +165,8 @@ Codex:
 
 - `skills/list` names those of the folder (`.agents/skills`, `.codex/skills`), whether that is trusted or not, those of the
   person's, and those that come with it. One that the person switched off is not `enabled`. Of two with one name, the one that
-  is named first is the one that is called.
+  is named first is the one that is called. It keeps what it found in a folder: one that is written later is named only once it
+  is told to read them anew (`forceReload`).
 - It takes a skill by a `$` and its name, wherever in the text that is, or as an input of its own (`skill`), and puts the
   skill's text before its model. A name that no skill has is words.
 

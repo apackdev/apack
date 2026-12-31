@@ -150,9 +150,9 @@ it('is not asked again about what was allowed for the rest of the session, also 
 describe('a skill', () => {
   const [ours, its] = ['.agents', '.codex'];
   const skillsOf = (of: string) => join(work.folder, of, 'skills');
-  const offered = async () => {
+  const offered = async (...names: string[]) => {
     const folder = { cwd: work.folder, trustsRepository: true, addDirs: [] };
-    return (await codexAgent.skillsIn(folder, new AbortController().signal)).skills.filter(({ name }) => name === 'tidy');
+    return (await codexAgent.skillsIn(folder, new AbortController().signal)).skills.filter(({ name }) => names.includes(name));
   };
   const replyTo = async (text: string) => {
     const heard = await turn(text);
@@ -162,22 +162,49 @@ describe('a skill', () => {
 
   it('is offered no more, nor called, once its user has switched it off: its name is words', async () => {
     await put(tidyIn(work.folder));
-    expect(await offered()).toHaveLength(1);
+    expect(await offered('tidy')).toHaveLength(1);
     const path = join(skillsOf(ours), 'tidy', 'SKILL.md');
     await codexAgent.config.write('skills.config', [{ path, enabled: false }]);
-    expect(await offered()).toEqual([]);
+    expect(await offered('tidy')).toEqual([]);
     expect(await replyTo('/tidy say done')).toBe('I heard: /tidy say done');
   });
 
-  it('is offered once where two have its name, as the one that is called by it, in the words that it has for a person', async () => {
-    const isFor = (words: string) => `metadata:\n  short-description: ${words}\n`;
+  it('is offered once where two have its name, as the one that is called by it', async () => {
     await put({
-      ...skillIn(skillsOf(ours), 'tidy', 'Words for the model', 'Sweep the floor.', isFor('Sweeps')),
-      ...skillIn(skillsOf(its), 'tidy', 'Words for the model', 'Mop the floor.', isFor('Mops')),
+      ...skillIn(skillsOf(ours), 'tidy', 'Sweeps', 'Sweep the floor.'),
+      ...skillIn(skillsOf(its), 'tidy', 'Mops', 'Mop the floor.'),
     });
-    expect(await offered()).toEqual([{ name: 'tidy', description: 'Sweeps' }]);
+    expect(await offered('tidy')).toEqual([{ name: 'tidy', description: 'Sweeps' }]);
     expect(await replyTo('/tidy rules Sweep the floor & Mop the floor')).toBe('My rules: Sweep the floor');
   });
+
+  it('is offered in the words that it has for a person: those in a file of their own, else those in its header', async () => {
+    const inHeader = 'metadata:\n  short-description: Its header says so\n';
+    const skill = (name: string, more?: string) => skillIn(skillsOf(ours), name, 'Words for the model', 'Sweep the floor.', more);
+    await put({
+      ...skill('shown', inHeader),
+      [join(skillsOf(ours), 'shown', 'agents', 'openai.yaml')]: 'interface:\n  short_description: A file of its own says so\n',
+      ...skill('said', inHeader),
+      ...skill('plain'),
+    });
+    const found = await offered('shown', 'said', 'plain');
+    expect(Object.fromEntries(found.map(({ name, description }) => [name, description]))).toEqual({
+      shown: 'A file of its own says so',
+      said: 'Its header says so',
+      plain: 'Words for the model',
+    });
+  });
+});
+
+it('lists the models that it can be set to, and those it hides once it is asked for them as well', async () => {
+  const list = (...words: string[]) => codexAgent.commands.models.run(words, undefined, new AbortController().signal);
+  const shown = await list();
+  expect(shown).toMatch(/^- `[^`]+`.* \(default\)$/m);
+  expect(shown).not.toContain('hidden');
+  const all = await list('--hidden');
+  expect(all.split('\n')).toEqual(expect.arrayContaining(shown.split('\n')));
+  expect(all).toMatch(/^- `[^`]+`.* \(hidden\)$/m);
+  expect(await list('hidden')).toBe(all);
 });
 
 describe('a folder that names programs', () => {

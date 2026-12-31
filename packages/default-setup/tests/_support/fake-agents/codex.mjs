@@ -9,6 +9,7 @@ import { randomUUID } from 'node:crypto';
 import {
   emit,
   fileIn,
+  fieldsIn,
   headerOf,
   HOME,
   isForgotten,
@@ -210,6 +211,8 @@ function serve() {
   // ─── What the app asks of it ───────────────────────────────────────────────
   /** The turns going on, by thread: what each is called, and how it is stopped */
   const going = new Map();
+  /** The skills it found, by folder. It keeps them until it is told to read them anew */
+  const skillsFound = new Map();
   const answers = {
     'initialize': async () => {
       if (fs.existsSync(path.join(HOME, 'slow-start'))) await released('start');
@@ -277,19 +280,23 @@ function serve() {
       writeConfig(keyPath, value);
       return { status: 'ok' };
     },
-    'model/list': () => ({
+    'model/list': ({ includeHidden = false }) => ({
       data: [
         { id: 'fake-codex', model: 'fake-codex', displayName: 'Fake Codex', isDefault: true, hidden: false },
         { id: 'fake-codex-mini', model: 'fake-codex-mini', displayName: 'Fake Codex Mini', isDefault: false, hidden: false },
-      ],
+        { id: 'fake-codex-old', model: 'fake-codex-old', displayName: 'Fake Codex Old', isDefault: false, hidden: true },
+      ].filter(({ hidden }) => includeHidden || !hidden),
       nextCursor: null,
     }),
     'account/read': () => ({
       account: fs.existsSync(path.join(HOME, 'signed-out')) ? null : { type: 'chatgpt', email: 'user@example.com', planType: 'plus' },
       requiresOpenaiAuth: true,
     }),
-    'skills/list': ({ cwds = [process.cwd()] }) => ({
-      data: cwds.map((cwd) => ({ cwd, skills: skillsAt(cwd, readConfig().skills?.config), errors: [] })),
+    'skills/list': ({ cwds = [process.cwd()], forceReload = false }) => ({
+      data: cwds.map((cwd) => {
+        if (forceReload || !skillsFound.has(cwd)) skillsFound.set(cwd, skillsAt(cwd, readConfig().skills?.config));
+        return { cwd, skills: skillsFound.get(cwd), errors: [] };
+      }),
     }),
     'mcpServerStatus/list': () => ({ data: [], nextCursor: null }),
   };
@@ -657,8 +664,17 @@ function skillsAt(cwd, set = []) {
       .filter((file) => fs.existsSync(file))
       .map((file) => {
         const { name, description, 'short-description': shortDescription } = headerOf(file);
+        const { short_description: shown } = fieldsIn(path.join(path.dirname(file), 'agents', 'openai.yaml'));
         const { enabled = true } = set.find((each) => each.path === file) ?? {};
-        return { name, description, ...(shortDescription && { shortDescription }), path: file, scope, enabled };
+        return {
+          name,
+          description,
+          ...(shortDescription && { shortDescription }),
+          ...(shown && { interface: { shortDescription: shown } }),
+          path: file,
+          scope,
+          enabled,
+        };
       }),
   );
 }
