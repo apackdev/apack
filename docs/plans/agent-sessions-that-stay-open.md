@@ -16,7 +16,7 @@ is one process for all its sessions, but the app hears of one only while a turn 
 - Stop ends Claude Code's process, and with it what that had running.
 - What it left running in the background holds the turn up until it is done, and can ask until then. A command that does
   nothing for two minutes is ended with the turn, and one that works on and on is ended by Stop alone.
-- Another model or effort holds from the next turn on.
+- Another model, effort or speed holds from the next turn on.
 - How full the conversation is, a second process is started for after every turn that is done, and its answer is a text that
   `context.ts` takes apart.
 
@@ -55,7 +55,9 @@ export interface RunningSession {
 }
 
 export interface SessionSink {
-  session(session: { ref: string; cwd?: string; model?: string }): void;
+  session(session: { ref: string; cwd?: string }): void;
+  /** What answers in it, as far as the agent says */
+  runsOn(on: RunsOn): void;
   startsOver(why?: string): void;
   /** What it has in this folder, as it says when it is opened: its commands, its models, its agents */
   has(what: AgentInventory): void;
@@ -84,16 +86,17 @@ export interface AgentTask {
 
 - `TurnInput` no longer extends `SessionInput`. It is the text, the images, what the session has not heard, and all that was
   said in the thread before. What it was told since it was opened, a session has heard, also where that turn has no name of
-  the agent's yet (`said.ts` goes by the name today). Whether it plans is no longer said with a turn: it is one of the modes a
-  session is set to (decision 12 of [the goal](../goals/goal-agents-at-parity.md#decisions)), and `retune` goes for it too.
+  the agent's yet (`said.ts` goes by the name today). Whether it plans is no part of it: that is one of the modes a session is
+  set to (decision 12 of [the goal](../goals/goal-agents-at-parity.md#decisions)), and `retune` goes for it too.
 - `say` and `compact` are given the id of the row `Turn`, and not of a message, for some turns have none: a step towards a
   goal, one that is taken up again after a restart, a summary.
 - What a `TurnSink` hears of the session goes to the session's sink. It keeps the rest, and that nothing is heard after
   `ended`. The end of a turn says one thing more, `wentOn`, beside its outcome: the next message began at once.
 - A `TurnSink` also hears why nothing comes for now, `delayed(by?: TurnDelay)`, and with nothing that it goes on. Phase 1
   added it.
-- What a session `has` is not stored. The `/` list is there before a first turn, for a program is started to say what there is
-  in the folder each time the list is opened (`skillsIn`, phase 1). Where a session is open, it says so itself.
+- Of what a session `has`, its models are stored (`AgentModels`), for the pickers show at once what the agent said last in
+  the folder. The rest is not. The `/` list and the pickers are there before a first turn, for a program is started to say
+  what there is in the folder as one is opened (`skillsIn`, `modelsIn`). Where a session is open, it says so itself.
 - `fork` and `rewindFiles` stay with the provider, and open what they need themselves. Files are put back, and a thread is
   taken back, while the session is closed. A copy is also taken of one at work, which goes on. The provider's own `close`
   still ends what it keeps, as the app stops.
@@ -205,7 +208,7 @@ out, the thread has one turn with two names. It has to leave out the lines the a
 | Taking it back | | `cancel_async_message` |
 | Stop | the process is ended | `interrupt` with `cancel_queued`. A process that neither ends the turn nor works is ended (`answerWhileWorking`) |
 | Another permission mode | the process isn't told, and the app answers in its place | `set_permission_mode`: in a turn from phase 1 on, and between two |
-| Model, effort | the next process is started with them | `set_model`, and `apply_flag_settings`, which holds by the next turn |
+| Model, effort, fast mode | the next process is started with them | `set_model`, and `apply_flag_settings`, which holds by the next turn |
 | How full it is | a process that prints `/context` | `get_context_usage` as a turn ends, and for `/context` |
 | What the app advises it for planning, and for working | among the instructions of each start | `planModeInstructions` and `appendSystemPrompt` of `initialize` |
 | Tasks | `task_started` and `task_notification`, for the row of the tool that began one | those, `get_task_output`, `stop_task` |
@@ -252,8 +255,9 @@ session that is opened again before that, on something else, goes on in a copy, 
   It begins the next at once then, and the turn before it went on. None can be taken back, so that is not offered.
 - It is part of the turn it was read in, so both turns of the app have one name. A cut between them drops that one, the
   first is left out of `SessionLeft.kept`, and is told again.
-- Model, effort, sandbox and reviewer go with each `turn/start`, so they hold by the next turn. What a session takes only as
-  it is opened is given to a copy, as today.
+- Model, effort, speed, sandbox and reviewer go with each `turn/start`, so they hold by the next turn. A summary takes none
+  of it, and is told before it (`thread/settings/update`). What a session takes only as it is opened is given to a copy, as
+  today.
 - More is in its protocol and marked as experimental: `turn/settings/update` for model, effort and reviewer within a turn,
   and `thread/backgroundTerminals/*`, which lists and ends what runs in the background and gives no output. Each is used
   where the installed version has it, and being without it costs that one thing.
@@ -295,8 +299,8 @@ played to the app, which has to hear in it what is there. And at the end of each
 what the app told it has to be in a recording, in kind and in shape, or in what Codex wrote down of its protocol, but for what
 needs an account.
 
-What the recordings of phase 1 showed is [written down](../references/evidence/agents-at-parity.md). What the documentation
-leaves open for the later phases, and a recording has to show:
+What the recordings of phase 1 and of the pickers showed is [written down](../references/evidence/agents-at-parity.md). What
+the documentation leaves open for the later phases, and a recording has to show:
 
 - *Phase 2*: the lines around an interruption, and what it leaves of the commands, agents and workflows in the background.
   Whether a timer fires. Whether a copy can be given its name beforehand. What an open session takes at rest.

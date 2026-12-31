@@ -52,27 +52,39 @@ Claude Code:
   that it is in. Told to go into it later, it answers with an error.
 - An approved plan goes on in the mode that the answer names (`setMode`), also where it was told of another while the plan
   waited. With none named it goes on in that other, or in *Ask*.
-- A session that is gone on with keeps its model, and neither the effort nor fast mode.
-- The answer to `initialize` names its models, each with its efforts, and whether it has fast mode and *Auto*. A model that the
-  person's settings name, and that it doesn't know, comes last, as `Custom model`. With `availableModels` it leaves out the
-  others, but for `default`. Which model it goes by, and on which effort, that answer doesn't say.
-- It says there which mode it is in (`current_permission_mode`), and whether in fast mode (`fast_mode_state`). Where that is
-  `off`, it says why (`fast_mode_disabled_reason`), but for a model that has none.
+- A session that is gone on with keeps its model, and neither the effort nor fast mode. For a summary of it (`/compact`) its
+  model is asked twice, on the model and the effort that the process was started with.
+- The answer to `initialize` names its models, each with its efforts, and whether it has fast mode and *Auto*. A model that
+  the person's settings name, and that it doesn't know, comes last, as `Custom model`. With `availableModels` it leaves out
+  the others, but for `default`. Started with `--model default` it is on the one that it has for whoever chose none, also
+  where the person's settings name another.
+- Which model it goes by, and on which effort, that answer doesn't say. It does when it is asked for its settings
+  (`get_settings`), before it has a message too: `applied` is what its model is then asked on, in each of the cases. That
+  answer has all of the person's settings as well, with whatever secret stands there.
+- It says in the first of the two which mode it is in (`current_permission_mode`), and there as with the end of a turn whether
+  in fast mode (`fast_mode_state`). Where that is `off`, it says why (`fast_mode_disabled_reason`), but for a model that has
+  none.
 - Fast mode comes with `fastMode` in `--settings` alone. In the person's own settings that does nothing here
-  (`sdk_opt_in_required`), and neither does `effortLevel`. `model` there does.
+  (`sdk_opt_in_required`). `model` there does. `effortLevel` there did nothing for Opus 5.5 and Sonnet 5.5, and held for a
+  model that it doesn't know. A repository's held, which was tried with Haiku 5.5.
 
 Codex:
 
 - A model, an effort and a speed that a turn is started with hold for that turn and for all that come after it. `null` puts a
-  speed back to the usual one.
+  speed back to the usual one. A summary (`thread/compact/start`) takes none of them, and goes by what the thread was told
+  right before (`thread/settings/update`).
 - What a turn's mode (`collaborationMode`) says of the effort comes before what the turn says: with `null` there, the model's
   default holds.
-- An effort that a model lacks becomes the highest that it has. One that there is none of goes to the model as it is, a speed
-  that there is none of is left out, and a model that it doesn't know is asked all the same, with a `warning`.
-- `model/list` names for each model its efforts and speeds (`serviceTiers`), and which of them it goes by if told nothing. Every
-  one that it doesn't hide has one speed beside the usual, `priority`, which it calls *Fast*.
+- An effort that a model lacks becomes the highest that it has. `ultra` is `xhigh` in what the model is asked, also one that
+  lists `ultra`. An effort that there is none of goes to the model as it is, a speed that there is none of is left out, and a
+  model that it doesn't know is asked all the same, with a `warning`.
+- `model/list` names for each model its efforts and speeds (`serviceTiers`), and which of them are meant for it. Every one
+  that it doesn't hide has one speed beside the usual, `priority`, which it calls *Fast*. A turn that is told no speed goes
+  at the usual one, also on a model that is meant for the other (`defaultServiceTier`): by its published source, its terminal
+  is what says that with each turn.
 - What the person's configuration names holds (`model`, `model_reasoning_effort`, `service_tier`), and `thread/start` says
-  what that comes to.
+  what that comes to. So do the first two of a repository's, once that is trusted. `config/read` tells the two apart, with
+  `includeLayers`: the one that counts most comes first, and one that is not taken says why (`disabledReason`).
 
 ## What a repository has it run
 
