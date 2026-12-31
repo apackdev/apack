@@ -6,7 +6,7 @@
 
 <script setup lang="ts">
 import { computed, useTemplateRef } from 'vue';
-import type { MenuItem } from '@apackdev/ui/design/Menu';
+import type { MenuAction, MenuItem } from '@apackdev/ui/design/Menu';
 import { useFeature, useSettings } from '#generated/fe.ts';
 import type { Choice } from '#features/agents/be/agents.ts';
 import type { Chosen } from '#features/agents/be/views.ts';
@@ -40,18 +40,18 @@ const now = computed(() => modes.value.find(({ id }) => id === chosen?.mode));
 const label = computed(() => now.value?.label ?? (modes.value.length > 0 ? 'Custom' : 'Mode'));
 
 /** A row for each, of which the one called `current` is on */
-const rowsOf = (current: string | undefined, take: (mode: string) => void): MenuItem[] =>
+const rowsOf = (current: string | undefined, take: (mode: string) => void): MenuAction[] =>
   modes.value.map((mode) => ({
     label: mode.label,
     description: without[mode.id] ?? `${mode.means.charAt(0).toUpperCase()}${mode.means.slice(1)}.`,
     checked: mode.id === current,
-    disabled: chosen?.isModeHeld || mode.id in without,
+    disabled: mode.id in without,
     run: () => take(mode.id),
   }));
 
 const toModes = computed((): MenuItem[] => {
   const rows = rowsOf(chosen?.mode, (mode) => emit('choose', { mode }));
-  if (chosen?.isModeHeld) return [{ heading: 'Held by its goal' }, ...rows];
+  if (chosen?.isModeHeld) return [{ heading: 'Held by its goal' }, ...rows.map((row) => ({ ...row, disabled: true }))];
   return isWorking && !modes.value.every(({ atOnce }) => atOnce) ? [{ heading: 'In full from the next turn on' }, ...rows] : rows;
 });
 

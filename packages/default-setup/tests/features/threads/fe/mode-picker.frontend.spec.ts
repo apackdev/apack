@@ -2,7 +2,7 @@
 // come. What chooses it from within the message: `typed-choices`. Where what is chosen is kept: `what-is-chosen`
 import { afterEach, expect, it, vi } from 'vitest';
 import { nextTick, reactive } from 'vue';
-import { fakeSettings, mount, startFeTestRuntime, stopFeTestRuntime, unmountAll } from '@apackdev/sdk/testing/fe';
+import { fakeSettings, mount, press, startFeTestRuntime, stopFeTestRuntime, unmountAll } from '@apackdev/sdk/testing/fe';
 import type { Choice } from '#features/agents/be/agents.ts';
 import type { AgentInfo, Chosen } from '#features/agents/be/views.ts';
 import ModePicker from '#features/threads/fe/chat/ModePicker.vue';
@@ -125,11 +125,14 @@ it('says that it is one of the user’s own where its settings are of none', asy
   expect(checked()).toEqual([]);
 });
 
-it('can not be chosen while a goal holds it, which it says', async () => {
+it('can not be chosen while a goal holds it, which it says. New threads are none of that goal’s', async () => {
   await open('everything', { isModeHeld: true });
   await openMenu(button());
   expect(menu()).toMatch(/^Held by its goal/);
   expect([checked(), disabled()]).toEqual([['Everything'], offered()]);
+  await press('Escape');
+  await rightClick(button());
+  expect([checked(), disabled()]).toEqual([['Edits'], []]);
 });
 
 it.each([
