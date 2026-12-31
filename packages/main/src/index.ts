@@ -4,6 +4,7 @@ import { initAppEnvironment } from './app-environment.ts';
 import { ApiServer } from './modules/api-server/ApiServer.ts';
 import { reloadApiOnRebuild } from './modules/api-server/dev-reloader.ts';
 import { initializeMainLogCapture } from './modules/api-server/logger.ts';
+import { endSoonAfterQuit } from './modules/app-end.ts';
 import { openAppLinks } from './modules/app-links.ts';
 import { installAppMenu } from './modules/app-menu.ts';
 import { offerUpdates } from './modules/app-updates.ts';
@@ -37,6 +38,7 @@ export async function initApp({ renderer, preload }: AppInitConfig): Promise<voi
   initializeMainLogCapture();
   // Ends this process when another one is running over the same data
   requireSingleInstance(app);
+  endSoonAfterQuit(app);
 
   // Every page runs in Chromium's sandbox, whatever the window or the view it is in asks for
   app.enableSandbox();
