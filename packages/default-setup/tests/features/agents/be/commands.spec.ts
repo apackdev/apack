@@ -9,6 +9,7 @@ import { startApp } from '@apackdev/tools/testing/harness';
 import type { FoundSkills } from '#features/agents/be/provider.ts';
 import { agentProviders } from '#features/agents/be/providers/index.ts';
 import { fork } from '#features/agents/be/fork.ts';
+import { rememberFolder } from '#features/code/be/last-folder.ts';
 import {
   addSession,
   addTurn,
@@ -426,7 +427,9 @@ describe('what a window reads', () => {
     await settles(() => expect(read()).toMatchObject([{ settings: inMode(claude.provider, claude.provider.towardsGoal!) }, {}]));
   });
 
-  it('is what a message goes to: an agent and its mode, of the thread, or of the one that is started with it', async () => {
+  it('is what a message goes to: an agent, its folder and its mode, of the thread, or of the one that is started with it', async () => {
+    const [atlas, tides] = ['/work/atlas', '/work/tides'];
+    rememberFolder(atlas);
     const app = await openApp();
     const one = chatWith(work, claude.provider);
     const chosen = (where: { threadId?: IdOf; agent?: string }) => {
@@ -442,9 +445,14 @@ describe('what a window reads', () => {
     const ofNewWith = chosen({ agent: codex.provider.id });
     const isFree = { isModeHeld: false, isByItself: true, isEffortChosen: false, fast: false };
     await settles(() => {
-      expect([its(), ofNew()]).toEqual(Array(2).fill({ agent: claude.provider.id, mode: 'edits', ...isFree }));
-      expect([others(), ofNewWith()]).toEqual(Array(2).fill({ agent: codex.provider.id, mode: 'edits', ...isFree }));
+      const inEdits = { mode: 'edits', ...isFree };
+      expect([its(), ofNew()]).toEqual([work.folder, atlas].map((folder) => ({ agent: claude.provider.id, folder, ...inEdits })));
+      expect([others(), ofNewWith()]).toEqual([work.folder, atlas].map((folder) => ({ agent: codex.provider.id, folder, ...inEdits })));
     });
+    rememberFolder(tides);
+    await settles(() => expect([its(), ofNew()]).toMatchObject([{ folder: work.folder }, { folder: tides }]));
+    expect(agentViews.chosen({ folder: atlas })).toMatchObject({ folder: atlas });
+    expect(agentViews.chosen({ pickFolder: true }).folder).toBeUndefined();
 
     // Nothing was ever chosen for this one, so its settings have no place yet for what new threads start in
     settings().reset(['agents', codex.provider.id]);
@@ -456,14 +464,25 @@ describe('what a window reads', () => {
 
     transact(() => changeSession(one.session().id, { goal: { text: 'All of it', state: 'active', turns: 1 } }));
     await settles(() =>
-      expect(its()).toEqual({ agent: claude.provider.id, mode: claude.provider.towardsGoal, ...isFree, isModeHeld: true }),
+      expect(its()).toEqual({
+        agent: claude.provider.id,
+        folder: work.folder,
+        mode: claude.provider.towardsGoal,
+        ...isFree,
+        isModeHeld: true,
+      }),
     );
     transact(() => changeSession(one.session().id, { goal: undefined }));
     await settles(() => expect(its()).toMatchObject({ mode: 'ask', isModeHeld: false }));
 
     const custom = { sandbox: 'danger-full-access' };
     const two = chatWith(work, codex.provider, custom);
-    expect(agentViews.chosen({ threadId: two.thread })).toEqual({ agent: codex.provider.id, mode: undefined, ...isFree });
+    expect(agentViews.chosen({ threadId: two.thread })).toEqual({
+      agent: codex.provider.id,
+      folder: work.folder,
+      mode: undefined,
+      ...isFree,
+    });
   });
 
   it('is what the agent was allowed in the thread, until that is taken back', async () => {

@@ -7,6 +7,7 @@ import { modelNow, modelsFor, type ModelNow } from './models.ts';
 import type { AgentMode, FoundModels } from './provider.ts';
 import { agentProviders, providerOf } from './providers/index.ts';
 import { sessionById, sessionsOf, turnsIn, turnsOf, turnsSince } from './repository.ts';
+import { folderOf } from './session-input.ts';
 import { modeNow, modeOfGoal, settingsNow } from './session-settings.ts';
 import type { SettingsSchema } from './settings-schema.ts';
 import { commandsOf } from './slash-commands.ts';
@@ -41,6 +42,8 @@ export interface ModeInfo extends Omit<AgentMode, 'settings'> {
 export interface Chosen extends ModelNow {
   /** By its id */
   agent: string;
+  /** The folder it works in: for a thread that is still to start, the one that Code is over, unless another was chosen */
+  folder?: string;
   /** The mode it is in, by its id; absent where its settings are of none of them */
   mode?: string;
   /** Its goal needs it to be in that one, for as long as it works towards that */
@@ -103,7 +106,13 @@ export const agentViews = {
   /** What a message goes to that is written there: in a thread, or in one that is started with it */
   chosen: (where: Where): Chosen => {
     const session = sessionAt(where);
-    return { agent: session.provider, mode: modeNow(session)?.id, isModeHeld: modeOfGoal(session) !== undefined, ...modelNow(session) };
+    return {
+      agent: session.provider,
+      folder: folderOf(session),
+      mode: modeNow(session)?.id,
+      isModeHeld: modeOfGoal(session) !== undefined,
+      ...modelNow(session),
+    };
   },
 
   /** The models that its agent has there, as that last said (`findModels`) */

@@ -13,6 +13,7 @@ import { claudeModes } from '#features/agents/be/providers/claude-code/settings.
 import { codexAgent } from '#features/agents/be/providers/codex/index.ts';
 import { sessionsOf } from '#features/agents/be/repository.ts';
 import { agentViews } from '#features/agents/be/views.ts';
+import { rememberFolder } from '#features/code/be/last-folder.ts';
 import { threadQueries } from '#features/threads/be/repository/index.ts';
 import { ask } from '#generated/events.ts';
 import { query } from '#generated/ears.ts';
@@ -121,6 +122,19 @@ it('is asked of its agent once for each chat in which nobody chose it, and again
   expect(menu()).not.toContain('It gave no answer');
   await press('Escape');
   await shows('Claude Code', 'Fake 5 Medium', 'Edits');
+});
+
+it('is asked of its agent again where Code goes to another folder, which a new thread is to work in then', async () => {
+  rememberFolder('/work/atlas');
+  await openThreads(Chat);
+  newThread().click();
+  await shows('Claude Code', 'Fake 5 Medium', 'Edits');
+  const modelsIn = vi.mocked(claudeCode.modelsIn);
+  modelsIn.mockClear();
+  modelsIn.mockResolvedValue({ ...CLAUDE_MODELS, own: 'mini' });
+  rememberFolder('/work/tides');
+  await shows('Claude Code', 'Mini 5', 'Edits');
+  expect(modelsIn.mock.calls.map(([folder]) => folder?.cwd)).toEqual(['/work/tides']);
 });
 
 it('is the thread’s own at once where one is open, and what is shown is what holds there, whoever chose it', async () => {

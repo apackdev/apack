@@ -47,7 +47,7 @@ describe.each(AGENTS.map((agent, index) => ({ name: agent.provider.name, ...agen
       const where = { threadId: one.thread };
       expect(found(where)).toEqual({ models: [] });
       const byItself = { isByItself: true, isEffortChosen: false, fast: false };
-      expect(chosen(where)).toEqual({ agent, mode: 'edits', isModeHeld: false, ...byItself });
+      expect(chosen(where)).toEqual({ agent, folder: work.folder, mode: 'edits', isModeHeld: false, ...byItself });
       await look(where);
       const { models, own } = found(where);
       const { effort } = models.find(({ id }) => id === own)!;
@@ -143,6 +143,7 @@ describe.each(AGENTS.map((agent, index) => ({ name: agent.provider.name, ...agen
       expect(one.session()).toMatchObject({ settings: {}, model: nameOf(its), effort: its.effort, fast: false });
       expect(chosen(where)).toEqual({
         agent,
+        folder: work.folder,
         mode: 'edits',
         isModeHeld: false,
         model: its.id,

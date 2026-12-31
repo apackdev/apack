@@ -16,7 +16,9 @@ export function useAgentModels(where: () => Where) {
   const nameOf = useAgentName();
 
   const place = computed(() => placeOf(where()));
-  const key = computed(() => JSON.stringify(place.value));
+  const chosen = view.chosen(() => place.value);
+  /** The place, as a key. A chat that is still to start may work in another folder by now, as Code went there */
+  const key = computed(() => JSON.stringify({ ...place.value, folder: chosen.data?.folder }));
   const known = view.models(() => place.value, { keepPrevious: true });
   const found = computed((): FoundModels => known.data ?? { models: [] });
   /** How it went as it was asked last, by the place */
@@ -33,7 +35,6 @@ export function useAgentModels(where: () => Where) {
   }
 
   // Which one answers is shown before anybody looks, so it is asked once where only the agent can say that
-  const chosen = view.chosen(() => place.value);
   watch(
     [() => chosen.data?.isByItself, key],
     ([isByItself, here]) => {
