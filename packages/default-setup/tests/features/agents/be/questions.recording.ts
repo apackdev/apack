@@ -8,13 +8,13 @@ import { describe, it } from 'vitest';
 import { hearLines, runAgent, startAgent } from '#features/agents/be/agent-process.ts';
 import { claudeCode } from '#features/agents/be/providers/claude-code/index.ts';
 import { claude, claudeEnv } from '#features/agents/be/providers/claude-code/program.ts';
-import type { ClaudeLine } from '#features/agents/be/providers/claude-code/protocol.ts';
+import type { ClaudeLine, ControlRequestLine, PermissionUpdate } from '#features/agents/be/providers/claude-code/protocol.ts';
 import { textOf } from '#features/agents/be/providers/claude-code/tools.ts';
 import { converse } from '#features/agents/be/providers/claude-code/turn.ts';
 import { connect } from '#features/agents/be/providers/codex/app-server.ts';
 import { codexAgent } from '#features/agents/be/providers/codex/index.ts';
 import { codex } from '#features/agents/be/providers/codex/program.ts';
-import type { SandboxPolicy, UserInput } from '#features/agents/be/providers/codex/protocol.ts';
+import type { SandboxPolicy, TurnOptions, UserInput } from '#features/agents/be/providers/codex/protocol.ts';
 import {
   agentsAtWork,
   agentThat,
@@ -150,6 +150,12 @@ interface Talking {
   later?: object;
   /** Whether that is the line after which it is told that nothing comes, where that is not the answer to the last */
   isLast?(line: ClaudeLine): boolean;
+  /** What it is told over a line that it says */
+  over?(line: ClaudeLine): object | undefined;
+  /** What it is asked before it is answered on a tool, and has to answer first */
+  before?(line: ControlRequestLine): (object & { request_id: string }) | undefined;
+  /** What a tool that it may use is allowed with */
+  changes?: PermissionUpdate[];
   heard?(line: ClaudeLine): void;
 }
 
@@ -157,7 +163,11 @@ interface Talking {
  * Tells it lines that the app does not tell it so, once it has said what it is, and hears it until it has answered the last. It is
  * refused any tool that it is not allowed. Answers which session that was
  */
-async function talk(args: string[], lines: object[], { allowed, cwd = work.folder, later, isLast, heard }: Talking = {}): Promise<string> {
+async function talk(
+  args: string[],
+  lines: object[],
+  { allowed, cwd = work.folder, later, isLast, over, before, changes, heard }: Talking = {},
+): Promise<string> {
   let session = '';
   const speaks = ['--print', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose'];
   const cli = await startAgent(claude, [...speaks, '--permission-prompt-tool', 'stdio', ...args], { cwd, env: claudeEnv });
@@ -165,19 +175,29 @@ async function talk(args: string[], lines: object[], { allowed, cwd = work.folde
   const answers = (line: ClaudeLine, told: object) =>
     'request_id' in told ? line.type === 'control_response' && line.response.request_id === told.request_id : line.type === 'result';
   const answersLast = (line: ClaudeLine) => answers(line, lines.at(-1) ?? INITIALIZE);
+  /** What it is told once it has answered what stands before that, by the id of this */
+  const next = new Map<string, () => void>();
   await hearLines(claude, cli, (line: ClaudeLine) => {
     if (answers(line, INITIALIZE)) for (const each of lines) cli.write(each);
     if (later && isIdle(line)) {
       cli.write(later);
       later = undefined;
     } else if ((isLast ?? answersLast)(line)) void cli.close();
+    const more = over?.(line);
+    if (more) cli.write(more);
     heard?.(line);
     if (line.type === 'result') session = line.session_id ?? '';
+    if (line.type === 'control_response') next.get(line.response.request_id)?.();
     if (line.type !== 'control_request') return;
     const { request_id, request } = line;
     const isAllowed = request.tool_name === allowed;
-    const response = isAllowed ? { behavior: 'allow', updatedInput: request.input } : { behavior: 'deny', message: 'No' };
-    cli.write({ type: 'control_response', response: { subtype: 'success', request_id, response } });
+    const yes = { behavior: 'allow', updatedInput: request.input, ...(changes && { updatedPermissions: changes }) };
+    const response = isAllowed ? yes : { behavior: 'deny', message: 'No' };
+    const answer = () => void cli.write({ type: 'control_response', response: { subtype: 'success', request_id, response } });
+    const first = before?.(line);
+    if (!first) return answer();
+    next.set(first.request_id, answer);
+    cli.write(first);
   });
   return session;
 }
@@ -250,6 +270,142 @@ describe('Claude Code, asked', () => {
     await put({ [join(process.env.CLAUDE_CONFIG_DIR!, 'settings.json')]: settings });
     for (const may of [[], ['--allow-dangerously-skip-permissions']])
       await talk([...args, ...may], [message(first + everything())], { allowed: 'EnterPlanMode' });
+  });
+
+  const MODES = ['default', 'acceptEdits', 'plan', 'auto', 'bypassPermissions'];
+  const goingInto = (mode: string) => ({ ...asking({ subtype: 'set_permission_mode', mode }), request_id: `into ${mode}` });
+  const ownSettings = (settings: object) => put({ [join(process.env.CLAUDE_CONFIG_DIR!, 'settings.json')]: settings });
+  const IN_AUTO = ['--permission-mode', 'auto'];
+
+  it.each([
+    ['', {}],
+    [' where its user has switched that off', { permissions: { disableAutoMode: 'disable' } }],
+  ])('what it does in the mode auto, with nobody signed in%s', async (_, settings) => {
+    work.needsReal();
+    await files();
+    await ownSettings(settings);
+    await talk(IN_AUTO, [message(everything())]);
+  });
+
+  it('what it says of each mode that it is told to go into, before it has a message and after that', async () => {
+    work.needsReal();
+    const intoEach = MODES.toReversed().map(goingInto);
+    await talk(['--allow-dangerously-skip-permissions'], [...intoEach, message('say done')]);
+  });
+
+  it('what it says as it is told to go into the mode auto where its user has switched that off', async () => {
+    work.needsReal();
+    await ownSettings({ permissions: { disableAutoMode: 'disable' } });
+    await talk([], [goingInto('auto'), message('write a.txt words then run make it then say done')]);
+  });
+
+  it.each([
+    ['', {}],
+    [
+      ' where its user has switched the mode auto off, and set it to a model without fast mode',
+      { permissions: { disableAutoMode: 'disable' }, model: 'haiku' },
+    ],
+    [' where its user has set it to a model that it does not list', { model: 'fake-large' }],
+    [' where its user has it offer some of its models alone', { availableModels: ['sonnet', 'haiku'] }],
+  ])(
+    'what it says that there is to choose from, told nothing but that it is to be in the mode auto and in fast mode%s',
+    async (_, settings) => {
+      work.needsReal();
+      await ownSettings(settings);
+      await talk([...IN_AUTO, '--settings', '{"disableAllHooks":true,"fastMode":true}'], []);
+    },
+  );
+
+  it.each([
+    ['plan', 'acceptEdits'],
+    ['plan', 'default'],
+    ['plan', 'bypassPermissions'],
+    ['plan', 'auto'],
+    ['acceptEdits', 'plan'],
+    ['acceptEdits', 'default'],
+    ['acceptEdits', 'auto'],
+    ['bypassPermissions', 'plan'],
+    ['auto', 'default'],
+  ])('what it asks about from there on as it goes from the mode %s into %s in the middle of a turn', async (from, into) => {
+    work.needsReal();
+    await files();
+    const text = 'read notes.txt then wait mode then write a.txt words then run make it then say done';
+    let isTold = false;
+    await talk(['--permission-mode', from, '--allow-dangerously-skip-permissions'], [message(text)], {
+      isLast: isResult,
+      over(line) {
+        // Once it has read, and waits
+        if (isTold || line.type !== 'user' || typeof line.message?.content === 'string') return undefined;
+        isTold = true;
+        return goingInto(into);
+      },
+      heard: (line) => line.type === 'control_response' && line.response.request_id === `into ${into}` && work.agents.release('mode'),
+    });
+  });
+
+  it.each(MODES)('what it goes on in once its plan is approved with the mode %s', async (mode) => {
+    work.needsReal();
+    await talk(
+      ['--permission-mode', 'plan', '--allow-dangerously-skip-permissions'],
+      [message('plan Do it then write a.txt words then run make it then say done')],
+      { allowed: 'ExitPlanMode', changes: [{ type: 'setMode', mode, destination: 'session' }] },
+    );
+  });
+
+  it.each([
+    ['another', [{ type: 'setMode', mode: 'default', destination: 'session' }] satisfies PermissionUpdate[]],
+    ['none', undefined],
+  ])('what it goes on in where it was told of a mode while its plan waited, and the plan is approved with %s', async (_, changes) => {
+    work.needsReal();
+    let isTold = false;
+    await talk(['--permission-mode', 'plan'], [message('plan Do it then write a.txt words then run make it then say done')], {
+      allowed: 'ExitPlanMode',
+      changes,
+      isLast: isResult,
+      // It says that it goes into the mode before it is answered on its plan
+      before: (line) => {
+        if (isTold || line.request.tool_name !== 'ExitPlanMode') return undefined;
+        isTold = true;
+        return goingInto('acceptEdits');
+      },
+    });
+  });
+
+  it('what it goes on in where its plan is approved after it was told of another mode, and with none', async () => {
+    work.needsReal();
+    const plans = message('plan Do it then write a.txt words then run make it then say done');
+    await talk(['--permission-mode', 'plan'], [plans], { allowed: 'ExitPlanMode' });
+    let isTold = false;
+    await talk(['--permission-mode', 'plan'], [plans], {
+      allowed: 'Write',
+      isLast: isResult,
+      over(line) {
+        if (isTold || line.type !== 'control_request') return undefined;
+        isTold = true;
+        return goingInto('acceptEdits');
+      },
+    });
+  });
+
+  it.each([
+    ['nothing', {}, []],
+    ['fast mode', {}, ['--settings', '{"fastMode":true}']],
+    ['fast mode, by its own settings', { fastMode: true }, []],
+    ['fast mode, by its own settings, and to do without', { fastMode: true }, ['--settings', '{"fastMode":false}']],
+    [
+      'a model by its short name, how much that is to think and fast mode',
+      {},
+      ['--model', 'opus', '--effort', 'xhigh', '--settings', '{"fastMode":true}'],
+    ],
+    ['a model that has no fast mode, and that', {}, ['--model', 'haiku', '--effort', 'max', '--settings', '{"fastMode":true}']],
+    ['a model as its own settings name it', { model: 'sonnet', effortLevel: 'low' }, []],
+    ['its default, where its own settings name another', { model: 'sonnet', effortLevel: 'low' }, ['--model', 'default']],
+  ])('what it says of its models, and what it asks one on, where it is told %s', async (_, settings, args) => {
+    work.needsReal();
+    await ownSettings(settings);
+    const session = await talk(args, [message('say done')]);
+    // What a session was started on, a turn that is told nothing of it goes on in
+    await talk(['--resume', session], [message('say done')]);
   });
 
   it.each(['acceptEdits', 'bypassPermissions'])('what becomes of what it has asked, as the mode %s is set', async (mode) => {
@@ -823,6 +979,68 @@ describe('Codex, asked', () => {
     work.needsReal();
     await put({ [join(work.folder, 'notes.txt')]: 'words', [elsewhere('notes.txt')]: 'words' });
     await refuse(await takeTurn(codexAgent, work.folder, everything(), { settings }));
+  });
+
+  /** Turns of a thread, one after another, each started with what is said of it. One that it does not start is passed over */
+  async function turnsWith(each: Array<Partial<TurnOptions>>): Promise<void> {
+    const server = await connect();
+    const opened = { cwd: work.folder, sandbox: 'workspace-write', approvalsReviewer: 'user', config: {} };
+    const { id: threadId } = (await server.request('thread/start', opened)).thread;
+    let over = Promise.withResolvers<void>();
+    server.listen(threadId, {
+      heard: ({ method }) => method === 'turn/completed' && over.resolve(),
+      used: () => undefined,
+      asked: ({ id }) => server.answer(id, { decision: 'decline' }),
+      gone: (why) => over.reject(new Error(why)),
+    });
+    for (const options of each) {
+      over = Promise.withResolvers();
+      const input: UserInput[] = [{ type: 'text', text: 'say done' }];
+      const sandboxPolicy: SandboxPolicy = { type: 'workspaceWrite', writableRoots: [], networkAccess: false };
+      const always = { threadId, input, cwd: work.folder, approvalsReviewer: 'user', sandboxPolicy };
+      const isStarted = await server.request('turn/start', { ...always, ...options }).then(
+        () => true,
+        () => false,
+      );
+      if (isStarted) await over.promise;
+    }
+  }
+
+  it('what holds of a model, an effort and a speed that a turn is started with, for that turn and for those after it', async () => {
+    work.needsReal();
+    const another = { model: 'gpt-6-sol', effort: 'max', serviceTier: 'priority' };
+    await turnsWith([{}, another, {}, { effort: 'low', serviceTier: null }, {}, { serviceTier: 'default' }, {}]);
+  });
+
+  it('which effort a turn has that is told none, and whose mode is told that it has none, after one that was', async () => {
+    work.needsReal();
+    const model = 'gpt-6-sol';
+    const inMode = (mode: 'default' | 'plan') => ({
+      model,
+      collaborationMode: { mode, settings: { model, reasoning_effort: null, developer_instructions: null } },
+    });
+    await turnsWith([{ ...inMode('default'), effort: 'max' }, inMode('default'), inMode('plan'), inMode('default')]);
+  });
+
+  it.each([
+    ['an effort that there is none of', { effort: 'nonsense' }],
+    ['an effort that its model does not have', { model: 'gpt-5.5', effort: 'ultra' }],
+    ['a speed that there is none of', { serviceTier: 'nonsense' }],
+    ['a model that there is none of', { model: 'nonsense' }],
+  ])('what it says to %s', async (_, options) => {
+    work.needsReal();
+    await turnsWith([options]);
+  });
+
+  it('what it goes by of the model, the effort and the speed that its own configuration names, and what it says of that', async () => {
+    work.needsReal();
+    const own = join(process.env.CODEX_HOME!, 'config.toml');
+    const names = 'model = "gpt-6-sol"\nmodel_reasoning_effort = "low"\nservice_tier = "fast"\n';
+    await put({ [own]: `${names}${await readFile(own, 'utf8')}` });
+    const server = await connect();
+    await server.request('config/read', { cwd: work.folder, includeLayers: false });
+    await server.request('model/list', { limit: 100, includeHidden: true });
+    await turnsWith([{}, { serviceTier: null }, {}]);
   });
 
   it('how it asks a question that it does not wait for', async () => {

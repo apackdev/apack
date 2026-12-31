@@ -19,10 +19,18 @@ export interface ModelEvent {
 /** What it says or has done, once what comes before that is over */
 export type SpokenAct = Extract<Act, { says: string } | { thinks: string } | { uses: string }>;
 
+/** What an answer is asked for on: which model, and as far as it is said how much that is to think and how fast it is to be */
+export interface AskedOn {
+  model: string;
+  effort?: string;
+  speed?: string;
+}
+
 /** How a kind of program asks its model, and is answered */
 export interface Protocol<Request> {
   /** What a request holds, and the tools it offers; or what is said to one that is about no script at all */
   read(request: Request, sent: string): { at: Conversation; tools: Tools } | { says: string };
+  on(request: Request): AskedOn;
   /** An answer, as its acts come */
   write(acts: AsyncIterable<SpokenAct>, to: { request: Request; isFull: boolean; id: string }): AsyncIterable<ModelEvent>;
   /** What comes with a status in the place of an answer */
@@ -42,7 +50,10 @@ export interface StandInModel {
   close(): void;
 }
 
-/** Starts one for programs that work in `folder`. It notes what it does, and what it is asked for that it has not, and nothing of what a program tells its model */
+/**
+ * Starts one for programs that work in `folder`. It notes what it does and on what, and what it is asked for that it has not,
+ * and nothing of what a program tells its model
+ */
 export async function startModel(folder: string, note: (entry: object) => void): Promise<StandInModel> {
   const protocols = new Map<string, Protocol<never>>([
     ['/v1/messages', anthropic(folder)],
@@ -83,7 +94,7 @@ export async function startModel(folder: string, note: (entry: object) => void):
       // Said as a refusal that is not asked again, so that the case ends with why
       round = { acts: [{ refuses: 400, why: errorMessage(error) }], isFull: false };
     }
-    note({ does: round.acts });
+    note({ does: round.acts, on: protocol.on(asked) });
 
     const [first] = round.acts;
     if (first && 'refuses' in first) {

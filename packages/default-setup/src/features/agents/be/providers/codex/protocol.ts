@@ -116,6 +116,8 @@ export interface TurnOptions {
   cwd: string;
   model?: string;
   effort?: string;
+  /** How fast its model answers: a tier that this has, or null for its usual one. Left out, the thread goes on in the one it is in */
+  serviceTier?: string | null;
   approvalsReviewer: string;
   sandboxPolicy: SandboxPolicy;
   /** A mode names the model and effort it runs on, over the turn's own */

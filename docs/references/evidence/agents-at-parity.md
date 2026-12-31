@@ -1,8 +1,8 @@
 # What the agents' programs were recorded to do
 
 Claude Code 2.1.335 and Codex 0.174.0, as they were installed on a Mac, played the cases of `npm run record:agents` on
-2026-12-30: each in a folder and a home made for the case, with nobody signed in and a stand-in for its model. Every line that
-either said lies in `packages/default-setup/tests/_support/recorded-agents`, and the questions are in
+2026-12-30 and 31: each in a folder and a home made for the case, with nobody signed in and a stand-in for its model. Every line
+that either said lies in `packages/default-setup/tests/_support/recorded-agents`, and the questions are in
 `tests/features/agents/be/questions.recording.ts`, which names each by what it asks. Here stands what they answered, as far as
 the documentation of the two leaves it open or says something else, for whoever changes how the app drives them.
 [The design](../../plans/agent-sessions-that-stay-open.md) says how a recording is made, and what the later phases still have
@@ -38,6 +38,41 @@ In a folder nobody has trusted, with no rule of the person's:
   file alone.
 - A hook of the person's that answers for them (`PermissionRequest`) does so after the app was asked. The app then hears that
   its answer is not wanted any more (`control_cancel_request`).
+
+## Their modes, their models, and how much those think
+
+Claude Code:
+
+- It goes into another mode as soon as it is told to (`set_permission_mode`), and says so (`status`): into planning and out of
+  it, into and out of *Auto*, in the middle of a turn, before it has a message, and while a plan waits to be approved.
+- *Auto* (`auto`), with nobody signed in, reads, writes in its folder and runs `ls`. All that its classifier would have to judge
+  it refuses, and asks nobody: another command, a file elsewhere or in `.git/hooks`, a site, a search, an agent. It says
+  `permission_denied` of each, with `auto_mode_no_check_in_session`, and once in words that it can't check (`informational`).
+- Where the person has switched *Auto* off (`disableAutoMode`), a start in it is one in *Ask*, which is what it then says
+  that it is in. Told to go into it later, it answers with an error.
+- An approved plan goes on in the mode that the answer names (`setMode`), also where it was told of another while the plan
+  waited. With none named it goes on in that other, or in *Ask*.
+- A session that is gone on with keeps its model, and neither the effort nor fast mode.
+- The answer to `initialize` names its models, each with its efforts, and whether it has fast mode and *Auto*. A model that the
+  person's settings name, and that it doesn't know, comes last, as `Custom model`. With `availableModels` it leaves out the
+  others, but for `default`. Which model it goes by, and on which effort, that answer doesn't say.
+- It says there which mode it is in (`current_permission_mode`), and whether in fast mode (`fast_mode_state`). Where that is
+  `off`, it says why (`fast_mode_disabled_reason`), but for a model that has none.
+- Fast mode comes with `fastMode` in `--settings` alone. In the person's own settings that does nothing here
+  (`sdk_opt_in_required`), and neither does `effortLevel`. `model` there does.
+
+Codex:
+
+- A model, an effort and a speed that a turn is started with hold for that turn and for all that come after it. `null` puts a
+  speed back to the usual one.
+- What a turn's mode (`collaborationMode`) says of the effort comes before what the turn says: with `null` there, the model's
+  default holds.
+- An effort that a model lacks becomes the highest that it has. One that there is none of goes to the model as it is, a speed
+  that there is none of is left out, and a model that it doesn't know is asked all the same, with a `warning`.
+- `model/list` names for each model its efforts and speeds (`serviceTiers`), and which of them it goes by if told nothing. Every
+  one that it doesn't hide has one speed beside the usual, `priority`, which it calls *Fast*.
+- What the person's configuration names holds (`model`, `model_reasoning_effort`, `service_tier`), and `thread/start` says
+  what that comes to.
 
 ## What a repository has it run
 
