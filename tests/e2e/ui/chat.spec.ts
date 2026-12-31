@@ -8,6 +8,7 @@ import * as path from 'node:path';
 import type { Page } from '@playwright/test';
 import { test as base, expect, type AppDriver } from '@apackdev/tools/testing';
 import { PAGES } from '../pages-window.ts';
+import { askedOn } from '../../../packages/default-setup/tests/_support/agent-programs.ts';
 import { installFakeAgents, type FakeAgents } from '../../../packages/default-setup/tests/_support/fake-agents/install.ts';
 
 const AGENTS = ['Claude Code', 'Codex'] as const;
@@ -17,9 +18,16 @@ type AgentName = (typeof AGENTS)[number];
 function chatIn(app: AppDriver, page: Page) {
   const composer = page.getByRole('form', { name: 'New message' });
   const messages = page.locator('[data-message-id]');
+  /** Chooses another of what stands under the message, in the menu that the button called `now` opens */
+  const choose = async (now: string | RegExp, other: string) => {
+    await composer.getByRole('button', { name: now }).click();
+    await page.locator('[role^="menuitem"]').filter({ hasText: other }).click();
+    await expect(composer.getByRole('button', { name: new RegExp(`^${other}`) })).toBeVisible();
+  };
   return {
     composer,
     messages,
+    choose,
     /** The agent's own messages, which what it asks the user is among */
     replies: page.locator('[data-message-id][data-sender="assistant"]'),
     stop: composer.getByRole('button', { name: 'Stop', exact: true }),
@@ -30,9 +38,7 @@ function chatIn(app: AppDriver, page: Page) {
       const chat = page.getByRole('region', { name: 'Chat', exact: true });
       await chat.getByRole('button', { name: /^New( thread)?$/ }).click();
       await expect(messages).toHaveCount(0);
-      await composer.getByRole('button', { name: /^(Claude Code|Codex)$/ }).click();
-      await page.locator('[role^="menuitem"]').filter({ hasText: agent }).click();
-      await expect(composer.getByRole('button', { name: agent })).toBeVisible();
+      await choose(/^(Claude Code|Codex)$/, agent);
     },
     async send(text: string) {
       await composer.locator('.ProseMirror').fill(text);
@@ -167,6 +173,26 @@ for (const agent of AGENTS) {
       await expect(chat.replies.getByText('The second')).toBeVisible();
       await expect(chat.messages.getByRole('button', { name: 'Cancel queued message' })).toHaveCount(0);
       await expect(chat.stop).toBeHidden();
+    });
+
+    test('goes by the mode that is chosen while it works, and runs on another model from the next turn on', async ({ chat, agents }) => {
+      const go = `chosen-${agent}`;
+      const isClaude = agent === 'Claude Code';
+      const [first, second] = isClaude ? ['fake-claude', 'fake-claude-mini'] : ['fake-codex', 'fake-codex-mini'];
+      await chat.start(agent);
+      await chat.send(`say Under way then wait ${go} then run make test then say The first`);
+      await expect(chat.replies.getByText('Under way')).toBeVisible();
+      await chat.choose('Edits', 'Everything');
+      await chat.choose(isClaude ? /^Fake 5/ : /^Fake Codex/, isClaude ? 'Mini 5' : 'Fake Codex Mini');
+      agents.release(go);
+      // Nobody is asked any more. Codex does the rest of the turn where it did the first of it, and has its reviewer decide
+      await expect(chat.replies.getByText('The first')).toBeVisible();
+      await expect(chat.stop).toBeHidden();
+      expect(askedOn(agents).at(-1)).toMatchObject({ model: first });
+
+      await chat.send('run make more then say The second');
+      await expect(chat.replies.getByText('The second')).toBeVisible();
+      expect(askedOn(agents).at(-1)).toMatchObject({ model: second });
     });
 
     test('stops when it is told to, and answers the next message', async ({ chat }) => {
