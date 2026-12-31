@@ -222,7 +222,14 @@ describe('what goes on in the background', () => {
     ]);
   });
 
+  /** Has the time be the spec's by which it is looked at whether a program still works */
+  const holdWatches = () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    onTestFinished(() => void vi.useRealTimers());
+  };
+
   it('is a command that it left running, over which its model has more done, and that can be asked about', async () => {
+    holdWatches();
     const heard = await turn(`${leftRunning('hold build')} then say started then hear then run make it then say finished`);
     heard.running.answer((await heard.asks()).id, { kind: 'permission', choice: 'allow' });
     await replied();
@@ -231,15 +238,27 @@ describe('what goes on in the background', () => {
     work.agents.release('build');
     const { id, request } = await heard.asks();
     expect(request).toMatchObject({ kind: 'permission', about: 'make it' });
+    // However long whoever is asked takes over it
+    vi.advanceTimersByTime(3_600_000);
     heard.running.answer(id, { kind: 'permission', choice: 'allow' });
     expect(await heard.ended).toEqual({ outcome: 'done' });
     expect(heard.text).toBe('started\n\nfinished');
     expect([...heard.tools.values()].map(({ status }) => status)).toEqual(['ok', 'ok']);
   });
 
+  it('ends with the turn as its user stops that, and is not looked at any more', async () => {
+    holdWatches();
+    const heard = await turn(`${leftRunning('hold for-ever')} then say started`);
+    heard.running.answer((await heard.asks()).id, { kind: 'permission', choice: 'allow' });
+    await settles(() => expect(vi.getTimerCount()).toBe(1));
+    heard.running.stop();
+    expect(await heard.ended).toEqual({ outcome: 'stopped' });
+    expect([...heard.tools.values()]).toEqual([expect.objectContaining({ summary: 'hold for-ever', status: 'stopped' })]);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it('is a server, which nobody waits for: the turn is over once that does nothing any more, and it is ended', async () => {
-    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
-    onTestFinished(() => void vi.useRealTimers());
+    holdWatches();
     const heard = await turn(`${leftRunning('hold for-ever')} then say started`);
     heard.running.answer((await heard.asks()).id, { kind: 'permission', choice: 'allow' });
     await replied();
@@ -289,6 +308,16 @@ describe('what goes on in the background', () => {
     await saying(uses('tool-1', 'Agent', { description: 'A step' }), started, answers('tool-1', 'All of it'), over, DONE);
     const heard = await finished('a question');
     expect(heard.tools.get('tool-1')).toMatchObject({ status: 'ok', details: { output: 'All of it' } });
+  });
+
+  it('is not waited for where it is no work of its own', async () => {
+    const tasks = [{ task_id: 'watch-1', task_type: 'local_bash', ambient: true }];
+    const [changed, idle] = [
+      { type: 'system', subtype: 'background_tasks_changed', tasks },
+      { type: 'system', subtype: 'session_state_changed', state: 'idle' },
+    ];
+    await saying(changed, whole('done'), DONE, idle);
+    expect((await finished('a question')).text).toBe('done');
   });
 
   it('is no longer heard of where its user has it say nothing of what it does: the turn is over with the reply', async () => {

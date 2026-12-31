@@ -193,8 +193,8 @@ export async function converse(
     const end = await read(cli, sink, tools, { ask, answered, withdrawn: (id) => asked.delete(id), isIn });
     for (const { resolve } of waiting.values()) resolve({});
     waiting.clear();
-    if (end.outcome !== 'failed') return end;
     if (stopped) return { outcome: 'stopped' };
+    if (end.outcome !== 'failed') return end;
     if (mayBypass && mode !== BYPASS && MAY_NOT_BYPASS.test(end.error)) {
       mayBypass = false;
       await beginAgain();
