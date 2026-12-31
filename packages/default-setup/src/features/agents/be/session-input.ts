@@ -35,8 +35,10 @@ export const folderOf = ({ cwd, asksFolder }: Pick<SessionMakings, 'cwd' | 'asks
 
 /** The same with what its agent may take from it, for a question about what that has there. Rejects once the app is closing */
 export async function sessionFolderOf(session: SessionMakings): Promise<SessionFolder | undefined> {
+  const stopped = untilStopped();
   const cwd = folderOf(session);
   if (!cwd) return undefined;
   const [isTrusted, filesAlone] = await Promise.all([trustsRepository({ ...session, cwd }), forFilesAlone(session)]);
+  stopped.throwIfAborted();
   return { cwd, trustsRepository: isTrusted, addDirs: session.addDirs ?? [], filesAlone };
 }

@@ -18,6 +18,10 @@ import type { AgentSession } from '../entities.ts';
 /** The most that is shown of what something runs, or is set to */
 const LONGEST = 300;
 
+/** Whether a session's agent may go by what a repository names. One that is to go without does so whatever its user trusts since */
+const mayGoBy = ({ distrusts }: Pick<SessionMakings, 'distrusts'>, repository: string): boolean =>
+  isTrusted(repository) && distrusts !== repository;
+
 /** What its user is asked before a session's agent goes by what the repository names; nothing where there is nothing to ask */
 export async function requestForTrust(session: AgentSession): Promise<RepositoryRequest | undefined> {
   const { repository, folder, isInRepository } = await placeOf(session);
@@ -45,18 +49,19 @@ export async function requestForTrust(session: AgentSession): Promise<Repository
 /** Whether a session's agent may go by it, or would find nothing to go by. What a new worktree has is not known before it is there */
 export async function trustsRepository(session: SessionMakings): Promise<boolean> {
   const { repository, isInRepository } = await placeOf(session);
-  if (isTrusted(repository) && session.distrusts !== repository) return true;
+  if (mayGoBy(session, repository)) return true;
   if (isInRepository && needsWorktree(session)) return false;
   return (await providerOf(session.provider).namedIn(session.cwd!)).length === 0;
 }
 
-/** The folders that are added to a session whose files alone its agent is to have, for it would go by more there, and they aren't trusted */
-export async function forFilesAlone({ provider, addDirs = [] }: SessionMakings): Promise<string[]> {
+/** The folders that are added to a session whose files alone its agent is to have, for it would go by more there, and may not */
+export async function forFilesAlone(session: SessionMakings): Promise<string[]> {
+  const { provider, addDirs = [] } = session;
   const { namedInAdded } = providerOf(provider);
   if (!namedInAdded) return [];
   const areFor = addDirs.map(async (folder) => {
     const { repository } = await placeOf({ cwd: folder });
-    return !isTrusted(repository) && (await namedInAdded(folder)).length > 0;
+    return !mayGoBy(session, repository) && (await namedInAdded(folder)).length > 0;
   });
   const isFor = await Promise.all(areFor);
   return addDirs.filter((_, index) => isFor[index]);

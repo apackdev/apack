@@ -5,8 +5,11 @@ import type { NamedByRepository } from './types.ts';
 /** Something that a file names */
 export type Named = Omit<NamedByRepository, 'file'>;
 
-/** A variable that may hold a key. A count of tokens is none */
-const SECRET = /key|token(?!s)|secret|password|credential/i;
+/**
+ * A variable that may hold a key. A count of tokens is none, nor is the layout of a keyboard. In `GIT_CONFIG_KEY_0` is the name of
+ * one of Git's settings, which may be what has it run a program
+ */
+const SECRET = /(?<!^GIT_CONFIG_)keys?(?![a-z])|token(?!s)|secret|password|credential/i;
 
 /** The names in a text that lists them */
 export const namesIn = (text: string): ReadonlySet<string> => new Set(text.trim().split(/\s+/));
