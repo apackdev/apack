@@ -6,12 +6,13 @@ import { claudeCommands } from './commands.ts';
 import { claudeConfig } from './config.ts';
 import { windowIn } from './context.ts';
 import { skillsIn } from './inventory.ts';
+import { modelsIn } from './models.ts';
 import { namedIn, namedInAdded } from './named.ts';
 import { claude, claudeEnv, NO_HOOKS, sourcesFor, USER_ALONE } from './program.ts';
 import { copyOf, idOf, resuming } from './session-ref.ts';
 import { hasReply, listSessions, readSession, renameSession } from './sessions.ts';
-import { claudeModes, claudeSettings, PLANNING } from './settings.ts';
-import { converse, startTurn } from './turn.ts';
+import { claudeModes, claudeSettings } from './settings.ts';
+import { compact, startTurn } from './turn.ts';
 
 export const claudeCode: AgentProvider = {
   ...claude,
@@ -23,11 +24,7 @@ export const claudeCode: AgentProvider = {
   namedInAdded,
   doesWithout: 'leaves out the instructions, skills and permission rules there too',
   start: startTurn,
-  // It changes nothing for that
-  compact: ({ words, ...session }, sink) =>
-    converse({ ...session, settings: () => ({ ...session.settings(), permissionMode: PLANNING }) }, sink, {
-      opening: { args: [...sourcesFor(session), ...resuming(session.ref)], content: `/compact ${words ?? ''}`.trim() },
-    }),
+  compact,
 
   // It makes the copy as it takes the next turn
   fork: cutTo,
@@ -54,6 +51,7 @@ export const claudeCode: AgentProvider = {
   },
 
   skillsIn,
+  modelsIn,
   commands: claudeCommands,
   config: claudeConfig,
 

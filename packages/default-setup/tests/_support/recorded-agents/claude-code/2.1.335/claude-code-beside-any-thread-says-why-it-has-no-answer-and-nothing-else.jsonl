@@ -1,7 +1,7 @@
 {"process":1,"agent":"claude-code","args":["-p","Here is what you are given:","--system-prompt","Write one line","--tools","","--no-session-persistence","--setting-sources","user","--settings","{\"disableAllHooks\":true}"],"cwd":"<project>"}
 {"process":1,"asked":"What changed?"}
-{"model":{"does":[{"refuses":400,"why":"the model is overloaded"}]}}
-{"model":{"does":[{"refuses":400,"why":"the model is overloaded"}]}}
-{"model":{"does":[{"refuses":400,"why":"the model is overloaded"}]}}
+{"model":{"does":[{"refuses":400,"why":"the model is overloaded"}],"on":{"model":"claude-opus-5-5","effort":"medium"}}}
+{"model":{"does":[{"refuses":400,"why":"the model is overloaded"}],"on":{"model":"claude-opus-5-5","effort":"medium"}}}
+{"model":{"does":[{"refuses":400,"why":"the model is overloaded"}],"on":{"model":"claude-opus-5-5","effort":"medium"}}}
 {"process":1,"printed":"API Error: 400 the model is overloaded\n"}
 {"process":1,"ended":{"code":1,"signal":null}}

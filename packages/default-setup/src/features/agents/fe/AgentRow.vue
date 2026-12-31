@@ -7,7 +7,7 @@
         :model-value="!own.off"
         :disabled="isOnly"
         :hint="isOnly ? 'At least one agent must be enabled.' : undefined"
-        @update:model-value="(isOn) => keep({ off: !isOn })"
+        @update:model-value="(isOn) => keep({ off: isOn ? undefined : true })"
       />
     </div>
     <div class="flex min-w-0 flex-wrap items-end gap-3">
@@ -27,15 +27,9 @@
         @update:model-value="(program) => write({ program })"
       />
       <Button :loading="checks[agent.id] === 'checking'" :aria-label="`Check ${agent.name}`" @click="checkIt">Check</Button>
-      <Select
-        class="w-40"
-        label="Mode for new threads"
-        :options="agent.modes.map((mode) => ({ value: mode.id, label: mode.label }))"
-        :model-value="inNewThreads.data?.mode"
-        @update:model-value="(mode) => keep({ mode })"
-      />
     </div>
     <AgentState :agent="agent" :check="program === checkedAt ? checks[agent.id] : undefined" />
+    <NewThreadsWith v-if="!own.off" :agent="agent" :own="own" @change="keep" />
   </div>
 </template>
 
@@ -44,13 +38,13 @@ import { computed, ref } from 'vue';
 import { notify, useSavedSetting } from '@apackdev/sdk/fe';
 import { useDebouncedSave } from '@apackdev/ui/composables/useDebounce';
 import Button from '@apackdev/ui/design/Button';
-import Select from '@apackdev/ui/design/Select';
 import Switch from '@apackdev/ui/design/Switch';
 import TextField from '@apackdev/ui/design/TextField';
 import { useAgentChecks } from '#extensions/app/agent-checks.ts';
 import AgentState from '#extensions/app/AgentState.vue';
-import { useFeature, useSettings } from '#generated/fe.ts';
+import { useSettings } from '#generated/fe.ts';
 import type { AgentInfo } from '../be/views.ts';
+import NewThreadsWith, { type ForNewThreads } from './NewThreadsWith.vue';
 
 /** What can be set of an agent, and whether it can be talked to */
 const { agent } = defineProps<{
@@ -59,12 +53,10 @@ const { agent } = defineProps<{
   isOnly: boolean;
 }>();
 
-interface Own {
+interface Own extends ForNewThreads {
   name?: string;
   off?: boolean;
   program?: string;
-  /** The one new threads start in, by its id */
-  mode?: string;
 }
 
 const settings = useSettings('agents');
@@ -77,12 +69,10 @@ const { value: own, change } = useSavedSetting<Own>(
   },
 );
 
-/** What a new thread with it starts as, whether that was chosen or not */
-const inNewThreads = useFeature('agents').view.chosen(() => ({ agent: agent.id }));
-
-/** Keeps what was changed, without what it leaves as it is by itself */
-function keep(changed: Own) {
-  change(Object.fromEntries(Object.entries({ ...own.value, ...changed }).filter(([, value]) => value)));
+/** Keeps what was changed, without what is to be as it is by itself */
+function keep(changed: { [Name in keyof Own]: Own[Name] | null }) {
+  const kept = Object.entries({ ...own.value, ...changed }).filter(([, value]) => value !== undefined && value !== null);
+  change(Object.fromEntries(kept));
 }
 
 /** What is being written, which is kept once the user pauses */
@@ -90,7 +80,10 @@ const typed = ref<Pick<Own, 'name' | 'program'>>({});
 const { debounced: keepSoon, flush: keepNow } = useDebouncedSave(() => {
   const { name, program } = typed.value;
   typed.value = {};
-  keep({ ...(name !== undefined && { name: name.trim() }), ...(program !== undefined && { program: program.trim() }) });
+  keep({
+    ...(name !== undefined && { name: name.trim() || undefined }),
+    ...(program !== undefined && { program: program.trim() || undefined }),
+  });
 });
 function write(change: Pick<Own, 'name' | 'program'>) {
   Object.assign(typed.value, change);

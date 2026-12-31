@@ -132,6 +132,12 @@ export const THEIRS: Record<AgentId, { named: string[]; runs: string[] }> = {
   codex: { named: ['Server theirs', 'Rules default.rules'], runs: ['server-theirs'] },
 };
 
+/** The files for both agents by which a folder has them be on a model, and think that much */
+export const modelIn = (folder: string, { id, effort }: { id: string; effort: string }): Record<string, string | object> => ({
+  [join(folder, '.claude', 'settings.json')]: { model: id, effortLevel: effort },
+  [join(folder, '.codex', 'config.toml')]: `model = "${id}"\nmodel_reasoning_effort = "${effort}"\n`,
+});
+
 /** A skill in a folder of them: what its header says it is for, and what its text has the model do. Claude Code puts the words after its name in */
 export const skillIn = (skills: string, name: string, is: string, says: string, more = ''): Record<string, string> => ({
   [join(skills, name, 'SKILL.md')]: `---\nname: ${name}\ndescription: ${is}\n${more}---\n${says}\n\n$ARGUMENTS\n`,

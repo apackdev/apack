@@ -27,6 +27,7 @@ import {
   type Where,
 } from './agents.ts';
 import { fork, type ForkArgs } from './fork.ts';
+import { findModels } from './models.ts';
 import { askOnce } from './one-off.ts';
 import type { FoundSkills } from './provider.ts';
 import { agentProviders } from './providers/index.ts';
@@ -121,6 +122,16 @@ export const agentCommands = {
     agentAt(where, { refuse });
     try {
       return await skillsOf(sessionAt(where), signal);
+    } catch (error) {
+      throw refuse('not-there', whyNotThere(error));
+    }
+  },
+
+  /** Has an agent say which models it has where something would be said to it. From there on the view `models` tells of them */
+  async findModels(where: Where, { refuse, signal }: CommandScope<'gone' | 'no-agent' | 'not-there'>): Promise<void> {
+    agentAt(where, { refuse });
+    try {
+      await findModels(sessionAt(where), signal);
     } catch (error) {
       throw refuse('not-there', whyNotThere(error));
     }

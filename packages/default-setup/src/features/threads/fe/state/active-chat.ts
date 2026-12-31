@@ -116,7 +116,12 @@ export const threadsActiveChatState = state<ActiveChatShape, ActiveChatEvent>()(
     empty: {
       data: { newChat: {} },
       on: {
-        CHOOSE: ({ choice }, { data }) => ({ data: { newChat: { ...data.newChat, ...choice } } }),
+        CHOOSE: ({ choice }, { data: { newChat } }) => {
+          // Each agent has models of its own
+          const isAnother = choice.agent !== undefined && choice.agent !== newChat.agent;
+          const before = isAnother ? { ...newChat, model: undefined, effort: undefined, fast: undefined } : newChat;
+          return { data: { newChat: { ...before, ...choice } } };
+        },
       },
     },
     open: {

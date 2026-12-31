@@ -1,5 +1,0 @@
-{"process":1,"agent":"claude-code","args":["--print","--input-format","stream-json","--output-format","stream-json","--verbose","--permission-prompt-tool","stdio","--permission-mode","auto","--settings","{\"disableAllHooks\":true,\"fastMode\":true}"],"cwd":"<project>"}
-{"process":1,"told":{"type":"control_request","request_id":"initialize","request":{"subtype":"initialize","hooks":{}}}}
-{"process":1,"said":{"type":"system","subtype":"ui_invalidate","event":"ui.render","uuid":"00000000-0000-4000-8000-000000000001","session_id":"00000000-0000-4000-8000-000000000002","written_at":"2026-01-01T00:00:00.000Z"}}
-{"process":1,"long":"long/687d6bcc.json"}
-{"process":1,"ended":{"code":0,"signal":null}}

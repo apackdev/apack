@@ -26,6 +26,7 @@ import { revert } from '#features/agents/be/turn-back.ts';
 import type { RequestAnswer, TurnDelay } from '#features/agents/be/types.ts';
 import { threadQueries } from '#features/threads/be/repository/index.ts';
 import { settingsOf as featureSettingsOf } from '#generated/settings.ts';
+import { askedOn } from '../../../../_support/agent-programs.ts';
 import { agentsAtWork, inMode, listener, PLAIN_SESSION, takeTurn } from '../_support/agents-at-work.ts';
 import { chatWith, scope } from '../_support/chats.ts';
 import { codexFilesOf, placesIn, put, skillIn, tidyIn, tracesIn } from '../_support/named-programs.ts';
@@ -207,6 +208,84 @@ it('lists the models that it can be set to, and those it hides once it is asked 
   expect(all.split('\n')).toEqual(expect.arrayContaining(shown.split('\n')));
   expect(all).toMatch(/^- `[^`]+`.* \(hidden\)$/m);
   expect(await list('hidden')).toBe(all);
+});
+
+describe('the models that it has', () => {
+  const found = () => codexAgent.modelsIn({ cwd: work.folder, ...PLAIN_SESSION }, new AbortController().signal);
+  const configure = async (config: Record<string, unknown>) => {
+    for (const [key, value] of Object.entries(config)) await codexAgent.config.write(key, value);
+  };
+  /** What a turn says that it runs on, and what its model was asked on */
+  const runs = async (settings: Record<string, unknown>) => {
+    const heard = await turn('say done', { settings });
+    expect(await heard.ended).toEqual({ outcome: 'done' });
+    return { says: heard.runsOn, asked: askedOn(work.agents).at(-1)! };
+  };
+
+  it('are those that it shows, and the one that is configured, which it may hide or not know', async () => {
+    const before = (await found()).models.map(({ id }) => id);
+    const { data } = await (await connect()).request('model/list', { limit: 100, includeHidden: true });
+    const hidden = data.find((model) => model.hidden)!.id;
+    expect(before).not.toContain(hidden);
+    for (const id of [hidden, 'fake-large']) {
+      await configure({ model: id });
+      const { models, own } = await found();
+      expect(own).toBe(id);
+      expect(models.map((model) => model.id).sort()).toEqual([...before, id].sort());
+    }
+  });
+
+  it('think as much as is configured, where they can', async () => {
+    const [lacking, ...others] = (await found()).models.toSorted((one, other) => one.efforts.length - other.efforts.length);
+    const most = others.at(-1)!;
+    const effort = most.efforts.find((each) => !lacking.efforts.includes(each))!;
+    await configure({ model_reasoning_effort: effort });
+    const now = new Map((await found()).models.map((model) => [model.id, model]));
+    expect(now.get(most.id)).toMatchObject({ effort });
+    expect(await runs({ model: most.id })).toMatchObject({ says: { effort }, asked: { effort } });
+    // Codex makes another of it there, and doesn't say which
+    expect(now.get(lacking.id)).not.toHaveProperty('effort');
+    expect((await runs({ model: lacking.id })).says.effort).toBeUndefined();
+    const [least] = lacking.efforts;
+    expect(await runs({ model: lacking.id, effort: least })).toMatchObject({ says: { effort: least }, asked: { effort: least } });
+  });
+
+  it.each([
+    ['fast, where nothing is configured', {}, 'priority'],
+    ['at its usual speed, where that is', { service_tier: 'default' }, undefined],
+    ['at its usual speed, where none is to be fast by itself', { 'notice.fast_default_opt_out': true }, undefined],
+    ['at its usual speed, where its fast mode is turned off', { 'features.fast_mode': false }, undefined],
+    ['slower, where that is', { service_tier: 'flex' }, 'flex'],
+  ])('answer %s, in one that is meant to be fast', async (_, config, speed) => {
+    const quick = (await found()).models.find(({ isFast }) => isFast)!;
+    await configure(config);
+    const isFast = speed === 'priority';
+    expect((await found()).models.find(({ id }) => id === quick.id)?.isFast ?? false).toBe(isFast);
+    const { says, asked } = await runs({ model: quick.id });
+    expect([says.fast, asked.speed]).toEqual([isFast, speed]);
+    // What is chosen goes before all of that
+    const usual = await runs({ model: quick.id, fast: false });
+    expect([usual.says.fast, usual.asked.speed]).toEqual([false, undefined]);
+  });
+
+  it('answer fast in every one that can, where that is configured', async () => {
+    const other = (await found()).models.find(({ fast, isFast }) => fast && !isFast)!;
+    await configure({ service_tier: 'fast' });
+    expect((await found()).models.filter(({ fast, isFast }) => fast && !isFast)).toEqual([]);
+    expect(await runs({ model: other.id })).toMatchObject({ says: { fast: true }, asked: { speed: 'priority' } });
+    // One that isn't listed may have any speed
+    expect(await runs({ model: 'fake-large' })).toMatchObject({ says: { fast: true } });
+  });
+
+  it('can not be told to answer fast where that is turned off, which is said', async () => {
+    const quick = (await found()).models.find(({ fast }) => fast)!;
+    await configure({ 'features.fast_mode': false });
+    const withoutFast = 'The setting `features.fast_mode` of Codex turns it off.';
+    expect(await found()).toMatchObject({ withoutFast });
+    const { says, asked } = await runs({ model: quick.id, fast: true });
+    expect(says).toMatchObject({ fast: false, withoutFast });
+    expect(asked).not.toHaveProperty('speed');
+  });
 });
 
 describe('a folder that names programs', () => {

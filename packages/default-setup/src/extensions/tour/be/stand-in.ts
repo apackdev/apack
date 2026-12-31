@@ -53,6 +53,7 @@ export function standInFor(agent: AgentProvider, pause: Pause = (ms, signal) => 
       commandFor: () => 'echo "Only the agent itself can go on in a terminal. This was a stand-in."',
     },
     skillsIn: async () => ({ skills: [] }),
+    modelsIn: async () => ({ models: [] }),
     commands: {},
     config: { folders: config.folders, read: async () => undefined, write: async () => {} },
     async ask(question) {

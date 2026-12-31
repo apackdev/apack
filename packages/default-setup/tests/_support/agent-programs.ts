@@ -1,6 +1,7 @@
 // What a spec has of the agents it talks to, whichever they are: the fakes (`fake-agents`), or in a recording the real
 // programs (`real-agents`). Each is a process of its own, and all that is said to one is written down.
 import * as fs from 'node:fs';
+import type { AskedOn } from './real-agents/model.ts';
 
 export const AGENT_IDS = ['claude-code', 'codex'] as const;
 export type AgentId = (typeof AGENT_IDS)[number];
@@ -22,6 +23,8 @@ export interface JournalEntry {
   asked?: string;
   /** What a case of a recording noted, by its own names */
   seen?: Record<string, unknown>;
+  /** What a model was asked for an answer on */
+  model?: { on?: AskedOn };
 }
 
 export interface AgentPrograms {
@@ -42,6 +45,9 @@ export interface AgentPrograms {
   /** A command that they ask about whatever they are set to, since it may take what can't be brought back */
   grave: string;
 }
+
+/** On what the agents' models were asked for each answer so far */
+export const askedOn = (agents: AgentPrograms): AskedOn[] => agents.journal().flatMap(({ model }) => model?.on ?? []);
 
 /** The entries of a journal, a line each */
 export function readJournal<Entry = JournalEntry>(file: string): Entry[] {

@@ -4,6 +4,7 @@ import { connect, disconnect } from './app-server.ts';
 import { codexCommands } from './commands.ts';
 import { codexConfig } from './config.ts';
 import { askExec } from './exec.ts';
+import { modelsIn } from './models.ts';
 import { namedIn } from './named.ts';
 import { codex } from './program.ts';
 import { codexModes, codexSettings } from './settings.ts';
@@ -29,6 +30,7 @@ export const codexAgent: AgentProvider = {
     commandFor: (ref) => `codex resume ${ref}`,
   },
   skillsIn,
+  modelsIn,
   commands: codexCommands,
   config: codexConfig,
   ask: askExec,

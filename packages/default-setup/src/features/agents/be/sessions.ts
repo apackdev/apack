@@ -43,7 +43,8 @@ export function startThreadWith(agent: AgentProvider, session: SessionTranscript
 
 /** Has a thread that is unused hold what was said in a session, and go on with it. In the unit of whoever calls it */
 export function takeOver(id: AgentSession['id'], thread: IdOf, { ref, cwd, updatedAt, turns }: SessionTranscript): void {
-  changeSession(id, { ref, cwd, worktreeOf: undefined, cut: undefined, window: undefined, model: undefined });
+  const unknown = { window: undefined, model: undefined, effort: undefined, fast: undefined };
+  changeSession(id, { ref, cwd, worktreeOf: undefined, cut: undefined, ...unknown });
   let last: IdOf | undefined;
   for (const { ref: name, user, reply, at = updatedAt ?? Date.now() } of turns) {
     // Its start is left out, for how long it took isn't known

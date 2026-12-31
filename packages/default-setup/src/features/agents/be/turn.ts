@@ -40,7 +40,7 @@ import {
 import { closeRequest, putRequest, settleRequest } from './requests.ts';
 import { toldBefore } from './said.ts';
 import { folderOf, inputOf } from './session-input.ts';
-import { modeCalled, modeNow, modeOfGoal, movedByWorktree, needsWorktree, withSettings } from './session-settings.ts';
+import { modeCalled, modeNow, modeOfGoal, movedByWorktree, needsWorktree, settingsNow, withSettings } from './session-settings.ts';
 import { createSummary } from './summary.ts';
 import { requestForTrust } from './trust.ts';
 import { createTurnSlots } from './turn-slots.ts';
@@ -268,12 +268,31 @@ function takeTurn(id: IdOf, held: () => boolean, allowed: AllowedAlready | undef
       };
 
     const sink: TurnSink = {
-      session: heard(({ ref, cwd, model }) => {
+      session: heard(({ ref, cwd }) => {
         const now = sessionById(session.id)!;
         const moved = cwd !== undefined && needsWorktree(now);
         // What is changed from here on is changed there
         if (moved && start) start = startOfTurn(cwd);
-        transact(() => changeSession(session.id, { ref, ...(model && { model }), ...(moved && { cwd, worktreeOf: now.cwd }) }));
+        transact(() => changeSession(session.id, { ref, ...(moved && { cwd, worktreeOf: now.cwd }) }));
+      }),
+      runsOn: heard(({ model, effort, fast, withoutFast }) => {
+        const now = sessionById(session.id)!;
+        // Once something else is chosen, this turn says nothing of what the next one runs on
+        const isAsItWas = (name: string) => settingsNow(now)[name] === settingsNow(session)[name];
+        const isAsChosen = isAsItWas('model');
+        const isAnother = model !== undefined && model !== now.model;
+        const isRefused = withoutFast !== undefined && settingsNow(now).fast === true;
+        transact(() => {
+          changeSession(session.id, {
+            ...(isRefused && withSettings(now, { fast: null })),
+            ...(isAnother && { model, effort: undefined, fast: undefined }),
+            ...(effort !== undefined && isAsChosen && isAsItWas('effort') && { effort }),
+            ...(fast !== undefined && isAsChosen && isAsItWas('fast') && { fast }),
+          });
+          if (!isRefused) return;
+          const text = `⚠️ ${provider.name} can't use fast mode here, so it is off now. ${withoutFast}`;
+          chat.sendSystemMessage({ threadId: turn.thread, text });
+        });
       }),
       startsOver: heard((why) => {
         const lost = why ? "couldn't resume its session" : 'no longer has its session';

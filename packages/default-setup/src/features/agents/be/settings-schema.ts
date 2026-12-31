@@ -15,10 +15,16 @@ export interface SettingSchema {
   /** What each value of `enum` is shown as */
   readonly 'x-labels'?: Readonly<Record<string, string>>;
   readonly 'x-control'?: 'segmented';
-  readonly 'x-placeholder'?: string;
   /** It is chosen under the message, so the session panel leaves it out */
   readonly 'x-under-message'?: true;
 }
+
+/** What every agent has among its own, as they are chosen under the message, by the models that it says it has (`AgentModel`) */
+export const MODEL_SETTINGS = {
+  model: { type: 'string', title: 'Model', 'x-under-message': true },
+  effort: { type: 'string', title: 'Effort', 'x-under-message': true },
+  fast: { type: 'boolean', title: 'Fast mode', 'x-under-message': true },
+} as const satisfies SettingsSchema['properties'];
 
 /** Every setting's value: what was changed, over the schema's defaults */
 export function settingsOf(schema: SettingsSchema, changed: Record<string, unknown> = {}): Record<string, unknown> {

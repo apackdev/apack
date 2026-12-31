@@ -35,13 +35,25 @@ export const modeNow = (session: SessionMakings): AgentMode | undefined => modeW
 /** The one it is set to be in, which it goes back to once it no longer works towards its goal */
 export const modeOfItsOwn = ({ provider, settings }: SessionMakings): AgentMode | undefined => modeNow({ provider, settings });
 
-/** What a session has once `change` was made of its settings. One that is `null` goes back to the agent's default */
-export function withSettings(session: AgentSession, change: Record<string, unknown>): Pick<SessionChange, 'settings' | 'modeBefore'> {
+/**
+ * What a session has once `change` was made of its settings. One that is `null` goes back to the agent's default. What its last turn
+ * ran on says nothing any more of what the next one does
+ */
+export function withSettings(
+  session: SessionMakings,
+  change: Record<string, unknown>,
+): Pick<SessionChange, 'modeBefore' | 'effort' | 'fast'> & Pick<SessionMakings, 'settings'> {
   const changed = Object.entries({ ...session.settings, ...change }).filter(([, value]) => value !== null);
-  const settings = Object.fromEntries(changed);
+  const settings: Record<string, unknown> = Object.fromEntries(changed);
   const before = modeOfItsOwn(session);
   const plansNow = !before?.plans && modeOfItsOwn({ ...session, settings })?.plans;
-  return { settings, ...(plansNow && { modeBefore: before?.id }) };
+  const isAnother = (name: string) => settings[name] !== session.settings[name];
+  return {
+    settings,
+    ...(plansNow && { modeBefore: before?.id }),
+    ...((isAnother('model') || isAnother('effort')) && { effort: undefined }),
+    ...((isAnother('model') || isAnother('fast')) && { fast: undefined }),
+  };
 }
 
 /** Whether its agent has a worktree to make, as it is set to work in one and is in none yet */

@@ -1,5 +1,6 @@
 import { computed, shallowReactive, watch } from 'vue';
 import type { SlashCommand } from '@apackdev/ui/components/tiptap/extensions/command-suggestion';
+import { placeOf } from '#features/agents/agent-models.ts';
 import { useAgentName } from '#features/agents/agent-name.ts';
 import type { Where } from '#features/agents/be/agents.ts';
 import { useFeature } from '#generated/fe.ts';
@@ -17,8 +18,8 @@ export function useSkills(where: () => Where, isLooking: () => boolean) {
     return id === undefined ? 'the agent' : nameOf(id);
   });
 
-  /** Where a message goes, as a key. In which mode the agent works there makes no difference */
-  const place = computed(() => JSON.stringify({ ...where(), mode: undefined }));
+  /** Where a message goes, as a key */
+  const place = computed(() => JSON.stringify(placeOf(where())));
   /** What was answered last for a place, which stands until it is answered anew */
   const answers = shallowReactive(new Map<string, Awaited<ReturnType<typeof run.findSkills>>>());
   /** Those that are being asked about */

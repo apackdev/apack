@@ -156,7 +156,15 @@ function askedIn({ type, id, method, request_id: requestId, request, response }:
 /** The names whose value says what a thing is: with another it is another thing */
 const KINDS = ['type', 'subtype'];
 /** And those whose values the app goes by */
-const WORDS = ['status', 'behavior', 'permissionMode', 'decision_reason_type', 'terminal_reason'];
+const WORDS = [
+  'status',
+  'behavior',
+  'permissionMode',
+  'decision_reason_type',
+  'terminal_reason',
+  'fast_mode_state',
+  'fast_mode_disabled_reason',
+];
 /** What holds things by names that are no words of the protocol, such as a model's */
 const MAPS = ['modelUsage', 'model_usage_since_last_result', 'answers'];
 

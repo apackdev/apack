@@ -11,7 +11,7 @@ import ChatInput from '#features/threads/fe/chat/input.vue';
 import threadsState from '#features/threads/fe/state.ts';
 import { provide } from '#generated/fe.ts';
 import { ref } from '#generated/ref.ts';
-import { CLAUDE_CODE } from './agent-infos.ts';
+import { CLAUDE_CODE, CLAUDE_MODELS } from './agent-infos.ts';
 import { mount, unmountAll } from './page.ts';
 
 const SHELL = {
@@ -55,6 +55,7 @@ export async function openChatInput(
   localStorage.clear();
   const views = new Map<string, unknown>([
     [`${ref('agents')} agents`, [AGENT]],
+    [`${ref('agents')} models`, CLAUDE_MODELS],
     [`${ref('pages')} commands`, pages],
   ]);
   startFeTestRuntime({
@@ -62,8 +63,11 @@ export async function openChatInput(
     stateSystem: { read: () => SHELL, subscribe: () => () => {}, send() {} } as never,
     client: {
       ask: (feature, name, args, _progress, done) => {
-        if (`${feature} ${name}` !== `${ref('agents')} findSkills`) throw new Error(`Nobody answers ${name} of ${feature} here`);
-        findSkills(args as Where).then(
+        // It has the models that it had
+        const answers: Record<string, (where: Where) => Promise<unknown>> = { findSkills, findModels: async () => undefined };
+        const answer = feature === ref('agents') ? answers[name] : undefined;
+        if (!answer) throw new Error(`Nobody answers ${name} of ${feature} here`);
+        answer(args as Where).then(
           (value) => done({ ok: true, value }),
           (error) => done({ ok: false, failure: { kind: 'not-there', message: errorMessage(error) } }),
         );
@@ -80,7 +84,7 @@ export async function openChatInput(
   sys.start('default-setup/threads', threadsState);
   const props = reactive({
     where: { agent: AGENT.id },
-    chosen: { agent: AGENT.id, mode: 'edits', isModeHeld: false },
+    chosen: { agent: AGENT.id, mode: 'edits', isModeHeld: false, model: 'default', isEffortChosen: false, fast: false },
     messages: [],
     isWorking: false,
     canStop: false,

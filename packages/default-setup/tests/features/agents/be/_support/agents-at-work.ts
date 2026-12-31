@@ -6,7 +6,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeEach, expect, inject, vi, type TestContext } from 'vitest';
 import { settles } from '@apackdev/sdk/testing';
-import type { AgentProvider, AskedRequest, RunningTurn, ToolUse, TurnEnd, TurnInput, TurnSink } from '#features/agents/be/provider.ts';
+import type {
+  AgentProvider,
+  AskedRequest,
+  RunningTurn,
+  RunsOn,
+  ToolUse,
+  TurnEnd,
+  TurnInput,
+  TurnSink,
+} from '#features/agents/be/provider.ts';
 import { agentProviders } from '#features/agents/be/providers/index.ts';
 import { settingsOf } from '#features/agents/be/settings-schema.ts';
 import { endAllTurns } from '#features/agents/be/turn.ts';
@@ -137,9 +146,11 @@ export function toldTo(agents: AgentPrograms): string {
 export interface HeardTurn {
   running: RunningTurn;
   /** Every session it said it is in, the last being the one it ended in */
-  sessions: Array<{ ref: string; cwd?: string; model?: string }>;
+  sessions: Array<{ ref: string; cwd?: string }>;
   /** The last of those */
   readonly ref: string;
+  /** What it said to run on, the last word on each part of that */
+  runsOn: RunsOn;
   /** Every time it said to be in another mode than it is set to, with whether that is for it can't be in that one, and why */
   modes: Array<{ mode: string; refused?: { why?: string } }>;
   /** What it had its user know beside the reply */
@@ -198,6 +209,7 @@ export function listener(): { heard: Omit<HeardTurn, 'running'>; sink: TurnSink 
     get ref() {
       return heard.sessions.at(-1)?.ref ?? '';
     },
+    runsOn: {},
     modes: [],
     warnings: [],
     startedOver: [],
@@ -239,6 +251,7 @@ export function listener(): { heard: Omit<HeardTurn, 'running'>; sink: TurnSink 
     heard,
     sink: {
       session: onTime('session', (session) => heard.sessions.push(session)),
+      runsOn: onTime('runsOn', (on) => Object.assign(heard.runsOn, on)),
       startsOver: onTime('startsOver', (why) => heard.startedOver.push(why)),
       mode: onTime('mode', (mode, refused) => heard.modes.push({ mode, ...(refused && { refused }) })),
       warns: onTime('warns', (text) => heard.warnings.push(text)),

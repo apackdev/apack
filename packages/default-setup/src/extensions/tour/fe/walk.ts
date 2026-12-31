@@ -42,7 +42,7 @@ const board = named('main [role="radiogroup"] label', 'Board');
 const atWork = 'section[aria-label="In Progress"]';
 const said = (words: string) => holding('[data-message-id] > *', words);
 const inToolbar = (name: string) => named('nav[aria-label="Views"] button', name);
-const goesTo = (agent: string) => named('[aria-label="Agent and mode"] button', agent);
+const goesTo = (agent: string) => named('[aria-label="Agent, model and mode"] button', agent);
 const startsWith = (words: string) => new RegExp(`^${words.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`);
 
 const ENTER = { key: 'Enter', code: 'Enter' };

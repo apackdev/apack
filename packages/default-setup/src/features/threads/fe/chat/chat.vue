@@ -38,7 +38,7 @@
           <Composer
             ref="composer"
             :where="where"
-            :chosen="chosen"
+            :chosen="known.data"
             :messages="messages"
             :is-working="isWorking"
             :can-stop="isWorking || thread.turn?.state === 'waiting'"
@@ -150,21 +150,15 @@ function openPicture(src: string) {
 const newChat = computed((): NewChat => (chat.value && within(chat.value, 'empty') ? chat.value.data.newChat : {}));
 /** The thread that is open, or how one is to start, with the agent as far as one was chosen */
 const place = computed((): Where => (thread.value.id ? { threadId: thread.value.id, agent: thread.value.agent } : newChat.value));
-/** What the agents say of that. In a chat that has not started, what was chosen for it comes before what new ones start with */
-const known = useFeature('agents').view.chosen(
-  () => {
-    const { threadId, agent } = place.value;
-    return { threadId, agent };
-  },
-  { keepPrevious: true },
-);
-const chosen = computed(() => known.data && { ...known.data, ...(newChat.value.mode && { mode: newChat.value.mode }) });
+/** What the agents say of that: who answers, and how that one works */
+const known = useFeature('agents').view.chosen(() => place.value, { keepPrevious: true });
 const agent = computed(() => place.value.agent ?? known.data?.agent);
 /** Where a message goes */
 const where = computed((): Where => ({ ...place.value, agent: agent.value }));
 
 function choose(choice: Choice) {
-  sendChat({ type: 'CHOOSE', choice });
+  // A model is one of the agent's, whichever that is by the time the message is sent
+  sendChat({ type: 'CHOOSE', choice: { agent: agent.value, ...choice } });
   if (thread.value.id) void actions.choose(thread.value.id, choice);
 }
 

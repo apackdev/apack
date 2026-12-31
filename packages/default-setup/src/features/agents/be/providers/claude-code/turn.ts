@@ -5,10 +5,11 @@ import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { describeEnd, hearLines, startAgent, type AgentProcess } from '../../agent-process.ts';
 import { calledIn } from '../../own-command.ts';
 import { promptText } from '../../prompts.ts';
-import type { RunningTurn, TurnEnd, TurnImage, TurnInput, TurnSink } from '../../provider.ts';
+import type { RunningTurn, SessionAt, SessionInput, TurnEnd, TurnImage, TurnInput, TurnSink } from '../../provider.ts';
 import { assertNewEnough } from '../../versions.ts';
 import { delayOf } from './delays.ts';
-import { claude, claudeEnv, foldersFor, INITIALIZE, sourcesFor, STREAMING } from './program.ts';
+import { speedOf } from './models.ts';
+import { claude, claudeEnv, foldersFor, INITIALIZE, settingsGiven, sourcesFor, STREAMING, WHAT_HOLDS } from './program.ts';
 import type {
   AssistantLine,
   ClaudeLine,
@@ -18,6 +19,8 @@ import type {
   ModelUsage,
   PermissionResult,
   ResultLine,
+  SettingsAnswer,
+  SpeedSaid,
   SystemLine,
   ToolRequest,
   UserLine,
@@ -58,41 +61,61 @@ interface Message {
 /** What a process is started with, and told once it has said which version it is */
 interface Opening extends Message {
   args: string[];
+  /** Whether these have it be in its fast mode */
+  isFast: boolean;
   /** What it is told first of that, which begins no turn by itself: its model is given it with the message, right before that */
   above?: Message;
 }
 
 export async function startTurn(turn: TurnInput, sink: TurnSink): Promise<RunningTurn> {
   const { ref, cwd } = turn;
-  const { permissionMode, model, effort, worktree } = turn.settings();
+  const { permissionMode, worktree } = turn.settings();
   const advice = await promptText(permissionMode === PLANNING ? 'advice-planning' : 'advice-editing');
   const instructions = [turn.instructions, advice].filter(Boolean).join('\n\n');
   const { filesAlone } = turn;
   const allow = [...turn.allowedTools, ...turn.files.flatMap(rulesToRead)];
   const permissions = { ...(allow.length > 0 && { allow }), ...(filesAlone.length > 0 && { additionalDirectories: filesAlone }) };
-  const args = [
-    ...sourcesFor(turn),
-    ...(model ? ['--model', String(model)] : []),
-    ...(effort ? ['--effort', String(effort)] : []),
-    ...(Object.keys(permissions).length > 0 ? ['--settings', JSON.stringify({ permissions })] : []),
-    ...(instructions ? ['--append-system-prompt', instructions] : []),
-    ...foldersFor(turn),
-  ];
-  const afresh: Opening = { args: [...args, ...(worktree ? ['--worktree'] : [])], ...tellingOf(turn, turn.history) };
+  const { args: chosen, isFast } = runningOn(turn, permissions);
+  const args = [...chosen, ...(instructions ? ['--append-system-prompt', instructions] : []), ...foldersFor(turn)];
+  const afresh: Opening = { args: [...args, ...(worktree ? ['--worktree'] : [])], isFast, ...tellingOf(turn, turn.history) };
   const goesOn = ref !== undefined && (await hasSession({ ref: idOf(ref), cwd }));
   const running = await converse(turn, sink, {
-    opening: goesOn ? { args: [...args, ...resuming(ref)], ...tellingOf(turn, turn.unheard) } : afresh,
+    opening: goesOn ? { args: [...args, ...resuming(ref)], isFast, ...tellingOf(turn, turn.unheard) } : afresh,
     ...(goesOn && { otherwise: afresh }),
   });
   if (ref !== undefined && !goesOn) sink.startsOver();
   return running;
 }
 
+/** It changes nothing for that, so it is in the mode in which it can't */
+export const compact = ({ words, ...session }: SessionAt & { words?: string }, sink: TurnSink): Promise<RunningTurn> => {
+  const { args, isFast } = runningOn(session);
+  return converse({ ...session, settings: () => ({ ...session.settings(), permissionMode: PLANNING }) }, sink, {
+    opening: { args: [...args, ...resuming(session.ref)], isFast, content: `/compact ${words ?? ''}`.trim() },
+  });
+};
+
+/** What has it run on what is chosen, beside the `permissions` that it has there. A session that it goes on with keeps its model alone */
+function runningOn(session: SessionInput, permissions = {}): Pick<Opening, 'args' | 'isFast'> {
+  const { model, effort, fast } = session.settings();
+  const isFast = fast === true;
+  const given = { ...(Object.keys(permissions).length > 0 && { permissions }), ...(isFast && { fastMode: true as const }) };
+  return {
+    isFast,
+    args: [
+      ...sourcesFor(session),
+      ...(model ? ['--model', String(model)] : []),
+      ...(effort ? ['--effort', String(effort)] : []),
+      ...(Object.keys(given).length > 0 ? settingsGiven(given) : []),
+    ],
+  };
+}
+
 /**
  * What it is told. The user's words are a message by themselves, for the CLI takes one for a command only where there is nothing
  * else in it, no picture either. What was said before and what is attached go above it. Without any words, they are the message
  */
-function tellingOf({ text, attached, composed, images }: TurnInput, before: string | undefined): Omit<Opening, 'args'> {
+function tellingOf({ text, attached, composed, images }: TurnInput, before: string | undefined): Omit<Opening, 'args' | 'isFast'> {
   const above = [before, attached].filter(Boolean).join('\n\n');
   const rest: Message = { content: contentOf(above, images), verbatim: above.includes('@') };
   if (text.trim() === '') return rest;
@@ -163,6 +186,11 @@ export async function converse(
         ...(verbatim && { client_composed: true }),
         ...more,
       });
+    // It is settled by then. How much its model is to think stands in no line of the turn
+    void request(WHAT_HOLDS).then(
+      ({ applied }: Partial<SettingsAnswer>) => applied && sink.runsOn({ model: applied.model, effort: applied.effort ?? undefined }),
+      () => {},
+    );
     if (opening.above) say(opening.above, { uuid: aboveId, shouldQuery: false });
     say(opening);
   };
@@ -245,7 +273,14 @@ export async function converse(
   };
 
   const takeTurn = async (): Promise<TurnEnd> => {
-    const end = await read(cli, sink, tools, { aboveId, ask, answered, withdrawn: (id) => asked.delete(id), isIn });
+    const end = await read(cli, sink, tools, {
+      aboveId,
+      ask,
+      answered,
+      withdrawn: (id) => asked.delete(id),
+      isIn,
+      runsAt: (speed) => sink.runsOn(speedOf(speed, opening.isFast)),
+    });
     for (const { resolve } of waiting.values()) resolve({});
     waiting.clear();
     if (stopped) return { outcome: 'stopped' };
@@ -320,6 +355,8 @@ interface Exchange {
   answered(line: ControlResponseLine): void;
   /** The mode it is in from here on */
   isIn(mode: string): void;
+  /** Whether it is in its fast mode */
+  runsAt(speed: SpeedSaid): void;
 }
 
 /**
@@ -331,7 +368,7 @@ async function read(
   cli: AgentProcess,
   sink: TurnSink,
   tools: ToolReader,
-  { aboveId, ask, withdrawn, answered, isIn }: Exchange,
+  { aboveId, ask, withdrawn, answered, isIn, runsAt }: Exchange,
 ): Promise<TurnEnd> {
   const results: ResultLine[] = [];
   /** What the session calls the user's message, and the last of the reply so far */
@@ -357,7 +394,9 @@ async function read(
     if (line.permissionMode) isIn(line.permissionMode);
     switch (line.subtype) {
       case 'init':
-        if (line.session_id) sink.session({ ref: line.session_id, cwd: line.cwd, model: line.model });
+        if (line.session_id) sink.session({ ref: line.session_id, cwd: line.cwd });
+        if (line.model) sink.runsOn({ model: line.model });
+        runsAt(line);
         break;
       case 'api_retry':
         sink.delayed(delayOf(line));
@@ -458,6 +497,7 @@ async function read(
       case 'result':
         if (line.user_message_uuid === aboveId) break;
         results.push(line);
+        runsAt(line);
         if (!saysState) void cli.close();
         break;
     }

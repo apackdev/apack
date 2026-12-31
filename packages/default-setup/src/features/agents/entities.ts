@@ -1,4 +1,5 @@
 import { bool, choice, entity, id, json, list, number, optional, type RowOf, text } from '@apackdev/sdk/define';
+import type { FoundModels } from './be/provider.ts';
 import type { AgentGoal, ContextWindow, OpenRequest, SessionCut, TurnDelay, TurnUsage } from './be/types.ts';
 
 /**
@@ -30,8 +31,13 @@ export const AgentSession = entity(
     settings: json<Record<string, unknown>>(),
     /** The mode it was in before it went to plan, by its id, which its plan is meant to be carried out in */
     modeBefore: optional(text()),
-    /** The model the agent said its last turn ran on */
+    /**
+     * What the agent said its last turn ran on: the model, how much that thinks, and whether it was in its fast mode. The last two
+     * are cleared once something else is chosen
+     */
     model: optional(text()),
+    effort: optional(text()),
+    fast: optional(bool()),
     /** How full the conversation is, as the agent last said */
     window: optional(json<ContextWindow>()),
     /** How full the thread was last told it is, of the shares it is told at (`context-window.ts`) */
@@ -43,6 +49,16 @@ export const AgentSession = entity(
   },
 );
 export type AgentSession = RowOf<typeof AgentSession>;
+
+/** The models that an agent has, as it last said in a folder: one of these for each that it was asked in lately */
+export const AgentModels = entity({
+  /** The agent, by its id */
+  provider: text(),
+  /** That folder, by whose settings it goes too. Absent where it was asked in none */
+  folder: optional(text()),
+  found: json<FoundModels>(),
+});
+export type AgentModels = RowOf<typeof AgentModels>;
 
 /** One go of an agent at a thread, from what it was told to its last word */
 export const Turn = entity(

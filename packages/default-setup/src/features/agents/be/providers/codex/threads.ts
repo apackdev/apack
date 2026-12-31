@@ -15,7 +15,7 @@ const SOURCES = ['cli', 'vscode', 'appServer'];
 /** The most the app server lists at once */
 const PAGE = 100;
 
-export interface RunningThread extends Pick<OpenThread, 'model' | 'effort'> {
+export interface RunningThread extends Pick<OpenThread, 'model'> {
   id: string;
   /** It knows nothing of what was said before */
   isNew: boolean;
@@ -44,7 +44,7 @@ async function startThread(server: AppServer, session: SessionInput): Promise<Ru
 export async function reopenThread(server: AppServer, session: SessionAt): Promise<RunningThread> {
   const options = await optionsOf(server, session);
   const open = server.open.get(session.ref);
-  if (open?.openedOn === openedOn(options)) return { id: session.ref, model: open.model, effort: open.effort, isNew: false };
+  if (open?.openedOn === openedOn(options)) return { id: session.ref, model: open.model, isNew: false };
   // A thread that is open keeps what it was opened with, so what has changed since is given to a copy, which goes on
   // in its place
   if (open) return copyThread(server, session);
@@ -142,10 +142,9 @@ async function optionsOf(server: AppServer, session: SessionInput): Promise<Thre
 const openedOn = ({ config, developerInstructions }: ThreadOptions) => JSON.stringify([config, developerInstructions]);
 
 function opened(server: AppServer, options: ThreadOptions, answer: ThreadOpened, isNew: boolean): RunningThread {
-  const { id } = answer.thread;
-  const runs = { model: answer.model, effort: answer.reasoningEffort };
-  server.open.set(id, { openedOn: openedOn(options), ...runs });
-  return { id, ...runs, isNew };
+  const { model, thread } = answer;
+  server.open.set(thread.id, { openedOn: openedOn(options), model });
+  return { id: thread.id, model, isNew };
 }
 
 /** What it says of a thread it does not have */

@@ -1,8 +1,9 @@
 import type { AgentMode } from '../../provider.ts';
-import type { SettingsSchema } from '../../settings-schema.ts';
+import { MODEL_SETTINGS, type SettingsSchema } from '../../settings-schema.ts';
 
-/** What the CLI calls the mode in which it plans, and the one in which it asks for as little as it can */
+/** What the CLI calls the mode in which it plans, the one in which a model checks it, and the one in which it asks for the least */
 export const PLANNING = 'plan';
+export const AUTO = 'auto';
 export const BYPASS = 'bypassPermissions';
 
 export const claudeModes: readonly AgentMode[] = [
@@ -26,10 +27,10 @@ export const claudeModes: readonly AgentMode[] = [
     plans: true,
   },
   {
-    id: 'auto',
+    id: AUTO,
     label: 'Auto',
     means: 'asks nobody: a second model checks what it is about to do, and stops what you would not want',
-    settings: { permissionMode: 'auto' },
+    settings: { permissionMode: AUTO },
   },
   {
     id: 'everything',
@@ -52,20 +53,7 @@ export const claudeSettings: SettingsSchema = {
       'x-labels': Object.fromEntries(claudeModes.map(({ settings, label }) => [settings.permissionMode, label])),
       'x-under-message': true,
     },
-    model: {
-      type: 'string',
-      title: 'Model',
-      description: 'A short name such as opus or sonnet, or a full model name.',
-      'x-placeholder': "Claude Code's default",
-    },
-    effort: {
-      type: 'string',
-      title: 'Effort',
-      description: 'How much the model thinks before it answers. Not every model has every level.',
-      enum: ['low', 'medium', 'high', 'xhigh', 'max'],
-      'x-labels': { low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Very high', max: 'Highest' },
-      'x-placeholder': "Claude Code's default",
-    },
+    ...MODEL_SETTINGS,
     worktree: {
       type: 'boolean',
       title: 'Worktree',

@@ -6,6 +6,7 @@ import type { RequestAnswer } from '../../types.ts';
 import { connect, type AppServer, type Asker } from './app-server.ts';
 import { delayOf } from './delays.ts';
 import { reasonIn } from './failures.ts';
+import { readOffer, runOf, type Run } from './models.ts';
 import { UNANSWERED, type CodexItem, type CodexNotification, type CodexRequest, type TurnOptions, type UserInput } from './protocol.ts';
 import { asksNothing, requestFor, resultOf } from './requests.ts';
 import { sandboxPolicyOf, type CodexSettings } from './settings.ts';
@@ -34,18 +35,22 @@ export async function compact(session: SessionAt, sink: TurnSink): Promise<Runni
   const server = await connect();
   const thread = await reopenThread(server, session);
   const conversation = converse(server, thread, session, sink);
-  await conversation.begin(() => server.request('thread/compact/start', { threadId: thread.id }));
+  await conversation.begin(async (options) => {
+    // It takes none of them with what asks for the summary
+    await server.request('thread/settings/update', { threadId: thread.id, ...options });
+    await server.request('thread/compact/start', { threadId: thread.id });
+  });
   return conversation;
 }
 
 interface Conversation extends RunningTurn {
-  /** Has the server start a turn. Rejects where it does not take it up */
-  begin(start: () => Promise<unknown>): Promise<void>;
+  /** Has the server start a turn, on what the session is set to by then. Rejects where it does not take it up */
+  begin(start: (options: TurnOptions) => Promise<unknown>): Promise<void>;
   say(input: UserInput[]): Promise<void>;
 }
 
 /** Hears the thread to the end of the app's turn, and tells it what the user answers */
-function converse(server: AppServer, { id: threadId, ...runsOn }: RunningThread, session: SessionInput, sink: TurnSink): Conversation {
+function converse(server: AppServer, { id: threadId, model: opened }: RunningThread, session: SessionInput, sink: TurnSink): Conversation {
   const settings = () => session.settings() as unknown as CodexSettings;
   const tools = createToolReader(sink);
   /** What the server calls its turns so far, by which this one is dropped from the thread again */
@@ -156,26 +161,28 @@ function converse(server: AppServer, { id: threadId, ...runsOn }: RunningThread,
   };
 
   const forget = server.listen(threadId, { heard, used: createTokenCounter(sink), asked: ask, gone: fail });
-  sink.session({ ref: threadId, cwd: session.cwd, model: runsOn.model });
+  sink.session({ ref: threadId, cwd: session.cwd });
 
-  const begin = async (start: () => Promise<unknown>) => {
+  const begin = async (start: (options: TurnOptions) => Promise<unknown>) => {
     starting = Promise.withResolvers();
     made = '';
     problem = undefined;
+    const now = settings();
+    reviewer = now.approvals;
+    isPlanning = now.planning;
     try {
-      await start();
+      const { run, runsOn } = runOf(await readOffer(server, session), { ...now, model: now.model || opened });
+      sink.runsOn(runsOn);
+      await start(optionsOf(session, now, run));
+      const open = server.open.get(threadId);
+      if (open) open.model = run.model;
     } catch (error) {
       startIsOver();
       if (turns.length === 0) forget();
       throw error;
     }
   };
-  const say = (input: UserInput[]) => {
-    const now = settings();
-    reviewer = now.approvals;
-    isPlanning = now.planning;
-    return begin(() => server.request('turn/start', { threadId, input, ...optionsOf(session, now, runsOn) }));
-  };
+  const say = (input: UserInput[]) => begin((options) => server.request('turn/start', { threadId, input, ...options }));
 
   return {
     begin,
@@ -210,10 +217,8 @@ function converse(server: AppServer, { id: threadId, ...runsOn }: RunningThread,
 const textInput = (text: string): UserInput => ({ type: 'text', text });
 const imageInput = ({ mimeType, data }: TurnImage): UserInput => ({ type: 'image', url: `data:${mimeType};base64,${data}` });
 
-/** What a turn runs on. A thread stays in the mode it was last in, so each turn says which: planning, or not */
-function optionsOf({ cwd, addDirs }: SessionInput, settings: CodexSettings, runsOn: Pick<RunningThread, 'model' | 'effort'>): TurnOptions {
-  const model = settings.model || runsOn.model;
-  const effort = settings.effort || runsOn.effort;
+/** What a turn is told. A thread stays in the mode it was last in, so each says which: planning, or not */
+function optionsOf({ cwd, addDirs }: SessionInput, settings: CodexSettings, { model, effort, serviceTier }: Run): TurnOptions {
   if (!model && settings.planning) {
     throw new Error("Codex didn't say which model it uses, and it can't plan without one. Choose a model under the message.");
   }
@@ -221,12 +226,13 @@ function optionsOf({ cwd, addDirs }: SessionInput, settings: CodexSettings, runs
     cwd,
     ...(model && { model }),
     ...(effort && { effort }),
+    serviceTier,
     approvalsReviewer: settings.approvals,
     sandboxPolicy: sandboxPolicyOf(settings, addDirs),
     ...(model && {
       collaborationMode: {
         mode: settings.planning ? 'plan' : 'default',
-        settings: { model, reasoning_effort: effort || null, developer_instructions: null },
+        settings: { model, reasoning_effort: effort ?? null, developer_instructions: null },
       },
     }),
   };

@@ -1,6 +1,6 @@
 <template>
-  <Menu :items="items">
-    <ContextMenu :items="[{ heading }, ...ofNewThreads]" :label="heading">
+  <Menu :items="items" @update:open="(isOpen) => isOpen && emit('open')">
+    <ContextMenu :items="[{ heading }, ...ofNewThreads]" :label="heading" @open="emit('open')">
       <Button :variant="isWarning ? 'soft' : 'ghost'" :tone="isWarning ? 'warning' : 'neutral'" class="min-w-0 !rounded-none">
         <span class="truncate"><slot /></span>
         <ChevronDown :size="14" class="shrink-0" aria-hidden="true" />
@@ -25,6 +25,8 @@ const { of } = defineProps<{
   /** What is chosen now is to be seen to be dangerous */
   isWarning?: boolean;
 }>();
+/** Either of its menus opens */
+const emit = defineEmits<{ open: [] }>();
 defineSlots<{ default(): unknown }>();
 
 const heading = computed(() => `${of} for new threads`);

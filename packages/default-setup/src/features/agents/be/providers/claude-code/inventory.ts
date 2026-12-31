@@ -1,32 +1,58 @@
-// What Claude Code has in a folder, as it says before it is told anything: what a message may begin with there, and its agents.
+// What Claude Code has in a folder, as it says before it is told anything: what a message may begin with there, its agents, and
+// its models, which are read in `models.ts`.
 import { describeEnd, hearLines, startAgent } from '../../agent-process.ts';
 import type { FoundSkills, SessionFolder } from '../../provider.ts';
 import { assertNewEnough } from '../../versions.ts';
 import { claude, claudeEnv, foldersFor, INITIALIZE, NO_HOOKS, sourcesFor, STREAMING } from './program.ts';
 import type { ClaudeLine, ControlResponseLine, Inventory } from './protocol.ts';
 
+/** What it answers to a request */
+type Answer = ControlResponseLine['response'];
+
+/** What is in one, where it took the request */
+export function contentOf<Content>(answer: Answer): Content {
+  if (answer.subtype === 'error') throw new Error(answer.error);
+  return answer.response as Content;
+}
+
+/** What it is asked beside what it has, by names of the caller's own, and what it is started with for that */
+interface Asking<Name extends string> {
+  settings?: string[];
+  also?: Readonly<Record<Name, { subtype: string; [field: string]: unknown }>>;
+}
+
 /**
  * Asks it. No hook runs for that, and no server. What else a folder may name is a program that has a key for it, which it runs
  * only where its user trusts the folder. Without one it says what its user has
  */
-export async function inventoryIn(folder: SessionFolder | undefined, signal: AbortSignal): Promise<Inventory> {
+export async function inventoryIn<Name extends string = never>(
+  folder: SessionFolder | undefined,
+  signal: AbortSignal,
+  { settings = NO_HOOKS, also = {} as Record<Name, never> }: Asking<Name> = {},
+): Promise<{ inventory: Inventory; answers: Record<Name, Answer> }> {
   const at = folder ?? { cwd: undefined, trustsRepository: false, addDirs: [], filesAlone: [] };
-  const args = [...STREAMING, ...sourcesFor(at), ...NO_HOOKS, '--strict-mcp-config', ...foldersFor(at)];
+  const args = [...STREAMING, ...sourcesFor(at), ...settings, '--strict-mcp-config', ...foldersFor(at)];
   const cli = await startAgent(claude, args, { cwd: at.cwd, env: claudeEnv, signal });
   const callOff = cli.endUnlessWorking();
-  let answer: ControlResponseLine['response'] | undefined;
+  const waiting = new Set(Object.keys(also));
+  const answers: Record<string, Answer> = {};
+  let first: Answer | undefined;
   cli.write(INITIALIZE);
   await hearLines(claude, cli, (line: ClaudeLine) => {
     if (line.type !== 'control_response') return;
-    answer = line.response;
-    void cli.close();
+    const { request_id: id } = line.response;
+    if (id === INITIALIZE.request_id) {
+      first = line.response;
+      for (const [name, request] of Object.entries(also)) cli.write({ type: 'control_request', request_id: name, request });
+    } else if (waiting.delete(id)) answers[id] = line.response;
+    if (waiting.size === 0 || first?.subtype === 'error') void cli.close();
   });
   callOff();
   signal.throwIfAborted();
-  const inventory = answer?.subtype === 'success' ? (answer.response as unknown as Inventory) : undefined;
+  const inventory = first?.subtype === 'success' ? (first.response as unknown as Inventory) : undefined;
   await assertNewEnough(claude, inventory?.claude_code_version, signal);
-  if (inventory) return inventory;
-  throw new Error(answer?.subtype === 'error' ? answer.error : describeEnd(claude, await cli.gone));
+  if (inventory && waiting.size === 0) return { inventory, answers };
+  throw new Error(first?.subtype === 'error' ? first.error : describeEnd(claude, await cli.gone));
 }
 
 /** What is said with what it has in a folder, where some of that may be left out */
@@ -50,7 +76,7 @@ const OF_NO_USE_HERE: ReadonlySet<string> = new Set([
   'heapdump',
   '__remote-workflow',
   'workflow-launch-exec',
-  // They set the process that they are told to, which ends with the turn, or something that the session's panel sets
+  // They set the process that they are told to, which ends with the turn, or something that is chosen under the message
   'autocompact',
   'auto-mode-setup',
   'effort',
@@ -65,9 +91,9 @@ const OF_NO_USE_HERE: ReadonlySet<string> = new Set([
 ]);
 
 export async function skillsIn(folder: SessionFolder | undefined, signal: AbortSignal): Promise<FoundSkills> {
-  const { commands } = await inventoryIn(folder, signal);
+  const { inventory } = await inventoryIn(folder, signal);
   return {
-    skills: commands
+    skills: inventory.commands
       .filter(({ name, builtin }) => !builtin || !OF_NO_USE_HERE.has(name))
       .map(({ name, description, argumentHint }) => ({ name, description, ...(argumentHint && { usage: argumentHint }) })),
     without: leftOut(folder),

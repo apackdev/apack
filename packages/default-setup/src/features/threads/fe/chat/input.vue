@@ -94,11 +94,26 @@
           />
           <div
             role="group"
-            aria-label="Agent and mode"
+            aria-label="Agent, model and mode"
             class="inline-flex min-w-0 divide-x divide-line overflow-hidden rounded-lg border border-line"
           >
             <AgentPicker ref="agentPicker" :agent="where.agent" @choose="emit('choose', $event)" />
-            <ModePicker ref="modePicker" :chosen="chosen" :is-working="isWorking" @choose="emit('choose', $event)" />
+            <ModelPicker
+              :chosen="chosen"
+              :found="models"
+              :note="modelsNote"
+              :is-working="isWorking"
+              @look="lookForModels"
+              @choose="emit('choose', $event)"
+            />
+            <ModePicker
+              ref="modePicker"
+              :chosen="chosen"
+              :without="models.withoutModes"
+              :is-working="isWorking"
+              @look="lookForModels"
+              @choose="emit('choose', $event)"
+            />
           </div>
         </div>
 
@@ -129,6 +144,7 @@ import IconButton from '@apackdev/ui/design/IconButton';
 import Menu, { type MenuItem } from '@apackdev/ui/design/Menu';
 import Tooltip from '@apackdev/ui/design/Tooltip';
 import { imagePaste } from '#extensions/tiptap/image-paste.ts';
+import { useAgentModels } from '#features/agents/agent-models.ts';
 import type { Choice, Where } from '#features/agents/be/agents.ts';
 import type { Chosen } from '#features/agents/be/views.ts';
 import { useFeature, useSettings } from '#generated/fe.ts';
@@ -145,6 +161,7 @@ import { useSpeechRecognition } from './composables/useSpeechRecognition.ts';
 import FileBlock from './FileBlock.vue';
 import FolderLine from './FolderLine.vue';
 import ImageThumbnail from './ImageThumbnail.vue';
+import ModelPicker from './ModelPicker.vue';
 import ModePicker from './ModePicker.vue';
 import QuickPrompts from './QuickPrompts.vue';
 import StatusIndicator from './status-indicator.vue';
@@ -303,6 +320,8 @@ watch(
 );
 
 // ─── Who answers ────────────────────────────────────────────────────
+const { found: models, note: modelsNote, look: lookForModels } = useAgentModels(() => props.where);
+
 /** In the text, Shift+Tab takes the next mode. On the buttons around it, it goes back to the one before */
 function takeNextMode(event: KeyboardEvent) {
   if (!(event.target as HTMLElement).closest('.ProseMirror')) return;

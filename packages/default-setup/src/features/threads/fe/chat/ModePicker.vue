@@ -1,5 +1,7 @@
 <template>
-  <ChoiceMenu of="Mode" :items="toModes" :of-new-threads="toModesOfNewThreads" :is-warning="now?.unasked">{{ label }}</ChoiceMenu>
+  <ChoiceMenu of="Mode" :items="toModes" :of-new-threads="toModesOfNewThreads" :is-warning="now?.unasked" @open="emit('look')">
+    {{ label }}
+  </ChoiceMenu>
 </template>
 
 <script setup lang="ts">
@@ -13,12 +15,22 @@ import type { Chosen } from '#features/agents/be/views.ts';
 import ChoiceMenu from './ChoiceMenu.vue';
 
 /** How the agent works that the next message goes to: what it does unasked, and whether it plans first */
-const { chosen, isWorking } = defineProps<{
+const {
+  chosen,
+  without = {},
+  isWorking,
+} = defineProps<{
   /** Not known yet as the window opens */
   chosen?: Chosen;
+  /** The modes that it can't work in there, by their ids, each with why */
+  without?: Readonly<Record<string, string>>;
   isWorking: boolean;
 }>();
-const emit = defineEmits<{ choose: [choice: Choice] }>();
+const emit = defineEmits<{
+  choose: [choice: Choice];
+  /** Somebody looks at which there are */
+  look: [];
+}>();
 
 const { view } = useFeature('agents');
 const agents = view.agents();
@@ -34,9 +46,9 @@ const label = computed(() => now.value?.label ?? (modes.value.length > 0 ? 'Cust
 const rowsOf = (current: string | undefined, take: (mode: string) => void): MenuItem[] =>
   modes.value.map((mode) => ({
     label: mode.label,
-    description: `${mode.means.charAt(0).toUpperCase()}${mode.means.slice(1)}.`,
+    description: without[mode.id] ?? `${mode.means.charAt(0).toUpperCase()}${mode.means.slice(1)}.`,
     checked: mode.id === current,
-    disabled: chosen?.isModeHeld,
+    disabled: chosen?.isModeHeld || mode.id in without,
     run: () => take(mode.id),
   }));
 
@@ -64,7 +76,7 @@ defineExpose({
         text: `Until it is done, it stays in “${label.value}”. Type “/goal pause” to choose its mode.`,
       });
     }
-    const inTurn = modes.value.filter(({ unasked }) => !unasked);
+    const inTurn = modes.value.filter(({ id, unasked }) => !unasked && !(id in without));
     const next = inTurn[(inTurn.findIndex(({ id }) => id === chosen.mode) + 1) % inTurn.length];
     if (next && next.id !== chosen.mode) emit('choose', { mode: next.id });
   },

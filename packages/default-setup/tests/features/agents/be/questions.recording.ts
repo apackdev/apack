@@ -110,7 +110,7 @@ async function turnWith(args: string[], content: string): Promise<HeardTurn> {
   const { heard, sink } = listener();
   const settings = () => ({ permissionMode: 'default' });
   return Object.assign(heard, {
-    running: await converse({ cwd: work.folder, settings }, sink, { opening: { args, content } }),
+    running: await converse({ cwd: work.folder, settings }, sink, { opening: { args, content, isFast: false } }),
   });
 }
 
@@ -299,6 +299,12 @@ describe('Claude Code, asked', () => {
     await talk([], [goingInto('auto'), message('write a.txt words then run make it then say done')]);
   });
 
+  /** What it says of all its settings, those that hold among them */
+  const WHAT_HOLDS = asking({ subtype: 'get_settings' });
+  /** Has it say what it has and what holds, and whether it can go into the mode auto, told nothing but that it is to be in fast mode */
+  const hasSayWhatHolds = (args: string[] = []) =>
+    talk(['--settings', '{"disableAllHooks":true,"fastMode":true}', ...args], [WHAT_HOLDS, goingInto('auto')]);
+
   it.each([
     ['', {}],
     [
@@ -307,14 +313,33 @@ describe('Claude Code, asked', () => {
     ],
     [' where its user has set it to a model that it does not list', { model: 'fake-large' }],
     [' where its user has it offer some of its models alone', { availableModels: ['sonnet', 'haiku'] }],
-  ])(
-    'what it says that there is to choose from, told nothing but that it is to be in the mode auto and in fast mode%s',
-    async (_, settings) => {
-      work.needsReal();
-      await ownSettings(settings);
-      await talk([...IN_AUTO, '--settings', '{"disableAllHooks":true,"fastMode":true}'], []);
-    },
-  );
+    [' where its user has set how much it is to think', { effortLevel: 'low' }],
+    [' where its user has set it to a model by its whole name', { model: 'claude-sonnet-5-5', effortLevel: 'max' }],
+  ])('what it says that there is to choose from, and what holds where nothing is chosen%s', async (_, settings) => {
+    work.needsReal();
+    await ownSettings(settings);
+    await hasSayWhatHolds();
+  });
+
+  it('what it says that holds in a folder that names a model, as it goes by that and as it does not', async () => {
+    work.needsReal();
+    await ownSettings({ model: 'opus', effortLevel: 'high' });
+    await put({ [join(work.folder, '.claude', 'settings.json')]: { model: 'haiku', effortLevel: 'low' } });
+    await hasSayWhatHolds();
+    await hasSayWhatHolds(['--setting-sources', 'user']);
+  });
+
+  it('what it says that holds where it was told a model, how much that is to think, and neither', async () => {
+    work.needsReal();
+    await ownSettings({ model: 'sonnet', effortLevel: 'low' });
+    for (const args of [
+      ['--model', 'default'],
+      ['--effort', 'max'],
+      ['--model', 'haiku', '--effort', 'max'],
+      ['--model', 'no-such-model'],
+    ])
+      await hasSayWhatHolds(args);
+  });
 
   it.each([
     ['plan', 'acceptEdits'],
@@ -403,9 +428,9 @@ describe('Claude Code, asked', () => {
   ])('what it says of its models, and what it asks one on, where it is told %s', async (_, settings, args) => {
     work.needsReal();
     await ownSettings(settings);
-    const session = await talk(args, [message('say done')]);
+    const session = await talk(args, [WHAT_HOLDS, message('say done')]);
     // What a session was started on, a turn that is told nothing of it goes on in
-    await talk(['--resume', session], [message('say done')]);
+    await talk(['--resume', session], [WHAT_HOLDS, message('say done')]);
   });
 
   it.each(['acceptEdits', 'bypassPermissions'])('what becomes of what it has asked, as the mode %s is set', async (mode) => {
@@ -950,7 +975,7 @@ async function codexTurn(
   });
   const sandboxPolicy: SandboxPolicy =
     sandbox === 'read-only' ? { type: 'readOnly' } : { type: 'workspaceWrite', writableRoots: [], networkAccess: false };
-  await server.request('turn/start', { threadId, cwd, input, approvalsReviewer: 'user', sandboxPolicy });
+  await server.request('turn/start', { threadId, cwd, input, serviceTier: null, approvalsReviewer: 'user', sandboxPolicy });
   await over.promise;
   return threadId;
 }
@@ -981,7 +1006,10 @@ describe('Codex, asked', () => {
     await refuse(await takeTurn(codexAgent, work.folder, everything(), { settings }));
   });
 
-  /** Turns of a thread, one after another, each started with what is said of it. One that it does not start is passed over */
+  /**
+   * Turns of a thread, one after another, each started with what is said of it, and with no more than that: the app says each time
+   * how fast one is to be. One that it does not start is passed over
+   */
   async function turnsWith(each: Array<Partial<TurnOptions>>): Promise<void> {
     const server = await connect();
     const opened = { cwd: work.folder, sandbox: 'workspace-write', approvalsReviewer: 'user', config: {} };
@@ -998,7 +1026,7 @@ describe('Codex, asked', () => {
       const input: UserInput[] = [{ type: 'text', text: 'say done' }];
       const sandboxPolicy: SandboxPolicy = { type: 'workspaceWrite', writableRoots: [], networkAccess: false };
       const always = { threadId, input, cwd: work.folder, approvalsReviewer: 'user', sandboxPolicy };
-      const isStarted = await server.request('turn/start', { ...always, ...options }).then(
+      const isStarted = await server.request('turn/start', { ...always, ...options } as typeof always & TurnOptions).then(
         () => true,
         () => false,
       );

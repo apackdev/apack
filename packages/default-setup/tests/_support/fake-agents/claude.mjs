@@ -104,11 +104,16 @@ const settingsIn = (file) => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(f
 
 /** Whether it goes by what the folder has for it. It can be told to go by what its user has alone */
 const goesByFolder = () => option('--setting-sources') !== 'user';
+const inFolder = (...names) => (goesByFolder() ? settingsIn(path.join(process.cwd(), ...names)) : {});
+
+const settingsOfFolder = () => [inFolder('.claude', 'settings.json'), inFolder('.claude', 'settings.local.json')];
+
+/** What is set where it works, by its user and by the folder. The last goes before the others */
+const settingsHere = () => [ownSettings(), ...settingsOfFolder()];
 
 /** Runs what its user's settings and those of the folder name, as the CLI does where it has no terminal to ask in: before it is told anything */
 function runWhatIsNamed() {
-  const inFolder = (...names) => (goesByFolder() ? settingsIn(path.join(process.cwd(), ...names)) : {});
-  const settings = [ownSettings(), inFolder('.claude', 'settings.json'), inFolder('.claude', 'settings.local.json')];
+  const settings = settingsHere();
   const hasHooks = settingsGiven().disableAllHooks !== true;
   const hooks = settings.flatMap(({ hooks }) => (hasHooks && hooks?.SessionStart) || []).flatMap(({ hooks }) => hooks);
   // Those of a folder it leaves out where it is told to take none but what it is given, which is none here
@@ -158,8 +163,59 @@ const BUILT_IN = [
   ['init', 'Writes down what the project is', ''],
 ];
 
+// ─── Its models ──────────────────────────────────────────────────────────────
+
+const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
+const modelCalled = (value, resolvedModel, displayName, description, more = {}) => ({
+  value,
+  resolvedModel,
+  displayName,
+  description,
+  supportsEffort: true,
+  supportedEffortLevels: EFFORTS,
+  supportsAutoMode: true,
+  ...more,
+});
+/** Those that it has, by the short names it has for them. The first is whichever of the others is the one to begin with */
+const MODELS = [
+  modelCalled('default', 'fake-claude', 'Default (recommended)', 'Use the default model (currently Fake 5)', { supportsFastMode: true }),
+  modelCalled('fake', 'fake-claude', 'Fake', 'Fake 5 · Best for everyday tasks', { supportsFastMode: true }),
+  modelCalled('mini', 'fake-claude-mini', 'Mini', 'Mini 5 · Fastest for quick answers', { supportedEffortLevels: EFFORTS.slice(0, 3) }),
+];
+const isCalled = (name) => (model) => model.value === name || model.resolvedModel === name;
+
+/** The model that is set where it works */
+const modelSet = () => settingsHere().findLast(({ model }) => model)?.model;
+
+/** Those that it lists: what its user may use, and the one that it was told of where it doesn't know that */
+function modelsListed() {
+  const { availableModels } = ownSettings();
+  const mayUse = MODELS.filter(({ value }) => value === 'default' || !availableModels || availableModels.includes(value));
+  const name = option('--model') ?? modelSet() ?? 'default';
+  return MODELS.some(isCalled(name)) ? mayUse : [...mayUse, modelCalled(name, name, name, 'Custom model')];
+}
+
+/** What it runs on. A session stays on the model that it was `on`, and takes the rest anew each time that it is gone on with */
+function runningOn(on) {
+  const name = option('--model') ?? on ?? modelSet() ?? 'default';
+  const { resolvedModel: model, supportedEffortLevels: efforts, supportsFastMode } = MODELS.find(isCalled(name)) ?? modelCalled(name, name);
+  // How much its user has it think in every folder it applies to some of its models alone, and to none of these
+  const wanted = option('--effort') ?? settingsOfFolder().findLast(({ effortLevel }) => effortLevel)?.effortLevel ?? 'medium';
+  const isTold = settingsGiven().fastMode === true;
+  const mayBeFast = modelsListed().some((listed) => listed.value !== 'default' && listed.supportsFastMode);
+  const why = isTold ? (mayBeFast ? undefined : 'model_not_allowed') : 'sdk_opt_in_required';
+  const isFast = !why && supportsFastMode === true;
+  return {
+    model,
+    // Of one that it hasn't got it makes the most that it has
+    effort: efforts.includes(wanted) ? wanted : efforts.at(-1),
+    isFast,
+    speed: { fast_mode_state: isFast ? 'on' : 'off', ...(why && { fast_mode_disabled_reason: why }) },
+  };
+}
+
 /** What it has where it was started, as it answers when it is told that a conversation begins */
-function inventory() {
+function inventory({ speed }) {
   const own = ownCommands().map(({ name, description, 'argument-hint': argumentHint = '', ending }) => ({
     name,
     description: description + ending,
@@ -171,6 +227,8 @@ function inventory() {
   return {
     commands: [...own, ...others.map(([name, description, argumentHint]) => ({ name, description, argumentHint, builtin: true }))],
     agents: [{ name: 'general-purpose', description: 'Does whatever it is told' }, ...agents],
+    models: modelsListed(),
+    ...speed,
     ...(!isForgotten('claude_code_version') && { claude_code_version: VERSION }),
   };
 }
@@ -295,6 +353,7 @@ function converse() {
       lines = lines.slice(0, index + 1);
     }
   }
+  const runs = runningOn(lines.findLast(({ message }) => message?.model)?.message.model);
   /** Whether it has said by now that nothing checks what it does where it is to ask nobody */
   let hasWarned = false;
   const goesOn = resumed && !has('--fork-session');
@@ -332,8 +391,12 @@ function converse() {
         const { subtype, mode: next } = message.request;
         const respond = (response) => emit({ type: 'control_response', response: { request_id: message.request_id, ...response } });
         if (isForgotten(subtype)) respond({ subtype: 'error', error: `Unsupported control request subtype: ${subtype}` });
-        else if (subtype === 'initialize') respond({ subtype: 'success', response: inventory() });
-        else if (whyNotInto(next)) respond({ subtype: 'error', error: `Cannot set permission mode to ${next}${whyNotInto(next)}` });
+        else if (subtype === 'initialize') respond({ subtype: 'success', response: inventory(runs) });
+        else if (subtype === 'get_settings') {
+          const { model, effort } = runs;
+          const set = modelSet();
+          respond({ subtype: 'success', response: { effective: { ...(set && { model: set }) }, sources: [], applied: { model, effort } } });
+        } else if (whyNotInto(next)) respond({ subtype: 'error', error: `Cannot set permission mode to ${next}${whyNotInto(next)}` });
         else {
           respond({ subtype: 'success', response: { mode: next } });
           goInto(next);
@@ -368,9 +431,10 @@ function converse() {
       subtype: 'init',
       session_id: id,
       cwd: process.cwd(),
-      model: option('--model') ?? 'fake-claude',
+      model: runs.model,
       permissionMode: mode,
       tools: [],
+      ...runs.speed,
     });
   /** Keeps a message of the user's, and says it back where it was started to */
   const take = (content, uuid = randomUUID(), more = {}) => {
@@ -387,7 +451,7 @@ function converse() {
     take(message.content, uuid, { queueTranscriptOnly: true });
     const nothing = { duration_ms: 0, num_turns: 0, result: '', total_cost_usd: cost, model_usage_since_last_result: {} };
     const about = uuid && { user_message_uuid: uuid, user_message_uuids: [uuid] };
-    emit({ type: 'result', subtype: 'success', is_error: false, session_id: id, ...nothing, ...about });
+    emit({ type: 'result', subtype: 'success', is_error: false, session_id: id, ...nothing, ...runs.speed, ...about });
   }
 
   /** Told that nothing more comes, it ends once nothing is left to do */
@@ -467,7 +531,11 @@ function converse() {
   const NOTHING = { answers: 0, words: 0, thought: 0 };
   let own = { ...NOTHING };
   let ofAgents = { ...NOTHING };
-  const answered = (by) => (by ? ofAgents : own).answers++;
+  const answered = (by) => {
+    (by ? ofAgents : own).answers++;
+    const { model, effort, isFast } = runs;
+    note({ model: { on: { model, effort, ...(isFast && { speed: 'fast' }) } } });
+  };
   /** What is left to do of the script after the last step that took a tool, from where its model goes on as it is asked again */
   let left = [];
 
@@ -532,7 +600,7 @@ function converse() {
   /** Takes a turn over a message, or one more over it as its model `hears` what came of something in the background */
   async function turn(taken, { hears = false } = {}) {
     const started = Date.now();
-    const model = option('--model') ?? 'fake-claude';
+    const { model } = runs;
     const { above } = taken;
     const { content } = taken.message;
     const text = textIn(content);
@@ -569,6 +637,7 @@ function converse() {
         },
         total_cost_usd: cost,
         model_usage_since_last_result: answers > 0 ? { [model]: used } : {},
+        ...runs.speed,
         ...outcome,
       });
       own = { ...NOTHING };

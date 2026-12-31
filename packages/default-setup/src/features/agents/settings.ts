@@ -17,6 +17,24 @@ export const settings = {
           help: "What the agent may do without asking, and whether it plans first. When it isn't set, it edits files in its folder and asks about the rest.",
         }),
       ),
+      model: optional(
+        text({
+          label: 'Model for new threads',
+          help: "The model that answers. When it isn't set, the one in the agent's own settings.",
+        }),
+      ),
+      effort: optional(
+        text({
+          label: 'Effort for new threads',
+          help: "How much the model thinks before it answers. When it isn't set, as much as the agent has it think.",
+        }),
+      ),
+      fast: optional(
+        bool({
+          label: 'Fast mode for new threads',
+          help: 'Whether the model answers faster, for more. Not every model can.',
+        }),
+      ),
     }),
     {
       label: 'Agents',

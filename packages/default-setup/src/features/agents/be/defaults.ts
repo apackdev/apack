@@ -1,4 +1,4 @@
-// What is meant where nobody said it: which agent, and the mode it is in.
+// What is meant where nobody said it: which agent, and how that one works.
 import { settingsOf } from '#generated/settings.ts';
 import type { AgentMode, AgentProvider } from './provider.ts';
 import { agentProviders } from './providers/index.ts';
@@ -16,8 +16,13 @@ export const agentOfShortAnswers = (): AgentProvider => firstThatIsOn(settings()
 
 /** What an agent is set to in a thread that it is new in: all that the user had new threads start with */
 export function settingsOfNewThreads(provider: AgentProvider): Record<string, unknown> {
-  const { mode } = settings().agents[provider.id] ?? {};
-  return { ...modeCalled(provider, mode)?.settings };
+  const { mode, model, effort, fast } = settings().agents[provider.id] ?? {};
+  return {
+    ...modeCalled(provider, mode)?.settings,
+    ...(model && { model }),
+    ...(effort && { effort }),
+    ...(fast !== undefined && { fast }),
+  };
 }
 
 /** The mode in which an agent carries out a plan where nobody says: the one of new threads, or its own where that one plans */

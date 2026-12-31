@@ -86,6 +86,8 @@ export interface AgentProvider {
    * Without a folder it has its user's alone
    */
   skillsIn(folder: SessionFolder | undefined, signal: AbortSignal): Promise<FoundSkills>;
+  /** The models it can be set to there, and what it goes by where nobody chooses. It is asked in the same way */
+  modelsIn(folder: SessionFolder | undefined, signal: AbortSignal): Promise<FoundModels>;
   /** What the user may type for the app to do that no other agent has, by name. What there is for each agent is in `slash-commands.ts` */
   readonly commands: Readonly<Record<string, AgentCommand>>;
   /** The user's own configuration of it, which holds wherever it is started */
@@ -133,6 +135,38 @@ export interface FoundSkills {
   skills: AgentSkill[];
   /** Which others there may be, and why they are not among these: a sentence for the user */
   without?: string;
+}
+
+/**
+ * A model that an agent can be set to. Every agent's settings have `model`, which is the id of one, `effort`, which is one of its
+ * efforts, and `fast`. Whatever of these is not set, the agent decides
+ */
+export interface AgentModel {
+  readonly id: string;
+  readonly label: string;
+  readonly description?: string;
+  /** What a turn says that it runs on with this one, where that isn't the id: a short name may stand for whichever is the latest */
+  readonly runs?: string;
+  /** What the one is called that it stands for at present, where its label doesn't say which */
+  readonly standsFor?: string;
+  /** How much it can think before it answers, from the least on */
+  readonly efforts: readonly string[];
+  /** How much it thinks there where nobody says, as far as the agent tells */
+  readonly effort?: string;
+  /** What its fast mode gives and takes, where it has one: a sentence for the user */
+  readonly fast?: string;
+  /** It is in that there where nobody says */
+  readonly isFast?: true;
+}
+
+export interface FoundModels {
+  models: AgentModel[];
+  /** The one it goes by there where nobody chose, by its id; absent where it doesn't say */
+  own?: string;
+  /** Why none of them can be in its fast mode there, whichever has one: a sentence for the user */
+  withoutFast?: string;
+  /** The modes that it can't work in there, by their ids, each with why: a sentence for the user */
+  withoutModes?: Readonly<Record<string, string>>;
 }
 
 /** A key is a name in the configuration, or a path to one that is inside another: `sandbox.network` */
@@ -228,7 +262,9 @@ export type AskedRequest = PermissionRequest | Omit<PlanRequest, 'artifactId' | 
 /** Where a provider says what a turn does, as it does it. Nothing is heard after `ended` */
 export interface TurnSink {
   /** The session the turn is in, once it is known, and again whenever the agent moves it */
-  session(session: { ref: string; cwd?: string; model?: string }): void;
+  session(session: { ref: string; cwd?: string }): void;
+  /** What answers in it, as far as the agent says */
+  runsOn(on: RunsOn): void;
   /**
    * It starts a new session in place of the one it was to go on with, and is told what was said. `why` is what kept it
    * from that one, absent where it no longer has it
@@ -258,6 +294,18 @@ export interface TurnSink {
   delayed(by?: TurnDelay): void;
   usage(usage: { tokens?: TurnUsage; cost?: number; window?: ContextWindow }): void;
   ended(end: TurnEnd): void;
+}
+
+/** What a turn runs on. What is left out was not said */
+export interface RunsOn {
+  /** The model, as the agent calls it */
+  model?: string;
+  /** How much that thinks */
+  effort?: string;
+  /** Whether it is in its fast mode */
+  fast?: boolean;
+  /** Why it isn't, though it is set to be: a sentence for the user */
+  withoutFast?: string;
 }
 
 export type TurnEnd = { outcome: 'done' | 'stopped' } | { outcome: 'failed'; error: string };

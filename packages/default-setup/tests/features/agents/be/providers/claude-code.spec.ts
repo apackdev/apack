@@ -6,10 +6,11 @@ import { homedir } from 'node:os';
 import { dirname, join, posix, sep } from 'node:path';
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { settles } from '@apackdev/sdk/testing';
-import type { SessionAt, SessionFolder } from '#features/agents/be/provider.ts';
+import type { RunsOn, SessionAt, SessionFolder } from '#features/agents/be/provider.ts';
 import { windowIn } from '#features/agents/be/providers/claude-code/context.ts';
 import { claudeCode } from '#features/agents/be/providers/claude-code/index.ts';
-import type { PermissionResult, PermissionUpdate, ToolRequest } from '#features/agents/be/providers/claude-code/protocol.ts';
+import { speedOf } from '#features/agents/be/providers/claude-code/models.ts';
+import type { PermissionResult, PermissionUpdate, SpeedSaid, ToolRequest } from '#features/agents/be/providers/claude-code/protocol.ts';
 import { rulesToRead } from '#features/agents/be/providers/claude-code/rules.ts';
 import { summaryOf } from '#features/agents/be/providers/claude-code/tools.ts';
 import { settingsOf } from '#features/agents/be/settings-schema.ts';
@@ -30,7 +31,7 @@ import {
   type TunableTurn,
 } from '../_support/agents-at-work.ts';
 import { chatWith, scope } from '../_support/chats.ts';
-import { claudeFilesOf, put, tidyIn, tracesIn } from '../_support/named-programs.ts';
+import { claudeFilesOf, modelIn, put, tidyIn, tracesIn } from '../_support/named-programs.ts';
 import { repositoryAt } from '../_support/repository-folder.ts';
 
 const work = agentsAtWork();
@@ -679,6 +680,7 @@ describe('a folder that is not trusted', () => {
       await claudeCode.rewindFiles!(session, message);
       const rewound = await ran();
       await claudeCode.skillsIn(session, signal);
+      await claudeCode.modelsIn(session, signal);
       await claudeCode.commands.agents.run([], session, signal);
       return { read, rewound, listed: await ran() };
     };
@@ -873,6 +875,78 @@ describe('what it has of its own', () => {
   });
 });
 
+describe('the models that it has', () => {
+  const found = (folder: SessionFolder | undefined = { cwd: work.folder, ...PLAIN_SESSION }) => claudeCode.modelsIn(folder, signal);
+  const usersOwn = (settings: object) => put({ [join(process.env.CLAUDE_CONFIG_DIR!, 'settings.json')]: settings });
+
+  it('are each called by its whole name, and the one that it begins with says which it stands for', async () => {
+    const { models, own } = await found();
+    const [first, ...others] = models;
+    expect(first.id).toBe(own);
+    expect(first.standsFor).toBe(others.find(({ runs }) => runs === first.runs)!.label);
+    for (const { label, description, standsFor } of others) {
+      expect(label).toMatch(/^\w+ \d/);
+      expect(description).toMatch(/./);
+      expect(description).not.toContain(label);
+      expect(standsFor).toBeUndefined();
+    }
+  });
+
+  it('are with the one that is set, whether or not it knows that', async () => {
+    const before = await found();
+    await usersOwn({ model: 'fake-large' });
+    const { models, own } = await found();
+    expect(own).toBe('fake-large');
+    expect(models.map(({ id }) => id)).toEqual([...before.models.map(({ id }) => id), 'fake-large']);
+    expect(models.at(-1)).toMatchObject({ label: 'fake-large', effort: expect.stringMatching(/./) });
+  });
+
+  it('are what its user has alone where no folder is chosen yet', async () => {
+    const { models, own } = await found();
+    // It is started in their home folder then, whose files count as those of any other
+    await put(modelIn(homedir(), { id: models.at(-1)!.id, effort: 'low' }));
+    expect(await claudeCode.modelsIn(undefined, signal)).toMatchObject({ own });
+  });
+
+  it('are none that answers fast where its user may use none that can, which it says', async () => {
+    const slow = (await found()).models.flatMap(({ id, fast }) => (fast ? [] : [id]));
+    await usersOwn({ availableModels: slow });
+    const { models, withoutFast } = await found();
+    expect(models.slice(1).map(({ id }) => id)).toEqual(slow);
+    expect(withoutFast).toBe('None of the models you may use has it.');
+    const heard = await finished('say done', { settings: { fast: true } });
+    expect(heard.runsOn).toMatchObject({ fast: false, withoutFast });
+  });
+
+  it('are with the modes that it can not be in, and why', async () => {
+    expect(await found()).not.toHaveProperty('withoutModes');
+    await usersOwn({ permissions: { disableAutoMode: 'disable' } });
+    expect((await found()).withoutModes).toEqual({ auto: 'Auto mode disabled by settings.' });
+  });
+
+  it.each<[string, SpeedSaid, boolean, RunsOn]>([
+    ['where it is', { fast_mode_state: 'on' }, true, { fast: true }],
+    ['until it may be so again, at its limit', { fast_mode_state: 'cooldown' }, true, { fast: true }],
+    ['where it was not to be', { fast_mode_state: 'off', fast_mode_disabled_reason: 'sdk_opt_in_required' }, false, { fast: false }],
+    ['where nothing is said of it', {}, true, {}],
+    ['before it knows', { fast_mode_state: 'off', fast_mode_disabled_reason: 'pending' }, true, {}],
+    [
+      'with a reason in words, where there are any for it',
+      { fast_mode_state: 'off', fast_mode_disabled_reason: 'free' },
+      true,
+      { fast: false, withoutFast: 'It needs a paid plan.' },
+    ],
+    [
+      'without one where it has none',
+      { fast_mode_state: 'off', fast_mode_disabled_reason: 'network_error' },
+      true,
+      { fast: false, withoutFast: "It doesn't say why." },
+    ],
+  ])('are said to answer fast, or not to, %s', (_, said, isSet, speed) => {
+    expect(speedOf(said, isSet)).toEqual(speed);
+  });
+});
+
 describe('the mode it is in', () => {
   const started = (text: string, mode: string) => turn(text, { settings: inMode(claudeCode, mode) });
   /** Has it told that it is to go into a mode, as the user does while its turn is under way */
@@ -986,6 +1060,7 @@ describe('the mode it is in', () => {
   });
 
   it('is the one in which it can check nothing that it does, and keeps itself from it, with nobody signed in', async () => {
+    await writeFile(join(work.folder, 'notes.txt'), 'words');
     const heard = await started('read notes.txt then run make it then run make more then say done', 'auto');
     expect(await heard.ended).toEqual({ outcome: 'done' });
     expect([...heard.tools.values()].map(({ status }) => status)).toEqual(['ok', 'denied', 'denied']);

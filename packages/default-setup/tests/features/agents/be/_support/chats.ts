@@ -1,7 +1,7 @@
 // A chat with an agent as the app has it: what is said in it, its turns and what they ask, with a fake taking them.
 import { onTestFinished, vi } from 'vitest';
 import { settles, testRootEvents } from '@apackdev/sdk/testing';
-import { answer, changeSettings, choose, send, stop, type SendArgs } from '#features/agents/be/agents.ts';
+import { answer, changeSettings, choose, send, stop, type Choice, type SendArgs } from '#features/agents/be/agents.ts';
 import type { AgentProvider } from '#features/agents/be/provider.ts';
 import { claudeCode } from '#features/agents/be/providers/claude-code/index.ts';
 import { codexAgent } from '#features/agents/be/providers/codex/index.ts';
@@ -64,6 +64,7 @@ export function inThread(thread: IdOf, { id: agent }: AgentProvider) {
     say: (text: string, over: Partial<SendArgs> = {}) => send({ threadId: thread, agent, text, ...over }, { ...scope, client: 'window-1' }),
     stop: () => stop({ threadId: thread }),
     set: (change: Record<string, unknown>) => changeSettings({ threadId: thread, agent, change }, scope),
+    choose: (choice: Choice) => choose({ threadId: thread, agent, ...choice }, scope),
     /** Puts the agent in one of its modes, by its id */
     work: (mode: string) => choose({ threadId: thread, agent, mode }, scope),
     session: () => findSession(thread, agent)!,

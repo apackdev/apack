@@ -22,6 +22,8 @@ export interface CodexMethods {
   'thread/compact/start': { takes: { threadId: string }; answers: unknown };
   'thread/list': { takes: ThreadQuery; answers: { data: CodexThread[]; nextCursor?: string | null } };
   'thread/name/set': { takes: { threadId: string; name: string }; answers: unknown };
+  /** What the next turn of it is to run on, whatever that is */
+  'thread/settings/update': { takes: TurnOptions & { threadId: string }; answers: unknown };
   'turn/start': { takes: TurnOptions & { threadId: string; input: UserInput[] }; answers: unknown };
   /** Answers once the turn is stopped, which `turn/completed` says as well */
   'turn/interrupt': { takes: { threadId: string; turnId: string }; answers: unknown };
@@ -54,11 +56,19 @@ export interface ConfigLayer {
   disabledReason?: string | null;
 }
 
-interface CodexModel {
+export interface CodexModel {
   id: string;
   displayName?: string;
+  description?: string;
   isDefault?: boolean;
   hidden?: boolean;
+  /** From the least on */
+  supportedReasoningEfforts?: Array<{ reasoningEffort: string }>;
+  defaultReasoningEffort?: string;
+  /** How fast it can answer, but for its usual speed: each with what that gives and takes, for a person */
+  serviceTiers?: Array<{ id: string; description: string }>;
+  /** The one it is meant to be used at. The server leaves it to whoever starts a turn */
+  defaultServiceTier?: string | null;
 }
 
 export interface CodexSkill {
@@ -95,8 +105,8 @@ export interface ThreadOptions {
 
 export interface ThreadOpened {
   thread: CodexThread;
+  /** The one that is configured, and of a thread that is opened again the one it was last on */
   model?: string;
-  reasoningEffort?: string | null;
   cwd?: string;
 }
 
@@ -116,8 +126,8 @@ export interface TurnOptions {
   cwd: string;
   model?: string;
   effort?: string;
-  /** How fast its model answers: a tier that this has, or null for its usual one. Left out, the thread goes on in the one it is in */
-  serviceTier?: string | null;
+  /** How fast its model answers: a tier that this has, or null for its usual speed. The thread goes on at the one it was last told */
+  serviceTier: string | null;
   approvalsReviewer: string;
   sandboxPolicy: SandboxPolicy;
   /** A mode names the model and effort it runs on, over the turn's own */

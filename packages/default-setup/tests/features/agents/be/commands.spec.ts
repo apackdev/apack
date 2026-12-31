@@ -326,22 +326,25 @@ describe('what an agent has of its own for a message to begin with', () => {
       expect(skills.find(({ name }) => name === 'long')?.description).toMatch(/^(word ){10,40}word…$/);
     }
   });
+});
 
-  it('is refused in a thread that was deleted, for an agent the app has no more, and where that is not to be found', async () => {
+it.each(['findSkills', 'findModels'])(
+  'refuses %s in a thread that was deleted, for an agent the app has no more, and where that is not to be found',
+  async (command) => {
     const app = await openApp();
     const one = chatWith(work, claude.provider);
-    expect(await refused(app.asked('findSkills', { threadId: one.thread, agent: 'gone' }))).toMatchObject({ kind: 'no-agent' });
+    expect(await refused(app.asked(command, { threadId: one.thread, agent: 'gone' }))).toMatchObject({ kind: 'no-agent' });
     const file = join(work.folder, 'notes.txt');
     await put({ [file]: 'No program' });
     for (const { provider } of AGENTS) {
       settings().set({ path: ['agents', provider.id, 'program'], value: file });
       const why = { kind: 'not-there', message: `${provider.name} wasn't found at "${file}"` };
-      expect(await refused(app.asked('findSkills', { agent: provider.id, folder: work.folder }))).toMatchObject(why);
+      expect(await refused(app.asked(command, { agent: provider.id, folder: work.folder }))).toMatchObject(why);
     }
     transact(() => threadCommands.delete(one.thread));
-    expect(await refused(app.asked('findSkills', { threadId: one.thread }))).toMatchObject({ kind: 'gone' });
-  });
-});
+    expect(await refused(app.asked(command, { threadId: one.thread }))).toMatchObject({ kind: 'gone' });
+  },
+);
 
 describe('a short answer', () => {
   const nameIt = () => untypedAsk({ role: 'agents' }, 'ask', { system: 'Name it in a word', text: 'Apples and pears' });
@@ -438,7 +441,7 @@ describe('what a window reads', () => {
     const others = chosen({ threadId: one.thread, agent: codex.provider.id });
     const ofNew = chosen({});
     const ofNewWith = chosen({ agent: codex.provider.id });
-    const isFree = { isModeHeld: false };
+    const isFree = { isModeHeld: false, isByItself: true, isEffortChosen: false, fast: false };
     await settles(() => {
       expect([its(), ofNew()]).toEqual(Array(2).fill({ agent: claude.provider.id, mode: 'edits', ...isFree }));
       expect([others(), ofNewWith()]).toEqual(Array(2).fill({ agent: codex.provider.id, mode: 'edits', ...isFree }));
@@ -453,13 +456,15 @@ describe('what a window reads', () => {
     await settles(() => expect([its(), others()]).toMatchObject([{ mode: 'ask' }, { mode: 'ask' }]));
 
     transact(() => changeSession(one.session().id, { goal: { text: 'All of it', state: 'active', turns: 1 } }));
-    await settles(() => expect(its()).toEqual({ agent: claude.provider.id, mode: claude.provider.towardsGoal, isModeHeld: true }));
+    await settles(() =>
+      expect(its()).toEqual({ agent: claude.provider.id, mode: claude.provider.towardsGoal, ...isFree, isModeHeld: true }),
+    );
     transact(() => changeSession(one.session().id, { goal: undefined }));
     await settles(() => expect(its()).toMatchObject({ mode: 'ask', isModeHeld: false }));
 
     const custom = { sandbox: 'danger-full-access' };
     const two = chatWith(work, codex.provider, custom);
-    expect(agentViews.chosen({ threadId: two.thread })).toEqual({ agent: codex.provider.id, mode: undefined, isModeHeld: false });
+    expect(agentViews.chosen({ threadId: two.thread })).toEqual({ agent: codex.provider.id, mode: undefined, ...isFree });
   });
 
   it('is what the agent was allowed in the thread, until that is taken back', async () => {

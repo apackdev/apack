@@ -138,7 +138,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     await one.hears('say hello');
     const later = (await one.types('/status')).text;
     expect(later).toContain(`- Session: \`${provider.sessions.nameOf(one.session().ref!)}\``);
-    expect(later).toMatch(/- Model: fake-c/);
+    expect(later).toMatch(/- Model: fake-c\w+, \w+ effort\n/);
     expect(later).toContain('- Turns: 1');
 
     provider.close?.();

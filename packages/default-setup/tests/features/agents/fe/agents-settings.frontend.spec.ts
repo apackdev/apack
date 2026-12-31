@@ -3,28 +3,45 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { byRole, fakeSettings, mount, press, startFeTestRuntime, stopFeTestRuntime, unmountAll } from '@apackdev/sdk/testing/fe';
 import type { AgentId } from '../../../_support/agent-programs.ts';
+import type { FoundModels } from '#features/agents/be/provider.ts';
+import type { Chosen } from '#features/agents/be/views.ts';
 import AgentsSettings from '#features/agents/fe/AgentsSettings.vue';
-import { CLAUDE_CODE, CODEX } from '../../../_support/agent-infos.ts';
+import { CLAUDE_CODE, CLAUDE_MODELS, CODEX } from '../../../_support/agent-infos.ts';
 
-const { check, agents, modes } = vi.hoisted(() => ({
+const { check, findModels, agents, models } = vi.hoisted(() => ({
   check: vi.fn(),
+  findModels: vi.fn(),
   agents: { now: {} as { data?: unknown; error?: string; refresh?: () => void } },
-  /** The mode that new threads start in with each, by itself */
-  modes: { 'claude-code': 'edits', codex: 'ask' },
+  models: {} as Record<string, FoundModels>,
 }));
-vi.mock('#generated/fe.ts', async (load) => ({
-  ...(await load<object>()),
-  useFeature: () => ({
-    view: {
-      agents: () => agents.now,
-      chosen: (where: object | (() => { agent: AgentId })) => {
-        const { agent }: { agent: AgentId } = typeof where === 'function' ? where() : { agent: 'claude-code', ...where };
-        return { data: { agent, mode: modes[agent], isModeHeld: false } };
+/** The mode that new threads start in with each, where none is set */
+const BY_ITSELF = { 'claude-code': 'edits', 'codex': 'ask' };
+const CODEX_MODELS: FoundModels = { own: 'large', models: [{ id: 'large', label: 'Large', efforts: ['low', 'high'], effort: 'low' }] };
+vi.mock('#generated/fe.ts', async (load) => {
+  const generated = await load<typeof import('#generated/fe.ts')>();
+  const useFeature = () => {
+    const settings = generated.useSettings('agents');
+    /** What new threads start with. How much a model thinks by itself, its agent says */
+    const chosenOf = (agent: AgentId): Chosen => {
+      const { mode = BY_ITSELF[agent], model = models[agent]!.own, effort, fast = false } = settings.value.value?.agents[agent] ?? {};
+      const byItself = models[agent]!.models.find(({ id }) => id === model)?.effort;
+      return { agent, mode, isModeHeld: false, model, effort: effort ?? byItself, isEffortChosen: effort !== undefined, fast };
+    };
+    return {
+      view: {
+        agents: () => agents.now,
+        models: (where: () => { agent: AgentId }) => ({ data: models[where().agent] }),
+        chosen: (where: object | (() => { agent: AgentId })) => ({
+          get data() {
+            return chosenOf(typeof where === 'function' ? where().agent : 'claude-code');
+          },
+        }),
       },
-    },
-    run: { check },
-  }),
-}));
+      run: { check, findModels },
+    };
+  };
+  return { ...generated, useFeature };
+});
 
 let settings: ReturnType<typeof fakeSettings>;
 /** Opens the page over what is set, and answers how that reads now */
@@ -40,6 +57,8 @@ beforeEach(() => {
     data: [CLAUDE_CODE, CODEX],
   };
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  Object.assign(models, { 'claude-code': CLAUDE_MODELS, 'codex': CODEX_MODELS });
+  findModels.mockReset().mockResolvedValue({ ok: true });
   check.mockReset().mockResolvedValue({ ok: true, value: { program: '/bin/codex', account: 'user@example.com' } });
 });
 afterEach(() => {
@@ -81,16 +100,59 @@ it('says why the agents can’t be shown, and offers no choice among none', asyn
   expect(refresh).toHaveBeenCalledOnce();
 });
 
-it('says which mode new threads start in with each agent, and keeps another one beside what else is set of it', async () => {
-  const stored = await open({ agents: { codex: { name: 'My coder' } } });
-  const shown = (name: string) => inside(name, '[role="combobox"]');
-  expect([shown('Claude Code'), shown('Codex')].map((list) => list.textContent!.trim())).toEqual(['Edits', 'Ask']);
-  shown('Codex').focus();
-  for (const key of ['Enter', 'ArrowDown', 'ArrowDown', 'Enter']) {
+/** The lists of an agent, each by what is chosen in it: its model, how much that thinks, and its mode */
+const lists = (name: string) => [...agent(name).querySelectorAll<HTMLElement>('[role="combobox"]')];
+const chosenOf = (name: string) => lists(name).map((list) => list.textContent!.trim());
+/** Chooses from one of them with the keys, the arrows from the one that is chosen on */
+async function pick(list: HTMLElement, ...arrows: Array<'ArrowDown' | 'ArrowUp'>) {
+  list.focus();
+  for (const key of ['Enter', ...arrows, 'Enter']) {
     await press(key);
     await vi.runAllTimersAsync();
   }
+}
+const isOn = (toggle: HTMLElement) => toggle.ariaChecked === 'true';
+const fastMode = (name: string) => [...agent(name).querySelectorAll<HTMLButtonElement>('[role="switch"]')][1];
+
+it('says what new threads start with, with each agent, and keeps another choice beside what else is set of it', async () => {
+  const stored = await open({ agents: { codex: { name: 'My coder' } } });
+  expect(chosenOf('Claude Code')).toEqual(['As set in Claude Code (Fake 5)', 'Default (Medium)', 'Edits']);
+  expect(chosenOf('Codex')).toEqual(['As set in Codex (Large)', 'Default (Low)', 'Ask']);
+  await pick(lists('Codex')[2]!, 'ArrowDown', 'ArrowDown');
   expect(stored()).toEqual({ agents: { codex: { name: 'My coder', mode: 'plan' } } });
+  await pick(lists('Codex')[1]!, 'ArrowDown', 'ArrowDown');
+  await pick(lists('Codex')[0]!, 'ArrowDown');
+  expect(stored()).toEqual({ agents: { codex: { name: 'My coder', mode: 'plan', model: 'large', effort: 'high' } } });
+  expect(chosenOf('Codex')).toEqual(['Large', 'High', 'Plan']);
+});
+
+it('keeps of what is set of a model what the next one has as well, and leaves each to the agent again', async () => {
+  const set = { mode: 'ask', model: 'fake', effort: 'max', fast: true };
+  const stored = await open({ agents: { 'claude-code': set } });
+  expect([chosenOf('Claude Code'), isOn(fastMode('Claude Code')!)]).toEqual([['Fake 5', 'Max', 'Ask'], true]);
+  await pick(lists('Claude Code')[0]!, 'ArrowDown');
+  expect(stored()).toEqual({ agents: { 'claude-code': { mode: 'ask', model: 'mini' } } });
+  // How much that thinks by itself nobody said, and fast mode it has none
+  expect([chosenOf('Claude Code'), fastMode('Claude Code')]).toEqual([['Mini 5', 'Default', 'Ask'], undefined]);
+
+  await pick(lists('Claude Code')[1]!, 'ArrowDown');
+  expect(stored()).toEqual({ agents: { 'claude-code': { mode: 'ask', model: 'mini', effort: 'low' } } });
+  await pick(lists('Claude Code')[0]!, 'ArrowUp', 'ArrowUp', 'ArrowUp');
+  expect(stored()).toEqual({ agents: { 'claude-code': { mode: 'ask', effort: 'low' } } });
+  await pick(lists('Claude Code')[1]!, 'ArrowUp');
+  fastMode('Claude Code')!.click();
+  await vi.runAllTimersAsync();
+  expect(stored()).toEqual({ agents: { 'claude-code': { mode: 'ask', fast: true } } });
+});
+
+it('says why there is no fast mode, shows a model that the agent does not list, and what there is where it could not be asked', async () => {
+  models['claude-code'] = { ...CLAUDE_MODELS, withoutFast: 'It needs a paid plan.' };
+  models.codex = { models: [] };
+  findModels.mockResolvedValue({ ok: false, failure: { kind: 'not-there', message: 'It gave no answer' } });
+  await open({ agents: { codex: { model: 'fake-large' } } });
+  expect(fastMode('Claude Code')!.matches(':disabled')).toBe(true);
+  expect(agent('Claude Code').textContent).toContain('It needs a paid plan.');
+  expect(chosenOf('Codex')).toEqual(['fake-large', 'Ask']);
 });
 
 it('leaves one that can be chosen, and says why', async () => {

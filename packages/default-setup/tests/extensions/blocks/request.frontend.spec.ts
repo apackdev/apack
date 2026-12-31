@@ -154,7 +154,7 @@ const REPOSITORY: RepositoryRequest = {
 let blocks = 0;
 
 /** What the thread's agent is set to work in */
-const inMode = (mode?: string, isModeHeld = false): Chosen => ({ agent: 'coder', mode, isModeHeld });
+const inMode = (mode?: string, isModeHeld = false): Chosen => ({ agent: 'coder', mode, isModeHeld, isEffortChosen: false, fast: false });
 
 interface Shown {
   request: AgentRequest;

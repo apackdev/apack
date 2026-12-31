@@ -7,26 +7,37 @@ import { settles } from '@apackdev/sdk/testing';
 import { byRole, settle } from '@apackdev/sdk/testing/fe';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import Chat from '#features/threads/fe/chat/chat.vue';
+import type { FoundModels } from '#features/agents/be/provider.ts';
+import { claudeCode } from '#features/agents/be/providers/claude-code/index.ts';
 import { claudeModes } from '#features/agents/be/providers/claude-code/settings.ts';
+import { codexAgent } from '#features/agents/be/providers/codex/index.ts';
 import { sessionsOf } from '#features/agents/be/repository.ts';
 import { agentViews } from '#features/agents/be/views.ts';
 import { ask } from '#generated/events.ts';
 import { query } from '#generated/ears.ts';
+import { CLAUDE_MODELS } from '../../../_support/agent-infos.ts';
 import { standInForLayout } from '../../../_support/chat-input.ts';
 import { button, press } from '../../../_support/page.ts';
-import { choose } from '../../../_support/pointer.ts';
+import { choose, offered, openMenu } from '../../../_support/pointer.ts';
 
-beforeEach(standInForLayout);
+const CODEX_MODELS: FoundModels = { own: 'large', models: [{ id: 'large', label: 'Large', efforts: ['low', 'high'], effort: 'low' }] };
+
+beforeEach(() => {
+  standInForLayout();
+  vi.spyOn(claudeCode, 'modelsIn').mockResolvedValue(CLAUDE_MODELS);
+  vi.spyOn(codexAgent, 'modelsIn').mockResolvedValue(CODEX_MODELS);
+});
 afterEach(() => {
   leaveNothing();
   vi.unstubAllGlobals();
 });
 
-const MODES = ['Ask', 'Edits', 'Plan', 'Auto', 'Everything', 'Custom'];
-const pickers = () => [...byRole('group', 'Agent and mode').querySelectorAll('button')];
-/** The agent and the mode that are shown under the message, once both are known */
+const pickers = () => [...byRole('group', 'Agent, model and mode').querySelectorAll('button')];
+/** The agent, its model and its mode that are shown under the message, once all of it is known */
 const shows = (...expected: string[]) => settles(() => expect(pickers().map((one) => one.textContent!.trim())).toEqual(expected));
-const modePicker = () => pickers().find((one) => MODES.includes(one.textContent!.trim()))!;
+const agentPicker = () => pickers()[0]!;
+const modelPicker = () => pickers()[1]!;
+const modePicker = () => pickers()[2]!;
 const message = () => document.querySelector<TiptapEditorHTMLElement>('.ProseMirror')!;
 const settingsOf = (mode: string) => claudeModes.find(({ id }) => id === mode)!.settings;
 const threads = () => query.of('Thread').ids();
@@ -44,9 +55,11 @@ it('is kept until the thread is there that a message starts, which has it from i
   const other = thread('Tides');
   const { send } = await openThreads(Chat);
   newThread().click();
-  await shows('Claude Code', 'Edits');
+  await shows('Claude Code', 'Fake 5 Medium', 'Edits');
   await choose(modePicker(), 'Ask');
-  await shows('Claude Code', 'Ask');
+  await choose(modelPicker(), 'Mini 5');
+  await choose(modelPicker(), 'Effort', 'High');
+  await shows('Claude Code', 'Mini 5 High', 'Ask');
   expect([threads(), sessionsOf(other)]).toEqual([[other], []]);
 
   await say('Look at the tides');
@@ -55,35 +68,84 @@ it('is kept until the thread is there that a message starts, which has it from i
     expect(id).toBeDefined();
     return id as IdOf;
   });
-  expect(sessionsOf(started)).toMatchObject([{ provider: 'claude-code', settings: settingsOf('ask') }]);
-  await shows('Claude Code', 'Ask');
+  const settings = { ...settingsOf('ask'), model: 'mini', effort: 'high' };
+  expect(sessionsOf(started)).toMatchObject([{ provider: 'claude-code', settings }]);
+  await shows('Claude Code', 'Mini 5 High', 'Ask');
   send({ type: 'OPEN_THREAD_CHAT', threadId: other });
-  await shows('Claude Code', 'Edits');
+  await shows('Claude Code', 'Fake 5 Medium', 'Edits');
+});
+
+it('is another model with another agent, in a chat that has not started either', async () => {
+  await openThreads(Chat);
+  newThread().click();
+  await shows('Claude Code', 'Fake 5 Medium', 'Edits');
+  await choose(modelPicker(), 'Mini 5');
+  await choose(modelPicker(), 'Effort', 'High');
+  await choose(modePicker(), 'Ask');
+  await shows('Claude Code', 'Mini 5 High', 'Ask');
+  await choose(agentPicker(), 'Codex');
+  await shows('Codex', 'Large Low', 'Ask');
+  await choose(agentPicker(), 'Claude Code');
+  await shows('Claude Code', 'Fake 5 Medium', 'Ask');
+});
+
+it('is asked of its agent once for each chat in which nobody chose it, and again each time that somebody looks', async () => {
+  const [first, one, other, chosen] = ['Notes', 'Release', 'Tides', 'Charts'].map((topic) => thread(topic));
+  const { send } = await openThreads(Chat);
+  const open = async (threadId: IdOf, model: string) => {
+    send({ type: 'OPEN_THREAD_CHAT', threadId });
+    await shows('Claude Code', model, 'Edits');
+  };
+  expect(await ask('agents', 'choose', { threadId: chosen!, model: 'mini' })).toMatchObject({ ok: true });
+  await open(first!, 'Fake 5 Medium');
+  const modelsIn = vi.mocked(claudeCode.modelsIn);
+  modelsIn.mockClear();
+  // It may go by another since it said so, or can't say so any more
+  modelsIn.mockResolvedValueOnce({ ...CLAUDE_MODELS, own: 'mini' }).mockRejectedValue(new Error('It gave no answer'));
+  await open(one!, 'Mini 5');
+  await open(other!, 'Mini 5');
+  await settles(() => expect(modelsIn).toHaveBeenCalledTimes(2));
+  for (const each of [chosen, one, first, other]) await open(each!, 'Mini 5');
+  expect(modelsIn).toHaveBeenCalledTimes(2);
+
+  await openMenu(modelPicker());
+  const menu = () => document.querySelector('[role="menu"]')!.textContent;
+  await settles(() => expect(menu()).toContain("Couldn't ask Claude Code for its models: It gave no answer"));
+  expect(modelsIn).toHaveBeenCalledTimes(3);
+  await press('Escape');
+
+  modelsIn.mockResolvedValue(CLAUDE_MODELS);
+  await openMenu(modelPicker());
+  await settles(() => expect(offered().slice(0, 3)).toEqual(CLAUDE_MODELS.models.map(({ label }) => label)));
+  expect(menu()).not.toContain('It gave no answer');
+  await press('Escape');
+  await shows('Claude Code', 'Fake 5 Medium', 'Edits');
 });
 
 it('is the thread’s own at once where one is open, and what is shown is what holds there, whoever chose it', async () => {
   const id = thread('Release');
   await openThreads(Chat);
-  await shows('Claude Code', 'Edits');
+  await shows('Claude Code', 'Fake 5 Medium', 'Edits');
   await choose(modePicker(), 'Everything');
-  await shows('Claude Code', 'Everything');
-  expect(agentViews.chosen({ threadId: id })).toMatchObject({ mode: 'everything' });
+  await choose(modelPicker(), 'Mini 5');
+  await shows('Claude Code', 'Mini 5', 'Everything');
+  expect(agentViews.chosen({ threadId: id })).toMatchObject({ model: 'mini', mode: 'everything' });
 
-  expect(await ask('agents', 'choose', { threadId: id, mode: 'plan' })).toMatchObject({ ok: true });
-  await shows('Claude Code', 'Plan');
-  await choose(pickers()[0]!, 'Codex');
-  // How the one works that answered before, the other does too
-  await shows('Codex', 'Plan');
-  expect(agentViews.chosen({ threadId: id })).toMatchObject({ agent: 'codex', mode: 'plan' });
+  expect(await ask('agents', 'choose', { threadId: id, model: 'fake', effort: 'max', mode: 'plan' })).toMatchObject({ ok: true });
+  await shows('Claude Code', 'Fake 5 Max', 'Plan');
+  await choose(agentPicker(), 'Codex');
+  // In the mode that the one was in which answered before, the other is too. It has models of its own
+  await shows('Codex', 'Large Low', 'Plan');
+  expect(agentViews.chosen({ threadId: id })).toMatchObject({ agent: 'codex', model: 'large', mode: 'plan' });
 });
 
 it('is the next mode by Shift+Tab in the message, which goes back to the one before on what is beside it', async () => {
   const id = thread('Release');
   await openThreads(Chat);
-  await shows('Claude Code', 'Edits');
+  await shows('Claude Code', 'Fake 5 Medium', 'Edits');
   message().focus();
   expect(await press('Tab', { shiftKey: true })).toBe(true);
-  await shows('Claude Code', 'Plan');
+  await shows('Claude Code', 'Fake 5 Medium', 'Plan');
   modePicker().focus();
   expect(await press('Tab', { shiftKey: true })).toBe(false);
   await settle();

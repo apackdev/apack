@@ -18,6 +18,7 @@ import { fork } from './fork.ts';
 import { sayGoal } from './goal-command.ts';
 import { importSessions } from './import.ts';
 import { inShort, lineOf, listOf } from './lists.ts';
+import { modelInWords } from './models.ts';
 import type { AgentCommand, AgentProvider, FoundSkills, SessionSummary } from './provider.ts';
 import { providerOf } from './providers/index.ts';
 import { recapOf, titleOf } from './recap.ts';
@@ -95,13 +96,13 @@ const everyAgents: Readonly<Record<string, SlashCommand>> = {
         runAgent(agent, ['--version'], { signal }).catch(errorMessage),
         agent.account().then((who) => who ?? 'not signed in', errorMessage),
       ]);
-      const { ref, model, goal, settings } = session;
+      const { ref, goal } = session;
       return [
         `- Version: ${version}`,
         `- Account: ${account}`,
         `- Session: ${ref === undefined ? 'none yet' : `\`${agent.sessions.nameOf(ref)}\``}`,
         `- Folder: ${folderOf(session) ? `\`${folderOf(session)}\`` : 'none yet'}`,
-        `- Model: ${settings.model ?? model ?? 'default'}`,
+        `- Model: ${modelInWords(session)}`,
         `- Turns: ${turnsOf(thread).filter((turn) => turn.session === id).length}`,
         ...(goal ? [`- Goal: ${goal.text} (${goal.state})`] : []),
       ].join('\n');

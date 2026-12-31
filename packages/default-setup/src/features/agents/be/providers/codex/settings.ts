@@ -1,5 +1,5 @@
 import type { AgentMode } from '../../provider.ts';
-import type { SettingsSchema } from '../../settings-schema.ts';
+import { MODEL_SETTINGS, type SettingsSchema } from '../../settings-schema.ts';
 import type { SandboxPolicy } from './protocol.ts';
 
 /** Codex itself has one of them, planning. The others are what its panel has one by one: who approves, and what the sandbox lets it do */
@@ -81,20 +81,7 @@ export const codexSettings: SettingsSchema = {
       'x-labels': { disabled: 'Off', cached: 'Cached', live: 'Live' },
       'x-control': 'segmented',
     },
-    model: {
-      type: 'string',
-      title: 'Model',
-      description: 'The name of the model to use.',
-      'x-placeholder': "Codex's default",
-    },
-    effort: {
-      type: 'string',
-      title: 'Effort',
-      description: 'How much the model thinks before it answers. Not every model has every level.',
-      enum: ['minimal', 'low', 'medium', 'high', 'xhigh'],
-      'x-labels': { minimal: 'Minimal', low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Very high' },
-      'x-placeholder': "Codex's default",
-    },
+    ...MODEL_SETTINGS,
   },
 };
 
@@ -107,6 +94,7 @@ export interface CodexSettings {
   webSearch: string;
   model?: string;
   effort?: string;
+  fast?: boolean;
 }
 
 /** What a turn may touch, as the app server is told it */

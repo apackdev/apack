@@ -144,14 +144,6 @@ async function enter(name: string, words: string) {
   await press('Enter');
   await settle();
 }
-/** Chooses from a list with the keys, the arrows from the one that is chosen on */
-async function pick(name: string, ...arrows: Array<'ArrowDown' | 'ArrowUp'>) {
-  byRole('combobox', name).focus();
-  for (const key of ['Enter', ...arrows, 'Enter']) {
-    await press(key);
-    await settle();
-  }
-}
 const asked = () => doors.ask.mock.calls.map(([feature, command, args]) => ({ feature, command, ...args }));
 const isChecked = (name: string) => (byRole('radio', name) as HTMLInputElement).checked;
 const refuse = (message: string) => doors.ask.mockResolvedValue({ ok: false, failure: { kind: 'failed', message } });
@@ -160,18 +152,6 @@ describe('a setting', () => {
   /** How a person changes each there is, and what they see of it from then on */
   const CHANGES: Record<string, Array<{ setting: string; to: unknown; by: () => Promise<void>; shown: () => boolean }>> = {
     'claude-code': [
-      {
-        setting: 'model',
-        to: 'opus',
-        by: () => enter('Model', 'opus'),
-        shown: () => (byRole('textbox', 'Model') as HTMLInputElement).value === 'opus',
-      },
-      {
-        setting: 'effort',
-        to: 'medium',
-        by: () => pick('Effort', 'ArrowDown', 'ArrowDown'),
-        shown: () => byRole('combobox', 'Effort').textContent!.trim() === 'Medium',
-      },
       {
         setting: 'worktree',
         to: true,
@@ -189,18 +169,6 @@ describe('a setting', () => {
         shown: () => byRole('switch', 'Network').ariaChecked === 'true',
       },
       { setting: 'webSearch', to: 'live', by: () => choose('radio', 'Live'), shown: () => isChecked('Live') },
-      {
-        setting: 'model',
-        to: 'gpt',
-        by: () => enter('Model', 'gpt'),
-        shown: () => (byRole('textbox', 'Model') as HTMLInputElement).value === 'gpt',
-      },
-      {
-        setting: 'effort',
-        to: 'minimal',
-        by: () => pick('Effort', 'ArrowDown'),
-        shown: () => byRole('combobox', 'Effort').textContent!.trim() === 'Minimal',
-      },
     ],
   };
 
@@ -242,18 +210,13 @@ describe('a setting', () => {
     await open([rowOf('codex')]);
     expect(isChecked('Folder')).toBe(true);
     expect(isChecked('Read only')).toBe(false);
-    expect(byRole('combobox', 'Effort').textContent).toContain("Codex's default");
   });
 
-  it.each([
-    { setting: 'sandbox', back: () => choose('button', 'Reset Sandbox') },
-    { setting: 'model', back: () => enter('Model', '') },
-    { setting: 'effort', back: () => pick('Effort', 'ArrowUp') },
-  ])("goes back to the agent's own: $setting", async ({ setting, back }) => {
-    await open([rowOf('codex', { set: { sandbox: 'read-only', model: 'gpt', effort: 'minimal' } })]);
-    await back();
-    expect(asked().map(({ change }) => change)).toEqual([{ [setting]: null }]);
-    expect(app.rows[0]!.set).not.toHaveProperty(setting);
+  it("goes back to the agent's own", async () => {
+    await open([rowOf('codex', { set: { sandbox: 'read-only', network: true } })]);
+    await choose('button', 'Reset Sandbox');
+    expect(asked().map(({ change }) => change)).toEqual([{ sandbox: null }]);
+    expect(app.rows[0]!.set).toEqual({ network: true });
   });
 
   it('stays as it is where the change is refused, and says why beside it', async () => {
@@ -274,12 +237,13 @@ describe('a setting', () => {
   });
 
   it('that is still being written goes to the thread it was written for', async () => {
-    const props = await open([rowOf('claude-code'), rowOf('claude-code', { thread: 'Thread-2' })]);
-    await write('Model', 'opus');
+    app.agents = [THIRD];
+    const props = await open([rowOf('third'), rowOf('third', { thread: 'Thread-2' })]);
+    await write('Voice', 'calm');
     props.threadId = 'Thread-2';
     await settle();
-    expect(asked()).toMatchObject([{ threadId: 'Thread-1', change: { model: 'opus' } }]);
-    expect(byRole('textbox', 'Model')).toHaveProperty('value', '');
+    expect(asked()).toMatchObject([{ threadId: 'Thread-1', change: { voice: 'calm' } }]);
+    expect(byRole('textbox', 'Voice')).toHaveProperty('value', '');
   });
 });
 

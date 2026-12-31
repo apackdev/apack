@@ -18,27 +18,47 @@ vi.mock('#generated/fe.ts', async (load) => ({
       chosen: (where: () => { agent: string } | undefined) => ({
         get data(): Chosen | undefined {
           const agent = where()?.agent;
-          return agent === undefined ? undefined : { agent, mode: agent === CODEX.id ? 'plan' : 'edits', isModeHeld: false };
+          return agent === undefined ? undefined : inMode(agent === CODEX.id ? 'plan' : 'edits', agent);
         },
       }),
     },
   }),
 }));
 
+/** What is chosen where an agent is in this mode */
+const inMode = (mode: string | undefined, agent = CLAUDE_CODE.id): Chosen => ({
+  agent,
+  mode,
+  isModeHeld: false,
+  isEffortChosen: false,
+  fast: false,
+});
+
+interface Given {
+  agent?: AgentInfo;
+  isModeHeld?: boolean;
+  isWorking?: boolean;
+  without?: Record<string, string>;
+}
+
 /** The picker for a thread whose agent is in this mode, in which each that is chosen holds from then on */
-async function open(mode?: string, given: { agent?: AgentInfo; isModeHeld?: boolean; isWorking?: boolean } = {}) {
-  const { agent = CLAUDE_CODE, isModeHeld = false, isWorking = false } = given;
+async function open(mode?: string, given: Given = {}) {
+  const { agent = CLAUDE_CODE, isModeHeld = false, isWorking = false, without } = given;
   const settings = fakeSettings({ features: { 'default-setup/agents': { agents: {} } } });
   const prompts = fakePrompts();
   startFeTestRuntime({ settings, prompts });
   const picker: { value?: { takeNext(): void } } = {};
   const choices: Choice[] = [];
+  /** What it was on each time that somebody looked at which there are */
+  const looks: string[] = [];
   const props = reactive({
     ref: (drawn: unknown) => {
       picker.value = drawn as typeof picker.value;
     },
-    chosen: { agent: agent.id, mode, isModeHeld } as Chosen | undefined,
+    chosen: { ...inMode(mode, agent.id), isModeHeld } as Chosen | undefined,
+    without,
     isWorking,
+    onLook: () => looks.push(shown()),
     onChoose: (choice: Choice) => {
       choices.push(choice);
       props.chosen = { ...props.chosen!, ...choice } as Chosen;
@@ -48,6 +68,7 @@ async function open(mode?: string, given: { agent?: AgentInfo; isModeHeld?: bool
   return {
     props,
     choices,
+    looks,
     settings,
     prompts,
     async takeNext() {
@@ -95,7 +116,7 @@ it('looks other than in any other mode where the agent does everything unasked',
   const { props } = await open('ask');
   const looks = new Map<string, string>();
   for (const mode of ['ask', 'edits', 'plan', 'auto', 'everything', undefined]) {
-    props.chosen = { agent: CLAUDE_CODE.id, mode, isModeHeld: false };
+    props.chosen = inMode(mode);
     await nextTick();
     looks.set(shown(), button().className);
   }
@@ -109,11 +130,24 @@ it('takes one after another in turn, and goes from the one that asks for nothing
   for (let press = 0; press < 5; press += 1) passed.push(await takeNext());
   expect(passed).toEqual(['Edits', 'Plan', 'Auto', 'Ask', 'Edits']);
   for (const mode of ['everything', undefined]) {
-    props.chosen = { agent: CLAUDE_CODE.id, mode, isModeHeld: false };
+    props.chosen = inMode(mode);
     await nextTick();
     expect(await takeNext()).toBe('Ask');
   }
   expect(choices).toHaveLength(7);
+});
+
+it('leaves out those that the agent can not be in there, and says why', async () => {
+  const { takeNext, looks } = await open('ask', { without: { auto: 'Auto mode disabled by settings.' } });
+  const passed = [];
+  for (let press = 0; press < 3; press += 1) passed.push(await takeNext());
+  expect(passed).toEqual(['Edits', 'Plan', 'Ask']);
+  expect(looks).toEqual([]);
+  await openMenu(button());
+  // Which those are is asked as it opens
+  expect(looks).toEqual(['Ask']);
+  expect(disabled()).toEqual(['Auto']);
+  expect(descriptions()[offered().indexOf('Auto')]).toBe('Auto mode disabled by settings.');
 });
 
 it('says that it is one of the user’s own where its settings are of none', async () => {

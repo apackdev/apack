@@ -3,7 +3,8 @@ import { query } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { inOneLine } from '#features/threads/one-line.ts';
 import { sessionAt, type Where } from './agents.ts';
-import type { AgentMode } from './provider.ts';
+import { modelNow, modelsFor, type ModelNow } from './models.ts';
+import type { AgentMode, FoundModels } from './provider.ts';
 import { agentProviders, providerOf } from './providers/index.ts';
 import { sessionById, sessionsOf, turnsIn, turnsOf, turnsSince } from './repository.ts';
 import { modeNow, modeOfGoal, settingsNow } from './session-settings.ts';
@@ -37,7 +38,7 @@ export interface ModeInfo extends Omit<AgentMode, 'settings'> {
 }
 
 /** What a message goes to that is written here: an agent, and how that one is to work */
-export interface Chosen {
+export interface Chosen extends ModelNow {
   /** By its id */
   agent: string;
   /** The mode it is in, by its id; absent where its settings are of none of them */
@@ -99,11 +100,14 @@ export const agentViews = {
       signIn: agent.program.signIn,
     })),
 
-  /** What a message goes to: in a thread, or in one that is started with it. `agent` is for another than would be meant */
-  chosen: (where: Pick<Where, 'threadId' | 'agent'>): Chosen => {
+  /** What a message goes to that is written there: in a thread, or in one that is started with it */
+  chosen: (where: Where): Chosen => {
     const session = sessionAt(where);
-    return { agent: session.provider, mode: modeNow(session)?.id, isModeHeld: modeOfGoal(session) !== undefined };
+    return { agent: session.provider, mode: modeNow(session)?.id, isModeHeld: modeOfGoal(session) !== undefined, ...modelNow(session) };
   },
+
+  /** The models that its agent has there, as that last said (`findModels`) */
+  models: (where: Where): FoundModels => modelsFor(sessionAt(where)),
 
   /** A thread's session with each agent it has talked to, the first it talked to first */
   sessions: ({ threadId }: { threadId: IdOf }): SessionInfo[] => {

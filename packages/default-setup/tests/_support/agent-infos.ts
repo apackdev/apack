@@ -1,5 +1,5 @@
-// The agents there are, as a window hears of them, and one that no pack has
-import type { AgentMode } from '#features/agents/be/provider.ts';
+// The agents there are, as a window hears of them, with the models that one has, and an agent that no pack has
+import type { AgentMode, FoundModels } from '#features/agents/be/provider.ts';
 import { claudeModes, claudeSettings } from '#features/agents/be/providers/claude-code/settings.ts';
 import { codexModes, codexSettings } from '#features/agents/be/providers/codex/settings.ts';
 import type { AgentInfo, ModeInfo } from '#features/agents/be/views.ts';
@@ -16,6 +16,39 @@ export const CLAUDE_CODE: AgentInfo = {
   commands: [],
   install: 'install-claude',
   signIn: 'claude login',
+};
+
+/** What it says of its models: one can do all that a model can, and the other has no fast mode and thinks less at most */
+export const CLAUDE_MODELS: FoundModels = {
+  own: 'default',
+  models: [
+    {
+      id: 'default',
+      label: 'Default (recommended)',
+      standsFor: 'Fake 5',
+      description: 'Use the default model (currently Fake 5)',
+      runs: 'fake-claude',
+      efforts: ['low', 'medium', 'high', 'xhigh', 'max'],
+      effort: 'medium',
+      fast: 'Answers faster, and costs more',
+    },
+    {
+      id: 'fake',
+      label: 'Fake 5',
+      description: 'Best for everyday tasks',
+      runs: 'fake-claude',
+      efforts: ['low', 'medium', 'high', 'xhigh', 'max'],
+      effort: 'medium',
+      fast: 'Answers faster, and costs more',
+    },
+    {
+      id: 'mini',
+      label: 'Mini 5',
+      description: 'Fastest for quick answers',
+      runs: 'fake-claude-mini',
+      efforts: ['low', 'medium', 'high'],
+    },
+  ],
 };
 
 export const CODEX: AgentInfo = {
@@ -44,6 +77,7 @@ export const THIRD: AgentInfo = {
         'x-labels': { slow: 'Slowly', fast: 'Quickly' },
         'x-control': 'segmented',
       },
+      voice: { type: 'string', title: 'Voice' },
     },
   },
   atOnce: [],

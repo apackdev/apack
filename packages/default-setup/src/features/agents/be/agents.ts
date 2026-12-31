@@ -10,6 +10,7 @@ import { chatCommands, threadCommands } from '#features/threads/be/repository/in
 import { inOneLine, shortened } from '#features/threads/one-line.ts';
 import type { MessageReferences } from '#features/threads/be/types.ts';
 import { agentOfNewThreads, settingsOfNewThreads } from './defaults.ts';
+import { refusalOfModel, settingsOfModel, type ChosenModel } from './models.ts';
 import { changePlan, headingOf } from './plans.ts';
 import type { AgentMode } from './provider.ts';
 import { agentProviders, providerOf } from './providers/index.ts';
@@ -44,7 +45,7 @@ import type { AgentRequest, PermissionRequest, PlanRequest, RequestAnswer } from
 import type { AgentSession } from '../entities.ts';
 
 /** Who answers from here on, and how that one works. What is left out stays as the thread has it, or is as new ones start */
-export interface Choice {
+export interface Choice extends ChosenModel {
   /** The agent, by its id */
   agent?: string;
   /** One of its modes, by its id */
@@ -109,12 +110,18 @@ export function placeFor(where: Where, said: string, scope: Refusing<'gone' | 'n
   if (!threadId) threadCommands.markAsVisited(thread);
   update(thread, { agent });
   const session = threadId ? sessionFor(thread, agent) : addSession({ thread, ...makingsIn(where, agent) });
-  setSession(session, settingsChosen(where, agent, scope));
+  setSession(session, take(where, sessionById(session)!, scope));
   return { thread, session, agent, started: !threadId };
 }
 
-/** The session that something said there would go to as it is by now, or what the one has that would be made for it */
+/** The session that something said there would go to, or what the one has that would be made for it, with what is chosen there */
 export function sessionAt(where: Where): SessionMakings {
+  const session = sessionOf(where);
+  return { ...session, ...withSettings(session, settingsChosen(where, session)) };
+}
+
+/** The same with what was chosen before alone */
+function sessionOf(where: Where): SessionMakings {
   const { threadId } = where;
   const agent = agentMeant(where);
   return threadId ? (findSession(threadId, agent) ?? makingsFor(threadId, agent)) : makingsIn(where, agent);
@@ -354,20 +361,27 @@ export interface ChooseArgs extends Choice {
 /** Keeps who a thread talks to, and sets that one to what was chosen for it */
 export function choose({ threadId, ...choice }: ChooseArgs, scope: Refusing<'gone' | 'no-agent' | 'invalid'>): void {
   const agent = agentAt({ threadId, ...choice }, scope);
-  const change = settingsChosen(choice, agent, scope);
+  const change = take(choice, sessionOf({ threadId, agent }), scope);
   transact(() => {
     update(threadId, { agent });
     if (Object.keys(change).length > 0) setSession(sessionFor(threadId, agent), change);
   });
 }
 
-/** What a choice comes to in the settings of an agent */
-function settingsChosen({ mode }: Choice, agent: string, { refuse }: Refusing<'invalid'>): Record<string, unknown> {
-  if (mode === undefined) return {};
-  const provider = providerOf(agent);
-  const chosen = modeCalled(provider, mode);
-  if (!chosen) throw refuse('invalid', `${provider.name} has no mode "${mode}"`);
-  return chosen.settings;
+/** What a choice comes to in the settings of a session that it is made for */
+const settingsChosen = (choice: Choice, session: SessionMakings): Record<string, unknown> => ({
+  ...modeCalled(providerOf(session.provider), choice.mode)?.settings,
+  ...settingsOfModel(choice, session),
+});
+
+/** The same, where the session's agent can be set to it */
+function take(choice: Choice, session: SessionMakings, { refuse }: Refusing<'invalid'>): Record<string, unknown> {
+  const { mode } = choice;
+  const provider = providerOf(session.provider);
+  const hasMode = mode === undefined || modeCalled(provider, mode);
+  const problem = hasMode ? refusalOfModel(choice, session) : `${provider.name} has no mode "${mode}"`;
+  if (problem !== undefined) throw refuse('invalid', problem);
+  return settingsChosen(choice, session);
 }
 
 export interface ChangeSettingsArgs {
