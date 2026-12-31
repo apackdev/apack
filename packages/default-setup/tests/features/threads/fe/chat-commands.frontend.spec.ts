@@ -1,13 +1,19 @@
 // What the chat does by keys, whatever in the window has the focus. The threads used last and the tabs, which have keys too,
 // are held beside the rest of what they do (`recent-threads`, `thread-tabs`), and that a key is heard in the middle of a
 // message in the app: tests/e2e/ui/chat-bar.spec.ts
-import { leaveNothing, openThreads, thread } from '../../../_support/threads-window.ts';
+import { leaveNothing, openThreads, storedAs, thread } from '../../../_support/threads-window.ts';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { TiptapEditorHTMLElement } from '@tiptap/core';
 import { settles } from '@apackdev/sdk/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 import Chat from '#features/threads/fe/chat/chat.vue';
 import ThreadTabs from '#features/threads/fe/components/ThreadTabs.vue';
-import { chatCommands } from '#features/threads/be/repository/index.ts';
+import { addSession, sessionsOf, turnsOf } from '#features/agents/be/repository.ts';
+import { chatCommands, threadQueries } from '#features/threads/be/repository/index.ts';
+import { transact, update } from '#generated/ears.ts';
 import { button, press } from '../../../_support/page.ts';
 
 afterEach(() => {
@@ -243,6 +249,32 @@ describe('dictating', () => {
       vi.useRealTimers();
     }
   });
+});
+
+it.each(['new', 'clear'])('starts another chat with /%s, with the agent and in the folder of the one that is open', async (name) => {
+  const { id } = await openChat();
+  const folder = await mkdtemp(join(tmpdir(), 'chat-'));
+  transact(() => {
+    addSession({ thread: id, provider: 'codex', cwd: folder });
+    update(id, { agent: 'codex' });
+  });
+  await settles(() => button('Codex'));
+  const { editor } = document.querySelector<TiptapEditorHTMLElement>('.ProseMirror')!;
+  editor!.view.focus();
+  editor!.commands.setContent(`/${name} Look at the ${name} tides`);
+  await press('Enter');
+  await settles(() => expect(isThere('[aria-label="Release, open artifacts"]')).toBe(false));
+  expect(editor!.getText()).toBe(`Look at the ${name} tides`);
+  button('Codex');
+
+  await press('Enter');
+  const started = await settles(() => storedAs(`Look at the ${name} tides`));
+  expect(started.agent).toBe('codex');
+  expect(sessionsOf(started.id)).toMatchObject([{ provider: 'codex', cwd: folder }]);
+  expect(threadQueries.messages(id)).toEqual([]);
+  // Nothing of it goes on in the folder: this test run has no Codex
+  await settles(() => expect(turnsOf(started.id)).toMatchObject([{ state: 'failed' }]));
+  await rm(folder, { recursive: true });
 });
 
 it('shows the person around when they ask for it in the search', async () => {

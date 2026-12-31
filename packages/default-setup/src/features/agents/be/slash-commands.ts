@@ -1,6 +1,6 @@
 // The slash commands that the app does: those there are for every agent, here, and for one alone, which its provider has. What
-// carries one out is `slash.ts`. An agent's own skills and commands are no such thing: a message that begins with the name of one
-// goes to the agent, as it was typed.
+// carries one out is `slash.ts`, but for those that the chat does itself (`CHAT_COMMANDS`). An agent's own skills and commands are
+// no such thing: a message that begins with the name of one goes to the agent, as it was typed.
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -12,6 +12,7 @@ import { realPathOf } from '#features/code/be/utils/real-path.ts';
 import { pullRequestAsMarkdown, pullRequestNamed } from '#features/pullRequests/be/as-markdown.ts';
 import { chatCommands, threadCommands, threadQueries } from '#features/threads/be/repository/index.ts';
 import type { BlockConfig } from '#features/threads/be/types.ts';
+import { CHAT_COMMANDS } from '#features/threads/chat-commands.ts';
 import { runAgent } from './agent-process.ts';
 import { changeSettings, topicFrom, workFrom } from './agents.ts';
 import { fork } from './fork.ts';
@@ -79,8 +80,8 @@ const asSlashCommand = (agent: AgentProvider, { description, usage, run }: Agent
 export async function skillsOf(session: SessionMakings, signal: AbortSignal): Promise<FoundSkills> {
   const agent = providerOf(session.provider);
   const { skills, without } = await agent.skillsIn(await sessionFolderOf(session), signal);
-  const taken = commandsOf(agent);
-  const free = skills.filter(({ name }) => !Object.hasOwn(taken, name));
+  const taken = new Set([...CHAT_COMMANDS, ...Object.keys(commandsOf(agent))]);
+  const free = skills.filter(({ name }) => !taken.has(name));
   return { skills: free.map((skill) => ({ ...skill, description: inShort(skill.description) })), without };
 }
 

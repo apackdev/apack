@@ -405,13 +405,17 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     expect(findSession(shown, provider.id)).toMatchObject({ cwd: work.folder, settings: free });
   });
 
-  it('/skills lists what the agent has of its own in the folder, but for what the app does by the same name', async () => {
+  it('/skills lists what the agent has of its own in the folder, but for what the app or the chat does by the same name', async () => {
     const mine = ownSkillsOf(provider.id as AgentId);
-    await put({ ...tidyIn(work.folder), ...skillIn(mine, 'status', 'Says how it goes', 'Say how it goes.') });
+    await put({
+      ...tidyIn(work.folder),
+      ...skillIn(mine, 'status', 'Says how it goes', 'Say how it goes.'),
+      ...skillIn(mine, 'new', 'Begins a page', 'Begin a page.'),
+    });
     const one = chat();
     const { text } = await one.types('/skills');
     expect(text).toMatch(/^- `\/tidy`: Keeps a place tidy/m);
-    expect(text).not.toContain('/status');
+    expect(text).not.toMatch(/\/(status|new)`/);
     expect((await one.types('/status')).text).toContain(`- Folder: \`${work.folder}\``);
   });
 

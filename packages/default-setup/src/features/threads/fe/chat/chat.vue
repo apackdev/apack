@@ -37,10 +37,8 @@
         <div class="flex max-h-full w-full shrink-0 flex-col justify-end overflow-hidden">
           <Composer
             ref="composer"
-            :thread-id="thread.id"
+            :where="where"
             :messages="messages"
-            :agent="agent"
-            :plan="plan"
             :is-working="isWorking"
             :can-stop="isWorking || thread.turn?.state === 'waiting'"
             :folder="thread.cwd"
@@ -49,6 +47,7 @@
             :say="say"
             @stop="thread.id && actions.stop(thread.id)"
             @choose="choose"
+            @start-anew="startAnew"
             @turn-back="(message, how) => turnBack(message, how, true)"
             @open-picture="openPicture"
             @show-folder="openSurface('code', { type: 'explorer.SET_BASE_DIRECTORY', path: thread.cwd! })"
@@ -151,6 +150,12 @@ const newThread = useFeature('agents').view.newThread();
 const newChat = computed((): NewChat => (chat.value && within(chat.value, 'empty') ? chat.value.data.newChat : {}));
 const agent = computed(() => thread.value.agent ?? newChat.value.agent ?? newThread.data?.agent);
 const plan = computed(() => thread.value.plan ?? newChat.value.plan ?? newThread.data?.plan ?? false);
+/** Where a message goes: the thread that is open, or how one is started */
+const where = computed((): Where => ({
+  ...(thread.value.id ? { threadId: thread.value.id } : newChat.value),
+  agent: agent.value,
+  plan: plan.value,
+}));
 
 function choose(choice: Pick<Where, 'agent' | 'plan'>) {
   sendChat({ type: 'CHOOSE', choice });
@@ -174,7 +179,7 @@ watch(
 // ─── What the user says ─────────────────────────────────────────────
 const saying = useSaying(
   () => thread.value.id,
-  () => ({ ...newChat.value, agent: agent.value, plan: plan.value }),
+  () => where.value,
 );
 function say(written: Written) {
   conversation.value?.scrollToNext();
@@ -182,13 +187,16 @@ function say(written: Written) {
 }
 
 /** Leaves the thread that is open, for one that the next message starts */
-function startChat(where: Pick<NewChat, 'folder' | 'pickFolder'>) {
+function startChat(chat: NewChat) {
   shell.showChat();
   quote.value = anotherQuote(quote.value);
   saying.startAnew();
-  sendChat({ type: 'START_CHAT', ...where });
+  sendChat({ type: 'START_CHAT', chat });
   composer.value?.focus();
 }
+
+/** The same with the agent that this is with, in its folder. It begins as any new one does, whether with a plan or not */
+const startAnew = () => startChat({ ...newChat.value, agent: agent.value, ...(thread.value.cwd && { folder: thread.value.cwd }) });
 
 function resend(message: ShownMessage) {
   conversation.value?.scrollToNext();

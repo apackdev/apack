@@ -1,31 +1,57 @@
 import { computed } from 'vue';
-import type { SlashCommand } from '@apackdev/ui/components/tiptap/extensions/command-suggestion';
+import type { commandIn, SlashCommand } from '@apackdev/ui/components/tiptap/extensions/command-suggestion';
+import type { Where } from '#features/agents/be/agents.ts';
 import { filledIn } from '#features/pages/tree.ts';
 import { useFeature } from '#generated/fe.ts';
 import type { ContextReference } from '../../../be/types.ts';
+import { CHAT_COMMANDS } from '../../../chat-commands.ts';
+import type { Said } from '../chat-actions.ts';
+import { useSkills } from './useSkills.ts';
 
-/** The slash commands the user wrote as pages, beside those there are already, whose names are taken */
-export function useSlashCommands(others: () => readonly SlashCommand[]) {
+const ofChat = CHAT_COMMANDS.map((name): SlashCommand => ({ name, description: 'Start another chat in the same folder' }));
+
+/**
+ * What a message can begin with after a `/`: what the chat does itself, what the app does for the agent it goes to, the pages that
+ * the user wrote for it, and what that agent has of its own. Where two have one name, the first of them is meant
+ */
+export function useSlashCommands(where: () => Where, isLooking: () => boolean) {
+  const agents = useFeature('agents').view.agents();
   const pages = useFeature('pages').view.commands();
-  const own = computed(() => {
-    const taken = new Set(others().map(({ name }) => name));
+  const { skills, note } = useSkills(where, isLooking);
+
+  const ofApp = computed(() => agents.data?.find(({ id }) => id === where().agent)?.commands ?? []);
+  const ofUser = computed(() => {
+    const taken = new Set([...CHAT_COMMANDS, ...ofApp.value.map(({ name }) => name)]);
     return (pages.data ?? []).filter(({ name }) => !taken.has(name));
   });
-  const commands = computed(() => [...others(), ...own.value.map(({ name, description }): SlashCommand => ({ name, description }))]);
+  const commands = computed(() => {
+    const all = [...ofChat, ...ofApp.value, ...ofUser.value.map(({ name, description }): SlashCommand => ({ name, description }))];
+    const taken = new Set(all.map(({ name }) => name));
+    return [...all, ...skills.value.filter(({ name }) => !taken.has(name))];
+  });
 
   /**
-   * The message one of these pages stands for, with what was typed after its name, and what its text refers to. Nothing
-   * for a page without a text, and for a command that is no page: that goes out by its name, for an agent or a flow to
-   * carry out
+   * What is said by what is `written`, which may begin with one of them. A page says its text, with what that refers to. What the
+   * app does goes out by its name, and so does a page without a text, for a flow to carry out. All else is said as it is written:
+   * an agent knows its own by their names
    */
-  function messageOf(name: string, typed: string): { text: string; context: ContextReference[] } | undefined {
-    const page = own.value.find((command) => command.name === name);
-    if (!page?.content.trim()) return undefined;
-    return {
-      text: filledIn(page.content, typed),
-      context: page.references.map(({ type, id, label }) => ({ refType: type, refId: id, shortCode: '', label })),
-    };
+  function saidBy(written: string, begins: ReturnType<typeof commandIn>): Pick<Said, 'text' | 'command'> & { context: ContextReference[] } {
+    const name = begins?.command.name;
+    const page = ofUser.value.find((command) => command.name === name);
+    if (begins && page?.content.trim()) {
+      return {
+        text: filledIn(page.content, begins.text),
+        context: page.references.map(({ type, id, label }) => ({ refType: type, refId: id, shortCode: '', label })),
+      };
+    }
+    const isCarriedOut = page !== undefined || ofApp.value.some((command) => command.name === name);
+    return { ...(begins && isCarriedOut ? { text: begins.text, command: name } : { text: written }), context: [] };
   }
 
-  return { commands, messageOf };
+  return {
+    commands,
+    /** What is said below the list of them */
+    note,
+    saidBy,
+  };
 }

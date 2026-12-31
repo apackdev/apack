@@ -41,7 +41,7 @@ export type ActiveChatEvent =
   | { type: 'OPEN_CHAT'; threadId: string; by: OpenedBy }
   /** Closes the chat where this thread is the one that is open in it */
   | { type: 'CLOSE_CHAT'; threadId: string }
-  | { type: 'START_CHAT'; folder?: string; pickFolder?: boolean }
+  | { type: 'START_CHAT'; chat: NewChat }
   | { type: 'CHOOSE'; choice: Pick<Where, 'agent' | 'plan'> }
   | { type: 'LOAD_MORE_MESSAGES' }
   /** Asks for the messages anew, which could not be read */
@@ -204,9 +204,9 @@ export const threadsActiveChatState = state<ActiveChatShape, ActiveChatEvent>()(
         },
       };
     },
-    START_CHAT: ({ folder, pickFolder }, { snapshot, tell }) => {
+    START_CHAT: ({ chat }, { snapshot, tell }) => {
       if (within(snapshot, 'open')) tell('threads', { type: 'VIEW_THREAD', threadId: snapshot.data.threadId });
-      return { at: 'empty', data: { ...NONE_OPEN, newChat: { folder, pickFolder } } };
+      return { at: 'empty', data: { ...NONE_OPEN, newChat: chat } };
     },
     OPEN_MESSAGE: ({ threadId, messageId }, { report }) => {
       report({ type: 'CHAT_OPEN_THREAD', threadId });

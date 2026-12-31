@@ -11,6 +11,8 @@ export interface SlashCommand {
   description?: string;
   /** What is typed after its name, which is shown there until something is. Without it that is what the command does */
   usage?: string;
+  /** What else tells it from the others: whose it is */
+  detail?: string;
 }
 
 export interface CommandSuggestionState {

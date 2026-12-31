@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { reactive } from 'vue';
 import { Editor } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
-import { byRole, mount, press, unmountAll } from '@apackdev/sdk/testing/fe';
+import { byRole, mount, press, settle, unmountAll } from '@apackdev/sdk/testing/fe';
 import SuggestionList from '../../../src/components/tiptap/SuggestionList.vue';
 
 const FRUIT = ['Apple', 'Banana', 'Cherry'].map((label) => ({ id: label.toLowerCase(), label }));
@@ -28,7 +28,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-async function list(given: { items?: typeof FRUIT; heading?: string; start?: string } = {}) {
+async function list(given: { items?: typeof FRUIT; note?: string; heading?: string; start?: string } = {}) {
   const heard = { choose: vi.fn(), back: vi.fn(), close: vi.fn() };
   const props = reactive({
     editor,
@@ -85,12 +85,42 @@ it('begins at the one it is told to, which is brought into view', async () => {
   expect(shown.mock.contexts.map((row) => (row as Element).textContent?.trim())).toEqual(['Cherry']);
 });
 
-it('begins again at the first of what it lists now', async () => {
+it('leaves the mark on what it is on as more comes, wherever that is then, and brings it into view', async () => {
+  const { props, choose } = await list({ items: FRUIT.slice(0, 2) });
+  await press('ArrowDown');
+  const shown = vi.spyOn(Element.prototype, 'scrollIntoView');
+  props.items = [FRUIT[2]!, ...FRUIT.slice(0, 2)];
+  await settle();
+  expect([marked(), read()]).toEqual(['Banana', 'Banana']);
+  expect(shown.mock.contexts.map((row) => (row as Element).textContent?.trim())).toEqual(['Banana']);
+  await press('Enter');
+  expect(choose.mock.calls).toEqual([[FRUIT[1]]]);
+  // One that is gone leaves it to the first
+  props.items = FRUIT.slice(2);
+  await settle();
+  expect([marked(), read()]).toEqual(['Cherry', 'Cherry']);
+});
+
+it('begins again at its start once something else is typed', async () => {
   const { props } = await list();
   await press('ArrowDown');
-  props.items = FRUIT.slice(1);
-  await press('Shift');
-  expect([marked(), read()]).toEqual(['Banana', 'Banana']);
+  await press('ArrowDown');
+  editor.view.dispatch(editor.state.tr.insertText('a'));
+  props.items = [...FRUIT];
+  await settle();
+  expect([marked(), read()]).toEqual(['Apple', 'Apple']);
+});
+
+it('says below what it lists what else there is to say of that, and in the place of saying that there is nothing', async () => {
+  const said = () => Array.from(document.querySelectorAll('[role="status"]'), (line) => line.textContent!.trim());
+  const { props } = await list();
+  expect(said()).toEqual([]);
+  props.note = 'Looking for more…';
+  await settle();
+  expect(said()).toEqual(['Looking for more…']);
+  props.items = [];
+  await settle();
+  expect(said()).toEqual(['Looking for more…']);
 });
 
 it('says so when there is nothing to list, and keeps Enter from the text', async () => {
@@ -127,6 +157,11 @@ it('stands over the place it is about, or under it when only there is room', asy
   props.items = [...FRUIT];
   await press('Shift');
   expect(at()).toEqual(['100px', '426px']);
+  // And for what is said below that
+  box.mockReturnValue(new DOMRect(0, 0, 224, 220));
+  props.note = 'Looking for more…';
+  await press('Shift');
+  expect(at()).toEqual(['100px', '174px']);
 });
 
 it('leaves nothing behind for a screen reader', async () => {

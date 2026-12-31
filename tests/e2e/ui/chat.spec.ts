@@ -197,6 +197,34 @@ for (const agent of AGENTS) {
       await expect(chat.replies.getByText('Good day to everybody')).toBeVisible();
     });
 
+    test('is offered what it has of its own in the folder, where another chat starts too', async ({ app, chat, appPage, agents }) => {
+      const folder = path.join(path.dirname(agents.folder), `skilled-${agent}`);
+      for (const skills of ['.claude/skills', '.agents/skills']) {
+        fs.mkdirSync(path.join(folder, skills, 'tidy'), { recursive: true });
+        const text = '---\nname: tidy\ndescription: Keeps a place tidy\n---\nSweep the floor.\n\n$ARGUMENTS\n';
+        fs.writeFileSync(path.join(folder, skills, 'tidy', 'SKILL.md'), text);
+      }
+      await app.send('default-setup/code', { type: 'SET_BASE_DIRECTORY', path: folder });
+      await chat.start(agent);
+      const field = chat.composer.locator('.ProseMirror');
+      await field.click();
+      await field.pressSequentially('/tid');
+      await appPage.getByRole('option', { name: /^\/tidy/ }).click();
+      await field.pressSequentially('rules Sweep the floor');
+      await field.press('Enter');
+      await expect(chat.replies.getByText('My rules: Sweep the floor')).toBeVisible();
+      await expect(chat.stop).toBeHidden();
+
+      // Whichever folder is open by then
+      await app.send('default-setup/code', { type: 'SET_BASE_DIRECTORY', path: agents.folder });
+      await field.pressSequentially('/clear say Here');
+      await field.press('Enter');
+      await expect(chat.messages).toHaveCount(0);
+      await field.press('Enter');
+      await expect(chat.replies.getByText('Here', { exact: true })).toBeVisible();
+      await expect(appPage.getByRole('button', { name: new RegExp(`skilled-${agent}$`) })).toBeVisible();
+    });
+
     test('answers a message sent while flows are paused', async ({ app, chat }) => {
       const pause = (value: boolean) =>
         app.ask('host/settings', 'update', {

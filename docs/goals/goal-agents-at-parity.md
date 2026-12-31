@@ -71,8 +71,8 @@ Entry points: `packages/default-setup/src/features/agents` (`be/provider.ts`, `b
   and refuse a fake program that says what no recording has.
 - Done, and shown by the recordings: *What Claude Code asks all the same*, *What Codex asks all the same*, *What is read and
   fetched unasked*, *The programs a repository names*, *Taking a Codex thread back*, *What Codex is asked beside a thread*,
-  *What a turn cost*, *What goes on in the background*, *Why nothing happens* and *A wide table*.
-- Next: *Its skills and commands*, and the oldest version of each agent (decision 10).
+  *What a turn cost*, *What goes on in the background*, *Its skills and commands*, *Why nothing happens* and *A wide table*.
+- Next: the oldest version of each agent (decision 10).
 
 ## Decisions
 
@@ -130,7 +130,7 @@ Desktop, "CLI" Claude Code in a terminal.
 | | Be asked before a repository's own programs run | CLI | Done | Done |
 | | Take a conversation back, or go on from the middle of it | both | Done | Done: Codex goes on in a copy that ends there |
 | | See what a turn cost, and all of them together | CLI | Done: tokens and cost, with the agents it started. A turn that is stopped tells neither yet | Done: the tokens, with the agents it started. It tells no cost |
-| | Pick a skill or a command, their own or one that comes with the agent | both | Not in the list. One that is typed in full works, also where earlier talk, an attachment or a picture goes with it | The same, of its skills |
+| | Pick a skill or a command, their own or one that comes with the agent | both | Done: in the list that opens with a slash, the folder's once that is trusted. What is about its terminal, or needs a session that stays open, is left out | Done: its skills |
 | | See why nothing happens: trying again, a limit, a conversation being shortened | CLI | Done: each while it lasts, and why something was refused. It waits for no limit yet | Done: trying again, and shortening |
 | | Read a table wider than the chat | both | Done | Done |
 | **2** | Stop, and go on at once with all that was running | both | Stop ends the program and what it had running | Done: Stop ends the turn alone |
@@ -247,17 +247,19 @@ its first recordings an oldest version of each agent (decision 10). And ten chan
   program is asked to say what it does (`CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS`), and its input is closed once it is idle.
   [That waits for its agents, and not for a command that it left running](../references/evidence/agents-at-parity.md#what-goes-on-in-the-background),
   so the app waits for one as long as it works. The row of either runs until it is over, and then has what came of it.
-- *Its skills and commands.* The answer to `initialize`, which is not read today, names those there are in a folder: the
-  person's, the project's, and those that come with Claude Code, such as `/init` and `/code-review`. Codex has `skills/list`,
-  and takes one as an input of its own. They are kept in a row for the agent and the folder, and stand in the `/` list under
-  the app's own and the pages, as the last start in the folder named them. Where there was none yet, the program is asked
-  once as the list is first opened, with hooks and servers off, and without what is the project's where that isn't trusted.
-  What is chosen goes to the agent and not through the app's own commands, and `/clear` leads to a new thread in the same
-  folder. What is written of this is that one works wherever it is typed in full. Claude Code takes a message for a command
-  only where nothing else is in it, so what was said before, what is attached and pictures go above it, in a line of their
-  own that begins no turn (`shouldQuery: false`), and its model is given that with the message. Codex finds a skill by a sign
-  of its own, which goes in the place of the slash, and is handed the skill with that (`own-command.ts`, `codex/skills.ts`).
-  What nobody typed, such as a message of a flow, calls nothing.
+- *Its skills and commands* (written). The `/` list had what the app does and the pages, and nothing of the agent's. Now that
+  stands below them, with the agent's name: the person's own, the project's, and what comes with the program, such as `/init`
+  and `/code-review`. Claude Code names them in its answer to `initialize`, and Codex in `skills/list`. The program is asked
+  each time the list is opened, which takes Claude Code 0.7 s (2026-12-30), and what it said last stands meanwhile. No hook
+  and no server runs for that. In a folder that isn't trusted the project's are left out, and the list says so. What is of no
+  use here is left out too: what is about its own terminal, such as `/color`, and what needs a session that stays open, such
+  as `/loop`. Of two with one name, the app's own is meant before a page, and a page before the agent's. `/new` and `/clear`
+  start another chat with the same agent in the same folder.
+  What is chosen goes to the agent as it is written, and not through the app's own commands. Claude Code takes a message for a
+  command only where nothing else is in it, so what was said before, what is attached and pictures go above it, in a line of
+  their own that begins no turn (`shouldQuery: false`), and its model is given that with the message. Codex finds a skill by a
+  sign of its own, which goes in the place of the slash, and is handed the skill with that (`own-command.ts`,
+  `codex/skills.ts`). What nobody typed, such as a message of a flow, calls nothing.
 - *Why nothing happens* (written). While an agent tried again, or shortened the conversation, the chat went on saying
   “Thinking…”, or nothing. Now it says so below the reply, for as long as that lasts
   ([`delayed`](../plans/agent-sessions-that-stay-open.md#the-contract)): that the model is overloaded, or can't be reached,
@@ -416,7 +418,8 @@ that a command wrote among them; and neither the thread nor the agent knows of a
 and can be turned off. A flow can say something to an agent in a thread, new or not, and goes on with the answer. Flows start
 on a schedule or an event already, so this covers scheduled tasks. A turn that a limit or a restart cut off has *Go on*.
 Where the person wants it, the computer is kept awake while an agent works. The limits of the plan stand beside the
-conversation's own, where the agent says them.
+conversation's own, where the agent says them, and `/usage` leads there. Until then Claude Code answers that itself, with what
+the session cost.
 
 **Dependencies.** None. Claude Code tells of its limits with each turn; to ask for them at any time is marked experimental,
 and is used only where it is there.

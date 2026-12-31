@@ -16,7 +16,13 @@
     <p v-if="problem" role="status" class="text-sm text-danger">{{ problem }}</p>
     <editor-content v-else :editor="editor" :class="editorClass" />
     <template v-if="editor">
-      <CommandSuggestionPopup v-if="cfg.commandSuggestion" :editor="editor" :commands="commands" />
+      <CommandSuggestionPopup
+        v-if="cfg.commandSuggestion"
+        :editor="editor"
+        :commands="commands"
+        :note="commandsNote"
+        @open="emit('commands-open', $event)"
+      />
       <ContributedEditorPopups :editor="editor" :groups="groups" :generation="generation" />
     </template>
   </div>
@@ -61,6 +67,8 @@ const props = withDefaults(
     pauseAvailable?: boolean;
     /** What a message can begin with after a `/`, where messages are written: `mode="input"` */
     commands?: readonly SlashCommand[];
+    /** What is said below the list of them: that more are looked for, or which are missing and why */
+    commandsNote?: string;
     /** Override navigation for links in the Markdown viewer. */
     openViewerLink?: (href: string) => void;
   }>(),
@@ -77,6 +85,7 @@ const props = withDefaults(
     inHistoryMode: false,
     pauseAvailable: false,
     commands: () => [],
+    commandsNote: undefined,
   },
 );
 
@@ -89,6 +98,8 @@ const emit = defineEmits<{
   (e: 'clearInput'): void;
   (e: 'pause'): void;
   (e: 'open-revert-menu'): void;
+  /** The list of commands opens, or closes: while it is open, who has them can look whether there are others by now */
+  (e: 'commands-open', isOpen: boolean): void;
   (e: 'imageClick', src: string): void;
 }>();
 

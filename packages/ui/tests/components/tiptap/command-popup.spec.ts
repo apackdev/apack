@@ -9,10 +9,14 @@ import { commandIn, commandSuggestionKey, type SlashCommand } from '../../../src
 import { closeTexts, openText } from '../../_support/text-editor.ts';
 
 let editor: Editor;
-let props: { editor: Editor; commands: SlashCommand[] };
+let props: { editor: Editor; commands: SlashCommand[]; note?: string; onOpen: (isOpen: boolean) => void };
+/** What was said of the list: that it is open, or not */
+let states: boolean[];
 beforeEach(async () => {
   editor = openText('', { mode: 'input', variant: 'chat', commands: () => props.commands });
-  props = shallowReactive({ editor, commands: [{ name: 'commit' }, { name: 'review' }] });
+  states = [];
+  const onOpen = (isOpen: boolean) => void states.push(isOpen);
+  props = shallowReactive({ editor, commands: [{ name: 'commit' }, { name: 'review' }], onOpen });
   await mount(CommandSuggestionPopup, props);
   editor.view.focus();
 });
@@ -42,13 +46,42 @@ it('lists the commands once a message begins with a slash, and those that hold w
   expect(listed()).toEqual(['/review', '/invite']);
 });
 
-it('says what each one does, and after the one that is chosen what to write there', async () => {
+it('has the one that is typed whole first, then those that begin with it, and the others after them', async () => {
+  props.commands = ['preview', 'Review-all', 'review', 'code-review', 'commit'].map((name) => ({ name }));
+  await type('/');
+  expect(listed()).toEqual(['/preview', '/Review-all', '/review', '/code-review', '/commit']);
+  await type('revi');
+  expect(listed()).toEqual(['/Review-all', '/review', '/preview', '/code-review']);
+  await type('ew');
+  expect(listed()).toEqual(['/review', '/Review-all', '/preview', '/code-review']);
+});
+
+it('says as it opens and closes, so that others can be looked for, and what there is to say of that below them', async () => {
+  const note = () => document.querySelector('[role="status"]')?.textContent?.trim();
+  await type('a ');
+  expect(states).toEqual([false]);
+  editor.commands.clearContent();
+  await type('/');
+  await type('re');
+  expect([states, note()]).toEqual([[false, true], undefined]);
+  props.note = 'Looking for more…';
+  await settle();
+  expect([listed(), note()]).toEqual([['/review'], 'Looking for more…']);
+  await press('Enter');
+  expect(states, 'one is chosen').toEqual([false, true, false]);
+  editor.commands.clearContent();
+  await type('/');
+  await press('Escape');
+  expect(states).toEqual([false, true, false, true, false]);
+});
+
+it('says what each one does and whose it is, and after the one that is chosen what to write there', async () => {
   props.commands = [
-    { name: 'commit', description: 'Commits what changed', usage: '[message]' },
+    { name: 'commit', description: 'Commits what changed', usage: '[message]', detail: 'Git' },
     { name: 'review', description: 'Looks at what changed' },
   ];
   await type('/');
-  expect(listed()).toEqual(['/commitCommits what changed', '/reviewLooks at what changed']);
+  expect(listed()).toEqual(['/commitCommits what changedGit', '/reviewLooks at what changed']);
   await press('Enter');
   const asked = () => editor.view.dom.querySelector('[data-command-placeholder]')?.getAttribute('data-command-placeholder');
   expect(asked()).toBe('[message]');

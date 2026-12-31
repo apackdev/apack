@@ -1,8 +1,11 @@
 // The field a message is written in, in a window of its own.
 import { system } from '@apackdev/state';
+import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { fakeSettings, startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
 import { vi } from 'vitest';
 import { nextTick, reactive } from 'vue';
+import type { Where } from '#features/agents/be/agents.ts';
+import type { FoundSkills } from '#features/agents/be/provider.ts';
 import type { AgentInfo } from '#features/agents/be/views.ts';
 import type { PageCommand } from '#features/pages/views.ts';
 import ChatInput from '#features/threads/fe/chat/input.vue';
@@ -41,8 +44,21 @@ export function standInForLayout(): void {
   Element.prototype.scrollIntoView = () => {};
 }
 
-/** Draws the field. `pages` are the slash commands the user wrote */
-export async function openChatInput(given: Record<string, unknown> = {}, pages: readonly PageCommand[] = []): Promise<void> {
+/** What the agent says that it has of its own. Where it can't be asked, this fails with why */
+export type FindSkills = (where: Where) => Promise<FoundSkills>;
+
+/** What a case can give the field that is not a word of its own */
+interface Others {
+  /** The slash commands the user wrote */
+  pages?: readonly PageCommand[];
+  findSkills?: FindSkills;
+}
+
+/** Draws the field, and answers its props, which can be changed */
+export async function openChatInput(
+  given: Record<string, unknown> = {},
+  { pages = [], findSkills = async () => ({ skills: [] }) }: Others = {},
+): Promise<Record<string, unknown>> {
   standInForLayout();
   localStorage.clear();
   const views = new Map<string, unknown>([
@@ -53,6 +69,14 @@ export async function openChatInput(given: Record<string, unknown> = {}, pages: 
     settings: fakeSettings(),
     stateSystem: { read: () => SHELL, subscribe: () => () => {}, send() {} } as never,
     client: {
+      ask: (feature, name, args, _progress, done) => {
+        if (`${feature} ${name}` !== `${ref('agents')} findSkills`) throw new Error(`Nobody answers ${name} of ${feature} here`);
+        findSkills(args as Where).then(
+          (value) => done({ ok: true, value }),
+          (error) => done({ ok: false, failure: { kind: 'not-there', message: errorMessage(error) } }),
+        );
+        return () => {};
+      },
       watchView: ({ ref: feature, view }, observe) => {
         const value = views.get(`${feature} ${view}`);
         if (value !== undefined) observe({ ok: true, commit: 1, value });
@@ -63,9 +87,8 @@ export async function openChatInput(given: Record<string, unknown> = {}, pages: 
   sys = system({ side: 'window' });
   sys.start('default-setup/threads', threadsState);
   const props = reactive({
+    where: { agent: AGENT.id, plan: false },
     messages: [],
-    agent: AGENT.id,
-    plan: false,
     isWorking: false,
     canStop: false,
     quickPromptsAt: null,
@@ -75,6 +98,7 @@ export async function openChatInput(given: Record<string, unknown> = {}, pages: 
   });
   await mount(ChatInput, props, (app) => provide(app, sys));
   await nextTick();
+  return props;
 }
 
 export function closeChatInput(): void {

@@ -45,6 +45,7 @@
           variant="chat"
           placeholder="Message the agent"
           :commands="commands"
+          :commands-note="note"
           editor-class="w-full px-1.5 pr-2 py-2 rounded-lg min-h-12 focus:outline-none"
           :in-history-mode="history.isShown.value"
           :pause-available="isWorking"
@@ -54,6 +55,7 @@
           @history-next="history.showNext()"
           @clear-input="history.clear(text)"
           @pause="emit('stop')"
+          @commands-open="isLookingForCommand = $event"
           @open-revert-menu="goBack"
         />
         <TurnBackList
@@ -90,7 +92,7 @@
             class="!hidden @lg:!inline-flex"
             @click="toggleSpeech"
           />
-          <AgentPicker ref="picker" :agent="agent" :plan="plan" @choose="emit('choose', $event)" />
+          <AgentPicker ref="picker" :agent="where.agent" :plan="!!where.plan" @choose="emit('choose', $event)" />
         </div>
 
         <div class="flex shrink-0 items-center gap-2">
@@ -109,7 +111,6 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue';
-import type { Editor } from '@tiptap/core';
 import { CornerDownLeft, EllipsisVertical, Hash, Mic, MicOff, Paperclip, Sparkle, Square } from 'lucide-vue-next';
 import { focusUnlessCovered, notify, useSurfaceDraft, useSurfaceMemory } from '@apackdev/sdk/fe';
 import { useExternalFileDrag } from '@apackdev/ui/composables/useExternalFileDrag';
@@ -125,6 +126,7 @@ import type { Where } from '#features/agents/be/agents.ts';
 import { useFeature, useSettings } from '#generated/fe.ts';
 import { ref as featureRef } from '#generated/ref.ts';
 import type { ContextReference, MessageReferences, ShownMessage } from '../../be/types.ts';
+import { CHAT_COMMANDS } from '../../chat-commands.ts';
 import AgentPicker from './AgentPicker.vue';
 import { upload, useAttachments, type Attachments } from './composables/useAttachments.ts';
 import { useFreeEscape } from './composables/useFreeEscape.ts';
@@ -142,14 +144,10 @@ import TurnBackList from './TurnBackList.vue';
 
 /** Where a message is written, and who it goes to is chosen */
 const props = defineProps<{
-  /** The thread it is said in; absent for one that has not started */
-  threadId?: string;
+  /** Where it goes: the thread, or how one is started with it, and in either to which agent and whether that is to plan first */
+  where: Where;
   /** What was said there */
   messages: readonly ShownMessage[];
-  /** The agent that answers, by its id */
-  agent?: string;
-  /** Whether that one is to plan first */
-  plan: boolean;
   /** Its agent is at work, which Escape stops */
   isWorking: boolean;
   /** There is something of the agent's to stop: its work, or what it waits for the user to say */
@@ -167,6 +165,8 @@ const props = defineProps<{
 const emit = defineEmits<{
   stop: [];
   choose: [choice: Pick<Where, 'agent' | 'plan'>];
+  /** Starts another chat in the same folder, for what is written from here on */
+  'start-anew': [];
   'turn-back': [message: ShownMessage, how: TurnBack];
   'open-picture': [src: string];
   'show-folder': [];
@@ -191,10 +191,12 @@ const { images, files, isAny: isAnyAttached, ...attachments } = useAttachments()
 const write = (written: string) => field.value?.editor?.commands.setContent(written);
 const history = useSentHistory(write);
 
-const agents = useFeature('agents').view.agents();
-/** What a message may begin with: the commands of the agent it goes to, and those the user wrote as pages */
-const { commands, messageOf } = useSlashCommands(() => agents.data?.find(({ id }) => id === props.agent)?.commands ?? []);
-
+/** The list of what it can begin with is open */
+const isLookingForCommand = ref(false);
+const { commands, note, saidBy } = useSlashCommands(
+  () => props.where,
+  () => isLookingForCommand.value,
+);
 /** Whether it begins with a command */
 const isCommand = ref(false);
 
@@ -222,22 +224,19 @@ function putBack(written: string) {
   write([written, text.value].filter((part) => part.trim()).join('\n\n'));
 }
 
-/** What is said by what is written: a command, with what follows its name, the text of the page it stands for, or the words */
-function saidBy(editor: Editor, written: string): Pick<Written, 'text' | 'command'> & { context: ContextReference[] } {
-  const context = named();
-  const begins = commandIn(editor);
-  if (!begins) return { text: written, context };
-  const { command, text: typed } = begins;
-  const page = messageOf(command.name, typed);
-  return page ? { text: page.text, context: [...context, ...page.context] } : { text: typed, command: command.name, context };
-}
-
 async function submit() {
   const { editor } = field.value ?? {};
   const written = text.value.trim();
   if (!editor || (!written && !isAnyAttached.value)) return;
 
-  const { context, ...said } = saidBy(editor, written);
+  const begins = commandIn(editor);
+  if (begins && CHAT_COMMANDS.includes(begins.command.name)) {
+    // What follows its name stays, with what is attached, for the chat that starts
+    write(begins.text);
+    return emit('start-anew');
+  }
+  const { context: ofPage, ...said } = saidBy(written, begins);
+  const context = [...named(), ...ofPage];
   const attached = attachments.take();
   history.remember(written);
   editor.commands.clearContent(true);
@@ -251,7 +250,7 @@ async function submit() {
 /** What goes with a message, once its images are uploaded */
 async function referencesOf(attached: Attachments, context: ContextReference[]): Promise<MessageReferences | undefined> {
   const references = {
-    ...(await upload(attached, props.threadId ?? 'chat-attachments')),
+    ...(await upload(attached, props.where.threadId ?? 'chat-attachments')),
     ...(context.length > 0 && { context }),
   };
   return Object.keys(references).length > 0 ? references : undefined;
@@ -296,7 +295,7 @@ watch(
 function changePhase(event: KeyboardEvent) {
   if (!(event.target as HTMLElement).closest('.ProseMirror')) return;
   event.preventDefault();
-  emit('choose', { plan: !props.plan });
+  emit('choose', { plan: !props.where.plan });
 }
 
 // ─── Quick prompts ──────────────────────────────────────────────────
