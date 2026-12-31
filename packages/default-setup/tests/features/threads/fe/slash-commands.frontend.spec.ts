@@ -137,10 +137,10 @@ describe('the list of them', () => {
     await open();
     expect(listed()).toHaveLength(6);
     expect(note()).toBe('This folder isn’t trusted.');
-    findSkills.mockRejectedValue(new Error('It ended.'));
+    findSkills.mockRejectedValue(new Error('It is too old. Update it with `brew upgrade it`.'));
     await open();
     expect(listed()).toEqual(OTHERS);
-    expect(note()).toBe("Couldn't ask Claude Code for its skills: It ended.");
+    expect(note()).toBe("Couldn't ask Claude Code for its skills: It is too old. Update it with brew upgrade it.");
   });
 });
 

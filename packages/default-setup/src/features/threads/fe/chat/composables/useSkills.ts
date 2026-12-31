@@ -43,7 +43,9 @@ export function useSkills(where: () => Where, isLooking: () => boolean) {
   /** What is to be said of them: that they are not known yet, or which are missing and why */
   const note = computed(() => {
     if (!answer.value) return asked.has(place.value) ? `Asking ${agent.value} for its skills…` : undefined;
-    return answer.value.ok ? answer.value.value.without : `Couldn't ask ${agent.value} for its skills: ${answer.value.failure.message}`;
+    if (answer.value.ok) return answer.value.value.without;
+    // The chat draws an error as Markdown, with a command in it as code. Here it is words alone
+    return `Couldn't ask ${agent.value} for its skills: ${answer.value.failure.message.replaceAll('`', '')}`;
   });
 
   return { skills, note };
