@@ -14,6 +14,7 @@ import ThreadTabs from '#features/threads/fe/components/ThreadTabs.vue';
 import { addSession, sessionsOf, turnsOf } from '#features/agents/be/repository.ts';
 import { chatCommands, threadQueries } from '#features/threads/be/repository/index.ts';
 import { transact, update } from '#generated/ears.ts';
+import { settingsOf } from '#generated/settings.ts';
 import { button, press } from '../../../_support/page.ts';
 
 afterEach(() => {
@@ -252,6 +253,8 @@ describe('dictating', () => {
 });
 
 it.each(['new', 'clear'])('starts another chat with /%s, with the agent and in the folder of the one that is open', async (name) => {
+  // Another agent than new threads are with
+  settingsOf('agents').set({ path: ['defaultAgent'], value: 'claude-code' });
   const { id } = await openChat();
   const folder = await mkdtemp(join(tmpdir(), 'chat-'));
   transact(() => {

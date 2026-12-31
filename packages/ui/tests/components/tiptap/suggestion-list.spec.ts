@@ -101,7 +101,7 @@ it('leaves the mark on what it is on as more comes, wherever that is then, and b
   expect([marked(), read()]).toEqual(['Cherry', 'Cherry']);
 });
 
-it('begins again at its start once something else is typed', async () => {
+it('begins again at its start once something else is typed, and from there on leaves the mark where it is put', async () => {
   const { props } = await list();
   await press('ArrowDown');
   await press('ArrowDown');
@@ -109,6 +109,10 @@ it('begins again at its start once something else is typed', async () => {
   props.items = [...FRUIT];
   await settle();
   expect([marked(), read()]).toEqual(['Apple', 'Apple']);
+  await press('ArrowDown');
+  props.items = [...FRUIT];
+  await settle();
+  expect([marked(), read()]).toEqual(['Banana', 'Banana']);
 });
 
 it('says below what it lists what else there is to say of that, and in the place of saying that there is nothing', async () => {
