@@ -67,10 +67,21 @@ const note = () => document.querySelector('[role="listbox"] ~ [role="status"]')?
 
 describe('the list of them', () => {
   const ANOTHER = 'Start another chat in the same folder';
-  const OTHERS = [`/new${ANOTHER}`, `/clear${ANOTHER}`, '/goalWork until it is reached', '/greet', '/sum-upIn a few lines'];
+  const OTHERS = [
+    `/new${ANOTHER}`,
+    `/clear${ANOTHER}`,
+    '/modelChoose the model that answers',
+    '/effortChoose how much the model thinks',
+    '/fastTurn fast mode on or off',
+    '/planHave the agent make a plan first',
+    '/permissionsChoose what the agent does without asking',
+    '/goalWork until it is reached',
+    '/greet',
+    '/sum-upIn a few lines',
+  ];
 
   it('has those of the chat, the app’s for the agent, the pages, and what the agent has itself, and a name that two have once', async () => {
-    findSkills.mockResolvedValue({ skills: [skill('greet'), skill('clear'), TIDY, skill('goal')] });
+    findSkills.mockResolvedValue({ skills: [skill('greet'), skill('clear'), TIDY, skill('goal'), skill('plan')] });
     await open();
     expect(listed()).toEqual([...OTHERS, '/tidyKeeps a place tidyClaude Code']);
     expect(note()).toBeUndefined();
@@ -135,7 +146,7 @@ describe('the list of them', () => {
   it('says what is missing and why', async () => {
     findSkills.mockResolvedValue({ skills: [TIDY], without: 'This folder isn’t trusted.' });
     await open();
-    expect(listed()).toHaveLength(6);
+    expect(listed()).toHaveLength(OTHERS.length + 1);
     expect(note()).toBe('This folder isn’t trusted.');
     findSkills.mockRejectedValue(new Error('It is too old. Update it with `brew upgrade it`.'));
     await open();

@@ -198,19 +198,18 @@ describe('a slash command', () => {
   it('is carried out where it is typed, or in a thread it starts', async () => {
     const app = await openApp();
     const one = chatWith(work, claude.provider);
-    expect(await app.asked('slash', { threadId: one.thread, name: 'model', text: 'fake-large' })).toMatchObject({
+    expect(await app.asked('slash', { threadId: one.thread, name: 'goal', text: 'show' })).toMatchObject({
       ok: true,
       value: { threadId: one.thread, started: false },
     });
-    await settles(() => expect(one.shown()).toHaveLength(2));
-    expect(one.session().settings).toEqual({ model: 'fake-large' });
+    await settles(() => expect(one.shown()).toEqual(['user: /goal show', 'assistant: No goal is set.']));
 
-    const started = await app.asked('slash', { name: 'model', text: '', folder: work.folder });
+    const started = await app.asked('slash', { name: 'goal', text: '', folder: work.folder });
     expect(started).toMatchObject({ ok: true, value: { started: true } });
     await app.settle();
     expect(app.shown()).toEqual([]);
     transact(() => threadCommands.delete(one.thread));
-    expect(await app.asked('slash', { threadId: one.thread, name: 'model', text: '' })).toMatchObject({
+    expect(await app.asked('slash', { threadId: one.thread, name: 'goal', text: '' })).toMatchObject({
       ok: false,
       failure: { kind: 'gone' },
     });
@@ -379,7 +378,7 @@ describe('what a window reads', () => {
     expect(JSON.parse(JSON.stringify(update.value))).toEqual(update.value);
     for (const { commands } of update.value) {
       expect(commands).toContainEqual({ name: 'recap', description: expect.stringMatching(/./) });
-      expect(commands).toContainEqual({ name: 'model', description: expect.any(String), usage: '[model | default]' });
+      expect(commands).toContainEqual({ name: 'config', description: expect.any(String), usage: 'get <key> | set <key> <value>' });
     }
   });
 

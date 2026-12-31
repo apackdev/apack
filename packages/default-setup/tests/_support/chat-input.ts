@@ -1,11 +1,12 @@
 // The field a message is written in, in a window of its own.
 import { system } from '@apackdev/state';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
-import { fakeSettings, startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
+import { fakePrompts, fakeSettings, startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
 import { vi } from 'vitest';
 import { nextTick, reactive } from 'vue';
 import type { Where } from '#features/agents/be/agents.ts';
-import type { FoundSkills } from '#features/agents/be/provider.ts';
+import type { FoundModels, FoundSkills } from '#features/agents/be/provider.ts';
+import type { AgentInfo } from '#features/agents/be/views.ts';
 import type { PageCommand } from '#features/pages/views.ts';
 import ChatInput from '#features/threads/fe/chat/input.vue';
 import threadsState from '#features/threads/fe/state.ts';
@@ -44,22 +45,26 @@ interface Others {
   /** The slash commands the user wrote */
   pages?: readonly PageCommand[];
   findSkills?: FindSkills;
+  /** Another agent, and the models that it has */
+  agent?: AgentInfo;
+  models?: FoundModels;
+  /** Where the notices go that the user is shown */
+  prompts?: ReturnType<typeof fakePrompts>;
 }
 
 /** Draws the field, and answers its props, which can be changed */
-export async function openChatInput(
-  given: Record<string, unknown> = {},
-  { pages = [], findSkills = async () => ({ skills: [] }) }: Others = {},
-): Promise<Record<string, unknown>> {
+export async function openChatInput(given: Record<string, unknown> = {}, others: Others = {}): Promise<Record<string, unknown>> {
+  const { pages = [], findSkills = async () => ({ skills: [] }), agent = AGENT, models = CLAUDE_MODELS, prompts } = others;
   standInForLayout();
   localStorage.clear();
   const views = new Map<string, unknown>([
-    [`${ref('agents')} agents`, [AGENT]],
-    [`${ref('agents')} models`, CLAUDE_MODELS],
+    [`${ref('agents')} agents`, [agent]],
+    [`${ref('agents')} models`, models],
     [`${ref('pages')} commands`, pages],
   ]);
   startFeTestRuntime({
     settings: fakeSettings(),
+    prompts,
     stateSystem: { read: () => SHELL, subscribe: () => () => {}, send() {} } as never,
     client: {
       ask: (feature, name, args, _progress, done) => {
@@ -83,8 +88,8 @@ export async function openChatInput(
   sys = system({ side: 'window' });
   sys.start('default-setup/threads', threadsState);
   const props = reactive({
-    where: { agent: AGENT.id },
-    chosen: { agent: AGENT.id, mode: 'edits', isModeHeld: false, model: 'default', isEffortChosen: false, fast: false },
+    where: { agent: agent.id },
+    chosen: { agent: agent.id, mode: 'edits', isModeHeld: false, model: 'default', isEffortChosen: false, fast: false },
     messages: [],
     isWorking: false,
     canStop: false,

@@ -7,22 +7,6 @@ import { connect } from './app-server.ts';
 const LIMIT = 100;
 
 export const codexCommands: Readonly<Record<string, AgentCommand>> = {
-  models: {
-    description: 'List available models',
-    usage: '[--hidden]',
-    async run(words) {
-      const server = await connect();
-      const includeHidden = words.includes('hidden') || words.includes('--hidden');
-      const { data } = await server.request('model/list', { limit: LIMIT, includeHidden });
-      return listOf(
-        data.map(({ id, displayName, isDefault, hidden }) => {
-          const notes = [isDefault && 'default', hidden && 'hidden'].filter(Boolean);
-          return `\`${id}\`${displayName && displayName !== id ? ` ${displayName}` : ''}${notes.length > 0 ? ` (${notes.join(', ')})` : ''}`;
-        }),
-        'No models found.',
-      );
-    },
-  },
   mcp: {
     description: 'List MCP servers',
     async run() {

@@ -1,31 +1,45 @@
 import { computed } from 'vue';
 import type { commandIn, SlashCommand } from '@apackdev/ui/components/tiptap/extensions/command-suggestion';
 import type { Where } from '#features/agents/be/agents.ts';
+import { labelOfEffort } from '#features/agents/model-choice.ts';
 import { filledIn } from '#features/pages/tree.ts';
 import { useFeature } from '#generated/fe.ts';
 import type { ContextReference } from '../../../be/types.ts';
-import { CHAT_COMMANDS } from '../../../chat-commands.ts';
+import { CHAT_COMMANDS, chatCommandsWith, type ChatCommandName } from '../../../chat-commands.ts';
 import type { Said } from '../chat-actions.ts';
 import { useSkills } from './useSkills.ts';
 
-const ofChat = CHAT_COMMANDS.map((name): SlashCommand => ({ name, description: 'Start another chat in the same folder' }));
+/** `[low | medium | high]` */
+const oneOf = (names: readonly string[]) => (names.length > 0 ? `[${names.join(' | ').toLowerCase()}]` : undefined);
 
 /**
  * What a message can begin with after a `/`: what the chat does itself, what the app does for the agent it goes to, the pages that
  * the user wrote for it, and what that agent has of its own. Where two have one name, the first of them is meant
  */
-export function useSlashCommands(where: () => Where, isLooking: () => boolean) {
+export function useSlashCommands(where: () => Where, isLooking: () => boolean, efforts: () => readonly string[]) {
   const agents = useFeature('agents').view.agents();
   const pages = useFeature('pages').view.commands();
   const { skills, note } = useSkills(where, isLooking);
 
-  const ofApp = computed(() => agents.data?.find(({ id }) => id === where().agent)?.commands ?? []);
+  const agent = computed(() => agents.data?.find(({ id }) => id === where().agent));
+  const modes = computed(() => agent.value?.modes ?? []);
+  const ofChat = computed(() => chatCommandsWith(modes.value));
+  /** What can follow the name of one, where that is the agent's to say */
+  const usages = computed((): Partial<Record<ChatCommandName, string>> => ({
+    effort: oneOf(efforts().map(labelOfEffort)),
+    permissions: oneOf(modes.value.map(({ label }) => label)),
+  }));
+  const ofApp = computed(() => agent.value?.commands ?? []);
   const ofUser = computed(() => {
-    const taken = new Set([...CHAT_COMMANDS, ...ofApp.value.map(({ name }) => name)]);
+    const taken = new Set<string>([...ofChat.value, ...ofApp.value.map(({ name }) => name)]);
     return (pages.data ?? []).filter(({ name }) => !taken.has(name));
   });
   const commands = computed(() => {
-    const all = [...ofChat, ...ofApp.value, ...ofUser.value.map(({ name, description }): SlashCommand => ({ name, description }))];
+    const all: SlashCommand[] = [
+      ...ofChat.value.map((name) => ({ name, usage: usages.value[name], ...CHAT_COMMANDS[name] })),
+      ...ofApp.value,
+      ...ofUser.value.map(({ name, description }) => ({ name, description })),
+    ];
     const taken = new Set(all.map(({ name }) => name));
     return [...all, ...skills.value.filter(({ name }) => !taken.has(name))];
   });
@@ -50,6 +64,8 @@ export function useSlashCommands(where: () => Where, isLooking: () => boolean) {
 
   return {
     commands,
+    /** The one of the chat that a message begins with, where it is no other of the name */
+    chatCommandIn: (begins: ReturnType<typeof commandIn>) => ofChat.value.find((name) => name === begins?.command.name),
     /** What is said below the list of them */
     note,
     saidBy,

@@ -2,18 +2,12 @@
 // agent said that its last turn ran on, or else what it goes by where the chat works. What there is to choose from an agent is asked
 // each time that somebody looks, and what it said last is kept, for a chat to be drawn with until then.
 import { transact } from '#generated/ears.ts';
-import { droppedWith, labelOfEffort, nameOfModel, type ModelChoice } from '../model-choice.ts';
-import type { AgentModel, FoundModels } from './provider.ts';
+import { droppedWith, labelOfEffort, nameOfModel, refusalOfChoice, type ChosenModel, type ModelChoice } from '../model-choice.ts';
+import type { FoundModels } from './provider.ts';
 import { providerOf } from './providers/index.ts';
 import { keepModels, modelsSaidBy } from './repository.ts';
 import { folderOf, sessionFolderOf } from './session-input.ts';
 import { settingsNow, type SessionMakings } from './session-settings.ts';
-
-/** What is chosen of a model, and which */
-export interface ChosenModel extends ModelChoice {
-  /** By its id. An agent may know one that it doesn't list */
-  model?: string;
-}
 
 /** Asks a session's agent what there is where the session works, and keeps it */
 export async function findModels(session: SessionMakings, signal: AbortSignal): Promise<void> {
@@ -78,17 +72,8 @@ export function settingsOfModel({ model, effort, fast }: ChosenModel, session: S
 }
 
 /** Why a session's agent can't be on that, as far as it is known, or nothing where it can */
-export function refusalOfModel({ model: id, effort, fast }: ChosenModel, session: SessionMakings): string | undefined {
-  const { models, withoutFast } = modelsFor(session);
-  const model = models.find((each) => each.id === (id ?? modelNow(session).model));
-  if (!model) return undefined;
-  if (effort && !model.efforts.includes(effort)) return `${nameOfModel(model)} has no effort “${effort}”. ${effortsOf(model)}`;
-  if (fast && !model.fast) return `${nameOfModel(model)} has no fast mode`;
-  return fast && withoutFast ? `${providerOf(session.provider).name} can't use fast mode here. ${withoutFast}` : undefined;
-}
-
-const effortsOf = ({ efforts }: AgentModel): string =>
-  efforts.length === 0 ? 'It always thinks as much.' : `It has ${efforts.map((effort) => `\`${effort}\``).join(', ')}.`;
+export const refusalOfModel = (choice: ChosenModel, session: SessionMakings): string | undefined =>
+  refusalOfChoice(choice, modelsFor(session), modelNow(session), providerOf(session.provider).name);
 
 /** What a session's agent is on, in words: `Opus 5.5, high effort, fast mode` */
 export function modelInWords(session: SessionMakings): string {

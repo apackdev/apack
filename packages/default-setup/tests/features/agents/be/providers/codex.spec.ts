@@ -199,17 +199,6 @@ describe('a skill', () => {
   });
 });
 
-it('lists the models that it can be set to, and those it hides once it is asked for them as well', async () => {
-  const list = (...words: string[]) => codexAgent.commands.models.run(words, undefined, new AbortController().signal);
-  const shown = await list();
-  expect(shown).toMatch(/^- `[^`]+`.* \(default\)$/m);
-  expect(shown).not.toContain('hidden');
-  const all = await list('--hidden');
-  expect(all.split('\n')).toEqual(expect.arrayContaining(shown.split('\n')));
-  expect(all).toMatch(/^- `[^`]+`.* \(hidden\)$/m);
-  expect(await list('hidden')).toBe(all);
-});
-
 describe('the models that it has', () => {
   const found = () => codexAgent.modelsIn({ cwd: work.folder, ...PLAIN_SESSION }, new AbortController().signal);
   const configure = async (config: Record<string, unknown>) => {

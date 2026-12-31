@@ -10,7 +10,7 @@ import { chatCommands, threadCommands } from '#features/threads/be/repository/in
 import { inOneLine, shortened } from '#features/threads/one-line.ts';
 import type { MessageReferences } from '#features/threads/be/types.ts';
 import { agentOfNewThreads, settingsOfNewThreads } from './defaults.ts';
-import { refusalOfModel, settingsOfModel, type ChosenModel } from './models.ts';
+import { refusalOfModel, settingsOfModel } from './models.ts';
 import { changePlan, headingOf } from './plans.ts';
 import type { AgentMode } from './provider.ts';
 import { agentProviders, providerOf } from './providers/index.ts';
@@ -43,6 +43,7 @@ import { refusalOfChange } from './settings-schema.ts';
 import { cancelQueued, goOnWith, isHeld, retune, settleTurn, startTurn, stopTurn } from './turn.ts';
 import type { AgentRequest, PermissionRequest, PlanRequest, RequestAnswer } from './types.ts';
 import type { AgentSession } from '../entities.ts';
+import type { ChosenModel } from '../model-choice.ts';
 
 /** Who answers from here on, and how that one works. What is left out stays as the thread has it, or is as new ones start */
 export interface Choice extends ChosenModel {

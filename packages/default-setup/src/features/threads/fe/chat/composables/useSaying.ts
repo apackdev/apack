@@ -52,14 +52,14 @@ export function useSaying(threadId: () => IdOf | undefined, newChat: () => NewCh
 
 async function sayAfter(
   before: Promise<unknown>,
-  { text, command, references }: Written,
+  { references, ...said }: Written,
   place: { threadId?: IdOf },
   newChat: NewChat,
 ): Promise<boolean> {
   try {
     const [uploaded] = await Promise.all([references, before]);
     const where = place.threadId ? { threadId: place.threadId } : newChat;
-    const outcome = await actions.say(where, { text, command, references: uploaded });
+    const outcome = await actions.say(where, { ...said, references: uploaded });
     if (outcome.ok) place.threadId = outcome.value.threadId;
     return outcome.ok;
   } catch (error) {

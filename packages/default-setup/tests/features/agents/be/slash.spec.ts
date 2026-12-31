@@ -67,16 +67,16 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
   it('keeps the command and its answer in the thread, and tells neither to an agent', async () => {
     const one = chat(strict);
     const told = await toldToFlows(async () => {
-      expect(await one.types('/model')).toMatchObject({ text: "The model is the agent's default." });
+      expect(await one.types('/goal')).toMatchObject({ text: 'No goal is set.' });
     });
     expect(told).toMatchObject([
       {
         name: 'user.command',
-        payload: { threadId: one.thread, command: 'model', text: '', agent: provider.id, mode: 'ask' },
+        payload: { threadId: one.thread, command: 'goal', text: '', agent: provider.id, mode: 'ask' },
       },
     ]);
     expect(messagesIn(one.thread)).toMatchObject([
-      { sender: 'user', text: '/model', isCommand: true, command: 'model', id: told[0].payload.messageId },
+      { sender: 'user', text: '/goal', isCommand: true, command: 'goal', id: told[0].payload.messageId },
       { sender: 'assistant', isCommand: true },
     ]);
     expect(one.turns()).toEqual([]);
@@ -85,11 +85,11 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     expect(one.shown().at(-1)).toBe('assistant: I was told: say hello | recall');
   });
 
-  it('starts a thread that is named after it', async () => {
-    const sent = type(undefined, '/model fake-large', { agent: provider.id, folder: work.folder });
+  it('starts a thread that is named after it, with what was chosen for that', async () => {
+    const sent = type(undefined, '/goal show', { agent: provider.id, folder: work.folder, model: 'fake-large' });
     expect(sent.started).toBe(true);
     await answerIn(sent.threadId);
-    expect(threadOf(sent.threadId)).toMatchObject({ topic: '/model fake-large', agent: provider.id });
+    expect(threadOf(sent.threadId)).toMatchObject({ topic: '/goal show', agent: provider.id });
     expect(findSession(sent.threadId, provider.id)).toMatchObject({ settings: { model: 'fake-large' }, cwd: work.folder });
   });
 
@@ -101,12 +101,11 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     expect((await one.types('/add-dir nowhere')).text).toBe(`⚠️ /add-dir: There's no folder \`${path.join(work.folder, 'nowhere')}\``);
   });
 
-  it('takes a folder, a model and a setting as they were typed, and prose as the Markdown the chat writes', async () => {
+  it('takes a folder and a setting as they were typed, and prose as the Markdown the chat writes', async () => {
     const one = chat();
     const folder = path.join(work.folder, '_drafts [old]');
     fs.mkdirSync(folder);
     expect((await one.types('/add-dir \\_drafts \\[old\\]')).text).toContain(`\`${folder}\``);
-    expect((await one.types('/model fake\\[1m\\]')).text).toBe('The model is `fake[1m]` from the next turn on.');
     expect((await one.types('/config set some.key {"deep": \\[1, "a &lt; b"\\]}')).text).toBe('`some.key` is now `{"deep":[1,"a < b"]}`.');
     await one.types('/instructions 1\\. Read \\_this');
     const made = threadQueries.all().find(({ id }) => id !== one.thread);
@@ -146,16 +145,6 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     const missing = (await one.types('/status')).text;
     expect(missing).toMatch(/- Version: .*\/no\/such\/program/);
     expect(missing).toMatch(/- Account: .*\/no\/such\/program/);
-  });
-
-  it('/model chooses what its turns run on', async () => {
-    const one = chat();
-    expect((await one.types('/model fake-large')).text).toBe('The model is `fake-large` from the next turn on.');
-    await one.hears('say hello');
-    expect(one.session()).toMatchObject({ model: 'fake-large' });
-    expect((await one.types('/model')).text).toBe('The model is `fake-large`.');
-    await one.types('/model default');
-    expect(one.session().settings).toEqual(free);
   });
 
   it('/config reads and changes what holds wherever it is started', async () => {
@@ -438,7 +427,7 @@ it('leaves what is under way as it is, and what waits for it', async () => {
   const one = chatWith(work, provider);
   one.say('wait go then say one');
   one.say('say two');
-  type(one.thread, '/model');
+  type(one.thread, '/goal');
   await answerIn(one.thread);
   expect(queuedTurnsOf(one.thread)).toHaveLength(1);
   work.agents.release('go');

@@ -11,6 +11,7 @@ import { modelInWords } from '#features/agents/be/models.ts';
 import type { AgentModel } from '#features/agents/be/provider.ts';
 import { findSession, sessionsOf } from '#features/agents/be/repository.ts';
 import { agentViews } from '#features/agents/be/views.ts';
+import { labelOfEffort } from '#features/agents/model-choice.ts';
 import { threadQueries } from '#features/threads/be/repository/index.ts';
 import { settingsOf } from '#generated/settings.ts';
 import { agentsAtWork, toldTo } from './_support/agents-at-work.ts';
@@ -116,10 +117,11 @@ describe.each(AGENTS.map((agent, index) => ({ name: agent.provider.name, ...agen
     it('refuses what a model has not got, with what it has', async () => {
       const { one, where, small, large } = await chatWithModels();
       const refused = (message: string) => expect.objectContaining({ kind: 'invalid', message });
-      const has = small.efforts.map((effort) => `\`${effort}\``).join(', ');
+      const has = new Intl.ListFormat('en').format(small.efforts.map(labelOfEffort));
       const noEffort = refused(`${small.label} has no effort “nonsense”. It has ${has}.`);
       expect(() => one.choose({ model: small.id, effort: 'nonsense' })).toThrow(noEffort);
-      expect(() => one.choose({ model: small.id, fast: true })).toThrow(refused(`${small.label} has no fast mode`));
+      const noFastMode = refused(`${small.label} has no fast mode.`);
+      expect(() => one.choose({ model: small.id, fast: true })).toThrow(noFastMode);
       one.choose({ model: small.id });
       expect(() => one.choose({ effort: 'nonsense' })).toThrow(noEffort);
       // A message that it was chosen for is not said either
@@ -128,7 +130,7 @@ describe.each(AGENTS.map((agent, index) => ({ name: agent.provider.name, ...agen
       const threads = threadQueries.all().length;
       expect(() =>
         send({ ...where, threadId: undefined, agent, folder: work.folder, text: 'say one', model: small.id, fast: true }, scope),
-      ).toThrow(refused(`${small.label} has no fast mode`));
+      ).toThrow(noFastMode);
       expect(threadQueries.all()).toHaveLength(threads);
       one.choose({ model: large.id, fast: true });
       expect(one.session().settings).toEqual({ model: large.id, fast: true });

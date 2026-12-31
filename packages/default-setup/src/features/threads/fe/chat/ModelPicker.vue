@@ -1,5 +1,5 @@
 <template>
-  <ChoiceMenu of="Model" :items="toModels" :of-new-threads="toModelsOfNewThreads" @open="emit('look')">
+  <ChoiceMenu ref="menu" of="Model" :items="toModels" :of-new-threads="toModelsOfNewThreads" @open="emit('look')">
     {{ label }}
     <span v-if="chosen?.effort" class="text-fg-subtle">{{ labelOfEffort(chosen.effort) }}</span>
     <Zap v-if="chosen?.fast" :size="12" class="ml-1 inline" role="img" aria-label="Fast mode" />
@@ -7,7 +7,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, useTemplateRef } from 'vue';
 import { Zap } from 'lucide-vue-next';
 import type { MenuItem } from '@apackdev/ui/design/Menu';
 import { useFeature, useSettings } from '#generated/fe.ts';
@@ -117,4 +117,7 @@ const toModelsOfNewThreads = computed((): MenuItem[] => {
     ...rowsOf(ofNewThreads.data, model, setForNewThreads),
   ];
 });
+
+const menu = useTemplateRef('menu');
+defineExpose({ open: () => menu.value?.open() });
 </script>

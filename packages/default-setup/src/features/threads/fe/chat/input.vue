@@ -99,6 +99,7 @@
           >
             <AgentPicker ref="agentPicker" :agent="where.agent" @choose="emit('choose', $event)" />
             <ModelPicker
+              ref="modelPicker"
               :chosen="chosen"
               :found="models"
               :note="modelsNote"
@@ -150,7 +151,7 @@ import type { Chosen } from '#features/agents/be/views.ts';
 import { useFeature, useSettings } from '#generated/fe.ts';
 import { ref as featureRef } from '#generated/ref.ts';
 import type { ContextReference, MessageReferences, ShownMessage } from '../../be/types.ts';
-import { CHAT_COMMANDS } from '../../chat-commands.ts';
+import { asTyped } from '../../one-line.ts';
 import AgentPicker from './AgentPicker.vue';
 import { upload, useAttachments, type Attachments } from './composables/useAttachments.ts';
 import { useFreeEscape } from './composables/useFreeEscape.ts';
@@ -158,6 +159,7 @@ import type { Written } from './composables/useSaying.ts';
 import { useSentHistory } from './composables/useSentHistory.ts';
 import { useSlashCommands } from './composables/useSlashCommands.ts';
 import { useSpeechRecognition } from './composables/useSpeechRecognition.ts';
+import { useTypedChoices } from './composables/useTypedChoices.ts';
 import FileBlock from './FileBlock.vue';
 import FolderLine from './FolderLine.vue';
 import ImageThumbnail from './ImageThumbnail.vue';
@@ -210,7 +212,24 @@ const { shortcuts } = useFeature('threads');
 const card = useTemplateRef('card');
 const field = useTemplateRef('field');
 const agentPicker = useTemplateRef('agentPicker');
-const modePicker = useTemplateRef('modePicker');
+const pickers = { model: useTemplateRef('modelPicker'), mode: useTemplateRef('modePicker') };
+
+// ─── Who answers ────────────────────────────────────────────────────
+const { found: models, note: modelsNote, look: lookForModels } = useAgentModels(() => props.where);
+const choices = useTypedChoices({
+  chosen: () => props.chosen,
+  found: () => models.value,
+  isWorking: () => props.isWorking,
+  choose: (choice) => emit('choose', choice),
+  open: (picker) => pickers[picker].value?.open(),
+});
+
+/** In the text, Shift+Tab takes the next mode. On the buttons around it, it goes back to the one before */
+function takeNextMode(event: KeyboardEvent) {
+  if (!(event.target as HTMLElement).closest('.ProseMirror')) return;
+  event.preventDefault();
+  choices.takeNextMode();
+}
 
 // ─── What is written ────────────────────────────────────────────────
 /** Kept when the chat is drawn anew, as it is when the server was restarted */
@@ -222,9 +241,10 @@ const history = useSentHistory(write);
 
 /** The list of what it can begin with is open */
 const isLookingForCommand = ref(false);
-const { commands, note, saidBy } = useSlashCommands(
+const { commands, note, chatCommandIn, saidBy } = useSlashCommands(
   () => props.where,
   () => isLookingForCommand.value,
+  () => models.value.models.find(({ id }) => id === props.chosen?.model)?.efforts ?? [],
 );
 /** Whether it begins with a command */
 const isCommand = ref(false);
@@ -253,23 +273,35 @@ function putBack(written: string) {
   write([written, text.value].filter((part) => part.trim()).join('\n\n'));
 }
 
-async function submit() {
+/** Empties it once what is written there was done */
+function clear() {
+  history.remember(text.value.trim());
+  field.value?.editor?.commands.clearContent(true);
+}
+
+function submit() {
   const { editor } = field.value ?? {};
-  const written = text.value.trim();
-  if (!editor || (!written && !isAnyAttached.value)) return;
+  if (!editor || (!text.value.trim() && !isAnyAttached.value)) return;
 
   const begins = commandIn(editor);
-  if (begins && CHAT_COMMANDS.includes(begins.command.name)) {
+  const command = chatCommandIn(begins);
+  if (!begins || !command) return void sayWritten(saidBy(text.value.trim(), begins));
+  if (command === 'new' || command === 'clear') {
     // What follows its name stays, with what is attached, for the chat that starts
     write(begins.text);
-    return emit('start-anew');
-  }
-  const { context: ofPage, ...said } = saidBy(written, begins);
+    emit('start-anew');
+  } else if (command === 'plan' && begins.text) {
+    const mode = choices.modeToPlanIn();
+    if (mode !== undefined) void sayWritten({ text: begins.text, mode, context: [] });
+  } else if (choices.carryOut(command, asTyped(begins.text))) clear();
+}
+
+/** Says what is written, which is there again where that could not be said */
+async function sayWritten({ context: ofPage, ...said }: Omit<Written, 'references'> & { context: ContextReference[] }) {
+  const written = text.value.trim();
   const context = [...named(), ...ofPage];
   const attached = attachments.take();
-  history.remember(written);
-  editor.commands.clearContent(true);
-
+  clear();
   const isSaid = await props.say({ ...said, references: referencesOf(attached, context) });
   if (isSaid) return;
   putBack(written);
@@ -318,16 +350,6 @@ watch(
   (editor) => editor?.on('create', () => hadKeys.value && document.activeElement === document.body && focusUnlessCovered(focus)),
   { once: true },
 );
-
-// ─── Who answers ────────────────────────────────────────────────────
-const { found: models, note: modelsNote, look: lookForModels } = useAgentModels(() => props.where);
-
-/** In the text, Shift+Tab takes the next mode. On the buttons around it, it goes back to the one before */
-function takeNextMode(event: KeyboardEvent) {
-  if (!(event.target as HTMLElement).closest('.ProseMirror')) return;
-  event.preventDefault();
-  modePicker.value?.takeNext();
-}
 
 // ─── Quick prompts ──────────────────────────────────────────────────
 const isPromptsOpen = ref(false);

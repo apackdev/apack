@@ -1,8 +1,8 @@
-// How the agent works that a message goes to: chosen in a menu under it, one after another by a key, and by a right click for
-// the threads that are still to come. That its key is Shift+Tab, and where what is chosen is kept: `what-is-chosen`
+// How the agent works that a message goes to: chosen in a menu under it, and by a right click for the threads that are still to
+// come. What chooses it from within the message: `typed-choices`. Where what is chosen is kept: `what-is-chosen`
 import { afterEach, expect, it, vi } from 'vitest';
 import { nextTick, reactive } from 'vue';
-import { fakePrompts, fakeSettings, mount, startFeTestRuntime, stopFeTestRuntime, unmountAll } from '@apackdev/sdk/testing/fe';
+import { fakeSettings, mount, startFeTestRuntime, stopFeTestRuntime, unmountAll } from '@apackdev/sdk/testing/fe';
 import type { Choice } from '#features/agents/be/agents.ts';
 import type { AgentInfo, Chosen } from '#features/agents/be/views.ts';
 import ModePicker from '#features/threads/fe/chat/ModePicker.vue';
@@ -45,16 +45,11 @@ interface Given {
 async function open(mode?: string, given: Given = {}) {
   const { agent = CLAUDE_CODE, isModeHeld = false, isWorking = false, without } = given;
   const settings = fakeSettings({ features: { 'default-setup/agents': { agents: {} } } });
-  const prompts = fakePrompts();
-  startFeTestRuntime({ settings, prompts });
-  const picker: { value?: { takeNext(): void } } = {};
+  startFeTestRuntime({ settings });
   const choices: Choice[] = [];
   /** What it was on each time that somebody looked at which there are */
   const looks: string[] = [];
   const props = reactive({
-    ref: (drawn: unknown) => {
-      picker.value = drawn as typeof picker.value;
-    },
     chosen: { ...inMode(mode, agent.id), isModeHeld } as Chosen | undefined,
     without,
     isWorking,
@@ -65,18 +60,7 @@ async function open(mode?: string, given: Given = {}) {
     },
   });
   await mount(ModePicker, props as unknown as Record<string, unknown>);
-  return {
-    props,
-    choices,
-    looks,
-    settings,
-    prompts,
-    async takeNext() {
-      picker.value!.takeNext();
-      await nextTick();
-      return shown();
-    },
-  };
+  return { props, choices, looks, settings };
 }
 afterEach(() => {
   unmountAll();
@@ -124,24 +108,8 @@ it('looks other than in any other mode where the agent does everything unasked',
   expect([looks.size, unlike]).toEqual([6, ['Everything']]);
 });
 
-it('takes one after another in turn, and goes from the one that asks for nothing to the one that asks for most, but not into it', async () => {
-  const { takeNext, props, choices } = await open('ask');
-  const passed = [];
-  for (let press = 0; press < 5; press += 1) passed.push(await takeNext());
-  expect(passed).toEqual(['Edits', 'Plan', 'Auto', 'Ask', 'Edits']);
-  for (const mode of ['everything', undefined]) {
-    props.chosen = inMode(mode);
-    await nextTick();
-    expect(await takeNext()).toBe('Ask');
-  }
-  expect(choices).toHaveLength(7);
-});
-
-it('leaves out those that the agent can not be in there, and says why', async () => {
-  const { takeNext, looks } = await open('ask', { without: { auto: 'Auto mode disabled by settings.' } });
-  const passed = [];
-  for (let press = 0; press < 3; press += 1) passed.push(await takeNext());
-  expect(passed).toEqual(['Edits', 'Plan', 'Ask']);
+it('says why the agent can not be in one there', async () => {
+  const { looks } = await open('ask', { without: { auto: 'Auto mode disabled by settings.' } });
   expect(looks).toEqual([]);
   await openMenu(button());
   // Which those are is asked as it opens
@@ -157,20 +125,11 @@ it('says that it is one of the user’s own where its settings are of none', asy
   expect(checked()).toEqual([]);
 });
 
-it('is held by a goal, and says so to who would change it', async () => {
-  const { choices, prompts, takeNext } = await open('everything', { isModeHeld: true });
+it('can not be chosen while a goal holds it, which it says', async () => {
+  await open('everything', { isModeHeld: true });
   await openMenu(button());
   expect(menu()).toMatch(/^Held by its goal/);
   expect([checked(), disabled()]).toEqual([['Everything'], offered()]);
-  expect(await takeNext()).toBe('Everything');
-  expect(prompts.notices).toEqual([
-    {
-      kind: 'info',
-      title: 'Claude Code works on a goal',
-      text: 'Until it is done, it stays in “Everything”. Type “/goal pause” to choose its mode.',
-    },
-  ]);
-  expect(choices).toEqual([]);
 });
 
 it.each([
@@ -186,10 +145,9 @@ it.each([
 });
 
 it('has nothing to choose for an agent without modes, and before it is known who answers', async () => {
-  const { props, takeNext, choices } = await open(undefined, { agent: THIRD });
+  const { props } = await open(undefined, { agent: THIRD });
   expect([shown(), await openMenu(button())]).toEqual(['Mode', []]);
   props.chosen = undefined;
   await nextTick();
-  expect(await takeNext()).toBe('Mode');
-  expect(choices).toEqual([]);
+  expect([shown(), offered()]).toEqual(['Mode', []]);
 });

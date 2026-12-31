@@ -13,6 +13,7 @@ import { claudeModes } from '#features/agents/be/providers/claude-code/settings.
 import { codexAgent } from '#features/agents/be/providers/codex/index.ts';
 import { sessionsOf } from '#features/agents/be/repository.ts';
 import { agentViews } from '#features/agents/be/views.ts';
+import { threadQueries } from '#features/threads/be/repository/index.ts';
 import { ask } from '#generated/events.ts';
 import { query } from '#generated/ears.ts';
 import { CLAUDE_MODELS } from '../../../_support/agent-infos.ts';
@@ -137,6 +138,35 @@ it('is the thread’s own at once where one is open, and what is shown is what h
   // In the mode that the one was in which answered before, the other is too. It has models of its own
   await shows('Codex', 'Large Low', 'Plan');
   expect(agentViews.chosen({ threadId: id })).toMatchObject({ agent: 'codex', model: 'large', mode: 'plan' });
+});
+
+it('is the mode that plans for what is said with /plan, in a thread that is started with it and in one that is open', async () => {
+  const other = thread('Tides');
+  const { send } = await openThreads(Chat);
+  newThread().click();
+  await shows('Claude Code', 'Fake 5 Medium', 'Edits');
+  const plan = async (what: string) => {
+    message().editor!.view.dispatch(message().editor!.state.tr.insertText(`/plan ${what}`));
+    await settle();
+    button('Send').click();
+  };
+  await plan('the garden');
+  const started = await settles(() => {
+    const id = threads().find((one) => one !== other);
+    expect(id).toBeDefined();
+    return id as IdOf;
+  });
+  send({ type: 'OPEN_THREAD_CHAT', threadId: other });
+  await shows('Claude Code', 'Fake 5 Medium', 'Edits');
+  await plan('the harbour');
+  await shows('Claude Code', 'Fake 5 Medium', 'Plan');
+  for (const [id, said] of [
+    [started, 'the garden'],
+    [other, 'the harbour'],
+  ] as const) {
+    expect(threadQueries.messages(id)[0]).toMatchObject({ sender: 'user', text: said });
+    expect(sessionsOf(id)).toMatchObject([{ settings: settingsOf('plan') }]);
+  }
 });
 
 it('is the next mode by Shift+Tab in the message, which goes back to the one before on what is beside it', async () => {

@@ -11,15 +11,17 @@ export interface Said {
   text: string;
   /** The slash command it is, by its name */
   command?: string;
+  /** The mode that its agent goes into for it, by its id */
+  mode?: string;
   references?: MessageReferences;
 }
 
 /** Says something to an agent, in a thread or in one that is started with it */
-export async function say(where: Where, { text, command, references }: Said) {
+export async function say(where: Where, { text, command, mode, references }: Said) {
   const outcome = await told(
     "Couldn't send the message",
     command === undefined
-      ? ask('agents', 'send', { ...where, text, references })
+      ? ask('agents', 'send', { ...where, ...(mode && { mode }), text, references })
       : ask('agents', 'slash', { ...where, name: command, text, references }),
   );
   if (outcome.ok && outcome.value.started) open(outcome.value.threadId);
