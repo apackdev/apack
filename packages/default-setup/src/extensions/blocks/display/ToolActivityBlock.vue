@@ -75,7 +75,8 @@ const props = defineProps<{
   defaultOpen?: boolean;
   /** The changes the turn made to files, shown beside the chat */
   artifactRef?: { artifactId: string; label: string };
-  phase?: string;
+  /** Its agent planned as it used them */
+  isPlanning?: boolean;
 }>();
 
 const SIGNS = {
@@ -92,7 +93,7 @@ const wasCutOff = ({ status }: ToolActivityEntry) => status === 'denied' || stat
 /** A path is cut at its start, since its end says which file it is */
 const directionOf = (summary: string) => (summary.includes(' ') ? undefined : 'rtl');
 
-const title = computed(() => props.label || labelOf(props.entries, props.state, props.phase));
+const title = computed(() => props.label || labelOf(props.entries, props.state, props.isPlanning));
 
 /** The tool at work, the one that waits before others, or the last one there was */
 const latest = computed(() => {

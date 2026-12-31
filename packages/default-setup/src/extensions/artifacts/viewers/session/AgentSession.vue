@@ -5,7 +5,7 @@
       <TiptapEditor class="mt-1 text-sm leading-relaxed text-fg-muted" mode="viewer" variant="chat" :model-value="session.error" />
     </section>
     <SessionGoal :thread-id="threadId" :agent="agent.id" :goal="session?.goal" />
-    <SessionSettings :thread-id="threadId" :agent="agent" :settings="session?.settings" :plan="session?.plan" :fixed="session?.fixed" />
+    <SessionSettings :thread-id="threadId" :agent="agent" :settings="session?.settings" />
     <SessionGrants
       v-if="session"
       :thread-id="threadId"

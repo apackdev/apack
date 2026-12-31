@@ -17,8 +17,8 @@ export function useSkills(where: () => Where, isLooking: () => boolean) {
     return id === undefined ? 'the agent' : nameOf(id);
   });
 
-  /** Where a message goes, as a key: whether it is planned there first makes no difference */
-  const place = computed(() => JSON.stringify({ ...where(), plan: undefined }));
+  /** Where a message goes, as a key. In which mode the agent works there makes no difference */
+  const place = computed(() => JSON.stringify({ ...where(), mode: undefined }));
   /** What was answered last for a place, which stands until it is answered anew */
   const answers = shallowReactive(new Map<string, Awaited<ReturnType<typeof run.findSkills>>>());
   /** Those that are being asked about */

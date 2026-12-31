@@ -18,8 +18,6 @@ export const Thread = entity(
     archived: optional(bool()), // Thread is archived and hidden from lists
     /** The agent its messages go to, by its id (`agents/be/providers/index.ts`) */
     agent: optional(text()),
-    /** Whether the agent is to plan first, changing nothing until the plan is approved */
-    plan: optional(bool()),
     /** The agent's turn under way, or the last there was: one still waiting for it to be over is not this one yet */
     turn: optional(id()),
   },

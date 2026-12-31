@@ -6,6 +6,7 @@ import { query } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { chatCommands } from '#features/threads/be/repository/index.ts';
 import { shortened } from '#features/threads/one-line.ts';
+import type { AgentProvider } from './provider.ts';
 import { changeTurn, turnById } from './repository.ts';
 import type { AgentRequest, Grants, OpenRequest, PermissionChoice, PermissionRequest, RequestAnswer, RequestBlockProps } from './types.ts';
 import type { Turn } from '../entities.ts';
@@ -64,11 +65,14 @@ function requestIn(blockId: IdOf): AgentRequest | undefined {
   return props?.request;
 }
 
-/** Why an answer is none to what was asked; nothing when it is one */
-export function refusalOfAnswer(request: AgentRequest, answer: RequestAnswer): string | undefined {
+/** Why an answer is none to what an agent asked; nothing when it is one */
+export function refusalOfAnswer(request: AgentRequest, answer: RequestAnswer, { modes }: Pick<AgentProvider, 'modes'>): string | undefined {
   if (answer.kind !== request.kind) return `An answer to a ${answer.kind} request does not answer a ${request.kind} request`;
   if (request.kind === 'permission' && !choiceIn(request, answer)) return "That isn't one of the choices";
-  return undefined;
+  if (answer.kind !== 'plan' || answer.mode === undefined) return undefined;
+  return modes.some(({ id, plans }) => id === answer.mode && !plans)
+    ? undefined
+    : `A plan can't be carried out in the mode "${answer.mode}"`;
 }
 
 /** Whether the user said no, which ends the turn: what to do instead is for them to say */
@@ -77,10 +81,13 @@ export function saysNo(request: AgentRequest, answer: RequestAnswer): boolean {
 }
 
 /** What an answer changes of the session's settings, for the rest of the turn and those that follow */
-export function settingsChangedBy(request: AgentRequest, answer: RequestAnswer): Record<string, unknown> {
-  if (request.kind === 'plan') return answer.kind === 'plan' && answer.decision === 'approve' ? { ...request.settings } : {};
-  return { ...choiceIn(request, answer)?.settings };
-}
+export const settingsChangedBy = (request: AgentRequest, answer: RequestAnswer): Record<string, unknown> => ({
+  ...choiceIn(request, answer)?.settings,
+});
+
+/** Whether it has a plan carried out, here or in a thread of its own */
+export const approves = (answer: RequestAnswer): boolean =>
+  answer.kind === 'plan' && (answer.decision === 'approve' || answer.decision === 'approve-afresh');
 
 /** What an answer allows the agent for the rest of the thread */
 export const grantsBy = (request: AgentRequest, answer: RequestAnswer): Grants | undefined => choiceIn(request, answer)?.grants;

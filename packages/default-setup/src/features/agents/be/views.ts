@@ -2,10 +2,11 @@
 import { query } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { inOneLine } from '#features/threads/one-line.ts';
-import { agentOfNewThreads, plansNext } from './defaults.ts';
+import { sessionAt, type Where } from './agents.ts';
+import type { AgentMode } from './provider.ts';
 import { agentProviders, providerOf } from './providers/index.ts';
 import { sessionById, sessionsOf, turnsIn, turnsOf, turnsSince } from './repository.ts';
-import { settingsNow } from './session-settings.ts';
+import { modeNow, modeOfGoal, settingsNow } from './session-settings.ts';
 import type { SettingsSchema } from './settings-schema.ts';
 import { commandsOf } from './slash-commands.ts';
 import type { Grants, OpenRequest, TurnUsage } from './types.ts';
@@ -19,12 +20,30 @@ export interface AgentInfo {
   /** What a thread may set for it */
   settings: SettingsSchema;
   /** Which of them a turn under way goes by as soon as they are changed. The others hold from the next one on */
-  atOnce: string[];
+  atOnce: readonly string[];
+  /** The ways to work that it can be put in, in the order they are offered in */
+  modes: ModeInfo[];
   /** What may be typed for it after a slash */
   commands: Array<{ name: string; description: string; usage?: string }>;
   /** What installs it, typed in a terminal, and what signs a person in to it there */
   install: string;
   signIn: string;
+}
+
+/** One of an agent's modes */
+export interface ModeInfo extends Omit<AgentMode, 'settings'> {
+  /** A turn under way goes into it at once, and not the next one alone */
+  atOnce: boolean;
+}
+
+/** What a message goes to that is written here: an agent, and how that one is to work */
+export interface Chosen {
+  /** By its id */
+  agent: string;
+  /** The mode it is in, by its id; absent where its settings are of none of them */
+  mode?: string;
+  /** Its goal needs it to be in that one, for as long as it works towards that */
+  isModeHeld: boolean;
 }
 
 /** A thread's session with an agent, as the panel shows it */
@@ -34,10 +53,6 @@ export interface SessionInfo
   agent: string;
   /** What its next turn goes by */
   settings: Record<string, unknown>;
-  /** Whether that turn plans, changing nothing until the plan is approved, whatever it may do by its settings. A goal's does not */
-  plan: boolean;
-  /** The settings that hold for as long as it works towards its goal, whatever the thread has set */
-  fixed: string[];
   turns: number;
   /** Why the thread's last turn failed, where that was one of its */
   error?: string;
@@ -74,23 +89,26 @@ export const agentViews = {
       id: agent.id,
       name: agent.name,
       settings: agent.settings,
-      atOnce: Object.keys(agent.bypass),
+      atOnce: agent.atOnce,
+      modes: agent.modes.map(({ settings, ...mode }) => ({
+        ...mode,
+        atOnce: Object.keys(settings).every((name) => agent.atOnce.includes(name)),
+      })),
       commands: Object.entries(commandsOf(agent)).map(([name, { description, usage }]) => ({ name, description, usage })),
       install: agent.program.install,
       signIn: agent.program.signIn,
     })),
 
-  /** What a chat that has not started is set to */
-  newThread: (): { agent: string; plan: boolean } => ({
-    agent: agentOfNewThreads().id,
-    plan: plansNext(),
-  }),
+  /** What a message goes to: in a thread, or in one that is started with it. `agent` is for another than would be meant */
+  chosen: (where: Pick<Where, 'threadId' | 'agent'>): Chosen => {
+    const session = sessionAt(where);
+    return { agent: session.provider, mode: modeNow(session)?.id, isModeHeld: modeOfGoal(session) !== undefined };
+  },
 
   /** A thread's session with each agent it has talked to, the first it talked to first */
   sessions: ({ threadId }: { threadId: IdOf }): SessionInfo[] => {
     const turns = turnsOf(threadId);
     const last = turns.at(-1);
-    const plans = plansNext(query.ids(threadId).ofType('Thread').first(['plan']));
     return sessionsOf(threadId)
       .toSorted((a, b) => a.createdAt - b.createdAt)
       .map((session) => {
@@ -111,8 +129,6 @@ export const agentViews = {
           window,
           goal,
           settings: settingsNow(session),
-          plan: plans && goal?.state !== 'active',
-          fixed: goal?.state === 'active' ? Object.keys(agent.towardsGoal ?? {}) : [],
           turns: own.length,
           ...(last?.session === id && last.error !== undefined && { error: last.error }),
           usage: totalOf(own.map(({ usage }) => usage)),

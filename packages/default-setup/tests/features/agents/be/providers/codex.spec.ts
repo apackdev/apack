@@ -4,7 +4,7 @@ import { writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { settles } from '@apackdev/sdk/testing';
-import type { SessionAt, ToolUse, TurnInput } from '#features/agents/be/provider.ts';
+import type { SessionAt, ToolUse } from '#features/agents/be/provider.ts';
 import { connect, type Asker } from '#features/agents/be/providers/codex/app-server.ts';
 import { commandIn } from '#features/agents/be/providers/codex/command-line.ts';
 import { answerIn } from '#features/agents/be/providers/codex/exec.ts';
@@ -26,7 +26,7 @@ import { revert } from '#features/agents/be/turn-back.ts';
 import type { RequestAnswer, TurnDelay } from '#features/agents/be/types.ts';
 import { threadQueries } from '#features/threads/be/repository/index.ts';
 import { settingsOf as featureSettingsOf } from '#generated/settings.ts';
-import { agentsAtWork, listener, PLAIN_SESSION, PLAIN_TURN, takeTurn } from '../_support/agents-at-work.ts';
+import { agentsAtWork, inMode, listener, PLAIN_SESSION, takeTurn } from '../_support/agents-at-work.ts';
 import { chatWith, scope } from '../_support/chats.ts';
 import { codexFilesOf, placesIn, put, skillIn, tidyIn, tracesIn } from '../_support/named-programs.ts';
 
@@ -89,19 +89,12 @@ describe('its settings', () => {
   });
 
   describe('of who decides on what the sandbox does not allow', () => {
-    /** Has it take a turn whose settings the spec may change while it runs */
-    async function tunable(text: string, over: Partial<TurnInput> = {}) {
-      const settings = settingsOf(codexAgent.settings);
-      const { heard, sink } = listener();
-      const turnOf = { ...PLAIN_TURN, cwd: work.folder, text, settings: () => settings, ...over };
-      return { heard, settings, running: await codexAgent.start(turnOf, sink) };
-    }
-
     it('are told to a turn under way as they change, and once. What it has asked by then stays with the user', async () => {
-      const { heard, settings, running } = await tunable('run one then run two then say done');
+      const heard = await turn('run one then run two then say done');
+      const { running } = heard;
       await running.retune();
       const { id } = await heard.asks();
-      settings.approvals = 'auto_review';
+      heard.set({ approvals: 'auto_review' });
       await running.retune();
       await running.retune();
       expect(askedOf('turn/settings/update')).toEqual([{ threadId: heard.ref, turnId: heard.turn, approvalsReviewer: 'auto_review' }]);
@@ -111,24 +104,33 @@ describe('its settings', () => {
       await expect(heard.asks()).rejects.toThrow('asked nothing');
     });
 
-    it('go with the turn that carries a plan out, where they change while the plan waits', async () => {
-      const { heard, settings, running } = await tunable('plan a house then run one then say built', { plan: true });
+    it('go with the turn that carries a plan out, as all of the mode do that this is done in', async () => {
+      const heard = await turn('plan a house then run one then say built', { settings: inMode(codexAgent, 'plan') });
+      const { running } = heard;
       const { id } = await heard.asks();
-      settings.approvals = 'auto_review';
+      heard.set(inMode(codexAgent, 'auto'));
       await running.retune();
       running.answer(id, { kind: 'plan', decision: 'approve' });
       await running.retune();
       expect(await heard.ended).toEqual({ outcome: 'done' });
-      expect(askedOf('turn/start').map(({ approvalsReviewer }) => approvalsReviewer)).toEqual(['user', 'auto_review']);
+      const told = askedOf('turn/start').map(({ approvalsReviewer, sandboxPolicy, collaborationMode }) => [
+        approvalsReviewer,
+        (sandboxPolicy as { type: string }).type,
+        (collaborationMode as { mode: string }).mode,
+      ]);
+      expect(told).toEqual([
+        ['user', 'readOnly', 'plan'],
+        ['auto_review', 'workspaceWrite', 'default'],
+      ]);
       expect(askedOf('turn/settings/update')).toEqual([]);
     });
 
     it('are said not to be taken by a version that can not be told', async () => {
       work.needsFakes().forget('turn/settings/update');
-      const { heard, settings, running } = await tunable('wait go then say done');
-      settings.approvals = 'auto_review';
-      await expect(running.retune()).rejects.toThrow('unknown variant `turn/settings/update`');
-      await running.retune();
+      const heard = await turn('wait go then say done');
+      heard.set({ approvals: 'auto_review' });
+      await expect(heard.running.retune()).rejects.toThrow('unknown variant `turn/settings/update`');
+      await heard.running.retune();
       work.agents.release('go');
       expect(await heard.ended).toEqual({ outcome: 'done' });
     });

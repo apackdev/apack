@@ -13,7 +13,7 @@ export interface ExportedThreads {
 
 export interface ExportedThread extends Pick<
   ThreadEntity,
-  'id' | 'topic' | 'instructions' | 'status' | 'tags' | 'shortCode' | 'createdAt' | 'pinned' | 'agent' | 'plan'
+  'id' | 'topic' | 'instructions' | 'status' | 'tags' | 'shortCode' | 'createdAt' | 'pinned' | 'agent'
 > {
   messages: ExportedMessage[];
   /** The others are named by the short codes they had */

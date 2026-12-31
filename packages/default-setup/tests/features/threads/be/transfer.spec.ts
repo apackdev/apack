@@ -54,7 +54,7 @@ it('brings back all that was said and made in a thread, as it was', () => {
   const said = { threadId: id, sender: 'user', timestamp: 1000 } as const;
   transact(() => {
     threadCommands.update(id, { instructions: `![](${picture(id, 'chart.png')})`, status: 'Done', pinned: true });
-    update(id, { agent: 'codex', plan: true });
+    update(id, { agent: 'codex' });
     const shot = picture('Message-1', 'shot.png');
     chatCommands.addMessage({ ...said, text: `Look: ![](${shot})`, references: { images: [{ url: shot, name: 'a shot' }] } });
     const { artifactId } = chatCommands.createArtifact({ threadId: id, artifactType: 'diff', title: 'Changes', content: { files: [] } });

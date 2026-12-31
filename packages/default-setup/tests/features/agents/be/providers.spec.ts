@@ -11,7 +11,17 @@ import { settingsOf } from '#features/agents/be/settings-schema.ts';
 import type { PermissionRequest } from '#features/agents/be/types.ts';
 import { settingsOf as featureSettingsOf } from '#generated/settings.ts';
 import type { AgentId } from '../../../_support/agent-programs.ts';
-import { agentsAtWork, listener, PIXEL, PLAIN_SESSION, takeTurn, toldTo, type HeardTurn } from './_support/agents-at-work.ts';
+import {
+  agentsAtWork,
+  inMode,
+  listener,
+  PIXEL,
+  PLAIN_SESSION,
+  takeTurn,
+  toldTo,
+  type HeardTurn,
+  type TunableTurn,
+} from './_support/agents-at-work.ts';
 import { AGENTS } from './_support/chats.ts';
 import { ownSkillsOf, put, skillIn, THEIRS, theirsIn, tidyIn, tracesIn, type Traces } from './_support/named-programs.ts';
 import { repositoryAt } from './_support/repository-folder.ts';
@@ -57,6 +67,12 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
   /** Has a file be there for it to read */
   const leave = (name: string) => writeFileSync(join(work.folder, name), `the contents of ${name}\n`);
   const allowing = (request: AskedRequest) => (request as PermissionRequest).choices.find(({ allows }) => allows)!.id;
+  /** Approves the plan it asks about, to be carried out in the mode of that id */
+  const approve = async (heard: TunableTurn, mode = 'edits') => {
+    const { id } = await heard.asks();
+    heard.set(inMode(provider, mode));
+    heard.running.answer(id, { kind: 'plan', decision: 'approve' });
+  };
 
   describe('a turn', () => {
     it('is heard as it is written, with the session it is in, what it is called and what it used', async () => {
@@ -287,7 +303,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
 
     it('is a question, answered by an option or in words', async () => {
       // Codex asks one as it plans, and no other time
-      const heard = await turn('ask Which colour? red, blue then ask And why? because, no reason', { plan: true });
+      const heard = await turn('ask Which colour? red, blue then ask And why? because, no reason', { settings: inMode(provider, 'plan') });
       for (const answer of [{ selected: ['blue'] }, { selected: [], words: 'it is calm' }]) {
         const { id, request } = await heard.asks();
         if (request.kind !== 'question') throw new Error(`It asked for ${request.kind}`);
@@ -310,12 +326,13 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     });
 
     it('is a plan, which is changed as the user says and then carried out', async () => {
-      const heard = await turn('plan one storey then say built', { plan: true });
+      const heard = await turn('plan one storey then say built', { settings: inMode(provider, 'plan') });
       const first = await heard.asks();
       expect(first.request).toEqual({ kind: 'plan', plan: 'one storey' });
       heard.running.answer(first.id, { kind: 'plan', decision: 'revise', words: 'plan two storeys then say built higher' });
       const second = await heard.asks();
       expect(second.request).toEqual({ kind: 'plan', plan: 'two storeys' });
+      heard.set(inMode(provider, 'edits'));
       heard.running.answer(second.id, { kind: 'plan', decision: 'approve' });
 
       expect(await heard.ended).toEqual({ outcome: 'done' });
@@ -378,10 +395,10 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     });
 
     it.each([
-      ['a permission', 'run make it', false],
-      ['a plan', 'plan one storey', true],
-    ])('ends so while it waits for %s', async (_, text, plan) => {
-      const heard = await turn(text, { plan });
+      ['a permission', 'run make it', 'edits'],
+      ['a plan', 'plan one storey', 'plan'],
+    ])('ends so while it waits for %s', async (_, text, mode) => {
+      const heard = await turn(text, { settings: inMode(provider, mode) });
       await heard.asks();
       heard.running.stop();
       expect(await heard.ended).toEqual({ outcome: 'stopped' });
@@ -443,16 +460,16 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
 
     it('is without a turn that planned and then did it, where that is dropped', async () => {
       const { ref, turns } = await converse('say one');
-      const planned = await turn('plan one storey then say built', { ref, plan: true });
-      planned.running.answer((await planned.asks()).id, { kind: 'plan', decision: 'approve' });
+      const planned = await turn('plan one storey then say built', { ref, settings: inMode(provider, 'plan') });
+      await approve(planned);
       await planned.ended;
       const cut = await provider.fork(sessionAt(planned.ref), { kept: turns, dropped: [planned.turn] });
       expect(await recalled(cut?.ref)).toBe('I was told: say one | recall');
     });
 
     it('has all of a turn that planned and then did it, where what came after that is dropped', async () => {
-      const planned = await turn('plan one storey then say built', { plan: true });
-      planned.running.answer((await planned.asks()).id, { kind: 'plan', decision: 'approve' });
+      const planned = await turn('plan one storey then say built', { settings: inMode(provider, 'plan') });
+      await approve(planned);
       await planned.ended;
       const asItWas = await provider.fork(sessionAt(planned.ref), { kept: [planned.turn], dropped: [] });
       const next = await turn('say two', { ref: planned.ref });

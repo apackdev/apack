@@ -154,9 +154,8 @@ export type AgentThreadData = {
   timestamp: ThreadEntity['timestamp'];
   pinned?: boolean;
   chatState: ChatState;
-  /** The agent its messages go to, and whether that one plans first; absent while no message was sent */
+  /** The agent its messages go to; absent while no message was sent */
   agent?: string;
-  plan?: boolean;
   turn?: ChatTurn;
   /** The folder its agent works in, once it does */
   cwd?: string;

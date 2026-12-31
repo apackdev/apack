@@ -33,6 +33,7 @@ const WRITES = [
 
 let turn: Turn;
 let reply: Reply;
+let isPlanning: boolean;
 let fed: Fed[];
 let written: Array<{ how: string; bytes: number }>;
 let stopListening: () => void;
@@ -49,7 +50,8 @@ beforeEach(() => {
     const session = addSession({ thread, provider: 'claude-code' });
     return turnById(addTurn({ thread, session, state: 'running', requests: [] }))!;
   });
-  reply = createReply(turn);
+  isPlanning = false;
+  reply = createReply(turn, () => isPlanning);
   fed = [];
   written = [];
   stopListening = testRootEvents.onSurfaceSend(({ event }) => {
@@ -207,6 +209,17 @@ describe('the tools it uses', () => {
     reply.use('2', { status: 'ok' });
     expect(state()).toBe('done');
     expect(messages()).toHaveLength(1);
+  });
+
+  it('are said to be used while it plans, or not, as each message of them begins', () => {
+    const use = (id: string) => reply.use(id, { tool: 'Read', kind: 'read', summary: id, status: 'ok' });
+    isPlanning = true;
+    use('one');
+    isPlanning = false;
+    use('two');
+    reply.pause();
+    use('three');
+    expect(messages().map((message) => blockOf('tool-activity', message).props.isPlanning)).toEqual([true, undefined]);
   });
 
   it('are linked to what they changed', () => {

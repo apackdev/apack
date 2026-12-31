@@ -31,20 +31,19 @@ export function fork({ threadId, messageId }: ForkArgs, { refuse }: Refusing<'go
     const thread = startThreadLike(threadId);
 
     const copies = sessionsOf(threadId).map((session) => {
-      const { provider, cwd, worktreeOf, distrusts, addDirs, allowedTools, settings, model } = session;
-      const id = addSession({ thread, provider, cwd, worktreeOf, distrusts, addDirs, allowedTools, settings, model });
+      const { provider, cwd, worktreeOf, distrusts, addDirs, allowedTools, settings, modeBefore, model } = session;
+      const id = addSession({ thread, provider, cwd, worktreeOf, distrusts, addDirs, allowedTools, settings, modeBefore, model });
       return { id, of: session, cut: cutSession(session, cut) };
     });
     const sessions = new Map(copies.map(({ of, id }) => [of.id, id]));
     const turns = new Map(
-      cut.kept.map(({ id, session, ref, state, plan, compacts, usage, cost, error, startedAt, endedAt }) => [
+      cut.kept.map(({ id, session, ref, state, compacts, usage, cost, error, startedAt, endedAt }) => [
         id,
         addTurn({
           thread,
           session: sessions.get(session)!,
           ref,
           state,
-          plan,
           compacts,
           usage,
           cost,
@@ -83,14 +82,14 @@ export function fork({ threadId, messageId }: ForkArgs, { refuse }: Refusing<'go
 
 /** Starts a thread as another is, but for what was said in it */
 function startThreadLike(source: IdOf): IdOf {
-  const { topic, instructions, agent, plan } = threadQueries.byId(source)!;
+  const { topic, instructions, agent } = threadQueries.byId(source)!;
   const { id } = threadCommands.create({
     topic: `Fork ${threadCommands.forkCount(source) + 1} - ${topic || 'Untitled'}`,
     instructions: instructions ?? '',
   });
   threadCommands.linkFork(source, id);
   threadCommands.markAsVisited(id);
-  update(id, { agent, plan });
+  update(id, { agent });
   return id;
 }
 

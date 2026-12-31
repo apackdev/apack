@@ -185,16 +185,12 @@ describe('a file that Claude Code is told of after an `@`', () => {
         return one.say('look').threadId;
       },
     ],
-    [
-      'a flow said',
-      'nothing',
-      ({ thread: threadId }) => send({ threadId, agent: provider.id, plan: false, text: 'look @secret.txt' }, scope).threadId,
-    ],
+    ['a flow said', 'nothing', ({ thread: threadId }) => send({ threadId, agent: provider.id, text: 'look @secret.txt' }, scope).threadId],
     [
       'stands in a plan, which is carried out in a thread of its own',
       'nothing',
       async (one) => {
-        one.say('plan look @secret.txt', { plan: true });
+        one.say('plan look @secret.txt', { mode: 'plan' });
         return reply(await one.asked(), { kind: 'plan', decision: 'approve-afresh' }).threadId!;
       },
     ],

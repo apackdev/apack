@@ -6,8 +6,8 @@
       role="presentation"
       class="relative flex flex-col rounded-lg border bg-raised transition-colors"
       :class="isDragging ? 'border-info' : isListening ? 'border-danger' : isCommand ? 'border-accent' : 'border-line-strong'"
-      @keydown.shift.tab="changePhase"
-      @keydown.ctrl.tab.prevent="picker?.takeNext()"
+      @keydown.shift.tab="takeNextMode"
+      @keydown.ctrl.tab.prevent="agentPicker?.takeNext()"
       @paste.capture="attachments.paste"
       @dragenter="onDragEnter"
       @dragleave="onDragLeave"
@@ -92,7 +92,14 @@
             class="!hidden @lg:!inline-flex"
             @click="toggleSpeech"
           />
-          <AgentPicker ref="picker" :agent="where.agent" :plan="!!where.plan" @choose="emit('choose', $event)" />
+          <div
+            role="group"
+            aria-label="Agent and mode"
+            class="inline-flex min-w-0 divide-x divide-line overflow-hidden rounded-lg border border-line"
+          >
+            <AgentPicker ref="agentPicker" :agent="where.agent" @choose="emit('choose', $event)" />
+            <ModePicker ref="modePicker" :chosen="chosen" :is-working="isWorking" @choose="emit('choose', $event)" />
+          </div>
         </div>
 
         <div class="flex shrink-0 items-center gap-2">
@@ -122,7 +129,8 @@ import IconButton from '@apackdev/ui/design/IconButton';
 import Menu, { type MenuItem } from '@apackdev/ui/design/Menu';
 import Tooltip from '@apackdev/ui/design/Tooltip';
 import { imagePaste } from '#extensions/tiptap/image-paste.ts';
-import type { Where } from '#features/agents/be/agents.ts';
+import type { Choice, Where } from '#features/agents/be/agents.ts';
+import type { Chosen } from '#features/agents/be/views.ts';
 import { useFeature, useSettings } from '#generated/fe.ts';
 import { ref as featureRef } from '#generated/ref.ts';
 import type { ContextReference, MessageReferences, ShownMessage } from '../../be/types.ts';
@@ -137,6 +145,7 @@ import { useSpeechRecognition } from './composables/useSpeechRecognition.ts';
 import FileBlock from './FileBlock.vue';
 import FolderLine from './FolderLine.vue';
 import ImageThumbnail from './ImageThumbnail.vue';
+import ModePicker from './ModePicker.vue';
 import QuickPrompts from './QuickPrompts.vue';
 import StatusIndicator from './status-indicator.vue';
 import type { TurnBack } from './turn-back.ts';
@@ -144,8 +153,10 @@ import TurnBackList from './TurnBackList.vue';
 
 /** Where a message is written, and who it goes to is chosen */
 const props = defineProps<{
-  /** Where it goes: the thread, or how one is started with it, and in either to which agent and whether that is to plan first */
+  /** Where it goes: the thread, or how one is started with it, and in either to which agent */
   where: Where;
+  /** How that one works. Not known yet as the window opens */
+  chosen?: Chosen;
   /** What was said there */
   messages: readonly ShownMessage[];
   /** Its agent is at work, which Escape stops */
@@ -164,7 +175,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   stop: [];
-  choose: [choice: Pick<Where, 'agent' | 'plan'>];
+  choose: [choice: Choice];
   /** Starts another chat in the same folder, for what is written from here on */
   'start-anew': [];
   'turn-back': [message: ShownMessage, how: TurnBack];
@@ -181,7 +192,8 @@ const { shortcuts } = useFeature('threads');
 
 const card = useTemplateRef('card');
 const field = useTemplateRef('field');
-const picker = useTemplateRef('picker');
+const agentPicker = useTemplateRef('agentPicker');
+const modePicker = useTemplateRef('modePicker');
 
 // ─── What is written ────────────────────────────────────────────────
 /** Kept when the chat is drawn anew, as it is when the server was restarted */
@@ -291,11 +303,11 @@ watch(
 );
 
 // ─── Who answers ────────────────────────────────────────────────────
-/** In the text, Shift+Tab takes the other phase. On the buttons around it, it goes back to the one before */
-function changePhase(event: KeyboardEvent) {
+/** In the text, Shift+Tab takes the next mode. On the buttons around it, it goes back to the one before */
+function takeNextMode(event: KeyboardEvent) {
   if (!(event.target as HTMLElement).closest('.ProseMirror')) return;
   event.preventDefault();
-  emit('choose', { plan: !props.where.plan });
+  modePicker.value?.takeNext();
 }
 
 // ─── Quick prompts ──────────────────────────────────────────────────

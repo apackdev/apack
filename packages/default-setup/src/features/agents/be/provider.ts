@@ -29,12 +29,15 @@ export interface AgentProvider {
    * has a session made in a git worktree of its own, whose folder it says once it has it
    */
   readonly settings: SettingsSchema;
-  /** The settings under which it asks for as little as it can */
-  readonly bypass: Readonly<Record<string, unknown>>;
-  /** What it does under them, and what it asks about all the same: the rest of a sentence that begins with its name */
-  readonly bypassMeans: string;
-  /** What of them holds while it works towards a goal, for an agent that would stop to ask about each step */
-  readonly towardsGoal?: Readonly<Record<string, unknown>>;
+  /** Which of them a turn under way goes by as soon as they are changed. The others hold from the next one on */
+  readonly atOnce: readonly string[];
+  /**
+   * The ways to work that a thread can have it in, from the one that asks about the most on. With every setting as it is by default
+   * it is in one of them, which doesn't plan
+   */
+  readonly modes: readonly AgentMode[];
+  /** The one it is in for as long as it works towards a goal, by its id, for an agent that would stop to ask about each step */
+  readonly towardsGoal?: string;
 
   /**
    * What it would go by unasked, as it is started in a folder, that the user of the repository there did not choose: programs
@@ -94,6 +97,20 @@ export interface AgentProvider {
   account(): Promise<string | undefined>;
   /** Ends whatever it keeps running between turns */
   close?(): void;
+}
+
+/** A way for an agent to work: what it may change, whom it asks, and whether it plans first */
+export interface AgentMode {
+  readonly id: string;
+  readonly label: string;
+  /** What it does in it, and what it asks about: the rest of a sentence that begins with its name */
+  readonly means: string;
+  /** What it is made of. All of an agent's modes set the same of its settings, so none leaves anything of another behind */
+  readonly settings: Readonly<Record<string, unknown>>;
+  /** It changes nothing until the user has approved its plan */
+  readonly plans?: true;
+  /** It does all it can without asking */
+  readonly unasked?: true;
 }
 
 export interface AgentCommand {
@@ -184,8 +201,6 @@ export interface TurnInput extends SessionInput {
   unheard?: string;
   /** All that was said in the thread before, which goes there instead where the session is new, or turns out to be gone */
   history?: string;
-  /** Whether it plans, changing nothing */
-  plan: boolean;
 }
 
 export interface TurnImage {
@@ -207,8 +222,8 @@ export interface RunningTurn {
   stop(): void;
 }
 
-/** What a request is as the agent asks it. The runner keeps a plan as an artifact, which the agent knows nothing of */
-export type AskedRequest = PermissionRequest | Omit<PlanRequest, 'artifactId'> | QuestionRequest | InputRequest;
+/** What a request is as the agent asks it. Where a plan is kept, and what it is carried out in, the runner says */
+export type AskedRequest = PermissionRequest | Omit<PlanRequest, 'artifactId' | 'mode'> | QuestionRequest | InputRequest;
 
 /** Where a provider says what a turn does, as it does it. Nothing is heard after `ended` */
 export interface TurnSink {
@@ -221,6 +236,13 @@ export interface TurnSink {
   startsOver(why?: string): void;
   /** What the agent calls the turn, the last said counting: what `fork` and `rewindFiles` are given */
   turn(ref: string): void;
+  /**
+   * The mode it is in from here on, by its id, where that isn't the one it is set to: its model may have it plan first. Where it
+   * can't be in the one it is set to, `refused` says so, and why if it knows
+   */
+  mode(id: string, refused?: { why?: string }): void;
+  /** Something it has its user know of the turn, which is none of the reply: in its own words */
+  warns(text: string): void;
   /** More of the reply. Each `part` is a paragraph of its own */
   text(delta: string, part: string): void;
   thinking(delta: string, part: string): void;

@@ -178,8 +178,8 @@ describe.each(recordingsOf('codex'))('Codex $version', ({ cases }) => {
       await playing('codex', work.folder, played);
       const { outcome, plan, texts, thoughts, tools } = inLines(said);
       const { heard: hearing, sink } = listener();
-      const settings = () => settingsOf(codexAgent.settings);
-      const turn = { ...PLAIN_TURN, ref, cwd: work.folder, text: 'a question', plan: kind === 'plan', settings };
+      const settings = () => settingsOf(codexAgent.settings, { planning: kind === 'plan' });
+      const turn = { ...PLAIN_TURN, ref, cwd: work.folder, text: 'a question', settings };
       const running = await (kind === 'compact' ? codexAgent.compact(turn, sink) : codexAgent.start(turn, sink));
       const heard = Object.assign(hearing, { running });
       await answerAsRecorded(heard, (id, request) => {

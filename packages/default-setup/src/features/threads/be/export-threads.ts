@@ -28,7 +28,7 @@ export function exportThreads(directory: string): { filePath: string; threadCoun
 }
 
 function exportedThread(thread: ThreadEntity): ExportedThread {
-  const { id, topic, instructions, status, tags, shortCode, createdAt, pinned, agent, plan } = thread;
+  const { id, topic, instructions, status, tags, shortCode, createdAt, pinned, agent } = thread;
   return {
     id,
     topic,
@@ -39,7 +39,6 @@ function exportedThread(thread: ThreadEntity): ExportedThread {
     createdAt,
     pinned,
     agent,
-    plan,
     messages: threadQueries.messages(id).map(exportedMessage),
     // A block on it is the blocking thread's link, and goes along with that one
     linkedThreads: threadQueries

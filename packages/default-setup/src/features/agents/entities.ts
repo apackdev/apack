@@ -28,6 +28,8 @@ export const AgentSession = entity(
     allowedTools: optional(list(text())),
     /** What the thread changed of the agent's settings, whose schema has the default of each of the others */
     settings: json<Record<string, unknown>>(),
+    /** The mode it was in before it went to plan, by its id, which its plan is meant to be carried out in */
+    modeBefore: optional(text()),
     /** The model the agent said its last turn ran on */
     model: optional(text()),
     /** How full the conversation is, as the agent last said */
@@ -57,8 +59,6 @@ export const Turn = entity(
     text: optional(text()),
     /** Its message is not one the user typed: a flow said it, or the app, which had it hold a plan an agent made */
     composed: optional(bool()),
-    /** It plans, and changes nothing until the plan is approved */
-    plan: optional(bool()),
     /** It shortens the session to a summary, which is not a reply */
     compacts: optional(bool()),
     /** Where that is to sum up only what was said from a message on, and leave the rest as it is: that message */

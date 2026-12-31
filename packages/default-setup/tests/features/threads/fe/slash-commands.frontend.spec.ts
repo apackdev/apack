@@ -101,7 +101,7 @@ describe('the list of them', () => {
 
   it('is of the place where the message goes, also where that becomes another while it is open', async () => {
     await open();
-    const where = { agent: 'claude-code', plan: false };
+    const where = { agent: 'claude-code' };
     for (const other of [
       { ...where, folder: '/work' },
       { ...where, threadId: 'Thread-1' },
@@ -116,8 +116,8 @@ describe('the list of them', () => {
       await settle();
       expect(listed()).toEqual([...OTHERS, '/sweepDoes itClaude Code']);
     }
-    // Whether it is planned there first makes no difference
-    props.where = { ...where, threadId: 'Thread-1', plan: true };
+    // The mode it is in there makes no difference
+    props.where = { ...where, threadId: 'Thread-1', mode: 'plan' };
     await settle();
     expect(listed()).toEqual([...OTHERS, '/sweepDoes itClaude Code']);
     expect(findSkills).toHaveBeenCalledOnce();
@@ -126,7 +126,7 @@ describe('the list of them', () => {
   it('has the agent be asked for as long as it is open, and not once it is closed', async () => {
     await open();
     await press('Escape');
-    props.where = { agent: 'claude-code', plan: false, folder: '/work' };
+    props.where = { agent: 'claude-code', folder: '/work' };
     await settle();
     await type(' and some words');
     expect(findSkills).toHaveBeenCalledOnce();

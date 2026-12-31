@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { windowIn } from '#features/agents/be/providers/claude-code/context.ts';
 import { claudeCode } from '#features/agents/be/providers/claude-code/index.ts';
-import type { Inventory } from '#features/agents/be/providers/claude-code/protocol.ts';
+import type { Inventory, PermissionResult } from '#features/agents/be/providers/claude-code/protocol.ts';
 import { settingsOf } from '#features/agents/be/settings-schema.ts';
 import type { JournalEntry } from '../../../../_support/agent-programs.ts';
 import { agentsAtWork, listener, PLAIN_TURN, type HeardTurn } from '../_support/agents-at-work.ts';
@@ -119,7 +119,7 @@ describe.each(recordingsOf('claude-code'))('Claude Code $version', ({ cases }) =
       const answers = new Map(
         entries.flatMap(({ told }) => {
           const { request_id: id, response } = (told?.type === 'control_response' ? told.response : {}) as Line;
-          return id === undefined ? [] : [[id as string, response as { behavior?: string }] as const];
+          return id === undefined ? [] : [[id as string, response as Partial<PermissionResult>] as const];
         }),
       );
       const said = entries.flatMap((entry) => (entry.said ? [entry.said] : []));
@@ -138,15 +138,19 @@ describe.each(recordingsOf('claude-code'))('Claude Code $version', ({ cases }) =
       });
 
       const { heard: hearing, sink } = listener();
-      const settings = () => settingsOf(claudeCode.settings, mode === 'plan' ? {} : { permissionMode: mode });
+      const settings = settingsOf(claudeCode.settings, { permissionMode: mode });
       const attached = above && 'a page';
-      const turn = { ...PLAIN_TURN, cwd: work.folder, text: 'a question', attached, plan: mode === 'plan', settings };
+      const turn = { ...PLAIN_TURN, cwd: work.folder, text: 'a question', attached, settings: () => settings };
       const heard = Object.assign(hearing, { running: await claudeCode.start(turn, sink) });
       await answerAsRecorded(heard, (id, request) => {
-        const behavior = answers.get(id)?.behavior;
-        if (behavior === undefined) return undefined;
-        const allows = behavior === 'allow';
-        if (request.kind === 'plan') return { kind: 'plan', decision: allows ? 'approve' : 'revise' };
+        const answer = answers.get(id);
+        if (answer?.behavior === undefined) return undefined;
+        const allows = answer.behavior === 'allow';
+        if (request.kind === 'plan') {
+          const named = answer.behavior === 'allow' && answer.updatedPermissions?.find((update) => update.type === 'setMode');
+          if (named) settings.permissionMode = named.mode;
+          return { kind: 'plan', decision: allows ? 'approve' : 'revise' };
+        }
         if (request.kind === 'permission')
           return { kind: 'permission', choice: request.choices.find((each) => each.allows === allows)!.id };
         return { kind: 'question', answers: {} };

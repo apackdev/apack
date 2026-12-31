@@ -140,6 +140,10 @@ export interface HeardTurn {
   sessions: Array<{ ref: string; cwd?: string; model?: string }>;
   /** The last of those */
   readonly ref: string;
+  /** Every time it said to be in another mode than it is set to, with whether that is for it can't be in that one, and why */
+  modes: Array<{ mode: string; refused?: { why?: string } }>;
+  /** What it had its user know beside the reply */
+  warnings: string[];
   /** Every time it said that it starts a new session in place of the one it was to go on with, with why */
   startedOver: Array<string | undefined>;
   /** What the agent calls the turn */
@@ -163,6 +167,12 @@ export interface HeardTurn {
   asks(): Promise<{ id: string; request: AskedRequest }>;
 }
 
+/** One whose settings the spec may change while it runs */
+export interface TunableTurn extends HeardTurn {
+  /** Changes them, which it goes by once it is told so (`retune`), or answered */
+  set(change: Record<string, unknown>): void;
+}
+
 type TurnOver = Partial<Omit<TurnInput, 'settings'>> & { settings?: Record<string, unknown> };
 
 /** One pixel, as an image that a program looks into has to be one */
@@ -170,7 +180,10 @@ export const PIXEL = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42m
 
 /** What a session or a turn has where nothing is said of it */
 export const PLAIN_SESSION = { trustsRepository: true, addDirs: [], filesAlone: [], allowedTools: [] };
-export const PLAIN_TURN = { ...PLAIN_SESSION, composed: false, images: [], files: [], plan: false };
+export const PLAIN_TURN = { ...PLAIN_SESSION, composed: false, images: [], files: [] };
+
+/** What an agent is set to that is put in one of its modes, which is named by its id */
+export const inMode = ({ modes }: AgentProvider, mode: string): Record<string, unknown> => modes.find(({ id }) => id === mode)!.settings;
 
 /** A listener, and what it has heard */
 export function listener(): { heard: Omit<HeardTurn, 'running'>; sink: TurnSink } {
@@ -185,6 +198,8 @@ export function listener(): { heard: Omit<HeardTurn, 'running'>; sink: TurnSink 
     get ref() {
       return heard.sessions.at(-1)?.ref ?? '';
     },
+    modes: [],
+    warnings: [],
     startedOver: [],
     turn: '',
     get text() {
@@ -225,6 +240,8 @@ export function listener(): { heard: Omit<HeardTurn, 'running'>; sink: TurnSink 
     sink: {
       session: onTime('session', (session) => heard.sessions.push(session)),
       startsOver: onTime('startsOver', (why) => heard.startedOver.push(why)),
+      mode: onTime('mode', (mode, refused) => heard.modes.push({ mode, ...(refused && { refused }) })),
+      warns: onTime('warns', (text) => heard.warnings.push(text)),
       turn: onTime('turn', (ref) => {
         heard.turn = ref;
       }),
@@ -263,8 +280,9 @@ export async function takeTurn(
   cwd: string,
   text: string,
   { settings, ...over }: TurnOver = {},
-): Promise<HeardTurn> {
+): Promise<TunableTurn> {
   const { heard, sink } = listener();
-  const turn = { ...PLAIN_TURN, cwd, text, settings: () => settingsOf(provider.settings, settings), ...over };
-  return Object.assign(heard, { running: await provider.start(turn, sink) });
+  const now = settingsOf(provider.settings, settings);
+  const running = await provider.start({ ...PLAIN_TURN, cwd, text, settings: () => now, ...over }, sink);
+  return Object.assign(heard, { running, set: (change: Record<string, unknown>) => void Object.assign(now, change) });
 }

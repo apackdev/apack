@@ -24,8 +24,8 @@ export const writesPlan = ({ tool_name: tool, input: { file_path: file } }: Tool
   tool === 'Write' && typeof file === 'string' && /(^|[\\/])\.claude[\\/]plans[\\/][^\\/]+\.md$/i.test(file);
 
 /**
- * What the user is asked for a tool, in a session that is set to `permissionMode`: it may be `planning` before it goes by that,
- * or be kept from it. Nothing where it asks a question that has none in it
+ * What the user is asked for a tool, in a session that is set to `permissionMode`, and may be kept from it. It may be `planning`
+ * for a moment more, or before it was set to. Nothing where it asks a question that has none in it
  */
 export function requestFor(
   request: ToolRequest,
@@ -41,9 +41,7 @@ export function requestFor(
     requires_user_interaction: isForAPerson = false,
     agent_id: agent,
   } = request;
-  if (tool === 'ExitPlanMode') {
-    return { kind: 'plan', plan: planIn(input), ...(permissionMode === 'default' && { settings: { permissionMode: 'acceptEdits' } }) };
-  }
+  if (tool === 'ExitPlanMode') return { kind: 'plan', plan: planIn(input) };
   if (tool === 'AskUserQuestion') {
     const questions = questionsIn(input);
     return questions.length > 0 ? { kind: 'question', questions } : undefined;
@@ -73,7 +71,7 @@ export function requestFor(
   };
 }
 
-/** The user's answer to what it asked, as the CLI takes it. `mode` is the one it goes on in, where that is another than it is in */
+/** The user's answer to what it asked, as the CLI takes it. `mode` is the one it is told to go on in with that */
 export function resultOf(answer: RequestAnswer, request: ToolRequest, mode?: string): PermissionResult {
   if (answer.kind === 'plan' && answer.decision !== 'approve') {
     return { behavior: 'deny', message: `The user wants the plan changed:\n${answer.words || 'They did not say how'}` };

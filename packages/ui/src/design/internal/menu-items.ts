@@ -4,6 +4,8 @@ import type { Shortcut } from '@apackdev/sdk/utils/pure';
 /** Something a menu does, or with `items` a menu of its own */
 export interface MenuAction {
   label: string;
+  /** What stands below that, for one its name alone doesn't explain */
+  description?: string;
   icon?: Component;
   /** The keys that do the same, which it shows and doesn't listen for */
   shortcut?: Shortcut;

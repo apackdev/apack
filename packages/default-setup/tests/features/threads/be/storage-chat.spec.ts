@@ -166,7 +166,7 @@ it('says what the thread is set to and what its agent does, and follows a turn t
   const threadId = created.id;
   const message = chatCommands.addMessage({ threadId, sender: 'user', text: 'Start' });
   const turn = transact(() => {
-    update(threadId, { agent: 'codex', plan: true });
+    update(threadId, { agent: 'codex' });
     const session = addSession({ thread: threadId, provider: 'codex', cwd: '/a/folder' });
     const id = addTurn({ thread: threadId, session, message: message.id, state: 'running', requests: [], startedAt: 1 });
     update(threadId, { turn: id });
@@ -175,7 +175,7 @@ it('says what the thread is set to and what its agent does, and follows a turn t
   const page = app.watchView<ChatPage | null>('threads', 'chat', { threadId, limit: MESSAGE_PAGE_SIZE });
 
   const check = async (chatState: string, state: string) => {
-    const said = { ...thread, ...created, agent: 'codex', plan: true, cwd: '/a/folder', chatState, turn: { id: turn, state } };
+    const said = { ...thread, ...created, agent: 'codex', cwd: '/a/folder', chatState, turn: { id: turn, state } };
     expect(await page.next()).toMatchObject({ ok: true, value: { ...said, messageIds: [message.id] } });
   };
   await check('working', 'running');

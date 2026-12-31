@@ -6,7 +6,7 @@
     label="What should the agent do instead?"
     :action="`${no?.label} and send`"
     :sending="sending !== undefined"
-    @say="(text) => $emit('answer', { kind: 'permission', choice: no!.id }, { text, agent: asker?.id })"
+    @say="(text) => $emit('answer', { kind: 'permission', choice: no!.id }, { text, agent: asker?.agent.id })"
   >
     <Button
       v-for="choice in request.choices"
@@ -26,7 +26,7 @@
           :id="`${id}-${choice.id}`"
           :lead="`“${choice.label}” also changes`"
           :settings="choice.settings"
-          :schema="asker?.settings"
+          :schema="asker?.agent.settings"
         />
         <p v-if="choice.grants" :id="`${id}-${choice.id}`" class="break-words text-xs text-fg-subtle">
           “{{ choice.label }}” covers <span class="font-mono">{{ Object.values(choice.grants).flat().join(', ') }}</span> for the rest of

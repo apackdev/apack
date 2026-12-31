@@ -10,24 +10,22 @@ import { namedIn, namedInAdded } from './named.ts';
 import { claude, claudeEnv, NO_HOOKS, sourcesFor, USER_ALONE } from './program.ts';
 import { copyOf, idOf, resuming } from './session-ref.ts';
 import { hasReply, listSessions, readSession, renameSession } from './sessions.ts';
-import { BYPASS, claudeSettings } from './settings.ts';
+import { claudeModes, claudeSettings, PLANNING } from './settings.ts';
 import { converse, startTurn } from './turn.ts';
-
-const bypass = { permissionMode: BYPASS };
 
 export const claudeCode: AgentProvider = {
   ...claude,
   settings: claudeSettings,
-  bypass,
-  bypassMeans:
-    'does nearly everything without asking. It still asks before a command that could remove your home folder or the whole disk, and where your own permission rules say so',
-  towardsGoal: bypass,
+  atOnce: ['permissionMode'],
+  modes: claudeModes,
+  towardsGoal: 'everything',
   namedIn,
   namedInAdded,
   doesWithout: 'leaves out the instructions, skills and permission rules there too',
   start: startTurn,
+  // It changes nothing for that
   compact: ({ words, ...session }, sink) =>
-    converse({ ...session, plan: true }, sink, {
+    converse({ ...session, settings: () => ({ ...session.settings(), permissionMode: PLANNING }) }, sink, {
       opening: { args: [...sourcesFor(session), ...resuming(session.ref)], content: `/compact ${words ?? ''}`.trim() },
     }),
 

@@ -1,19 +1,26 @@
 // The agents on their page of the settings: what each is called and started by, whether it is there, and which of them is
 // meant where nobody says
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { byRole, fakeSettings, mount, startFeTestRuntime, stopFeTestRuntime, unmountAll } from '@apackdev/sdk/testing/fe';
+import { byRole, fakeSettings, mount, press, startFeTestRuntime, stopFeTestRuntime, unmountAll } from '@apackdev/sdk/testing/fe';
+import type { AgentId } from '../../../_support/agent-programs.ts';
 import AgentsSettings from '#features/agents/fe/AgentsSettings.vue';
+import { CLAUDE_CODE, CODEX } from '../../../_support/agent-infos.ts';
 
-const { check, agents } = vi.hoisted(() => ({
+const { check, agents, modes } = vi.hoisted(() => ({
   check: vi.fn(),
   agents: { now: {} as { data?: unknown; error?: string; refresh?: () => void } },
+  /** The mode that new threads start in with each, by itself */
+  modes: { 'claude-code': 'edits', codex: 'ask' },
 }));
 vi.mock('#generated/fe.ts', async (load) => ({
   ...(await load<object>()),
   useFeature: () => ({
     view: {
       agents: () => agents.now,
-      newThread: () => ({ data: { agent: 'claude-code', plan: false } }),
+      chosen: (where: object | (() => { agent: AgentId })) => {
+        const { agent }: { agent: AgentId } = typeof where === 'function' ? where() : { agent: 'claude-code', ...where };
+        return { data: { agent, mode: modes[agent], isModeHeld: false } };
+      },
     },
     run: { check },
   }),
@@ -30,10 +37,7 @@ async function open(stored: Record<string, unknown>) {
 
 beforeEach(() => {
   agents.now = {
-    data: [
-      { id: 'claude-code', name: 'Claude Code', install: 'install-claude', signIn: 'claude login' },
-      { id: 'codex', name: 'Codex', install: 'install-codex', signIn: 'codex login' },
-    ],
+    data: [CLAUDE_CODE, CODEX],
   };
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   check.mockReset().mockResolvedValue({ ok: true, value: { program: '/bin/codex', account: 'user@example.com' } });
@@ -75,6 +79,18 @@ it('says why the agents can’t be shown, and offers no choice among none', asyn
   expect(document.querySelector('[role="combobox"]')).toBeNull();
   byRole('button', 'Try again').click();
   expect(refresh).toHaveBeenCalledOnce();
+});
+
+it('says which mode new threads start in with each agent, and keeps another one beside what else is set of it', async () => {
+  const stored = await open({ agents: { codex: { name: 'My coder' } } });
+  const shown = (name: string) => inside(name, '[role="combobox"]');
+  expect([shown('Claude Code'), shown('Codex')].map((list) => list.textContent!.trim())).toEqual(['Edits', 'Ask']);
+  shown('Codex').focus();
+  for (const key of ['Enter', 'ArrowDown', 'ArrowDown', 'Enter']) {
+    await press(key);
+    await vi.runAllTimersAsync();
+  }
+  expect(stored()).toEqual({ agents: { codex: { name: 'My coder', mode: 'plan' } } });
 });
 
 it('leaves one that can be chosen, and says why', async () => {

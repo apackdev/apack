@@ -61,12 +61,12 @@ const { state: chat } = useState(() => child('activeChat'));
 const active = computed(() => tabBar.value?.data.active as IdOf | undefined);
 const artifacts = computed(() => (active.value === undefined ? [] : tabBar.value?.data.artifacts[active.value]));
 const agents = useFeature('agents');
-const newThread = agents.view.newThread();
+const ofNewThreads = agents.view.chosen({});
 const sessions = agents.view.sessions(() => (active.value === undefined ? null : { threadId: active.value }));
 /** Whom the next message goes to. What it goes by can be set before the first one is sent */
 const agent = computed(() => {
   const thread = chat.value?.data.currentThread;
-  return thread && thread.id === active.value ? (thread.agent ?? newThread.data?.agent) : undefined;
+  return thread && thread.id === active.value ? (thread.agent ?? ofNewThreads.data?.agent) : undefined;
 });
 // The panel says why they can't be read
 const hasSession = computed(() => agent.value !== undefined || sessions.error !== undefined || (sessions.data ?? []).length > 0);

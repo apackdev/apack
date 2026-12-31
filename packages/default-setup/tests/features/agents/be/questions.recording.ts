@@ -110,7 +110,7 @@ async function turnWith(args: string[], content: string): Promise<HeardTurn> {
   const { heard, sink } = listener();
   const settings = () => ({ permissionMode: 'default' });
   return Object.assign(heard, {
-    running: await converse({ cwd: work.folder, plan: false, settings }, sink, { opening: { args, content } }),
+    running: await converse({ cwd: work.folder, settings }, sink, { opening: { args, content } }),
   });
 }
 

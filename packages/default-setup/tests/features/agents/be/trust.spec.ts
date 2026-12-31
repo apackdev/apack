@@ -134,7 +134,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
 
     it('goes without it for whatever else works in the thread, or carries out what was planned there', async () => {
       const one = chat();
-      one.say('plan # A house then say built', { plan: true });
+      one.say('plan # A house then say built', { mode: 'plan' });
       reply(await one.asked(), NO);
       const { threadId } = reply(await one.asked(), { kind: 'plan', decision: 'approve-afresh' });
       expect(await quietIn(threadId!)).toMatchObject({ state: 'done' });

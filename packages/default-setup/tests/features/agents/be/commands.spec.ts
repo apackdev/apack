@@ -9,15 +9,31 @@ import { startApp } from '@apackdev/tools/testing/harness';
 import type { FoundSkills } from '#features/agents/be/provider.ts';
 import { agentProviders } from '#features/agents/be/providers/index.ts';
 import { fork } from '#features/agents/be/fork.ts';
-import { addSession, addTurn, changeSession, changeTurn, removeThreadRows, sessionsOf, turnsOf } from '#features/agents/be/repository.ts';
-import type { AgentInfo, SessionInfo, UsageReport, WaitingRequest } from '#features/agents/be/views.ts';
-import { transact, update } from '#generated/ears.ts';
+import {
+  addSession,
+  addTurn,
+  changeSession,
+  changeTurn,
+  findSession,
+  removeThreadRows,
+  sessionsOf,
+  turnsOf,
+} from '#features/agents/be/repository.ts';
+import {
+  agentViews,
+  type AgentInfo,
+  type Chosen,
+  type SessionInfo,
+  type UsageReport,
+  type WaitingRequest,
+} from '#features/agents/be/views.ts';
+import { query, transact, update } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { threadQueries, threadCommands, chatCommands } from '#features/threads/be/repository/index.ts';
 import { settingsOf } from '#generated/settings.ts';
 import type { AgentId } from '../../../_support/agent-programs.ts';
 import { answered, refused } from '../../../_support/asks.ts';
-import { agentsAtWork } from './_support/agents-at-work.ts';
+import { agentsAtWork, inMode } from './_support/agents-at-work.ts';
 import { AGENTS, chatWith, quietIn, scope, toldToFlows } from './_support/chats.ts';
 import { ownSkillsOf, put, skillIn, tidyIn } from './_support/named-programs.ts';
 
@@ -47,6 +63,8 @@ async function openApp() {
 }
 
 const settings = () => settingsOf('agents');
+/** The mode a thread's agent is in, by its id */
+const modeOf = (threadId: IdOf) => agentViews.chosen({ threadId }).mode;
 const thread = (threadId: unknown) => threadQueries.byId(threadId as IdOf)!;
 
 describe('what is said', () => {
@@ -73,15 +91,17 @@ describe('what is said', () => {
     expect(thread(threadId).topic).toBe('say I read Bread first');
   });
 
-  it('goes to the agent the thread is set to, which plans where it is set to', async () => {
+  it('goes to the agent the thread is set to, in the mode that is chosen for it', async () => {
     const app = await openApp();
     const one = chatWith(work, claude.provider);
-    expect(await app.asked('choose', { threadId: one.thread, agent: codex.provider.id, plan: true })).toMatchObject({ ok: true });
-    transact(() => addSession({ thread: one.thread, provider: codex.provider.id, cwd: work.folder }));
+    expect(await app.asked('choose', { threadId: one.thread, agent: codex.provider.id, mode: 'plan' })).toMatchObject({ ok: true });
     await app.asked('send', { threadId: one.thread, text: 'say hello' });
     await one.quiet();
-    expect(one.turns()).toMatchObject([{ plan: true }]);
-    expect(sessionsOf(one.thread).find(({ id }) => id === one.turns()[0].session)).toMatchObject({ provider: codex.provider.id });
+    const { id } = findSession(one.thread, codex.provider.id)!;
+    expect(one.turns()).toMatchObject([{ session: id }]);
+    expect(findSession(one.thread, codex.provider.id)).toMatchObject({ cwd: work.folder, settings: inMode(codex.provider, 'plan') });
+    // What was chosen for the one is none of the other's
+    expect(one.session().settings).toEqual({});
     // A list of threads can be narrowed down to those of an agent
     expect(thread(one.thread).tags).toEqual([claude.provider.id, codex.provider.id]);
   });
@@ -92,17 +112,51 @@ describe('what is said', () => {
       const said = await app.asked('send', { text: 'say hello', folder: work.folder });
       const { threadId } = (said as { value: { threadId: IdOf } }).value;
       await quietIn(threadId);
-      const { agent, plan } = thread(threadId);
-      return [agent, plan];
+      return thread(threadId).agent;
     };
-    expect(await startedWith()).toEqual([agentProviders()[0].id, true]);
+    expect(await startedWith()).toBe(agentProviders()[0].id);
     chatWith(work, codex.provider).say('say hello');
-    expect(await startedWith()).toEqual([codex.provider.id, true]);
+    expect(await startedWith()).toBe(codex.provider.id);
     settings().set({ path: ['defaultAgent'], value: claude.provider.id });
-    settings().set({ path: ['plansFirst'], value: false });
-    expect(await startedWith()).toEqual([claude.provider.id, false]);
+    expect(await startedWith()).toBe(claude.provider.id);
     settings().set({ path: ['agents', claude.provider.id], value: { off: true } });
-    expect(await startedWith()).toEqual([codex.provider.id, false]);
+    expect(await startedWith()).toBe(codex.provider.id);
+  });
+
+  it('starts a thread in the mode that new ones are to start in, which moves none there is, or in the one said with it', async () => {
+    const app = await openApp();
+    const started = async (over: object = {}) => {
+      const said = await app.asked('send', { text: 'say hello', folder: work.folder, agent: claude.provider.id, ...over });
+      const { threadId } = (said as { value: { threadId: IdOf } }).value;
+      await quietIn(threadId);
+      return threadId;
+    };
+    const first = await started();
+    settings().set({ path: ['agents', claude.provider.id, 'mode'], value: 'ask' });
+    const others = [await started(), await started({ mode: 'plan' }), await started({ agent: codex.provider.id })];
+    expect([first, ...others].map(modeOf)).toEqual(['edits', 'ask', 'plan', 'edits']);
+    settings().reset(['agents', claude.provider.id, 'mode']);
+    expect(modeOf(others[0]!)).toBe('ask');
+  });
+
+  it('is refused in a mode that its agent does not have, and starts no thread', async () => {
+    const app = await openApp();
+    const one = chatWith(work, claude.provider);
+    const threads = query.of('Thread').ids();
+    for (const [type, where] of [
+      ['send', { threadId: one.thread }],
+      ['send', { folder: work.folder }],
+      ['choose', { threadId: one.thread, agent: codex.provider.id }],
+      ['slash', { folder: work.folder, name: 'status' }],
+    ] as const) {
+      const refused = await app.asked(type, { ...where, text: 'say hello', mode: 'nonsense' });
+      expect(refused).toMatchObject({
+        ok: false,
+        failure: { kind: 'invalid', message: expect.stringContaining('has no mode "nonsense"') },
+      });
+    }
+    expect([query.of('Thread').ids(), one.shown(), one.turns()]).toEqual([threads, [], []]);
+    expect(thread(one.thread).agent).toBe(claude.provider.id);
   });
 
   it('is refused in a thread that was deleted, and to an agent the app has no more', async () => {
@@ -121,14 +175,14 @@ describe('what is said', () => {
   it('is told to the flows where the user said it, and not where a flow did', async () => {
     const app = await openApp();
     const one = chatWith(work, claude.provider);
-    const said = { threadId: one.thread, text: 'say hello', plan: false };
+    const said = { threadId: one.thread, text: 'say hello', mode: 'ask' };
     const messages = (told: Awaited<ReturnType<typeof toldToFlows>>) => told.filter(({ name }) => name === 'user.message');
     const byUser = await toldToFlows(async () => {
       await app.asked('send', said);
       await one.quiet();
     });
     expect(messages(byUser)).toMatchObject([
-      { payload: { threadId: one.thread, messageId: one.turns()[0].message, text: 'say hello', agent: claude.provider.id, plan: false } },
+      { payload: { threadId: one.thread, messageId: one.turns()[0].message, text: 'say hello', agent: claude.provider.id, mode: 'ask' } },
     ]);
     const byFlow = await toldToFlows(async () => {
       await app.asked('send', said, {});
@@ -347,8 +401,6 @@ describe('what a window reads', () => {
           agent: claude.provider.id,
           cwd: work.folder,
           settings: claude.free,
-          plan: false,
-          fixed: [],
           turns: 2,
           usage: { input: 200, output: 2, cacheRead: 40, cacheWrite: 10 },
           cost: expect.closeTo(0.02),
@@ -368,12 +420,46 @@ describe('what a window reads', () => {
     expect(read()[0]).not.toHaveProperty('error');
     await one.quiet();
 
-    await app.asked('choose', { threadId: one.thread, plan: true });
-    await settles(() => expect(read()).toMatchObject([{ plan: true }, { plan: true }]));
-
     transact(() => changeSession(one.session().id, { settings: claude.strict, goal: { text: 'All of it', state: 'active', turns: 1 } }));
-    const held = claude.provider.towardsGoal!;
-    await settles(() => expect(read()).toMatchObject([{ settings: held, plan: false, fixed: Object.keys(held) }, { plan: true }]));
+    await settles(() => expect(read()).toMatchObject([{ settings: inMode(claude.provider, claude.provider.towardsGoal!) }, {}]));
+  });
+
+  it('is what a message goes to: an agent and its mode, of the thread, or of the one that is started with it', async () => {
+    const app = await openApp();
+    const one = chatWith(work, claude.provider);
+    const chosen = (where: { threadId?: IdOf; agent?: string }) => {
+      const { updates } = app.watchView<Chosen>('agents', 'chosen', where);
+      return () => {
+        const update = updates.at(-1);
+        return update?.ok ? update.value : undefined;
+      };
+    };
+    const its = chosen({ threadId: one.thread });
+    const others = chosen({ threadId: one.thread, agent: codex.provider.id });
+    const ofNew = chosen({});
+    const ofNewWith = chosen({ agent: codex.provider.id });
+    const isFree = { isModeHeld: false };
+    await settles(() => {
+      expect([its(), ofNew()]).toEqual(Array(2).fill({ agent: claude.provider.id, mode: 'edits', ...isFree }));
+      expect([others(), ofNewWith()]).toEqual(Array(2).fill({ agent: codex.provider.id, mode: 'edits', ...isFree }));
+    });
+
+    // Nothing was ever chosen for this one, so its settings have no place yet for what new threads start in
+    settings().reset(['agents', codex.provider.id]);
+    settings().set({ path: ['agents', codex.provider.id, 'mode'], value: 'plan' });
+    await settles(() => expect(ofNewWith()).toMatchObject({ mode: 'plan' }));
+    expect(ofNew()).toMatchObject({ mode: 'edits' });
+    one.work('ask');
+    await settles(() => expect([its(), others()]).toMatchObject([{ mode: 'ask' }, { mode: 'ask' }]));
+
+    transact(() => changeSession(one.session().id, { goal: { text: 'All of it', state: 'active', turns: 1 } }));
+    await settles(() => expect(its()).toEqual({ agent: claude.provider.id, mode: claude.provider.towardsGoal, isModeHeld: true }));
+    transact(() => changeSession(one.session().id, { goal: undefined }));
+    await settles(() => expect(its()).toMatchObject({ mode: 'ask', isModeHeld: false }));
+
+    const custom = { sandbox: 'danger-full-access' };
+    const two = chatWith(work, codex.provider, custom);
+    expect(agentViews.chosen({ threadId: two.thread })).toEqual({ agent: codex.provider.id, mode: undefined, isModeHeld: false });
   });
 
   it('is what the agent was allowed in the thread, until that is taken back', async () => {
@@ -389,24 +475,6 @@ describe('what a window reads', () => {
     await settles(() =>
       expect(view.updates.at(-1)).toMatchObject({ value: [{ allowedTools: ['WebFetch(domain:example.com)'], addDirs: [] }] }),
     );
-  });
-
-  it('is whether the next turn plans as new threads do, for a thread where nothing was said yet of it', async () => {
-    const app = await openApp();
-    const one = chatWith(work, claude.provider);
-    const view = app.watchView<SessionInfo[]>('agents', 'sessions', { threadId: one.thread });
-    const plans = () => {
-      const update = view.updates.at(-1);
-      return update?.ok ? update.value.map(({ plan }) => plan) : [];
-    };
-    await settles(() => expect(plans()).toEqual([true]));
-    settings().set({ path: ['plansFirst'], value: false });
-    await settles(() => expect(plans()).toEqual([false]));
-    settings().set({ path: ['plansFirst'], value: true });
-    await settles(() => expect(plans()).toEqual([true]));
-
-    await app.asked('send', { threadId: one.thread, text: 'say hello' });
-    expect(await one.quiet()).toMatchObject({ plan: true });
   });
 
   it('is what every agent took over the last days, once where a thread goes on from another', async () => {
@@ -474,7 +542,7 @@ describe('what a window reads', () => {
     other.stop();
     await settles(() => expect([...waiting(), ...attention()]).toEqual([]));
 
-    one.say('plan # A house then say built', { plan: true });
+    one.say('plan # A house then say built', { mode: 'plan' });
     await one.asked();
     await settles(() => expect(attention(), 'a plan waits for a yes, as an action does').toMatchObject([{ reason: 'permission' }]));
     one.stop();

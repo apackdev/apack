@@ -4,7 +4,7 @@ import { notify } from '@apackdev/sdk/fe';
 import type { IdOf } from '@apackdev/sdk/define';
 import { ask, sendToSurface, tell } from '#generated/events.ts';
 import type { MessageReferences } from '../../be/types.ts';
-import type { Where } from '#features/agents/be/agents.ts';
+import type { Choice, Where } from '#features/agents/be/agents.ts';
 
 export interface Said {
   /** The message, or what follows the name of a slash command */
@@ -31,8 +31,8 @@ export const stop = (threadId: IdOf) => told("Couldn't stop the agent", ask('age
 /** Takes back a message that waits for the turn before it */
 export const unqueue = (messageId: IdOf) => told("Couldn't cancel the message", ask('agents', 'unqueue', { messageId }));
 
-/** Sets the agent a thread's next message goes to, or whether it plans first */
-export const choose = (threadId: IdOf, choice: Pick<Where, 'agent' | 'plan'>) =>
+/** Sets the agent a thread's next message goes to, or how that one works */
+export const choose = (threadId: IdOf, choice: Choice) =>
   told("Couldn't save your choice", ask('agents', 'choose', { threadId, ...choice }));
 
 /** Takes the thread back to before a message, and with `restoreFiles` the files that were changed since */

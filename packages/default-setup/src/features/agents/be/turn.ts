@@ -16,10 +16,11 @@ import * as chat from '#features/threads/be/services/chat.ts';
 import { diffOfTurn, noteWritten, startOfTurn } from './changes.ts';
 import { noteWindow } from './context-window.ts';
 import { dropTurn, dropTurns, forgetDropped } from './cut.ts';
+import { modeForPlans } from './defaults.ts';
 import { goOnWithGoal } from './goal.ts';
 import { toldAs } from './own-command.ts';
 import { keepPlan, noteBranch } from './plans.ts';
-import type { AgentProvider, RunningTurn, TurnEnd, TurnSink } from './provider.ts';
+import type { AgentProvider, AskedRequest, RunningTurn, TurnEnd, TurnSink } from './provider.ts';
 import { providerOf } from './providers/index.ts';
 import { readAttached } from './references.ts';
 import { completeLeftReply, createReply, type Reply } from './reply.ts';
@@ -39,13 +40,13 @@ import {
 import { closeRequest, putRequest, settleRequest } from './requests.ts';
 import { toldBefore } from './said.ts';
 import { folderOf, inputOf } from './session-input.ts';
-import { movedByWorktree, needsWorktree } from './session-settings.ts';
+import { modeCalled, modeNow, modeOfGoal, movedByWorktree, needsWorktree, withSettings } from './session-settings.ts';
 import { createSummary } from './summary.ts';
 import { requestForTrust } from './trust.ts';
 import { createTurnSlots } from './turn-slots.ts';
-import type { AgentRequest, OpenRequest, PermissionRequest, RepositoryRequest, RequestAnswer } from './types.ts';
+import type { AgentRequest, OpenRequest, PermissionRequest, PlanRequest, RepositoryRequest, RequestAnswer } from './types.ts';
 import { stopAsides, untilStopped } from './until-stopped.ts';
-import type { Turn } from '../entities.ts';
+import type { AgentSession, Turn } from '../entities.ts';
 
 const logger = createLogger('agents');
 
@@ -251,7 +252,8 @@ function takeTurn(id: IdOf, held: () => boolean, allowed: AllowedAlready | undef
     if (!held()) return;
     if (untrusted && !stopping) return askFirst(untrusted);
 
-    const written = turn.compacts ? createSummary(turn, provider.name) : createReply(turn);
+    const plans = () => modeNow(sessionById(session.id)!)?.plans === true;
+    const written = turn.compacts ? createSummary(turn, provider.name) : createReply(turn, plans);
     reply = written;
     if (!turn.compacts) emitFlowEvent('agent.turn.started', named(turn, provider.id));
 
@@ -283,6 +285,20 @@ function takeTurn(id: IdOf, held: () => boolean, allowed: AllowedAlready | undef
         const isPart = held() && !turn.compactsFrom;
         transact(() => (isPart ? changeTurn(id, { ref }) : dropTurn(session.id, ref)));
       },
+      mode: heard((mode, refused) => {
+        const now = sessionById(session.id)!;
+        // What its goal needs it to be in stays as it is, and what it can't do for that it asks about
+        if (modeOfGoal(now)) return;
+        const wanted = modeNow(now)!;
+        const is = modeCalled(provider, mode)!;
+        transact(() => changeSession(session.id, withSettings(now, is.settings)));
+        if (!refused) return;
+        const text = `⚠️ ${provider.name} can't work in “${wanted.label}” here, so it is in “${is.label}” now.${refused.why ? ` ${refused.why}` : ''}`;
+        chat.sendSystemMessage({ threadId: turn.thread, text });
+      }),
+      warns: heard((text) => {
+        chat.sendSystemMessage({ threadId: turn.thread, text: `⚠️ ${provider.name}: ${text}` });
+      }),
       text: heard(written.say),
       thinking: heard(written.think),
       // What waited for an answer as the user stopped the turn is cut short, though its agent may call it denied
@@ -300,7 +316,7 @@ function takeTurn(id: IdOf, held: () => boolean, allowed: AllowedAlready | undef
         }
         written.pause();
         const request = transact(() => {
-          const put: AgentRequest = asked.kind === 'plan' ? { ...asked, artifactId: keepPlan(turn.thread, asked.plan) } : asked;
+          const put: AgentRequest = asked.kind === 'plan' ? planned(sessionById(session.id)!, asked) : asked;
           ask(turnById(id)!, requestId, put);
           return put;
         });
@@ -407,10 +423,16 @@ async function begin(turn: Turn, provider: AgentProvider, sink: TurnSink): Promi
       ...(attached.text && { attached: attached.text }),
       images: attached.images,
       files: attached.files,
-      plan: turn.plan === true,
     },
     sink,
   );
+}
+
+/** A plan as the user is asked about it, once it is kept */
+function planned({ thread, provider: id, modeBefore }: AgentSession, asked: Extract<AskedRequest, { kind: 'plan' }>): PlanRequest {
+  const provider = providerOf(id);
+  const { id: mode } = modeCalled(provider, modeBefore) ?? modeForPlans(provider);
+  return { ...asked, mode, artifactId: keepPlan(thread, asked.plan) };
 }
 
 /** Asks the user something a turn waits for */

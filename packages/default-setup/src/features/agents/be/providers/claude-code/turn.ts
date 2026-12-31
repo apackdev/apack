@@ -26,11 +26,8 @@ import { requestFor, resultOf, writesPlan } from './requests.ts';
 import { rulesToRead } from './rules.ts';
 import { idOf, resuming } from './session-ref.ts';
 import { hasSession } from './sessions.ts';
-import { BYPASS } from './settings.ts';
+import { BYPASS, claudeModes, PLANNING } from './settings.ts';
 import { createToolReader, textOf, type ToolReader } from './tools.ts';
-
-/** The mode in which it makes a plan and changes nothing. Which one comes after that, the session is set to */
-const PLANNING = 'plan';
 
 /**
  * Without it, a process goes into the mode that asks for the least only where it was started in it. That is all it does
@@ -67,8 +64,8 @@ interface Opening extends Message {
 
 export async function startTurn(turn: TurnInput, sink: TurnSink): Promise<RunningTurn> {
   const { ref, cwd } = turn;
-  const { model, effort, worktree } = turn.settings();
-  const advice = await promptText(turn.plan ? 'advice-planning' : 'advice-editing');
+  const { permissionMode, model, effort, worktree } = turn.settings();
+  const advice = await promptText(permissionMode === PLANNING ? 'advice-planning' : 'advice-editing');
   const instructions = [turn.instructions, advice].filter(Boolean).join('\n\n');
   const { filesAlone } = turn;
   const allow = [...turn.allowedTools, ...turn.files.flatMap(rulesToRead)];
@@ -116,14 +113,17 @@ function contentOf(text: string, images: TurnImage[]): Content {
  * gone, on `otherwise`; and without `MAY_BYPASS` where it ended over that.
  */
 export async function converse(
-  { cwd, plan, settings }: Pick<TurnInput, 'cwd' | 'settings'> & { plan: boolean },
+  { cwd, settings }: Pick<TurnInput, 'cwd' | 'settings'>,
   sink: TurnSink,
   { opening, otherwise }: { opening: Opening; otherwise?: Opening },
 ): Promise<RunningTurn> {
   const setTo = () => String(settings().permissionMode);
   /** The mode it was last told to go into, and the one it is in as far as it said */
-  let told = plan ? PLANNING : setTo();
+  let told = setTo();
   let mode = told;
+  /** Those it was told to go into and has not said to be in, in that order. Of a request to do so it says first that it takes it */
+  const expected: string[] = [];
+  const untaken = new Map<string, string>();
   let mayBypass = true;
   /** Whether it did not go into the one that asks for the least when it was told to: its settings may forbid that, or a company's */
   let isForbidden = false;
@@ -135,7 +135,9 @@ export async function converse(
   let isTold = false;
 
   const begin = async () => {
-    if (!plan) told = mode = setTo();
+    told = mode = setTo();
+    expected.length = 0;
+    untaken.clear();
     const mayDo = ['--permission-mode', mode, ...(mayBypass ? [MAY_BYPASS] : [])];
     const started = await startAgent(claude, [...STREAMING, ...mayDo, ...opening.args], { cwd, env: claudeEnv });
     started.write(INITIALIZE);
@@ -177,8 +179,7 @@ export async function converse(
     cli.write({ type: 'control_response', response: { subtype: 'error', request_id: requestId, error } });
 
   /** Asks something of it. One that is gone, or goes before it answers, has nothing to say */
-  const request = (what: { subtype: string; [field: string]: unknown }): Promise<Record<string, unknown>> => {
-    const id = randomUUID();
+  const request = (what: { subtype: string; [field: string]: unknown }, id: string = randomUUID()): Promise<Record<string, unknown>> => {
     const answer = Promise.withResolvers<Record<string, unknown>>();
     waiting.set(id, answer);
     if (!cli.write({ type: 'control_request', request_id: id, request: what })) answer.resolve({});
@@ -190,6 +191,10 @@ export async function converse(
       void assertNewEnough(claude, version).then(tell, () => cli.kill());
       return;
     }
+    const wanted = untaken.get(response.request_id);
+    untaken.delete(response.request_id);
+    // It says nothing more of one that it is in by then, or can't go into
+    if (wanted !== undefined && (response.subtype === 'error' || mode === wanted)) wasExpected(wanted);
     const asker = waiting.get(response.request_id);
     waiting.delete(response.request_id);
     if (response.subtype === 'error') asker?.reject(new Error(response.error));
@@ -218,12 +223,28 @@ export async function converse(
     }
   };
 
+  /** It is in a mode that it was not told to go into: by itself, or as it was `refused` the one that it was told of */
+  const isInstead = (now: string, refused?: { why?: string }) => {
+    if (refused && told === BYPASS) isForbidden = true;
+    told = mode = now;
+    const known = claudeModes.find((each) => each.settings.permissionMode === now);
+    if (known) sink.mode(known.id, refused);
+  };
+  /** Whether it was still to say of a mode that it is in it. It is done with those before that one by then */
+  const wasExpected = (which: string): boolean => {
+    const place = expected.lastIndexOf(which);
+    expected.splice(0, place + 1);
+    return place >= 0;
+  };
+  /** It says which mode it is in, as it does whenever that changes */
+  const isIn = (now: string) => {
+    mode = now;
+    // Until it takes the last that it was told, this is of the time before that. Its model may have it plan without being told to
+    if (wasExpected(now) || untaken.size > 0 || now === told) return;
+    isInstead(now, now === PLANNING ? undefined : {});
+  };
+
   const takeTurn = async (): Promise<TurnEnd> => {
-    const isIn = (now: string) => {
-      // Its model may have it plan without being told to
-      if (told === BYPASS && now !== BYPASS && now !== PLANNING) isForbidden = true;
-      mode = now;
-    };
     const end = await read(cli, sink, tools, { aboveId, ask, answered, withdrawn: (id) => asked.delete(id), isIn });
     for (const { resolve } of waiting.values()) resolve({});
     waiting.clear();
@@ -253,28 +274,32 @@ export async function converse(
       const request = asked.get(requestId);
       if (!request) return;
       asked.delete(requestId);
-      const isPlanned = answer.kind === 'plan' && answer.decision === 'approve';
-      const next = (mode === PLANNING && !isPlanned) || isKept() ? mode : setTo();
-      const response = resultOf(answer, request, next === mode ? undefined : next);
+      const isApproved = answer.kind === 'plan' && answer.decision === 'approve';
+      // Its goal may need it to be in the mode that it can't be in, or its model have it plan first
+      const stays = isKept() || (mode === PLANNING && !isApproved);
+      const next = stays ? undefined : setTo();
+      // Which one a plan is carried out in it is always told: with none named it may go into another than it was told of before
+      const response = resultOf(answer, request, isApproved || next !== mode ? next : undefined);
       if (response.behavior === 'deny') tools.denied(request.tool_use_id);
       respond(requestId, response);
-      told = mode = next;
+      if (next === undefined || next === mode) return;
+      told = next;
+      expected.push(next);
     },
     async retune() {
-      const wanted = setTo();
-      // It plans until its plan is approved, and is told with that what it goes on in
-      if (mode === PLANNING || wanted === told) return;
-      told = wanted;
-      // One that is being started once more is told as soon as it can be
+      // One that is being started once more is told as soon as it can be, where it isn't started so
       await beginning;
-      try {
-        await request({ subtype: 'set_permission_mode', mode: wanted });
-      } catch (error) {
-        isForbidden = wanted === BYPASS;
-        throw error;
-      }
-      mode = wanted;
-      isForbidden = false;
+      const wanted = setTo();
+      if (wanted === told) return;
+      told = wanted;
+      const id = randomUUID();
+      expected.push(wanted);
+      untaken.set(id, wanted);
+      const why = await request({ subtype: 'set_permission_mode', mode: wanted }, id).then(() => undefined, errorMessage);
+      // It was told to go into another since
+      if (told !== wanted) return;
+      if (why === undefined) isForbidden = false;
+      else isInstead(mode, { why });
     },
     stop() {
       stopped = true;
@@ -362,6 +387,9 @@ async function read(
         break;
       case 'permission_denied':
         tools.denied(line.tool_use_id, line.decision_reason);
+        break;
+      case 'informational':
+        if (line.level === 'warning') sink.warns(line.content);
     }
   };
 

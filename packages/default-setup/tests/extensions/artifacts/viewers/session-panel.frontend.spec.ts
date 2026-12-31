@@ -4,12 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick, reactive } from 'vue';
 import type { IdOf } from '@apackdev/sdk/define';
 import { byRole, fakeSettings, mount, press, settle, startFeTestRuntime, stopFeTestRuntime, unmountAll } from '@apackdev/sdk/testing/fe';
-import { claudeSettings } from '../../../../src/features/agents/be/providers/claude-code/settings.ts';
-import { codexSettings } from '../../../../src/features/agents/be/providers/codex/settings.ts';
 import type { AgentGoal } from '../../../../src/features/agents/be/types.ts';
+import type { SettingSchema } from '../../../../src/features/agents/be/settings-schema.ts';
 import type { AgentInfo, SessionInfo } from '../../../../src/features/agents/be/views.ts';
 import { formatCost, formatTokens } from '../../../../src/features/agents/words.ts';
 import SessionPanel from '../../../../src/extensions/artifacts/viewers/SessionPanel.vue';
+import { CLAUDE_CODE, CODEX, THIRD } from '../../../_support/agent-infos.ts';
 
 const doors = vi.hoisted(() => ({ ask: vi.fn(), openSurface: vi.fn(), agents: vi.fn(), sessions: vi.fn() }));
 vi.mock('#generated/events.ts', () => ({ ask: doors.ask }));
@@ -25,53 +25,7 @@ vi.mock('#generated/fe.ts', async (load) => ({
   }),
 }));
 
-const CLAUDE: AgentInfo = {
-  id: 'claude-code',
-  name: 'Claude Code',
-  settings: claudeSettings,
-  atOnce: ['permissionMode'],
-  commands: [],
-  install: 'npm install -g claude',
-  signIn: 'claude login',
-};
-const CODEX: AgentInfo = {
-  id: 'codex',
-  name: 'Codex',
-  settings: codexSettings,
-  atOnce: ['approvals'],
-  commands: [],
-  install: 'npm install -g codex',
-  signIn: 'codex login',
-};
-/** One this pack knows nothing of, but that it is there */
-const THIRD: AgentInfo = {
-  id: 'third',
-  name: 'Third',
-  settings: {
-    type: 'object',
-    properties: {
-      pace: {
-        type: 'string',
-        title: 'Pace',
-        enum: ['slow', 'fast'],
-        default: 'slow',
-        'x-labels': { slow: 'Slowly', fast: 'Quickly' },
-        'x-control': 'segmented',
-      },
-    },
-  },
-  atOnce: [],
-  commands: [],
-  install: 'brew install third',
-  signIn: 'third login',
-};
-/** What an agent is set to for as long as it works towards a goal */
-const TOWARDS_GOAL: Record<string, Record<string, unknown>> = {
-  'claude-code': { permissionMode: 'bypassPermissions' },
-  codex: { approvals: 'auto_review', sandbox: 'workspace-write' },
-};
-
-interface Row extends Omit<SessionInfo, 'settings' | 'fixed'> {
+interface Row extends Omit<SessionInfo, 'settings'> {
   thread: string;
   /** What the thread has set, which may be less than what holds */
   set: Record<string, unknown>;
@@ -84,7 +38,6 @@ const rowOf = (agent: string, more: Partial<Row> = {}): Row => ({
   addDirs: [],
   allowedTools: [],
   set: {},
-  plan: false,
   turns: 0,
   took: 0,
   usage: NO_USAGE,
@@ -101,10 +54,7 @@ const defaultsOf = (agent: string) =>
 const sessionsOf = (thread: string): SessionInfo[] =>
   app.rows
     .filter((row) => row.thread === thread)
-    .map(({ thread: _thread, set, ...row }) => {
-      const pinned = row.goal?.state === 'active' ? (TOWARDS_GOAL[row.agent] ?? {}) : {};
-      return { ...row, settings: { ...defaultsOf(row.agent), ...set, ...pinned }, fixed: Object.keys(pinned) };
-    });
+    .map(({ thread: _thread, set, ...row }) => ({ ...row, settings: { ...defaultsOf(row.agent), ...set } }));
 
 interface Asked {
   threadId: string;
@@ -140,7 +90,7 @@ function carryOut(command: string, { threadId, agent, change, text, grant }: Ask
 }
 
 beforeEach(() => {
-  app = reactive({ agents: [CLAUDE, CODEX], rows: [] });
+  app = reactive({ agents: [CLAUDE_CODE, CODEX], rows: [] });
   doors.agents.mockReturnValue({
     get data() {
       return app.agents;
@@ -210,7 +160,6 @@ describe('a setting', () => {
   /** How a person changes each there is, and what they see of it from then on */
   const CHANGES: Record<string, Array<{ setting: string; to: unknown; by: () => Promise<void>; shown: () => boolean }>> = {
     'claude-code': [
-      { setting: 'permissionMode', to: 'default', by: () => choose('radio', 'Ask'), shown: () => isChecked('Ask') },
       {
         setting: 'model',
         to: 'opus',
@@ -255,9 +204,12 @@ describe('a setting', () => {
     ],
   };
 
-  it.each([CLAUDE, CODEX])('of $name is changed by itself, every one of them, and shown as what the next turn goes by', async (agent) => {
+  const isHere = ([, setting]: [string, SettingSchema]) => !setting['x-under-message'];
+  it.each([CLAUDE_CODE, CODEX])('of $name is changed by itself, each but what is chosen under the message, and shown', async (agent) => {
     const changes = CHANGES[agent.id]!;
-    expect(changes.map(({ setting }) => setting)).toEqual(Object.keys(agent.settings.properties));
+    const all = Object.entries(agent.settings.properties);
+    expect(all.filter(isHere).length).toBeLessThan(all.length);
+    expect(changes.map(({ setting }) => setting)).toEqual(all.filter(isHere).map(([name]) => name));
     await open([rowOf(agent.id)]);
     for (const { setting, to, by, shown } of changes) {
       expect(shown()).toBe(false);
@@ -275,71 +227,47 @@ describe('a setting', () => {
   });
 
   it('is said to hold from when it does: at once for what the agent asks about, or else from the next turn on', async () => {
-    const all = 'Changes apply from the next turn.';
-    await open([rowOf('claude-code')]);
-    expect(text()).toContain('A change to Permissions applies at once, any other from the next turn.');
-    // One that can't be changed for now is no change to speak of
-    app.rows[0]!.goal = { text: 'Every spec passes', state: 'active', turns: 3 };
-    await settle();
-    expect(text()).toContain(all);
-    unmountAll();
-    app.agents = [THIRD];
-    await open([rowOf('third')]);
-    expect(text()).toContain(all);
-  });
-
-  it('is said not to be all where the next turn plans', async () => {
-    const planning = 'Plan mode is on: the agent changes nothing until you approve its plan';
-    await open([rowOf('claude-code', { plan: true })]);
-    expect(text()).toContain(planning);
-    app.rows[0]!.plan = false;
-    await settle();
-    expect(text()).not.toContain(planning);
+    await open([rowOf('codex')]);
+    expect(text()).toContain('A change to Approvals applies at once, any other from the next turn.');
+    // What of this one holds at once is chosen under the message
+    for (const agent of [CLAUDE_CODE, THIRD]) {
+      unmountAll();
+      app.agents = [agent];
+      await open([rowOf(agent.id)]);
+      expect(text()).toContain('Changes apply from the next turn.');
+    }
   });
 
   it('is what the agent has it be before anybody chose', async () => {
-    await open([rowOf('claude-code')]);
-    expect(isChecked('Edits')).toBe(true);
-    expect(isChecked('Ask')).toBe(false);
-    expect(byRole('combobox', 'Effort').textContent).toContain("Claude Code's default");
+    await open([rowOf('codex')]);
+    expect(isChecked('Folder')).toBe(true);
+    expect(isChecked('Read only')).toBe(false);
+    expect(byRole('combobox', 'Effort').textContent).toContain("Codex's default");
   });
 
   it.each([
-    { setting: 'permissionMode', back: () => choose('button', 'Reset Permissions') },
+    { setting: 'sandbox', back: () => choose('button', 'Reset Sandbox') },
     { setting: 'model', back: () => enter('Model', '') },
     { setting: 'effort', back: () => pick('Effort', 'ArrowUp') },
   ])("goes back to the agent's own: $setting", async ({ setting, back }) => {
-    await open([rowOf('claude-code', { set: { permissionMode: 'default', model: 'opus', effort: 'low' } })]);
+    await open([rowOf('codex', { set: { sandbox: 'read-only', model: 'gpt', effort: 'minimal' } })]);
     await back();
     expect(asked().map(({ change }) => change)).toEqual([{ [setting]: null }]);
     expect(app.rows[0]!.set).not.toHaveProperty(setting);
   });
 
   it('stays as it is where the change is refused, and says why beside it', async () => {
-    await open([rowOf('claude-code')]);
+    await open([rowOf('codex')]);
     refuse('The thread is gone');
-    await choose('radio', 'Ask');
+    await choose('radio', 'Read only');
     expect(text()).toContain('The thread is gone');
-    expect(isChecked('Edits')).toBe(true);
-  });
-
-  it('that its goal needs as it is can not be changed until it stops working towards that, and says so', async () => {
-    const goal: AgentGoal = { text: 'Every spec passes', state: 'active', turns: 3 };
-    await open([rowOf('codex', { goal, set: { sandbox: 'read-only' } })]);
-    expect(text()).toContain("SandboxFolderThis can't be changed while the agent works on its goal.");
-    expect(text()).toContain("ApprovalsAuto-reviewThis can't be changed while the agent works on its goal.");
-    expect(has('radio', 'Read only')).toBe(false);
-    expect(has('switch', 'Network')).toBe(true);
-
-    await choose('button', 'Pause');
-    expect(isChecked('Read only')).toBe(true);
-    expect(text()).not.toContain("can't be changed");
+    expect(isChecked('Folder')).toBe(true);
   });
 
   it('can be chosen before the first message', async () => {
     await open([], { agent: 'codex' });
     expect(text()).toContain('The session starts with your first message');
-    expect(text()).toContain('npm install -g codex');
+    expect(text()).toContain('install-codex');
     await choose('switch', 'Network');
     expect(app.rows).toMatchObject([{ thread: 'Thread-1', agent: 'codex', set: { network: true } }]);
     expect(byRole('switch', 'Network').ariaChecked).toBe('true');
@@ -585,7 +513,7 @@ describe('a thread', () => {
 
     await choose('radio', 'Claude Code');
     expect(text()).toContain('one');
-    expect(has('radio', 'Edits')).toBe(true);
+    expect(has('switch', 'Worktree')).toBe(true);
 
     props.agent = 'claude-code';
     await settle();
@@ -602,10 +530,10 @@ describe('a thread', () => {
   it('shows any agent that is registered, by the name it has here', async () => {
     stopFeTestRuntime();
     startFeTestRuntime({ settings: fakeSettings({ features: { 'default-setup/agents': { agents: { third: { name: 'My own' } } } } }) });
-    app.agents = [CLAUDE, CODEX, THIRD];
+    app.agents = [CLAUDE_CODE, CODEX, THIRD];
     await open([], { agent: 'third' });
     expect(byRole('heading', 'My own')).toBeTruthy();
-    expect(text()).toContain('brew install third');
+    expect(text()).toContain('install-third');
     await choose('radio', 'Quickly');
     expect(asked()).toMatchObject([{ agent: 'third', change: { pace: 'fast' } }]);
     expect(isChecked('Quickly')).toBe(true);

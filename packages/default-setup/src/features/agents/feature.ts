@@ -19,8 +19,6 @@ export const agents = defineFeature({
       component: './fe/AgentsSettings.vue',
       fields: ['agents', 'defaultAgent', 'oneOffAgent'],
     },
-    { title: 'Modes', fields: ['plansFirst'] },
-    { fields: ['phases'] },
     { title: 'Usage', component: './fe/usage.vue' },
   ],
   views: agentViews,

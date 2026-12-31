@@ -73,6 +73,18 @@ describe('a menu', () => {
     expect(byRole('menuitem', 'Copy').hasAttribute('aria-checked')).toBe(false);
   });
 
+  it('says below a row what its name does not, which is read after the name', async () => {
+    const saved = { label: 'Save a copy', description: 'Your changes stay in this file too.' };
+    await openMenu({
+      items: [saved, { label: 'Open with', description: 'Another app', items: [{ label: 'Preview' }] }, { label: 'Close' }],
+    });
+    const readAfter = (name: string) => {
+      const id = byRole('menuitem', name).getAttribute('aria-describedby');
+      return id && document.getElementById(id)!.textContent;
+    };
+    expect(['Save a copy', 'Open with', 'Close'].map(readAfter)).toEqual(['Your changes stay in this file too.', 'Another app', null]);
+  });
+
   it('stays open for what is turned on and off one after another, and runs it at once', async () => {
     const run = vi.fn();
     const done = vi.fn();

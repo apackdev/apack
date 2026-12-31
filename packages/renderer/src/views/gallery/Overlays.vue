@@ -90,7 +90,7 @@ import Example from './Example.vue';
 const ITEMS: MenuItem[] = [
   { heading: 'Groceries' },
   { label: 'Rename', icon: Pencil, shortcut: 'f2' },
-  { label: 'Pinned', checked: true },
+  { label: 'Pinned', description: 'Stands above the others', checked: true },
   { label: 'Move to', items: [{ label: 'Home' }, { label: 'Work' }] },
   { label: 'Export', disabled: true },
   { separator: true },

@@ -3,6 +3,7 @@ import { transact } from '#generated/ears.ts';
 import { takeGoalTurn } from './goal.ts';
 import { providerOf } from './providers/index.ts';
 import { changeSession, latestTurnOf, sessionById } from './repository.ts';
+import { modeCalled } from './session-settings.ts';
 import type { CommandPlace } from './slash-commands.ts';
 import { assertFree, retune, takeNext } from './turn.ts';
 import type { AgentGoal } from './types.ts';
@@ -60,8 +61,9 @@ function workTowards({ thread, session }: CommandPlace, goal: AgentGoal): string
   if (goal.text.length > LONGEST) {
     throw new Error(`A goal can have up to ${LONGEST} characters, and this one has ${goal.text.length}`);
   }
-  const { name, towardsGoal, bypassMeans } = providerOf(sessionById(session)!.provider);
-  const allowed = towardsGoal && `While it works on this goal, ${name} ${bypassMeans}.`;
+  const provider = providerOf(sessionById(session)!.provider);
+  const mode = modeCalled(provider, provider.towardsGoal);
+  const allowed = mode && `While it works on this goal, ${provider.name} ${mode.means}.`;
   const last = latestTurnOf(thread);
   // One that is being stopped is not gone on from
   if (last && last.endedAt === undefined && last.state !== 'stopped') {

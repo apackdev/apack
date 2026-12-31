@@ -11,10 +11,16 @@ export const settings = {
           help: "The path of the agent's program. When it isn't set, apack looks in the usual places.",
         }),
       ),
+      mode: optional(
+        text({
+          label: 'Mode for new threads',
+          help: "What the agent may do without asking, and whether it plans first. When it isn't set, it edits files in its folder and asks about the rest.",
+        }),
+      ),
     }),
     {
       label: 'Agents',
-      help: 'Claude Code and Codex: whether each is turned off, its name, and where its program is.',
+      help: 'Claude Code and Codex: whether each is turned off, its name, where its program is, and what new threads with it start with.',
       default: {},
     },
   ),
@@ -24,34 +30,10 @@ export const settings = {
       help: "The agent that new threads start with. When it isn't set, the one you used last.",
     }),
   ),
-  plansFirst: bool({
-    label: 'Start in plan mode',
-    help: 'In a new thread, the agent changes nothing until you approve its plan.',
-    default: true,
-  }),
   oneOffAgent: optional(
     text({
       label: 'Agent for short answers',
       help: "The agent that writes commit messages, database queries and recaps. When it isn't set, the agent for new threads.",
     }),
-  ),
-  phases: object(
-    {
-      plan: object(
-        {
-          label: text({ label: 'Name', default: 'Plan' }),
-          color: text({ label: 'Color', default: '#3B82F6', control: 'color' }),
-        },
-        { label: 'Plan mode' },
-      ),
-      edit: object(
-        {
-          label: text({ label: 'Name', default: 'Edit' }),
-          color: text({ label: 'Color', default: '#6B7280', control: 'color' }),
-        },
-        { label: 'Edit mode' },
-      ),
-    },
-    { label: 'Mode names and colors' },
   ),
 };

@@ -1,8 +1,10 @@
-// What is meant where nobody said it: which agent, and whether it plans first.
+// What is meant where nobody said it: which agent, and the mode it is in.
 import { settingsOf } from '#generated/settings.ts';
-import type { AgentProvider } from './provider.ts';
+import type { AgentMode, AgentProvider } from './provider.ts';
 import { agentProviders } from './providers/index.ts';
 import { lastAgent } from './repository.ts';
+import { modeCalled, modeWith } from './session-settings.ts';
+import { settingsOf as withDefaults } from './settings-schema.ts';
 
 const settings = () => settingsOf('agents').get();
 
@@ -12,8 +14,18 @@ export const agentOfNewThreads = (): AgentProvider => firstThatIsOn(settings().d
 /** The agent that gives short answers: the one that was chosen for them, or else the one of new threads */
 export const agentOfShortAnswers = (): AgentProvider => firstThatIsOn(settings().oneOffAgent, settings().defaultAgent, lastAgent());
 
-/** Whether the next turn of a thread plans: as the thread is set to, or else as new ones start */
-export const plansNext = (thread?: { plan?: boolean } | null): boolean => thread?.plan ?? settings().plansFirst;
+/** What an agent is set to in a thread that it is new in: all that the user had new threads start with */
+export function settingsOfNewThreads(provider: AgentProvider): Record<string, unknown> {
+  const { mode } = settings().agents[provider.id] ?? {};
+  return { ...modeCalled(provider, mode)?.settings };
+}
+
+/** The mode in which an agent carries out a plan where nobody says: the one of new threads, or its own where that one plans */
+export function modeForPlans(provider: AgentProvider): AgentMode {
+  const modeSetTo = (changed: Record<string, unknown>) => modeWith(provider, withDefaults(provider.settings, changed))!;
+  const ofNewThreads = modeSetTo(settingsOfNewThreads(provider));
+  return ofNewThreads.plans ? modeSetTo({}) : ofNewThreads;
+}
 
 /** The first of them the app has and the user has not turned off, or else whichever there is */
 function firstThatIsOn(...ids: Array<string | undefined>): AgentProvider {

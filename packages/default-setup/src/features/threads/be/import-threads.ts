@@ -63,7 +63,7 @@ function readThreads(folder: string): { threads: ExportedThread[] } | { error: s
 
 /** Makes a thread with all that was said and made in it, and answers what of that it had to leave out */
 function takeIn(thread: ExportedThread, folder: string): string[] {
-  const { id, topic, createdAt, pinned, agent, plan } = thread;
+  const { id, topic, createdAt, pinned, agent } = thread;
   const { statuses, tags } = settingsOf('threads').get();
   threadCommands.create({
     id,
@@ -74,7 +74,7 @@ function takeIn(thread: ExportedThread, folder: string): string[] {
     status: statuses.some(({ label }) => label === thread.status) ? thread.status : undefined,
     tags: thread.tags?.filter((tag) => tags.some(({ name }) => name === tag)),
   });
-  update(id, { agent, plan });
+  update(id, { agent });
   for (const message of thread.messages) takeInMessage(id, message, folder);
 
   return thread.artifacts.flatMap(({ title = '', ...artifact }) => {

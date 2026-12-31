@@ -7,18 +7,7 @@ import { chatQueries } from './repository/index.ts';
 import { chatStateOf } from './chat-state.ts';
 import type { ChatPage, ShownMessage } from './types.ts';
 
-const FIELDS = [
-  'shortCode',
-  'topic',
-  'instructions',
-  'status',
-  'timestamp',
-  'pinned',
-  'agent',
-  'plan',
-  'turn',
-  'lastVisitedTimestamp',
-] as const;
+const FIELDS = ['shortCode', 'topic', 'instructions', 'status', 'timestamp', 'pinned', 'agent', 'turn', 'lastVisitedTimestamp'] as const;
 
 /** The thread with its last `limit` messages and the queued ones, or `null` once it is gone */
 export function chatPage(threadId: IdOf, limit: number): ChatPage | null {

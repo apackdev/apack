@@ -261,12 +261,18 @@ function converse() {
     process.stderr.write('--dangerously-skip-permissions cannot be used with root/sudo privileges for security reasons\n');
     process.exit(1);
   }
-  const isForbidden = ownSettings().permissions?.disableBypassPermissionsMode === 'disable';
-  const mayBypass = isToldThatItMay && !isForbidden;
-  let mode = wanted === BYPASS && !mayBypass ? 'default' : wanted;
+  const { disableBypassPermissionsMode, disableAutoMode } = ownSettings().permissions ?? {};
+  /** Why it may not go into a mode, where it may not */
+  const whyNotInto = (which) => {
+    if (which === 'auto') return disableAutoMode === 'disable' ? ': auto mode disabled by settings' : undefined;
+    if (which !== BYPASS) return undefined;
+    if (disableBypassPermissionsMode === 'disable') return ' because it is disabled by settings or configuration';
+    return isToldThatItMay ? undefined : ` because ${NOT_STARTED_SO}`;
+  };
+  let mode = whyNotInto(wanted) ? 'default' : wanted;
   /** Goes into a mode, and says so where that is another than it is in. One that it may not go into still ends its planning */
   const goInto = (told) => {
-    const next = told !== BYPASS || mayBypass ? told : mode === 'plan' ? 'default' : mode;
+    const next = !whyNotInto(told) ? told : mode === 'plan' ? 'default' : mode;
     if (next === mode) return;
     mode = next;
     emit({ type: 'system', subtype: 'status', status: null, permissionMode: mode });
@@ -289,6 +295,8 @@ function converse() {
       lines = lines.slice(0, index + 1);
     }
   }
+  /** Whether it has said by now that nothing checks what it does where it is to ask nobody */
+  let hasWarned = false;
   const goesOn = resumed && !has('--fork-session');
   const id = goesOn ? resumed : randomUUID();
 
@@ -325,12 +333,10 @@ function converse() {
         const respond = (response) => emit({ type: 'control_response', response: { request_id: message.request_id, ...response } });
         if (isForgotten(subtype)) respond({ subtype: 'error', error: `Unsupported control request subtype: ${subtype}` });
         else if (subtype === 'initialize') respond({ subtype: 'success', response: inventory() });
-        else if (next === BYPASS && !mayBypass) {
-          const why = isForbidden ? 'it is disabled by settings or configuration' : NOT_STARTED_SO;
-          respond({ subtype: 'error', error: `Cannot set permission mode to ${next} because ${why}` });
-        } else {
+        else if (whyNotInto(next)) respond({ subtype: 'error', error: `Cannot set permission mode to ${next}${whyNotInto(next)}` });
+        else {
+          respond({ subtype: 'success', response: { mode: next } });
           goInto(next);
-          respond({ subtype: 'success', response: { mode } });
         }
       } else if (message.type === 'control_response') {
         asked.get(message.response.request_id)?.(message.response.response);
@@ -504,7 +510,7 @@ function converse() {
     if (mode === 'plan') return tool === 'Write' ? { decision_reason_type: 'mode' } : undefined;
     const outside = why('workingDir', 'Path is outside allowed working directories');
     const place = placeOf(input.file_path, folders);
-    if (tool === 'Read') return place === 'outside' ? { ...outside, ...suggesting(tool, input, 'session') } : undefined;
+    if (tool === 'Read') return place === 'outside' && mode !== 'auto' ? { ...outside, ...suggesting(tool, input, 'session') } : undefined;
     const edits = mode === 'default' ? [{ type: 'setMode', mode: 'acceptEdits', destination: 'session' }] : [];
     if (place === 'outside') {
       const folder = { type: 'addDirectories', directories: [path.dirname(input.file_path)], destination: 'session' };
@@ -514,7 +520,7 @@ function converse() {
       const decision_reason = `Claude requested permissions to edit ${input.file_path} which is a sensitive file.`;
       return { ...why('safetyCheck', decision_reason), permission_suggestions: edits };
     }
-    return mode === 'acceptEdits' ? undefined : { permission_suggestions: edits };
+    return mode === 'default' ? { permission_suggestions: edits } : undefined;
   }
   const why = (decision_reason_type, decision_reason) => ({ decision_reason_type, decision_reason });
   /** The last of the rules that allow it, to be kept in its settings, or for the session */
@@ -643,7 +649,11 @@ function converse() {
         ...asks,
         ...(by && { agent_id: by.id }),
       };
-      const verdict = asks ? await ask(request, takenBack) : { behavior: 'allow', updatedInput: input };
+      const isRefused = mode === 'auto' && (tool === 'Agent' || (asks && !asks.requires_user_interaction));
+      if (isRefused) refuseUnchecked(tool, toolUseId);
+      const refused = { behavior: 'deny', message: 'Auto mode is unavailable: its safety check does not run for this session' };
+      const allowed = { behavior: 'allow', updatedInput: input };
+      const verdict = isRefused ? refused : asks ? await ask(request, takenBack) : allowed;
       if (!verdict) return undefined;
       const answered = (output, isError) => {
         const block = { type: 'tool_result', tool_use_id: toolUseId, content: output, ...(isError && { is_error: true }) };
@@ -653,6 +663,16 @@ function converse() {
       if (verdict.behavior !== 'allow') answered(`<tool_use_error>${verdict.message}</tool_use_error>`, true);
       else answered(await act(verdict.updatedInput, toolUseId));
       return verdict;
+    }
+
+    /** Nothing checks what it does as nobody is signed in, so it keeps itself from what it would have checked, and asks nobody */
+    function refuseUnchecked(tool, toolUseId) {
+      const warning = "Auto mode can't check actions in this session.";
+      const system = (subtype, line) => emit({ type: 'system', subtype, session_id: id, ...line });
+      if (!hasWarned) system('informational', { content: warning, level: 'warning', tag: 'auto_mode_no_server_check' });
+      hasWarned = true;
+      const why = { decision_reason_type: 'classifier', decision_reason_code: 'auto_mode_no_check_in_session' };
+      system('permission_denied', { tool_name: tool, tool_use_id: toolUseId, ...why, decision_reason: 'Classifier unavailable' });
     }
 
     /** Has an agent of its own do what its prompt says. What it says last is what came of it */

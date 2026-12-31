@@ -18,7 +18,7 @@ export type SystemLine = {
   type: 'system';
   /** The mode it is in from here on, on whichever of these lines says it */
   permissionMode?: string;
-} & (InitLine | StatusLine | StateLine | TasksLine | TaskStartLine | TaskEndLine | RetryLine | DenialLine);
+} & (InitLine | StatusLine | StateLine | TasksLine | TaskStartLine | TaskEndLine | RetryLine | DenialLine | NoticeLine);
 
 /** Comes first: the session it runs in, and the folder, which for a new worktree is known only from here */
 interface InitLine {
@@ -81,6 +81,14 @@ interface DenialLine {
   tool_use_id: string;
   /** For a person, as a terminal shows it: colors and all */
   decision_reason?: string;
+}
+
+/** Something it has its user know, which its model doesn't say */
+interface NoticeLine {
+  subtype: 'informational';
+  content: string;
+  /** `warning` where it is one, and others for what is only good to know */
+  level: string;
 }
 
 /** An event of the model's own stream, passed on as it came */

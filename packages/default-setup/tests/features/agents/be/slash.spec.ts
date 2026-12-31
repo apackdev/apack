@@ -65,14 +65,14 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
   });
 
   it('keeps the command and its answer in the thread, and tells neither to an agent', async () => {
-    const one = chat();
+    const one = chat(strict);
     const told = await toldToFlows(async () => {
       expect(await one.types('/model')).toMatchObject({ text: "The model is the agent's default." });
     });
     expect(told).toMatchObject([
       {
         name: 'user.command',
-        payload: { threadId: one.thread, command: 'model', text: '', agent: provider.id, plan: expect.any(Boolean) },
+        payload: { threadId: one.thread, command: 'model', text: '', agent: provider.id, mode: 'ask' },
       },
     ]);
     expect(messagesIn(one.thread)).toMatchObject([
@@ -232,16 +232,6 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     expect(asked).toEqual([expect.stringContaining('[User] say hello\n\n[Assistant] hello')]);
   });
 
-  it('/bypass has it ask for as little as it can, says what it asks about all the same, and has it ask again', async () => {
-    const one = chat(strict);
-    expect((await one.types('/bypass')).text).toBe(`In this thread, ${provider.name} ${provider.bypassMeans}.`);
-    expect(one.session().settings).toMatchObject(provider.bypass);
-    one.say('run make it then say done');
-    expect(await one.quiet()).toMatchObject({ state: 'done' });
-    expect((await one.types('/bypass')).text).toBe('The agent asks for permission again.');
-    for (const setting of Object.keys(provider.bypass)) expect(one.session().settings).not.toHaveProperty(setting);
-  });
-
   it('/goal gives it one, and says, holds and takes it back', async () => {
     const one = chat();
     const goal = () => one.session().goal;
@@ -273,7 +263,8 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
 
   it.runIf(provider.towardsGoal)('/goal says what it may do for that, from there on and until it is paused', async () => {
     const one = chat(strict);
-    const allowed = `While it works on this goal, ${provider.name} ${provider.bypassMeans}.`;
+    const { means } = provider.modes.find(({ id }) => id === provider.towardsGoal)!;
+    const allowed = `While it works on this goal, ${provider.name} ${means}.`;
     one.say('wait go then run one then wait further then run two then say done');
     await settles(() => expect(toldTo(work.agents)).toContain('wait go'));
     expect((await one.types('/goal say GOAL_MET')).text).toBe(`After this turn, the agent starts on this goal: say GOAL_MET\n\n${allowed}`);

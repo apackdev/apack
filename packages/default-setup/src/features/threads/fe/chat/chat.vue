@@ -38,6 +38,7 @@
           <Composer
             ref="composer"
             :where="where"
+            :chosen="chosen"
             :messages="messages"
             :is-working="isWorking"
             :can-stop="isWorking || thread.turn?.state === 'waiting'"
@@ -98,7 +99,7 @@ import Dialog from '@apackdev/ui/design/Dialog';
 import ImageLightbox from '@apackdev/ui/design/ImageLightbox';
 import PanelResizer from '@apackdev/ui/design/PanelResizer';
 import Setup from '#extensions/app/Setup.vue';
-import type { Where } from '#features/agents/be/agents.ts';
+import type { Choice, Where } from '#features/agents/be/agents.ts';
 import { openSurface, useFeature, useSettings, useState } from '#generated/fe.ts';
 import type { ShownMessage } from '../../be/types.ts';
 import AgentCanvas from '../canvas/agent/canvas.vue';
@@ -145,19 +146,24 @@ function openPicture(src: string) {
 }
 
 // ─── Who answers ────────────────────────────────────────────────────
-const newThread = useFeature('agents').view.newThread();
 /** What was chosen for a chat that has not started */
 const newChat = computed((): NewChat => (chat.value && within(chat.value, 'empty') ? chat.value.data.newChat : {}));
-const agent = computed(() => thread.value.agent ?? newChat.value.agent ?? newThread.data?.agent);
-const plan = computed(() => thread.value.plan ?? newChat.value.plan ?? newThread.data?.plan ?? false);
-/** Where a message goes: the thread that is open, or how one is started */
-const where = computed((): Where => ({
-  ...(thread.value.id ? { threadId: thread.value.id } : newChat.value),
-  agent: agent.value,
-  plan: plan.value,
-}));
+/** The thread that is open, or how one is to start, with the agent as far as one was chosen */
+const place = computed((): Where => (thread.value.id ? { threadId: thread.value.id, agent: thread.value.agent } : newChat.value));
+/** What the agents say of that. In a chat that has not started, what was chosen for it comes before what new ones start with */
+const known = useFeature('agents').view.chosen(
+  () => {
+    const { threadId, agent } = place.value;
+    return { threadId, agent };
+  },
+  { keepPrevious: true },
+);
+const chosen = computed(() => known.data && { ...known.data, ...(newChat.value.mode && { mode: newChat.value.mode }) });
+const agent = computed(() => place.value.agent ?? known.data?.agent);
+/** Where a message goes */
+const where = computed((): Where => ({ ...place.value, agent: agent.value }));
 
-function choose(choice: Pick<Where, 'agent' | 'plan'>) {
+function choose(choice: Choice) {
   sendChat({ type: 'CHOOSE', choice });
   if (thread.value.id) void actions.choose(thread.value.id, choice);
 }
@@ -195,7 +201,7 @@ function startChat(chat: NewChat) {
   composer.value?.focus();
 }
 
-/** The same with the agent that this is with, in its folder. It begins as any new one does, whether with a plan or not */
+/** The same with the agent that this is with, in its folder. It works as in any new one */
 const startAnew = () => startChat({ ...newChat.value, agent: agent.value, ...(thread.value.cwd && { folder: thread.value.cwd }) });
 
 function resend(message: ShownMessage) {

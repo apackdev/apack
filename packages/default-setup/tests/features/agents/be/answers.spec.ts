@@ -3,18 +3,21 @@ import { rm } from 'node:fs/promises';
 import * as path from 'node:path';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { settles } from '@apackdev/sdk/testing';
-import { revoke } from '#features/agents/be/agents.ts';
-import { addTurn, changeTurn, sessionById, turnById } from '#features/agents/be/repository.ts';
+import { revoke, send, stop } from '#features/agents/be/agents.ts';
+import { addTurn, changeSession, changeTurn, sessionById, turnById } from '#features/agents/be/repository.ts';
 import { findOpenRequest, putRequest, settleRequest, type AskedOfUser } from '#features/agents/be/requests.ts';
 import { settleTurns } from '#features/agents/be/turn.ts';
+import { agentViews } from '#features/agents/be/views.ts';
 import { cliService } from '#features/code/be/services/cli.ts';
 import type { PlanArtifactContent } from '#features/threads/be/types.ts';
 import { shortened } from '#features/threads/one-line.ts';
 import { query, transact } from '#generated/ears.ts';
+import { settingsOf } from '#generated/settings.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { threadQueries } from '#features/threads/be/repository/index.ts';
-import { agentsAtWork, toldTo } from './_support/agents-at-work.ts';
-import { AGENTS, askedIn, chatWith, permit, quietIn, reply, restartApp, shownIn, type Chat } from './_support/chats.ts';
+import { agentsAtWork, inMode, toldTo } from './_support/agents-at-work.ts';
+import { AGENTS, askedIn, chatWith, permit, quietIn, reply, restartApp, scope, shownIn, type Chat } from './_support/chats.ts';
+import { put } from './_support/named-programs.ts';
 
 const work = agentsAtWork();
 
@@ -25,6 +28,8 @@ const planContentsOf = (thread: IdOf) =>
     .where('thread', thread)
     .all(['content'])
     .map(({ content }) => content as PlanArtifactContent);
+/** The mode a thread's agent is in, by its id */
+const modeOf = (threadId: IdOf) => agentViews.chosen({ threadId }).mode;
 /** How far each of them is */
 const plansOf = (thread: IdOf) => planContentsOf(thread).map(({ notes, status }) => `${notes}: ${status}`);
 
@@ -109,7 +114,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     });
 
     it('is asked for whatever the thread is set to, where no setting gives it', async () => {
-      const one = chat({ ...strict, ...provider.bypass });
+      const one = chat(inMode(provider, 'everything'));
       one.say('run make it & dangerously make it then say done');
       permit(await one.asked());
       expect(await one.quiet()).toMatchObject({ state: 'done' });
@@ -157,7 +162,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
 
     it('comes too soon for a plan that is still being made, which is not carried on with then', async () => {
       const one = chat();
-      one.say('wait go then plan a house then say built', { plan: true });
+      one.say('wait go then plan a house then say built', { mode: 'plan' });
       one.say('say something else');
       work.agents.release('go');
       await one.quiet();
@@ -226,7 +231,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       const one = chat();
       one.say('ask Which colour? red, blue');
       await one.asked();
-      one.set(provider.bypass);
+      one.work('everything');
       expect(one.turns()).toMatchObject([{ state: 'waiting' }]);
     });
 
@@ -246,20 +251,19 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
   describe('a plan', () => {
     const planned = async (text = 'plan # A house then say built') => {
       const one = chat(free);
-      one.say(text, { plan: true });
+      one.say(text, { mode: 'plan' });
       return { one, asked: await one.asked() };
     };
-    const planning = (thread: IdOf) => threadQueries.byId(thread)!.plan;
 
     it('is kept, and carried out in the same turn once it is approved', async () => {
       const elsewhere = chat(free);
-      elsewhere.say('say hello', { plan: true });
+      elsewhere.say('say hello', { mode: 'plan' });
       await elsewhere.quiet();
       const { one, asked } = await planned();
       expect(plansOf(one.thread)).toEqual(['# A house: draft']);
       reply(asked, { kind: 'plan', decision: 'approve' });
       expect(plansOf(one.thread)).toEqual(['# A house: approved']);
-      expect([planning(one.thread), planning(elsewhere.thread)]).toEqual([false, true]);
+      expect([modeOf(one.thread), modeOf(elsewhere.thread)]).toEqual([expect.not.stringMatching('plan'), 'plan']);
       expect(await one.quiet()).toMatchObject({ state: 'done' });
       expect(one.turns()).toHaveLength(1);
       expect(one.shown()).toEqual(['user: plan # A house then say built', 'asked: ✓ Approved — Plan', 'assistant: built']);
@@ -284,7 +288,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       reply(asked, { kind: 'plan', decision: 'revise', words: 'plan # A shed then say built smaller' });
       const second = await one.asked();
       expect(plansOf(one.thread)).toEqual(['# A house: rejected', '# A shed: draft']);
-      expect(planning(one.thread)).toBe(true);
+      expect(modeOf(one.thread)).toBe('plan');
       reply(second, { kind: 'plan', decision: 'approve' });
       await one.quiet();
       expect(one.shown().at(-1)).toBe('assistant: built smaller');
@@ -295,8 +299,90 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       reply(asked, { kind: 'plan', decision: 'deny' });
       expect(await one.quiet()).toMatchObject({ state: 'stopped' });
       expect(plansOf(one.thread)).toEqual(['# A house: rejected']);
-      expect(planning(one.thread)).toBe(true);
+      expect(modeOf(one.thread)).toBe('plan');
       expect(one.shown().at(-1)).toBe('asked: ✗ Denied — Plan');
+    });
+
+    describe('is carried out', () => {
+      const NEEDS_LEAVE = 'plan # A house then run make it then say built';
+      /** Whether it asks before it runs what is in the plan, which it does in the mode for that alone */
+      const asksLeave = async (one: Chat) => {
+        const asked = await settles(() => {
+          if (one.turns().at(-1)!.endedAt) return undefined;
+          const [open] = one.turns().at(-1)!.requests;
+          if (!open) throw new Error('It is neither over nor asks anything');
+          return findOpenRequest(open.messageId, open.blockId);
+        });
+        if (asked) permit(asked);
+        expect(await one.quiet()).toMatchObject({ state: 'done' });
+        expect(one.shown().at(-1)).toMatch(/built$/);
+        return asked?.request.kind === 'permission';
+      };
+
+      it('in the mode its thread was in before it planned, also over a restart of the app', async () => {
+        const one = chat(inMode(provider, 'ask'));
+        one.say('plan # A house then say built', { mode: 'plan' });
+        expect((await one.asked()).request).toMatchObject({ kind: 'plan', mode: 'ask' });
+        await restartApp(work);
+        reply(await one.asked(), { kind: 'plan', decision: 'approve' });
+        expect(modeOf(one.thread)).toBe('ask');
+        expect(await one.quiet()).toMatchObject({ state: 'done' });
+
+        // It was in that one the whole time since, and is again before the next
+        one.say(NEEDS_LEAVE, { mode: 'plan' });
+        reply(await one.asked(), { kind: 'plan', decision: 'approve' });
+        expect(await asksLeave(one)).toBe(true);
+      });
+
+      it.each([
+        ['new threads start in', 'ask', 'ask'],
+        ['it is in with nothing chosen, where new threads start planning', 'plan', 'edits'],
+      ])('in the one %s, for a thread that has planned from the start', async (_, ofNewThreads, meant) => {
+        settingsOf('agents').set({ path: ['agents', provider.id, 'mode'], value: ofNewThreads });
+        const { threadId } = send({ agent: provider.id, mode: 'plan', text: 'plan # A house', folder: work.folder }, scope);
+        expect((await askedIn(threadId)).request).toMatchObject({ kind: 'plan', mode: meant });
+        stop({ threadId });
+        await quietIn(threadId);
+      });
+
+      it('in the one that is chosen as it is approved, here or in a thread of its own', async () => {
+        for (const [mode, asks] of [
+          ['ask', true],
+          ['everything', false],
+        ] as const) {
+          const one = chat(strict);
+          one.say(NEEDS_LEAVE, { mode: 'plan' });
+          reply(await one.asked(), { kind: 'plan', decision: 'approve', mode });
+          expect(modeOf(one.thread)).toBe(mode);
+          expect(await asksLeave(one)).toBe(asks);
+        }
+        const { one, asked } = await planned();
+        const { threadId } = reply(asked, { kind: 'plan', decision: 'approve-afresh', mode: 'auto' });
+        expect([modeOf(threadId!), modeOf(one.thread)]).toEqual(['auto', 'auto']);
+        await quietIn(threadId!);
+      });
+
+      it('in the one its thread was put in while it waited, where none is chosen', async () => {
+        const one = chat(strict);
+        one.say(NEEDS_LEAVE, { mode: 'plan' });
+        const asked = await one.asked();
+        one.work('everything');
+        reply(asked, { kind: 'plan', decision: 'approve' });
+        expect(modeOf(one.thread)).toBe('everything');
+        expect(await asksLeave(one)).toBe(false);
+      });
+
+      it('in no mode that plans, and in none that its agent does not have', async () => {
+        const { one, asked } = await planned();
+        for (const mode of ['plan', 'nonsense']) {
+          const inIt = () => reply(asked, { kind: 'plan', decision: 'approve', mode });
+          expect(inIt).toThrow(expect.objectContaining({ kind: 'invalid', message: expect.stringContaining(mode) }));
+        }
+        expect(one.turns()).toMatchObject([{ state: 'waiting' }]);
+        expect(plansOf(one.thread)).toEqual(['# A house: draft']);
+        reply(asked, { kind: 'plan', decision: 'approve' });
+        expect(await one.quiet()).toMatchObject({ state: 'done' });
+      });
     });
 
     it('can be carried out afresh, in a thread of its own that knows nothing else', async () => {
@@ -304,21 +390,21 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       const { threadId } = reply(asked, { kind: 'plan', decision: 'approve-afresh' });
       expect(await one.quiet()).toMatchObject({ state: 'stopped' });
       expect(plansOf(one.thread)).toEqual(['# A house: approved']);
-      expect(threadQueries.byId(threadId!)).toMatchObject({ topic: 'A house', plan: false, agent: provider.id });
+      expect(threadQueries.byId(threadId!)).toMatchObject({ topic: 'A house', agent: provider.id });
       const turn = await quietIn(threadId!);
       expect(turn).toMatchObject({ state: 'done' });
-      expect(sessionById(turn.session)).toMatchObject({ cwd: work.folder, settings: free });
+      expect(sessionById(turn.session)).toMatchObject({ cwd: work.folder, settings: one.session().settings });
       expect(shownIn(threadId!)[0]).toBe('user: Implement the following plan:\n\n# A house');
     });
 
     it.each([
-      ['approve', 'The user approved the plan you made', undefined],
-      ['revise', 'The user wants the plan you made changed', true],
-    ] as const)('answered after a restart of the app goes to a turn that takes it up: %s', async (decision, words, plan) => {
+      ['approve', 'The user approved the plan you made', 'edits'],
+      ['revise', 'The user wants the plan you made changed', 'plan'],
+    ] as const)('answered after a restart of the app goes to a turn that takes it up: %s', async (decision, words, mode) => {
       const { one } = await planned();
       await restartApp(work);
-      reply(await askedIn(one.thread), { kind: 'plan', decision, words: 'smaller' });
-      expect(one.turns()[1].plan).toBe(plan);
+      reply(await askedIn(one.thread), { kind: 'plan', decision, words: 'smaller', ...(decision === 'approve' && { mode }) });
+      expect(modeOf(one.thread)).toBe(mode);
       expect(await one.quiet()).toMatchObject({ state: 'done' });
       expect(toldTo(work.agents)).toContain(words);
     });
@@ -349,7 +435,7 @@ describe('what is open once the thread is set to ask for as little as its agent 
     const one = chatWith(work, provider, strict);
     one.say('run one & dangerously two then run three then say done');
     await allAsked(one, 2);
-    one.set(provider.bypass);
+    one.work('everything');
     const open = await allAsked(one, left.length);
     expect(open.map(({ request }) => 'about' in request && request.about)).toEqual(left);
     for (const asked of open) permit(asked);
@@ -364,12 +450,27 @@ describe('what is open once the thread is set to ask for as little as its agent 
     one.say('write a.txt one then write b.txt two then say done');
     const asked = await one.asked();
     expect(asked.request).toMatchObject({ about: path.join(work.folder, 'a.txt') });
-    one.set({ permissionMode: 'acceptEdits' });
+    one.work('edits');
     expect(one.turns()).toMatchObject([{ state: 'waiting' }]);
     permit(asked);
     // The second edit is one it was told to take by then
     expect(await one.quiet()).toMatchObject({ state: 'done' });
     expect(askedLines(one)).toHaveLength(1);
+  });
+
+  it('is all of it where the thread was set to that before, and its agent can not go by it for its goal', async () => {
+    const [{ provider }] = AGENTS;
+    const forbidden = { permissions: { disableBypassPermissionsMode: 'disable' } };
+    await put({ [path.join(process.env.CLAUDE_CONFIG_DIR!, 'settings.json')]: forbidden });
+    const one = chatWith(work, provider, inMode(provider, 'everything'));
+    transact(() => changeSession(one.session().id, { goal: { text: 'It is made', state: 'active', turns: 0 } }));
+    one.say('run make it then say GOAL_MET');
+    const asked = await one.asked();
+    expect(asked.request).toMatchObject({ bySettings: true });
+    one.set({ effort: 'low' });
+    expect(one.turns()).toMatchObject([{ state: 'waiting' }]);
+    permit(asked);
+    expect(await one.quiet()).toMatchObject({ state: 'done' });
   });
 });
 

@@ -53,7 +53,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     transact(() => changeSession(one.session().id, allowed));
     const threads = [one.fork(), one.fork()].map(({ thread }) => threadQueries.byId(thread));
     expect(threads).toMatchObject([
-      { topic: 'Fork 1 - Colours', instructions: 'Be brief', agent: provider.id, plan: false },
+      { topic: 'Fork 1 - Colours', instructions: 'Be brief', agent: provider.id },
       { topic: 'Fork 2 - Colours' },
     ]);
     expect(sessionsOf(threads[0]!.id)).toMatchObject([{ cwd: work.folder, settings: free, ...allowed }]);

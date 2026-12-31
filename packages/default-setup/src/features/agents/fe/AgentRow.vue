@@ -27,6 +27,13 @@
         @update:model-value="(program) => write({ program })"
       />
       <Button :loading="checks[agent.id] === 'checking'" :aria-label="`Check ${agent.name}`" @click="checkIt">Check</Button>
+      <Select
+        class="w-40"
+        label="Mode for new threads"
+        :options="agent.modes.map((mode) => ({ value: mode.id, label: mode.label }))"
+        :model-value="inNewThreads.data?.mode"
+        @update:model-value="(mode) => keep({ mode })"
+      />
     </div>
     <AgentState :agent="agent" :check="program === checkedAt ? checks[agent.id] : undefined" />
   </div>
@@ -37,11 +44,12 @@ import { computed, ref } from 'vue';
 import { notify, useSavedSetting } from '@apackdev/sdk/fe';
 import { useDebouncedSave } from '@apackdev/ui/composables/useDebounce';
 import Button from '@apackdev/ui/design/Button';
+import Select from '@apackdev/ui/design/Select';
 import Switch from '@apackdev/ui/design/Switch';
 import TextField from '@apackdev/ui/design/TextField';
 import { useAgentChecks } from '#extensions/app/agent-checks.ts';
 import AgentState from '#extensions/app/AgentState.vue';
-import { useSettings } from '#generated/fe.ts';
+import { useFeature, useSettings } from '#generated/fe.ts';
 import type { AgentInfo } from '../be/views.ts';
 
 /** What can be set of an agent, and whether it can be talked to */
@@ -55,6 +63,8 @@ interface Own {
   name?: string;
   off?: boolean;
   program?: string;
+  /** The one new threads start in, by its id */
+  mode?: string;
 }
 
 const settings = useSettings('agents');
@@ -66,6 +76,9 @@ const { value: own, change } = useSavedSetting<Own>(
     return result;
   },
 );
+
+/** What a new thread with it starts as, whether that was chosen or not */
+const inNewThreads = useFeature('agents').view.chosen(() => ({ agent: agent.id }));
 
 /** Keeps what was changed, without what it leaves as it is by itself */
 function keep(changed: Own) {

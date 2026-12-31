@@ -6,12 +6,12 @@ import { vi } from 'vitest';
 import { nextTick, reactive } from 'vue';
 import type { Where } from '#features/agents/be/agents.ts';
 import type { FoundSkills } from '#features/agents/be/provider.ts';
-import type { AgentInfo } from '#features/agents/be/views.ts';
 import type { PageCommand } from '#features/pages/views.ts';
 import ChatInput from '#features/threads/fe/chat/input.vue';
 import threadsState from '#features/threads/fe/state.ts';
 import { provide } from '#generated/fe.ts';
 import { ref } from '#generated/ref.ts';
+import { CLAUDE_CODE } from './agent-infos.ts';
 import { mount, unmountAll } from './page.ts';
 
 const SHELL = {
@@ -20,15 +20,7 @@ const SHELL = {
 };
 
 /** The agent a message goes to, with one command of its own */
-const AGENT: AgentInfo = {
-  id: 'claude-code',
-  name: 'Claude Code',
-  settings: { type: 'object', properties: {} },
-  atOnce: [],
-  commands: [{ name: 'goal', description: 'Work until it is reached', usage: '<goal>' }],
-  install: '',
-  signIn: '',
-};
+const AGENT = { ...CLAUDE_CODE, commands: [{ name: 'goal', description: 'Work until it is reached', usage: '<goal>' }] };
 
 let sys: ReturnType<typeof system>;
 
@@ -87,7 +79,8 @@ export async function openChatInput(
   sys = system({ side: 'window' });
   sys.start('default-setup/threads', threadsState);
   const props = reactive({
-    where: { agent: AGENT.id, plan: false },
+    where: { agent: AGENT.id },
+    chosen: { agent: AGENT.id, mode: 'edits', isModeHeld: false },
     messages: [],
     isWorking: false,
     canStop: false,

@@ -29,9 +29,9 @@ const LONG = 5;
 /** How the tools of a reply stand. While they wait, the user is asked something, and those that aren't over wait for that */
 export type ToolsState = 'streaming' | 'waiting' | 'done' | 'error';
 
-export function labelOf(entries: readonly ToolActivityEntry[], state: ToolsState, phase?: string): string {
+export function labelOf(entries: readonly ToolActivityEntry[], state: ToolsState, isPlanning = false): string {
   const isRunning = state === 'streaming';
-  const atWork = phase === 'plan' ? 'Planning' : 'Working';
+  const atWork = isPlanning ? 'Planning' : 'Working';
   if (entries.length === 0) return isRunning ? atWork : 'No activity';
   if (isRunning) {
     const [only, another] = counted(entries, 'doing');

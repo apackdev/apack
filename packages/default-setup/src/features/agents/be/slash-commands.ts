@@ -4,7 +4,6 @@
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { isDeepStrictEqual } from 'node:util';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { transact, update } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
@@ -26,7 +25,6 @@ import { addSession, addTurn, changeSession, sessionById, turnsOf } from './repo
 import { folderOf, inputOf, sessionFolderOf } from './session-input.ts';
 import type { SessionMakings } from './session-settings.ts';
 import { findNamed, isUnused, startThreadWith, takeOver, threadsBySession } from './sessions.ts';
-import { settingsOf } from './settings-schema.ts';
 import { forFilesAlone } from './trust.ts';
 import { assertFree, takeNext } from './turn.ts';
 
@@ -199,19 +197,6 @@ const everyAgents: Readonly<Record<string, SlashCommand>> = {
     },
   },
 
-  'bypass': {
-    description: 'Let the agent do nearly everything without asking, or have it ask again',
-    run(_text, { thread, session }) {
-      const { provider, settings } = sessionById(session)!;
-      const { name, bypass, bypassMeans, settings: schema } = providerOf(provider);
-      const now = settingsOf(schema, settings);
-      const isOn = Object.entries(bypass).every(([setting, value]) => isDeepStrictEqual(now[setting], value));
-      const change = isOn ? Object.fromEntries(Object.keys(bypass).map((setting) => [setting, null])) : bypass;
-      changeSettings({ threadId: thread, agent: provider, change }, saying);
-      return isOn ? 'The agent asks for permission again.' : `In this thread, ${name} ${bypassMeans}.`;
-    },
-  },
-
   'goal': {
     description: "Give the agent a goal to work on turn after turn, until it says it's done",
     usage: '<goal> | show | pause | resume | clear',
@@ -380,7 +365,7 @@ const everyAgents: Readonly<Record<string, SlashCommand>> = {
         // A session stays where it was started
         const { provider, addDirs, settings } = session;
         const { id: other } = threadCommands.create({ topic: `New session in ${path.basename(folder)}`, instructions: '' });
-        update(other, { agent: provider, plan: threadQueries.byId(thread)!.plan });
+        update(other, { agent: provider });
         addSession({ thread: other, provider, cwd: folder, addDirs, settings });
         show(other);
         return `Started **${topicOf(other)}**. ${whatElse}`;

@@ -15,6 +15,8 @@ import type { MessageReferences } from '#features/threads/be/types.ts';
 import { asTyped } from '#features/threads/one-line.ts';
 import { placeFor, type Place, type Sent, type Where } from './agents.ts';
 import { providerOf } from './providers/index.ts';
+import { sessionById } from './repository.ts';
+import { modeNow } from './session-settings.ts';
 import { commandsOf, NotItsUsage, type CommandAnswer } from './slash-commands.ts';
 import { untilStopped } from './until-stopped.ts';
 
@@ -27,11 +29,12 @@ export interface SlashArgs extends Where {
 }
 
 /** Keeps a command in its thread, or starts one with it, and has it carried out. What comes of it is said in the thread */
-export function slash({ name, text, references, ...where }: SlashArgs, scope: CommandScope<'gone' | 'no-agent'>): Sent {
+export function slash({ name, text, references, ...where }: SlashArgs, scope: CommandScope<'gone' | 'no-agent' | 'invalid'>): Sent {
   const typed = text ? `/${name} ${text}` : `/${name}`;
   return transact(() => {
     const place = placeFor(where, typed, scope);
-    const { thread, agent, plan, started } = place;
+    const { thread, session, agent, started } = place;
+    const mode = modeNow(sessionById(session)!)?.id;
     const { id: messageId } = chatCommands.addMessage({
       threadId: thread,
       text: typed,
@@ -40,7 +43,8 @@ export function slash({ name, text, references, ...where }: SlashArgs, scope: Co
       isCommand: true,
       command: name,
     });
-    emitFlowEvent('user.command', { command: name, text, threadId: thread, messageId, agent, plan, ...(references && { references }) });
+    const what = { command: name, text, threadId: thread, messageId, agent };
+    emitFlowEvent('user.command', { ...what, ...(mode && { mode }), ...(references && { references }) });
     afterCommit(() => {
       carryOut(name, text, place, scope.client).catch((error: unknown) => {
         reportError({ error, title: `Couldn't run /${name}`, source: 'agents', entityId: thread });

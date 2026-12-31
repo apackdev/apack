@@ -16,6 +16,8 @@ export interface SettingSchema {
   readonly 'x-labels'?: Readonly<Record<string, string>>;
   readonly 'x-control'?: 'segmented';
   readonly 'x-placeholder'?: string;
+  /** It is chosen under the message, so the session panel leaves it out */
+  readonly 'x-under-message'?: true;
 }
 
 /** Every setting's value: what was changed, over the schema's defaults */
