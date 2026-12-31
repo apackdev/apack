@@ -221,7 +221,10 @@ function act(asked: AskedOfUser, response: RequestAnswer): Answered {
   if (request.kind === 'plan' && response.kind === 'plan') {
     const approved = afresh || response.decision === 'approve';
     changePlan(request.artifactId, { status: approved ? 'approved' : 'rejected' });
-    if (approved) update(turn.thread, { plan: false });
+    if (approved) {
+      update(turn.thread, { plan: false });
+      changeTurn(turn.id, { plan: undefined });
+    }
   }
 
   if (afresh || saysNo(request, response)) {
@@ -298,15 +301,15 @@ function carryOutAfresh(session: IdOf, { plan, settings }: PlanRequest): IdOf {
 /** Goes on, in a turn of its own, where the app was restarted before the user answered */
 function takeUpAgain({ turn, open, request }: AskedOfUser, response: RequestAnswer): void {
   settleRequest(turn, open, response);
-  settleTurn(turnById(turn.id)!, { outcome: 'stopped' });
-  const revise = response.kind === 'plan' && response.decision === 'revise';
+  const left = turnById(turn.id)!;
+  settleTurn(left, { outcome: 'stopped' });
   const next = addTurn({
     thread: turn.thread,
     session: turn.session,
     state: 'queued',
     requests: [],
     text: inWords(request, response),
-    ...(revise && { plan: true }),
+    ...(left.plan && { plan: true }),
   });
   const allowed = request.kind === 'permission' && response.kind === 'permission' && { ...request, choice: response.choice };
   startTurn(next, allowed ? { allowed } : {});
@@ -344,14 +347,16 @@ export function changeSettings({ threadId, agent, change }: ChangeSettingsArgs, 
   const problem = refusalOfChange(providerOf(agent).settings, change);
   if (problem) throw refuse('invalid', problem);
   transact(() => {
-    const { id, settings } = sessionById(sessionFor(threadId, agent))!;
+    const before = sessionById(sessionFor(threadId, agent))!;
+    const { id, settings } = before;
     const changed = Object.entries({ ...settings, ...change }).filter(([, value]) => value !== null);
     changeSession(id, { settings: Object.fromEntries(changed) });
     retune(id);
 
-    // What it asked by its settings alone, it would not ask any more. All else is still the user's to answer
+    // Set to ask for as little as it can, it would not ask any more what it did by its settings alone. All else is still the user's
+    const asksLess = !asksLeast(before) && asksLeast(sessionById(id)!);
     const turn = latestTurnOf(threadId);
-    if (turn?.session === id && asksLeast(sessionById(id)!)) allowOpen(turn.id, ({ bySettings }) => bySettings === true);
+    if (asksLess && turn?.session === id) allowOpen(turn.id, ({ bySettings }) => bySettings === true);
   });
 }
 

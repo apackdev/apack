@@ -129,9 +129,9 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     it('has a tool it never spoke of again end as the turn did', async () => {
       const one = chat(strict);
       one.say('run make it then say done');
-      const asked = await one.asked();
+      await one.asked();
       expect(one.shown()[1]).toBe('assistant: [running]');
-      reply(asked, { kind: 'permission', choice: asked.request.kind === 'permission' ? asked.request.choices.at(-1)!.id : '' });
+      one.stop();
       await one.quiet();
       expect(one.shown()[1]).toBe('assistant: [stopped]');
     });

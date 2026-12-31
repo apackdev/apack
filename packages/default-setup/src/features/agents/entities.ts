@@ -12,6 +12,8 @@ export const AgentSession = entity(
     provider: text(),
     /** What the agent calls the conversation; absent until it has named one, and once it no longer has it */
     ref: optional(text()),
+    /** What the agent called it before: one that was cut goes on in a copy, and the agent has the one before that still */
+    former: optional(list(text())),
     /** What the agent is still to forget, the thread having been taken back since it took a turn */
     cut: optional(json<SessionCut>()),
     /** The folder its turns run in */
@@ -57,7 +59,7 @@ export const Turn = entity(
     text: optional(text()),
     /** Its message is not one the user typed: a flow said it, or the app, which had it hold a plan an agent made */
     composed: optional(bool()),
-    /** It plans, and changes nothing until the plan is approved */
+    /** It plans, and changes nothing. Once its plan is approved, it plans no more */
     plan: optional(bool()),
     /** It shortens the session to a summary, which is not a reply */
     compacts: optional(bool()),

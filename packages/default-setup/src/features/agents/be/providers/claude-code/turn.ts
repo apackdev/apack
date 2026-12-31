@@ -264,13 +264,16 @@ export async function converse(
       const wanted = setTo();
       // It plans until its plan is approved, and is told with that what it goes on in
       if (mode === PLANNING || wanted === told) return;
+      const before = told;
       told = wanted;
       // One that is being started once more is told as soon as it can be
       await beginning;
       try {
         await request({ subtype: 'set_permission_mode', mode: wanted });
       } catch (error) {
-        isForbidden = wanted === BYPASS;
+        // That one is not asked for again: it is forbidden in the next moment too
+        if (wanted === BYPASS) isForbidden = true;
+        else if (told === wanted) told = before;
         throw error;
       }
       mode = wanted;

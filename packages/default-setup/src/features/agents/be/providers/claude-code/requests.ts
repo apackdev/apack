@@ -33,6 +33,7 @@ export function requestFor(
 ): AskedRequest | undefined {
   const {
     tool_name: tool,
+    tool_use_id: toolUse,
     input,
     decision_reason: reason,
     decision_reason_type: because,
@@ -68,6 +69,7 @@ export function requestFor(
     ...(why && { reason: why }),
     ...(bySettings && { bySettings }),
     tool,
+    ...(toolUse && { toolUse }),
     input,
     choices: isGrave ? [no, ...yes] : [...yes, no],
   };

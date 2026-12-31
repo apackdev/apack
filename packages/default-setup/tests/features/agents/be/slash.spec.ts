@@ -380,6 +380,10 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     const folders = ['here too', 'there'].map((name) => path.join(work.folder, name));
     for (const folder of folders) fs.mkdirSync(folder);
     await one.types('/add-dir here too');
+    // As another feature may ask for it, with a space at its end
+    const text = `${folders[0]} `;
+    slash({ threadId: one.thread, agent: provider.id, name: 'add-dir', text }, scope);
+    await settles(() => expect(one.shown().at(-1)).toContain('in this thread from the next turn on'));
     expect(one.session().addDirs).toEqual([folders[0]]);
     expect(await provider.config.read(provider.config.folders)).toBeUndefined();
     for (let times = 0; times < 2; times++) await one.types(`/add-dir ${folders[1]} --remember`);

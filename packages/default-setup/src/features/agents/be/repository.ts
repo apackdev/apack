@@ -6,7 +6,7 @@ import type { AgentSession, Turn } from '../entities.ts';
 
 /** What a change writes: a field given as `undefined` is cleared, and one that is not given is left as it is */
 type Change<Row extends BaseEntity, Fixed extends keyof Row = never> = Partial<Omit<Row, keyof BaseEntity | Fixed>>;
-export type SessionChange = Change<AgentSession, 'thread' | 'provider'>;
+export type SessionChange = Change<AgentSession, 'thread' | 'provider' | 'former'>;
 export type TurnChange = Change<Turn, 'thread' | 'session' | 'index'>;
 
 export const sessionById = (id: IdOf): AgentSession | undefined => query.ids(id).ofType('AgentSession').first() ?? undefined;
@@ -24,7 +24,11 @@ export function addSession(session: SessionChange & Pick<AgentSession, 'thread' 
   return create('AgentSession', { settings: {}, ...session });
 }
 
-export const changeSession = (id: IdOf, change: SessionChange): void => applyChange(id, change);
+export function changeSession(id: IdOf, change: SessionChange): void {
+  const { ref, former = [] } = ('ref' in change && sessionById(id)) || {};
+  const isLeft = ref !== undefined && ref !== change.ref;
+  applyChange(id, { ...change, ...(isLeft && { former: [...new Set([...former, ref])] }) });
+}
 
 /** The agent that was talked to last, in whichever thread */
 export const lastAgent = (): string | undefined =>

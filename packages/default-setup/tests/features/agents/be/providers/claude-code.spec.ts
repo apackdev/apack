@@ -951,6 +951,18 @@ describe('the mode it is in', () => {
     await expect(heard.asks()).rejects.toThrow('asked nothing');
   });
 
+  it('is told to it again where it could not be, unless it is in that one by then', async () => {
+    work.needsFakes().forget('set_permission_mode');
+    const { heard, settings, running } = await tunable('wait go then say done', 'default');
+    settings.permissionMode = 'acceptEdits';
+    for (let times = 0; times < 2; times++) await expect(running.retune()).rejects.toThrow('set_permission_mode');
+    settings.permissionMode = 'default';
+    await running.retune();
+    work.agents.release('go');
+    expect(await heard.ended).toEqual({ outcome: 'done' });
+    expect(told()).toEqual(['started in default', 'acceptEdits', 'acceptEdits']);
+  });
+
   it('may not be the one that asks for the least where that is forbidden: every other is, and it says so', async () => {
     work.needsFakes().forbidBypass();
     const { heard, settings, running } = await tunable('wait go then say done', 'acceptEdits');

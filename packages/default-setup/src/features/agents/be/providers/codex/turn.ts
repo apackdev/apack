@@ -199,9 +199,16 @@ function converse(
       const turnId = current;
       // With none of the server's turns going on, the next one starts with it
       if (!turnId || approvals === reviewer) return;
+      const before = reviewer;
       reviewer = approvals;
-      const { status } = await server.request('turn/settings/update', { threadId, turnId, approvalsReviewer: approvals });
-      if (status !== 'applied' && turnId === current) throw new Error(`Codex says of the turn: ${status}`);
+      try {
+        const { status } = await server.request('turn/settings/update', { threadId, turnId, approvalsReviewer: approvals });
+        if (status !== 'applied' && turnId === current) throw new Error(`Codex says of the turn: ${status}`);
+      } catch (error) {
+        // Unless it was told of another since
+        if (reviewer === approvals) reviewer = before;
+        throw error;
+      }
     },
     stop() {
       stopped = true;

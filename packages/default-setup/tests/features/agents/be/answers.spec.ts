@@ -1,5 +1,5 @@
 // What an agent asks the user in a thread, and what each answer comes to: whichever agent it is.
-import { rm } from 'node:fs/promises';
+import { rm, writeFile } from 'node:fs/promises';
 import * as path from 'node:path';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { settles } from '@apackdev/sdk/testing';
@@ -63,7 +63,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       const asked = await one.asked();
       permit(asked, false);
       expect(await one.quiet()).toMatchObject({ state: 'stopped' });
-      expect(one.shown()).toEqual(['user: run make it then say done', 'assistant: [stopped]', 'asked: ✗ Denied — make it']);
+      expect(one.shown()).toEqual(['user: run make it then say done', 'assistant: [denied]', 'asked: ✗ Denied — make it']);
     });
 
     it('is asked for each of several tools at once, and each is answered on its own', async () => {
@@ -91,7 +91,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       permit(first, false);
       await one.quiet();
       expect(one.shown().slice(1)).toEqual([
-        'assistant: [stopped]',
+        'assistant: [denied]',
         'asked: ✗ Denied — one',
         'assistant: [stopped]',
         'asked: Canceled — two',
@@ -134,7 +134,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       await restartApp(work);
       permit(await one.asked(), false);
       expect(one.turns()).toMatchObject([over]);
-      expect(one.shown()).toEqual(['user: run make it then say done', 'assistant: [stopped]', 'asked: ✗ Denied — make it']);
+      expect(one.shown()).toEqual(['user: run make it then say done', 'assistant: [denied]', 'asked: ✗ Denied — make it']);
     });
   });
 
@@ -323,6 +323,24 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       expect(toldTo(work.agents)).toContain(words);
     });
 
+    it('is still what a turn makes that takes up another answer after a restart, and no more once it was approved', async () => {
+      const { one } = await planned('ask Which colour? red, blue');
+      await restartApp(work);
+      const asked = await one.asked();
+      if (asked.request.kind !== 'question') throw new Error(`It asks for ${asked.request.kind}`);
+      reply(asked, { kind: 'question', answers: { [asked.request.questions[0].id]: { selected: ['blue'] } } });
+      expect(one.turns()[1]).toMatchObject({ plan: true });
+      await one.quiet();
+
+      const { one: other, asked: plan } = await planned('plan # A house then run dangerously make it then say built');
+      reply(plan, { kind: 'plan', decision: 'approve' });
+      await settles(async () => expect((await other.asked()).request).toMatchObject({ kind: 'permission' }));
+      await restartApp(work);
+      permit(await other.asked());
+      expect(other.turns()[1].plan).toBeUndefined();
+      await other.quiet();
+    });
+
     it('that is turned down after a restart of the app ends the turn', async () => {
       const { one } = await planned();
       await restartApp(work);
@@ -356,6 +374,19 @@ describe('what is open once the thread is set to ask for as little as its agent 
     expect(await one.quiet()).toMatchObject({ state: 'done' });
     expect(askedLines(one)).toEqual(['asked: ✓ Approved — one', 'asked: ✓ Approved — dangerously two']);
     expect(one.shown().at(-1)).toBe('assistant: [ok] done');
+  });
+
+  it('is all of it where the thread was set so before, and Claude Code may not go into that mode', async () => {
+    const [{ provider }] = AGENTS;
+    const permissions = { disableBypassPermissionsMode: 'disable' };
+    await writeFile(path.join(process.env.CLAUDE_CONFIG_DIR!, 'settings.json'), JSON.stringify({ permissions }));
+    const one = chatWith(work, provider, provider.bypass);
+    one.say('run make it then say done');
+    const asked = await one.asked();
+    one.set({ effort: 'high' });
+    expect(one.turns()).toMatchObject([{ state: 'waiting' }]);
+    permit(asked, false);
+    expect(await one.quiet()).toMatchObject({ state: 'stopped' });
   });
 
   it('is all of it where the thread is set to anything else', async () => {

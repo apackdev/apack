@@ -13,7 +13,8 @@ import { shortened } from '#features/threads/one-line.ts';
 import type { Message } from '#features/threads/entities.ts';
 import type { ToolUse, TurnEnd } from './provider.ts';
 import { changeTurn } from './repository.ts';
-import { closeRequest } from './requests.ts';
+import { closeRequest, saysNo } from './requests.ts';
+import type { AgentRequest, RequestAnswer } from './types.ts';
 import type { Turn } from '../entities.ts';
 
 /** Twelve times a second, past which no one can tell it from continuous */
@@ -83,7 +84,8 @@ export function createReply(turn: Turn): Reply {
       if (how.outcome === 'failed') say(`⚠️ ${how.error}`, 'error');
       message?.end();
       message = undefined;
-      for (const each of tools) each.end(how.outcome);
+      const denied = how.outcome === 'stopped' ? deniedIn(chatQueries.messagesOfTurn(turn.thread, turn.id)) : undefined;
+      for (const each of tools) each.end(how.outcome, denied);
     },
     linkChanges: (artifact) => tools.at(-1)?.link(artifact),
     drop: () => message?.drop(),
@@ -93,9 +95,25 @@ export function createReply(turn: Turn): Reply {
 /** How a tool went that the agent never said it of */
 const UNFINISHED = { done: 'ok', stopped: 'stopped', failed: 'error' } as const satisfies Record<TurnEnd['outcome'], ToolUse['status']>;
 
+/**
+ * The uses of tools that the user did not allow, by what the agent calls each. That ends the turn, so the agent is not told of it
+ * and has no word on them
+ */
+function deniedIn(messages: readonly Message[]): ReadonlySet<string> {
+  const asked = messages.flatMap(({ blocks = [] }) => blocks.filter(({ type }) => type === 'request'));
+  return new Set(
+    asked.flatMap(({ props }) => {
+      const request = props.request as AgentRequest;
+      const answer = props.answer as RequestAnswer | undefined;
+      return request.kind === 'permission' && request.toolUse && answer && saysNo(request, answer) ? [request.toolUse] : [];
+    }),
+  );
+}
+
 /** Completes messages that nothing writes any more, and closes what they ask, in the unit of whoever calls it */
 export function completeMessages(messages: readonly Message[], outcome: TurnEnd['outcome']): void {
   const unfinished = UNFINISHED[outcome];
+  const denied = deniedIn(messages);
   for (const { id: messageId, blocks = [] } of messages) {
     for (const { id: blockId, type, props } of blocks) {
       if (type === 'request' && !props.closed) closeRequest({ messageId, blockId });
@@ -107,7 +125,9 @@ export function completeMessages(messages: readonly Message[], outcome: TurnEnd[
       const entries = props.entries as ToolActivityEntry[];
       const left = entries.filter(({ status }) => status === 'running');
       if (left.length === 0 && props.state !== 'streaming') continue;
-      for (const entry of left) chatCommands.writeToolEntry({ blockId, entry: { ...entry, status: unfinished } });
+      for (const entry of left) {
+        chatCommands.writeToolEntry({ blockId, entry: { ...entry, status: denied.has(entry.id) ? 'denied' : unfinished } });
+      }
       chatCommands.compactMessageBlock({ blockId });
       chatCommands.changeBlockProps({ blockId, props: { state: unfinished === 'error' ? 'error' : 'done' } });
     }
@@ -241,8 +261,10 @@ function createToolWriter(messageId: IdOf, planning: boolean) {
       if (some('running')) change({ state: waits ? 'waiting' : 'streaming' });
       else change({ state: some('error') ? 'error' : 'done' });
     },
-    end(outcome: TurnEnd['outcome']) {
-      for (const [id, { entry }] of uses) if (entry.status === 'running') write(id, { status: UNFINISHED[outcome] });
+    end(outcome: TurnEnd['outcome'], denied?: ReadonlySet<string>) {
+      for (const [id, { entry }] of uses) {
+        if (entry.status === 'running') write(id, { status: denied?.has(id) ? 'denied' : UNFINISHED[outcome] });
+      }
       if (block) chat.compactMessageBlock(block);
       change({ state: outcome === 'failed' || some('error') ? 'error' : 'done' });
     },

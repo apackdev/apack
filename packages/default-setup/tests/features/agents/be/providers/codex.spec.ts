@@ -123,12 +123,16 @@ describe('its settings', () => {
       expect(askedOf('turn/settings/update')).toEqual([]);
     });
 
-    it('are said not to be taken by a version that can not be told', async () => {
+    it('are said not to be taken by a version that can not be told, each time it is to be', async () => {
       work.needsFakes().forget('turn/settings/update');
       const { heard, settings, running } = await tunable('wait go then say done');
       settings.approvals = 'auto_review';
-      await expect(running.retune()).rejects.toThrow('unknown variant `turn/settings/update`');
+      const refused = 'unknown variant `turn/settings/update`';
+      for (let times = 0; times < 2; times++) await expect(running.retune()).rejects.toThrow(refused);
+      // It goes by this one all along
+      settings.approvals = 'user';
       await running.retune();
+      expect(askedOf('turn/settings/update')).toHaveLength(2);
       work.agents.release('go');
       expect(await heard.ended).toEqual({ outcome: 'done' });
     });

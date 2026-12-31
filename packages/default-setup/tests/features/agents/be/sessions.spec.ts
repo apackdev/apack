@@ -139,6 +139,22 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       expect(found).toEqual([2, 1]);
     });
 
+    it('leaves out what a thread went on from in a copy, which has in it what was taken back', async () => {
+      const one = chatWith(work, provider);
+      one.say('say one');
+      await one.quiet();
+      const { messageId } = one.say('say two');
+      await one.quiet();
+      const { ref } = one.session();
+      revert({ threadId: one.thread, messageId }, scope);
+      one.say('say three');
+      await one.quiet();
+      expect(one.session().ref).not.toBe(ref);
+      const there = await provider.sessions.list({ cwd: work.folder, limit: Infinity });
+      expect(there.map((session) => session.ref).sort()).toEqual([ref, one.session().ref].sort());
+      expect(await importing()).toEqual({ threads: [], known: 2, failed: 0 });
+    });
+
     it('goes on past one that can not be read, and stops where nobody waits', async () => {
       for (const text of ['say one', 'say two', 'say three']) await elsewhere([text]);
       const reading = vi.spyOn(provider.sessions, 'read').mockRejectedValueOnce(new Error('out of order'));
