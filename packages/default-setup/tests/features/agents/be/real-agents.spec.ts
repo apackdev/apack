@@ -347,11 +347,13 @@ describe('what is kept of a case', () => {
         { agent_id: 'ab6796d83505b898c', run_id: '0myar1uxn-799cf7c5', to: 'ab6796d83505b898c.output' },
         '/x/.claude/worktrees/linear-humming-lemon on worktree-linear-humming-lemon',
         'in plans/plan-a-house-then-wise-dragonfly.md, plans/hidden-honey.md and docs/one-two-three.md',
+        { tasks: [{ task_id: 'bmwiwhkyw' }], says: 'bmwiwhkyw runs in the workspace' },
       ),
     ).toEqual([
       { agent_id: 'made-up-1', run_id: 'made-up-2', to: 'made-up-1.output' },
       '/x/.claude/worktrees/made-up-3 on worktree-made-up-3',
       'in plans/plan-a-house-then-made-up-4.md, plans/made-up-5.md and docs/one-two-three.md',
+      { tasks: [{ task_id: 'made-up-6' }], says: 'made-up-6 runs in the workspace' },
     ]);
   });
 

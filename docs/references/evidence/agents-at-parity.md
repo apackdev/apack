@@ -94,8 +94,8 @@ Claude Code says it with each `result`:
 - `model_usage_since_last_result` counts what came since the last `result`, for each model, with those agents and the summary.
   No documentation names it, and neither do the published types. In every recorded turn it comes to what the session's totals
   grew by.
-- An agent that it started works on in the background once the turn is over. Then a second `init`, reply and `result` come,
-  in the same process.
+- An agent that it started [works on](#what-goes-on-in-the-background) once the reply is over. Then a second `init`, reply
+  and `result` come, in the same process.
 
 Codex says it with `thread/tokenUsage/updated`, and tells no cost:
 
@@ -110,6 +110,29 @@ Codex says it with `thread/tokenUsage/updated`, and tells no cost:
 - By its source, the count is told again too where the plan allows no more; an answer that broke off adds to `total` and is
   no `last`; a thread that no longer fits its model begins to count from nothing; and what OpenAI's own way of shortening a
   thread used is in no count.
+
+## What goes on in the background
+
+Claude Code has an agent of its own work in the background. The tool that starts one answers at once, with a note that is for
+the model. `task_started` names that tool, with `is_backgrounded`, and `task_notification` says how it ended, with all of its
+report however long that is (119,999 characters). A command that is started with `run_in_background` is told of in the same
+way, but for what it printed.
+
+With `CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS` in its environment it says what it does (`session_state_changed`). `env` in the
+person's own settings can have it say nothing.
+
+- `running` is the first line once it was told something. `requires_action` stands before each request, and `running` after
+  its answer.
+- `idle` comes once, after the last `result`: once its agents are done, and its model was asked again with their reports. Where
+  an agent is done before the reply is, that takes a turn of its own only if the model used no tool since.
+- `idle` doesn't wait for a command that was left running. Once that is over it is `running` again, with an `init`, a reply, a
+  `result` and `idle`.
+- With its input closed it waits for both all the same, and what they or the model want to do meanwhile that would be asked
+  about is refused (`Tool permission stream closed before response received`). It then waits for ten minutes at most, as its
+  documentation says.
+- Told to end (`SIGTERM`), it ends the commands it left running, says of each that it is `stopped`, and ends with code 143.
+- What it is told of one that is over is kept in the session's file as a line of the user's, with a `task-notification` as its
+  `origin`.
 
 ## Its commands and skills
 

@@ -48,7 +48,7 @@ export interface RealAgents extends AgentPrograms {
   record(name: string): void;
 }
 
-/** The commands that the scripts of the cases have run */
+/** The commands that the scripts of the cases have run. Another is `hold <name>`, which is over once the spec says so (`release`) */
 const COMMANDS = ['make', 'one', 'two', 'three'];
 /** The system's, by which a program could reach what is the person's: their keys, their screen and what they have copied */
 const REFUSED = ['security', 'open', 'osascript', 'pbcopy', 'pbpaste', 'say', 'afplay'];
@@ -57,9 +57,11 @@ const REFUSED = ['security', 'open', 'osascript', 'pbcopy', 'pbpaste', 'say', 'a
 export async function installRealAgents(stage: string, { programs, person, raw, recorded }: RealPrograms): Promise<RealAgents> {
   const at = (...names: string[]) => path.join(stage, ...names);
   // Each is made here, or this fails: no program is ever started in a home folder that somebody has
-  for (const name of ['agents', 'home', 'bin', 'tmp']) fs.mkdirSync(at(name));
+  for (const name of ['agents', 'home', 'bin', 'tmp', 'released']) fs.mkdirSync(at(name));
   const writeProgram = (name: string, does: string) => fs.writeFileSync(at('bin', name), `#!/bin/sh\n${does}\n`, { mode: 0o700 });
   for (const name of COMMANDS) writeProgram(name, `echo "ran ${name} $*"`);
+  // A shell is told of no file that comes
+  writeProgram('hold', `until [ -e "${at('released')}/$1" ]; do sleep 0.1; done; echo "ran hold $*"`);
   for (const name of REFUSED) writeProgram(name, 'exit 1');
   // The system's own looks up where Apple's developer tools have it, and complains where it can't write that down for next time
   const { stdout: git } = await execFileWhileWorking('xcrun', ['--find', 'git']);
@@ -122,8 +124,14 @@ export async function installRealAgents(stage: string, { programs, person, raw, 
     paths,
     model: model.url,
     journal: () => readJournal(journal),
-    release: model.release,
-    hold: model.hold,
+    release(name) {
+      fs.writeFileSync(at('released', name), '');
+      model.release(name);
+    },
+    hold(name) {
+      fs.rmSync(at('released', name));
+      model.hold(name);
+    },
     answerOneShotsWith: model.answerWith,
     refuseOneShotsWith: model.refuseWith,
     signOut() {

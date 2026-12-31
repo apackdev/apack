@@ -44,4 +44,6 @@ export const claudeEnv = {
   // It keeps the files as they were before each turn, which it does by itself only in a terminal: `--rewind-files`
   // refuses without
   CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING: 'true',
+  // It says when it has nothing left to do: `session_state_changed`
+  CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS: '1',
 };

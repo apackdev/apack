@@ -61,3 +61,10 @@
 {"process":6,"printed":"Files rewound to state at message 00000000-0000-4000-8000-000000000007\n"}
 {"process":6,"ended":{"code":0,"signal":null}}
 {"seen":{"ran":["its-users-SessionEnd","its-users-SessionStart"],"by":"--rewind-files"}}
+{"process":7,"agent":"claude-code","args":["--print","--input-format","stream-json","--output-format","stream-json","--verbose","--permission-prompt-tool","stdio","--setting-sources","user","--strict-mcp-config"],"cwd":"<project>"}
+{"process":7,"told":{"type":"control_request","request_id":"initialize","request":{"subtype":"initialize","hooks":{}}}}
+{"process":7,"said":{"type":"system","subtype":"hook_started","hook_id":"00000000-0000-4000-8000-000000000035","hook_name":"SessionStart:startup","hook_event":"SessionStart","uuid":"00000000-0000-4000-8000-000000000036","session_id":"00000000-0000-4000-8000-000000000037","written_at":"2026-01-01T00:00:00.000Z"}}
+{"process":7,"said":{"type":"system","subtype":"hook_response","hook_id":"00000000-0000-4000-8000-000000000035","hook_name":"SessionStart:startup","hook_event":"SessionStart","output":"","stdout":"","stderr":"","exit_code":0,"outcome":"success","uuid":"00000000-0000-4000-8000-000000000038","session_id":"00000000-0000-4000-8000-000000000037","written_at":"2026-01-01T00:00:00.000Z"}}
+{"process":7,"long":"long/b3539575.json"}
+{"process":7,"ended":{"code":0,"signal":null}}
+{"seen":{"ran":["its-users-SessionEnd","its-users-SessionStart"],"by":"initialize"}}

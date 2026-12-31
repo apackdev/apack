@@ -3,7 +3,7 @@
 import { randomUUID } from 'node:crypto';
 import { lstat, mkdir, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { dirname, join, posix, sep } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { settles } from '@apackdev/sdk/testing';
 import type { SessionAt, TurnInput } from '#features/agents/be/provider.ts';
 import { windowIn } from '#features/agents/be/providers/claude-code/context.ts';
@@ -15,7 +15,7 @@ import { settingsOf } from '#features/agents/be/settings-schema.ts';
 import { revert } from '#features/agents/be/turn-back.ts';
 import { settingsOf as featureSettingsOf } from '#generated/settings.ts';
 import { writeAnew } from '../../../../_support/shipped-scripts.ts';
-import { agentsAtWork, listener, PLAIN_SESSION, PLAIN_TURN, takeTurn, toldTo } from '../_support/agents-at-work.ts';
+import { agentsAtWork, agentThat, leftRunning, listener, PLAIN_SESSION, PLAIN_TURN, takeTurn, toldTo } from '../_support/agents-at-work.ts';
 import { chatWith, scope } from '../_support/chats.ts';
 import { claudeFilesOf, put, tracesIn } from '../_support/named-programs.ts';
 import { repositoryAt } from '../_support/repository-folder.ts';
@@ -196,6 +196,107 @@ describe('the reply', () => {
     featureSettingsOf('agents').set({ path: ['agents', 'claude-code'], value: { program } });
     const heard = await turn('a question');
     expect(await heard.ended).toEqual({ outcome: 'failed', error: 'Claude Code ended without a result' });
+  });
+});
+
+describe('what goes on in the background', () => {
+  /** Waits for its model to have said all it has to for now */
+  const replied = () =>
+    settles(() => expect(work.agents.journal().filter(({ said }) => said?.type === 'result')).toEqual([expect.anything()]));
+
+  it('is an agent of its own, which can ask once the reply is over, and of which its model hears how that went', async () => {
+    const heard = await turn(`${agentThat('wait over then run make it then say it is done')} then say started then hear then say finished`);
+    await replied();
+    expect(heard.text).toBe('started');
+    expect([...heard.tools.values()]).toEqual([expect.objectContaining({ kind: 'delegate', status: 'running' })]);
+
+    work.agents.release('over');
+    const { id, request } = await heard.asks();
+    expect(request).toMatchObject({ kind: 'permission', about: 'make it' });
+    heard.running.answer(id, { kind: 'permission', choice: 'allow' });
+    expect(await heard.ended).toEqual({ outcome: 'done' });
+    expect(heard.text).toBe('started\n\nfinished');
+    expect([...heard.tools.values()]).toEqual([
+      expect.objectContaining({ kind: 'delegate', status: 'ok', details: expect.objectContaining({ output: 'it is done' }) }),
+      expect.objectContaining({ kind: 'run', summary: 'make it', status: 'ok' }),
+    ]);
+  });
+
+  it('is a command that it left running, over which its model has more done, and that can be asked about', async () => {
+    const heard = await turn(`${leftRunning('hold build')} then say started then hear then run make it then say finished`);
+    heard.running.answer((await heard.asks()).id, { kind: 'permission', choice: 'allow' });
+    await replied();
+    expect([...heard.tools.values()]).toEqual([expect.objectContaining({ kind: 'run', summary: 'hold build', status: 'running' })]);
+
+    work.agents.release('build');
+    const { id, request } = await heard.asks();
+    expect(request).toMatchObject({ kind: 'permission', about: 'make it' });
+    heard.running.answer(id, { kind: 'permission', choice: 'allow' });
+    expect(await heard.ended).toEqual({ outcome: 'done' });
+    expect(heard.text).toBe('started\n\nfinished');
+    expect([...heard.tools.values()].map(({ status }) => status)).toEqual(['ok', 'ok']);
+  });
+
+  it('is a server, which nobody waits for: the turn is over once that does nothing any more, and it is ended', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    onTestFinished(() => void vi.useRealTimers());
+    const heard = await turn(`${leftRunning('hold for-ever')} then say started`);
+    heard.running.answer((await heard.asks()).id, { kind: 'permission', choice: 'allow' });
+    await replied();
+    let isOver = false;
+    void heard.ended.then(() => (isOver = true));
+    await settles(() => {
+      // By when it is looked at once more
+      vi.advanceTimersByTime(5_000);
+      expect(isOver).toBe(true);
+    });
+    expect(await heard.ended).toEqual({ outcome: 'done' });
+    expect(heard.text).toBe('started');
+    expect([...heard.tools.values()]).toEqual([expect.objectContaining({ summary: 'hold for-ever', status: 'stopped' })]);
+  });
+
+  it('is an agent whose report stands in its row, however long it is, and none of what it said before', async () => {
+    await put({ [join(work.folder, 'a.txt')]: 'The first words' });
+    const report = 'words '.repeat(20_000).trim();
+    const heard = await finished(`${agentThat(`say one then read a.txt then say ${report}`)} then say done`);
+    const [agent] = heard.tools.values();
+    expect(agent).toMatchObject({ kind: 'delegate', status: 'ok', details: { output: report } });
+    expect(heard.text).not.toContain('words');
+  });
+
+  it.each([
+    ['failed', { status: 'error', details: { error: 'What came of it' } }],
+    ['stopped', { status: 'stopped', details: { output: 'What came of it' } }],
+  ])('has the tool that began it be as it ended: %s', async (status, row) => {
+    const answer = answers('tool-1', 'It goes on');
+    const [started, over] = [
+      { type: 'system', subtype: 'task_started', tool_use_id: 'tool-1', is_backgrounded: true },
+      { type: 'system', subtype: 'task_notification', tool_use_id: 'tool-1', status, summary: 'What came of it' },
+    ];
+    const said = { type: 'assistant', parent_tool_use_id: 'tool-1', message: { content: [{ type: 'text', text: 'I look first' }] } };
+    await saying(uses('tool-1', 'Agent', { description: 'A step' }), started, answer, said, over, DONE);
+    const heard = await finished('a question');
+    expect(heard.states).toEqual(['running', row.status]);
+    expect(heard.tools.get('tool-1')).toMatchObject(row);
+    expect(heard.tools.get('tool-1')!.details).not.toMatchObject({ output: 'It goes on' });
+  });
+
+  it('has no tool that is waited for be as that ended: it has an answer of its own', async () => {
+    const [started, over] = [
+      { type: 'system', subtype: 'task_started', tool_use_id: 'tool-1', is_backgrounded: false },
+      { type: 'system', subtype: 'task_notification', tool_use_id: 'tool-1', status: 'completed', summary: 'In short' },
+    ];
+    await saying(uses('tool-1', 'Agent', { description: 'A step' }), started, answers('tool-1', 'All of it'), over, DONE);
+    const heard = await finished('a question');
+    expect(heard.tools.get('tool-1')).toMatchObject({ status: 'ok', details: { output: 'All of it' } });
+  });
+
+  it('is no longer heard of where its user has it say nothing of what it does: the turn is over with the reply', async () => {
+    const env = { CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS: '0' };
+    await put({ [join(process.env.CLAUDE_CONFIG_DIR!, 'settings.json')]: { env } });
+    const heard = await turn('say done');
+    expect(await heard.ended).toEqual({ outcome: 'done' });
+    expect(heard.text).toBe('done');
   });
 });
 

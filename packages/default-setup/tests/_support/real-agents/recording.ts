@@ -68,6 +68,10 @@ const HASH = /\b(sha256:)?([0-9a-f]{64}|[0-9a-f]{40})\b/g;
 /** What Claude Code calls an agent, a run of one, and in words of its own a worktree or a plan */
 const MADE_UP =
   /\b(a[0-9a-f]{16}|0m\w{7}-[0-9a-f]{8}|wf_[0-9a-f]{8}-[0-9a-f]{3})\b|(?<=claude[-/]worktrees[-/]|\bworktree-)[a-z]+-[a-z]+-[a-z]+\b|(?<=\bplans\/([\w-]+-)?)[a-z]+-[a-z]+(?=\.md)/g;
+/** What a value is called that names what Claude Code has under way in the background */
+const TASK = /^(task_id|taskId|backgroundTaskId)$/;
+/** What looks like the name of a command there, or of a workflow, and like many a word */
+const TASK_NAME = /\b[a-z][0-9a-z]{8}\b/g;
 /** A day, and a time of it, as they stand in a line or in the name of a file or a folder */
 const DATE = /(?<!\d)(20\d\d)([-/])(\d\d)\2(\d\d)(?:T(\d\d)([:-])(\d\d)\6(\d\d)(\.\d+)?(Z|[+-]\d\d:?\d\d)?)?/g;
 /** What a value is called that says how long something took */
@@ -91,6 +95,7 @@ export function cleaned(
   const ids = new Map<string, number>();
   const hashes = new Map<string, number>();
   const madeUp = new Map<string, number>();
+  const tasks = new Set<string>();
   const processes = new Map<number, number>();
   const nth = <Key>(numbers: Map<Key, number>, key: Key) => {
     if (!numbers.has(key)) numbers.set(key, numbers.size + 1);
@@ -109,6 +114,7 @@ export function cleaned(
       .replace(UUID, (id, version: string) => `00000000-0000-${version}000-8000-${padded(nth(ids, id), 12)}`)
       .replace(HASH, (hash, kind = '', digits: string) => `${kind}${padded(nth(hashes, hash), digits.length)}`)
       .replace(MADE_UP, (name) => `made-up-${nth(madeUp, name)}`)
+      .replace(TASK_NAME, (word) => (tasks.has(word) ? `made-up-${nth(madeUp, word)}` : word))
       .replace(DATE, (date, year, dash, month, day, hours, colon, _minutes, _seconds, parts, zone = '') => {
         if (!isNow(Date.UTC(year, month - 1, day))) return date;
         const time = hours === undefined ? '' : `T00${colon}00${colon}00${parts === undefined ? '' : '.000'}${zone}`;
@@ -118,7 +124,10 @@ export function cleaned(
   };
   const clean = (value: unknown, key = '', isUnordered = false): unknown => {
     if (PROCESS.includes(key) && value !== null) return typeof value === 'number' ? 1 : '1';
-    if (typeof value === 'string') return cleanText(value, key === 'printed' ? Infinity : LONGEST);
+    if (typeof value === 'string') {
+      if (TASK.test(key)) tasks.add(value);
+      return cleanText(value, key === 'printed' ? Infinity : LONGEST);
+    }
     if (typeof value === 'number') {
       if (DURATION.test(key)) return 0;
       if (isNow(value * 1000)) return 1_767_225_600;

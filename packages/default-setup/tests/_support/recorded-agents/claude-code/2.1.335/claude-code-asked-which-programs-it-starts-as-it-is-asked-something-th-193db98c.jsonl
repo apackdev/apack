@@ -66,3 +66,13 @@
 {"process":6,"printed":"Files rewound to state at message 00000000-0000-4000-8000-000000000010\n"}
 {"process":6,"ended":{"code":0,"signal":null}}
 {"seen":{"ran":["SessionStart","apiKeyHelper","its-users-SessionEnd","its-users-SessionStart","server"],"by":"--rewind-files"}}
+{"process":7,"agent":"claude-code","args":["--print","--input-format","stream-json","--output-format","stream-json","--verbose","--permission-prompt-tool","stdio","--strict-mcp-config"],"cwd":"<project>"}
+{"process":7,"told":{"type":"control_request","request_id":"initialize","request":{"subtype":"initialize","hooks":{}}}}
+{"process":7,"complained":"Ignoring 1 permissions.allow entry from .claude/settings.json: this workspace has not been trusted. Run Claude Code interactively here once and accept the trust dialog, or set projects[\"<project>\"].hasTrustDialogAccepted: true in <claude-home>/.claude.json."}
+{"process":7,"said":{"type":"system","subtype":"hook_started","hook_id":"00000000-0000-4000-8000-000000000038","hook_name":"SessionStart:startup","hook_event":"SessionStart","uuid":"00000000-0000-4000-8000-000000000039","session_id":"00000000-0000-4000-8000-000000000040","written_at":"2026-01-01T00:00:00.000Z"}}
+{"process":7,"said":{"type":"system","subtype":"hook_started","hook_id":"00000000-0000-4000-8000-000000000041","hook_name":"SessionStart:startup","hook_event":"SessionStart","uuid":"00000000-0000-4000-8000-000000000042","session_id":"00000000-0000-4000-8000-000000000040","written_at":"2026-01-01T00:00:00.000Z"}}
+{"process":7,"said":{"type":"system","subtype":"hook_response","hook_id":"00000000-0000-4000-8000-000000000038","hook_name":"SessionStart:startup","hook_event":"SessionStart","output":"","stdout":"","stderr":"","exit_code":0,"outcome":"success","uuid":"00000000-0000-4000-8000-000000000043","session_id":"00000000-0000-4000-8000-000000000040","written_at":"2026-01-01T00:00:00.000Z"}}
+{"process":7,"said":{"type":"system","subtype":"hook_response","hook_id":"00000000-0000-4000-8000-000000000041","hook_name":"SessionStart:startup","hook_event":"SessionStart","output":"","stdout":"","stderr":"","exit_code":0,"outcome":"success","uuid":"00000000-0000-4000-8000-000000000044","session_id":"00000000-0000-4000-8000-000000000040","written_at":"2026-01-01T00:00:00.000Z"}}
+{"process":7,"long":"long/8e2243a3.json"}
+{"process":7,"ended":{"code":0,"signal":null}}
+{"seen":{"ran":["SessionStart","apiKeyHelper","its-users-SessionEnd","its-users-SessionStart"],"by":"initialize"}}

@@ -141,6 +141,11 @@ function playFrom(first: number, { steps, calls, at, playing }: Under): Round {
       case 'shorten':
         // Its program was to have done that by now
         break;
+      case 'hear':
+        if (!at.beside.includes(NEWS)) return only(...acts);
+        // It has said what comes before that
+        acts.length = 0;
+        break;
       case 'fail':
         return refuses(400, words);
       case 'again':
@@ -176,6 +181,9 @@ function useTools(
     'uses' in act ? { ...act, id: `call_${conversation}_step${index}_${at.said.length}_${nth}` } : act,
   );
 }
+
+/** How Claude Code begins to tell its model what came of something that went on in the background */
+const NEWS = '<task-notification>';
 
 /** What a conversation is summed up as, by which it is known where it goes on from that */
 export const SUMMARY = /A summary of \d+ messages/;

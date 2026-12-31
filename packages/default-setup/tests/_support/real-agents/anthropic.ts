@@ -40,15 +40,15 @@ export const anthropic = (folder: string): Protocol<AnthropicRequest> => ({
       const images: TurnImage[] = blocks.flatMap((block) =>
         block.type === 'image' ? [{ mimeType: block.source.media_type, data: block.source.data }] : [],
       );
+      /** What its user said with it: what was told in lines above it comes with it, in blocks before */
+      const words: string[] = [];
       for (const block of blocks) {
         if (block.type === 'tool_use') said.push({ by: 'model', call: { id: block.id, tool: block.name } });
         else if (block.type === 'tool_result')
           said.push({ by: 'tool', answers: block.tool_use_id, text: textIn(blocksOf(block.content)), failed: block.is_error === true });
-        else if (role === 'user' && block.type === 'text') {
-          if (isOfProgram(block.text)) beside.push(block.text);
-          else said.push({ by: 'user', text: block.text, images });
-        }
+        else if (role === 'user' && block.type === 'text') (isOfProgram(block.text) ? beside : words).push(block.text);
       }
+      if (words.length > 0) said.push({ by: 'user', text: words.join('\n'), images });
     }
     const last = said.at(-1);
     // Its program asks for that in a message as any other, and speaks of a summary where it goes on from one as well

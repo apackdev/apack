@@ -71,7 +71,7 @@ Entry points: `packages/default-setup/src/features/agents` (`be/provider.ts`, `b
   and refuse a fake program that says what no recording has.
 - Done, and shown by the recordings: *What Claude Code asks all the same*, *What Codex asks all the same*, *What is read and
   fetched unasked*, *The programs a repository names*, *Taking a Codex thread back*, *What Codex is asked beside a thread*,
-  *What a turn cost*, *Why nothing happens* and *A wide table*.
+  *What a turn cost*, *What goes on in the background*, *Why nothing happens* and *A wide table*.
 - Next: *Its skills and commands*, and the oldest version of each agent (decision 10).
 
 ## Decisions
@@ -134,8 +134,8 @@ Desktop, "CLI" Claude Code in a terminal.
 | | See why nothing happens: trying again, a limit, a conversation being shortened | CLI | Done: each while it lasts, and why something was refused. It waits for no limit yet | Done: trying again, and shortening |
 | | Read a table wider than the chat | both | Done | Done |
 | **2** | Stop, and go on at once with all that was running | both | Stop ends the program and what it had running | Done: Stop ends the turn alone |
-| | See what runs in the background, read it, and stop it | both | Not shown. It holds the turn up, or is ended after two minutes without work | Not shown |
-| | Hear from the agent when that is done | both | Not possible | Its protocol names nothing of the kind |
+| | See what runs in the background, read it, and stop it | both | Its row says that it runs, and how it ended. It holds the turn up, or is ended after two minutes without work | Not shown |
+| | Hear from the agent when that is done | both | In the same turn, which goes on until then | Its protocol names nothing of the kind |
 | | See what fills the conversation | both | After each turn that is done, by one more start of the program | How full it is, and its protocol says no more |
 | | Go on in a terminal, and come back | both | Opens in a terminal, with the whole of it even after a revert. What is said there does not come back | The same |
 | **3** | Say something while it works, to be read at once or when the turn is over | both | One message waits for the end of the turn, and the next one replaces it | The same |
@@ -240,6 +240,13 @@ its first recordings an oldest version of each agent (decision 10). And ten chan
   for (`rootTurnId`). It tells no cost. A turn of Claude Code that is stopped tells nothing, for its program is ended before
   it says; that comes with a session that stays open. The fake programs count as the real ones do, and what the app makes of
   every recorded turn is held against the program's own totals.
+- *What goes on in the background* (written). Claude Code has the agents that it starts work in the background, and goes on
+  with its reply. The app closed the program's input as that reply was over, and with a closed input nothing more can be
+  asked: such an agent was refused what it wanted from there on, and so was the model in what it did about the agent's
+  report. Its row said that it was done as soon as it had begun, and showed a note that is for the model alone. Now the
+  program is asked to say what it does (`CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS`), and its input is closed once it is idle.
+  [That waits for its agents, and not for a command that it left running](../references/evidence/agents-at-parity.md#what-goes-on-in-the-background),
+  so the app waits for one as long as it works. The row of either runs until it is over, and then has what came of it.
 - *Its skills and commands.* The answer to `initialize`, which is not read today, names those there are in a folder: the
   person's, the project's, and those that come with Claude Code, such as `/init` and `/code-review`. Codex has
   `skills/list`, and takes one as an input of its own. They are kept in a row for the agent and the folder, and stand in the
@@ -276,6 +283,7 @@ its first recordings an oldest version of each agent (decision 10). And ten chan
 - Codex answers a question that belongs to no thread, given only options that its `exec` has.
 - The turns of a session that was begun here add up to its last total, tokens and cost, and one after a fork or a cut counts
   itself alone. A turn that a fork copied counts in its thread, and once in Usage.
+- What an agent asks that works on after the reply is the person's to answer, and its row runs until it is done.
 - A skill of the folder is offered and runs, also after a change of agents, and the message after it still finds an agent that
   knows the earlier talk.
 - Trying again, waiting for a limit and shortening the conversation each show while they last, and a refusal stays.
@@ -372,7 +380,7 @@ runs too (Claude Code says it with `forwardSubagentText`). The list of what it m
 a kind are one line that opens, a long output is kept whole and opens in a tab, and a picture that a tool gave is shown with
 its step. Formulas are set. What the agent suggests to say next stands in the empty field, to be taken with Tab.
 
-**Dependencies.** None. What an agent says while it runs in the background needs phase 2.
+**Dependencies.** None.
 
 **Done when** a turn of two hundred steps and three agents draws while what is being read stays where it is
 ([what a reply costs to keep](../plans/streamed-reply-writes.md) still holds), and each has a frontend spec.

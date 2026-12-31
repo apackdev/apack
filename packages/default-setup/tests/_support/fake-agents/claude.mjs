@@ -229,6 +229,18 @@ function converse() {
   /** What the app was asked and has not answered, by the request's id */
   const asked = new Map();
   const turns = [];
+  /** The message it took last, which what comes of something in the background is about as well */
+  let taken;
+  let isBusy = false;
+  let isClosed = false;
+  /** What goes on in the background, by the tool that began it: agents of its own, and commands */
+  const tasks = new Map();
+  /** Whether one is over that its model has not been told of. It is with whatever it is asked next, if need be in a turn for that */
+  let hasNews = false;
+  let oneIsOver = Promise.withResolvers();
+  /** Its user's settings can have it otherwise than whoever starts it */
+  const saysStates = { ...process.env, ...ownSettings().env }.CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS === '1';
+  const saysThatItIs = (state) => saysStates && emit({ type: 'system', subtype: 'session_state_changed', state, session_id: id });
 
   readLines(
     (message) => {
@@ -246,36 +258,95 @@ function converse() {
         }
       } else if (message.type === 'control_response') {
         asked.get(message.response.request_id)?.(message.response.response);
-        asked.delete(message.response.request_id);
       } else if (message.type === 'user') {
         turns.push(message);
-        if (turns.length === 1) void takeTurns();
+        if (!isBusy) void work();
       }
     },
-    // Closed with a turn going on is the app gone, and nobody to say anything to
-    () => process.exit(turns.length === 0 ? 0 : 1),
+    () => {
+      isClosed = true;
+      // With a turn going on that is the app gone, and nobody to say anything to
+      if (turns.length > 0) process.exit(1);
+      endOnceDone();
+    },
   );
   process.on('SIGTERM', () => process.exit(143));
 
-  async function takeTurns() {
-    while (turns.length > 0) {
-      await turn(turns[0]);
-      turns.shift();
+  /** Told that nothing more comes, it ends once nothing is left to do */
+  function endOnceDone() {
+    if (isClosed && !isBusy && tasks.size === 0) process.stdout.write('', () => process.exit(0));
+  }
+
+  /** Does all there is to do. It waits for its agents, and not for a command: over what comes of one it works again */
+  async function work() {
+    const hasAgents = () => [...tasks.values()].some(({ task_type }) => task_type === 'local_agent');
+    isBusy = true;
+    saysThatItIs('running');
+    while (turns.length > 0 || hasNews || hasAgents()) {
+      if (turns.length > 0) {
+        [taken] = turns;
+        await turn(taken);
+        turns.shift();
+      } else if (hasNews) await turn(taken, { hears: true });
+      else await oneIsOver.promise;
     }
+    saysThatItIs('idle');
+    isBusy = false;
+    endOnceDone();
   }
 
   /** Asks the app for something, such as whether a tool may be used, and gives its answer; none where `takenBack` aborts before */
-  function ask(request, takenBack) {
+  async function ask(request, takenBack) {
     const requestId = randomUUID();
+    saysThatItIs('requires_action');
     emit({ type: 'control_request', request_id: requestId, request });
-    return new Promise((resolve) => {
+    const answer = await new Promise((resolve) => {
+      if (isClosed) return resolve({ behavior: 'deny', message: 'Tool permission stream closed before response received' });
       asked.set(requestId, resolve);
       takenBack?.addEventListener('abort', () => {
         emit({ type: 'control_cancel_request', request_id: requestId });
         resolve(undefined);
       });
     });
+    asked.delete(requestId);
+    if (asked.size === 0) saysThatItIs('running');
+    return answer;
   }
+
+  /** Has something go on in the background that began with a tool: `does` answers with what came of it */
+  function goOnWith(tool, about, does) {
+    const task = { task_id: randomUUID(), run_id: randomUUID(), ...about };
+    const system = (subtype, line) => emit({ type: 'system', subtype, session_id: id, ...line });
+    const sayTasks = () => system('background_tasks_changed', { tasks: [...tasks.values()] });
+    tasks.set(tool, task);
+    sayTasks();
+    system('task_started', { ...task, tool_use_id: tool, is_backgrounded: true });
+    const finish = async () => {
+      // The tool answers first
+      await new Promise(setImmediate);
+      const summary = await does(task.task_id);
+      system('task_notification', { task_id: task.task_id, run_id: task.run_id, tool_use_id: tool, status: 'completed', summary });
+      tasks.delete(tool);
+      sayTasks();
+      hasNews = true;
+      oneIsOver.resolve();
+      oneIsOver = Promise.withResolvers();
+      if (!isBusy) void work();
+    };
+    void finish();
+  }
+
+  /**
+   * What its model was used for since it last said so: how often it answered, and in how many words, with those it thought. It is
+   * told 100 tokens each time, beside 20 from its cache and 5 that go into that, and each word is one. What agents of its own had
+   * of it is counted apart
+   */
+  const NOTHING = { answers: 0, words: 0, thought: 0 };
+  let own = { ...NOTHING };
+  let ofAgents = { ...NOTHING };
+  const answered = (by) => (by ? ofAgents : own).answers++;
+  /** What is left to do of the script after the last step that took a tool, from where its model goes on as it is asked again */
+  let left = [];
 
   const folders = [process.cwd(), ...optionsOf('--add-dir')];
   /** What it was allowed, by its settings as it was started and with an answer since. A pattern's signs are not escaped here */
@@ -331,7 +402,8 @@ function converse() {
     return { permission_suggestions: [{ type: 'addRules', rules: [{ toolName, ruleContent }], behavior: 'allow', destination }] };
   }
 
-  async function turn({ message: { content }, client_composed: isComposed }) {
+  /** Takes a turn over a message, or one more over it as its model `hears` what came of something in the background */
+  async function turn({ message: { content }, client_composed: isComposed }, { hears = false } = {}) {
     const started = Date.now();
     const model = option('--model') ?? 'fake-claude';
     const text =
@@ -350,13 +422,6 @@ function converse() {
       permissionMode: mode,
       tools: [],
     });
-    /**
-     * What its model was used for: how often it answered, and in how many words, with those it thought. It is told 100 tokens each
-     * time, beside 20 from its cache and 5 that go into that, and each word is one. What agents of its own had of it is counted apart
-     */
-    const own = { answers: 0, words: 0, thought: 0 };
-    const ofAgents = { answers: 0, words: 0 };
-    const answered = (by) => (by ? ofAgents : own).answers++;
     let answer = '';
     /** The assistant message being written, which a tool's answer ends */
     let writing = false;
@@ -389,6 +454,8 @@ function converse() {
         model_usage_since_last_result: answers > 0 ? { [model]: used } : {},
         ...outcome,
       });
+      own = { ...NOTHING };
+      ofAgents = { ...NOTHING };
     };
     if (refusal) {
       result({ subtype: 'error_during_execution', is_error: true, errors: [refusal], model_usage_since_last_result: undefined });
@@ -413,9 +480,11 @@ function converse() {
       return;
     }
 
-    const userUuid = randomUUID();
-    keep({ type: 'user', uuid: userUuid, message: { role: 'user', content } });
-    if (has('--replay-user-messages')) emit({ type: 'user', uuid: userUuid, session_id: id, message: { role: 'user', content } });
+    if (!hears) {
+      const userUuid = randomUUID();
+      keep({ type: 'user', uuid: userUuid, message: { role: 'user', content } });
+      if (has('--replay-user-messages')) emit({ type: 'user', uuid: userUuid, session_id: id, message: { role: 'user', content } });
+    }
 
     const stream = (event) => has('--include-partial-messages') && emit({ type: 'stream_event', session_id: id, event });
     const begin = () => {
@@ -479,14 +548,43 @@ function converse() {
       return verdict;
     }
 
-    /** Does what the steps say. What `by` does, an agent of its own, nobody is told of but by the tools it uses */
+    /** Has an agent of its own do what its prompt says. What it says last is what came of it */
+    const startAgent = (input) =>
+      use('Agent', input, (_input, tool) => {
+        const { subagent_type, description, prompt } = input;
+        goOnWith(tool, { task_type: 'local_agent', subagent_type, description }, async (agentId) => {
+          const agent = { id: agentId, tool, said: '' };
+          await act(stepsIn(prompt), agent);
+          answered(agent);
+          return agent.said;
+        });
+        return 'Async agent launched successfully. (This tool result is internal metadata.)';
+      });
+    /** Leaves a command running. Nothing is run: `hold <name>` is over once the spec says so, and any other at once */
+    const leaveRunning = (input) =>
+      use('Bash', input, ({ command }, tool) => {
+        const [program, name] = command.split(' ');
+        goOnWith(tool, { task_type: 'local_bash', description: input.description }, async () => {
+          if (program === 'hold') await released(name);
+          return `Background command "${input.description}" completed (exit code 0)`;
+        });
+        return 'Command running in background with ID: 1.';
+      });
+
+    /** Does what the steps say, for its model or for `by`, an agent of its own */
     async function act(steps, by) {
-      for (const { verb, words: said } of steps) {
+      for (const [index, { verb, words: said }] of steps.entries()) {
+        const takesTool = TAKE_A_TOOL.includes(verb);
         // With a tool its model has answered. What came of that it is told as it is asked again
-        if (TAKE_A_TOOL.includes(verb)) answered(by);
+        if (takesTool) answered(by);
+        if (takesTool && !by) left = steps.slice(index + 1);
         switch (verb) {
           case 'say':
-            await write('text', said);
+            if (by) {
+              by.said = said;
+              ofAgents.words += said.split(' ').length;
+              assistant({ type: 'text', text: said }, by);
+            } else await write('text', said);
             break;
           case 'think':
             await write('thinking', said);
@@ -517,16 +615,11 @@ function converse() {
             break;
           }
           case 'delegate':
-            await use('Agent', { description: said, prompt: said }, async (_input, tool) => {
-              const agent = { id: randomUUID(), tool };
-              await act(stepsIn(said), agent);
-              answered(agent);
-              const report = 'It is done';
-              ofAgents.words += report.split(' ').length;
-              return report;
-            });
-            // Its model had answered that it waits for it
-            answered(by);
+            await startAgent({ description: 'A step', prompt: `${said} then say it is done`, subagent_type: 'general-purpose' });
+            break;
+          case 'hear':
+            if (!hasNews) return;
+            hasNews = false;
             break;
           case 'make': {
             const { file, content: written } = fileIn(said, process.cwd());
@@ -564,12 +657,17 @@ function converse() {
             break;
           }
           case 'use': {
-            const [tool] = said.split(' ');
-            if (tool !== 'EnterPlanMode') throw new Error(`The fake Claude Code has no ${tool}`);
-            await use(tool, {}, () => {
-              goInto('plan');
-              return 'Entered plan mode.';
-            });
+            const [tool, ...input] = said.split(' ');
+            const given = JSON.parse(input.join(' ') || '{}');
+            if (tool === 'Agent') await startAgent(given);
+            else if (tool === 'Bash' && given.run_in_background) await leaveRunning(given);
+            else if (tool !== 'EnterPlanMode') throw new Error(`The fake Claude Code can not be had to use ${said}`);
+            else {
+              await use(tool, given, () => {
+                goInto('plan');
+                return 'Entered plan mode.';
+              });
+            }
             break;
           }
           case 'wait':
@@ -608,11 +706,15 @@ function converse() {
             process.stderr.write('fake-claude: gone\n');
             process.exit(3);
         }
+        if (takesTool && !by) hasNews = false;
       }
     }
 
     try {
-      await act(stepsIn(text));
+      if (hears) {
+        hasNews = false;
+        await act(left.slice(left.findIndex(({ verb }) => verb === 'hear') + 1));
+      } else await act(stepsIn(text));
       end();
       answered();
       result({ subtype: 'success', is_error: false, result: answer });

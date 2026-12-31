@@ -18,7 +18,7 @@ export type SystemLine = {
   type: 'system';
   /** The mode it is in from here on, on whichever of these lines says it */
   permissionMode?: string;
-} & (InitLine | StatusLine | RetryLine | DenialLine);
+} & (InitLine | StatusLine | StateLine | TasksLine | TaskStartLine | TaskEndLine | RetryLine | DenialLine);
 
 /** Comes first: the session it runs in, and the folder, which for a new worktree is known only from here */
 interface InitLine {
@@ -32,6 +32,37 @@ interface StatusLine {
   subtype: 'status';
   /** `compacting` while it shortens the conversation, and null once it does nothing of the kind */
   status: string | null;
+}
+
+/**
+ * What it does, said where its environment has it say so. It is `idle` once it has nothing left to do and its agents are done,
+ * with what its model made of their reports. A command that it left running may go on, and has it run again once that is over
+ */
+interface StateLine {
+  subtype: 'session_state_changed';
+  state: 'idle' | 'running' | 'requires_action';
+}
+
+/** All that it has under way in the background now, in the place of what it said before */
+interface TasksLine {
+  subtype: 'background_tasks_changed';
+  /** What is `ambient` is no work of its own, and may be there for as long as it is: a watch that keeps something up to date */
+  tasks: Array<{ ambient?: boolean }>;
+}
+
+/** An agent or a command of its own begins. In the background it goes on by itself, whatever the tool that began it answers */
+interface TaskStartLine {
+  subtype: 'task_started';
+  tool_use_id?: string;
+  is_backgrounded?: boolean;
+}
+
+/** One is over, and what came of it: what an agent says at its end, or how a command ended */
+export interface TaskEndLine {
+  subtype: 'task_notification';
+  tool_use_id?: string;
+  status: 'completed' | 'failed' | 'stopped';
+  summary: string;
 }
 
 /** It could not ask the model something, and is to ask again */
@@ -144,8 +175,8 @@ export interface ControlResponseLine {
 }
 
 /**
- * It waits for nothing more, but for an agent that works on by itself: once that is done, its model is asked again, and
- * another of these comes. The last says how it went
+ * Its model has said all it has to. What it left under way in the background goes on: once that is done, its model is asked
+ * again, and another of these comes. The last says how it went
  */
 export interface ResultLine {
   type: 'result';

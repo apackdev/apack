@@ -113,6 +113,13 @@ function isAlive(pid: number): boolean {
   }
 }
 
+/** Has Claude Code start an agent of its own, which acts out `script` in the background */
+export const agentThat = (script: string) => using('Agent', { description: 'A step', prompt: script, subagent_type: 'general-purpose' });
+/** Has it leave a command running: `hold <name>` is over once the spec lets it be (`release`) */
+export const leftRunning = (command: string) => using('Bash', { command, description: 'A command', run_in_background: true });
+/** A step in which it uses a tool. A script in the input is not to be taken for steps of its own */
+const using = (tool: string, input: object) => `use ${tool} ${JSON.stringify(input).replaceAll(' then ', '\\u0020then ')}`;
+
 /** What an agent was told in lines or by its arguments, as one text to look for something in */
 export function toldTo(agents: AgentPrograms): string {
   return agents

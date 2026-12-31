@@ -1,6 +1,7 @@
 // What the documentation of both agents leaves open, asked of the programs themselves. A recording plays these beside the cases
 // that the fakes pass too (`npm run record:agents`). They expect nothing: what came of each stands in what was said, and in
 // what is noted beside that. Which of the app's changes waits for which is in `docs/plans/agent-sessions-that-stay-open.md`.
+import { randomUUID } from 'node:crypto';
 import { readdir, readFile, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'vitest';
@@ -8,12 +9,13 @@ import { hearLines, runAgent, startAgent } from '#features/agents/be/agent-proce
 import { claudeCode } from '#features/agents/be/providers/claude-code/index.ts';
 import { claude, claudeEnv } from '#features/agents/be/providers/claude-code/program.ts';
 import type { ClaudeLine } from '#features/agents/be/providers/claude-code/protocol.ts';
+import { textOf } from '#features/agents/be/providers/claude-code/tools.ts';
 import { converse } from '#features/agents/be/providers/claude-code/turn.ts';
 import { connect } from '#features/agents/be/providers/codex/app-server.ts';
 import { codexAgent } from '#features/agents/be/providers/codex/index.ts';
 import { codex } from '#features/agents/be/providers/codex/program.ts';
 import type { SandboxPolicy, UserInput } from '#features/agents/be/providers/codex/protocol.ts';
-import { agentsAtWork, listener, PLAIN_SESSION, PLAIN_TURN, takeTurn, type HeardTurn } from './_support/agents-at-work.ts';
+import { agentsAtWork, agentThat, listener, PLAIN_SESSION, PLAIN_TURN, takeTurn, type HeardTurn } from './_support/agents-at-work.ts';
 import { claudeFilesOf, codexFilesOf, COMMANDS, placesIn, put, tracesIn, TYPED, WAYS, writtenSo } from './_support/named-programs.ts';
 import { repositoryAt } from './_support/repository-folder.ts';
 
@@ -96,34 +98,97 @@ const asking = (request: { subtype: string; [field: string]: unknown }) => ({
   request,
 });
 const INITIALIZE = asking({ subtype: 'initialize', hooks: {} });
-const message = (content: string, more: object = {}) => ({
+const message = (content: string | object[], more: object = {}) => ({
   type: 'user',
   message: { role: 'user', content },
   parent_tool_use_id: null,
   ...more,
 });
 
-/** Tells it lines that the app does not tell it so, and hears it until it has answered the last. It is allowed one tool, and refused any other */
-async function talk(
-  args: string[],
-  lines: object[],
-  { allowed, cwd = work.folder }: { allowed?: string; cwd?: string } = {},
-): Promise<void> {
+/** What stands above a message in a line of its own */
+const ABOVE = message('Someone said: words', { shouldQuery: false });
+
+/** The lines it keeps a session in */
+async function keptOf(session: string): Promise<Array<{ type: string; message?: { content: unknown } }>> {
+  const projects = join(process.env.CLAUDE_CONFIG_DIR!, 'projects');
+  const [folder] = await readdir(projects);
+  const lines = (await readFile(join(projects, folder!, `${session}.jsonl`), 'utf8')).split('\n');
+  return lines.flatMap((line) => (line ? [JSON.parse(line) as { type: string }] : []));
+}
+
+const isResult = (line: ClaudeLine) => line.type === 'result';
+const isIdle = (line: ClaudeLine) => line.type === 'system' && line.subtype === 'session_state_changed' && line.state === 'idle';
+const isNews = (line: ClaudeLine) => line.type === 'system' && line.subtype === 'task_notification';
+
+interface Talking {
+  /** The one tool that it may use */
+  allowed?: string;
+  cwd?: string;
+  /** Whether that is the line after which it is told that nothing comes, where that is not the answer to the last */
+  isLast?(line: ClaudeLine): boolean;
+  heard?(line: ClaudeLine): void;
+}
+
+/**
+ * Tells it lines that the app does not tell it so, and hears it until it has answered the last. It is refused any tool that it is
+ * not allowed. Answers which session that was
+ */
+async function talk(args: string[], lines: object[], { allowed, cwd = work.folder, isLast, heard }: Talking = {}): Promise<string> {
+  let session = '';
   const speaks = ['--print', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose'];
   const cli = await startAgent(claude, [...speaks, '--permission-prompt-tool', 'stdio', ...args], { cwd, env: claudeEnv });
   for (const line of lines) cli.write(line);
   const last = lines.at(-1)!;
+  const answersLast = (line: ClaudeLine) =>
+    'request_id' in last ? line.type === 'control_response' && line.response.request_id === last.request_id : line.type === 'result';
   await hearLines(claude, cli, (line: ClaudeLine) => {
-    const isOver =
-      'request_id' in last ? line.type === 'control_response' && line.response.request_id === last.request_id : line.type === 'result';
-    if (isOver) void cli.close();
+    if ((isLast ?? answersLast)(line)) void cli.close();
+    heard?.(line);
+    if (line.type === 'result') session = line.session_id ?? '';
     if (line.type !== 'control_request') return;
     const { request_id, request } = line;
     const isAllowed = request.tool_name === allowed;
     const response = isAllowed ? { behavior: 'allow', updatedInput: request.input } : { behavior: 'deny', message: 'No' };
     cli.write({ type: 'control_response', response: { subtype: 'success', request_id, response } });
   });
+  return session;
 }
+
+/** One pixel */
+const IMAGE = {
+  type: 'image',
+  source: {
+    type: 'base64',
+    media_type: 'image/png',
+    data: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+  },
+};
+
+const OWN = [
+  'agents',
+  'auto-mode-setup',
+  'autocompact',
+  'clear',
+  'color',
+  'config',
+  'effort high',
+  'fast',
+  'focus',
+  'goal',
+  'init',
+  'insights',
+  'list-agents',
+  'mcp',
+  'model',
+  'output-style',
+  'recap',
+  'reload-plugins',
+  'reload-skills',
+  'rename words',
+  'security-review',
+  'team-onboarding',
+  'usage',
+];
 
 describe('Claude Code, asked', () => {
   /** One of each thing that a mode could have it ask about. What may take something comes last */
@@ -318,6 +383,8 @@ describe('Claude Code, asked', () => {
       await runAgent(claude, [...args, ...command], { cwd: work.folder, env: claudeEnv, saysNoWith: 1 }).catch(() => '');
       await tell(name);
     }
+    await talk([...args, '--strict-mcp-config'], [INITIALIZE]);
+    await tell('initialize');
   });
 
   it('how it reads what a command of a repository says of itself', async () => {
@@ -477,19 +544,130 @@ describe('Claude Code, asked', () => {
 
   it.each([
     ['by itself', [message('/greet')]],
-    ['after a line that begins no turn', [message('Someone said: words', { shouldQuery: false }), message('/greet')]],
+    ['after a line that begins no turn', [ABOVE, message('/greet')]],
     ['in a message that nobody typed', [message('/greet', { client_composed: true })]],
     ['below what was said before', [message('Someone said: words\n\n/greet')]],
+    ['with an image beside it', [message([{ type: 'text', text: '/look words' }, IMAGE])]],
   ])("whether a command of its user's is one %s", async (_, lines) => {
     work.needsReal();
-    await put({ [join(process.env.CLAUDE_CONFIG_DIR!, 'commands', 'greet.md')]: 'say greeted' });
+    const commands = join(process.env.CLAUDE_CONFIG_DIR!, 'commands');
+    await put({ [join(commands, 'greet.md')]: 'say greeted', [join(commands, 'look.md')]: 'look' });
     await talk([], [INITIALIZE, ...lines]);
+  });
+
+  it.each([
+    ['words', 'write a.txt words then say done'],
+    ["a command of its user's", '/keep words'],
+  ])('what it calls a message below a line that begins no turn, and takes its files back to: %s', async (_, said) => {
+    const real = work.needsReal();
+    const file = join(work.folder, 'a.txt');
+    await put({ [join(process.env.CLAUDE_CONFIG_DIR!, 'commands', 'keep.md')]: 'write a.txt $ARGUMENTS then say done' });
+    const [above, its] = [randomUUID(), randomUUID()];
+    const lines = [{ ...ABOVE, uuid: above }, message(said, { uuid: its })];
+    const session = await talk(['--replay-user-messages'], [INITIALIZE, ...lines], { allowed: 'Write', isLast: isIdle });
+    real.note({ kept: (await keptOf(session)).filter(({ type }) => type === 'user' || type === 'assistant') });
+    for (const uuid of [above, its]) {
+      await put({ [file]: 'words' });
+      const args = ['-p', '--resume', session, '--rewind-files', uuid];
+      const printed = await runAgent(claude, args, { cwd: work.folder, env: claudeEnv }).catch(String);
+      real.note({ rewound: uuid, printed, left: await readFile(file, 'utf8').catch(() => 'nothing') });
+    }
+  });
+
+  it.each([
+    ['whose input was closed as the turn was over', isResult],
+    ['whose input is closed once it is idle', isIdle],
+  ])('what becomes of an agent that asks once the turn that started it is over, in a process %s', async (_, isLast) => {
+    work.needsReal();
+    const said = `${agentThat('wait over then run make it then say it is done')} then say done`;
+    await talk([], [INITIALIZE, message(said)], {
+      allowed: 'Bash',
+      isLast,
+      heard: (line) => isResult(line) && work.agents.release('over'),
+    });
+  });
+
+  it.each([
+    ['and the turn goes on to use a tool', 'run ls then say done'],
+    ['and the turn has only words left', 'say done'],
+  ])('whether another turn follows where its agent is done before the turn is, %s', async (_, rest) => {
+    work.needsReal();
+    await talk([], [INITIALIZE, message(`${agentThat('say it is done')} then wait done then ${rest}`)], {
+      isLast: isIdle,
+      heard: (line) => isNews(line) && work.agents.release('done'),
+    });
+  });
+
+  it('what it says and keeps of an agent of its own that failed', async () => {
+    const real = work.needsReal();
+    const script = agentThat('fail the model is overloaded');
+    const session = await talk([], [INITIALIZE, message(`${script} then say done`)], { isLast: isIdle });
+    // What it tells its model is in words of its own, which are not to be kept
+    const kept = (await keptOf(session)).flatMap(({ message: said, ...line }) =>
+      line.type === 'user' ? [{ ...line, begins: textOf(said?.content).slice(0, 19) }] : [],
+    );
+    real.note({ kept });
+  });
+
+  it.each([
+    ['in one as its user would type it', message('Someone said: @a.txt', { shouldQuery: false }), 'rules The first words'],
+    ['in one that nobody typed', message('Someone said: @a.txt', { shouldQuery: false, client_composed: true }), 'rules The first words'],
+    ['in what is said below one', ABOVE, 'look @a.txt'],
+  ])('whether it reads a file that is named %s, of the lines that begin no turn', async (_, above, said) => {
+    work.needsReal();
+    await put({ [join(work.folder, 'a.txt')]: 'The first words' });
+    await talk([], [INITIALIZE, above, message(said)], { isLast: isIdle });
+  });
+
+  it.each([
+    ['whose input was closed as the turn was over', isResult],
+    ['whose input is closed once it is idle', isIdle],
+  ])('how long a command runs on in the background, in a process %s', async (_, isLast) => {
+    work.needsReal();
+    const command = JSON.stringify({ command: 'sleep 8; make it', description: 'A command', run_in_background: true });
+    await talk([], [INITIALIZE, message(`use Bash ${command} then say done`)], { allowed: 'Bash', isLast });
+  });
+
+  it('whether its model is shown an image of a line that begins no turn', async () => {
+    work.needsReal();
+    const above = message([{ type: 'text', text: 'Someone said: words' }, IMAGE], { shouldQuery: false });
+    await talk([], [INITIALIZE, above, message('look')], { isLast: isIdle });
+  });
+
+  it("which of what it is told a hook of the person's own is shown", async () => {
+    const real = work.needsReal();
+    const shown = elsewhere('shown');
+    const hook = { type: 'command', command: `cat >> ${shown}; echo >> ${shown}` };
+    await put({
+      [shown]: '',
+      [join(process.env.CLAUDE_CONFIG_DIR!, 'settings.json')]: { hooks: { UserPromptSubmit: [{ hooks: [hook] }] } },
+      [join(process.env.CLAUDE_CONFIG_DIR!, 'commands', 'greet.md')]: 'say greeted',
+    });
+    await talk([], [INITIALIZE, ABOVE, message('/greet you')], { isLast: isIdle });
+    const lines = (await readFile(shown, 'utf8')).split('\n').filter(Boolean);
+    real.note({ shown: lines.map((line) => (JSON.parse(line) as { prompt: string }).prompt) });
+  });
+
+  it('what comes of a command of its own that wants no terminal, below a line that begins no turn', async () => {
+    const real = work.needsReal();
+    // What it has its model do for some of them is written in its own words, which are not to be kept
+    work.agents.answerOneShotsWith('That is done');
+    for (const said of OWN) {
+      await talk(['--replay-user-messages'], [INITIALIZE, ABOVE, message(`/${said}`)], { isLast: isIdle });
+      real.note({ by: said });
+    }
+  });
+
+  it('what its model is told of a line that begins no turn, in that turn and in the one after it', async () => {
+    work.needsReal();
+    const session = await talk([], [INITIALIZE, ABOVE, message('recall')], { isLast: isIdle });
+    await talk(['--resume', session], [INITIALIZE, message('recall')], { isLast: isIdle });
   });
 });
 
 // ─── Codex ───────────────────────────────────────────────────────────────────
 
-/** A turn of a thread that is opened with `config` over what its user has set. It is refused all that it asks */
+/** A turn of a thread that is opened with `config` over what its user has set. It is refused all that it asks. Answers which thread that was */
 async function codexTurn(
   input: UserInput[],
   {
@@ -497,7 +675,7 @@ async function codexTurn(
     cwd = work.folder,
     sandbox = 'workspace-write',
   }: { config?: Record<string, unknown>; cwd?: string; sandbox?: string } = {},
-): Promise<void> {
+): Promise<string> {
   const server = await connect();
   const opened = { cwd, sandbox, approvalsReviewer: 'user', config };
   const { id: threadId } = (await server.request('thread/start', opened)).thread;
@@ -512,6 +690,7 @@ async function codexTurn(
     sandbox === 'read-only' ? { type: 'readOnly' } : { type: 'workspaceWrite', writableRoots: [], networkAccess: false };
   await server.request('turn/start', { threadId, cwd, input, approvalsReviewer: 'user', sandboxPolicy });
   await over.promise;
+  return threadId;
 }
 
 describe('Codex, asked', () => {
@@ -651,6 +830,50 @@ describe('Codex, asked', () => {
     const skill = data.flatMap(({ skills = [] }) => skills).find(({ name }) => name === 'tidy');
     const given = { type: 'skill', name: 'tidy', path: skill?.path } as unknown as UserInput;
     await codexTurn([given, { type: 'text', text: 'rules Sweep the floor. then say done' }]);
+  });
+
+  it.each([
+    ['by its name in a text', ['$tidy\nrules Sweep the floor. then say done']],
+    ['by a name that none has', ['$sweep\nrules Sweep the floor. then say done']],
+    ['by its name in a text, and as an item before that', [undefined, '$tidy\nrules Sweep the floor. then say done']],
+    [
+      'below what was said before, by its name and as an item',
+      ['Someone said: $sweep words', undefined, '$tidy\nrules Sweep the floor. then say done'],
+    ],
+  ])('what comes of a skill that it is given %s, and what it keeps of that', async (_, parts) => {
+    work.needsReal();
+    const path = join(work.folder, '.agents', 'skills', 'tidy', 'SKILL.md');
+    await put({ [path]: '---\nname: tidy\ndescription: Has a room be tidy\n---\nSweep the floor.' });
+    const input = parts.map((text) => (text === undefined ? { type: 'skill', name: 'tidy', path } : { type: 'text', text }));
+    const threadId = await codexTurn(input as UserInput[]);
+    const server = await connect();
+    await server.request('thread/read', { threadId, includeTurns: true });
+    await server.request('thread/list', {
+      limit: 10,
+      sortKey: 'updated_at',
+      sortDirection: 'desc',
+      sourceKinds: ['appServer'],
+      archived: false,
+    });
+  });
+
+  it.each([
+    ['nobody trusts', false],
+    ['its user trusts', true],
+  ])('which skills it finds in the folders of a repository that %s', async (_, isTrusted) => {
+    work.needsReal();
+    const at = await placesIn(work.folder);
+    if (isTrusted) await sayOf(at.root, 'trusted');
+    const skills = [
+      [at.root, '.agents', 'root-agents'],
+      [at.sub, '.agents', 'sub-agents'],
+      [at.root, '.codex', 'root-codex'],
+      [at.sub, '.codex', 'sub-codex'],
+      [process.env.CODEX_HOME!, '', 'its-users'],
+    ];
+    const text = (name: string) => `---\nname: ${name}\ndescription: Is ${name}\n---\nSweep the floor.`;
+    await put(Object.fromEntries(skills.map(([folder, own, name]) => [join(folder!, own!, 'skills', name!, 'SKILL.md'), text(name!)])));
+    await (await connect()).request('skills/list', { cwds: [at.sub], forceReload: true });
   });
 
   it('what it prints in lines of JSON of a question that belongs to no thread', async () => {

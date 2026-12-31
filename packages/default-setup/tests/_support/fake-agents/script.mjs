@@ -19,7 +19,10 @@
 //   wonder <question>? <option>, …   asks the user, and goes on without an answer at `release('wonder')`
 //   confide <what>                   asks for a secret and where it is for, and says which it was given (Codex alone)
 //   delegate <step>                  has an agent of its own do the step, a `read`, `run` or `write`, which asks as it does
-//                                    itself, and waits for that
+//                                    itself. Codex waits for that, and Claude Code goes on; once it is done its model is asked
+//                                    again, which says what came after the last step that took a tool
+//   hear                             ends the reply, and goes on with the next step once it hears what came of an agent or of
+//                                    a command that it left running (Claude Code alone)
 //   plan <words>                     hands over a plan; what follows is done once it is approved
 //   wait <name>                      goes on once the spec says so (`release`)
 //   recall                           says every message its session holds, which a fork or a revert has cut
@@ -31,8 +34,10 @@
 //                                    what it asked is answered
 //   fail <words>                     ends the turn as one that failed
 //   die                              ends its process with the turn unfinished
-//   use <Tool> <input>               uses any tool of a real program, with an input in JSON (its model alone); the fake Claude
-//                                    Code has `EnterPlanMode` alone, with which it plans without being told to
+//   use <Tool> <input>               uses any tool of a real program, with an input in JSON. The fake Claude Code has
+//                                    `EnterPlanMode`, with which it plans without being told to; `Agent`, whose prompt is a
+//                                    script too; and `Bash` for what is to be left running, such as `hold <name>`, a command
+//                                    that is over once the spec says so
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -41,7 +46,7 @@ import { fileURLToPath } from 'node:url';
 export const HOME = path.dirname(fileURLToPath(import.meta.url));
 
 const VERBS = new Set(
-  'say think read fetch run write make ask wonder confide delegate plan wait recall look rules again shorten mumble fail die use'.split(
+  'say think read fetch run write make ask wonder confide delegate hear plan wait recall look rules again shorten mumble fail die use'.split(
     ' ',
   ),
 );

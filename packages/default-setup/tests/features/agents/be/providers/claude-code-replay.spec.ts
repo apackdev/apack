@@ -65,6 +65,13 @@ describe.each(recordingsOf('claude-code'))('Claude Code $version', ({ cases }) =
         return isDenied ? [(request as Line).tool_use_id] : [];
       }),
     );
+    /** How each tool went that goes on in the background, whatever it answered as it began: with its program, where nothing says */
+    const went = new Map(
+      said.flatMap(({ subtype, tool_use_id: tool, status, is_backgrounded: isLeft }): Array<[unknown, string]> => {
+        if (subtype === 'task_started' && isLeft) return [[tool, 'stopped']];
+        return subtype === 'task_notification' ? [[tool, { completed: 'ok', failed: 'error' }[status as string] ?? 'stopped']] : [];
+      }),
+    );
     const results = said.filter(({ type }) => type === 'result');
     const last = results.at(-1) as { is_error: boolean; result?: string; session_id: string } | undefined;
     const reply = messages.filter(({ isReply }) => isReply).flatMap(({ content }) => content);
@@ -79,6 +86,7 @@ describe.each(recordingsOf('claude-code'))('Claude Code $version', ({ cases }) =
       tools: Object.fromEntries(
         blocks.flatMap(({ type, id, name }) => {
           if (type !== 'tool_use' || QUESTIONS.includes(name!)) return [];
+          if (went.has(id)) return [[id, went.get(id)]];
           const answer = blocks.find(({ tool_use_id: of }) => of === id);
           if (!answer) return [[id, denied.has(id) ? 'denied' : 'running']];
           return [[id, answer.is_error ? (denied.has(id) ? 'denied' : 'error') : 'ok']];
@@ -111,7 +119,8 @@ describe.each(recordingsOf('claude-code'))('Claude Code $version', ({ cases }) =
       const [first] = entries.flatMap(({ told }) => (told && isMessage(told) ? [told] : []));
       const isTold = (line: Line) => line === first || line.type === 'control_response';
       const { ended } = entries.at(-1) as { ended: { code: number } } & JournalEntry;
-      const byItself = !said.some(({ type }) => type === 'result');
+      // One that the app ended waits for nothing either
+      const byItself = ended.code !== 0 || !said.some(({ type }) => type === 'result');
       await playing('claude-code', work.folder, { lines: linesToSay(entries, isTold), answers: {}, end: { code: ended.code, byItself } });
 
       const { heard: hearing, sink } = listener();

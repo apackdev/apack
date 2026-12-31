@@ -273,7 +273,11 @@ interface Exchange {
   isIn(mode: string): void;
 }
 
-/** Reads what the CLI says until it is gone, which it goes once it was told that nothing comes and has nothing left to do */
+/**
+ * Reads what the CLI says until it is gone, which it goes once it was told that nothing comes and has nothing left to do. It is
+ * told so once it is idle, and not before: an agent that it started works on when its model is done, and then its model has
+ * more to say. Neither could ask for anything any more
+ */
 async function read(cli: AgentProcess, sink: TurnSink, tools: ToolReader, { ask, withdrawn, answered, isIn }: Exchange): Promise<TurnEnd> {
   const results: ResultLine[] = [];
   /** What the session calls the user's message, and the last of the reply so far */
@@ -284,6 +288,11 @@ async function read(cli: AgentProcess, sink: TurnSink, tools: ToolReader, { ask,
   let said = false;
   /** Whether text was streamed that has not come whole, as it does once it is written */
   let streamed = false;
+  /** Whether it says what it does. A person's own settings can have it not */
+  let saysState = false;
+  /** Whether something of its own is under way in the background */
+  let hasTasks = false;
+  let callOffEnd = () => {};
 
   const say = (text: string) => {
     said = true;
@@ -302,6 +311,24 @@ async function read(cli: AgentProcess, sink: TurnSink, tools: ToolReader, { ask,
       case 'status':
         if (line.status === 'compacting') sink.delayed({ kind: 'compacting' });
         else if (line.status === null) sink.delayed();
+        break;
+      case 'background_tasks_changed':
+        hasTasks = line.tasks.some(({ ambient }) => !ambient);
+        break;
+      case 'task_started':
+        if (line.is_backgrounded) tools.goesOn(line.tool_use_id);
+        break;
+      case 'task_notification':
+        tools.finished(line);
+        break;
+      case 'session_state_changed':
+        saysState = true;
+        callOffEnd();
+        if (line.state !== 'idle') break;
+        // A command that it left running is waited for while that works, for its model is told what came of it. A server does
+        // nothing until somebody asks it something, and is not
+        if (hasTasks) callOffEnd = cli.endUnlessWorking();
+        else void cli.close();
         break;
       case 'permission_denied':
         tools.denied(line.tool_use_id, line.decision_reason);
@@ -372,11 +399,12 @@ async function read(cli: AgentProcess, sink: TurnSink, tools: ToolReader, { ask,
         break;
       case 'result':
         results.push(line);
-        // It waits for more to do until it is told that nothing comes
-        void cli.close();
+        if (!saysState) void cli.close();
         break;
     }
   });
+  callOffEnd();
+  tools.gone();
   await cli.close();
   const result = results.at(-1);
   if (!result) {

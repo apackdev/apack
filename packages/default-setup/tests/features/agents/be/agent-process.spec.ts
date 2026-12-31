@@ -112,9 +112,9 @@ describe('an agent run once', () => {
 
 describe('an agent talked to', () => {
   /** One that says it is up, then does `onTerm` when told to end, and otherwise lives on */
-  async function running(onTerm: string, killGraceMs?: number): Promise<AgentProcess> {
+  async function running(onTerm: string, limits: { killGraceMs?: number; idleMs?: number } = {}): Promise<AgentProcess> {
     const code = `process.on('SIGTERM', () => { ${onTerm} }); setInterval(() => {}, 1000); console.log('{"type":"up"}')`;
-    const agent = await startAgent(node, ['-e', code], { killGraceMs });
+    const agent = await startAgent(node, ['-e', code], limits);
     for await (const _line of agent.lines) break;
     return agent;
   }
@@ -148,11 +148,24 @@ describe('an agent talked to', () => {
   });
 
   it('is killed when it takes no notice of being told to, so its turn gives the thread back', async () => {
-    const agent = await running('', 50);
+    const agent = await running('', { killGraceMs: 50 });
     agent.kill();
     const end = await agent.gone;
     expect(end).toMatchObject({ signal: 'SIGKILL' });
     expect(describeEnd(node, end)).toBe('Node was stopped by SIGKILL');
+  });
+
+  it('is ended once it does no work, where it is to be, unless that is called off', async () => {
+    const [one, other] = [await running('process.exit(3)', { idleMs: 400 }), await running('process.exit(4)', { idleMs: 400 })];
+    try {
+      one.endUnlessWorking()();
+      other.endUnlessWorking();
+      expect(await other.gone).toMatchObject({ exitCode: 4 });
+      expect(one.write({ say: 'still there?' })).toBe(true);
+    } finally {
+      one.kill();
+    }
+    expect(await one.gone).toMatchObject({ exitCode: 3 });
   });
 
   /** A program that does nothing, past where a test left waiting on it fails, and then ends by itself */

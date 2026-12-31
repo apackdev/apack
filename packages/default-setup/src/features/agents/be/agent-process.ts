@@ -96,6 +96,8 @@ export interface AgentProcess {
   write(message: object): boolean;
   /** Tells it that nothing more is coming, and waits for it to be gone: as long as it works, and no longer than that */
   close(): Promise<void>;
+  /** Ends it once it does no work, though more may be coming, unless what this answers is called before */
+  endUnlessWorking(): () => void;
   /** Tells it to end, and ends it when it has not in time */
   kill(): void;
 }
@@ -104,7 +106,7 @@ export interface AgentProcess {
 export async function startAgent(
   agent: AgentIdentity,
   args: readonly string[],
-  { cwd = homedir(), env, killGraceMs = KILL_GRACE_MS }: AgentRunOptions & { killGraceMs?: number },
+  { cwd = homedir(), env, killGraceMs = KILL_GRACE_MS, idleMs }: AgentRunOptions & { killGraceMs?: number; idleMs?: number },
 ): Promise<AgentProcess> {
   const program = programOf(agent);
   const child = spawn(program, args, { cwd, env: environmentOf(env), stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
@@ -139,12 +141,16 @@ export async function startAgent(
   });
 
   const work = processWork(pid);
+  const endUnlessWorking = () => {
+    const watch = workSignal({ work, idleMs });
+    watch.signal.addEventListener('abort', kill, { once: true });
+    return watch.stop;
+  };
   const close = async () => {
     child.stdin.end();
-    const watch = workSignal({ work });
-    watch.signal.addEventListener('abort', kill, { once: true });
+    const callOff = endUnlessWorking();
     await gone;
-    watch.stop();
+    callOff();
   };
   let closing: Promise<void> | undefined;
   return {
@@ -157,6 +163,7 @@ export async function startAgent(
       return true;
     },
     close: () => (closing ??= close()),
+    endUnlessWorking,
     kill,
   };
 }

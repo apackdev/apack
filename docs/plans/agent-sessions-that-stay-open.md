@@ -9,13 +9,13 @@ Scope: the contract every agent fits (`provider.ts`), the runner of its turns (`
 ## What there is today
 
 A turn of Claude Code's is a process. It is started with the session it goes on with, told one message, and its input is
-closed at the turn's `result`. So between two turns there is nobody to ask, and nothing can go on. Codex's app server is one
-process for all its sessions, but the app hears of one only while a turn of its own runs in it.
+closed once it says that it is idle. So between two turns there is nobody to ask, and nothing can go on. Codex's app server
+is one process for all its sessions, but the app hears of one only while a turn of its own runs in it.
 
 - A message that is sent while an agent works waits until the turn is over. One waits at most.
 - Stop ends Claude Code's process, and with it what that had running.
-- What it left running in the background holds the turn up until it is done. It is ended once nothing of it has worked for
-  two minutes, and the program itself waits for ten at most.
+- What it left running in the background holds the turn up until it is done, and can ask until then. A command that does
+  nothing for two minutes is ended with the turn, and one that works on and on is ended by Stop alone.
 - Another model or effort holds from the next turn on.
 - How full the conversation is, a second process is started for after every turn that is done, and its answer is a text that
   `context.ts` takes apart.
@@ -208,7 +208,7 @@ out, the thread has one turn with two names. It has to leave out the lines the a
 | Model, effort | the next process is started with them | `set_model`, and `apply_flag_settings`, which holds by the next turn |
 | How full it is | a process that prints `/context` | `get_context_usage` as a turn ends, and for `/context` |
 | What the app advises it for planning, and for working | among the instructions of each start | `planModeInstructions` and `appendSystemPrompt` of `initialize` |
-| Tasks | not read | `task_started` to `task_notification`, `get_task_output`, `stop_task` |
+| Tasks | `task_started` and `task_notification`, for the row of the tool that began one | those, `get_task_output`, `stop_task` |
 | Putting files back, where the app has no copy of them | a process, whose printed answer is read | `rewind_files`, which says beforehand which they are (`dry_run`) |
 
 What to look out for. The first four are cases the client in [pull request 390](https://github.com/apackdev/apack/pull/390)
@@ -295,9 +295,7 @@ What the recordings of phase 1 showed is [written down](../references/evidence/a
 leaves open for the later phases, and a recording has to show:
 
 - *Phase 2*: the lines around an interruption, and what it leaves of the commands, agents and workflows in the background.
-  When a request of an agent in the background comes, and whether it outlasts the turn's `result`. How a turn begins that
-  nobody asked for, and whether a timer fires. What happens to what runs as the input closes. Whether a copy can be given its
-  name beforehand. What an open session takes at rest.
+  Whether a timer fires. Whether a copy can be given its name beforehand. What an open session takes at rest.
 - *Phase 3*: what says first that a message was read. What is said of one that was taken back. Whether a session can end at a
   call that has no answer.
 - *Phase 4*: the order in which a no and the message before it are read. What an answer that allows something for good
