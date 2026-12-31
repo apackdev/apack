@@ -59,6 +59,11 @@ interface CodexModel {
 
 export interface CodexSkill {
   name: string;
+  /** What it is for, as its model is told that */
+  description: string;
+  /** The same for a person, where whoever wrote it said so: in a file of its own, or else in the skill's */
+  interface?: { shortDescription?: string | null } | null;
+  shortDescription?: string | null;
   /** Its file */
   path: string;
   /** Not where its user has switched it off */

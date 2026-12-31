@@ -174,6 +174,21 @@ export interface ControlResponseLine {
   response: { request_id: string } & ({ subtype: 'success'; response?: Record<string, unknown> } | { subtype: 'error'; error: string });
 }
 
+/** What it answers as it is told that a conversation begins: what it has where it was started */
+export interface Inventory {
+  /** What a message may begin with after a slash. At the end of what each does it says whose it is, where it doesn't come with the CLI */
+  commands: Array<{
+    name: string;
+    description: string;
+    /** What may follow the name. It is empty where nothing says so */
+    argumentHint: string;
+    /** It comes with the CLI */
+    builtin?: boolean;
+  }>;
+  /** The agents that it can have do something */
+  agents: Array<{ name: string; description: string }>;
+}
+
 /**
  * Its model has said all it has to. What it left under way in the background goes on: once that is done, its model is asked
  * again, and another of these comes. The last says how it went

@@ -7,6 +7,7 @@ import { askExec } from './exec.ts';
 import { namedIn } from './named.ts';
 import { codex } from './program.ts';
 import { codexSettings } from './settings.ts';
+import { skillsIn } from './skills.ts';
 import { forkThread, listThreads, readThread, renameThread } from './threads.ts';
 import { compact, startTurn } from './turn.ts';
 
@@ -28,6 +29,7 @@ export const codexAgent: AgentProvider = {
     nameOf: (ref) => ref,
     commandFor: (ref) => `codex resume ${ref}`,
   },
+  skillsIn,
   commands: codexCommands,
   config: codexConfig,
   ask: askExec,

@@ -5,7 +5,7 @@ import { lstat, mkdir, readFile, rm, stat, symlink, writeFile } from 'node:fs/pr
 import { dirname, join, posix, sep } from 'node:path';
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { settles } from '@apackdev/sdk/testing';
-import type { SessionAt, TurnInput } from '#features/agents/be/provider.ts';
+import type { SessionAt, SessionFolder, TurnInput } from '#features/agents/be/provider.ts';
 import { windowIn } from '#features/agents/be/providers/claude-code/context.ts';
 import { claudeCode } from '#features/agents/be/providers/claude-code/index.ts';
 import type { PermissionResult, PermissionUpdate, ToolRequest } from '#features/agents/be/providers/claude-code/protocol.ts';
@@ -31,6 +31,8 @@ import { claudeFilesOf, put, tidyIn, tracesIn } from '../_support/named-programs
 import { repositoryAt } from '../_support/repository-folder.ts';
 
 const work = agentsAtWork();
+/** Of somebody who waits for the answer */
+const { signal } = new AbortController();
 
 const turn = (text: string, over: Parameters<typeof takeTurn>[3] = {}) => takeTurn(claudeCode, work.folder, text, over);
 /** One that is over */
@@ -678,13 +680,16 @@ describe('a folder that is not trusted', () => {
 
     const asked = async (trustsRepository: boolean) => {
       const session = { ...sessionAt(ref, cwd), trustsRepository };
-      await claudeCode.readWindow!(session, new AbortController().signal);
+      await claudeCode.readWindow!(session, signal);
       const read = await ran();
       await claudeCode.rewindFiles!(session, message);
-      return { read, rewound: await ran() };
+      const rewound = await ran();
+      await claudeCode.skillsIn(session, signal);
+      await claudeCode.commands.agents.run([], session, signal);
+      return { read, rewound, listed: await ran() };
     };
-    expect(await asked(true)).toEqual({ read: ['server-theirs'], rewound: ['server-theirs'] });
-    expect(await asked(false)).toEqual({ read: [], rewound: [] });
+    expect(await asked(true)).toEqual({ read: ['server-theirs'], rewound: ['server-theirs'], listed: [] });
+    expect(await asked(false)).toEqual({ read: [], rewound: [], listed: [] });
     work.agents.answerOneShotsWith('done');
     expect(await claudeCode.ask({ system: 'Write one line', text: 'What changed?', cwd })).toBe('done');
     expect(await ran()).toEqual([]);
@@ -761,6 +766,85 @@ describe('a skill of the folder', () => {
       { user: 'say more', reply: 'more' },
     ]);
     expect(await claudeCode.sessions.list({ cwd: work.folder, limit: 1 })).toMatchObject([{ title: '/tidy say done with it' }]);
+  });
+});
+
+describe('what it has of its own', () => {
+  const here = (over: Partial<SessionFolder> = {}): SessionFolder => ({ cwd: work.folder, trustsRepository: true, addDirs: [], ...over });
+  const namesIn = async (folder?: SessionFolder) => (await claudeCode.skillsIn(folder, signal)).skills.map(({ name }) => name);
+  const agentsIn = (folder?: SessionFolder) => claudeCode.commands.agents.run([], folder, signal);
+  const LEFT_OUT = "This folder isn't trusted, so nothing of its own is listed.";
+
+  it('is also what the folder has for it, and what one beside that does, where it is trusted, and says so where it is not', async () => {
+    const beside = join(dirname(work.folder), 'beside');
+    const traces = await tracesIn(join(dirname(work.folder), 'ran'));
+    await put({ ...claudeFilesOf('theirs', work.folder, traces), ...claudeFilesOf('added', beside, traces) });
+    const folder = here({ addDirs: [beside] });
+    expect(await namesIn(folder)).toEqual(expect.arrayContaining(['theirs', 'command-theirs', 'added', 'command-added']));
+    expect((await claudeCode.skillsIn(folder, signal)).without).toBeUndefined();
+    expect(await agentsIn(folder)).toMatch(/^- `agent-theirs`: Is in theirs$/m);
+    expect(await agentsIn(folder)).toMatch(/^- `agent-added`: Is in added$/m);
+
+    const unknown = { ...folder, trustsRepository: false };
+    expect((await namesIn(unknown)).filter((name) => /theirs|added/.test(name))).toEqual([]);
+    expect((await claudeCode.skillsIn(unknown, signal)).without).toBe(LEFT_OUT);
+    const agents = await agentsIn(unknown);
+    expect(agents).toMatch(/^- `general-purpose`: /m);
+    expect(agents).toMatch(new RegExp(`\\n\\n${LEFT_OUT}$`));
+    expect(agents).not.toMatch(/theirs|added/);
+  });
+
+  it('is what its user has alone where no folder is chosen yet, with nothing said of any', async () => {
+    const found = await claudeCode.skillsIn(undefined, signal);
+    expect(found.skills.length).toBeGreaterThan(0);
+    expect(found).not.toHaveProperty('without', expect.anything());
+    expect(await agentsIn()).not.toContain('trusted');
+  });
+
+  it('has nothing of what comes with it that is about its terminal, or for a session that stays open, but for one of its user’s by that name', async () => {
+    const offered = await namesIn(here());
+    expect(offered).toEqual(expect.arrayContaining(['simplify', 'init']));
+    expect(offered).not.toContain('color');
+    expect(offered).not.toContain('loop');
+    await put({
+      [join(work.folder, '.claude', 'commands', 'loop.md')]: '---\ndescription: Goes round\nargument-hint: times\n---\nwords',
+    });
+    const { skills } = await claudeCode.skillsIn(here(), signal);
+    expect(skills).toContainEqual({ name: 'loop', description: 'Goes round (project)', usage: 'times' });
+    expect(skills).toContainEqual({ name: 'init', description: expect.stringMatching(/./) });
+  });
+
+  it('is known where nobody is signed in to it', async () => {
+    work.agents.signOut();
+    expect(await namesIn()).toContain('init');
+  });
+
+  it('is not known where it refuses to say, or ends before it does, which says why', async () => {
+    work.needsFakes();
+    const no = { type: 'control_response', response: { request_id: 'initialize', subtype: 'error', error: 'Not now' } };
+    const ways = {
+      refuses: [`process.stdin.once('data', () => console.log(${JSON.stringify(JSON.stringify(no))}));`, 'Not now'],
+      ends: ["console.error('No room'); process.exitCode = 3;", 'Claude Code ended with exit code 3: No room'],
+    };
+    for (const [name, [does, why]] of Object.entries(ways)) {
+      const program = join(work.folder, `${name}.mjs`);
+      await writeFile(program, `#!${process.execPath}\n${does}\n`, { mode: 0o700 });
+      featureSettingsOf('agents').set({ path: ['agents', 'claude-code'], value: { program } });
+      await expect(namesIn()).rejects.toThrow(new Error(why));
+    }
+  });
+
+  it('is asked for no longer than anybody waits for it', async () => {
+    work.needsFakes();
+    // A program that has no answer to that
+    const told = await saying(DONE);
+    const asking = new AbortController();
+    const asked = claudeCode.skillsIn(undefined, asking.signal);
+    await settles(async () => expect(await told()).toHaveLength(1));
+    asking.abort();
+    await expect(asked).rejects.toThrow('This operation was aborted');
+    await expect(claudeCode.skillsIn(undefined, asking.signal)).rejects.toThrow('This operation was aborted');
+    expect(await told()).toHaveLength(1);
   });
 });
 
@@ -1144,42 +1228,31 @@ it('says what gives it a key where nobody is signed in to it, and that does', as
   expect(await claudeCode.account()).toBe('api key helper');
 });
 
-it('lists the memory files and the skills it finds, the user s and those of the folder', async () => {
+it('lists the memory files it finds, the user’s and those of the folder', async () => {
   const mine = process.env.CLAUDE_CONFIG_DIR!;
-  const files = {
-    memory: [
-      [join(mine, 'CLAUDE.md'), 'user'],
-      [join(mine, 'rules', 'style.md'), 'user'],
-      [join(work.folder, 'CLAUDE.md'), 'project'],
-      [join(work.folder, 'CLAUDE.local.md'), 'local'],
-      [join(work.folder, '.claude', 'rules', 'tests.md'), 'project'],
-    ],
-    skills: [
-      [join(mine, 'skills', 'review', 'SKILL.md'), 'review', 'user'],
-      [join(mine, 'commands', 'ship.md'), 'ship', 'user'],
-      [join(work.folder, '.claude', 'skills', 'release', 'SKILL.md'), 'release', 'project'],
-    ],
-  };
-  const { memory, skills } = claudeCode.commands;
-  const at = { cwd: work.folder };
-  expect(await memory.run([], at)).toBe('No memory files found.');
-  expect(await skills.run([], at)).toBe('No skills or custom commands found.');
-  for (const [file] of [...files.memory, ...files.skills]) {
-    await mkdir(dirname(file), { recursive: true });
-    await writeFile(file, 'Words');
-  }
-  // A folder that is no skill
-  await mkdir(join(mine, 'skills', 'notes'));
-  expect(await memory.run([], at)).toBe(files.memory.map(([file, scope]) => `- \`${file}\` (${scope})`).join('\n'));
-  expect(await skills.run([], at)).toBe(files.skills.map(([, name, scope]) => `- \`/${name}\` (${scope})`).join('\n'));
+  const files = [
+    [join(mine, 'CLAUDE.md'), 'user'],
+    [join(mine, 'rules', 'style.md'), 'user'],
+    [join(work.folder, 'CLAUDE.md'), 'project'],
+    [join(work.folder, 'CLAUDE.local.md'), 'local'],
+    [join(work.folder, '.claude', 'rules', 'tests.md'), 'project'],
+  ];
+  const { memory } = claudeCode.commands;
+  const folder = { cwd: work.folder, trustsRepository: true, addDirs: [] };
+  expect(await memory.run([], folder, signal)).toBe('No memory files found.');
+  await put(Object.fromEntries(files.map(([file]) => [file, 'Words'])));
+  const lines = files.map(([file, scope]) => `- \`${file}\` (${scope})`);
+  expect(await memory.run([], folder, signal)).toBe(lines.join('\n'));
+  expect(await memory.run([], undefined, signal)).toBe(lines.slice(0, 2).join('\n'));
 });
 
 it('is given what the user typed after a command of its own', async () => {
   work.needsFakes();
   const { mcp, doctor } = claudeCode.commands;
-  expect(await mcp.run([], { cwd: work.folder })).toBe('```text\nThe fake Claude Code was asked for: mcp list\n```');
-  expect(await mcp.run(['remove', 'one'], { cwd: work.folder })).toContain('asked for: mcp remove one');
-  expect(await doctor.run([], {})).toContain('asked for: doctor');
+  const folder = { cwd: work.folder, trustsRepository: true, addDirs: [] };
+  expect(await mcp.run([], folder, signal)).toBe('```text\nThe fake Claude Code was asked for: mcp list\n```');
+  expect(await mcp.run(['remove', 'one'], folder, signal)).toContain('asked for: mcp remove one');
+  expect(await doctor.run([], undefined, signal)).toContain('asked for: doctor');
 });
 
 describe('how full a session is', () => {

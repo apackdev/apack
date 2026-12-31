@@ -9,6 +9,7 @@ import { randomUUID } from 'node:crypto';
 import {
   emit,
   fileIn,
+  headerOf,
   HOME,
   isForgotten,
   isGrave,
@@ -107,7 +108,8 @@ function runWhatIsNamed() {
   const settings = [ownSettings(), inFolder('.claude', 'settings.json'), inFolder('.claude', 'settings.local.json')];
   const hasHooks = settingsGiven().disableAllHooks !== true;
   const hooks = settings.flatMap(({ hooks }) => (hasHooks && hooks?.SessionStart) || []).flatMap(({ hooks }) => hooks);
-  const servers = Object.values(inFolder('.mcp.json').mcpServers ?? {});
+  // Those of a folder it leaves out where it is told to take none but what it is given, which is none here
+  const servers = has('--strict-mcp-config') ? [] : Object.values(inFolder('.mcp.json').mcpServers ?? {});
   const commands = [
     ...hooks.map(({ command }) => command),
     ...settings.flatMap(({ apiKeyHelper }) => apiKeyHelper ?? []).slice(-1),
@@ -123,16 +125,59 @@ function runWhatIsNamed() {
 }
 
 /**
+ * What its user has written for it of a `kind`, and what stands in the folders it goes by: what the header says, or the first
+ * line below that says it is, whose it is, and its file
+ */
+function written(kind) {
+  const folders = goesByFolder() ? [process.cwd(), ...optionsOf('--add-dir')] : [];
+  const places = [[configDir, ' (user)'], ...folders.map((folder) => [path.join(folder, '.claude'), ' (project)'])];
+  return places.flatMap(([folder, ending]) => {
+    const names = fs.existsSync(path.join(folder, kind)) ? fs.readdirSync(path.join(folder, kind)) : [];
+    return names
+      .map((name) => path.join(folder, kind, name, ...(kind === 'skills' ? ['SKILL.md'] : [])))
+      .filter((file) => file.endsWith('.md') && fs.existsSync(file))
+      .map((file) => ({ description: textOfSkill(file).split('\n')[0], ...headerOf(file), file, ending }));
+  });
+}
+
+/** The commands and skills among them. A command goes by the name of its file */
+const ownCommands = () => [
+  ...written('skills'),
+  ...written('commands').map((command) => ({ ...command, name: path.basename(command.file, '.md') })),
+];
+
+/** What comes with it, some of which is about its own screen. Its user's own of that name stands in the place of a skill of these */
+const BUILT_IN = [
+  ['simplify', 'Makes what was changed simpler', '[<target>]'],
+  ['color', 'Sets the color of the prompt', ''],
+  ['compact', 'Shortens the conversation', ''],
+  ['clear', 'Starts another conversation', ''],
+  ['init', 'Writes down what the project is', ''],
+];
+
+/** What it has where it was started, as it answers when it is told that a conversation begins */
+function inventory() {
+  const own = ownCommands().map(({ name, description, 'argument-hint': argumentHint = '', ending }) => ({
+    name,
+    description: description + ending,
+    argumentHint,
+    descriptionEnding: ending,
+  }));
+  const others = BUILT_IN.filter(([name]) => !own.some((each) => each.name === name));
+  const agents = written('agents').map(({ name, description }) => ({ name, description }));
+  return {
+    commands: [...own, ...others.map(([name, description, argumentHint]) => ({ name, description, argumentHint, builtin: true }))],
+    agents: [{ name: 'general-purpose', description: 'Does whatever it is told' }, ...agents],
+  };
+}
+
+/**
  * What a message calls of its user's commands and skills, and the folder's: how the session keeps such a message, and what its
  * model is told with it. Nothing where none has that name
  */
 function calledBy(message) {
   const [, name, words] = /^\/(\S+)\s*([^]*)$/.exec(message) ?? [];
-  if (name === undefined) return undefined;
-  const folders = [configDir, ...(goesByFolder() ? [path.join(process.cwd(), '.claude')] : [])];
-  const file = folders
-    .flatMap((folder) => [path.join(folder, 'skills', name, 'SKILL.md'), path.join(folder, 'commands', `${name}.md`)])
-    .find((each) => fs.existsSync(each));
+  const file = ownCommands().find((each) => each.name === name)?.file;
   if (!file) return undefined;
   const written = textOfSkill(file);
   const text = written.includes('$ARGUMENTS') ? written.replaceAll('$ARGUMENTS', words) : `${written}\n\nARGUMENTS: ${words}`;
@@ -142,7 +187,7 @@ function calledBy(message) {
 
 if (has('--version')) print('2.1.0 (Claude Code)');
 else if (args[0] === 'auth') sayWhoIsSignedIn();
-else if (['doctor', 'mcp', 'agents'].includes(args[0])) print(`The fake Claude Code was asked for: ${args.join(' ')}`);
+else if (['doctor', 'mcp'].includes(args[0])) print(`The fake Claude Code was asked for: ${args.join(' ')}`);
 else {
   // Whatever else it is started for, it starts these first
   runWhatIsNamed();
@@ -272,7 +317,7 @@ function converse() {
         const { subtype, mode: next } = message.request;
         const respond = (response) => emit({ type: 'control_response', response: { request_id: message.request_id, ...response } });
         if (isForgotten(subtype)) respond({ subtype: 'error', error: `Unsupported control request subtype: ${subtype}` });
-        else if (subtype !== 'set_permission_mode') respond({ subtype: 'success', response: {} });
+        else if (subtype === 'initialize') respond({ subtype: 'success', response: inventory() });
         else if (next === BYPASS && !mayBypass) {
           const why = isForbidden ? 'it is disabled by settings or configuration' : NOT_STARTED_SO;
           respond({ subtype: 'error', error: `Cannot set permission mode to ${next} because ${why}` });

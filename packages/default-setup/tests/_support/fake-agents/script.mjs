@@ -117,8 +117,17 @@ export function knownOf(words, instructions = '', messages = []) {
   return `My rules: ${known.join(', ') || 'none'}`;
 }
 
-/** The text of a skill or a command in `file`, without the header that says what it is */
-export const textOfSkill = (file) => fs.readFileSync(file, 'utf8').replace(/^---\n[^]*?\n---\n/, '');
+/** What says what a skill, a command or an agent is, at the start of its file */
+const HEADER = /^---\n([^]*?)\n---\n/;
+
+/** Its fields, those within others too */
+export function headerOf(file) {
+  const [, header = ''] = HEADER.exec(fs.readFileSync(file, 'utf8')) ?? [];
+  return Object.fromEntries([...header.matchAll(/^ *([\w-]+): (.+)$/gm)].map(([, field, value]) => [field, value]));
+}
+
+/** What it says below that */
+export const textOfSkill = (file) => fs.readFileSync(file, 'utf8').replace(HEADER, '');
 
 export function note(entry) {
   fs.appendFileSync(path.join(HOME, 'journal.jsonl'), `${JSON.stringify({ pid: process.pid, ...entry })}\n`);

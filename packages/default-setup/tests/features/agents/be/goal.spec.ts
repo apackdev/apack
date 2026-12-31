@@ -1,5 +1,7 @@
 // A goal: an agent goes on towards it turn after turn, until it says it is there. What the fake does in each of those
 // turns is what the goal's text says.
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { takeGoalTurn } from '#features/agents/be/goal.ts';
 import { changeSession, queuedTurnsOf } from '#features/agents/be/repository.ts';
@@ -76,6 +78,14 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     one.say('say as you say');
     await one.quiet();
     expect(one.shown().at(-1)).toBe('system: Goal reached: say GOAL_MET');
+  });
+
+  it('has no file read in that it names, for the agent is told of it anew with every turn', async () => {
+    writeFileSync(join(work.folder, 'notes.txt'), 'words');
+    const one = chat();
+    one.worksTowards('look @notes.txt', MAX_GOAL_TURNS - 1);
+    await one.quiet();
+    expect(one.shown()[0]).toBe('assistant: I was shown: nothing');
   });
 
   it('is given up after so many turns that did not reach it', async () => {

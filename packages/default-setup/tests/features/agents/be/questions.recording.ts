@@ -561,6 +561,14 @@ describe('Claude Code, asked', () => {
     await talk([], [INITIALIZE, ...lines]);
   });
 
+  it("which is called by a name that a command of its user's has and one that comes with it", async () => {
+    work.needsReal();
+    const names = ['loop', 'color', 'clear', 'usage'];
+    const commands = join(process.env.CLAUDE_CONFIG_DIR!, 'commands');
+    await put(Object.fromEntries(names.map((name) => [join(commands, `${name}.md`), `say the ${name} of its user`])));
+    for (const name of names) await talk([], [INITIALIZE, message(`/${name} words`)]);
+  });
+
   it.each([
     ['words', 'write a.txt words then say done'],
     ["a command of its user's", '/keep words'],
@@ -662,6 +670,12 @@ describe('Claude Code, asked', () => {
       await talk(['--replay-user-messages'], [INITIALIZE, ABOVE, message(`/${said}`)], { isLast: isIdle });
       real.note({ by: said });
     }
+  });
+
+  it('what it says of its use, in a process that goes on with a session', async () => {
+    work.needsReal();
+    const session = await talk([], [INITIALIZE, message('say words')], { isLast: isIdle });
+    await talk(['--resume', session], [INITIALIZE, message('/usage')], { isLast: isIdle });
   });
 
   it('whether it is idle over a line that begins no turn, where the message comes only after that', async () => {

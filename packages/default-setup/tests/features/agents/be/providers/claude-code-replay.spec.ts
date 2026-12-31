@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { windowIn } from '#features/agents/be/providers/claude-code/context.ts';
 import { claudeCode } from '#features/agents/be/providers/claude-code/index.ts';
+import type { Inventory } from '#features/agents/be/providers/claude-code/protocol.ts';
 import { settingsOf } from '#features/agents/be/settings-schema.ts';
 import type { JournalEntry } from '../../../../_support/agent-programs.ts';
 import { agentsAtWork, listener, PLAIN_TURN, type HeardTurn } from '../_support/agents-at-work.ts';
@@ -45,6 +46,11 @@ function usageSince(before: Used | undefined, by: Used | undefined): HeardTurn['
   if (tokens.input === 0) return {};
   return { tokens: { ...tokens, ...(reasoning > 0 && { reasoning }) }, cost: expect.closeTo(cost, 9) };
 }
+
+/** What comes with it that is offered for a message to begin with. The other commands it has are of no use here, or the app's (`inventory.ts`) */
+const OFFERED = `agents batch claude-api code-review compact config context dataviz debug deep-research doctor
+  fewer-permission-prompts goal init insights mcp model plugin-authoring recap rename run run-skill-generator
+  security-review simplify team-onboarding update-config usage verify workflow-authoring`.split(/\s+/);
 
 describe.each(recordingsOf('claude-code'))('Claude Code $version', ({ cases }) => {
   type Block = { type: string; text?: string; thinking?: string; id?: string; name?: string; tool_use_id?: string; is_error?: boolean };
@@ -162,6 +168,23 @@ describe.each(recordingsOf('claude-code'))('Claude Code $version', ({ cases }) =
   const reports = cases.flatMap(({ name, entries }) =>
     entries.flatMap(({ printed = '' }) => (printed.startsWith('## Context') ? [[name, printed] as const] : [])),
   );
+
+  it('has each command of its own offered, or left out on purpose', async () => {
+    // Any time that it said what it has, and that was nothing of its user's or of a folder's
+    const said = cases
+      .flatMap(({ entries }) => entries.map((entry) => entry.said as Line | undefined))
+      .find((line) => {
+        const { commands } = ((line?.response as Line | undefined)?.response ?? {}) as Partial<Inventory>;
+        return commands?.every(({ builtin }) => builtin);
+      })!;
+    await playing('claude-code', work.folder, {
+      lines: [{ after: 'control_request', line: said }],
+      answers: {},
+      end: { code: 0, byItself: false },
+    });
+    const { skills } = await claudeCode.skillsIn(undefined, new AbortController().signal);
+    expect(skills.map(({ name }) => name).sort()).toEqual(OFFERED);
+  });
 
   it.each(reports)('has nothing left out of how full it writes that a session is: %s', (_, report) => {
     const { tokens, categories = [], lists = [] } = windowIn(report)!;

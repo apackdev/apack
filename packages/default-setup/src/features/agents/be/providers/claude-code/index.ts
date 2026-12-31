@@ -5,6 +5,7 @@ import type { SessionCut } from '../../types.ts';
 import { claudeCommands } from './commands.ts';
 import { claudeConfig } from './config.ts';
 import { windowIn } from './context.ts';
+import { skillsIn } from './inventory.ts';
 import { namedIn } from './named.ts';
 import { claude, claudeEnv, NO_HOOKS, sourcesFor, USER_ALONE } from './program.ts';
 import { copyOf, idOf, resuming } from './session-ref.ts';
@@ -53,6 +54,7 @@ export const claudeCode: AgentProvider = {
     return windowIn(await runAgent(claude, args, { cwd, signal, env: claudeEnv, timeoutMs: 60_000 }));
   },
 
+  skillsIn,
   commands: claudeCommands,
   config: claudeConfig,
 

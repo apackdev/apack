@@ -7,7 +7,7 @@ import { calledIn } from '../../own-command.ts';
 import { promptText } from '../../prompts.ts';
 import type { RunningTurn, TurnEnd, TurnImage, TurnInput, TurnSink } from '../../provider.ts';
 import { delayOf } from './delays.ts';
-import { claude, claudeEnv, sourcesFor } from './program.ts';
+import { claude, claudeEnv, INITIALIZE, sourcesFor, STREAMING } from './program.ts';
 import type {
   AssistantLine,
   ClaudeLine,
@@ -134,7 +134,7 @@ export async function converse(
       cwd,
       env: claudeEnv,
     });
-    started.write({ type: 'control_request', request_id: 'initialize', request: { subtype: 'initialize', hooks: {} } });
+    started.write(INITIALIZE);
     const tell = ({ content, verbatim }: Message, more: object = {}) =>
       started.write({
         type: 'user',
@@ -264,21 +264,6 @@ export async function converse(
     },
   };
 }
-
-/** What every conversation is started with: lines of JSON both ways, the reply as it is written, and each tool asked about */
-const STREAMING = [
-  '--print',
-  '--input-format',
-  'stream-json',
-  '--output-format',
-  'stream-json',
-  '--verbose',
-  '--include-partial-messages',
-  '--replay-user-messages',
-  // Without it the CLI refuses what it would ask about, and says nothing of it
-  '--permission-prompt-tool',
-  'stdio',
-];
 
 /** What it says beside what the turn does */
 interface Exchange {

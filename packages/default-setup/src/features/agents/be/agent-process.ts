@@ -102,12 +102,20 @@ export interface AgentProcess {
   kill(): void;
 }
 
+export interface AgentStarting extends AgentRunOptions {
+  /** Has it told to end as this aborts. One that has aborted already starts nothing */
+  signal?: AbortSignal;
+  killGraceMs?: number;
+  idleMs?: number;
+}
+
 /** Starts the agent as a process to talk to in lines of JSON. Rejects when it is not one that can be started */
 export async function startAgent(
   agent: AgentIdentity,
   args: readonly string[],
-  { cwd = homedir(), env, killGraceMs = KILL_GRACE_MS, idleMs }: AgentRunOptions & { killGraceMs?: number; idleMs?: number },
+  { cwd = homedir(), env, signal, killGraceMs = KILL_GRACE_MS, idleMs }: AgentStarting = {},
 ): Promise<AgentProcess> {
+  signal?.throwIfAborted();
   const program = programOf(agent);
   const child = spawn(program, args, { cwd, env: environmentOf(env), stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
   const gone = new Promise<ProcessEnd>((resolve) => {
@@ -137,8 +145,11 @@ export async function startAgent(
   };
   child.once('exit', () => {
     clearTimeout(grace);
+    signal?.removeEventListener('abort', kill);
     closeOnceRead([child.stdout, child.stderr]);
   });
+  signal?.addEventListener('abort', kill);
+  if (signal?.aborted) kill();
 
   const work = processWork(pid);
   const endUnlessWorking = () => {

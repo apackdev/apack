@@ -1,5 +1,5 @@
-// The Claude Code CLI as a program: what it is called, where it is installed, where it keeps its files, and what its
-// environment tells it.
+// The Claude Code CLI as a program: what it is called, where it is installed, where it keeps its files, how it is talked to,
+// and what its environment tells it.
 import * as os from 'node:os';
 import * as path from 'node:path';
 import type { AgentIdentity } from '../../programs.ts';
@@ -28,6 +28,24 @@ export const claude: AgentIdentity = {
 
 /** The folder it keeps the user's settings and all its sessions in */
 export const configFolder = () => process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude');
+
+/** What every conversation is started with: lines of JSON both ways, the reply as it is written, and each tool asked about */
+export const STREAMING = [
+  '--print',
+  '--input-format',
+  'stream-json',
+  '--output-format',
+  'stream-json',
+  '--verbose',
+  '--include-partial-messages',
+  '--replay-user-messages',
+  // Without it the CLI refuses what it would ask about, and says nothing of it
+  '--permission-prompt-tool',
+  'stdio',
+];
+
+/** What it is told first in one. It answers with what it has where it was started (`Inventory`) */
+export const INITIALIZE = { type: 'control_request', request_id: 'initialize', request: { subtype: 'initialize', hooks: {} } };
 
 /** Has it go by what is its user's alone, and by nothing that the folder it works in has for it */
 export const USER_ALONE = ['--setting-sources', 'user'];

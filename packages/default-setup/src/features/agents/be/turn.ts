@@ -13,7 +13,6 @@ import type { IdOf } from '@apackdev/sdk/define';
 import { emitFlowEvent, tell } from '#generated/events.ts';
 import { chatCommands } from '#features/threads/be/repository/index.ts';
 import * as chat from '#features/threads/be/services/chat.ts';
-import { cliService } from '#features/code/be/services/cli.ts';
 import { diffOfTurn, noteWritten, startOfTurn } from './changes.ts';
 import { noteWindow } from './context-window.ts';
 import { dropTurn, dropTurns, forgetDropped } from './cut.ts';
@@ -39,7 +38,7 @@ import {
 } from './repository.ts';
 import { closeRequest, putRequest, settleRequest } from './requests.ts';
 import { toldBefore } from './said.ts';
-import { inputOf } from './session-input.ts';
+import { folderOf, inputOf } from './session-input.ts';
 import { movedByWorktree, needsWorktree } from './session-settings.ts';
 import { createSummary } from './summary.ts';
 import { requestForTrust } from './trust.ts';
@@ -130,7 +129,7 @@ export function startTurn(id: IdOf, { allowed }: { allowed?: AllowedAlready } = 
     const before = sessionById(turn.session)!;
     changeSession(before.id, movedByWorktree(before));
     const session = sessionById(before.id)!;
-    const cwd = session.cwd ?? (session.asksFolder ? undefined : cliService.workingFolder());
+    const cwd = folderOf(session);
     update(turn.thread, { turn: id });
     if (turn.message) chatCommands.updateMessageState({ messageId: turn.message, updates: { status: null } });
     if (!cwd) {

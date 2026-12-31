@@ -1,5 +1,6 @@
-// The slash commands there are: those every agent has, here, and an agent's own, which its provider has. What carries one
-// out is `slash.ts`.
+// The slash commands that the app does: those there are for every agent, here, and for one alone, which its provider has. What
+// carries one out is `slash.ts`. An agent's own skills and commands are no such thing: a message that begins with the name of one
+// goes to the agent, as it was typed.
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -7,7 +8,6 @@ import { isDeepStrictEqual } from 'node:util';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { transact, update } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
-import { cliService } from '#features/code/be/services/cli.ts';
 import { realPathOf } from '#features/code/be/utils/real-path.ts';
 import { pullRequestAsMarkdown, pullRequestNamed } from '#features/pullRequests/be/as-markdown.ts';
 import { chatCommands, threadCommands, threadQueries } from '#features/threads/be/repository/index.ts';
@@ -17,15 +17,16 @@ import { changeSettings, topicFrom, workFrom } from './agents.ts';
 import { fork } from './fork.ts';
 import { sayGoal } from './goal-command.ts';
 import { importSessions } from './import.ts';
-import type { AgentCommand, AgentProvider, SessionSummary } from './provider.ts';
+import { inShort, lineOf, listOf } from './lists.ts';
+import type { AgentCommand, AgentProvider, FoundSkills, SessionSummary } from './provider.ts';
 import { providerOf } from './providers/index.ts';
 import { recapOf, titleOf } from './recap.ts';
 import { addSession, addTurn, changeSession, sessionById, turnsOf } from './repository.ts';
-import { inputOf } from './session-input.ts';
+import { folderOf, inputOf, sessionFolderOf } from './session-input.ts';
+import type { SessionMakings } from './session-settings.ts';
 import { findNamed, isUnused, startThreadWith, takeOver, threadsBySession } from './sessions.ts';
 import { settingsOf } from './settings-schema.ts';
 import { assertFree, takeNext } from './turn.ts';
-import type { AgentSession } from '../entities.ts';
 
 /** Where a command is said, and what it may say and show meanwhile */
 export interface CommandPlace {
@@ -59,7 +60,7 @@ export class NotItsUsage extends Error {}
 /** A command has nobody to refuse: why it was not done is what it says */
 const saying = { refuse: (_kind: string, message: string) => new Error(message) };
 
-/** Every command an agent has, by name */
+/** Every command there is for an agent, by name */
 export function commandsOf(agent: AgentProvider): Readonly<Record<string, SlashCommand>> {
   const own = Object.entries(agent.commands).map(([name, command]) => [name, asSlashCommand(agent, command)]);
   return { ...everyAgents, ...Object.fromEntries(own) };
@@ -68,11 +69,20 @@ export function commandsOf(agent: AgentProvider): Readonly<Record<string, SlashC
 const asSlashCommand = (agent: AgentProvider, { description, usage, run }: AgentCommand): SlashCommand => ({
   description,
   usage,
-  run(text, { session, meanwhile }) {
+  async run(text, { session, meanwhile, signal }) {
     meanwhile(`Asking ${agent.name}…`);
-    return run(wordsIn(text), { cwd: folderOf(sessionById(session)!) });
+    return run(wordsIn(text), await sessionFolderOf(sessionById(session)!), signal);
   },
 });
+
+/** What a session's agent has of its own (`skillsIn`), but for what the app does by the same name, which can't be called here */
+export async function skillsOf(session: SessionMakings, signal: AbortSignal): Promise<FoundSkills> {
+  const agent = providerOf(session.provider);
+  const { skills, without } = await agent.skillsIn(await sessionFolderOf(session), signal);
+  const taken = commandsOf(agent);
+  const free = skills.filter(({ name }) => !Object.hasOwn(taken, name));
+  return { skills: free.map((skill) => ({ ...skill, description: inShort(skill.description) })), without };
+}
 
 const everyAgents: Readonly<Record<string, SlashCommand>> = {
   'status': {
@@ -212,6 +222,17 @@ const everyAgents: Readonly<Record<string, SlashCommand>> = {
     async run(_text, { thread, meanwhile, signal }) {
       meanwhile('Summarizing the thread…');
       return (await recapOf(thread, signal)) ?? "There's nothing to summarize yet.";
+    },
+  },
+
+  'skills': {
+    description: "List the agent's own skills and commands",
+    async run(_text, { session: id, meanwhile, signal }) {
+      const session = sessionById(id)!;
+      meanwhile(`Asking ${providerOf(session.provider).name}…`);
+      const { skills, without } = await skillsOf(session, signal);
+      const lines = skills.map(({ name, description }) => lineOf(`/${name}`, description));
+      return listOf(lines, 'It has no skills or commands of its own.', without);
     },
   },
 
@@ -374,9 +395,6 @@ function valueTyped(text: string): unknown {
     return text;
   }
 }
-
-/** Where a session works, or would if it took a turn now */
-const folderOf = ({ cwd }: AgentSession): string | undefined => cwd ?? cliService.workingFolder();
 
 /** A folder as it is typed, which has to be there */
 function folderTyped(text: string, from = os.homedir()): string {

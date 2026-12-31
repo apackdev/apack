@@ -11,9 +11,11 @@ import { transact } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { threadQueries, threadCommands } from '#features/threads/be/repository/index.ts';
 import { settingsOf } from '#generated/settings.ts';
+import type { AgentId } from '../../../_support/agent-programs.ts';
 import { writeAnew } from '../../../_support/shipped-scripts.ts';
 import { agentsAtWork, toldTo } from './_support/agents-at-work.ts';
 import { AGENTS, chatWith, inThread, scope, toldToFlows, type Chat } from './_support/chats.ts';
+import { ownSkillsOf, put, skillIn, tidyIn } from './_support/named-programs.ts';
 
 const work = agentsAtWork();
 
@@ -403,7 +405,17 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     expect(findSession(shown, provider.id)).toMatchObject({ cwd: work.folder, settings: free });
   });
 
-  it.each(Object.keys(provider.commands))('/%s, which is its own, is asked of it', async (name) => {
+  it('/skills lists what the agent has of its own in the folder, but for what the app does by the same name', async () => {
+    const mine = ownSkillsOf(provider.id as AgentId);
+    await put({ ...tidyIn(work.folder), ...skillIn(mine, 'status', 'Says how it goes', 'Say how it goes.') });
+    const one = chat();
+    const { text } = await one.types('/skills');
+    expect(text).toMatch(/^- `\/tidy`: Keeps a place tidy/m);
+    expect(text).not.toContain('/status');
+    expect((await one.types('/status')).text).toContain(`- Folder: \`${work.folder}\``);
+  });
+
+  it.each(Object.keys(provider.commands))('/%s, which is for it alone, is asked of it', async (name) => {
     const one = chat();
     const { text } = await one.types(`/${name}`);
     expect(text).not.toMatch(/^⚠️|^Usage: /);

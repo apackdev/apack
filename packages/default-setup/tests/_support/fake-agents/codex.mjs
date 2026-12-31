@@ -9,6 +9,7 @@ import { randomUUID } from 'node:crypto';
 import {
   emit,
   fileIn,
+  headerOf,
   HOME,
   isForgotten,
   isGrave,
@@ -655,11 +656,9 @@ function skillsAt(cwd, set = []) {
       .flatMap((folder) => (fs.existsSync(folder) ? fs.readdirSync(folder).map((name) => path.join(folder, name, 'SKILL.md')) : []))
       .filter((file) => fs.existsSync(file))
       .map((file) => {
-        const [name, description] = ['name', 'description'].map(
-          (field) => new RegExp(`^${field}: (.*)$`, 'm').exec(fs.readFileSync(file, 'utf8'))?.[1],
-        );
+        const { name, description, 'short-description': shortDescription } = headerOf(file);
         const { enabled = true } = set.find((each) => each.path === file) ?? {};
-        return { name, description, path: file, scope, enabled };
+        return { name, description, ...(shortDescription && { shortDescription }), path: file, scope, enabled };
       }),
   );
 }

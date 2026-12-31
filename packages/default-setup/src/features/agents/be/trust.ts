@@ -9,7 +9,7 @@ import { withRepository } from '#features/sourceControl/be/repositories.ts';
 import { isTrusted } from '#features/sourceControl/be/trust.ts';
 import { shortened } from '#features/threads/one-line.ts';
 import { providerOf } from './providers/index.ts';
-import { needsWorktree } from './session-settings.ts';
+import { needsWorktree, type SessionMakings } from './session-settings.ts';
 import type { NamedByRepository, RepositoryRequest } from './types.ts';
 import { untilStopped } from './until-stopped.ts';
 import type { AgentSession } from '../entities.ts';
@@ -42,7 +42,7 @@ export async function requestForTrust(session: AgentSession): Promise<Repository
 }
 
 /** Whether a session's agent may go by it, or would find nothing to go by. What a new worktree has is not known before it is there */
-export async function trustsRepository(session: AgentSession): Promise<boolean> {
+export async function trustsRepository(session: SessionMakings): Promise<boolean> {
   const { repository, isInRepository } = await placeOf(session);
   if (isTrusted(repository) && session.distrusts !== repository) return true;
   if (isInRepository && needsWorktree(session)) return false;
@@ -53,7 +53,7 @@ export async function trustsRepository(session: AgentSession): Promise<boolean> 
  * Whose files a session's agent works in. A folder that is in no repository stands for itself. Rejects once the app is closing:
  * what the files name is asked of the agent, which may be started for it
  */
-async function placeOf({ cwd }: AgentSession): Promise<Pick<RepositoryRequest, 'repository' | 'folder' | 'isInRepository'>> {
+async function placeOf({ cwd }: SessionMakings): Promise<Pick<RepositoryRequest, 'repository' | 'folder' | 'isInRepository'>> {
   const stopped = untilStopped();
   const checkout = await checkoutOf(cwd!);
   const folder = checkout?.root ?? (await realPathOf(cwd!));

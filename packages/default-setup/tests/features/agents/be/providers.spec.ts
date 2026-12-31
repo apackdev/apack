@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { settles } from '@apackdev/sdk/testing';
-import type { AskedRequest, SessionAt } from '#features/agents/be/provider.ts';
+import type { AskedRequest, SessionAt, SessionFolder } from '#features/agents/be/provider.ts';
 import { agentProviders } from '#features/agents/be/providers/index.ts';
 import { settingsOf } from '#features/agents/be/settings-schema.ts';
 import type { PermissionRequest } from '#features/agents/be/types.ts';
@@ -13,7 +13,7 @@ import { settingsOf as featureSettingsOf } from '#generated/settings.ts';
 import type { AgentId } from '../../../_support/agent-programs.ts';
 import { agentsAtWork, listener, PIXEL, PLAIN_SESSION, takeTurn, toldTo, type HeardTurn } from './_support/agents-at-work.ts';
 import { AGENTS } from './_support/chats.ts';
-import { put, THEIRS, theirsIn, tidyIn, tracesIn, type Traces } from './_support/named-programs.ts';
+import { ownSkillsOf, put, skillIn, THEIRS, theirsIn, tidyIn, tracesIn, type Traces } from './_support/named-programs.ts';
 import { repositoryAt } from './_support/repository-folder.ts';
 
 const work = agentsAtWork();
@@ -184,6 +184,19 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
 
     it('is not called by what its user did not type', async () => {
       expect((await finished('/tidy say done', { composed: true })).text).toBe('I heard: /tidy say done');
+    });
+
+    it('is offered by that name with what it is for, its user’s own wherever they are, and that of the folder there', async () => {
+      await put(skillIn(ownSkillsOf(provider.id as AgentId), 'greet', 'Says hello', 'Be polite.'));
+      const { signal } = new AbortController();
+      const offeredIn = async (folder?: SessionFolder) =>
+        (await provider.skillsIn(folder, signal)).skills.filter(({ name }) => name === 'tidy' || name === 'greet');
+      const greet = { name: 'greet', description: expect.stringMatching(/^Says hello/) };
+      const tidy = { name: 'tidy', description: expect.stringMatching(/^Keeps a place tidy/) };
+      const there = await offeredIn({ cwd: work.folder, trustsRepository: true, addDirs: [] });
+      expect(there.toSorted((a, b) => a.name.localeCompare(b.name))).toEqual([greet, tidy]);
+      expect(await offeredIn()).toEqual([greet]);
+      expect((await finished('/greet rules Be polite')).text).toBe('My rules: Be polite');
     });
   });
 

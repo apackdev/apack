@@ -92,8 +92,8 @@ export interface AgentTask {
   `ended`. The end of a turn says one thing more, `wentOn`, beside its outcome: the next message began at once.
 - A `TurnSink` also hears why nothing comes for now, `delayed(by?: TurnDelay)`, and with nothing that it goes on. Phase 1
   added it.
-- What a session `has` is kept in a row for the agent and the folder, so that the `/` list is there before a first turn
-  (phase 1).
+- What a session `has` is not stored. The `/` list is there before a first turn, for a program is started to say what there is
+  in the folder each time the list is opened (`skillsIn`, phase 1). Where a session is open, it says so itself.
 - `fork` and `rewindFiles` stay with the provider, and open what they need themselves. Files are put back, and a thread is
   taken back, while the session is closed. A copy is also taken of one at work, which goes on. The provider's own `close`
   still ends what it keeps, as the app stops.

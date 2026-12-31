@@ -96,14 +96,20 @@ export const THEIRS: Record<AgentId, { named: string[]; runs: string[] }> = {
   codex: { named: ['Server theirs', 'Rules default.rules'], runs: ['server-theirs'] },
 };
 
-/** A skill of a folder that is called `/tidy` and says to sweep the floor, where each agent looks for one. Claude Code puts the words after its name in */
-export const tidyIn = (folder: string): Record<string, string> =>
-  Object.fromEntries(
-    ['.claude', '.agents'].map((of) => [
-      join(folder, of, 'skills', 'tidy', 'SKILL.md'),
-      '---\nname: tidy\ndescription: Keeps a place tidy\n---\nSweep the floor.\n\n$ARGUMENTS\n',
-    ]),
-  );
+/** A skill in a folder of them: what its header says it is for, and what its text has the model do. Claude Code puts the words after its name in */
+export const skillIn = (skills: string, name: string, is: string, says: string, more = ''): Record<string, string> => ({
+  [join(skills, name, 'SKILL.md')]: `---\nname: ${name}\ndescription: ${is}\n${more}---\n${says}\n\n$ARGUMENTS\n`,
+});
+
+/** A skill of a folder that is called `/tidy` and says to sweep the floor, where each agent looks for one */
+export const tidyIn = (folder: string): Record<string, string> => ({
+  ...skillIn(join(folder, '.claude', 'skills'), 'tidy', 'Keeps a place tidy', 'Sweep the floor.'),
+  ...skillIn(join(folder, '.agents', 'skills'), 'tidy', 'Keeps a place tidy', 'Sweep the floor.'),
+});
+
+/** Where an agent keeps the skills of its user */
+export const ownSkillsOf = (agent: AgentId): string =>
+  join({ 'claude-code': process.env.CLAUDE_CONFIG_DIR!, codex: process.env.CODEX_HOME! }[agent], 'skills');
 
 // ─── How a command says that it may run something ────────────────────────────
 

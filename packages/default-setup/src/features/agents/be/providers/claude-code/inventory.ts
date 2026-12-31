@@ -1,0 +1,69 @@
+// What Claude Code has in a folder, as it says before it is told anything: what a message may begin with there, and its agents.
+import { describeEnd, hearLines, startAgent } from '../../agent-process.ts';
+import type { FoundSkills, SessionFolder } from '../../provider.ts';
+import { claude, claudeEnv, INITIALIZE, NO_HOOKS, sourcesFor, STREAMING } from './program.ts';
+import type { ClaudeLine, ControlResponseLine, Inventory } from './protocol.ts';
+
+/**
+ * Asks it. No hook runs for that, and no server. What else a folder may name is a program that has a key for it, which it runs
+ * only where its user trusts the folder. Without one it says what its user has
+ */
+export async function inventoryIn(folder: SessionFolder | undefined, signal: AbortSignal): Promise<Inventory> {
+  const { cwd, trustsRepository, addDirs } = folder ?? { trustsRepository: false, addDirs: [] };
+  const others = addDirs.length > 0 ? ['--add-dir', ...addDirs] : [];
+  const args = [...STREAMING, ...sourcesFor({ trustsRepository }), ...NO_HOOKS, '--strict-mcp-config', ...others];
+  const cli = await startAgent(claude, args, { cwd, env: claudeEnv, signal });
+  const callOff = cli.endUnlessWorking();
+  let answer: ControlResponseLine['response'] | undefined;
+  cli.write(INITIALIZE);
+  await hearLines(claude, cli, (line: ClaudeLine) => {
+    if (line.type !== 'control_response') return;
+    answer = line.response;
+    void cli.close();
+  });
+  callOff();
+  signal.throwIfAborted();
+  if (answer?.subtype === 'success') return answer.response as unknown as Inventory;
+  throw new Error(answer?.error ?? describeEnd(claude, await cli.gone));
+}
+
+/** What is said with what it has in a folder, where some of that may be left out */
+export const leftOut = (folder: SessionFolder | undefined): string | undefined =>
+  folder?.trustsRepository === false ? "This folder isn't trusted, so nothing of its own is listed." : undefined;
+
+/**
+ * What comes with the CLI and is of no use here. Whoever types one of these all the same gets what the CLI has to say to it, and
+ * one of the user's own that has such a name is another
+ */
+const OF_NO_USE_HERE: ReadonlySet<string> = new Set([
+  // They are about its own screen
+  'color',
+  'focus',
+  'reload-plugins',
+  // For whoever makes it, or has it started on another machine
+  'heapdump',
+  '__remote-workflow',
+  'workflow-launch-exec',
+  // They set the process that they are told to, which ends with the turn, or something that the session's panel sets
+  'autocompact',
+  'auto-mode-setup',
+  'effort',
+  'fast',
+  'output-style',
+  'reload-skills',
+  // They are for a session that stays open
+  'list-agents',
+  'loop',
+  // The app starts another chat for it
+  'clear',
+]);
+
+export async function skillsIn(folder: SessionFolder | undefined, signal: AbortSignal): Promise<FoundSkills> {
+  const { commands } = await inventoryIn(folder, signal);
+  return {
+    skills: commands
+      .filter(({ name, builtin }) => !builtin || !OF_NO_USE_HERE.has(name))
+      .map(({ name, description, argumentHint }) => ({ name, description, ...(argumentHint && { usage: argumentHint }) })),
+    without: leftOut(folder),
+  };
+}

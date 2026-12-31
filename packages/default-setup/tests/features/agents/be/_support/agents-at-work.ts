@@ -60,10 +60,15 @@ export function agentsAtWork(): AgentsAtWork {
       await mkdir(join(stage, name));
       vi.stubEnv(variable, join(stage, name));
     }
+    // The app reads nothing of the home folder that somebody has, and tells no agent of it
+    for (const variable of ['HOME', 'USERPROFILE']) vi.stubEnv(variable, join(stage, 'home'));
     if (real) {
       const { installRealAgents } = await import('../../../../_support/real-agents/install.ts');
       work.agents = recorded = await installRealAgents(stage, real);
-    } else work.agents = fakes = installFakeAgents(join(stage, 'agents'));
+    } else {
+      await mkdir(join(stage, 'home'));
+      work.agents = fakes = installFakeAgents(join(stage, 'agents'));
+    }
     const { agents } = work;
     for (const { id } of agentProviders()) {
       featureSettingsOf('agents').set({ path: ['agents', id], value: { program: agents.paths[id as AgentId] } });

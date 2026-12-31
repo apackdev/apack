@@ -28,7 +28,7 @@ import { threadQueries } from '#features/threads/be/repository/index.ts';
 import { settingsOf as featureSettingsOf } from '#generated/settings.ts';
 import { agentsAtWork, listener, PLAIN_SESSION, PLAIN_TURN, takeTurn } from '../_support/agents-at-work.ts';
 import { chatWith, scope } from '../_support/chats.ts';
-import { codexFilesOf, placesIn, put, tidyIn, tracesIn } from '../_support/named-programs.ts';
+import { codexFilesOf, placesIn, put, skillIn, tidyIn, tracesIn } from '../_support/named-programs.ts';
 
 const work = agentsAtWork();
 
@@ -147,13 +147,37 @@ it('is not asked again about what was allowed for the rest of the session, also 
   await second.ended;
 });
 
-it('has a skill that its user switched off called by nothing: its name is words', async () => {
-  await put(tidyIn(work.folder));
-  const path = join(work.folder, '.agents', 'skills', 'tidy', 'SKILL.md');
-  await codexAgent.config.write('skills.config', [{ path, enabled: false }]);
-  const heard = await turn('/tidy say done');
-  await heard.ended;
-  expect(heard.text).toBe('I heard: /tidy say done');
+describe('a skill', () => {
+  const [ours, its] = ['.agents', '.codex'];
+  const skillsOf = (of: string) => join(work.folder, of, 'skills');
+  const offered = async () => {
+    const folder = { cwd: work.folder, trustsRepository: true, addDirs: [] };
+    return (await codexAgent.skillsIn(folder, new AbortController().signal)).skills.filter(({ name }) => name === 'tidy');
+  };
+  const replyTo = async (text: string) => {
+    const heard = await turn(text);
+    await heard.ended;
+    return heard.text;
+  };
+
+  it('is offered no more, nor called, once its user has switched it off: its name is words', async () => {
+    await put(tidyIn(work.folder));
+    expect(await offered()).toHaveLength(1);
+    const path = join(skillsOf(ours), 'tidy', 'SKILL.md');
+    await codexAgent.config.write('skills.config', [{ path, enabled: false }]);
+    expect(await offered()).toEqual([]);
+    expect(await replyTo('/tidy say done')).toBe('I heard: /tidy say done');
+  });
+
+  it('is offered once where two have its name, as the one that is called by it, in the words that it has for a person', async () => {
+    const isFor = (words: string) => `metadata:\n  short-description: ${words}\n`;
+    await put({
+      ...skillIn(skillsOf(ours), 'tidy', 'Words for the model', 'Sweep the floor.', isFor('Sweeps')),
+      ...skillIn(skillsOf(its), 'tidy', 'Words for the model', 'Mop the floor.', isFor('Mops')),
+    });
+    expect(await offered()).toEqual([{ name: 'tidy', description: 'Sweeps' }]);
+    expect(await replyTo('/tidy rules Sweep the floor & Mop the floor')).toBe('My rules: Sweep the floor');
+  });
 });
 
 describe('a folder that names programs', () => {

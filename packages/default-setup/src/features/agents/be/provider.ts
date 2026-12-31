@@ -75,7 +75,13 @@ export interface AgentProvider {
   /** How full the session is, for an agent that says so only when asked */
   readWindow?(session: SessionAt, signal: AbortSignal): Promise<ContextWindow | undefined>;
 
-  /** What the user may type for it that no other agent has, by name. What every agent has is in `slash-commands.ts` */
+  /**
+   * What of its own a message to it may begin with, after a slash: its user's skills and commands, those of the folder, and
+   * those that come with it, but for what is of no use here. It is asked, and nothing runs for that which the folder names.
+   * Without a folder it has its user's alone
+   */
+  skillsIn(folder: SessionFolder | undefined, signal: AbortSignal): Promise<FoundSkills>;
+  /** What the user may type for the app to do that no other agent has, by name. What there is for each agent is in `slash-commands.ts` */
   readonly commands: Readonly<Record<string, AgentCommand>>;
   /** The user's own configuration of it, which holds wherever it is started */
   readonly config: AgentConfig;
@@ -92,8 +98,22 @@ export interface AgentCommand {
   readonly description: string;
   /** What may follow its name */
   readonly usage?: string;
-  /** Does it, and answers what is said of it. `words` are what followed its name, and `cwd` the folder it is asked in */
-  run(words: string[], at: { cwd?: string }): Promise<string>;
+  /** Does it, and answers what is said of it. `words` are what followed its name, and `folder` is where, if one is chosen by now */
+  run(words: string[], folder: SessionFolder | undefined, signal: AbortSignal): Promise<string>;
+}
+
+/** One of an agent's own skills or commands, which it takes up as a message begins with a slash and its name */
+export interface AgentSkill {
+  readonly name: string;
+  readonly description: string;
+  /** What may follow its name */
+  readonly usage?: string;
+}
+
+export interface FoundSkills {
+  skills: AgentSkill[];
+  /** Which others there may be, and why they are not among these: a sentence for the user */
+  without?: string;
 }
 
 /** A key is a name in the configuration, or a path to one that is inside another: `sandbox.network` */
@@ -129,6 +149,9 @@ export interface SessionInput extends Grants {
 }
 
 export type SessionAt = SessionInput & { ref: string };
+
+/** Where a session works, or would. What its agent has there depends on all of it */
+export type SessionFolder = Pick<SessionInput, 'cwd' | 'trustsRepository' | 'addDirs'>;
 
 /** What is left of a session that was cut */
 export interface SessionLeft {

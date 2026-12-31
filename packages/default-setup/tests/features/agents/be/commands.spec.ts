@@ -1,9 +1,12 @@
 // What a window asks of the agents and reads of them, by the way it has to: the app's asks and its live views.
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { AttentionItem } from '@apackdev/sdk/define';
 import { untypedAsk } from '@apackdev/sdk/events';
 import { settles, testRootEvents } from '@apackdev/sdk/testing';
 import { startApp } from '@apackdev/tools/testing/harness';
+import type { FoundSkills } from '#features/agents/be/provider.ts';
 import { agentProviders } from '#features/agents/be/providers/index.ts';
 import { fork } from '#features/agents/be/fork.ts';
 import { addSession, changeSession, changeTurn, removeThreadRows, sessionsOf, turnsOf } from '#features/agents/be/repository.ts';
@@ -12,8 +15,11 @@ import { transact, update } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { threadQueries, threadCommands, chatCommands } from '#features/threads/be/repository/index.ts';
 import { settingsOf } from '#generated/settings.ts';
+import type { AgentId } from '../../../_support/agent-programs.ts';
+import { answered, refused } from '../../../_support/asks.ts';
 import { agentsAtWork } from './_support/agents-at-work.ts';
 import { AGENTS, chatWith, quietIn, scope, toldToFlows } from './_support/chats.ts';
+import { ownSkillsOf, put, skillIn, tidyIn } from './_support/named-programs.ts';
 
 const work = agentsAtWork();
 const [claude, codex] = AGENTS;
@@ -209,6 +215,59 @@ it('answers, stops and takes back what is under way, and says so where there is 
   });
   const change = { threadId: one.thread, agent: claude.provider.id, change: { nonsense: true } };
   expect(await app.asked('changeSettings', change)).toMatchObject({ ok: false, failure: { kind: 'invalid' } });
+});
+
+describe('what an agent has of its own for a message to begin with', () => {
+  it('is that of the folder where the message would go, in a thread and before there is one', async () => {
+    const app = await openApp();
+    await put(tidyIn(work.folder));
+    settingsOf('code').set({ path: ['defaultBaseDirectory'], value: work.folder });
+    const offers = async (where: object) => {
+      const { skills } = await answered<FoundSkills>(app.asked('findSkills', where));
+      return skills.some(({ name }) => name === 'tidy');
+    };
+    const empty = join(work.folder, 'empty');
+    mkdirSync(empty);
+    const threads = threadQueries.all().length;
+    for (const [{ provider }, { provider: other }] of [AGENTS, AGENTS.toReversed()]) {
+      expect(await offers({ agent: provider.id, folder: work.folder })).toBe(true);
+      expect(await offers({ agent: provider.id, folder: empty })).toBe(false);
+      // In the folder of the app, or in none yet
+      expect(await offers({ agent: provider.id })).toBe(true);
+      expect(await offers({ agent: provider.id, pickFolder: true })).toBe(false);
+
+      const { thread } = chatWith(work, provider);
+      expect(await offers({ threadId: thread })).toBe(true);
+      transact(() => changeSession(sessionsOf(thread)[0].id, { cwd: empty }));
+      expect(await offers({ threadId: thread })).toBe(false);
+      // The other one would go on there
+      expect(await offers({ threadId: thread, agent: other.id })).toBe(false);
+      expect(sessionsOf(thread)).toHaveLength(1);
+    }
+    expect(threadQueries.all()).toHaveLength(threads + AGENTS.length);
+  });
+
+  it('is told in a line each, however much its agent has to read of it', async () => {
+    const app = await openApp();
+    for (const { provider } of AGENTS) {
+      await put(skillIn(ownSkillsOf(provider.id as AgentId), 'long', 'word '.repeat(100).trim(), 'say done'));
+      const { skills } = await answered<FoundSkills>(app.asked('findSkills', { agent: provider.id, folder: work.folder }));
+      expect(skills.find(({ name }) => name === 'long')?.description).toMatch(/^(word ){10,40}word…$/);
+    }
+  });
+
+  it('is refused in a thread that was deleted, for an agent the app has no more, and where that is not to be found', async () => {
+    const app = await openApp();
+    const one = chatWith(work, claude.provider);
+    expect(await refused(app.asked('findSkills', { threadId: one.thread, agent: 'gone' }))).toMatchObject({ kind: 'no-agent' });
+    for (const { provider } of AGENTS) {
+      settings().set({ path: ['agents', provider.id, 'program'], value: '/no/such/program' });
+      const why = { kind: 'not-there', message: expect.stringMatching(new RegExp(`${provider.name}.*/no/such/program`)) };
+      expect(await refused(app.asked('findSkills', { agent: provider.id, folder: work.folder }))).toMatchObject(why);
+    }
+    transact(() => threadCommands.delete(one.thread));
+    expect(await refused(app.asked('findSkills', { threadId: one.thread }))).toMatchObject({ kind: 'gone' });
+  });
 });
 
 describe('a short answer', () => {

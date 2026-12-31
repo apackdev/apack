@@ -6,6 +6,7 @@ import { settles } from '@apackdev/sdk/testing';
 import { REDACTED } from '@apackdev/sdk/utils/pure';
 import { forgetDistrust } from '#features/agents/be/agents.ts';
 import { agentAttention } from '#features/agents/be/attention.ts';
+import { agentCommands } from '#features/agents/be/commands.ts';
 import { fork } from '#features/agents/be/fork.ts';
 import { sessionsOf } from '#features/agents/be/repository.ts';
 import { inputOf } from '#features/agents/be/session-input.ts';
@@ -340,6 +341,28 @@ describe('Claude Code', () => {
     ]);
     expect(JSON.stringify(names)).not.toContain('hunter2');
     expect(Math.max(...names.map(({ value }) => value.length))).toBeLessThan(310);
+  });
+
+  it('has what the repository has for a message to begin with once that is trusted, and says so until then', async () => {
+    await put(claudeFilesOf('theirs', work.folder, programs));
+    const [one, other] = [chatWith(work, provider), chatWith(work, provider)];
+    const foundIn = async ({ thread }: Chat) => {
+      const { skills, without } = await agentCommands.findSkills({ threadId: thread }, scope);
+      return { theirs: skills.map(({ name }) => name).filter((name) => name.endsWith('theirs')), without };
+    };
+    const withoutThem = { theirs: [], without: "This folder isn't trusted, so nothing of its own is listed." };
+    expect(await foundIn(one)).toEqual(withoutThem);
+    expect(await programs.ran()).toEqual([]);
+
+    one.say('say one');
+    reply(await one.asked(), NO);
+    await one.quiet();
+    other.say('say two');
+    reply(await other.asked(), YES);
+    await other.quiet();
+    expect(await foundIn(other)).toEqual({ theirs: ['theirs', 'command-theirs'] });
+    // The one that is to work without them does
+    expect(await foundIn(one)).toEqual(withoutThem);
   });
 
   it('goes without it where it says how full a session is, which nobody is asked about first', async () => {

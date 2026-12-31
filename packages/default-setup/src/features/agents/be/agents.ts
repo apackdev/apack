@@ -35,7 +35,7 @@ import {
   settleRequest,
   type AskedOfUser,
 } from './requests.ts';
-import { asksLeast, withGrants } from './session-settings.ts';
+import { asksLeast, withGrants, type SessionMakings } from './session-settings.ts';
 import { refusalOfChange } from './settings-schema.ts';
 import { cancelQueued, goOnWith, isHeld, retune, settleTurn, startTurn, stopTurn } from './turn.ts';
 import type { AgentRequest, PermissionRequest, PlanRequest, RequestAnswer } from './types.ts';
@@ -83,26 +83,40 @@ export interface Place {
   started: boolean;
 }
 
-/** Finds where something is said, in the unit of whoever calls it. A thread that is started for it is named after it */
-export function placeFor(
-  { threadId, agent, plan, folder, pickFolder }: Where,
-  said: string,
-  { refuse }: Refusing<'gone' | 'no-agent'>,
-): Place {
+/** The thread that something is said in, where there is one by now, and the agent that it goes to, by its id */
+function addressOf({ threadId, agent }: Pick<Where, 'threadId' | 'agent'>, { refuse }: Refusing<'gone' | 'no-agent'>) {
   const found = threadId ? query.ids(threadId).ofType('Thread').first(['agent', 'plan']) : undefined;
   if (threadId && !found) throw refuse('gone', 'This thread was deleted');
   const provider = agent ?? found?.agent ?? agentOfNewThreads().id;
   if (!agentProviders().some(({ id }) => id === provider)) throw refuse('no-agent', `There's no agent "${provider}". Choose another one.`);
+  return { found, provider };
+}
+
+/** Finds where something is said, in the unit of whoever calls it. A thread that is started for it is named after it */
+export function placeFor({ threadId, agent, plan, folder, pickFolder }: Where, said: string, scope: Refusing<'gone' | 'no-agent'>): Place {
+  const { found, provider } = addressOf({ threadId, agent }, scope);
   const plans = plan ?? plansNext(found);
 
   const thread = threadId ?? threadCommands.create({ topic: topicFrom(said), instructions: '' }).id;
   if (!threadId) threadCommands.markAsVisited(thread);
   update(thread, { agent: provider, plan: plans });
-  const session = threadId
-    ? sessionFor(thread, provider)
-    : addSession({ thread, provider, cwd: folder, ...(pickFolder && { asksFolder: true }) });
+  const session = threadId ? sessionFor(thread, provider) : addSession({ thread, ...makingsIn({ folder, pickFolder }, provider) });
   return { thread, session, agent: provider, plan: plans, started: !threadId };
 }
+
+/** The session that something said here would go to, or what the one is to have that would be made for it */
+export function sessionAt({ threadId, agent, ...where }: Omit<Where, 'plan'>, scope: Refusing<'gone' | 'no-agent'>): SessionMakings {
+  const { provider } = addressOf({ threadId, agent }, scope);
+  return threadId ? (findSession(threadId, provider) ?? makingsFor(threadId, provider)) : makingsIn(where, provider);
+}
+
+/** What the first session of a thread has that is started here */
+const makingsIn = ({ folder, pickFolder }: Pick<Where, 'folder' | 'pickFolder'>, provider: string): SessionMakings => ({
+  provider,
+  cwd: folder,
+  ...(pickFolder && { asksFolder: true }),
+  settings: {},
+});
 
 /** Says something to a thread's agent, or starts a thread with it. What no window asks for, a flow does, and nobody typed it */
 export function send({ text, references, ...where }: SendArgs, scope: Refusing<'gone' | 'no-agent'> & Pick<CommandScope, 'client'>): Sent {
@@ -135,14 +149,16 @@ function say(thread: IdOf, session: IdOf, { text, references, plan, composed }: 
   return messageId;
 }
 
-/** A thread's session with an agent, made as it is first needed, to work in the folder the thread's last agent did */
-export function sessionFor(thread: IdOf, provider: string): IdOf {
-  const found = findSession(thread, provider);
-  if (found) return found.id;
+/** A thread's session with an agent, made as it is first needed */
+export const sessionFor = (thread: IdOf, provider: string): IdOf =>
+  findSession(thread, provider)?.id ?? addSession({ thread, ...makingsFor(thread, provider) });
+
+/** What a thread's session with another agent has: it is to work in the folder that the thread's last agent did */
+function makingsFor(thread: IdOf, provider: string): SessionMakings {
   const last = latestTurnOf(thread);
   const before = last ? sessionById(last.session) : sessionsOf(thread).find((each) => each.cwd ?? each.asksFolder);
   const { cwd, asksFolder, distrusts, addDirs } = before ?? {};
-  return addSession({ thread, provider, cwd, asksFolder, distrusts, addDirs });
+  return { provider, cwd, asksFolder, distrusts, addDirs, settings: {} };
 }
 
 /** Stops what a thread's agent does, and takes back what waits for it */

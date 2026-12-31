@@ -72,6 +72,8 @@ Claude Code, started as the app starts it, in a repository that nobody trusted:
   the person's hooks those of `SessionStart` and `SessionEnd`. With `disableAllHooks` in `--settings` no hook runs, and the
   other two still do.
 - `mcp list`, `agents` and `auth status` run nothing that a repository names. `mcp list` runs the person's `SessionEnd`.
+- Told `initialize` and nothing else, with hooks and servers off (`--strict-mcp-config`), it runs the `apiKeyHelper` alone,
+  and not even that with the settings of its user alone. It answers where nobody is signed in too.
 
 Codex, where a thread is started in one:
 
@@ -140,6 +142,11 @@ Claude Code:
 
 - The answer to `initialize` names what may be typed after a slash (`commands`), with what is the repository's, before
   anything was said. `claude agents` wants a terminal, and prints nothing for a program. The same agents are in that answer.
+- A command goes by the name of its file, and a skill by the one in its header. 44 come with the program, which says so of
+  each (`builtin`). Of the others it says whose they are at the end of what it says that they do: `(user)`, `(project)`. A
+  command of the person's that is called like one of those 44 takes its place, in the list and when it is typed.
+- `/usage` says what the session cost so far, and its tokens by model, also in a process that goes on with a session. Whether
+  it says there what is left of a plan nobody can tell from this: nobody was signed in to one.
 - A command is one where it is all that is in its message. It is none below other text, beside a picture, or in a message
   that says it was composed (`client_composed`). A name that the program doesn't know goes to its model as words, and so does
   a path.
@@ -157,7 +164,8 @@ Claude Code:
 Codex:
 
 - `skills/list` names those of the folder (`.agents/skills`, `.codex/skills`), whether that is trusted or not, those of the
-  person's, and those that come with it. One that the person switched off is not `enabled`.
+  person's, and those that come with it. One that the person switched off is not `enabled`. Of two with one name, the one that
+  is named first is the one that is called.
 - It takes a skill by a `$` and its name, wherever in the text that is, or as an input of its own (`skill`), and puts the
   skill's text before its model. A name that no skill has is words.
 
