@@ -312,11 +312,9 @@ describe('what goes on in the background', () => {
 
   it('is not waited for where it is no work of its own', async () => {
     const tasks = [{ task_id: 'watch-1', task_type: 'local_bash', ambient: true }];
-    const [changed, idle] = [
-      { type: 'system', subtype: 'background_tasks_changed', tasks },
-      { type: 'system', subtype: 'session_state_changed', state: 'idle' },
-    ];
-    await saying(changed, whole('done'), DONE, idle);
+    const isIn = (state: string) => ({ type: 'system', subtype: 'session_state_changed', state });
+    const changed = { type: 'system', subtype: 'background_tasks_changed', tasks };
+    await saying(isIn('running'), changed, whole('done'), DONE, isIn('idle'));
     expect((await finished('a question')).text).toBe('done');
   });
 
