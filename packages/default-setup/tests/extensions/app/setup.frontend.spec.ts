@@ -91,6 +91,23 @@ it('says how an agent that is not there is installed, and goes on with the one t
   expect(byRole('radiogroup', 'Agent for new threads')).toBeDefined();
 });
 
+it('says how an agent that is too old is updated, and offers it for no new thread until it is', async () => {
+  const outdated = { what: 'Codex 0.1.0 is too old for apack, which needs 0.2.0 or newer', update: 'update-codex' };
+  run.check.mockImplementation(async ({ agent }) =>
+    agent === 'codex' ? { ok: true, value: { program: '/bin/codex', outdated } } : isThere,
+  );
+  await open();
+  expect(says()).toContain(outdated.what);
+  expect(says()).toMatch(/To update it, run:\s*update-codex/);
+  expect(byRole('button', 'Copy the command to update Codex')).toBeDefined();
+  expect(document.querySelector('[role="radiogroup"]')).toBeNull();
+
+  run.check.mockResolvedValue(isThere);
+  await press('button', 'Check Codex again');
+  expect(says()).not.toContain('update-codex');
+  expect(byRole('radiogroup', 'Agent for new threads')).toBeDefined();
+});
+
 it('finds the folders and sessions of an agent that is there by the time it is looked for again', async () => {
   const found = run.findFolders.getMockImplementation()!;
   run.findFolders.mockResolvedValue({ ok: true, value: [{ path: '/work/shop', sessions: { 'claude-code': 3 } }] });

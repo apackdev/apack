@@ -177,6 +177,13 @@ Codex:
 - `account/read` of Codex has no account, and `requiresOpenaiAuth` says whether one is needed: with a provider of one's own it
   is not.
 
+## Which version it is
+
+- Claude Code says so in its answer to `initialize` (`claude_code_version`), before it is told a message. Up to there it says
+  nothing but what the hooks of a start do, and `ui_invalidate`. Where it can't go on with the session that it is given, it
+  ends without that answer.
+- Codex says so in its answer to `initialize` too, behind the name of the app that asks: `apack/0.174.0 (…)`, in `userAgent`.
+
 ## What else was unlike what the app took for granted
 
 - An error of the model's API ends a turn of Claude Code with `success` and `is_error`. `error_during_execution` came only

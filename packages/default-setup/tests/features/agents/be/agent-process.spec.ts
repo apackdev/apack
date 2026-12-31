@@ -10,7 +10,7 @@ import { settingsOf } from '#generated/settings.ts';
 const node: AgentIdentity = {
   id: 'node',
   name: 'Node',
-  program: { command: 'node', places: { win32: [], unix: [] }, install: 'brew install node', signIn: 'node --sign-in' },
+  program: { command: 'node', places: { win32: [], unix: [] }, oldest: '24.0.0', install: 'brew install node', signIn: 'node --sign-in' },
 };
 
 beforeEach(() => {

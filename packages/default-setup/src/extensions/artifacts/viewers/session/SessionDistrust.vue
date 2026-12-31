@@ -2,8 +2,7 @@
   <section v-if="wasShown" :aria-labelledby="id">
     <h4 :id="id" class="text-sm font-semibold text-fg">Not trusted in this thread</h4>
     <p class="mt-0.5 text-xs text-fg-subtle">
-      The agent works without what this repository's files would have it run. If you remove the repository here, the agent asks about it
-      again.
+      The agent works without what its files would have it run. If you remove it here, the agent asks about it again.
     </p>
     <NamesToRemove class="mt-2" label="Not trusted in this thread" :names="names" @remove="forget" />
   </section>
@@ -16,12 +15,12 @@ import { notify } from '@apackdev/sdk/fe';
 import NamesToRemove from '@apackdev/ui/design/NamesToRemove';
 import { useFeature } from '#generated/fe.ts';
 
-/** The repository that an agent was told not to trust for the rest of a thread, as it asked about it */
+/** What an agent was told not to trust for the rest of a thread, as it asked about it */
 const { threadId, agent, repository } = defineProps<{
   threadId: IdOf;
   /** The agent, by its id */
   agent: string;
-  /** By where its git state lives, as the settings name those that are trusted */
+  /** By where its git state lives, as the settings name those that are trusted, or the folder where it is in none */
   repository?: string;
 }>();
 

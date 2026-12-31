@@ -1,7 +1,7 @@
 {"process":1,"agent":"claude-code","args":["--print","--input-format","stream-json","--output-format","stream-json","--verbose","--permission-prompt-tool","stdio"],"cwd":"<project>"}
 {"process":1,"told":{"type":"control_request","request_id":"initialize","request":{"subtype":"initialize","hooks":{}}}}
-{"process":1,"told":{"type":"user","message":{"role":"user","content":"/loop words"},"parent_tool_use_id":null}}
 {"process":1,"long":"long/75417357.json"}
+{"process":1,"told":{"type":"user","message":{"role":"user","content":"/loop words"},"parent_tool_use_id":null}}
 {"process":1,"said":{"type":"system","subtype":"session_state_changed","state":"running","uuid":"00000000-0000-4000-8000-000000000001","session_id":"00000000-0000-4000-8000-000000000002","written_at":"2026-01-01T00:00:00.000Z"}}
 {"process":1,"long":"long/5eddd154.json"}
 {"model":{"does":[{"says":"the loop of its user"}]}}
@@ -11,8 +11,8 @@
 {"process":1,"ended":{"code":0,"signal":null}}
 {"process":2,"agent":"claude-code","args":["--print","--input-format","stream-json","--output-format","stream-json","--verbose","--permission-prompt-tool","stdio"],"cwd":"<project>"}
 {"process":2,"told":{"type":"control_request","request_id":"initialize","request":{"subtype":"initialize","hooks":{}}}}
-{"process":2,"told":{"type":"user","message":{"role":"user","content":"/color words"},"parent_tool_use_id":null}}
 {"process":2,"long":"long/75417357.json"}
+{"process":2,"told":{"type":"user","message":{"role":"user","content":"/color words"},"parent_tool_use_id":null}}
 {"process":2,"said":{"type":"system","subtype":"session_state_changed","state":"running","uuid":"00000000-0000-4000-8000-000000000007","session_id":"00000000-0000-4000-8000-000000000008","written_at":"2026-01-01T00:00:00.000Z"}}
 {"process":2,"long":"long/fd52bbb1.json"}
 {"model":{"does":[{"says":"the color of its user"}]}}
@@ -22,8 +22,8 @@
 {"process":2,"ended":{"code":0,"signal":null}}
 {"process":3,"agent":"claude-code","args":["--print","--input-format","stream-json","--output-format","stream-json","--verbose","--permission-prompt-tool","stdio"],"cwd":"<project>"}
 {"process":3,"told":{"type":"control_request","request_id":"initialize","request":{"subtype":"initialize","hooks":{}}}}
-{"process":3,"told":{"type":"user","message":{"role":"user","content":"/clear words"},"parent_tool_use_id":null}}
 {"process":3,"long":"long/75417357.json"}
+{"process":3,"told":{"type":"user","message":{"role":"user","content":"/clear words"},"parent_tool_use_id":null}}
 {"process":3,"said":{"type":"system","subtype":"session_state_changed","state":"running","uuid":"00000000-0000-4000-8000-000000000013","session_id":"00000000-0000-4000-8000-000000000014","written_at":"2026-01-01T00:00:00.000Z"}}
 {"process":3,"long":"long/84a4e26b.json"}
 {"model":{"does":[{"says":"the clear of its user"}]}}
@@ -33,8 +33,8 @@
 {"process":3,"ended":{"code":0,"signal":null}}
 {"process":4,"agent":"claude-code","args":["--print","--input-format","stream-json","--output-format","stream-json","--verbose","--permission-prompt-tool","stdio"],"cwd":"<project>"}
 {"process":4,"told":{"type":"control_request","request_id":"initialize","request":{"subtype":"initialize","hooks":{}}}}
-{"process":4,"told":{"type":"user","message":{"role":"user","content":"/usage words"},"parent_tool_use_id":null}}
 {"process":4,"long":"long/75417357.json"}
+{"process":4,"told":{"type":"user","message":{"role":"user","content":"/usage words"},"parent_tool_use_id":null}}
 {"process":4,"said":{"type":"system","subtype":"session_state_changed","state":"running","uuid":"00000000-0000-4000-8000-000000000019","session_id":"00000000-0000-4000-8000-000000000020","written_at":"2026-01-01T00:00:00.000Z"}}
 {"process":4,"long":"long/1054d5bc.json"}
 {"model":{"does":[{"says":"the usage of its user"}]}}

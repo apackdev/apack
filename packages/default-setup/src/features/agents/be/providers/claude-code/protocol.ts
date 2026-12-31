@@ -176,6 +176,8 @@ export interface ControlResponseLine {
 
 /** What it answers as it is told that a conversation begins: what it has where it was started */
 export interface Inventory {
+  /** Which version it is. An older one leaves that out */
+  claude_code_version?: string;
   /** What a message may begin with after a slash. At the end of what each does it says whose it is, where it doesn't come with the CLI */
   commands: Array<{
     name: string;

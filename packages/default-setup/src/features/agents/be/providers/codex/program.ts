@@ -10,6 +10,7 @@ export const codex: AgentIdentity = {
       win32: ['%LOCALAPPDATA%/Programs/OpenAI/Codex/bin/codex.exe', '%APPDATA%/npm/codex.cmd'],
       unix: ['~/.local/bin/codex', '/opt/homebrew/bin/codex', '/usr/local/bin/codex', '~/.nvm/versions/node/*/bin/codex'],
     },
+    oldest: '0.174.0',
     install: 'npm install -g @openai/codex',
     signIn: 'codex login',
   },

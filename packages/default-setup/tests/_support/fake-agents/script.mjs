@@ -90,7 +90,16 @@ export function placeOf(file, folders) {
 }
 
 /** Whether it is a version without this request (`forget`) */
-export const isForgotten = (request) => fs.existsSync(path.join(HOME, 'forgotten', request.replaceAll('/', '-')));
+export const isForgotten = (what) => fs.existsSync(path.join(HOME, 'forgotten', what.replaceAll('/', '-')));
+
+/** An option that it is started with and has no idea of */
+export const unknownIn = (args) => args.find((arg) => arg.startsWith('--') && isForgotten(arg));
+
+/** The version it is: `own`, unless it is to be another */
+export const versionOr = (own) => {
+  const file = path.join(HOME, 'version');
+  return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : own;
+};
 
 /** An `ask` step's question and its options */
 export function questionIn(words) {

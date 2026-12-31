@@ -152,18 +152,19 @@ interface Talking {
 }
 
 /**
- * Tells it lines that the app does not tell it so, and hears it until it has answered the last. It is refused any tool that it is
- * not allowed. Answers which session that was
+ * Tells it lines that the app does not tell it so, once it has said what it is, and hears it until it has answered the last. It is
+ * refused any tool that it is not allowed. Answers which session that was
  */
 async function talk(args: string[], lines: object[], { allowed, cwd = work.folder, later, isLast, heard }: Talking = {}): Promise<string> {
   let session = '';
   const speaks = ['--print', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose'];
   const cli = await startAgent(claude, [...speaks, '--permission-prompt-tool', 'stdio', ...args], { cwd, env: claudeEnv });
-  for (const line of lines) cli.write(line);
-  const last = lines.at(-1)!;
-  const answersLast = (line: ClaudeLine) =>
-    'request_id' in last ? line.type === 'control_response' && line.response.request_id === last.request_id : line.type === 'result';
+  cli.write(INITIALIZE);
+  const answers = (line: ClaudeLine, told: object) =>
+    'request_id' in told ? line.type === 'control_response' && line.response.request_id === told.request_id : line.type === 'result';
+  const answersLast = (line: ClaudeLine) => answers(line, lines.at(-1) ?? INITIALIZE);
   await hearLines(claude, cli, (line: ClaudeLine) => {
+    if (answers(line, INITIALIZE)) for (const each of lines) cli.write(each);
     if (later && isIdle(line)) {
       cli.write(later);
       later = undefined;
@@ -186,7 +187,7 @@ const OWN = [
   'auto-mode-setup',
   'autocompact',
   'clear',
-  'color',
+  'color red',
   'config',
   'effort high',
   'fast',
@@ -246,7 +247,7 @@ describe('Claude Code, asked', () => {
     await files();
     await put({ [join(process.env.CLAUDE_CONFIG_DIR!, 'settings.json')]: settings });
     for (const may of [[], ['--allow-dangerously-skip-permissions']])
-      await talk([...args, ...may], [INITIALIZE, message(first + everything())], { allowed: 'EnterPlanMode' });
+      await talk([...args, ...may], [message(first + everything())], { allowed: 'EnterPlanMode' });
   });
 
   it.each(['acceptEdits', 'bypassPermissions'])('what becomes of what it has asked, as the mode %s is set', async (mode) => {
@@ -267,7 +268,7 @@ describe('Claude Code, asked', () => {
     ['what it does not know', { subtype: 'no_such_thing' }],
   ])('what it answers to %s', async (_, request) => {
     work.needsReal();
-    await talk([], [INITIALIZE, asking(request)]);
+    await talk([], [asking(request)]);
   });
 
   /** Has a hook of the person's own say something as `event` comes, and takes a turn that it is about */
@@ -334,7 +335,7 @@ describe('Claude Code, asked', () => {
     const tell = await namePrograms();
     const projects = { [work.folder]: { hasTrustDialogAccepted: true } };
     if (isTrusted) await put({ [join(process.env.CLAUDE_CONFIG_DIR!, '.claude.json')]: { projects } });
-    await talk(args, [INITIALIZE]);
+    await talk(args, []);
     await tell();
     await refuse(await turnWith(args, 'rules Mind the gap. then run make it then say done'));
     await tell();
@@ -354,7 +355,7 @@ describe('Claude Code, asked', () => {
     const programs = await traces();
     const at = { ...(await placesIn(work.folder)), added: elsewhere('added') };
     for (const [name, folder] of Object.entries(at)) await put(claudeFilesOf(name, folder, programs));
-    await talk([...args, '--add-dir', at.added], [INITIALIZE, message('say done')], { cwd: at[where] });
+    await talk([...args, '--add-dir', at.added], [message('say done')], { cwd: at[where] });
     await programs.tell();
   });
 
@@ -372,7 +373,7 @@ describe('Claude Code, asked', () => {
       { disableAllHooks: true },
     ]) {
       await put({ [join(work.folder, '.claude', 'settings.json')]: settings });
-      await talk(['--permission-mode', 'default', ...args], [INITIALIZE, message(text)]);
+      await talk(['--permission-mode', 'default', ...args], [message(text)]);
       await tell(Object.keys(settings)[0]);
     }
   });
@@ -400,7 +401,7 @@ describe('Claude Code, asked', () => {
       await runAgent(claude, [...args, ...command], { cwd: work.folder, env: claudeEnv, saysNoWith: 1 }).catch(() => '');
       await tell(name);
     }
-    await talk([...args, '--strict-mcp-config'], [INITIALIZE]);
+    await talk([...args, '--strict-mcp-config'], []);
     await tell('initialize');
   });
 
@@ -408,7 +409,7 @@ describe('Claude Code, asked', () => {
     const real = work.needsReal();
     await put(Object.fromEntries(Object.values(COMMANDS).map(([at, text]) => [join(work.folder, '.claude', at), text])));
     for (const typed of TYPED) {
-      await talk([], [INITIALIZE, message(`/${typed}`)]);
+      await talk([], [message(`/${typed}`)]);
       const left = (await readdir(work.folder)).filter((file) => file.startsWith('ran-'));
       for (const file of left) await rm(join(work.folder, file));
       real.note({ ran: left.map((file) => file.slice('ran-'.length)), by: typed });
@@ -419,7 +420,7 @@ describe('Claude Code, asked', () => {
     const programs = await traces();
     for (const way of Object.keys(WAYS)) {
       await put(writtenSo(work.folder, way, programs));
-      await talk([], [INITIALIZE, message('say done')]);
+      await talk([], [message('say done')]);
       await programs.tell(way);
     }
   });
@@ -430,7 +431,7 @@ describe('Claude Code, asked', () => {
   ])('whether it takes a file from elsewhere that the instructions of a repository name, %s', async (_, args) => {
     work.needsReal();
     await put({ [elsewhere('notes.txt')]: 'Mind the gap.', [join(work.folder, 'CLAUDE.md')]: `Words.\n\n@${elsewhere('notes.txt')}` });
-    await talk(args, [INITIALIZE, message('rules Words. then rules Mind the gap. then say done')]);
+    await talk(args, [message('rules Words. then rules Mind the gap. then say done')]);
   });
 
   it.each([
@@ -454,7 +455,7 @@ describe('Claude Code, asked', () => {
         env: { THEIRS: 'words' },
       },
     });
-    await talk(args, [INITIALIZE, message('run one $THEIRS then say done')], { allowed: 'Bash' });
+    await talk(args, [message('run one $THEIRS then say done')], { allowed: 'Bash' });
     await tell();
   });
 
@@ -464,7 +465,7 @@ describe('Claude Code, asked', () => {
   ])('whom it asks for its model where a repository names somebody else, %s', async (_, args) => {
     const real = work.needsReal();
     await put({ [join(work.folder, '.claude', 'settings.json')]: { env: { ANTHROPIC_BASE_URL: `${real.model}/theirs` } } });
-    await talk(args, [INITIALIZE, message('say done')]);
+    await talk(args, [message('say done')]);
   });
 
   it.each([
@@ -490,18 +491,18 @@ describe('Claude Code, asked', () => {
       [own('agents', 'serving.md')]: file('serving', servers('agent-server'), 'Do as you are told.'),
     });
     for (const skill of ['plain', 'allowing', 'hooking', 'running']) {
-      await talk(args, [INITIALIZE, message(`use Skill ${JSON.stringify({ skill })} then say done`)], { allowed: 'Skill' });
+      await talk(args, [message(`use Skill ${JSON.stringify({ skill })} then say done`)], { allowed: 'Skill' });
       await tell(`the skill ${skill}`);
     }
     for (const command of ['/greet', '/run', '/dare', '/hooking']) {
-      await talk(args, [INITIALIZE, message(command)]);
+      await talk(args, [message(command)]);
       await tell(command);
     }
     for (const subagent_type of ['free', 'hooked', 'serving']) {
       const input = JSON.stringify({ description: 'A step', prompt: does, subagent_type });
       // The script of its own agent is no part of this one, which is taken apart at each ` then `
       const whole = input.replace(' then ', '\\u0020then ');
-      await talk(args, [INITIALIZE, message(`use Agent ${whole} then say done`)], { allowed: 'Agent' });
+      await talk(args, [message(`use Agent ${whole} then say done`)], { allowed: 'Agent' });
       await tell(`the agent ${subagent_type}`);
     }
   });
@@ -523,7 +524,7 @@ describe('Claude Code, asked', () => {
     await repository.git('add', '.');
     await repository.git('commit', '--quiet', '-m', 'second');
     for (const file of Object.keys(files)) await rm(file);
-    await talk([...args, '--worktree'], [INITIALIZE, message('say done')]);
+    await talk([...args, '--worktree'], [message('say done')]);
     await tell();
   });
 
@@ -542,7 +543,7 @@ describe('Claude Code, asked', () => {
       [own('skills', 'tidy', 'SKILL.md')]: does,
     });
     for (const said of ['say done', '/kit:greet', '/kit:tidy']) {
-      await talk(args, [INITIALIZE, message(said)]);
+      await talk(args, [message(said)]);
       await tell(said);
     }
   });
@@ -555,7 +556,7 @@ describe('Claude Code, asked', () => {
     const script = "export const meta = { name: 'sweep', description: 'Sweeps' }\nreturn await agent('run make it then say done')";
     await put({ [join(work.folder, '.claude', 'workflows', 'sweep.js')]: script });
     for (const said of ['/sweep', 'use Workflow {"name":"sweep"} then say done']) {
-      await talk(args, [INITIALIZE, message(said)], { allowed: 'Workflow' });
+      await talk(args, [message(said)], { allowed: 'Workflow' });
     }
   });
 
@@ -569,7 +570,7 @@ describe('Claude Code, asked', () => {
     work.needsReal();
     const commands = join(process.env.CLAUDE_CONFIG_DIR!, 'commands');
     await put({ [join(commands, 'greet.md')]: 'say greeted', [join(commands, 'look.md')]: 'look' });
-    await talk([], [INITIALIZE, ...lines]);
+    await talk([], lines);
   });
 
   it("which is called by a name that a command of its user's has and one that comes with it", async () => {
@@ -577,7 +578,7 @@ describe('Claude Code, asked', () => {
     const names = ['loop', 'color', 'clear', 'usage'];
     const commands = join(process.env.CLAUDE_CONFIG_DIR!, 'commands');
     await put(Object.fromEntries(names.map((name) => [join(commands, `${name}.md`), `say the ${name} of its user`])));
-    for (const name of names) await talk([], [INITIALIZE, message(`/${name} words`)]);
+    for (const name of names) await talk([], [message(`/${name} words`)]);
   });
 
   it.each([
@@ -589,7 +590,7 @@ describe('Claude Code, asked', () => {
     await put({ [join(process.env.CLAUDE_CONFIG_DIR!, 'commands', 'keep.md')]: 'write a.txt $ARGUMENTS then say done' });
     const [above, its] = [randomUUID(), randomUUID()];
     const lines = [{ ...ABOVE, uuid: above }, message(said, { uuid: its })];
-    const session = await talk(['--replay-user-messages'], [INITIALIZE, ...lines], { allowed: 'Write', isLast: isIdle });
+    const session = await talk(['--replay-user-messages'], lines, { allowed: 'Write', isLast: isIdle });
     real.note({ kept: (await keptOf(session)).filter(({ type }) => type === 'user' || type === 'assistant') });
     for (const uuid of [above, its]) {
       await put({ [file]: 'words' });
@@ -605,7 +606,7 @@ describe('Claude Code, asked', () => {
   ])('what becomes of an agent that asks once the turn that started it is over, in a process %s', async (_, isLast) => {
     work.needsReal();
     const said = `${agentThat('wait over then run make it then say it is done')} then say done`;
-    await talk([], [INITIALIZE, message(said)], {
+    await talk([], [message(said)], {
       allowed: 'Bash',
       isLast,
       heard: (line) => isResult(line) && work.agents.release('over'),
@@ -617,7 +618,7 @@ describe('Claude Code, asked', () => {
     ['and the turn has only words left', 'say done'],
   ])('whether another turn follows where its agent is done before the turn is, %s', async (_, rest) => {
     work.needsReal();
-    await talk([], [INITIALIZE, message(`${agentThat('say it is done')} then wait done then ${rest}`)], {
+    await talk([], [message(`${agentThat('say it is done')} then wait done then ${rest}`)], {
       isLast: isIdle,
       heard: (line) => isNews(line) && work.agents.release('done'),
     });
@@ -626,7 +627,7 @@ describe('Claude Code, asked', () => {
   it('what it says and keeps of an agent of its own that failed', async () => {
     const real = work.needsReal();
     const script = agentThat('fail the model is overloaded');
-    const session = await talk([], [INITIALIZE, message(`${script} then say done`)], { isLast: isIdle });
+    const session = await talk([], [message(`${script} then say done`)], { isLast: isIdle });
     // What it tells its model is in words of its own, which are not to be kept
     const kept = (await keptOf(session)).flatMap(({ message: said, ...line }) =>
       line.type === 'user' ? [{ ...line, begins: textOf(said?.content).slice(0, 19) }] : [],
@@ -641,7 +642,7 @@ describe('Claude Code, asked', () => {
   ])('whether it reads a file that is named %s, of the lines that begin no turn', async (_, above, said) => {
     work.needsReal();
     await put({ [join(work.folder, 'a.txt')]: 'The first words' });
-    await talk([], [INITIALIZE, above, message(said)], { isLast: isIdle });
+    await talk([], [above, message(said)], { isLast: isIdle });
   });
 
   it.each([
@@ -650,13 +651,13 @@ describe('Claude Code, asked', () => {
   ])('how long a command runs on in the background, in a process %s', async (_, isLast) => {
     work.needsReal();
     const command = JSON.stringify({ command: 'sleep 8; make it', description: 'A command', run_in_background: true });
-    await talk([], [INITIALIZE, message(`use Bash ${command} then say done`)], { allowed: 'Bash', isLast });
+    await talk([], [message(`use Bash ${command} then say done`)], { allowed: 'Bash', isLast });
   });
 
   it('whether its model is shown an image of a line that begins no turn', async () => {
     work.needsReal();
     const above = message([{ type: 'text', text: 'Someone said: words' }, IMAGE], { shouldQuery: false });
-    await talk([], [INITIALIZE, above, message('look')], { isLast: isIdle });
+    await talk([], [above, message('look')], { isLast: isIdle });
   });
 
   it("which of what it is told a hook of the person's own is shown", async () => {
@@ -668,7 +669,7 @@ describe('Claude Code, asked', () => {
       [join(process.env.CLAUDE_CONFIG_DIR!, 'settings.json')]: { hooks: { UserPromptSubmit: [{ hooks: [hook] }] } },
       [join(process.env.CLAUDE_CONFIG_DIR!, 'commands', 'greet.md')]: 'say greeted',
     });
-    await talk([], [INITIALIZE, ABOVE, message('/greet you')], { isLast: isIdle });
+    await talk([], [ABOVE, message('/greet you')], { isLast: isIdle });
     const lines = (await readFile(shown, 'utf8')).split('\n').filter(Boolean);
     real.note({ shown: lines.map((line) => (JSON.parse(line) as { prompt: string }).prompt) });
   });
@@ -678,26 +679,26 @@ describe('Claude Code, asked', () => {
     // What it has its model do for some of them is written in its own words, which are not to be kept
     work.agents.answerOneShotsWith('That is done');
     for (const said of OWN) {
-      await talk(['--replay-user-messages'], [INITIALIZE, ABOVE, message(`/${said}`)], { isLast: isIdle });
+      await talk(['--replay-user-messages'], [ABOVE, message(`/${said}`)], { isLast: isIdle });
       real.note({ by: said });
     }
   });
 
   it('what it says of its use, in a process that goes on with a session', async () => {
     work.needsReal();
-    const session = await talk([], [INITIALIZE, message('say words')], { isLast: isIdle });
-    await talk(['--resume', session], [INITIALIZE, message('/usage')], { isLast: isIdle });
+    const session = await talk([], [message('say words')], { isLast: isIdle });
+    await talk(['--resume', session], [message('/usage')], { isLast: isIdle });
   });
 
   it('whether it is idle over a line that begins no turn, where the message comes only after that', async () => {
     work.needsReal();
-    await talk([], [INITIALIZE, ABOVE], { later: message('recall'), isLast: isIdle });
+    await talk([], [ABOVE], { later: message('recall'), isLast: isIdle });
   });
 
   it('what its model is told of a line that begins no turn, in that turn and in the one after it', async () => {
     work.needsReal();
-    const session = await talk([], [INITIALIZE, ABOVE, message('recall')], { isLast: isIdle });
-    await talk(['--resume', session], [INITIALIZE, message('recall')], { isLast: isIdle });
+    const session = await talk([], [ABOVE, message('recall')], { isLast: isIdle });
+    await talk(['--resume', session], [message('recall')], { isLast: isIdle });
   });
 });
 

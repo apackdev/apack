@@ -21,4 +21,6 @@
 {"process":1,"said":{"method":"error","params":{"error":{"message":"{\"error\":{\"message\":\"the model is overloaded\",\"type\":\"invalid_request_error\",\"param\":null,\"code\":null}}","codexErrorInfo":"other","additionalDetails":null,"misalignment":null},"willRetry":false,"threadId":"00000000-0000-7000-8000-000000000002","turnId":"00000000-0000-7000-8000-000000000003"},"emittedAtMs":0}}
 {"process":1,"said":{"method":"thread/readState/changed","params":{"threadId":"00000000-0000-7000-8000-000000000002","readState":{"firstUnread":{"type":"turn","turnId":"00000000-0000-7000-8000-000000000003"},"revision":"00000000-0000-4000-8000-000000000005"}},"emittedAtMs":0}}
 {"process":1,"said":{"method":"turn/completed","params":{"threadId":"00000000-0000-7000-8000-000000000002","turn":{"id":"00000000-0000-7000-8000-000000000003","rootTurnId":"00000000-0000-7000-8000-000000000003","items":[],"itemsView":"notLoaded","status":"failed","error":{"message":"{\"error\":{\"message\":\"the model is overloaded\",\"type\":\"invalid_request_error\",\"param\":null,\"code\":null}}","codexErrorInfo":"other","additionalDetails":null,"misalignment":null},"startedAt":1767225600,"completedAt":1767225600,"durationMs":0}},"emittedAtMs":0}}
+{"model":{"reached":"api.github.com:443"}}
+{"model":{"reached":"chatgpt.com:443"}}
 {"process":1,"ended":{"code":0,"signal":null}}

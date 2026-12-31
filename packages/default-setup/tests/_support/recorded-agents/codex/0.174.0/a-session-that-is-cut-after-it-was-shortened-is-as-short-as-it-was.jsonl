@@ -140,6 +140,4 @@
 {"process":1,"said":{"method":"thread/readState/changed","params":{"threadId":"00000000-0000-7000-8000-000000000014","readState":{"firstUnread":{"type":"turn","turnId":"00000000-0000-7000-8000-000000000015"},"revision":"00000000-0000-4000-8000-000000000017"}},"emittedAtMs":0}}
 {"process":1,"said":{"method":"thread/status/changed","params":{"threadId":"00000000-0000-7000-8000-000000000014","status":{"type":"idle"}},"emittedAtMs":0}}
 {"process":1,"said":{"method":"turn/completed","params":{"threadId":"00000000-0000-7000-8000-000000000014","turn":{"id":"00000000-0000-7000-8000-000000000015","rootTurnId":"00000000-0000-7000-8000-000000000015","items":[{"type":"agentMessage","moderation":null,"id":"item_5_0","text":"I was told: A summary of 2 messages | recall","phase":null,"memoryCitation":null,"delivery":null,"questions":null,"startedAtMs":0,"completedAtMs":0}],"itemsView":"summary","status":"completed","error":null,"startedAt":1767225600,"completedAt":1767225600,"durationMs":0}},"emittedAtMs":0}}
-{"process":1,"told":{"id":30,"method":"config/read","params":{"cwd":"<project>","includeLayers":true}}}
-{"process":1,"long":"long/9f2e6998.json"}
 {"process":1,"ended":{"code":0,"signal":null}}

@@ -63,7 +63,7 @@ Entry points: `packages/default-setup/src/features/agents` (`be/provider.ts`, `b
 
 ## Current handoff
 
-- Phase 1 is under way on the branch `session/agents-parity-plan`, which has this document,
+- Phase 1 is written, on the branch `session/agents-parity-plan`, which has this document,
   [the design](../plans/agent-sessions-that-stay-open.md) and
   [the decision](../references/adr/agents-by-their-own-protocol.md) too.
 - The installed programs were recorded on 2026-12-30, Claude Code 2.1.335 and Codex 0.174.0, with `npm run record:agents`.
@@ -71,8 +71,9 @@ Entry points: `packages/default-setup/src/features/agents` (`be/provider.ts`, `b
   and refuse a fake program that says what no recording has.
 - Done, and shown by the recordings: *What Claude Code asks all the same*, *What Codex asks all the same*, *What is read and
   fetched unasked*, *The programs a repository names*, *Taking a Codex thread back*, *What Codex is asked beside a thread*,
-  *What a turn cost*, *What goes on in the background*, *Its skills and commands*, *Why nothing happens* and *A wide table*.
-- Next: the oldest version of each agent (decision 10).
+  *What a turn cost*, *What goes on in the background*, *Its skills and commands*, *Why nothing happens*, *A wide table*, and
+  the oldest version of each agent (decision 10).
+- Next: the pickers of phase 4, which come before phase 2.
 
 ## Decisions
 
@@ -177,7 +178,10 @@ Desktop, "CLI" Claude Code in a terminal.
 
 **Deliverable.** The script that
 [records the real programs](../plans/agent-sessions-that-stay-open.md#recordings-of-the-real-programs) (written), and with
-its first recordings an oldest version of each agent (decision 10). And ten changes, each by itself:
+its first recordings an oldest version of each agent (decision 10, written). One that is older is told nothing: the chat, the
+`/` list and the screens that check an agent say so, with the command that updates it, which goes by what installed it
+(`be/versions.ts`). Each says which version it is as it is started, so no program is started for that, unless it ends before
+it has said so: an older one may not know what it was started with. And ten changes, each by itself:
 
 - *What Claude Code asks all the same* (written). It asks about some things in every mode, and
   [which](../references/evidence/agents-at-parity.md#what-claude-code-asks-about) was recorded. In *Edits* they are a file
@@ -351,8 +355,8 @@ third go once the turn is over.
   chat, and the agent hears of it with the next message.
 
 **Dependencies.** Phase 3, for what is typed while it waits, and the recordings of this one. The pickers need phase 1 alone,
-which tells a running agent its mode and keeps what `initialize` answers, the models among it: they come first, before phase 2.
-What a permission says, the previews, `@` and `!` need nothing.
+which tells a running agent its mode and asks each what it has, the models among it: they come first, before phase 2. What a
+permission says, the previews, `@` and `!` need nothing.
 
 **Done when** each is a case both agents pass or are said not to have, the design's among them; the agent doesn't ask again,
 in a new session either, about what a rule allows; and an end-to-end test changes the permission in the middle of a turn and

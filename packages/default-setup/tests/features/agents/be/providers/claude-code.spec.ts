@@ -51,14 +51,18 @@ const sessionAt = (ref: string, cwd = work.folder): SessionAt => ({
 
 // ─── A CLI that says what a case has it say ──────────────────────────────────
 
+const SAYS_WHAT_IT_IS = {
+  type: 'control_response',
+  response: { subtype: 'success', request_id: 'initialize', response: { claude_code_version: claudeCode.program.oldest } },
+};
 const DONE = { type: 'result', subtype: 'success', session_id: 'session-1', result: 'what the result says' };
 const isIn = (state: string) => ({ type: 'system', subtype: 'session_state_changed', state });
 
 type Told = { type: string; message?: { content?: unknown }; response?: object; shouldQuery?: boolean; client_composed?: boolean };
 
 /**
- * Has Claude Code be a program that says `lines` once it is told a message, and ends once no more comes. It is done with a line
- * above that before it reads the message, and says so. Gives back a way to read what it was told
+ * Has Claude Code be a program that says `lines` once it is told a message, and ends once no more comes. It says what it is
+ * before that, and is done with a line above the message before it reads that, and says so. Gives back a way to read what it was told
  */
 async function saying(...lines: object[]): Promise<() => Promise<Told[]>> {
   const told = join(work.folder, 'told.jsonl');
@@ -71,7 +75,8 @@ import { createInterface } from 'node:readline';
 createInterface({ input: process.stdin })
   .on('line', (line) => {
     appendFileSync(${JSON.stringify(told)}, line + '\\n');
-    const { type, uuid, shouldQuery } = JSON.parse(line);
+    const { type, uuid, shouldQuery, request } = JSON.parse(line);
+    if (request?.subtype === 'initialize') console.log(${JSON.stringify(JSON.stringify(SAYS_WHAT_IT_IS))});
     const over = [{ ...${JSON.stringify(DONE)}, result: '', user_message_uuid: uuid }, ${JSON.stringify(isIn('idle'))}];
     if (type === 'user') for (const said of shouldQuery === false ? over : ${JSON.stringify(lines)}) console.log(JSON.stringify(said));
   })
@@ -845,14 +850,17 @@ describe('what it has of its own', () => {
   it('is asked for no longer than anybody waits for it', async () => {
     work.needsFakes();
     // A program that has no answer to that
-    const told = await saying(DONE);
+    const [program, told] = ['silent', 'told'].map((name) => join(work.folder, name));
+    await writeFile(program, `#!/bin/sh\nwhile read -r line; do echo "$line" >>"${told}"; done\n`, { mode: 0o700 });
+    featureSettingsOf('agents').set({ path: ['agents', 'claude-code'], value: { program } });
+    const timesAsked = async () => (await readFile(told, 'utf8')).trim().split('\n').length;
     const asking = new AbortController();
     const asked = claudeCode.skillsIn(undefined, asking.signal);
-    await settles(async () => expect(await told()).toHaveLength(1));
+    await settles(async () => expect(await timesAsked()).toBe(1));
     asking.abort();
     await expect(asked).rejects.toThrow('This operation was aborted');
     await expect(claudeCode.skillsIn(undefined, asking.signal)).rejects.toThrow('This operation was aborted');
-    expect(await told()).toHaveLength(1);
+    expect(await timesAsked()).toBe(1);
   });
 });
 
@@ -1039,7 +1047,8 @@ describe('a session', () => {
     expect(await heard.ended).toEqual({ outcome: 'done' });
     expect(heard.text).toBe('two');
     expect(heard.ref).not.toBe(first.ref);
-    expect(saidToIt().map(({ message }) => message?.content)).toEqual(['say one', 'say two', 'Someone said: one', 'say two']);
+    // The one that ends over that has told so before it is told anything
+    expect(saidToIt().map(({ message }) => message?.content)).toEqual(['say one', 'Someone said: one', 'say two']);
   });
 
   it('can not be cut at a turn from before it was compacted, which it does not load any more', async () => {

@@ -1,6 +1,7 @@
 // What Claude Code has in a folder, as it says before it is told anything: what a message may begin with there, and its agents.
 import { describeEnd, hearLines, startAgent } from '../../agent-process.ts';
 import type { FoundSkills, SessionFolder } from '../../provider.ts';
+import { assertNewEnough } from '../../versions.ts';
 import { claude, claudeEnv, INITIALIZE, NO_HOOKS, sourcesFor, STREAMING } from './program.ts';
 import type { ClaudeLine, ControlResponseLine, Inventory } from './protocol.ts';
 
@@ -23,8 +24,10 @@ export async function inventoryIn(folder: SessionFolder | undefined, signal: Abo
   });
   callOff();
   signal.throwIfAborted();
-  if (answer?.subtype === 'success') return answer.response as unknown as Inventory;
-  throw new Error(answer?.error ?? describeEnd(claude, await cli.gone));
+  const inventory = answer?.subtype === 'success' ? (answer.response as unknown as Inventory) : undefined;
+  await assertNewEnough(claude, inventory?.claude_code_version, signal);
+  if (inventory) return inventory;
+  throw new Error(answer?.subtype === 'error' ? answer.error : describeEnd(claude, await cli.gone));
 }
 
 /** What is said with what it has in a folder, where some of that may be left out */

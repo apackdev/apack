@@ -27,6 +27,8 @@ import {
   sightOf,
   stepsIn,
   textOfSkill,
+  unknownIn,
+  versionOr,
   wordsOf,
   writeFile,
 } from './script.mjs';
@@ -41,7 +43,10 @@ if (!codexHome) throw new Error('The fake Codex keeps its threads in CODEX_HOME,
 /** What the model answers with where it refuses what it is asked: the body of that answer, as it came */
 const refusalOf = (why) => JSON.stringify({ error: { message: why, type: 'invalid_request_error', param: null, code: null } });
 
-if (args[0] === '--version') print('codex-cli 0.174.0');
+const VERSION = versionOr('0.174.0');
+const unknown = unknownIn(args);
+if (unknown) process.stderr.write(`error: unexpected argument '${unknown}' found\n`, () => process.exit(2));
+else if (args[0] === '--version') print(`codex-cli ${VERSION}`);
 else if (args[0] === 'exec') await answerOnce();
 else if (args[0] === 'app-server') serve();
 else print(`The fake Codex does not answer ${args.join(' ')}`, 2);
@@ -216,7 +221,7 @@ function serve() {
   const answers = {
     'initialize': async () => {
       if (fs.existsSync(path.join(HOME, 'slow-start'))) await released('start');
-      return { userAgent: 'fake-codex', codexHome };
+      return { userAgent: `apack/${VERSION} (Mac OS) unknown (apack; 0.0.0-test)`, codexHome };
     },
     'thread/start': (params) => open(newThread(), params),
     'thread/resume': ({ threadId, ...params }) => {

@@ -129,7 +129,9 @@ export interface AgentProgram {
   readonly command: string;
   /** The places its installers put it, which may hold one `*` for a version. PATH is looked in after them */
   readonly places: Readonly<Record<'win32' | 'unix', readonly string[]>>;
-  /** What installs it, typed in a terminal */
+  /** The oldest version that the app works with, which is the oldest that was recorded (`versions.ts`) */
+  readonly oldest: string;
+  /** What installs it with npm, typed in a terminal */
   readonly install: string;
   /** What signs a person in to it there */
   readonly signIn: string;

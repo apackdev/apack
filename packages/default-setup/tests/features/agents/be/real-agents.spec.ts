@@ -281,8 +281,13 @@ describe('what is kept of a case', () => {
       kept(
         { file: '/private/var/x/T/agents-1/project/a.txt', '/var/x/T/agents-1/home/.zshrc': 1 },
         'in -private-var-x-T-agents-1-project/9.jsonl and /var/x/T/agents-1/agents, from http://127.0.0.1:5432/v1',
+        'by way of 127.0.0.1:5432, and not of 127.0.0.1:9',
       ),
-    ).toEqual([{ file: '<project>/a.txt', '<home>/.zshrc': 1 }, 'in <project>/9.jsonl and <stage>/agents, from <model>/v1']);
+    ).toEqual([
+      { file: '<project>/a.txt', '<home>/.zshrc': 1 },
+      'in <project>/9.jsonl and <stage>/agents, from <model>/v1',
+      'by way of <model>, and not of 127.0.0.1:9',
+    ]);
   });
 
   it('has nothing of the computer and what is on it', () => {
@@ -347,13 +352,15 @@ describe('what is kept of a case', () => {
         { agent_id: 'ab6796d83505b898c', run_id: '0myar1uxn-799cf7c5', to: 'ab6796d83505b898c.output' },
         '/x/.claude/worktrees/linear-humming-lemon on worktree-linear-humming-lemon',
         'in plans/plan-a-house-then-wise-dragonfly.md, plans/hidden-honey.md and docs/one-two-three.md',
+        'in plans/temporal-humming-lemon.md',
         { tasks: [{ task_id: 'bmwiwhkyw' }], says: 'bmwiwhkyw runs in the workspace' },
       ),
     ).toEqual([
       { agent_id: 'made-up-1', run_id: 'made-up-2', to: 'made-up-1.output' },
       '/x/.claude/worktrees/made-up-3 on worktree-made-up-3',
       'in plans/plan-a-house-then-made-up-4.md, plans/made-up-5.md and docs/one-two-three.md',
-      { tasks: [{ task_id: 'made-up-6' }], says: 'made-up-6 runs in the workspace' },
+      'in plans/made-up-6.md',
+      { tasks: [{ task_id: 'made-up-7' }], says: 'made-up-7 runs in the workspace' },
     ]);
   });
 

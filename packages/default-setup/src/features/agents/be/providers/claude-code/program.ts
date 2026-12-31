@@ -21,6 +21,7 @@ export const claude: AgentIdentity = {
         '~/.claude/local/claude',
       ],
     },
+    oldest: '2.1.335',
     install: 'npm install -g @anthropic-ai/claude-code',
     signIn: 'claude auth login',
   },

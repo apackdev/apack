@@ -26,6 +26,8 @@ import {
   sightOf,
   stepsIn,
   textOfSkill,
+  unknownIn,
+  versionOr,
   wordsOf,
   writeFile,
 } from './script.mjs';
@@ -42,6 +44,7 @@ const optionsOf = (flag) => {
 /** The mode in which it asks for as little as it can. It goes into it only where it was started with a word for that */
 const BYPASS = 'bypassPermissions';
 const NOT_STARTED_SO = 'the session was not launched with --dangerously-skip-permissions';
+const VERSION = versionOr('2.1.335');
 
 note({ agent: 'claude-code', args, cwd: process.cwd(), env: { CLAUDE_CONFIG_DIR: process.env.CLAUDE_CONFIG_DIR } });
 
@@ -168,6 +171,7 @@ function inventory() {
   return {
     commands: [...own, ...others.map(([name, description, argumentHint]) => ({ name, description, argumentHint, builtin: true }))],
     agents: [{ name: 'general-purpose', description: 'Does whatever it is told' }, ...agents],
+    ...(!isForgotten('claude_code_version') && { claude_code_version: VERSION }),
   };
 }
 
@@ -185,7 +189,9 @@ function calledBy(message) {
   return { kept: tags.map(([tag, said]) => `<command-${tag}>${said}</command-${tag}>`).join('\n'), text };
 }
 
-if (has('--version')) print('2.1.0 (Claude Code)');
+const unknown = unknownIn(args);
+if (unknown) process.stderr.write(`error: unknown option '${unknown}'\n`, () => process.exit(1));
+else if (has('--version')) print(`${VERSION} (Claude Code)`);
 else if (args[0] === 'auth') sayWhoIsSignedIn();
 else if (['doctor', 'mcp'].includes(args[0])) print(`The fake Claude Code was asked for: ${args.join(' ')}`);
 else {
@@ -313,7 +319,8 @@ function converse() {
 
   readLines(
     (message) => {
-      if (message.type === 'control_request') {
+      if (refusal) giveUp();
+      else if (message.type === 'control_request') {
         const { subtype, mode: next } = message.request;
         const respond = (response) => emit({ type: 'control_response', response: { request_id: message.request_id, ...response } });
         if (isForgotten(subtype)) respond({ subtype: 'error', error: `Unsupported control request subtype: ${subtype}` });
@@ -327,8 +334,7 @@ function converse() {
         }
       } else if (message.type === 'control_response') {
         asked.get(message.response.request_id)?.(message.response.response);
-      } else if (message.type === 'user' && refusal) giveUp();
-      else if (message.type === 'user') {
+      } else if (message.type === 'user') {
         turns.push(message);
         // Once it has read whatever came with it
         setImmediate(() => !isBusy && turns.length > 0 && void work());

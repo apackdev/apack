@@ -5,7 +5,11 @@
 
 /** Each request by its method: what it takes, and what it answers */
 export interface CodexMethods {
-  'initialize': { takes: { clientInfo: { name: string; version: string }; capabilities: { experimentalApi: boolean } }; answers: unknown };
+  'initialize': {
+    takes: { clientInfo: { name: string; version: string }; capabilities: { experimentalApi: boolean } };
+    /** It calls itself what the app calls itself, with a version of its own: `apack/0.174.0 (Mac OS …) …` */
+    answers: { userAgent: string };
+  };
   'thread/start': { takes: ThreadOptions & { cwd: string }; answers: ThreadOpened };
   'thread/resume': { takes: ThreadOptions & { threadId: string; excludeTurns: true }; answers: ThreadOpened };
   /** A copy of the thread, whose turns are called what they are in that. It ends with `lastTurnId`, where that is given */

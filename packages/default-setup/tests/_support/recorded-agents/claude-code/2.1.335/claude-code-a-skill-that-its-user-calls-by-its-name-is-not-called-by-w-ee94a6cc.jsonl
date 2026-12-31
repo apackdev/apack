@@ -1,7 +1,7 @@
 {"process":1,"agent":"claude-code","args":["--print","--input-format","stream-json","--output-format","stream-json","--verbose","--include-partial-messages","--replay-user-messages","--permission-prompt-tool","stdio","--permission-mode","acceptEdits","--allow-dangerously-skip-permissions","--append-system-prompt","Implement only what the plan specifies. If something unexpected comes up, flag it instead of working around it."],"cwd":"<project>"}
 {"process":1,"told":{"type":"control_request","request_id":"initialize","request":{"subtype":"initialize","hooks":{}}}}
-{"process":1,"told":{"type":"user","message":{"role":"user","content":"/tidy say done"},"parent_tool_use_id":null,"client_composed":true}}
 {"process":1,"long":"long/fb318144.json"}
+{"process":1,"told":{"type":"user","message":{"role":"user","content":"/tidy say done"},"parent_tool_use_id":null,"client_composed":true}}
 {"process":1,"said":{"type":"system","subtype":"session_state_changed","state":"running","uuid":"00000000-0000-4000-8000-000000000001","session_id":"00000000-0000-4000-8000-000000000002","written_at":"2026-01-01T00:00:00.000Z"}}
 {"process":1,"long":"long/e7bb710a.json"}
 {"process":1,"said":{"type":"system","subtype":"status","status":"requesting","session_id":"00000000-0000-4000-8000-000000000002","uuid":"00000000-0000-4000-8000-000000000004","written_at":"2026-01-01T00:00:00.000Z"}}

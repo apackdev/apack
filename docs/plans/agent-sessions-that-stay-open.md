@@ -304,8 +304,9 @@ leaves open for the later phases, and a recording has to show:
 What comes from an account can't be recorded so: the limits of a plan, what it may use, signing in. For those the
 documentation stands until somebody has seen them, and the list of the exceptions names them.
 
-The oldest version recorded is to be the oldest the app takes. Each program says which it is as it starts
-(`claude_code_version`, and Codex in its `userAgent`), and of an older one the app says that it has to be updated, and how.
+The oldest version recorded is the oldest the app takes (`oldest` in each provider's `program.ts`). Each program says which
+it is in its answer to `initialize` (`claude_code_version`, and Codex in its `userAgent`), before it is told anything else.
+An older one is told nothing, and the app says how it is updated.
 
 ## Acceptance cases
 

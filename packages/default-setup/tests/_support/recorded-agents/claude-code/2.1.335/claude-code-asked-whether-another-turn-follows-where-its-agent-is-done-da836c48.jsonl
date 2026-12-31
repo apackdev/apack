@@ -1,7 +1,7 @@
 {"process":1,"agent":"claude-code","args":["--print","--input-format","stream-json","--output-format","stream-json","--verbose","--permission-prompt-tool","stdio"],"cwd":"<project>"}
 {"process":1,"told":{"type":"control_request","request_id":"initialize","request":{"subtype":"initialize","hooks":{}}}}
-{"process":1,"told":{"type":"user","message":{"role":"user","content":"use Agent {\"description\":\"A step\",\"prompt\":\"say it is done\",\"subagent_type\":\"general-purpose\"} then wait done then say done"},"parent_tool_use_id":null}}
 {"process":1,"long":"long/b3539575.json"}
+{"process":1,"told":{"type":"user","message":{"role":"user","content":"use Agent {\"description\":\"A step\",\"prompt\":\"say it is done\",\"subagent_type\":\"general-purpose\"} then wait done then say done"},"parent_tool_use_id":null}}
 {"process":1,"said":{"type":"system","subtype":"session_state_changed","state":"running","uuid":"00000000-0000-4000-8000-000000000001","session_id":"00000000-0000-4000-8000-000000000002","written_at":"2026-01-01T00:00:00.000Z"}}
 {"process":1,"long":"long/d6f2e921.json"}
 {"model":{"does":[{"uses":"Agent","input":{"description":"A step","prompt":"say it is done","subagent_type":"general-purpose"},"id":"call_1_step0_1_0"}]}}

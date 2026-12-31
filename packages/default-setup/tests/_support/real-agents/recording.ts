@@ -65,9 +65,9 @@ const LONGEST_LINE = 2_500;
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-([0-9a-f])[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}/g;
 /** What a file or a commit is known by, which has in it where or when this was played */
 const HASH = /\b(sha256:)?([0-9a-f]{64}|[0-9a-f]{40})\b/g;
-/** What Claude Code calls an agent, a run of one, and in words of its own a worktree or a plan */
+/** What Claude Code calls an agent, a run of one, and in three words of its own a worktree or a plan, or in two after a plan's title */
 const MADE_UP =
-  /\b(a[0-9a-f]{16}|0m\w{7}-[0-9a-f]{8}|wf_[0-9a-f]{8}-[0-9a-f]{3})\b|(?<=claude[-/]worktrees[-/]|\bworktree-)[a-z]+-[a-z]+-[a-z]+\b|(?<=\bplans\/([\w-]+-)?)[a-z]+-[a-z]+(?=\.md)/g;
+  /\b(a[0-9a-f]{16}|0m\w{7}-[0-9a-f]{8}|wf_[0-9a-f]{8}-[0-9a-f]{3})\b|(?<=claude[-/]worktrees[-/]|\bworktree-)[a-z]+-[a-z]+-[a-z]+\b|(?<=\bplans\/)[a-z]+-[a-z]+-[a-z]+(?=\.md)|(?<=\bplans\/([\w-]+-)?)[a-z]+-[a-z]+(?=\.md)/g;
 /** What a value is called that names what Claude Code has under way in the background */
 const TASK = /^(task_id|taskId|backgroundTaskId)$/;
 /** What looks like the name of a command there, or of a workflow, and like many a word */
@@ -106,9 +106,10 @@ export function cleaned(
   /** Whether it is about when this was played, and says nothing else */
   const isNow = (time: number) => Math.abs(time - now) < 2 * DAY_MS;
   const host = new RegExp(`\\b${escaped(person.host)}\\b`, 'g');
+  const addresses = [model, new URL(model).host].map((address) => [address, '<model>']);
   const cleanText = (text: string, longest = LONGEST) => {
-    const plain = names
-      .reduce((named, [place, name]) => named.replaceAll(place, name), text.replaceAll(model, '<model>'))
+    const plain = [...addresses, ...names]
+      .reduce((named, [place, name]) => named.replaceAll(place, name), text)
       .replace(host, '<computer>')
       .replace(/\bMac OS [\d.]+; \w+/g, 'Mac OS')
       .replace(UUID, (id, version: string) => `00000000-0000-${version}000-8000-${padded(nth(ids, id), 12)}`)

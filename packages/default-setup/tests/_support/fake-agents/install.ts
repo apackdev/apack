@@ -11,8 +11,10 @@ export interface FakeAgents extends AgentPrograms {
   startSlowly(): void;
   /** Has Claude Code end as it is started with a word for the mode that asks for the least, as it does for root */
   forbidBypass(): void;
-  /** Has them not know this request, as a version may that is without it */
-  forget(request: string): void;
+  /** Has them be this version from here on */
+  be(version: string): void;
+  /** Has them be without this, as a version may be: a request, an option, or a part of an answer */
+  forget(what: string): void;
 }
 
 const SOURCES = ['script.mjs', 'claude.mjs', 'codex.mjs'];
@@ -33,6 +35,7 @@ export function installFakeAgents(directory: string): FakeAgents {
     startSlowly: () => fs.writeFileSync(path.join(directory, 'slow-start'), ''),
     signOut: () => fs.writeFileSync(path.join(directory, 'signed-out'), ''),
     forbidBypass: () => fs.writeFileSync(path.join(directory, 'no-bypass'), ''),
-    forget: (request) => fs.writeFileSync(path.join(directory, 'forgotten', request.replaceAll('/', '-')), ''),
+    be: (version) => fs.writeFileSync(path.join(directory, 'version'), version),
+    forget: (what) => fs.writeFileSync(path.join(directory, 'forgotten', what.replaceAll('/', '-')), ''),
   };
 }

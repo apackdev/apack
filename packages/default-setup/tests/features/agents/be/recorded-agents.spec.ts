@@ -5,6 +5,7 @@ import { basename, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { AGENT_IDS, type AgentId, type JournalEntry } from '../../../_support/agent-programs.ts';
 import { fictionIn } from '../../../_support/recorded-agents.ts';
+import { AGENTS } from './_support/chats.ts';
 import { recordingsOf } from './_support/replay.ts';
 
 describe.each(AGENT_IDS.flatMap(recordingsOf))('what was recorded of $agent $version', ({ folder, cases }) => {
@@ -16,6 +17,11 @@ describe.each(AGENT_IDS.flatMap(recordingsOf))('what was recorded of $agent $ver
     const named = new Set(cases.flatMap(({ long }) => long.map((file) => basename(file))));
     expect(readdirSync(join(folder, 'long')).sort()).toEqual([...named].sort());
   });
+});
+
+it.each(AGENTS)('has the oldest version of $provider.name that the app works with', ({ provider: { id, program } }) => {
+  const [oldest] = recordingsOf(id as AgentId);
+  expect(program.oldest).toBe(oldest.version);
 });
 
 describe('what no real agent says, or takes', () => {

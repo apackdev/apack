@@ -6,6 +6,7 @@ import { describeEnd, hearLines, startAgent, type AgentProcess } from '../../age
 import { calledIn } from '../../own-command.ts';
 import { promptText } from '../../prompts.ts';
 import type { RunningTurn, TurnEnd, TurnImage, TurnInput, TurnSink } from '../../provider.ts';
+import { assertNewEnough } from '../../versions.ts';
 import { delayOf } from './delays.ts';
 import { claude, claudeEnv, INITIALIZE, sourcesFor, STREAMING } from './program.ts';
 import type {
@@ -13,6 +14,7 @@ import type {
   ClaudeLine,
   ControlRequestLine,
   ControlResponseLine,
+  Inventory,
   ModelUsage,
   PermissionResult,
   ResultLine,
@@ -35,7 +37,7 @@ const PLANNING = 'plan';
  * here: by its documentation plan mode asks for less with it too, but in a terminal alone
  */
 const MAY_BYPASS = '--allow-dangerously-skip-permissions';
-/** What it says where it isn't started so: as root, by a version that doesn't know the flag */
+/** What it says where it isn't started so, as it isn't for root */
 const MAY_NOT_BYPASS = /dangerously-skip-permissions/;
 
 /** What it says of a session it can't go on with, or not from where it is told to */
@@ -56,10 +58,10 @@ interface Message {
   verbatim?: boolean;
 }
 
-/** What a process is started with, and told */
+/** What a process is started with, and told once it has said which version it is */
 interface Opening extends Message {
   args: string[];
-  /** What it is told first, which begins no turn by itself: its model is given it with the message, right before that */
+  /** What it is told first of that, which begins no turn by itself: its model is given it with the message, right before that */
   above?: Message;
 }
 
@@ -126,33 +128,39 @@ export async function converse(
   /** Whether the session is set to that one all the same */
   const isKept = () => isForbidden && setTo() === BYPASS;
 
+  /** Which version it says that it is, and whether it was told what it was started for. One that is too old for that never is */
+  let version: string | undefined;
+  let isTold = false;
+
+  const begin = async () => {
+    if (!plan) told = mode = setTo();
+    const mayDo = ['--permission-mode', mode, ...(mayBypass ? [MAY_BYPASS] : [])];
+    const started = await startAgent(claude, [...STREAMING, ...mayDo, ...opening.args], { cwd, env: claudeEnv });
+    started.write(INITIALIZE);
+    return started;
+  };
+
+  let beginning = begin();
+  let cli = await beginning;
+  const beginAgain = async () => {
+    beginning = begin();
+    cli = await beginning;
+  };
+
   /** What the session is to call the line above the message, by which what is said of it is known */
   const aboveId = randomUUID();
-  const begin = async ({ args, above, ...message }: Opening) => {
-    if (!plan) told = mode = setTo();
-    const started = await startAgent(claude, [...STREAMING, '--permission-mode', mode, ...(mayBypass ? [MAY_BYPASS] : []), ...args], {
-      cwd,
-      env: claudeEnv,
-    });
-    started.write(INITIALIZE);
-    const tell = ({ content, verbatim }: Message, more: object = {}) =>
-      started.write({
+  const tell = () => {
+    isTold = true;
+    const say = ({ content, verbatim }: Message, more: object = {}) =>
+      cli.write({
         type: 'user',
         message: { role: 'user', content },
         parent_tool_use_id: null,
         ...(verbatim && { client_composed: true }),
         ...more,
       });
-    if (above) tell(above, { uuid: aboveId, shouldQuery: false });
-    tell(message);
-    return started;
-  };
-
-  let beginning = begin(opening);
-  let cli = await beginning;
-  const beginAgain = async () => {
-    beginning = begin(opening);
-    cli = await beginning;
+    if (opening.above) say(opening.above, { uuid: aboveId, shouldQuery: false });
+    say(opening);
   };
   let stopped = false;
   const tools = createToolReader(sink);
@@ -175,6 +183,11 @@ export async function converse(
     return answerWhileWorking(answer.promise, { work: cli.work, what: claude.name });
   };
   const answered = ({ response }: ControlResponseLine) => {
+    if (response.request_id === INITIALIZE.request_id) {
+      if (response.subtype === 'success') version = (response.response as Partial<Inventory>).claude_code_version;
+      void assertNewEnough(claude, version).then(tell, () => cli.kill());
+      return;
+    }
     const asker = waiting.get(response.request_id);
     waiting.delete(response.request_id);
     if (response.subtype === 'error') asker?.reject(new Error(response.error));
@@ -222,7 +235,10 @@ export async function converse(
       otherwise = undefined;
       await beginAgain();
       sink.startsOver(end.error);
-    } else return end;
+    } else {
+      if (!isTold) await assertNewEnough(claude, version);
+      return end;
+    }
     if (stopped) cli.kill();
     return takeTurn();
   };

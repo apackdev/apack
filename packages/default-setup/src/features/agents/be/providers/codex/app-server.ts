@@ -5,6 +5,7 @@ import { createLogger } from '@apackdev/sdk/events';
 import { answerWhileWorking } from '@apackdev/sdk/progress';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { describeEnd, hearLines, startAgent } from '../../agent-process.ts';
+import { assertNewEnough } from '../../versions.ts';
 import { codex } from './program.ts';
 import { UNANSWERED, type CodexMethods, type CodexNotification, type CodexRequest } from './protocol.ts';
 import { filesIn } from './tools.ts';
@@ -209,7 +210,13 @@ async function begin(onGone: () => void): Promise<AppServer> {
   })();
 
   try {
-    await request('initialize', { clientInfo: { name: 'apack', version: getAppVersion() }, capabilities: { experimentalApi: true } });
+    const about = { clientInfo: { name: 'apack', version: getAppVersion() }, capabilities: { experimentalApi: true } };
+    const { userAgent } = await request('initialize', about).catch(async (error: unknown) => {
+      // It may have ended over what it was started with, which it is too old to know
+      await assertNewEnough(codex);
+      throw error;
+    });
+    await assertNewEnough(codex, userAgent);
   } catch (error) {
     server.kill();
     throw error;
