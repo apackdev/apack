@@ -4,7 +4,7 @@ import type { AgentModel, FoundModels, RunsOn, SessionFolder } from '../../provi
 import { contentOf, inventoryIn } from './inventory.ts';
 import { settingsGiven, WHAT_HOLDS } from './program.ts';
 import type { ListedModel, SettingsAnswer, SpeedSaid } from './protocol.ts';
-import { AUTO } from './settings.ts';
+import { AUTO, whyNotInto } from './settings.ts';
 
 /** What its fast mode gives and takes, by its documentation */
 const FAST = 'Answers faster, and costs more: no plan covers it, so it takes usage credits.';
@@ -63,12 +63,6 @@ function namesOf({ displayName, description }: ListedModel): { label: string; de
   const [name, ...rest] = description.split(' · ');
   if (rest.length === 0 || !name.startsWith(`${displayName} `)) return { label: displayName, description };
   return { label: name, description: rest.join(' · ') };
-}
-
-/** Why it can't be in a mode, of what it says as it is told to: `Cannot set permission mode to auto: …` */
-function whyNotInto(error: string): string {
-  const why = error.slice(error.indexOf(': ') + 2);
-  return `${why[0].toUpperCase()}${why.slice(1)}.`;
 }
 
 /** What a turn says of its speed, where it was set to be fast or wasn't. At a limit it is so again after a while */

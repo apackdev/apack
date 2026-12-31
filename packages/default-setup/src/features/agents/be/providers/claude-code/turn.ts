@@ -29,7 +29,7 @@ import { requestFor, resultOf, writesPlan } from './requests.ts';
 import { rulesToRead } from './rules.ts';
 import { idOf, resuming } from './session-ref.ts';
 import { hasSession } from './sessions.ts';
-import { BYPASS, claudeModes, PLANNING } from './settings.ts';
+import { BYPASS, claudeModes, PLANNING, whyNotInto } from './settings.ts';
 import { createToolReader, textOf, type ToolReader } from './tools.ts';
 
 /**
@@ -330,7 +330,10 @@ export async function converse(
       const id = randomUUID();
       expected.push(wanted);
       untaken.set(id, wanted);
-      const why = await request({ subtype: 'set_permission_mode', mode: wanted }, id).then(() => undefined, errorMessage);
+      const why = await request({ subtype: 'set_permission_mode', mode: wanted }, id).then(
+        () => undefined,
+        (error: unknown) => whyNotInto(errorMessage(error)),
+      );
       // It was told to go into another since
       if (told !== wanted) return;
       if (why === undefined) isForbidden = false;

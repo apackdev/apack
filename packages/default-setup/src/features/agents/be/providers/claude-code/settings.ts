@@ -42,6 +42,12 @@ export const claudeModes: readonly AgentMode[] = [
   },
 ];
 
+/** Why it can't go into a mode, by what it answers as it is told to: `Cannot set permission mode to auto: …`, or `… because …` */
+export function whyNotInto(answer: string): string {
+  const why = answer.replace(/^Cannot set permission mode to \w+(: | because )/, '');
+  return `${why.charAt(0).toUpperCase()}${why.slice(1)}.`;
+}
+
 export const claudeSettings: SettingsSchema = {
   type: 'object',
   properties: {

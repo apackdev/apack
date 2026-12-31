@@ -1049,7 +1049,7 @@ describe('the mode it is in', () => {
     await settles(() => expect(told()).toEqual(['started in acceptEdits', 'started in acceptEdits']));
     expect(heard.startedOver).toEqual([]);
     await putInto(heard, 'everything');
-    const why = expect.stringContaining('Cannot set permission mode to bypassPermissions');
+    const why = 'The session was not launched with --dangerously-skip-permissions.';
     expect(heard.modes).toEqual([{ mode: 'edits', refused: { why } }]);
     work.agents.release('go');
     expect(await heard.ended).toEqual({ outcome: 'done' });
@@ -1088,8 +1088,7 @@ describe('the mode it is in', () => {
       const heard = await started('wait go then say done', 'edits');
       await settles(() => expect(heard.sessions).toHaveLength(1));
       await putInto(heard, 'auto');
-      const why = expect.stringContaining('auto mode disabled by settings');
-      expect(heard.modes).toEqual([{ mode: 'edits', refused: { why } }]);
+      expect(heard.modes).toEqual([{ mode: 'edits', refused: { why: 'Auto mode disabled by settings.' } }]);
       work.agents.release('go');
       expect(await heard.ended).toEqual({ outcome: 'done' });
     });
@@ -1129,8 +1128,7 @@ describe('the mode it is in', () => {
       // As it is changed, the turn is under way
       await settles(() => expect(heard.sessions).toHaveLength(1));
       await putInto(heard, 'everything');
-      const why = expect.stringContaining('it is disabled by settings or configuration');
-      expect(heard.modes).toEqual([{ mode: 'ask', refused: { why } }]);
+      expect(heard.modes).toEqual([{ mode: 'ask', refused: { why: 'It is disabled by settings or configuration.' } }]);
       work.agents.release('go');
       const { id, request } = await heard.asks();
       expect(request).toMatchObject({ about: 'make it', reason: KEPT });
