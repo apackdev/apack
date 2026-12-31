@@ -775,11 +775,27 @@ describe('a skill of the folder', () => {
   });
 });
 
+describe('a folder that is added', () => {
+  it.each([
+    ['is as good as the one it works in, with the skills there', false, 'done'],
+    ['is as good as that for its files alone, where it may not go by more', true, 'I heard: /tidy say done'],
+  ])('%s', async (_, isForFiles, answer) => {
+    const beside = join(dirname(work.folder), 'beside');
+    await put({ ...tidyIn(beside), [join(beside, 'notes.txt')]: 'words' });
+    const given = { addDirs: [beside], filesAlone: isForFiles ? [beside] : [], settings: { permissionMode: 'acceptEdits' } };
+    const heard = await finished(`read ${join(beside, 'notes.txt')} then write ${join(beside, 'a.txt')} words then say done`, given);
+    expect(heard.text).toBe('done');
+    await expect(heard.asks()).rejects.toThrow('asked nothing');
+    expect(await readFile(join(beside, 'a.txt'), 'utf8')).toBe('words\n');
+    expect((await finished('/tidy say done', given)).text).toBe(answer);
+  });
+});
+
 describe('what it has of its own', () => {
-  const here = (over: Partial<SessionFolder> = {}): SessionFolder => ({ cwd: work.folder, trustsRepository: true, addDirs: [], ...over });
+  const here = (over: Partial<SessionFolder> = {}): SessionFolder => ({ cwd: work.folder, ...PLAIN_SESSION, ...over });
   const namesIn = async (folder?: SessionFolder) => (await claudeCode.skillsIn(folder, signal)).skills.map(({ name }) => name);
   const agentsIn = (folder?: SessionFolder) => claudeCode.commands.agents.run([], folder, signal);
-  const LEFT_OUT = "This folder isn't trusted, so nothing of its own is listed.";
+  const LEFT_OUT = "This folder isn't trusted, so nothing of its own is listed, or of one that was added.";
 
   it('is also what the folder has for it, and what one beside that does, where it is trusted, and says so where it is not', async () => {
     const beside = join(dirname(work.folder), 'beside');
@@ -791,13 +807,18 @@ describe('what it has of its own', () => {
     expect(await agentsIn(folder)).toMatch(/^- `agent-theirs`: Is in theirs$/m);
     expect(await agentsIn(folder)).toMatch(/^- `agent-added`: Is in added$/m);
 
+    const inPart = { ...folder, filesAlone: [beside] };
+    expect((await namesIn(inPart)).filter((name) => /theirs|added/.test(name))).toEqual(['theirs', 'command-theirs']);
+    expect((await claudeCode.skillsIn(inPart, signal)).without).toBe(
+      "A folder that was added isn't trusted, so nothing of its own is listed.",
+    );
     const unknown = { ...folder, trustsRepository: false };
     expect((await namesIn(unknown)).filter((name) => /theirs|added/.test(name))).toEqual([]);
     expect((await claudeCode.skillsIn(unknown, signal)).without).toBe(LEFT_OUT);
     const agents = await agentsIn(unknown);
     expect(agents).toMatch(/^- `general-purpose`: /m);
     expect(agents).toMatch(new RegExp(`\\n\\n${LEFT_OUT}$`));
-    expect(agents).not.toMatch(/theirs|added/);
+    expect(agents).not.toMatch(/agent-(theirs|added)/);
   });
 
   it('is what its user has alone where no folder is chosen yet, with nothing said of any', async () => {
@@ -1255,7 +1276,7 @@ it('lists the memory files it finds, the user’s and those of the folder', asyn
     [join(work.folder, '.claude', 'rules', 'tests.md'), 'project'],
   ];
   const { memory } = claudeCode.commands;
-  const folder = { cwd: work.folder, trustsRepository: true, addDirs: [] };
+  const folder = { cwd: work.folder, ...PLAIN_SESSION };
   expect(await memory.run([], folder, signal)).toBe('No memory files found.');
   await put(Object.fromEntries(files.map(([file]) => [file, 'Words'])));
   const lines = files.map(([file, scope]) => `- \`${file}\` (${scope})`);
@@ -1266,7 +1287,7 @@ it('lists the memory files it finds, the user’s and those of the folder', asyn
 it('is given what the user typed after a command of its own', async () => {
   work.needsFakes();
   const { mcp, doctor } = claudeCode.commands;
-  const folder = { cwd: work.folder, trustsRepository: true, addDirs: [] };
+  const folder = { cwd: work.folder, ...PLAIN_SESSION };
   expect(await mcp.run([], folder, signal)).toBe('```text\nThe fake Claude Code was asked for: mcp list\n```');
   expect(await mcp.run(['remove', 'one'], folder, signal)).toContain('asked for: mcp remove one');
   expect(await doctor.run([], undefined, signal)).toContain('asked for: doctor');

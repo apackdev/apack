@@ -181,7 +181,7 @@ Desktop, "CLI" Claude Code in a terminal.
 its first recordings an oldest version of each agent (decision 10, written). One that is older is told nothing: the chat, the
 `/` list and the screens that check an agent say so, with the command that updates it, which goes by what installed it
 (`be/versions.ts`). Each says which version it is as it is started, so no program is started for that, unless it ends before
-it has said so: an older one may not know what it was started with. And ten changes, each by itself:
+it has said so: an older one may not know what it was started with. And these changes, each by itself:
 
 - *What Claude Code asks all the same* (written). It asks about some things in every mode, and
   [which](../references/evidence/agents-at-parity.md#what-claude-code-asks-about) was recorded. In *Edits* they are a file
@@ -222,7 +222,10 @@ it has said so: an older one may not know what it was started with. And ten chan
   which leaves out the project's instructions, skills and permission rules too, as the question says; and Codex with the word
   that none of its folders is trusted (`projects`, in the `config` a thread is started with) and with who is asked
   (`approvalPolicy`), for without that it asks before each command there. What has no turn to ask in, such as reading how
-  full a session is, runs no hook at all, and nothing of a repository's that isn't trusted.
+  full a session is, runs no hook at all, and nothing of a repository's that isn't trusted. A folder that is added to a
+  thread brings its commands and skills to Claude Code, which asks about that in its own terminal alone. It is added for its
+  files, so the app asks nothing there: where the folder has something that would run, and isn't trusted, the program is given
+  its files and no more (`additionalDirectories`), which `/add-dir` and the `/` list say.
 - *Taking a Codex thread back* (written). Codex removed `thread/rollback` in 0.156.0, by which the app cut a thread. So a
   revert, and a fork from any message but the last, ended in a notice and a new session that was told what is left. Both go
   on in a copy now, as with Claude Code, which ends with the last turn that is kept (`thread/fork` with `lastTurnId`). By
@@ -276,6 +279,11 @@ it has said so: an older one may not know what it was started with. And ten chan
 - *A wide table* (written). The box around a message cut off what was wider than it: of a table with twelve columns, a chat
   of 640 pixels showed eight, and the rest couldn't be reached (measured with the app's stylesheet on 2026-12-30). Now it
   scrolls, as the one in an editor does.
+- *What else the recordings showed* (written). The app looked for Claude Code where an old installer had put it, before it
+  looked where the one lies that is kept up to date. How full a session is was not shown, for the program writes some of its
+  counts as `~480` or `< 20`. To read that, and to put files back, ran the person's own hooks for the start and the end of a
+  session each time. Why a model refused came to the chat as the JSON that Codex passes on, and a command as the whole line of
+  the shell. And an agent could still be started as the app was closing, with nothing to end it.
 
 **Done when** each is a spec, with the fake programs where an agent is in it:
 
@@ -286,7 +294,8 @@ it has said so: an older one may not know what it was started with. And ten chan
   it, and again once that is taken back. A file that is attached is read, and the one beside it is asked about. The line in
   which the app puts a page says that it was composed.
 - A first turn in a repository with a hook starts no process before the answer, which an end-to-end test gives. A second one
-  does not ask again, and nobody is asked about a repository with nothing to run.
+  does not ask again, and nobody is asked about a repository with nothing to run. A folder that is added brings its files
+  alone, where it has something that would run and nobody trusts it.
 - A Codex thread that was taken back, or gone on with from the middle, knows what is left and nothing else.
 - Codex answers a question that belongs to no thread, given only options that its `exec` has.
 - The turns of a session that was begun here add up to its last total, tokens and cost, and one after a fork or a cut counts

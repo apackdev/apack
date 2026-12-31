@@ -1,6 +1,7 @@
 // Whether an agent may go by what the repository it works in names: programs that run as it starts, and settings that could do
 // harm. Its user says so once for a repository, and Git goes by the same word (`sourceControl/be/trust.ts`). Until then a turn
-// asks before it starts, and whatever is done with a session outside a turn goes without.
+// asks before it starts, and whatever is done with a session outside a turn goes without. Nobody is asked about a folder that
+// is added to a session: it was added for its files, and until it is trusted the agent has those alone.
 import * as path from 'node:path';
 import { redactSecretText } from '@apackdev/sdk/utils/pure';
 import { realPathOf } from '#features/code/be/utils/real-path.ts';
@@ -49,11 +50,23 @@ export async function trustsRepository(session: SessionMakings): Promise<boolean
   return (await providerOf(session.provider).namedIn(session.cwd!)).length === 0;
 }
 
+/** The folders that are added to a session whose files alone its agent is to have, for it would go by more there, and they aren't trusted */
+export async function forFilesAlone({ provider, addDirs = [] }: SessionMakings): Promise<string[]> {
+  const { namedInAdded } = providerOf(provider);
+  if (!namedInAdded) return [];
+  const areFor = addDirs.map(async (folder) => {
+    const { repository } = await placeOf({ cwd: folder });
+    return !isTrusted(repository) && (await namedInAdded(folder)).length > 0;
+  });
+  const isFor = await Promise.all(areFor);
+  return addDirs.filter((_, index) => isFor[index]);
+}
+
 /**
  * Whose files a session's agent works in. A folder that is in no repository stands for itself. Rejects once the app is closing:
  * what the files name is asked of the agent, which may be started for it
  */
-async function placeOf({ cwd }: SessionMakings): Promise<Pick<RepositoryRequest, 'repository' | 'folder' | 'isInRepository'>> {
+async function placeOf({ cwd }: Pick<SessionMakings, 'cwd'>): Promise<Pick<RepositoryRequest, 'repository' | 'folder' | 'isInRepository'>> {
   const stopped = untilStopped();
   const checkout = await checkoutOf(cwd!);
   const folder = checkout?.root ?? (await realPathOf(cwd!));

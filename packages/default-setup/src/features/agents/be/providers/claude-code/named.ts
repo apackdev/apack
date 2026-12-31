@@ -32,6 +32,9 @@ const HARMLESS_IN_HEADERS = namesIn(`
   paths license compatibility metadata title version author category tags
 `);
 
+/** The settings it takes from a folder that is added to a session, by its documentation. That one's hooks and servers it leaves alone */
+const SETTINGS_OF_ADDED = namesIn('enabledPlugins extraKnownMarketplaces');
+
 /** The most things in a folder of commands that are looked at */
 const MOST = 5_000;
 
@@ -39,13 +42,6 @@ export async function namedIn(cwd: string): Promise<NamedByRepository[]> {
   const folder = await realPathOf(cwd);
   const checkout = await checkoutOf(folder);
   const home = await realPathOf(os.homedir());
-  const usersOwn = await Promise.all([path.join(home, '.claude'), configFolder()].map(realPathOf));
-  /** Where folders keep what is for it, but for those that are its user's own */
-  const claudeFolders = async (folders: Array<string | undefined>): Promise<string[]> => {
-    const found = [...new Set(folders)].flatMap((each) => (each === undefined ? [] : [path.join(each, '.claude')]));
-    const real = await Promise.all(found.map(realPathOf));
-    return found.filter((_, index) => !usersOwn.includes(real[index]!));
-  };
 
   const shared = await claudeFolders([folder]);
   const local = await claudeFolders([folder, checkout?.root, checkout?.main]);
@@ -55,9 +51,27 @@ export async function namedIn(cwd: string): Promise<NamedByRepository[]> {
     ...shared.map((each) => namedInJson(path.join(each, 'settings.json'), namedBySetting)),
     ...local.map((each) => namedInJson(path.join(each, 'settings.local.json'), namedBySetting)),
     ...above.map((each) => namedInJson(path.join(each, '.mcp.json'), namedByServers)),
-    ...inCheckout.flatMap((each) => [ofCommands(path.join(each, 'commands')), ofSkills(path.join(each, 'skills'))]),
+    ...inCheckout.flatMap(ofCommandsAndSkills),
   ]);
   return found.flat();
+}
+
+/** What it would take from a folder that is added to a session: from that one, and from none above it */
+export async function namedInAdded(folder: string): Promise<NamedByRepository[]> {
+  const namedBy = (key: string, value: unknown) => (SETTINGS_OF_ADDED.has(key) ? namedBySetting(key, value) : []);
+  const found = (await claudeFolders([await realPathOf(folder)])).flatMap((each) => [
+    ...['settings.json', 'settings.local.json'].map((name) => namedInJson(path.join(each, name), namedBy)),
+    ...ofCommandsAndSkills(each),
+  ]);
+  return (await Promise.all(found)).flat();
+}
+
+/** Where folders keep what is for it, but for those that are its user's own */
+async function claudeFolders(folders: Array<string | undefined>): Promise<string[]> {
+  const usersOwn = await Promise.all([path.join(os.homedir(), '.claude'), configFolder()].map(realPathOf));
+  const found = [...new Set(folders)].flatMap((each) => (each === undefined ? [] : [path.join(each, '.claude')]));
+  const real = await Promise.all(found.map(realPathOf));
+  return found.filter((_, index) => !usersOwn.includes(real[index]!));
 }
 
 // ─── Settings and servers ────────────────────────────────────────────────────
@@ -93,6 +107,11 @@ const ofHooks = (event: string, matchers: unknown): Named[] =>
     .map((hook) => ({ what: `Hook ${event}`, value: asTyped(hook) }));
 
 // ─── Commands and skills ─────────────────────────────────────────────────────
+
+const ofCommandsAndSkills = (claudeFolder: string): Array<Promise<NamedByRepository[]>> => [
+  ofCommands(path.join(claudeFolder, 'commands')),
+  ofSkills(path.join(claudeFolder, 'skills')),
+];
 
 async function ofCommands(folder: string): Promise<NamedByRepository[]> {
   const { files, isAll } = await markdownIn(folder);

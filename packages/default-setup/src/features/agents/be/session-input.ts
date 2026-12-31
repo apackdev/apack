@@ -4,7 +4,7 @@ import { cliService } from '#features/code/be/services/cli.ts';
 import type { SessionFolder, SessionInput } from './provider.ts';
 import { sessionById } from './repository.ts';
 import { settingsNow, type SessionMakings } from './session-settings.ts';
-import { trustsRepository } from './trust.ts';
+import { forFilesAlone, trustsRepository } from './trust.ts';
 import { untilStopped } from './until-stopped.ts';
 import type { AgentSession } from '../entities.ts';
 
@@ -13,12 +13,13 @@ export async function inputOf(session: AgentSession): Promise<Omit<SessionInput,
   const stopped = untilStopped();
   const { id, thread, cwd, addDirs = [], allowedTools = [] } = session;
   const instructions = query.ids(thread).ofType('Thread').first(['instructions'])?.instructions;
-  const isTrusted = await trustsRepository(session);
+  const [isTrusted, filesAlone] = await Promise.all([trustsRepository(session), forFilesAlone(session)]);
   stopped.throwIfAborted();
   return {
     cwd: cwd!,
     trustsRepository: isTrusted,
     addDirs,
+    filesAlone,
     allowedTools,
     ...(instructions && { instructions }),
     settings: () => {
@@ -36,5 +37,6 @@ export const folderOf = ({ cwd, asksFolder }: Pick<SessionMakings, 'cwd' | 'asks
 export async function sessionFolderOf(session: SessionMakings): Promise<SessionFolder | undefined> {
   const cwd = folderOf(session);
   if (!cwd) return undefined;
-  return { cwd, trustsRepository: await trustsRepository({ ...session, cwd }), addDirs: session.addDirs ?? [] };
+  const [isTrusted, filesAlone] = await Promise.all([trustsRepository({ ...session, cwd }), forFilesAlone(session)]);
+  return { cwd, trustsRepository: isTrusted, addDirs: session.addDirs ?? [], filesAlone };
 }

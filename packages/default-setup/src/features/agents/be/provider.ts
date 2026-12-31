@@ -41,6 +41,8 @@ export interface AgentProvider {
    * that run by themselves, and settings that could do harm. Found with nothing of that started. Rejects where it can't be
    */
   namedIn(cwd: string): Promise<NamedByRepository[]>;
+  /** The same of a folder that is added to a session, for an agent that takes more from one than its files */
+  namedInAdded?(folder: string): Promise<NamedByRepository[]>;
   /** What else it does without, where it is started without that (`trustsRepository`): the rest of a sentence that begins with its name */
   readonly doesWithout: string;
 
@@ -144,6 +146,8 @@ export interface SessionInput extends Grants {
   cwd: string;
   /** Whether it may go by what the repository there names (`trust.ts`). It is started without that otherwise */
   trustsRepository: boolean;
+  /** Those of `addDirs` that it is given for their files alone, as it may not go by what they name */
+  filesAlone: string[];
   /** Added to the agent's own instructions */
   instructions?: string;
   /** What it is set to as of now: the user may change it while a turn runs */
@@ -153,7 +157,7 @@ export interface SessionInput extends Grants {
 export type SessionAt = SessionInput & { ref: string };
 
 /** Where a session works, or would. What its agent has there depends on all of it */
-export type SessionFolder = Pick<SessionInput, 'cwd' | 'trustsRepository' | 'addDirs'>;
+export type SessionFolder = Pick<SessionInput, 'cwd' | 'trustsRepository' | 'addDirs' | 'filesAlone'>;
 
 /** What is left of a session that was cut */
 export interface SessionLeft {

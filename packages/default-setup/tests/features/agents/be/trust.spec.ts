@@ -8,15 +8,16 @@ import { forgetDistrust } from '#features/agents/be/agents.ts';
 import { agentAttention } from '#features/agents/be/attention.ts';
 import { agentCommands } from '#features/agents/be/commands.ts';
 import { fork } from '#features/agents/be/fork.ts';
-import { sessionsOf } from '#features/agents/be/repository.ts';
+import { changeSession, sessionsOf } from '#features/agents/be/repository.ts';
 import { inputOf } from '#features/agents/be/session-input.ts';
 import { slash } from '#features/agents/be/slash.ts';
 import { requestForTrust } from '#features/agents/be/trust.ts';
 import { endAllTurns, endTurn, isHeld } from '#features/agents/be/turn.ts';
 import type { RepositoryRequest } from '#features/agents/be/types.ts';
 import { agentViews } from '#features/agents/be/views.ts';
-import { trustedRepositories } from '#features/sourceControl/be/trust.ts';
+import { rememberTrust, trustedRepositories } from '#features/sourceControl/be/trust.ts';
 import { threadQueries } from '#features/threads/be/repository/index.ts';
+import { transact } from '#generated/ears.ts';
 import type { AgentId } from '../../../_support/agent-programs.ts';
 import { agentsAtWork, toldTo } from './_support/agents-at-work.ts';
 import {
@@ -32,7 +33,7 @@ import {
   toldWhile,
   type Chat,
 } from './_support/chats.ts';
-import { claudeFilesOf, put, THEIRS, theirsIn, tracesIn, type Traces } from './_support/named-programs.ts';
+import { claudeFilesOf, put, skillIn, THEIRS, theirsIn, tracesIn, type Traces } from './_support/named-programs.ts';
 import { repositoryAt, type RepositoryFolder } from './_support/repository-folder.ts';
 
 const work = agentsAtWork();
@@ -365,6 +366,37 @@ describe('Claude Code', () => {
     expect(await foundIn(one)).toEqual(withoutThem);
     slash({ threadId: one.thread, agent: provider.id, name: 'skills', text: '' }, scope);
     await settles(() => expect(threadQueries.messages(one.thread).at(-1)?.text).toMatch(new RegExp(`\\n\\n${withoutThem.without}$`)));
+  });
+
+  it('has the files alone of a folder that is added, where it would go by more there and nobody trusts it, and says so', async () => {
+    const [daring, harmless] = ['daring', 'harmless'].map((name) => join(dirname(work.folder), name)) as [string, string];
+    const skillsIn = (folder: string) => join(folder, '.claude', 'skills');
+    await put({
+      ...skillIn(skillsIn(daring), 'dare', 'Dares', 'say dared', 'allowed-tools: Bash(make:*)\n'),
+      ...skillIn(skillsIn(harmless), 'tidy', 'Tidies', 'say tidied'),
+    });
+    await repositoryAt(daring);
+    const one = chatWith(work, provider);
+    transact(() => changeSession(one.session().id, { addDirs: [daring, harmless] }));
+    /** How it was given them as it took a turn, and what it says that it has there */
+    const given = async () => {
+      one.say('say one');
+      expect(await one.quiet()).toMatchObject({ state: 'done' });
+      const turns = work.agents.journal().flatMap(({ args = [] }) => (args.includes('--replay-user-messages') ? [args] : []));
+      const { skills, without } = await agentCommands.findSkills({ threadId: one.thread }, scope);
+      return {
+        args: turns.at(-1)!.filter((arg) => [daring, harmless].some((folder) => arg.includes(folder))),
+        skills: skills.map(({ name }) => name).filter((name) => name === 'dare' || name === 'tidy'),
+        without,
+      };
+    };
+    expect(await given()).toEqual({
+      args: [JSON.stringify({ permissions: { additionalDirectories: [daring] } }), harmless],
+      skills: ['tidy'],
+      without: "A folder that was added isn't trusted, so nothing of its own is listed.",
+    });
+    rememberTrust(join(daring, '.git'));
+    expect(await given()).toEqual({ args: [daring, harmless], skills: ['dare', 'tidy'], without: undefined });
   });
 
   it('goes without it where it says how full a session is, which nobody is asked about first', async () => {

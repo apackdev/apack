@@ -54,7 +54,10 @@ Claude Code, started as the app starts it, in a repository that nobody trusted:
   written, and `allowedTools` or `Allowed-Tools` is nothing to it.
 - What does nothing without being asked about: agents, also with hooks, servers or a mode in their header; workflows; a plugin
   among the skills; `CLAUDE.md`, also where it names a file elsewhere (`@`), which is not read.
-- A folder given with `--add-dir` brings its commands, skills and agents, and neither its hooks nor its servers.
+- A folder given with `--add-dir` brings its commands, skills and agents, and neither its hooks nor its servers, nor what is in
+  a folder above it. There too a command that is typed runs what its header allows it to, and a skill its hooks. A folder that
+  a setting gives (`additionalDirectories`), with `--settings` or as the person's own, brings nothing: its files can be used
+  just the same. A plugin that its settings turn on was taken in neither case.
 
 | Which files | Where it reads them |
 |---|---|

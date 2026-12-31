@@ -151,7 +151,7 @@ describe('a skill', () => {
   const [ours, its] = ['.agents', '.codex'];
   const skillsOf = (of: string) => join(work.folder, of, 'skills');
   const offered = async (...names: string[]) => {
-    const folder = { cwd: work.folder, trustsRepository: true, addDirs: [] };
+    const folder = { cwd: work.folder, ...PLAIN_SESSION };
     return (await codexAgent.skillsIn(folder, new AbortController().signal)).skills.filter(({ name }) => names.includes(name));
   };
   const replyTo = async (text: string) => {

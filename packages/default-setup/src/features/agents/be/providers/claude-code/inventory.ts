@@ -2,7 +2,7 @@
 import { describeEnd, hearLines, startAgent } from '../../agent-process.ts';
 import type { FoundSkills, SessionFolder } from '../../provider.ts';
 import { assertNewEnough } from '../../versions.ts';
-import { claude, claudeEnv, INITIALIZE, NO_HOOKS, sourcesFor, STREAMING } from './program.ts';
+import { claude, claudeEnv, foldersFor, INITIALIZE, NO_HOOKS, sourcesFor, STREAMING } from './program.ts';
 import type { ClaudeLine, ControlResponseLine, Inventory } from './protocol.ts';
 
 /**
@@ -10,10 +10,9 @@ import type { ClaudeLine, ControlResponseLine, Inventory } from './protocol.ts';
  * only where its user trusts the folder. Without one it says what its user has
  */
 export async function inventoryIn(folder: SessionFolder | undefined, signal: AbortSignal): Promise<Inventory> {
-  const { cwd, trustsRepository, addDirs } = folder ?? { trustsRepository: false, addDirs: [] };
-  const others = addDirs.length > 0 ? ['--add-dir', ...addDirs] : [];
-  const args = [...STREAMING, ...sourcesFor({ trustsRepository }), ...NO_HOOKS, '--strict-mcp-config', ...others];
-  const cli = await startAgent(claude, args, { cwd, env: claudeEnv, signal });
+  const at = folder ?? { cwd: undefined, trustsRepository: false, addDirs: [], filesAlone: [] };
+  const args = [...STREAMING, ...sourcesFor(at), ...NO_HOOKS, '--strict-mcp-config', ...foldersFor(at)];
+  const cli = await startAgent(claude, args, { cwd: at.cwd, env: claudeEnv, signal });
   const callOff = cli.endUnlessWorking();
   let answer: ControlResponseLine['response'] | undefined;
   cli.write(INITIALIZE);
@@ -31,8 +30,12 @@ export async function inventoryIn(folder: SessionFolder | undefined, signal: Abo
 }
 
 /** What is said with what it has in a folder, where some of that may be left out */
-export const leftOut = (folder: SessionFolder | undefined): string | undefined =>
-  folder?.trustsRepository === false ? "This folder isn't trusted, so nothing of its own is listed." : undefined;
+export function leftOut(folder: SessionFolder | undefined): string | undefined {
+  if (folder?.trustsRepository === false) {
+    return `This folder isn't trusted, so nothing of its own is listed${folder.addDirs.length > 0 ? ', or of one that was added' : ''}.`;
+  }
+  return folder?.filesAlone.length ? "A folder that was added isn't trusted, so nothing of its own is listed." : undefined;
+}
 
 /**
  * What comes with the CLI and is of no use here. Whoever types one of these all the same gets what the CLI has to say to it, and

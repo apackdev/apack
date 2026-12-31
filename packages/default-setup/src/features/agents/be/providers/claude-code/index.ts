@@ -6,7 +6,7 @@ import { claudeCommands } from './commands.ts';
 import { claudeConfig } from './config.ts';
 import { windowIn } from './context.ts';
 import { skillsIn } from './inventory.ts';
-import { namedIn } from './named.ts';
+import { namedIn, namedInAdded } from './named.ts';
 import { claude, claudeEnv, NO_HOOKS, sourcesFor, USER_ALONE } from './program.ts';
 import { copyOf, idOf, resuming } from './session-ref.ts';
 import { hasReply, listSessions, readSession, renameSession } from './sessions.ts';
@@ -23,6 +23,7 @@ export const claudeCode: AgentProvider = {
     'does nearly everything without asking. It still asks before a command that could remove your home folder or the whole disk, and where your own permission rules say so',
   towardsGoal: bypass,
   namedIn,
+  namedInAdded,
   doesWithout: 'leaves out the instructions, skills and permission rules there too',
   start: startTurn,
   compact: ({ words, ...session }, sink) =>

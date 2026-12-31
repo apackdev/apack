@@ -169,7 +169,7 @@ type TurnOver = Partial<Omit<TurnInput, 'settings'>> & { settings?: Record<strin
 export const PIXEL = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 
 /** What a session or a turn has where nothing is said of it */
-export const PLAIN_SESSION = { trustsRepository: true, addDirs: [], allowedTools: [] };
+export const PLAIN_SESSION = { trustsRepository: true, addDirs: [], filesAlone: [], allowedTools: [] };
 export const PLAIN_TURN = { ...PLAIN_SESSION, composed: false, images: [], files: [], plan: false };
 
 /** A listener, and what it has heard */

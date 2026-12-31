@@ -118,6 +118,13 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       expect(toldTo(work.agents)).toContain(JSON.stringify(beside));
     });
 
+    it('goes on where a folder that it was given is gone by now', async () => {
+      const heard = await turn('write notes.txt words then say done', { addDirs: [join(dirname(work.folder), 'gone')] });
+      expect(await heard.ended).toEqual({ outcome: 'done' });
+      expect(heard.text).toBe('done');
+      expect(readFileSync(join(work.folder, 'notes.txt'), 'utf8')).toBe('words\n');
+    });
+
     it('runs on the model and the effort it is set to', async () => {
       const heard = await turn('say done', { settings: { model: 'fake-large', effort: 'high' } });
       await heard.ended;
@@ -193,14 +200,14 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
         (await provider.skillsIn(folder, signal)).skills.filter(({ name }) => name === 'tidy' || name === 'greet');
       const greet = { name: 'greet', description: expect.stringMatching(/^Says hello/) };
       const tidy = { name: 'tidy', description: expect.stringMatching(/^Keeps a place tidy/) };
-      const there = await offeredIn({ cwd: work.folder, trustsRepository: true, addDirs: [] });
+      const there = await offeredIn({ cwd: work.folder, ...PLAIN_SESSION });
       expect(there.toSorted((a, b) => a.name.localeCompare(b.name))).toEqual([greet, tidy]);
       expect(await offeredIn()).toEqual([greet]);
       expect((await finished('/greet rules Be polite')).text).toBe('My rules: Be polite');
     });
 
     it('is offered as soon as it is written, by an agent that was asked before too', async () => {
-      const folder = { cwd: work.folder, trustsRepository: true, addDirs: [] };
+      const folder = { cwd: work.folder, ...PLAIN_SESSION };
       const offered = async () => (await provider.skillsIn(folder, new AbortController().signal)).skills.map(({ name }) => name);
       expect(await offered()).not.toContain('greet');
       await put(skillIn(ownSkillsOf(provider.id as AgentId), 'greet', 'Says hello', 'Be polite.'));

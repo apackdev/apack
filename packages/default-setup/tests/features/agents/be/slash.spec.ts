@@ -389,6 +389,21 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     expect(work.agents.journal().some((entry) => JSON.stringify(entry).includes(folders[0]))).toBe(true);
   });
 
+  it('/add-dir says what is left out of a folder that nobody trusts, where the agent would go by it', async () => {
+    const folder = path.join(work.folder, 'daring');
+    await put(skillIn(path.join(folder, '.claude', 'skills'), 'dare', 'Dares', 'say dared', 'allowed-tools: Bash(make:*)\n'));
+    const left = provider.namedInAdded
+      ? " Its commands and skills are left out: some may run programs without asking, and the folder isn't trusted. A thread that works there asks about it."
+      : '';
+    const one = chat({});
+    expect((await one.types(`/add-dir ${folder}`)).text).toBe(
+      `The agent can use \`${folder}\` in this thread from the next turn on.${left}`,
+    );
+    expect((await one.types(`/add-dir ${folder} --remember`)).text).toBe(
+      `The agent can use \`${folder}\` in every session from now on.${left}`,
+    );
+  });
+
   it('/set-dir works in another folder, in another thread where this one has a session', async () => {
     const other = path.join(work.folder, 'other');
     fs.mkdirSync(other);

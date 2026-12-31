@@ -27,6 +27,7 @@ import { folderOf, inputOf, sessionFolderOf } from './session-input.ts';
 import type { SessionMakings } from './session-settings.ts';
 import { findNamed, isUnused, startThreadWith, takeOver, threadsBySession } from './sessions.ts';
 import { settingsOf } from './settings-schema.ts';
+import { forFilesAlone } from './trust.ts';
 import { assertFree, takeNext } from './turn.ts';
 
 /** Where a command is said, and what it may say and show meanwhile */
@@ -349,12 +350,16 @@ const everyAgents: Readonly<Record<string, SlashCommand>> = {
       if (!typed) throw new NotItsUsage();
       const folder = folderTyped(typed, folderOf(session));
       transact(() => changeSession(id, { addDirs: [...new Set([...(session.addDirs ?? []), folder])] }));
-      if (typed === text) return `The agent can use \`${folder}\` in this thread from the next turn on.`;
+      const isForFiles = (await forFilesAlone({ ...session, addDirs: [folder] })).length > 0;
+      const but = isForFiles
+        ? " Its commands and skills are left out: some may run programs without asking, and the folder isn't trusted. A thread that works there asks about it."
+        : '';
+      if (typed === text) return `The agent can use \`${folder}\` in this thread from the next turn on.${but}`;
 
       const { config } = providerOf(session.provider);
       const known = await config.read(config.folders);
       await config.write(config.folders, [...new Set([...(Array.isArray(known) ? (known as unknown[]) : []), folder])]);
-      return `The agent can use \`${folder}\` in every session from now on.`;
+      return `The agent can use \`${folder}\` in every session from now on.${but}`;
     },
   },
 

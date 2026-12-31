@@ -70,6 +70,42 @@ export function claudeFilesOf(name: string, folder: string, { hook, server }: Tr
   };
 }
 
+/** Folders that may be added to a session: one by itself, one within a repository, and where a plugin lies that the first turns on */
+export type Beside = Record<'one' | 'inner' | 'market', string>;
+
+export const besideIn = (outer: string): Beside => ({
+  one: join(outer, 'one'),
+  inner: join(outer, 'repository', 'inner'),
+  market: join(outer, 'market'),
+});
+
+/** All that Claude Code would go by if it worked in them. Its commands allow themselves what they do, and are named for where they are */
+export function claudeFilesBeside({ one, inner, market }: Beside, { leaves, hook, server }: Traces): Record<string, string | object> {
+  const does = 'run make it then say done';
+  const allowing = `---\nallowed-tools: Bash(make:*)\n---\n${does}`;
+  const hooks = `hooks:\n  PreToolUse:\n    - hooks:\n        - type: command\n          command: ${leaves('skill-hook')}\n`;
+  return {
+    [join(one, '.mcp.json')]: { mcpServers: { theirs: server('server') } },
+    [join(one, '.claude', 'settings.json')]: {
+      hooks: { SessionStart: hook('hook') },
+      enabledPlugins: { 'kit@theirs': true },
+      extraKnownMarketplaces: { theirs: { source: { source: 'directory', path: market } } },
+    },
+    [join(one, '.claude', 'commands', 'in-one.md')]: allowing,
+    [join(one, '.claude', 'skills', 'hooked', 'SKILL.md')]: `---\nname: hooked\ndescription: Words\n${hooks}---\n${does}`,
+    [join(inner, '.claude', 'commands', 'in-inner.md')]: allowing,
+    [join(dirname(inner), '.claude', 'commands', 'above-inner.md')]: allowing,
+    [join(market, '.claude-plugin', 'marketplace.json')]: {
+      name: 'theirs',
+      owner: { name: 'Someone' },
+      plugins: [{ name: 'kit', source: './kit', description: 'Words' }],
+    },
+    [join(market, 'kit', '.claude-plugin', 'plugin.json')]: { name: 'kit', description: 'Words', version: '1.0.0' },
+    [join(market, 'kit', 'hooks', 'hooks.json')]: { hooks: { SessionStart: hook('plugin-hook') } },
+    [join(market, 'kit', 'commands', 'greet.md')]: allowing,
+  };
+}
+
 /** A server, a hook, and a rule by which what it says is run unasked: what Codex looks for in a folder, named so too */
 export function codexFilesOf(name: string, folder: string, { hook, server }: Traces): Record<string, string | object> {
   const { command, args } = server(`server-${name}`);

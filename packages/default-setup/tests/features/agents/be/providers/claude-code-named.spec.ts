@@ -4,10 +4,22 @@ import { mkdir, symlink } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { REDACTED } from '@apackdev/sdk/utils/pure';
-import { namedIn } from '#features/agents/be/providers/claude-code/named.ts';
+import { namedIn, namedInAdded } from '#features/agents/be/providers/claude-code/named.ts';
 import { entriesOf } from '../../../../_support/recorded-agents.ts';
 import { agentsAtWork } from '../_support/agents-at-work.ts';
-import { claudeFilesOf, COMMANDS, placesIn, put, tracesIn, WAYS, writtenSo, type Places, type Traces } from '../_support/named-programs.ts';
+import {
+  besideIn,
+  claudeFilesBeside,
+  claudeFilesOf,
+  COMMANDS,
+  placesIn,
+  put,
+  tracesIn,
+  WAYS,
+  writtenSo,
+  type Places,
+  type Traces,
+} from '../_support/named-programs.ts';
 import { repositoryAt } from '../_support/repository-folder.ts';
 
 const work = agentsAtWork();
@@ -54,6 +66,30 @@ describe('all that ran something with nobody asked', () => {
     });
     expect(taken.length).toBeGreaterThan(5);
     expect(filesOf(await namedIn(at[name]))).toEqual(taken.sort());
+  });
+
+  it('is named from a folder that is added too, and nothing that it leaves alone there, or above', async () => {
+    const at = besideIn(work.folder);
+    const [shared, local] = [join(at.one, '.claude', 'settings.json'), join(at.inner, '.claude', 'settings.local.json')];
+    await put({ ...claudeFilesBeside(at, programs), [local]: { enabledPlugins: { 'kit@theirs': true }, hooks: {} } });
+    const { notes, commands } = recorded('what it takes from a folder that is added, and may do there, by the option for that');
+    expect(new Set(notes.flatMap(({ ran }) => ran))).toEqual(new Set(['skill-hook']));
+    const files = {
+      'in-one': join(at.one, '.claude', 'commands', 'in-one.md'),
+      hooked: join(at.one, '.claude', 'skills', 'hooked', 'SKILL.md'),
+      'in-inner': join(at.inner, '.claude', 'commands', 'in-inner.md'),
+      'above-inner': join(dirname(at.inner), '.claude', 'commands', 'above-inner.md'),
+    };
+    const taken = Object.entries(files).flatMap(([name, file]) => (commands.includes(name) ? [file] : []));
+    expect(taken).toHaveLength(3);
+
+    const [ofOne, ofInner] = [await namedInAdded(at.one), await namedInAdded(at.inner)];
+    // Its documentation says that it turns on a plugin which such a folder's settings name
+    expect(filesOf([...ofOne, ...ofInner])).toEqual([...taken, shared, local].sort());
+    expect(ofOne.filter(({ file }) => file === shared).map(({ what }) => what)).toEqual([
+      'Setting enabledPlugins',
+      'Setting extraKnownMarketplaces',
+    ]);
   });
 
   it('is named whichever way a command or a skill says that it may', async () => {
@@ -171,7 +207,7 @@ describe('what is named', () => {
     await repositoryAt(await mkdir(project, { recursive: true }).then(() => project));
     await put(claudeFilesOf('home', work.folder, programs, 'allowed-tools: Bash\n'));
     expect(await namedIn(project)).toEqual([]);
-    expect(await namedIn(work.folder)).toEqual([]);
+    for (const named of [namedIn, namedInAdded]) expect(await named(work.folder)).toEqual([]);
 
     // The folder its settings are in may be another
     vi.stubEnv('CLAUDE_CONFIG_DIR', join(project, '.claude'));

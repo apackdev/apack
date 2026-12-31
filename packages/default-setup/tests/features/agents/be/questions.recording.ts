@@ -26,6 +26,8 @@ import {
   type HeardTurn,
 } from './_support/agents-at-work.ts';
 import {
+  besideIn,
+  claudeFilesBeside,
   claudeFilesOf,
   codexFilesOf,
   COMMANDS,
@@ -546,6 +548,35 @@ describe('Claude Code, asked', () => {
       await talk(args, [message(said)]);
       await tell(said);
     }
+  });
+
+  const byOption = (...folders: string[]) => ['--add-dir', ...folders];
+  const bySetting = (...folders: string[]) => ['--settings', JSON.stringify({ permissions: { additionalDirectories: folders } })];
+
+  it.each<[how: string, give: (one: string, another: string) => string[] | Promise<string[]>]>([
+    ['by the option for that', byOption],
+    ['by a setting', bySetting],
+    ['by a setting, with another one by the option', (one, another) => [...bySetting(one), ...byOption(another)]],
+    [
+      'by a setting of its user',
+      async (...folders) => {
+        await put({ [join(process.env.CLAUDE_CONFIG_DIR!, 'settings.json')]: { permissions: { additionalDirectories: folders } } });
+        return [];
+      },
+    ],
+  ])('what it takes from a folder that is added, and may do there, %s', async (_, give) => {
+    const programs = await traces();
+    const at = besideIn(elsewhere());
+    await put({ ...claudeFilesBeside(at, programs), [join(at.one, 'notes.txt')]: 'words' });
+    await repositoryAt(dirname(at.inner));
+    const args = await give(at.one, at.inner);
+    for (const typed of ['/in-one', '/hooked', '/in-inner', '/above-inner', '/kit:greet']) {
+      await talk(args, [message(typed)]);
+      await programs.tell(typed);
+    }
+    const does = (file: string) => `read ${join(at.one, 'notes.txt')} then write ${join(at.one, file)} words then say done`;
+    await talk(args, [message(does('a.txt'))]);
+    await talk(['--permission-mode', 'acceptEdits', ...args], [message(does('b.txt'))]);
   });
 
   it.each([

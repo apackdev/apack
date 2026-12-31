@@ -53,6 +53,15 @@ export const USER_ALONE = ['--setting-sources', 'user'];
 
 export const sourcesFor = ({ trustsRepository }: Pick<SessionInput, 'trustsRepository'>): string[] => (trustsRepository ? [] : USER_ALONE);
 
+/**
+ * Has it use the folders that are added, and go by the skills, commands and agents there. One it is to have for its files alone
+ * it is given by a setting (`turn.ts`)
+ */
+export function foldersFor({ addDirs, filesAlone }: Pick<SessionInput, 'addDirs' | 'filesAlone'>): string[] {
+  const folders = addDirs.filter((folder) => !filesAlone.includes(folder));
+  return folders.length > 0 ? ['--add-dir', ...folders] : [];
+}
+
 /** Has it run no hooks, for what is no turn: its user's own are for the sessions they work in */
 export const NO_HOOKS = ['--settings', JSON.stringify({ disableAllHooks: true })];
 

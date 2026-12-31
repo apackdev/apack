@@ -8,7 +8,7 @@ import { promptText } from '../../prompts.ts';
 import type { RunningTurn, TurnEnd, TurnImage, TurnInput, TurnSink } from '../../provider.ts';
 import { assertNewEnough } from '../../versions.ts';
 import { delayOf } from './delays.ts';
-import { claude, claudeEnv, INITIALIZE, sourcesFor, STREAMING } from './program.ts';
+import { claude, claudeEnv, foldersFor, INITIALIZE, sourcesFor, STREAMING } from './program.ts';
 import type {
   AssistantLine,
   ClaudeLine,
@@ -70,14 +70,16 @@ export async function startTurn(turn: TurnInput, sink: TurnSink): Promise<Runnin
   const { model, effort, worktree } = turn.settings();
   const advice = await promptText(turn.plan ? 'advice-planning' : 'advice-editing');
   const instructions = [turn.instructions, advice].filter(Boolean).join('\n\n');
+  const { filesAlone } = turn;
   const allow = [...turn.allowedTools, ...turn.files.flatMap(rulesToRead)];
+  const permissions = { ...(allow.length > 0 && { allow }), ...(filesAlone.length > 0 && { additionalDirectories: filesAlone }) };
   const args = [
     ...sourcesFor(turn),
     ...(model ? ['--model', String(model)] : []),
     ...(effort ? ['--effort', String(effort)] : []),
-    ...(allow.length > 0 ? ['--settings', JSON.stringify({ permissions: { allow } })] : []),
+    ...(Object.keys(permissions).length > 0 ? ['--settings', JSON.stringify({ permissions })] : []),
     ...(instructions ? ['--append-system-prompt', instructions] : []),
-    ...(turn.addDirs.length > 0 ? ['--add-dir', ...turn.addDirs] : []),
+    ...foldersFor(turn),
   ];
   const afresh: Opening = { args: [...args, ...(worktree ? ['--worktree'] : [])], ...tellingOf(turn, turn.history) };
   const goesOn = ref !== undefined && (await hasSession({ ref: idOf(ref), cwd }));

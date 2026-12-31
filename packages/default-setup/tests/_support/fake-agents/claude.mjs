@@ -465,7 +465,11 @@ function converse() {
   /** What is left to do of the script after the last step that took a tool, from where its model goes on as it is asked again */
   let left = [];
 
-  const folders = [process.cwd(), ...optionsOf('--add-dir')];
+  const folders = [
+    process.cwd(),
+    ...optionsOf('--add-dir'),
+    ...[ownSettings(), settingsGiven()].flatMap(({ permissions }) => permissions?.additionalDirectories ?? []),
+  ];
   /** What it was allowed, by its settings as it was started and with an answer since. A pattern's signs are not escaped here */
   const rules = new Set((settingsGiven().permissions?.allow ?? []).map((rule) => rule.replace(/\\(.)/g, '$1')));
 
