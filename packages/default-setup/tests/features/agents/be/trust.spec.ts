@@ -336,9 +336,8 @@ describe('Claude Code', () => {
         env: {
           ADDRESS: 'https://user:hunter2@example.com',
           API_KEY: 'hunter2',
-          API_KEYS_PROD: 'hunter2',
           GIT_CONFIG_KEY_0: 'core.sshCommand',
-          KEYBOARD_LAYOUT: 'us',
+          KEYSTORE_PASS: 'hunter2',
         },
         apiKeyHelper: `bin/key ${'x'.repeat(1_000)}`,
       },
@@ -351,9 +350,8 @@ describe('Claude Code', () => {
     expect(names).toEqual([
       { what: 'Variable ADDRESS', value: expect.stringMatching(/^https:.*example\.com$/), file: settings },
       { what: 'Variable API_KEY', value: REDACTED, file: settings },
-      { what: 'Variable API_KEYS_PROD', value: REDACTED, file: settings },
       { what: 'Variable GIT_CONFIG_KEY_0', value: 'core.sshCommand', file: settings },
-      { what: 'Variable KEYBOARD_LAYOUT', value: 'us', file: settings },
+      { what: 'Variable KEYSTORE_PASS', value: REDACTED, file: settings },
       { what: 'Setting apiKeyHelper', value: expect.stringMatching(/^bin\/key x+…$/), file: settings },
       { what: 'Server outside', value: 'node', file: join(dirname(work.folder), '.mcp.json') },
       { what: 'Git setting core.fsmonitor', value: 'bin/watch', file: join('.git', 'config') },
