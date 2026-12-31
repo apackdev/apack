@@ -1,7 +1,7 @@
 // What Claude Code may do without asking, in the rules it has for that: `Tool`, or `Tool(what for)`. The app keeps those the
 // user allowed for a thread, and gives them to each process it starts.
-import { realpathSync } from 'node:fs';
 import { sep } from 'node:path';
+import { realPathOf } from '#features/code/be/utils/real-path.ts';
 import type { Grants } from '../../types.ts';
 import type { PermissionRule, PermissionUpdate, ToolRequest } from './protocol.ts';
 
@@ -30,16 +30,8 @@ export function grantsIn(updates: PermissionUpdate[]): Grants {
 const inWords = ({ toolName, ruleContent }: PermissionRule) => (ruleContent === undefined ? toolName : `${toolName}(${ruleContent})`);
 
 /** The rules by which it reads a file, wherever that is. Where links lead to it, the path without them is to be allowed too */
-export const rulesToRead = (file: string): string[] => [...new Set([file, realPathOf(file)])].map((path) => `Read(/${asPattern(path)})`);
-
-function realPathOf(file: string): string {
-  try {
-    return realpathSync.native(file);
-  } catch {
-    // It is gone, and there is nothing to read
-    return file;
-  }
-}
+export const rulesToRead = async (file: string): Promise<string[]> =>
+  [...new Set([file, await realPathOf(file)])].map((path) => `Read(/${asPattern(path)})`);
 
 /** A path as its rules have one: from the top of a disk, `C:\a` as `/c/a`, and with nothing in it that a pattern has a use for */
 function asPattern(path: string): string {

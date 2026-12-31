@@ -71,7 +71,7 @@ function workTowards({ thread, session }: CommandPlace, goal: AgentGoal): string
       changeSession(session, { goal: { ...goal, first: goal.first ?? last.id } });
       retune(session);
     });
-    return [`After this turn, the agent starts on this goal: ${goal.text}`, ...(allowed ? [allowed] : [])].join('\n\n');
+    return [`After this turn, the agent starts on this goal: ${goal.text}`, allowed].filter(Boolean).join('\n\n');
   }
   transact(() => {
     takeGoalTurn({ thread, session }, goal);

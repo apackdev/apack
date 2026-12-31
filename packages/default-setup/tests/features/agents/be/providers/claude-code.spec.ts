@@ -652,9 +652,9 @@ describe('what it is allowed for good', () => {
       await writeFile(file, '');
       await symlink(file, link);
       const pattern = `Read(/${work.folder}/a \\[b\\] \\* (c).txt)`;
-      expect(rulesToRead(file)).toEqual([pattern]);
-      expect(rulesToRead(link)).toEqual([`Read(/${link})`, pattern]);
-      expect(rulesToRead('/gone/it.txt')).toEqual(['Read(//gone/it.txt)']);
+      expect(await rulesToRead(file)).toEqual([pattern]);
+      expect(await rulesToRead(link)).toEqual([`Read(/${link})`, pattern]);
+      expect(await rulesToRead('/gone/it.txt')).toEqual(['Read(//gone/it.txt)']);
     },
   );
 });

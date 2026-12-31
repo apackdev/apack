@@ -14,7 +14,8 @@ import { chatCommands, threadCommands, threadQueries } from '#features/threads/b
 import type { BlockConfig } from '#features/threads/be/types.ts';
 import { CHAT_COMMANDS } from '#features/threads/chat-commands.ts';
 import { runAgent } from './agent-process.ts';
-import { changeSettings, topicFrom, workFrom } from './agents.ts';
+import { changeSettings, topicFrom } from './agents.ts';
+import { workFrom } from './defaults.ts';
 import { fork } from './fork.ts';
 import { sayGoal } from './goal-command.ts';
 import { importSessions } from './import.ts';

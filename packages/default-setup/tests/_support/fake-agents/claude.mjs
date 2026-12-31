@@ -461,7 +461,7 @@ function converse() {
   const NOTHING = { answers: 0, words: 0, thought: 0 };
   let own = { ...NOTHING };
   let ofAgents = { ...NOTHING };
-  const answered = (by) => (by ? ofAgents : own).answers++;
+  const countAnswer = (by) => (by ? ofAgents : own).answers++;
   /** What is left to do of the script after the last step that took a tool, from where its model goes on as it is asked again */
   let left = [];
 
@@ -582,7 +582,7 @@ function converse() {
         message: { role: 'user', content: `A summary of ${kept} messages` },
       });
       emit({ type: 'system', subtype: 'compact_boundary', session_id: id });
-      answered();
+      countAnswer();
       result({ subtype: 'success', result: `Compacted ${kept} messages` });
       return;
     }
@@ -662,7 +662,7 @@ function converse() {
         goOnWith(tool, { task_type: 'local_agent', subagent_type, description }, async (agentId) => {
           const agent = { id: agentId, tool, said: '' };
           await act(stepsIn(prompt), agent);
-          answered(agent);
+          countAnswer(agent);
           return agent.said;
         });
         return 'Async agent launched successfully. (This tool result is internal metadata.)';
@@ -683,7 +683,7 @@ function converse() {
       for (const [index, { verb, words: said }] of steps.entries()) {
         const takesTool = TAKE_A_TOOL.includes(verb);
         // With a tool its model has answered. What came of that it is told as it is asked again
-        if (takesTool) answered(by);
+        if (takesTool) countAnswer(by);
         if (takesTool && !by) left = steps.slice(index + 1);
         switch (verb) {
           case 'say':
@@ -823,7 +823,7 @@ function converse() {
         await act(left.slice(left.findIndex(({ verb }) => verb === 'hear') + 1));
       } else await act(stepsIn([...above.map(({ message }) => textIn(message.content)), called?.text ?? text].join('\n')));
       end();
-      answered();
+      countAnswer();
       result({ subtype: 'success', is_error: false, result: answer });
     } catch (error) {
       if (!(error instanceof TurnFailed)) throw error;

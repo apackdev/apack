@@ -1,7 +1,9 @@
 // A chat with an agent as the app has it: what is said in it, its turns and what they ask, with a fake taking them.
 import { onTestFinished, vi } from 'vitest';
 import { settles, testRootEvents } from '@apackdev/sdk/testing';
-import { answer, changeSettings, send, stop, type SendArgs } from '#features/agents/be/agents.ts';
+import { changeSettings, send, type SendArgs } from '#features/agents/be/agents.ts';
+import { answer } from '#features/agents/be/answers.ts';
+import { stop } from '#features/agents/be/messages.ts';
 import type { AgentProvider } from '#features/agents/be/provider.ts';
 import { claudeCode } from '#features/agents/be/providers/claude-code/index.ts';
 import { codexAgent } from '#features/agents/be/providers/codex/index.ts';

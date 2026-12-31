@@ -29,17 +29,18 @@ export function asTyped(entry: unknown): string {
   if (Object.keys(more).length > 0 || !(isProgram || isAddress)) return asWritten(rest);
   if (isAddress) return asWritten(url);
   const variables = entriesOf(env).map(([name, value]) => `${name}=${ofVariable(name, value)}`);
-  return [...variables, asWritten(command), ...listOf(args).map(asWritten)].join(' ');
+  return [...variables, asWritten(command), ...asList(args).map(asWritten)].join(' ');
 }
 
 export const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-export const listOf = (value: unknown): unknown[] => (Array.isArray(value) ? value : value === undefined ? [] : [value]);
+/** What may be one thing or a list of them, as a list */
+export const asList = (value: unknown): unknown[] => (Array.isArray(value) ? value : value === undefined ? [] : [value]);
 
 /** What an object holds by its keys. What should have been one, and isn't, has no name */
 export const entriesOf = (value: unknown): Array<[string, unknown]> =>
-  isObject(value) ? Object.entries(value) : listOf(value).map((each) => ['', each]);
+  isObject(value) ? Object.entries(value) : asList(value).map((each) => ['', each]);
 
 /** The servers of a table of them */
 export const ofServers = (servers: unknown): Named[] =>
