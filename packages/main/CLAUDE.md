@@ -23,6 +23,17 @@ their folders differ.
 
 The app quits with its last window, except on macOS, where its dock icon opens one again.
 
+## Ending
+
+A quit waits at `before-quit` for what runs beside this process: the backend, a tour, a download of a newer version. Then the
+windows close and `will-quit` comes, whose listeners do what is left to do here by the time they return. Chromium writes the
+rest of its profile after `quit`.
+
+- What starts the app again waits for its process to be gone. On a Mac that would stay for as long as other programs keep
+  every core busy, so `src/modules/app-end.ts` ends it and its helpers once none of them does anything any more.
+- **Never end the process at `quit` to have it gone sooner**: what sites cached is lost, and the last zoom. Only an app whose
+  profile is deleted next may go like that.
+
 ## What a page asks (`src/ipc.ts`)
 
 Every message between a window and this process goes through that module, by the tables of `@app/preload/ipc`: `onAsk`

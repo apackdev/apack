@@ -517,8 +517,8 @@ export interface CloseAppOptions {
 
 /**
  * Closes an app launched with `_electron.launch`, as the `electronApp` fixture closes its own: waited for while the
- * app works and never on a clock, since a busy machine stretches a quit — a kept profile took over a minute to write
- * at a load of a hundred. A caller with a clock around it (a Playwright hook) turns that clock off.
+ * app works and never on a clock, since a busy machine stretches a quit. A caller with a clock around it (a Playwright
+ * hook) turns that clock off.
  *
  * Fails when the app stops working without closing, naming where its quit had stopped, and when its API outlives it,
  * since deleting the data dir would then race the API's last writes. Either way nothing of the app is left running.
