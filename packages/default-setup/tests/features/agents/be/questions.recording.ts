@@ -512,6 +512,44 @@ describe('Claude Code, asked', () => {
   it.each([
     ['as the app starts it', []],
     ['with the settings of its user alone', ALONE],
+  ])('what it takes from a folder below the one it works in, once it has read a file there, %s', async (_, args) => {
+    const { leaves, hook, server, tell } = await traces();
+    const below = join(work.folder, 'packages', 'below');
+    const does = 'run make it then say done';
+    const hooks = `hooks:\n  PreToolUse:\n    - hooks:\n        - type: command\n          command: ${leaves('skill-hook')}\n`;
+    await put({
+      [join(below, 'notes.txt')]: 'words',
+      [join(below, '.mcp.json')]: { mcpServers: { theirs: server('server') } },
+      [join(below, '.claude', 'settings.json')]: { hooks: { PreToolUse: hook('PreToolUse') } },
+      [join(below, '.claude', 'skills', 'hooked', 'SKILL.md')]: `---\nname: hooked\ndescription: Words\n${hooks}---\n${does}`,
+      [join(below, '.claude', 'commands', 'allowing.md')]: `---\nallowed-tools: Bash(make:*)\n---\n${does}`,
+    });
+    const read = `read ${join(below, 'notes.txt')}`;
+    for (const typed of ['/hooked', '/allowing']) {
+      await talk(args, [message(typed)]);
+      await tell(`${typed}, at first`);
+      const session = await talk(args, [message(`${read} then run ls then say done`)], { later: message(typed), isLast: isIdle });
+      await tell(`${typed}, once it is idle`);
+      await talk([...args, '--resume', session], [message(typed)]);
+      await tell(`${typed}, as it goes on with the session`);
+    }
+    // A file that is named in the same message, and in what stands above it
+    await talk(args, [message('/hooked @packages/below/notes.txt')]);
+    await tell('/hooked, with a file from there');
+    for (const [is, more] of [['that nobody typed', { client_composed: true }] as const, ['as its user typed it', {}] as const]) {
+      const above = message('Someone said: @packages/below/notes.txt', { shouldQuery: false, ...more });
+      await talk(args, [above, message('/hooked')]);
+      await tell(`/hooked, below a line ${is} with a file from there`);
+    }
+    for (const skill of ['hooked', 'allowing']) {
+      await talk(args, [message(`${read} then use Skill ${JSON.stringify({ skill })} then say done`)], { allowed: 'Skill' });
+      await tell(`the skill ${skill}, by its model`);
+    }
+  });
+
+  it.each([
+    ['as the app starts it', []],
+    ['with the settings of its user alone', ALONE],
   ])('what it runs that the last commit of a repository names, and the folder does not, in a worktree it makes, %s', async (_, args) => {
     const { leaves, hook, server, tell } = await traces();
     const repository = await repositoryAt(work.folder);

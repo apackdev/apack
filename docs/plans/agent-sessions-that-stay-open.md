@@ -223,6 +223,10 @@ came to handle:
   what a tool answered after it is lost to the session. If a session can't end so, both go, and the first is told again.
 - Where no line tells that a message was read before the text that follows it, the text of one step is held back while a
   message waits.
+- **It takes up the skills of a folder below as it reads a file there**, and one that is typed after that runs its hooks
+  [unasked](../references/evidence/agents-at-parity.md#what-a-repository-has-it-run). Today a process has read nothing by the
+  time it is told a message, so nobody has to be asked about them. In one that stays open, and a repository that isn't
+  trusted, a message calls only what the session had as it was opened. Any other is told as words that nobody typed.
 - An interruption spares the agents and workflows in the background only where the program was told, as it was started, that
   each can be stopped by itself (`perTaskStopAffordance` of `initialize`). Of commands its types say nothing.
 - `--allow-dangerously-skip-permissions` makes the mode that asks for nothing reachable and does not start in it, so

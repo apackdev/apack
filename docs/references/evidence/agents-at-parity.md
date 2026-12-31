@@ -58,6 +58,10 @@ Claude Code, started as the app starts it, in a repository that nobody trusted:
   a folder above it. There too a command that is typed runs what its header allows it to, and a skill its hooks. A folder that
   a setting gives (`additionalDirectories`), with `--settings` or as the person's own, brings nothing: its files can be used
   just the same. A plugin that its settings turn on was taken in neither case.
+- Of a folder below the one it works in it takes the skills alone, once it has read a file there, and for as long as that
+  process runs: one that goes on with the session has none of them. A file counts as read that a message names with an `@`,
+  also one in a line above the message, unless that says it was composed. Such a skill runs its hooks unasked where it is
+  typed, and is asked about where the model picks it. With the settings of its user alone there is none.
 
 | Which files | Where it reads them |
 |---|---|

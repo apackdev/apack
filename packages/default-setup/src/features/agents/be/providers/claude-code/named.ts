@@ -1,7 +1,9 @@
 // What a repository names that Claude Code goes by unasked. With no terminal to ask in, it runs the hooks and servers of a folder
 // that nobody trusted as soon as it starts, and is set to what its settings say. So its files are read here first. What it
 // asks about all the same, or takes from no such folder, is left out: rules that allow something, agents, workflows, plugins,
-// and a skill or a command that its model takes up. Which is which, and from which folders it takes them, is recorded.
+// and a skill or a command that its model takes up. Which is which, and from which folders it takes them, is recorded. It has the
+// skills of a folder below only once it has read a file there, and a process that ends with its turn has read none by the time
+// that one is typed.
 import * as fs from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
