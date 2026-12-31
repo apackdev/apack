@@ -202,10 +202,13 @@ function converse() {
   const resumed = option('--resume');
   let lines = [];
   let refusal;
+  /** What the session has cost since it began, with all that a copy leaves out */
+  let cost = 0;
   if (resumed) {
     const kept = readSession(resumed);
     if (!kept) refusal = `No conversation found with session ID: ${resumed}`;
     lines = kept ?? [];
+    cost = lines.findLast(({ type }) => type === 'cost')?.cost ?? 0;
     const at = option('--resume-session-at');
     if (at && kept) {
       const index = lines.findIndex((line) => line.uuid === at);
@@ -347,22 +350,52 @@ function converse() {
       permissionMode: mode,
       tools: [],
     });
-    /** How many words it wrote, and thought before: both are what its result calls its output */
-    let words = 0;
+    /**
+     * What its model was used for: how often it answered, and in how many words, with those it thought. It is told 100 tokens each
+     * time, beside 20 from its cache and 5 that go into that, and each word is one. What agents of its own had of it is counted apart
+     */
+    const own = { answers: 0, words: 0, thought: 0 };
+    const ofAgents = { answers: 0, words: 0 };
+    const answered = (by) => (by ? ofAgents : own).answers++;
     let answer = '';
     /** The assistant message being written, which a tool's answer ends */
     let writing = false;
 
     const result = (outcome) => {
-      const usage = { input_tokens: 100, cache_creation_input_tokens: 5, cache_read_input_tokens: 20, output_tokens: words };
-      emit({ type: 'result', session_id: id, duration_ms: Date.now() - started, num_turns: 1, total_cost_usd: 0.01, usage, ...outcome });
+      const answers = own.answers + ofAgents.answers;
+      const used = {
+        inputTokens: 100 * answers,
+        outputTokens: own.words + ofAgents.words,
+        cacheReadInputTokens: 20 * answers,
+        cacheCreationInputTokens: 5 * answers,
+        thinkingTokens: own.thought,
+        costUSD: 0.01 * answers,
+      };
+      cost += used.costUSD;
+      if (answers > 0) keep({ type: 'cost', cost });
+      emit({
+        type: 'result',
+        session_id: id,
+        duration_ms: Date.now() - started,
+        num_turns: 1,
+        // Without what its agents used, where the cost is the whole session's
+        usage: {
+          input_tokens: 100 * own.answers,
+          cache_creation_input_tokens: 5 * own.answers,
+          cache_read_input_tokens: 20 * own.answers,
+          output_tokens: own.words,
+        },
+        total_cost_usd: cost,
+        model_usage_since_last_result: answers > 0 ? { [model]: used } : {},
+        ...outcome,
+      });
     };
     if (refusal) {
-      result({ subtype: 'error_during_execution', is_error: true, total_cost_usd: 0, errors: [refusal] });
+      result({ subtype: 'error_during_execution', is_error: true, errors: [refusal], model_usage_since_last_result: undefined });
       return;
     }
     if (text.trim() === '/context') {
-      result({ subtype: 'success', result: CONTEXT_REPORT, total_cost_usd: 0 });
+      result({ subtype: 'success', result: CONTEXT_REPORT });
       return;
     }
     if (text.startsWith('/compact')) {
@@ -375,6 +408,7 @@ function converse() {
         message: { role: 'user', content: `A summary of ${kept} messages` },
       });
       emit({ type: 'system', subtype: 'compact_boundary', session_id: id });
+      answered();
       result({ subtype: 'success', result: `Compacted ${kept} messages` });
       return;
     }
@@ -410,7 +444,9 @@ function converse() {
       stream({ type: 'content_block_stop', index: 0 });
       if (kind === 'text') answer += written;
       if (!written) return;
-      words += written.trim().split(' ').length;
+      const { length } = written.trim().split(' ');
+      own.words += length;
+      if (kind === 'thinking') own.thought += length;
       assistant({ type: kind, [kind]: written });
     }
     /** Uses a tool, or has `by`, an agent of its own, use it: asks first where it has to, does it, and gives back what it was answered */
@@ -446,6 +482,8 @@ function converse() {
     /** Does what the steps say. What `by` does, an agent of its own, nobody is told of but by the tools it uses */
     async function act(steps, by) {
       for (const { verb, words: said } of steps) {
+        // With a tool its model has answered. What came of that it is told as it is asked again
+        if (TAKE_A_TOOL.includes(verb)) answered(by);
         switch (verb) {
           case 'say':
             await write('text', said);
@@ -480,9 +518,15 @@ function converse() {
           }
           case 'delegate':
             await use('Agent', { description: said, prompt: said }, async (_input, tool) => {
-              await act(stepsIn(said), { id: randomUUID(), tool });
-              return 'It is done';
+              const agent = { id: randomUUID(), tool };
+              await act(stepsIn(said), agent);
+              answered(agent);
+              const report = 'It is done';
+              ofAgents.words += report.split(' ').length;
+              return report;
             });
+            // Its model had answered that it waits for it
+            answered(by);
             break;
           case 'make': {
             const { file, content: written } = fileIn(said, process.cwd());
@@ -570,6 +614,7 @@ function converse() {
     try {
       await act(stepsIn(text));
       end();
+      answered();
       result({ subtype: 'success', is_error: false, result: answer });
     } catch (error) {
       if (!(error instanceof TurnFailed)) throw error;
@@ -578,6 +623,9 @@ function converse() {
     }
   }
 }
+
+/** The steps that it does with a tool, or with several at once */
+const TAKE_A_TOOL = ['read', 'fetch', 'run', 'write', 'make', 'ask', 'wonder', 'delegate', 'plan', 'use'];
 
 /** The files that a message names after an `@`, as far as there are such: what is in them goes in their place */
 const mentionedIn = (text) => [...text.matchAll(/(?:^|\s)@(\S+)/g)].map(([, file]) => file).filter((file) => fs.existsSync(file));

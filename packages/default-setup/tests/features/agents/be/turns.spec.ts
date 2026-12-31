@@ -30,7 +30,8 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
         message: messageId,
         requests: [],
         ref: expect.stringMatching(/./),
-        usage: { input: 100, output: 5, cacheRead: 20 },
+        // Its model was asked twice: with the message, and with what came of the tool
+        usage: { input: 200, output: 5, cacheRead: 40, reasoning: 2 },
         startedAt: expect.any(Number),
         endedAt: expect.any(Number),
       });

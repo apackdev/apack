@@ -12,6 +12,7 @@ import type {
   ClaudeLine,
   ControlRequestLine,
   ControlResponseLine,
+  ModelUsage,
   PermissionResult,
   ResultLine,
   SystemLine,
@@ -272,9 +273,9 @@ interface Exchange {
   isIn(mode: string): void;
 }
 
-/** Reads what the CLI says to the turn's result, and on until it is gone */
+/** Reads what the CLI says until it is gone, which it goes once it was told that nothing comes and has nothing left to do */
 async function read(cli: AgentProcess, sink: TurnSink, tools: ToolReader, { ask, withdrawn, answered, isIn }: Exchange): Promise<TurnEnd> {
-  let result = undefined as ResultLine | undefined;
+  const results: ResultLine[] = [];
   /** What the session calls the user's message, and the last of the reply so far */
   let message = '';
   let reply = '';
@@ -370,13 +371,14 @@ async function read(cli: AgentProcess, sink: TurnSink, tools: ToolReader, { ask,
         sink.withdrawn(line.request_id);
         break;
       case 'result':
-        result = line;
+        results.push(line);
         // It waits for more to do until it is told that nothing comes
         void cli.close();
         break;
     }
   });
   await cli.close();
+  const result = results.at(-1);
   if (!result) {
     const end = await cli.gone;
     return {
@@ -385,7 +387,7 @@ async function read(cli: AgentProcess, sink: TurnSink, tools: ToolReader, { ask,
     };
   }
 
-  sink.usage(usageOf(result));
+  sink.usage(usageOf(results));
   if (result.subtype !== 'success' || result.is_error) return { outcome: 'failed', error: errorOf(result) };
   // The name it goes on by, which compacting a session changes
   if (result.session_id) sink.session({ ref: result.session_id });
@@ -397,17 +399,20 @@ function errorOf({ errors, result, subtype }: ResultLine): string {
   return errors?.join('; ') || result || `Claude Code ended the turn with ${subtype}`;
 }
 
-function usageOf({ usage, total_cost_usd: total, modelUsage = {} }: ResultLine) {
-  const cost = total || Object.values(modelUsage).reduce((sum, model) => sum + (model?.costUSD ?? 0), 0);
+/** What the turn used, its agents too, and what that cost. Nothing where its model was asked nothing */
+function usageOf(results: ResultLine[]): Parameters<TurnSink['usage']>[0] {
+  const used = results.flatMap(({ model_usage_since_last_result: models = {} }) => Object.values(models));
+  if (used.length === 0) return {};
+  const sumOf = (name: keyof ModelUsage) => used.reduce((sum, each) => sum + (each[name] ?? 0), 0);
+  const [reasoning, cost] = [sumOf('thinkingTokens'), sumOf('costUSD')];
   return {
-    ...(usage && {
-      tokens: {
-        input: usage.input_tokens ?? 0,
-        output: usage.output_tokens ?? 0,
-        cacheRead: usage.cache_read_input_tokens ?? 0,
-        cacheWrite: usage.cache_creation_input_tokens ?? 0,
-      },
-    }),
+    tokens: {
+      input: sumOf('inputTokens'),
+      output: sumOf('outputTokens'),
+      cacheRead: sumOf('cacheReadInputTokens'),
+      cacheWrite: sumOf('cacheCreationInputTokens'),
+      ...(reasoning > 0 && { reasoning }),
+    },
     ...(cost > 0 && { cost }),
   };
 }

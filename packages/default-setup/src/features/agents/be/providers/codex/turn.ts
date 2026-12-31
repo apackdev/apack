@@ -5,19 +5,12 @@ import type { RunningTurn, SessionAt, SessionInput, TurnEnd, TurnImage, TurnInpu
 import { connect, type AppServer, type Asker } from './app-server.ts';
 import { delayOf } from './delays.ts';
 import { reasonIn } from './failures.ts';
-import {
-  UNANSWERED,
-  type CodexItem,
-  type CodexNotification,
-  type CodexRequest,
-  type TokenCounts,
-  type TurnOptions,
-  type UserInput,
-} from './protocol.ts';
+import { UNANSWERED, type CodexItem, type CodexNotification, type CodexRequest, type TurnOptions, type UserInput } from './protocol.ts';
 import { asksNothing, requestFor, resultOf } from './requests.ts';
 import { sandboxPolicyOf, type CodexSettings } from './settings.ts';
 import { openThread, reopenThread, type RunningThread } from './threads.ts';
 import { createToolReader, isTool } from './tools.ts';
+import { createTokenCounter } from './usage.ts';
 
 const logger = createLogger('codex');
 
@@ -58,7 +51,6 @@ function converse(
 ): Conversation {
   const settings = () => session.settings() as unknown as CodexSettings;
   const tools = createToolReader(sink);
-  const count = createTokenCounter(sink);
   /** What the server calls its turns so far, by which this one is dropped from the thread again */
   const turns: string[] = [];
   /** The one that goes on, and what is over once one that was asked for has started */
@@ -145,9 +137,6 @@ function converse(
         return;
       case 'item/completed':
         return itemDone(params.item);
-      case 'thread/tokenUsage/updated':
-        if (params.turnId === current) count(params.tokenUsage);
-        return;
       case 'serverRequest/resolved':
         // One the user answered is not waited for any more by then
         if (asked.delete(String(params.requestId))) sink.withdrawn(String(params.requestId));
@@ -169,7 +158,7 @@ function converse(
     sink.request(String(request.id), requestFor(request, by));
   };
 
-  const forget = server.listen(threadId, { heard, asked: ask, gone: fail });
+  const forget = server.listen(threadId, { heard, used: createTokenCounter(sink), asked: ask, gone: fail });
   sink.session({ ref: threadId, cwd: session.cwd, model: runsOn.model });
 
   const begin = async (start: () => Promise<unknown>) => {
@@ -248,30 +237,5 @@ function optionsOf(
         settings: { model, reasoning_effort: effort || null, developer_instructions: null },
       },
     }),
-  };
-}
-
-/** Counts what the turn used, from counts that run from the start of the thread */
-function createTokenCounter(sink: Pick<TurnSink, 'usage'>) {
-  let before: Required<TokenCounts> | undefined;
-  return ({ total, last, modelContextWindow: max }: { total: TokenCounts; last: TokenCounts; modelContextWindow?: number | null }) => {
-    before ??= {
-      inputTokens: total.inputTokens - last.inputTokens,
-      cachedInputTokens: (total.cachedInputTokens ?? 0) - (last.cachedInputTokens ?? 0),
-      outputTokens: total.outputTokens - last.outputTokens,
-      reasoningOutputTokens: (total.reasoningOutputTokens ?? 0) - (last.reasoningOutputTokens ?? 0),
-    };
-    const cacheRead = (total.cachedInputTokens ?? 0) - before.cachedInputTokens;
-    const reasoning = (total.reasoningOutputTokens ?? 0) - before.reasoningOutputTokens;
-    const tokens = last.inputTokens + last.outputTokens;
-    sink.usage({
-      tokens: {
-        input: total.inputTokens - before.inputTokens - cacheRead,
-        output: total.outputTokens - before.outputTokens,
-        cacheRead,
-        ...(reasoning > 0 && { reasoning }),
-      },
-      ...(max && { window: { tokens, max, percentage: Math.round((tokens / max) * 100) } }),
-    });
   };
 }

@@ -143,7 +143,10 @@ export interface ControlResponseLine {
   response: { request_id: string } & ({ subtype: 'success'; response?: Record<string, unknown> } | { subtype: 'error'; error: string });
 }
 
-/** The last line of a turn */
+/**
+ * It waits for nothing more, but for an agent that works on by itself: once that is done, its model is asked again, and
+ * another of these comes. The last says how it went
+ */
 export interface ResultLine {
   type: 'result';
   /** `success`, or the kind of error. One the model's API gave is a success with `is_error`, and in `result` */
@@ -152,14 +155,22 @@ export interface ResultLine {
   session_id?: string;
   result?: string;
   errors?: string[];
-  total_cost_usd?: number;
-  usage?: {
-    input_tokens?: number;
-    output_tokens?: number;
-    cache_creation_input_tokens?: number;
-    cache_read_input_tokens?: number;
-  };
-  modelUsage?: Record<string, { costUSD?: number } | undefined>;
+  /**
+   * What each model was used for since the one before, by an agent of its own too. Its `usage` leaves the agents out, and its
+   * `total_cost_usd` runs from the start of the session
+   */
+  model_usage_since_last_result?: Record<string, ModelUsage>;
+}
+
+export interface ModelUsage {
+  inputTokens?: number;
+  /** `thinkingTokens` of them thought, and not said */
+  outputTokens?: number;
+  thinkingTokens?: number;
+  cacheReadInputTokens?: number;
+  cacheCreationInputTokens?: number;
+  /** What the API would take for that, in US dollars */
+  costUSD?: number;
 }
 
 /** What a `can_use_tool` request is answered with. One allowed is run with `updatedInput`, which it must be given */

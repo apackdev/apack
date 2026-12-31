@@ -149,20 +149,20 @@ export interface CodexTurn {
 
 // ─── What it says of a turn ──────────────────────────────────────────────────
 
-/** Its notifications, by method. Each has the `threadId` it is of */
+/** Its notifications, by method. Each has the `threadId` it is of, but the first */
 interface Notifications {
-  'turn/started': { turn: { id: string } };
+  /** Of one that is new, or a copy: not of one that was there and is opened again */
+  'thread/started': { thread: { id: string; forkedFromId?: string | null } };
+  /** `rootTurnId` is its own id, or that of the turn it is work for, where an agent takes it that Codex started for that one */
+  'turn/started': { turn: { id: string; rootTurnId?: string | null } };
   'turn/completed': { turn: { id: string; status: 'completed' | 'interrupted' | 'failed'; error?: { message: string } | null } };
   'item/started': { item: CodexItem };
   'item/completed': { item: CodexItem };
   'item/agentMessage/delta': { itemId: string; delta: string };
   'item/reasoning/summaryTextDelta': { itemId: string; summaryIndex: number; delta: string };
   'item/reasoning/textDelta': { itemId: string; delta: string };
-  /** Sent as each of the model's answers is in, and again with the same counts: `last` is what the last one used */
-  'thread/tokenUsage/updated': {
-    turnId: string;
-    tokenUsage: { total: TokenCounts; last: TokenCounts; modelContextWindow?: number | null };
-  };
+  /** After each of the model's answers, and again where nothing more was used */
+  'thread/tokenUsage/updated': { turnId: string; tokenUsage: ThreadUsage };
   /** One of its requests waits for no answer any more: it had one, or the turn that asked is over */
   'serverRequest/resolved': { requestId: number };
   /** With `willRetry` it tries again by itself; otherwise the turn is about to end as failed */
@@ -174,13 +174,24 @@ export type CodexErrorKind = string | { [name: string]: { httpStatusCode?: numbe
 
 export type CodexNotification = { [Method in keyof Notifications]: { method: Method; params: Notifications[Method] } }[keyof Notifications];
 
+export interface ThreadUsage {
+  /** Since the thread began, and for a copy since the first did. Once it no longer fits its model, only that it is full */
+  total: TokenCounts;
+  /** For the last answer. Once the thread was shortened, only how long that left it */
+  last: TokenCounts;
+  /** How much its model can be told at once */
+  modelContextWindow?: number | null;
+}
+
 export interface TokenCounts {
+  /** All below, or by itself where that is all it says */
+  totalTokens: number;
   /** `cachedInputTokens` of them from the cache */
   inputTokens: number;
-  cachedInputTokens?: number;
+  cachedInputTokens: number;
   /** `reasoningOutputTokens` of them thought, and not said */
   outputTokens: number;
-  reasoningOutputTokens?: number;
+  reasoningOutputTokens: number;
 }
 
 /** What a turn says or does. Others there are, which nothing here reads: the user's message, a train of thought */

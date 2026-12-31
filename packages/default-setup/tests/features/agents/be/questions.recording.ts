@@ -504,6 +504,7 @@ async function codexTurn(
   const over = Promise.withResolvers<void>();
   server.listen(threadId, {
     heard: ({ method }) => method === 'turn/completed' && over.resolve(),
+    used: () => undefined,
     asked: ({ id }) => server.answer(id, { decision: 'decline' }),
     gone: (why) => over.reject(new Error(why)),
   });

@@ -8,6 +8,7 @@ import { describeEnd, hearLines, startAgent } from '../../agent-process.ts';
 import { codex } from './program.ts';
 import { UNANSWERED, type CodexMethods, type CodexNotification, type CodexRequest } from './protocol.ts';
 import { filesIn } from './tools.ts';
+import { createUsageReader, type Used, type UsageReader } from './usage.ts';
 
 const logger = createLogger('codex');
 
@@ -25,11 +26,15 @@ export interface AppServer {
   listen(threadId: string, listener: ThreadListener): () => void;
   /** The threads it has open, with what each was opened on */
   readonly open: Map<string, OpenThread>;
+  /** Is told of what a thread is a copy, for what it uses to be counted from there */
+  readonly usage: Pick<UsageReader, 'copied'>;
   close(): void;
 }
 
 export interface ThreadListener {
   heard(notification: CodexNotification): void;
+  /** A model was used for the thread: for its own agent, or for one that works for it */
+  used(used: Used): void;
   /** The thread's agent asks something, or one that works for it */
   asked(request: CodexRequest, by: Asker): void;
   /** The server is gone, and all that went on in it */
@@ -95,6 +100,7 @@ async function begin(onGone: () => void): Promise<AppServer> {
   const changing = new Map<string, Map<string, string[]>>();
   /** What agents ask that Codex started, until it is answered, and who was told of it */
   const ofAgents = new Map<number, { request: CodexRequest; listener?: ThreadListener }>();
+  const usage = createUsageReader();
   let requests = 0;
 
   const request: AppServer['request'] = (method, params) => {
@@ -154,6 +160,8 @@ async function begin(onGone: () => void): Promise<AppServer> {
       listener ??= ofAgents.get(params.requestId)?.listener;
       ofAgents.delete(params.requestId);
     }
+    const said = usage.read(threadId, notification);
+    if (said) listeners.get(said.by)?.used(said.used);
     listener?.heard(notification);
   };
 
@@ -224,6 +232,7 @@ async function begin(onGone: () => void): Promise<AppServer> {
       };
     },
     open,
+    usage,
     close: () => void server.close(),
   };
 }

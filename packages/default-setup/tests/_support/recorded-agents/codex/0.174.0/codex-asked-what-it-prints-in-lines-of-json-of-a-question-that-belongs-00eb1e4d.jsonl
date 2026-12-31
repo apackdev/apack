@@ -12,7 +12,7 @@
 {"model":{"reached":"github.com:443"}}
 {"process":3,"agent":"codex","args":["exec","-","--sandbox","read-only","--config","approval_policy=never","--skip-git-repo-check","--ephemeral","--json"],"cwd":"<project>"}
 {"process":3,"asked":"What changed?"}
-{"model":{"reached":"github.com:443"}}
 {"model":{"does":[{"refuses":400,"why":"the model is overloaded"}]}}
 {"process":3,"printed":"{\"type\":\"thread.started\",\"thread_id\":\"00000000-0000-7000-8000-000000000003\"}\n{\"type\":\"turn.started\"}\n{\"type\":\"error\",\"message\":\"{\\\"error\\\":{\\\"message\\\":\\\"the model is overloaded\\\",\\\"type\\\":\\\"invalid_request_error\\\",\\\"param\\\":null,\\\"code\\\":null}}\"}\n{\"type\":\"turn.failed\",\"error\":{\"message\":\"{\\\"error\\\":{\\\"message\\\":\\\"the model is overloaded\\\",\\\"type\\\":\\\"invalid_request_error\\\",\\\"param\\\":null,\\\"code\\\":null}}\"}}\n"}
+{"model":{"reached":"github.com:443"}}
 {"process":3,"ended":{"code":1,"signal":null}}

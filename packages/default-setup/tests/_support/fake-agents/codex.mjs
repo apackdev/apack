@@ -114,14 +114,13 @@ function serve() {
     preview: turns[0] ? textOf(turns[0].items[0].content) : '',
     turns: withTurns ? turns : [],
   });
-  const newThread = (from = {}) => ({
-    name: null,
-    tokens: 0,
-    turns: [],
-    ...from,
-    id: randomUUID(),
-    updatedAt: Math.floor(Date.now() / 1000),
-  });
+  /** One of its own, or a copy where it is made of another */
+  const newThread = (from = {}) => {
+    const thread = { name: null, turns: [], ...from, id: randomUUID(), updatedAt: Math.floor(Date.now() / 1000) };
+    const started = () => ({ thread: { ...described(thread), forkedFromId: from.id ?? null } });
+    setImmediate(() => emit({ method: 'thread/started', params: started() }));
+    return thread;
+  };
 
   // ─── The user's configuration, in the file it is asked and told of by key ──
   const configFile = path.join(codexHome, 'config.json');
@@ -215,7 +214,13 @@ function serve() {
       return { userAgent: 'fake-codex', codexHome };
     },
     'thread/start': (params) => open(newThread(), params),
-    'thread/resume': ({ threadId, ...params }) => open(known(threadId), params),
+    'thread/resume': ({ threadId, ...params }) => {
+      const thread = known(threadId);
+      const { id: turnId } = thread.turns.at(-1) ?? {};
+      if (thread.used)
+        setImmediate(() => emit({ method: 'thread/tokenUsage/updated', params: { threadId, turnId, tokenUsage: thread.used } }));
+      return open(thread, params);
+    },
     'thread/read': ({ threadId, includeTurns }) => ({ thread: described(known(threadId), includeTurns) }),
     'thread/fork': ({ threadId, lastTurnId, ...params }) => {
       const thread = newThread(structuredClone(known(threadId)));
@@ -224,6 +229,7 @@ function serve() {
         if (last < 0) throw new Error(`lastTurnId '${lastTurnId}' was not found in the source thread`);
         if (going.get(threadId)?.id === lastTurnId) throw new Error(`lastTurnId '${lastTurnId}' identifies an in-progress turn`);
         thread.turns = thread.turns.slice(0, last + 1);
+        thread.used = thread.usedBy[lastTurnId];
       }
       return open(thread, params);
     },
@@ -308,22 +314,44 @@ function serve() {
   // ─── A turn ────────────────────────────────────────────────────────────────
   class TurnFailed extends Error {}
 
-  /** Starts a turn of a thread, once its caller has been told the turn's id, and says when it is over and how */
-  function begin(thread, run) {
+  // ─── What its model is used for ────────────────────────────────────────────
+  const NOTHING = { totalTokens: 0, inputTokens: 0, cachedInputTokens: 0, outputTokens: 0, reasoningOutputTokens: 0 };
+  /** Says what a thread has used, which it says again where nothing more was */
+  const sayUsed = ({ used }, say) => used && say('thread/tokenUsage/updated', { tokenUsage: used });
+  /** Has the model of a thread give an answer. It is told 120 tokens, 20 of them from its cache, and each word is one */
+  function answer(thread, say, { said, thought }) {
+    const outputTokens = said + thought;
+    const last = { totalTokens: 120 + outputTokens, inputTokens: 120, cachedInputTokens: 20, outputTokens, reasoningOutputTokens: thought };
+    const { total } = thread.used ?? { total: NOTHING };
+    const sum = Object.fromEntries(Object.entries(last).map(([name, count]) => [name, total[name] + count]));
+    thread.used = { total: sum, last, modelContextWindow: 200_000 };
+    sayUsed(thread, say);
+  }
+  /** Has the model of a thread sum it up, in 5 words, and says how much is left of it */
+  function sumUp(thread, say) {
+    answer(thread, say, { said: 5, thought: 0 });
+    thread.used = { ...thread.used, last: { ...NOTHING, totalTokens: 15_700 } };
+    sayUsed(thread, say);
+  }
+
+  /** Starts a turn of a thread, once its caller has been told the turn's id, and says when it is over and how. It is work for `root` */
+  function begin(thread, run, root) {
     const id = randomUUID();
+    const rootTurnId = root ?? id;
     const stop = new AbortController();
     going.set(thread.id, { id, stop });
     const say = (method, params) => emit({ method, params: { threadId: thread.id, turnId: id, ...params } });
     const over = (status, error = null) => {
       going.delete(thread.id);
       thread.updatedAt = Math.floor(Date.now() / 1000);
+      thread.usedBy = { ...thread.usedBy, [id]: thread.used };
       keep();
-      emit({ method: 'turn/completed', params: { threadId: thread.id, turn: { id, status, error } } });
+      emit({ method: 'turn/completed', params: { threadId: thread.id, turn: { id, rootTurnId, status, error } } });
     };
     setImmediate(async () => {
-      emit({ method: 'turn/started', params: { threadId: thread.id, turn: { id, status: 'inProgress' } } });
+      emit({ method: 'turn/started', params: { threadId: thread.id, turn: { id, rootTurnId, status: 'inProgress' } } });
       try {
-        await run({ id, thread, say, signal: stop.signal });
+        await run({ id, rootTurnId, thread, say, signal: stop.signal });
         over(stop.signal.aborted ? 'interrupted' : 'completed');
       } catch (error) {
         if (!(error instanceof TurnFailed)) throw error;
@@ -338,11 +366,13 @@ function serve() {
   async function compact({ id, thread, say }) {
     const item = { type: 'contextCompaction', id: randomUUID() };
     say('item/started', { item });
+    sayUsed(thread, say);
+    sumUp(thread, say);
     thread.turns.push({ id, status: 'completed', items: [item] });
     say('item/completed', { item });
   }
 
-  async function act({ id, thread, say, signal }, { input, collaborationMode, model, approvalsReviewer, sandboxPolicy }) {
+  async function act({ id, rootTurnId, thread, say, signal }, { input, collaborationMode, model, approvalsReviewer, sandboxPolicy }) {
     if (model) thread.model = model;
     if (approvalsReviewer) thread.approvalsReviewer = approvalsReviewer;
     if (sandboxPolicy) thread.sandboxPolicy = sandboxPolicy;
@@ -356,21 +386,13 @@ function serve() {
     };
     add({ type: 'userMessage', id: randomUUID(), content: input });
 
-    /** The words it thought since it last said what it used */
+    /** The words of the answer its model is giving. That ends with the turn, or with a tool, of which it is told in the next request */
+    let said = 0;
     let thought = 0;
-    const used = (words) => {
-      const outputTokens = words + thought;
-      const last = {
-        totalTokens: 120 + outputTokens,
-        inputTokens: 120,
-        cachedInputTokens: 20,
-        outputTokens,
-        reasoningOutputTokens: thought,
-      };
+    const answered = () => {
+      answer(thread, say, { said, thought });
+      said = 0;
       thought = 0;
-      const total = thread.total ?? { totalTokens: 0, inputTokens: 0, cachedInputTokens: 0, outputTokens: 0, reasoningOutputTokens: 0 };
-      thread.total = Object.fromEntries(Object.entries(last).map(([name, count]) => [name, total[name] + count]));
-      say('thread/tokenUsage/updated', { tokenUsage: { total: thread.total, last, modelContextWindow: 200_000 } });
     };
     async function write(type, words) {
       const item = { type, id: randomUUID(), text: '' };
@@ -380,7 +402,7 @@ function serve() {
         say(`item/${type}/delta`, { itemId: item.id, delta: word });
       }
       add(item);
-      used(words.split(' ').length);
+      said += words.split(' ').length;
     }
     async function think(words) {
       const item = { type: 'reasoning', id: randomUUID(), summary: [], content: [] };
@@ -436,6 +458,12 @@ function serve() {
     const steps = planned ?? stepsIn(text);
     const sandbox = thread.sandboxPolicy?.type ?? POLICIES[thread.sandbox];
     const asksAlways = thread.approvalPolicy === 'untrusted';
+    /** Asks its user, as a tool of its model does, and answers with what they chose or wrote */
+    const wonder = async (params, takenBack) => {
+      const given = await ask('item/tool/requestUserInput', params, takenBack);
+      answered();
+      return given?.answers ?? {};
+    };
     for (const [index, { verb, words }] of steps.entries()) {
       if (signal.aborted) break;
       switch (verb) {
@@ -451,6 +479,7 @@ function serve() {
             request: { method: 'item/commandExecution/requestApproval', key: words, params: { command: `cat ${words}`, cwd: thread.cwd } },
             act: () => ({ exitCode: 0, aggregatedOutput: `the contents of ${words}` }),
           });
+          answered();
           break;
         case 'run':
           await Promise.all(
@@ -465,6 +494,7 @@ function serve() {
               });
             }),
           );
+          answered();
           break;
         case 'write': {
           const change = fileIn(words, thread.cwd);
@@ -482,6 +512,7 @@ function serve() {
               },
             },
           );
+          answered();
           break;
         }
         case 'make': {
@@ -493,23 +524,23 @@ function serve() {
               return { exitCode: 0, aggregatedOutput: '' };
             },
           });
+          answered();
           break;
         }
         case 'ask': {
-          const given = await ask('item/tool/requestUserInput', questionsOf(words));
-          const chosen = given?.answers?.choice?.answers;
-          if (chosen?.length) await write('agentMessage', `You chose ${chosen.join(', ')}.`);
+          const { choice } = await wonder(questionsOf(words));
+          if (choice?.answers.length) await write('agentMessage', `You chose ${choice.answers.join(', ')}.`);
           break;
         }
         case 'wonder': {
           const takenBack = new AbortController();
           void released('wonder', signal).then(() => takenBack.abort());
-          await ask('item/tool/requestUserInput', questionsOf(words), takenBack.signal);
+          await wonder(questionsOf(words), takenBack.signal);
           break;
         }
         case 'confide': {
-          const given = await ask('item/tool/requestUserInput', confidenceOf(words));
-          const names = Object.entries(given?.answers ?? {}).flatMap(([name, { answers }]) => (answers.length > 0 ? [name] : []));
+          const given = await wonder(confidenceOf(words));
+          const names = Object.entries(given).flatMap(([name, { answers }]) => (answers.length > 0 ? [name] : []));
           await write('agentMessage', `I was given: ${names.join(', ') || 'nothing'}`);
           break;
         }
@@ -523,14 +554,18 @@ function serve() {
           say('item/started', { item: { ...item, status: 'inProgress', receiverThreadIds: [] } });
           const done = Promise.withResolvers();
           signal.addEventListener('abort', done.resolve);
-          begin(child, (its) => act(its, { input: [{ type: 'text', text: words }] }).finally(done.resolve));
+          begin(child, (its) => act(its, { input: [{ type: 'text', text: words }] }).finally(done.resolve), rootTurnId);
           add({ ...item, status: 'completed', receiverThreadIds: [child.id] });
+          answered();
+          // To wait for it is another of its tools
           await done.promise;
+          answered();
           break;
         }
         case 'plan':
           if (collaborationMode?.mode !== 'plan') throw new TurnFailed('The fake Codex plans in plan mode alone');
           await write('plan', words);
+          answered();
           thread.planned = steps.slice(index + 1);
           return;
         case 'wait':
@@ -554,7 +589,9 @@ function serve() {
         case 'shorten': {
           const item = { type: 'contextCompaction', id: randomUUID() };
           say('item/started', { item });
+          sayUsed(thread, say);
           await released('shorten', signal);
+          sumUp(thread, say);
           say('item/completed', { item });
           break;
         }
@@ -571,6 +608,8 @@ function serve() {
           process.exit(3);
       }
     }
+    // One that is cut short does not say what it was
+    if (!signal.aborted) answered();
   }
 }
 

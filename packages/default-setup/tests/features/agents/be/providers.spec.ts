@@ -11,7 +11,7 @@ import { settingsOf } from '#features/agents/be/settings-schema.ts';
 import type { PermissionRequest } from '#features/agents/be/types.ts';
 import { settingsOf as featureSettingsOf } from '#generated/settings.ts';
 import type { AgentId } from '../../../_support/agent-programs.ts';
-import { agentsAtWork, listener, PLAIN_SESSION, takeTurn, toldTo } from './_support/agents-at-work.ts';
+import { agentsAtWork, listener, PLAIN_SESSION, takeTurn, toldTo, type HeardTurn } from './_support/agents-at-work.ts';
 import { AGENTS } from './_support/chats.ts';
 import { put, THEIRS, theirsIn, tracesIn, type Traces } from './_support/named-programs.ts';
 import { repositoryAt } from './_support/repository-folder.ts';
@@ -39,17 +39,23 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     expect(await recalling.ended).toEqual({ outcome: 'done' });
     return recalling.text;
   };
-  /** A session of these turns, and what the agent calls each */
+  const finished = async (text: string, over: Parameters<typeof turn>[1] = {}) => {
+    const heard = await turn(text, over);
+    expect(await heard.ended).toEqual({ outcome: 'done' });
+    return heard;
+  };
+  /** A session of these turns, what the agent calls each, and what each used */
   const converse = async (...texts: string[]) => {
     let ref: string | undefined;
     const turns: string[] = [];
+    const used: Array<HeardTurn['usage']> = [];
     for (const text of texts) {
-      const heard = await turn(text, { ref });
-      expect(await heard.ended).toEqual({ outcome: 'done' });
+      const heard = await finished(text, { ref });
       turns.push(heard.turn);
+      used.push(heard.usage);
       ref = heard.ref;
     }
-    return { ref: ref!, turns };
+    return { ref: ref!, turns, used };
   };
   /** Has a file be there for it to read */
   const leave = (name: string) => writeFileSync(join(work.folder, name), `the contents of ${name}\n`);
@@ -151,6 +157,44 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       await one.ended;
       expect([one.text, other.text]).toEqual(['left', 'right']);
       expect(one.ref).not.toBe(other.ref);
+    });
+  });
+
+  describe('what a turn used', () => {
+    it('is that of the turn alone, however long its session is by then, and in a copy of that as well', async () => {
+      const { ref, turns, used } = await converse('say one', 'say two');
+      const whole = await provider.fork(sessionAt(ref), { kept: turns, dropped: [] });
+      const cut = await provider.fork(sessionAt(ref), { kept: turns.slice(0, 1), dropped: turns.slice(1) });
+      for (const copy of [whole, cut]) used.push((await finished('say three', { ref: copy!.ref })).usage);
+      provider.close?.();
+      used.push((await finished('say four', { ref })).usage);
+
+      const [{ tokens, cost }] = used;
+      expect(tokens).toMatchObject({ input: 100, output: 1, cacheRead: 20 });
+      // Not every agent says what it cost
+      const [sameTokens, sameCost] = [used.map(() => tokens), used.map(() => cost && expect.closeTo(cost, 6))];
+      expect(used.map((each) => each.tokens)).toEqual(sameTokens);
+      expect(used.map((each) => each.cost)).toEqual(sameCost);
+    });
+
+    it('is what each answer of its model took, and those to an agent that it started for the turn', async () => {
+      const alone = await finished('run make it then say done', { settings: free });
+      expect(alone.usage.tokens).toMatchObject({ input: 200, output: 1, cacheRead: 40 });
+      // It starts the agent, waits for it and says that it is done, and the agent uses a tool and says so
+      const helped = await finished('delegate run make it then say done', { settings: free });
+      expect(helped.usage.tokens).toMatchObject({ input: 500, cacheRead: 100 });
+    });
+
+    it('has what it thought with told apart', async () => {
+      const { usage } = await finished('think well now then say one');
+      expect(usage.tokens).toMatchObject({ input: 100, output: 3, cacheRead: 20, reasoning: 2 });
+      expect((await finished('say one')).usage.tokens).not.toHaveProperty('reasoning');
+    });
+
+    it('is nothing where its model gave no answer', async () => {
+      const heard = await turn('fail the model is overloaded');
+      expect(await heard.ended).toMatchObject({ outcome: 'failed' });
+      expect(heard.usage).toEqual({});
     });
   });
 

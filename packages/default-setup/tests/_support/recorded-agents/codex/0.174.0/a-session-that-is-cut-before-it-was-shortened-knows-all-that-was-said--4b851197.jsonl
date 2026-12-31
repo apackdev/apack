@@ -22,8 +22,10 @@
 {"process":1,"said":{"method":"item/completed","params":{"item":{"type":"userMessage","id":"00000000-0000-7000-8000-000000000004","clientId":null,"content":[{"type":"text","text":"say one","text_elements":[]}],"startedAtMs":0,"completedAtMs":0},"threadId":"00000000-0000-7000-8000-000000000002","turnId":"00000000-0000-7000-8000-000000000003","contentTokenCount":null,"completedAtMs":0},"emittedAtMs":0}}
 {"model":{"does":[{"says":"one"}]}}
 {"process":1,"said":{"method":"item/started","params":{"item":{"type":"agentMessage","moderation":null,"id":"item_1_0","text":"","phase":null,"memoryCitation":null,"delivery":null,"questions":null,"startedAtMs":0,"completedAtMs":null},"threadId":"00000000-0000-7000-8000-000000000002","turnId":"00000000-0000-7000-8000-000000000003","startedAtMs":0},"emittedAtMs":0}}
+{"model":{"reached":"api.github.com:443"}}
 {"process":1,"said":{"method":"item/agentMessage/delta","params":{"threadId":"00000000-0000-7000-8000-000000000002","turnId":"00000000-0000-7000-8000-000000000003","itemId":"item_1_0","delta":"one"},"emittedAtMs":0}}
 {"process":1,"said":{"method":"item/completed","params":{"item":{"type":"agentMessage","moderation":null,"id":"item_1_0","text":"one","phase":null,"memoryCitation":null,"delivery":null,"questions":null,"startedAtMs":0,"completedAtMs":0},"threadId":"00000000-0000-7000-8000-000000000002","turnId":"00000000-0000-7000-8000-000000000003","contentTokenCount":null,"completedAtMs":0},"emittedAtMs":0}}
+{"model":{"reached":"chatgpt.com:443"}}
 {"process":1,"said":{"method":"thread/tokenUsage/updated","params":{"threadId":"00000000-0000-7000-8000-000000000002","turnId":"00000000-0000-7000-8000-000000000003","tokenUsage":{"total":{"totalTokens":121,"inputTokens":120,"cachedInputTokens":20,"cacheWriteInputTokens":0,"outputTokens":1,"reasoningOutputTokens":0},"last":{"totalTokens":121,"inputTokens":120,"cachedInputTokens":20,"cacheWriteInputTokens":0,"outputTokens":1,"reasoningOutputTokens":0},"modelContextWindow":200000}},"emittedAtMs":0}}
 {"process":1,"said":{"method":"account/rateLimits/updated","params":{"rateLimits":{"limitId":"codex","limitName":null,"normalModelSlug":null,"primary":null,"secondary":null,"credits":null,"individualLimit":null,"spendControlReached":null,"planType":null,"rateLimitReachedType":null}},"emittedAtMs":0}}
 {"process":1,"said":{"method":"thread/readState/changed","params":{"threadId":"00000000-0000-7000-8000-000000000002","readState":{"firstUnread":{"type":"turn","turnId":"00000000-0000-7000-8000-000000000003"},"revision":"00000000-0000-4000-8000-000000000005"}},"emittedAtMs":0}}
@@ -31,8 +33,6 @@
 {"process":1,"said":{"method":"turn/completed","params":{"threadId":"00000000-0000-7000-8000-000000000002","turn":{"id":"00000000-0000-7000-8000-000000000003","rootTurnId":"00000000-0000-7000-8000-000000000003","items":[{"type":"agentMessage","moderation":null,"id":"item_1_0","text":"one","phase":null,"memoryCitation":null,"delivery":null,"questions":null,"startedAtMs":0,"completedAtMs":0}],"itemsView":"summary","status":"completed","error":null,"startedAt":1767225600,"completedAt":1767225600,"durationMs":0}},"emittedAtMs":0}}
 {"process":1,"told":{"id":7,"method":"config/read","params":{"cwd":"<project>","includeLayers":true}}}
 {"process":1,"long":"long/85cddfff.json"}
-{"model":{"reached":"api.github.com:443"}}
-{"model":{"reached":"chatgpt.com:443"}}
 {"process":1,"told":{"id":8,"method":"config/read","params":{"cwd":"<project>","includeLayers":true}}}
 {"process":1,"long":"long/a3bf51db.json"}
 {"process":1,"told":{"id":9,"method":"config/read","params":{"cwd":"<project>","includeLayers":true}}}
@@ -55,9 +55,9 @@
 {"process":1,"said":{"method":"thread/status/changed","params":{"threadId":"00000000-0000-7000-8000-000000000002","status":{"type":"idle"}},"emittedAtMs":0}}
 {"process":1,"said":{"method":"turn/completed","params":{"threadId":"00000000-0000-7000-8000-000000000002","turn":{"id":"00000000-0000-7000-8000-000000000006","rootTurnId":"00000000-0000-7000-8000-000000000006","items":[{"type":"agentMessage","moderation":null,"id":"item_2_0","text":"two","phase":null,"memoryCitation":null,"delivery":null,"questions":null,"startedAtMs":0,"completedAtMs":0}],"itemsView":"summary","status":"completed","error":null,"startedAt":1767225600,"completedAt":1767225600,"durationMs":0}},"emittedAtMs":0}}
 {"process":1,"told":{"id":12,"method":"config/read","params":{"cwd":"<project>","includeLayers":true}}}
+{"process":1,"long":"long/9ba8af09.json"}
 {"process":1,"told":{"id":13,"method":"config/read","params":{"cwd":"<project>","includeLayers":true}}}
 {"process":1,"long":"long/92303e40.json"}
-{"process":1,"long":"long/9ba8af09.json"}
 {"process":1,"told":{"id":14,"method":"config/read","params":{"cwd":"<project>","includeLayers":true}}}
 {"process":1,"long":"long/06b04c47.json"}
 {"process":1,"told":{"id":15,"method":"config/read","params":{"cwd":"<project>","includeLayers":true}}}

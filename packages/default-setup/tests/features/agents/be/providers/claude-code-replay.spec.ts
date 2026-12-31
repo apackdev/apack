@@ -5,7 +5,7 @@ import { windowIn } from '#features/agents/be/providers/claude-code/context.ts';
 import { claudeCode } from '#features/agents/be/providers/claude-code/index.ts';
 import { settingsOf } from '#features/agents/be/settings-schema.ts';
 import type { JournalEntry } from '../../../../_support/agent-programs.ts';
-import { agentsAtWork, listener, PLAIN_TURN } from '../_support/agents-at-work.ts';
+import { agentsAtWork, listener, PLAIN_TURN, type HeardTurn } from '../_support/agents-at-work.ts';
 import {
   answerAsRecorded,
   expectWords,
@@ -19,6 +19,32 @@ import {
 } from '../_support/replay.ts';
 
 const work = agentsAtWork();
+
+/** What each result says that its session used since it began: the app adds up another count, and has to come to the same */
+const COUNTS = {
+  input: 'inputTokens',
+  output: 'outputTokens',
+  cacheRead: 'cacheReadInputTokens',
+  cacheWrite: 'cacheCreationInputTokens',
+  reasoning: 'thinkingTokens',
+} as const;
+type Used = Record<keyof typeof COUNTS | 'cost', number>;
+
+function usedBy({ modelUsage, total_cost_usd: cost }: Line): Used {
+  const models = Object.values(modelUsage as Record<string, Record<string, number>>);
+  const sums = Object.entries(COUNTS).map(([name, its]) => [name, models.reduce((sum, model) => sum + model[its], 0)]);
+  return { ...Object.fromEntries(sums), cost };
+}
+
+/** What was used of that since the session had used `before` */
+function usageSince(before: Used | undefined, by: Used | undefined): HeardTurn['usage'] {
+  if (!by) return {};
+  const { cost, reasoning, ...tokens } = before
+    ? (Object.fromEntries(Object.entries(by).map(([name, count]) => [name, count - before[name as keyof Used]])) as Used)
+    : by;
+  if (tokens.input === 0) return {};
+  return { tokens: { ...tokens, ...(reasoning > 0 && { reasoning }) }, cost: expect.closeTo(cost, 9) };
+}
 
 describe.each(recordingsOf('claude-code'))('Claude Code $version', ({ cases }) => {
   type Block = { type: string; text?: string; thinking?: string; id?: string; name?: string; tool_use_id?: string; is_error?: boolean };
@@ -69,9 +95,12 @@ describe.each(recordingsOf('claude-code'))('Claude Code $version', ({ cases }) =
 
   it.each(conversations)('%s', async (_, talks) => {
     const problems = hearsAllItReads();
+    /** What each session had used by the end of its last turn */
+    const used = new Map<unknown, Used>();
     for (const entries of talks) {
       const { args = [] } = entries.find(({ agent }) => agent)!;
-      const mode = args[args.indexOf('--permission-mode') + 1];
+      const valueOf = (option: string) => args.find((_, index) => args[index - 1] === option);
+      const mode = valueOf('--permission-mode');
       const answers = new Map(
         entries.flatMap(({ told }) => {
           const { request_id: id, response } = (told?.type === 'control_response' ? told.response : {}) as Line;
@@ -101,6 +130,11 @@ describe.each(recordingsOf('claude-code'))('Claude Code $version', ({ cases }) =
 
       const { texts, thoughts, ...expected } = inLines(said, answers);
       expect(await heardIn(heard)).toEqual({ ...expected, late: [] });
+      // One that could not go on with its session says of no model that it was used
+      const result = said.findLast(({ type, modelUsage }) => type === 'result' && Object.keys(modelUsage as Line).length > 0);
+      const byNow = result && usedBy(result);
+      expect(heard.usage).toEqual(usageSince(used.get(valueOf('--resume')), byNow));
+      if (byNow) used.set(result.session_id, byNow);
       expectWords(heard.text, texts);
       expectWords(heard.thinking, thoughts);
     }

@@ -87,6 +87,7 @@ export const anthropic = (folder: string): Protocol<AnthropicRequest> => ({
     };
     let index = 0;
     let words = 0;
+    let thought = 0;
     let stop_reason = 'end_turn';
     for await (const act of acts) {
       if (index === 0) yield starts;
@@ -99,7 +100,9 @@ export const anthropic = (folder: string): Protocol<AnthropicRequest> => ({
       } else {
         const said = 'says' in act ? act.says : act.thinks;
         const kind = 'says' in act ? 'text' : 'thinking';
-        words += said.split(' ').length;
+        const length = said.split(' ').length;
+        words += length;
+        if (kind === 'thinking') thought += length;
         content_block = { type: kind, [kind]: '' };
         deltas = said.split(/(?<= )/).map((word) => ({ type: `${kind}_delta`, [kind]: word }));
         if (kind === 'thinking') deltas.push({ type: 'signature_delta', signature: 'signed' });
@@ -110,7 +113,8 @@ export const anthropic = (folder: string): Protocol<AnthropicRequest> => ({
       index++;
     }
     if (index === 0) yield starts;
-    yield { type: 'message_delta', delta: { stop_reason, stop_sequence: null }, usage: { output_tokens: words } };
+    const written = { output_tokens: words, output_tokens_details: { thinking_tokens: thought } };
+    yield { type: 'message_delta', delta: { stop_reason, stop_sequence: null }, usage: written };
     yield { type: 'message_stop' };
   },
 
@@ -148,7 +152,11 @@ const toolsFor = (sent: string, cwd: string): Tools => ({
     if (file_path && before.length === 0) return [{ uses: 'Write', input: { file_path, content: words } }];
     return [{ uses: 'ExitPlanMode', input: { plan: words } }];
   },
-  delegate: once((words) => [{ uses: 'Agent', input: { description: 'A step', prompt: words, subagent_type: 'general-purpose' } }]),
+  // An agent whose last answer is empty is asked once more, so this one has something to say at the end
+  delegate: once((words) => {
+    const input = { description: 'A step', prompt: `${words} then say it is done`, subagent_type: 'general-purpose' };
+    return [{ uses: 'Agent', input }];
+  }),
   use: once((words) => {
     const [tool, ...input] = words.split(' ');
     return [{ uses: tool, input: JSON.parse(input.join(' ') || '{}') as Record<string, unknown> }];

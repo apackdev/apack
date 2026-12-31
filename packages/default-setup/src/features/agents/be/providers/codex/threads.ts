@@ -56,7 +56,10 @@ async function copyThread(server: AppServer, session: SessionAt, lastTurnId?: st
   const options = await optionsOf(server, session);
   const upTo = lastTurnId !== undefined && { lastTurnId };
   const { ref: threadId, cwd } = session;
-  return opened(server, options, await server.request('thread/fork', { ...options, threadId, cwd, excludeTurns: true, ...upTo }), false);
+  const answer = await server.request('thread/fork', { ...options, threadId, cwd, excludeTurns: true, ...upTo });
+  const copy = opened(server, options, answer, false);
+  server.usage.copied(copy.id, lastTurnId ?? threadId);
+  return copy;
 }
 
 /**

@@ -156,16 +156,27 @@ describe('the reply', () => {
     expect(heard.turn).toBe('kept/reply-1');
   });
 
-  it("fails with the CLI's reasons, and with what the turn cost", async () => {
-    await saying({
-      type: 'result',
-      subtype: 'error_during_execution',
-      errors: ['the model is overloaded'],
-      modelUsage: { a: { costUSD: 0.25 }, b: { costUSD: 0.5 } },
-    });
+  it("fails with the CLI's reasons, and with what the turn used by then, on whichever models", async () => {
+    const used = (inputTokens: number, costUSD: number) => ({ inputTokens, outputTokens: 1, costUSD });
+    await saying(
+      { ...DONE, model_usage_since_last_result: { large: used(10, 0.25) } },
+      {
+        type: 'result',
+        subtype: 'error_during_execution',
+        errors: ['the model is overloaded'],
+        model_usage_since_last_result: { large: used(20, 0.5), small: used(30, 0.125) },
+      },
+    );
     const heard = await turn('a question');
     expect(await heard.ended).toEqual({ outcome: 'failed', error: 'the model is overloaded' });
-    expect(heard.usage.cost).toBe(0.75);
+    expect(heard.usage).toEqual({ tokens: { input: 60, output: 3, cacheRead: 0, cacheWrite: 0 }, cost: 0.875 });
+  });
+
+  it('tells no cost where the CLI names no price for the model', async () => {
+    await saying({ ...DONE, model_usage_since_last_result: { own: { inputTokens: 10, outputTokens: 1, costUSD: 0 } } });
+    const heard = await turn('a question');
+    await heard.ended;
+    expect(heard.usage).toEqual({ tokens: { input: 10, output: 1, cacheRead: 0, cacheWrite: 0 } });
   });
 
   it('fails where the model could not be reached, which the CLI calls a success', async () => {

@@ -279,7 +279,7 @@ describe('a session that is cut', () => {
 });
 
 describe('what a turn used', () => {
-  it('is counted over all it did, and how full the session is by the last of that', async () => {
+  it('is told with how full the session is, by the last answer of its model', async () => {
     const first = await turn('say one');
     await first.ended;
     // It says the rest once it knows what came of the tool, for which its model is asked again
@@ -291,10 +291,26 @@ describe('what a turn used', () => {
     });
   });
 
-  it('has what it thought with told apart', async () => {
-    const heard = await turn('think well now then say one');
-    await heard.ended;
-    expect(heard.usage.tokens).toEqual({ input: 100, output: 3, cacheRead: 20, reasoning: 2 });
+  it('is the summary alone where the session was shortened, for which it first says again what it had said before', async () => {
+    const first = await turn('say one');
+    await first.ended;
+    const second = await turn('say two', { ref: first.ref });
+    await second.ended;
+    const [whole, cut] = [
+      { kept: [first.turn, second.turn], dropped: [] },
+      { kept: [first.turn], dropped: [second.turn] },
+    ];
+    const copies = [await codexAgent.fork(sessionAt(first.ref), whole), await codexAgent.fork(sessionAt(first.ref), cut)];
+    for (const { ref } of [first, ...copies.map((copy) => copy!)]) {
+      const { heard, sink } = listener();
+      await codexAgent.compact(sessionAt(ref), sink);
+      expect(await heard.ended).toEqual({ outcome: 'done' });
+      expect(heard.usage).toEqual({
+        tokens: { input: 100, output: 5, cacheRead: 20 },
+        // Its instructions are longer than the summary is
+        window: { tokens: expect.any(Number), max: 200_000, percentage: 8 },
+      });
+    }
   });
 });
 
@@ -455,7 +471,8 @@ require('node:readline').createInterface({ input: process.stdin }).on('line', (l
       if (method === 'item/completed' && params.item.type === 'agentMessage') answers.push(JSON.parse(params.item.text));
       else if (method === 'serverRequest/resolved') resolved.push(params.requestId);
     };
-    const stop = server.listen('thread-1', { heard, asked: ({ id }, by) => asked.push({ id, ...by }), gone: () => undefined });
+    const others = { used: () => undefined, gone: () => undefined };
+    const stop = server.listen('thread-1', { heard, asked: ({ id }, by) => asked.push({ id, ...by }), ...others });
     const goOn = () => server.request('thread/name/set', { threadId: 'thread-1', name: 'go on' });
     return { server, asked, answers, resolved, stop, goOn };
   }
@@ -510,6 +527,7 @@ require('node:readline').createInterface({ input: process.stdin }).on('line', (l
       heard: ({ method, params }) => {
         if (method === 'item/completed' && params.item.type === 'agentMessage') answers.push(JSON.parse(params.item.text));
       },
+      used: () => undefined,
       asked: () => undefined,
       gone: () => undefined,
     });

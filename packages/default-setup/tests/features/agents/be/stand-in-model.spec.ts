@@ -58,8 +58,8 @@ interface Answers {
   /** In how many pieces it came */
   pieces: number;
   used: Array<[tool: string, input: ToolInput | string]>;
-  /** The tokens it says each answer took: what it was sent, and what it wrote */
-  tokens: Array<[sent: number, written: number]>;
+  /** The tokens it says each answer took: what it was sent, what it wrote, and how much of that it thought */
+  tokens: Array<[sent: number, written: number, thought: number]>;
 }
 
 /** Asks for an answer, and gives the pieces it comes in */
@@ -79,7 +79,7 @@ interface ClaudePiece extends ModelEvent {
   content_block: ClaudeBlock;
   delta: { type: string; text: string; thinking: string; partial_json: string; stop_reason: string };
   message: { usage: { input_tokens: number } };
-  usage: { output_tokens: number };
+  usage: { output_tokens: number; output_tokens_details: { thinking_tokens: number } };
 }
 
 interface ClaudeBlock {
@@ -96,7 +96,7 @@ interface CodexPiece extends ModelEvent {
   item: CodexItem;
   item_id: string;
   delta?: string;
-  response: { usage: { input_tokens: number; output_tokens: number } };
+  response: { usage: { input_tokens: number; output_tokens: number; output_tokens_details: { reasoning_tokens: number } } };
 }
 
 interface CodexItem {
@@ -130,7 +130,7 @@ function claudeCode(act: Act = () => 'done', { tools = [{ name: 'Bash' }] } = {}
     }
     const { usage } = events[0].message;
     const end = events.at(-2)!;
-    answers.tokens.push([usage.input_tokens, end.usage.output_tokens]);
+    answers.tokens.push([usage.input_tokens, end.usage.output_tokens, end.usage.output_tokens_details.thinking_tokens]);
     messages.push({ role: 'assistant', content });
     for (const { type, text, thinking } of content) {
       if (type === 'text') answers.said.push(text);
@@ -235,7 +235,7 @@ function codex(act: Act = () => 'done', { code = false, about = {} as Record<str
       if (text) expect(written[item.id!]).toBe(text);
     }
     const { usage } = events.at(-1)!.response;
-    answers.tokens.push([usage.input_tokens, usage.output_tokens]);
+    answers.tokens.push([usage.input_tokens, usage.output_tokens, usage.output_tokens_details.reasoning_tokens]);
     const calls = events.flatMap(({ type, item }) => (type === 'response.output_item.done' && item.call_id ? [item] : []));
     if (calls.length === 0) return answers;
     for (const { type, call_id, name = '', namespace, input: words, arguments: given } of calls) {
@@ -288,7 +288,7 @@ describe.each(PROGRAMS)('asked as by %s', (_, program) => {
     const { said, thought, pieces, tokens } = await program().tell('think how hard is it then say one then say two three');
     expect({ said, thought }).toEqual({ said: ['one', 'two three'], thought: ['how hard is it'] });
     expect(pieces).toBeGreaterThanOrEqual(7);
-    expect(tokens).toEqual([[expect.any(Number), 7]]);
+    expect(tokens).toEqual([[expect.any(Number), 7, 4]]);
   });
 
   it('has the tools of a step used all at once, and goes on from there once it is told what came of them', async () => {
