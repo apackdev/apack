@@ -2,7 +2,8 @@
 // fails. The agents are the fakes, each a real process.
 import { describe, expect, it } from 'vitest';
 import { settles } from '@apackdev/sdk/testing';
-import { send, unqueue } from '#features/agents/be/agents.ts';
+import { send } from '#features/agents/be/agents.ts';
+import { unqueue } from '#features/agents/be/messages.ts';
 import { changeSession, changeTurn, turnById } from '#features/agents/be/repository.ts';
 import { slash } from '#features/agents/be/slash.ts';
 import { endAllTurns, endTurn, isHeld, settleTurns } from '#features/agents/be/turn.ts';
@@ -129,9 +130,9 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     it('has a tool it never spoke of again end as the turn did', async () => {
       const one = chat(strict);
       one.say('run make it then say done');
-      const asked = await one.asked();
+      await one.asked();
       expect(one.shown()[1]).toBe('assistant: [running]');
-      reply(asked, { kind: 'permission', choice: asked.request.kind === 'permission' ? asked.request.choices.at(-1)!.id : '' });
+      one.stop();
       await one.quiet();
       expect(one.shown()[1]).toBe('assistant: [stopped]');
     });

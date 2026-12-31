@@ -13,7 +13,8 @@ import { chatCommands, threadCommands, threadQueries } from '#features/threads/b
 import type { BlockConfig } from '#features/threads/be/types.ts';
 import { chatCommandsWith } from '#features/threads/chat-commands.ts';
 import { runAgent } from './agent-process.ts';
-import { topicFrom, workFrom } from './agents.ts';
+import { topicFrom } from './agents.ts';
+import { workFrom } from './defaults.ts';
 import { fork } from './fork.ts';
 import { sayGoal } from './goal-command.ts';
 import { importSessions } from './import.ts';
@@ -317,7 +318,7 @@ const everyAgents: Readonly<Record<string, SlashCommand>> = {
     usage: '<folder> [--remember]',
     async run(text, { session: id }) {
       const session = sessionById(id)!;
-      const typed = text.replace(/(^|\s)--remember(?=\s|$)/, '').trim();
+      const typed = text.replace(REMEMBER, '').trim();
       if (!typed) throw new NotItsUsage();
       const folder = folderTyped(typed, folderOf(session));
       transact(() => changeSession(id, { addDirs: [...new Set([...(session.addDirs ?? []), folder])] }));
@@ -325,7 +326,7 @@ const everyAgents: Readonly<Record<string, SlashCommand>> = {
       const but = isForFiles
         ? " Its commands and skills are left out: some may run programs without asking, and the folder isn't trusted. A thread that works there asks about it."
         : '';
-      if (typed === text) return `The agent can use \`${folder}\` in this thread from the next turn on.${but}`;
+      if (!REMEMBER.test(text)) return `The agent can use \`${folder}\` in this thread from the next turn on.${but}`;
 
       const { config } = providerOf(session.provider);
       const known = await config.read(config.folders);
@@ -361,6 +362,9 @@ const everyAgents: Readonly<Record<string, SlashCommand>> = {
 };
 
 // ─── What they share ─────────────────────────────────────────────────────────
+
+/** The word by which a folder is for every session of the agent's, and not for the thread's alone */
+const REMEMBER = /(^|\s)--remember(?=\s|$)/;
 
 const wordsIn = (text: string): string[] => text.split(/\s+/).filter(Boolean);
 

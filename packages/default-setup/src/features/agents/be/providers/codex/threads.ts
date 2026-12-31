@@ -47,15 +47,18 @@ export async function reopenThread(server: AppServer, session: SessionAt): Promi
   if (open?.openedOn === openedOn(options)) return { id: session.ref, model: open.model, isNew: false };
   // A thread that is open keeps what it was opened with, so what has changed since is given to a copy, which goes on
   // in its place
-  if (open) return copyThread(server, session);
+  if (open) return copyThread(server, session, options);
   return opened(server, options, await server.request('thread/resume', { ...options, threadId: session.ref, excludeTurns: true }), false);
 }
 
-/** A copy of the session's thread, open on its settings, which ends with the turn called `lastTurnId` where that is given */
-async function copyThread(server: AppServer, session: SessionAt, lastTurnId?: string): Promise<RunningThread> {
-  const options = await optionsOf(server, session);
+/** A copy of the session's thread, open on `options`, which ends with the turn called `lastTurnId` where that is given */
+async function copyThread(
+  server: AppServer,
+  { ref: threadId, cwd }: SessionAt,
+  options: ThreadOptions,
+  lastTurnId?: string,
+): Promise<RunningThread> {
   const upTo = lastTurnId !== undefined && { lastTurnId };
-  const { ref: threadId, cwd } = session;
   const answer = await server.request('thread/fork', { ...options, threadId, cwd, excludeTurns: true, ...upTo });
   const copy = opened(server, options, answer, false);
   server.usage.copied(copy.id, lastTurnId ?? threadId);
@@ -73,7 +76,8 @@ export async function forkThread(session: SessionAt, { kept, dropped }: SessionC
   const server = await connect();
   try {
     // With nothing to drop it is all of it, with what was said in it elsewhere
-    const { id } = await copyThread(server, session, dropped.length > 0 ? last : undefined);
+    const options = await optionsOf(server, session);
+    const { id } = await copyThread(server, session, options, dropped.length > 0 ? last : undefined);
     return { ref: id, kept };
   } catch (error) {
     return noneWhereGone(error);

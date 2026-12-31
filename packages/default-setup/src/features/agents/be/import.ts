@@ -6,7 +6,7 @@ import { transact } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { eachAtMost } from './at-most.ts';
 import type { AgentProvider, SessionSummary } from './provider.ts';
-import { startThreadWith, threadsBySession } from './sessions.ts';
+import { sessionsOfThreads, startThreadWith } from './sessions.ts';
 
 const logger = createLogger('agents');
 
@@ -26,13 +26,13 @@ export interface ImportOptions {
   onFound?(count: number): void;
 }
 
-/** Makes a thread of each of these sessions of an agent's that has none. One nothing was said in is left out */
+/** Makes a thread of each of these sessions of an agent's that is of none. One nothing was said in is left out */
 export async function importSessions(
   agent: AgentProvider,
   sessions: readonly SessionSummary[],
   { signal, onFound }: ImportOptions,
 ): Promise<Imported> {
-  const taken = threadsBySession(agent);
+  const taken = sessionsOfThreads(agent);
   const fresh = sessions.filter(({ ref }) => !taken.has(ref));
   onFound?.(fresh.length);
 

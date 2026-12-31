@@ -15,6 +15,13 @@ export function threadsBySession(agent: AgentProvider): Map<string, IdOf> {
   return new Map(rows.flatMap(({ ref, thread }) => (ref === undefined ? [] : [[agent.sessions.nameOf(ref), thread]])));
 }
 
+/** What an agent calls the sessions that its threads have, and those that they went on from in a copy */
+export function sessionsOfThreads(agent: AgentProvider): Set<string> {
+  const rows = query.of('AgentSession').where('provider', agent.id).all(['ref', 'former']);
+  const refs = rows.flatMap(({ ref, former = [] }) => (ref === undefined ? former : [...former, ref]));
+  return new Set(refs.map((ref) => agent.sessions.nameOf(ref)));
+}
+
 /** The session the user means by what the agent calls it, or by the start of its title among those of a folder */
 export async function findNamed(agent: AgentProvider, named: string, cwd: string | undefined): Promise<SessionTranscript | undefined> {
   const wanted = named.toLowerCase();

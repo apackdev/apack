@@ -10,7 +10,7 @@ import * as path from 'node:path';
 import { readText } from '#features/code/be/utils/file-text.ts';
 import { realPathOf } from '#features/code/be/utils/real-path.ts';
 import { checkoutOf, foldersFrom } from '#features/sourceControl/be/checkout.ts';
-import { asTyped, entriesOf, isObject, listOf, namesIn, ofServers, ofSetting, ofVariable, type Named } from '../../named.ts';
+import { asTyped, entriesOf, isObject, asList, namesIn, ofServers, ofSetting, ofVariable, type Named } from '../../named.ts';
 import type { NamedByRepository } from '../../types.ts';
 import { configFolder } from './program.ts';
 
@@ -104,8 +104,8 @@ function namedBySetting(key: string, value: unknown): Named[] {
 const namedByServers = (key: string, value: unknown): Named[] => (key === 'mcpServers' ? ofServers(value) : namedBySetting(key, value));
 
 const ofHooks = (event: string, matchers: unknown): Named[] =>
-  listOf(matchers)
-    .flatMap((matcher) => (isObject(matcher) && 'hooks' in matcher ? listOf(matcher.hooks) : [matcher]))
+  asList(matchers)
+    .flatMap((matcher) => (isObject(matcher) && 'hooks' in matcher ? asList(matcher.hooks) : [matcher]))
     .map((hook) => ({ what: `Hook ${event}`, value: asTyped(hook) }));
 
 // ─── Commands and skills ─────────────────────────────────────────────────────

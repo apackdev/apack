@@ -3,7 +3,8 @@ import { rm } from 'node:fs/promises';
 import * as path from 'node:path';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { settles } from '@apackdev/sdk/testing';
-import { revoke, send, stop } from '#features/agents/be/agents.ts';
+import { revoke, send } from '#features/agents/be/agents.ts';
+import { stop } from '#features/agents/be/messages.ts';
 import { addTurn, changeSession, changeTurn, sessionById, turnById } from '#features/agents/be/repository.ts';
 import { findOpenRequest, putRequest, settleRequest, type AskedOfUser } from '#features/agents/be/requests.ts';
 import { settleTurns } from '#features/agents/be/turn.ts';
@@ -68,7 +69,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       const asked = await one.asked();
       permit(asked, false);
       expect(await one.quiet()).toMatchObject({ state: 'stopped' });
-      expect(one.shown()).toEqual(['user: run make it then say done', 'assistant: [stopped]', 'asked: ✗ Denied — make it']);
+      expect(one.shown()).toEqual(['user: run make it then say done', 'assistant: [denied]', 'asked: ✗ Denied — make it']);
     });
 
     it('is asked for each of several tools at once, and each is answered on its own', async () => {
@@ -96,7 +97,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       permit(first, false);
       await one.quiet();
       expect(one.shown().slice(1)).toEqual([
-        'assistant: [stopped]',
+        'assistant: [denied]',
         'asked: ✗ Denied — one',
         'assistant: [stopped]',
         'asked: Canceled — two',
@@ -139,7 +140,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       await restartApp(work);
       permit(await one.asked(), false);
       expect(one.turns()).toMatchObject([over]);
-      expect(one.shown()).toEqual(['user: run make it then say done', 'assistant: [stopped]', 'asked: ✗ Denied — make it']);
+      expect(one.shown()).toEqual(['user: run make it then say done', 'assistant: [denied]', 'asked: ✗ Denied — make it']);
     });
   });
 
@@ -407,6 +408,16 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       expect(modeOf(one.thread)).toBe(mode);
       expect(await one.quiet()).toMatchObject({ state: 'done' });
       expect(toldTo(work.agents)).toContain(words);
+    });
+
+    it('is still what it is to make once another answer is taken up after a restart of the app', async () => {
+      const { one } = await planned('ask Which colour? red, blue');
+      await restartApp(work);
+      const asked = await one.asked();
+      if (asked.request.kind !== 'question') throw new Error(`It asks for ${asked.request.kind}`);
+      reply(asked, { kind: 'question', answers: { [asked.request.questions[0].id]: { selected: ['blue'] } } });
+      expect(await one.quiet()).toMatchObject({ state: 'done' });
+      expect(modeOf(one.thread)).toBe('plan');
     });
 
     it('that is turned down after a restart of the app ends the turn', async () => {

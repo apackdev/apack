@@ -8,7 +8,7 @@ import { transact } from '#generated/ears.ts';
 import { broadcast } from '#generated/events.ts';
 import { services } from '@apackdev/sdk/services';
 import { settingsOf } from '#generated/settings.ts';
-import { workFrom } from './agents.ts';
+import { workFrom } from './defaults.ts';
 import { importSessions } from './import.ts';
 import { programOf } from './programs.ts';
 import type { AgentProvider, SessionSummary } from './provider.ts';

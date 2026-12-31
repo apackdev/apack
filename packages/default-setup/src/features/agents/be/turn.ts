@@ -215,6 +215,8 @@ function takeTurn(id: IdOf, held: () => boolean, allowed: AllowedAlready | undef
   let agent: Promise<RunningTurn> | undefined;
   let reply: Reply | undefined;
   let stopping = false;
+  /** Why it goes on as it was set before, as the user was last told */
+  let unheeded: string | undefined;
 
   /** Has the agent hear something, once it is there to */
   const say = (what: (running: RunningTurn) => void) => void agent?.then(what, () => {});
@@ -320,8 +322,8 @@ function takeTurn(id: IdOf, held: () => boolean, allowed: AllowedAlready | undef
       }),
       text: heard(written.say),
       thinking: heard(written.think),
-      // What waited for an answer as the user stopped the turn is cut short, though its agent may call it denied
-      tool: heard((toolId, use) => written.use(toolId, stopping && use.status === 'denied' ? { ...use, status: 'stopped' } : use)),
+      // What waited for an answer as the user stopped the turn, its agent may call denied. The reply finds out at its end which ones were
+      tool: heard((toolId, use) => written.use(toolId, stopping && use.status === 'denied' ? { ...use, status: 'running' } : use)),
       changed: heard((paths) => {
         edited.push(...paths);
         noteWritten(sessionById(session.id)!.cwd!, paths);
@@ -408,6 +410,8 @@ function takeTurn(id: IdOf, held: () => boolean, allowed: AllowedAlready | undef
           const { id: agent, name } = providerOf(sessionById(turn.session)!.provider);
           logger.warn('a turn under way goes by what was set before', { agent, error: errorMessage(error) });
           const text = `⚠️ ${name} goes on in this turn as it was set before: ${errorMessage(error)}`;
+          if (text === unheeded) return;
+          unheeded = text;
           chat.sendSystemMessage({ threadId: turn.thread, text });
         });
       }),

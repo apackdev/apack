@@ -1,4 +1,6 @@
-// What is meant where nobody said it: which agent, and how that one works.
+// What is meant where nobody said it: which agent, how that one works, and in which folder.
+import { afterCommit } from '@apackdev/sdk/ears';
+import { tell } from '#generated/events.ts';
 import { settingsOf } from '#generated/settings.ts';
 import type { AgentMode, AgentProvider } from './provider.ts';
 import { agentProviders } from './providers/index.ts';
@@ -30,6 +32,11 @@ export function modeForPlans(provider: AgentProvider): AgentMode {
   const modeSetTo = (changed: Record<string, unknown>) => modeWith(provider, withDefaults(provider.settings, changed))!;
   const ofNewThreads = modeSetTo(settingsOfNewThreads(provider));
   return ofNewThreads.plans ? modeSetTo({}) : ofNewThreads;
+}
+
+/** Has the app work in a folder the user chose from now on: it opens in Code, and new threads work in the one open there */
+export function workFrom(folder: string): void {
+  afterCommit(() => tell('code', { type: 'SET_BASE_DIRECTORY', path: folder }));
 }
 
 /** The first of them the app has and the user has not turned off, or else whichever there is */

@@ -85,6 +85,8 @@ export interface PermissionRequest {
   /** Its settings alone have it ask: under those that have it ask for as little as it can, it would not */
   bySettings?: true;
   tool: string;
+  /** What the agent calls this use of it, among those that the reply lists */
+  toolUse?: string;
   /** What it would call the tool with */
   input?: Record<string, unknown>;
   /** The first is the one nearest to hand */

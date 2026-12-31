@@ -1,0 +1,174 @@
+// What the user answers an agent that asks something, and what follows from that: for its turn, for the thread, and for what else
+// it asks.
+import type { IdOf } from '@apackdev/sdk/define';
+import { afterCommit } from '@apackdev/sdk/ears';
+import { transact, update } from '#generated/ears.ts';
+import { tell } from '#generated/events.ts';
+import { rememberTrust } from '#features/sourceControl/be/trust.ts';
+import { threadCommands } from '#features/threads/be/repository/index.ts';
+import type { Refusing } from './agents.ts';
+import { workFrom } from './defaults.ts';
+import { say } from './messages.ts';
+import { changePlan, headingOf } from './plans.ts';
+import type { AgentMode } from './provider.ts';
+import { providerOf } from './providers/index.ts';
+import { addSession, addTurn, changeSession, queuedTurnsOf, sessionById, turnById, turnsIn } from './repository.ts';
+import {
+  approves,
+  findOpenRequest,
+  grantsBy,
+  needSameGrants,
+  refusalOfAnswer,
+  saysNo,
+  settingsChangedBy,
+  settleRequest,
+  type AskedOfUser,
+} from './requests.ts';
+import { modeCalled, modeOfItsOwn, withGrants, withSettings } from './session-settings.ts';
+import { cancelQueued, goOnWith, settleTurn, startTurn, stopTurn } from './turn.ts';
+import type { AgentRequest, PermissionRequest, PlanRequest, RequestAnswer } from './types.ts';
+import type { AgentSession } from '../entities.ts';
+
+export interface AnswerArgs {
+  messageId: IdOf;
+  blockId: IdOf;
+  response: RequestAnswer;
+}
+
+export interface Answered {
+  /** A thread the answer started, for whoever answered to go on in */
+  threadId?: IdOf;
+}
+
+/** Answers something an agent asked */
+export function answer({ messageId, blockId, response }: AnswerArgs, { refuse }: Refusing<'gone' | 'invalid'>): Answered {
+  const asked = findOpenRequest(messageId, blockId);
+  if (!asked) throw refuse('gone', 'The agent is no longer waiting for this answer');
+  const problem = refusalOfAnswer(asked.request, response, providerOf(sessionById(asked.turn.session)!.provider));
+  if (problem) throw refuse('invalid', problem);
+  return transact(() => act(asked, response));
+}
+
+/** Does what an answer says. One that says no ends the turn: what to do instead is for the user to say */
+function act(asked: AskedOfUser, response: RequestAnswer): Answered {
+  const { turn, open, request } = asked;
+  if (response.kind === 'folder') {
+    workIn(asked, response);
+    return {};
+  }
+  if (request.kind === 'repository' && response.kind === 'repository') {
+    if (response.trusted) trust(request.repository);
+    else workWithout(asked, request.repository);
+    return {};
+  }
+
+  const session = sessionById(turn.session)!;
+  const grants = grantsBy(request, response);
+  const isApproved = approves(response);
+  const mode = request.kind === 'plan' && response.kind === 'plan' && isApproved && modeToCarryOut(session, request, response.mode);
+  changeSession(session.id, {
+    ...withSettings(session, { ...settingsChangedBy(request, response), ...(mode && mode.settings) }),
+    ...(grants && withGrants(session, grants)),
+  });
+  if (request.kind === 'plan') changePlan(request.artifactId, { status: isApproved ? 'approved' : 'rejected' });
+
+  const afresh = response.kind === 'plan' && response.decision === 'approve-afresh';
+  if (afresh || saysNo(request, response)) {
+    settleRequest(turn, open, response);
+    cancelQueued(queuedTurnsOf(turn.thread));
+    stopTurn(turn.thread);
+    return afresh ? { threadId: carryOutAfresh(turn.session, request as PlanRequest) } : {};
+  }
+  if (!goOnWith(turn.thread, open, response)) takeUpAgain(asked, response);
+  else if (grants && request.kind === 'permission') allowOpen(turn.id, (other) => needSameGrants(other, request));
+  return {};
+}
+
+/** The mode a plan is carried out in: the one chosen as it was approved, or else the one the session has gone into meanwhile */
+function modeToCarryOut(session: AgentSession, { mode }: PlanRequest, chosen: string | undefined): AgentMode {
+  const now = modeOfItsOwn(session);
+  return modeCalled(providerOf(session.provider), chosen ?? (now && !now.plans ? now.id : mode))!;
+}
+
+/** Allows what a turn still asks, where something else the user did settles it */
+export function allowOpen(turn: IdOf, isSettled: (request: PermissionRequest) => boolean): void {
+  for (const { messageId, blockId } of turnById(turn)!.requests) {
+    const asked = findOpenRequest(messageId, blockId);
+    if (asked?.request.kind !== 'permission' || !isSettled(asked.request)) continue;
+    act(asked, { kind: 'permission', choice: asked.request.choices.find(({ allows }) => allows)!.id });
+  }
+}
+
+/** Has a turn that had no folder start in the one the user chose */
+function workIn({ turn, open }: AskedOfUser, answer: Extract<RequestAnswer, { kind: 'folder' }>): void {
+  const { path, worktree } = answer;
+  const session = sessionById(turn.session)!;
+  const settings = worktree === undefined ? session.settings : { ...session.settings, worktree };
+  changeSession(session.id, { cwd: path, settings });
+  workFrom(path);
+  settleRequest(turn, open, answer);
+  startTurn(turn.id);
+}
+
+/** Has a repository be trusted, for Git as for every agent, and each turn that waits for that start */
+function trust(repository: string): void {
+  rememberTrust(repository);
+  afterCommit(() => tell('code', { type: 'CHECK_FOR_EXTERNAL_CHANGES' }));
+  for (const turn of turnsIn('waiting')) {
+    for (const { messageId, blockId } of turn.requests) {
+      const asked = findOpenRequest(messageId, blockId);
+      if (asked?.request.kind === 'repository' && asked.request.repository === repository) startAsked(asked, true);
+    }
+  }
+}
+
+/** Has the agent of a turn work without what its repository names, for the rest of the thread */
+function workWithout(asked: AskedOfUser, repository: string): void {
+  changeSession(asked.turn.session, { distrusts: repository });
+  startAsked(asked, false);
+}
+
+/** Starts a turn that was asked about its repository first */
+function startAsked({ turn, open }: AskedOfUser, trusted: boolean): void {
+  settleRequest(turn, open, { kind: 'repository', trusted });
+  startTurn(turn.id);
+}
+
+/** Has a thread of its own carry a plan out, whose agent starts from the plan alone, set as the one is that made it */
+function carryOutAfresh(session: IdOf, { plan }: PlanRequest): IdOf {
+  const { provider, cwd, worktreeOf, distrusts, addDirs, allowedTools, settings } = sessionById(session)!;
+  const { id: thread } = threadCommands.create({ topic: headingOf(plan) ?? 'Implementation plan', instructions: '' });
+  threadCommands.markAsVisited(thread);
+  update(thread, { agent: provider });
+  const own = addSession({ thread, provider, cwd, worktreeOf, distrusts, addDirs, allowedTools, settings });
+  say(thread, own, { text: `Implement the following plan:\n\n${plan}`, composed: true });
+  return thread;
+}
+
+/** Goes on, in a turn of its own, where the app was restarted before the user answered */
+function takeUpAgain({ turn, open, request }: AskedOfUser, response: RequestAnswer): void {
+  settleRequest(turn, open, response);
+  settleTurn(turnById(turn.id)!, { outcome: 'stopped' });
+  const next = addTurn({ thread: turn.thread, session: turn.session, state: 'queued', requests: [], text: inWords(request, response) });
+  const allowed = request.kind === 'permission' && response.kind === 'permission' && { ...request, choice: response.choice };
+  startTurn(next, allowed ? { allowed } : {});
+}
+
+/** An answer as an agent is told it that no longer waits for it */
+function inWords(request: AgentRequest, response: RequestAnswer): string {
+  if (request.kind === 'permission') {
+    return `You were interrupted while you waited for the user to allow this: ${request.title} (${request.about}). They allow it. Go on.`;
+  }
+  if (request.kind === 'plan' && response.kind === 'plan') {
+    return response.decision === 'revise'
+      ? `The user wants the plan you made changed:\n\n${response.words || 'They did not say how'}`
+      : `The user approved the plan you made. Carry it out now:\n\n${request.plan}`;
+  }
+  if (request.kind !== 'question' || response.kind !== 'question') return 'Go on.';
+  const answers = request.questions.map(({ id, question, options }) => {
+    const { selected = [], words } = response.answers[id] ?? {};
+    const chosen = selected.map((option) => options.find((each) => each.id === option)?.label ?? option);
+    return `- ${question}\n  ${[...chosen, ...(words ? [words] : [])].join(', ') || '(no answer)'}`;
+  });
+  return `The user answered what you asked:\n\n${answers.join('\n')}`;
+}

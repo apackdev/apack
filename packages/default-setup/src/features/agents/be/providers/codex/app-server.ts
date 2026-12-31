@@ -50,6 +50,12 @@ export interface Asker {
   files: string[];
 }
 
+/** Something that an agent asks which Codex started, and who was told of it, once that is known */
+interface AskedForAgent {
+  request: CodexRequest;
+  listener?: ThreadListener;
+}
+
 export interface OpenThread {
   /** What only opening it could set (`threads.ts`) */
   openedOn: string;
@@ -98,8 +104,8 @@ async function begin(onGone: () => void): Promise<AppServer> {
   const open = new Map<string, OpenThread>();
   /** The files that the turn of each thread changes, by item: what asks for a change to be allowed names the item alone */
   const changing = new Map<string, Map<string, string[]>>();
-  /** What agents ask that Codex started, until it is answered, and who was told of it */
-  const ofAgents = new Map<number, { request: CodexRequest; listener?: ThreadListener }>();
+  /** What agents ask that Codex started, until it is answered, by the request's id */
+  const ofAgents = new Map<number, AskedForAgent>();
   const usage = createUsageReader();
   let requests = 0;
 
@@ -139,7 +145,7 @@ async function begin(onGone: () => void): Promise<AppServer> {
 
   /** Asks the user for an agent that Codex started, or leaves it without an answer where nobody listens any more */
   const askForAgent = async (asked: CodexRequest, threadId: string, files: string[]) => {
-    const waits: { request: CodexRequest; listener?: ThreadListener } = { request: asked };
+    const waits: AskedForAgent = { request: asked };
     ofAgents.set(asked.id, waits);
     const { name, listener } = await findListener(threadId);
     // It waits for no answer by now

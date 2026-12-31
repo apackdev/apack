@@ -13,6 +13,8 @@ export const AgentSession = entity(
     provider: text(),
     /** What the agent calls the conversation; absent until it has named one, and once it no longer has it */
     ref: optional(text()),
+    /** What the agent called it before: one that was cut goes on in a copy, and the agent has the one before that still */
+    former: optional(list(text())),
     /** What the agent is still to forget, the thread having been taken back since it took a turn */
     cut: optional(json<SessionCut>()),
     /** The folder its turns run in */

@@ -9,7 +9,7 @@ import { agentAttention } from '#features/agents/be/attention.ts';
 import { agentCommands } from '#features/agents/be/commands.ts';
 import { fork } from '#features/agents/be/fork.ts';
 import { changeSession, sessionsOf } from '#features/agents/be/repository.ts';
-import { inputOf } from '#features/agents/be/session-input.ts';
+import { inputOf, sessionFolderOf } from '#features/agents/be/session-input.ts';
 import { slash } from '#features/agents/be/slash.ts';
 import { requestForTrust } from '#features/agents/be/trust.ts';
 import { endAllTurns, endTurn, isHeld } from '#features/agents/be/turn.ts';
@@ -283,6 +283,15 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
         goOn();
         await expect(input).rejects.toThrow('aborted');
       });
+
+      it('starts none either to say what there is in the folder, once the app is closing', async () => {
+        const goOn = slowly(provider, 'namedIn');
+        const folder = sessionFolderOf(chat().session());
+        await settles(() => expect(provider.namedIn).toHaveBeenCalled());
+        endAllTurns();
+        goOn();
+        await expect(folder).rejects.toThrow('aborted');
+      });
     });
   });
 
@@ -324,7 +333,13 @@ describe('Claude Code', () => {
     await repository.git('config', 'core.fsmonitor', 'bin/watch');
     await put({
       [join(work.folder, '.claude', 'settings.json')]: {
-        env: { ADDRESS: 'https://user:hunter2@example.com', API_KEY: 'hunter2' },
+        env: {
+          ADDRESS: 'https://user:hunter2@example.com',
+          API_KEY: 'hunter2',
+          API_KEYS_PROD: 'hunter2',
+          GIT_CONFIG_KEY_0: 'core.sshCommand',
+          KEYBOARD_LAYOUT: 'us',
+        },
         apiKeyHelper: `bin/key ${'x'.repeat(1_000)}`,
       },
       [join(dirname(work.folder), '.mcp.json')]: { mcpServers: { outside: { command: 'node' } } },
@@ -336,6 +351,9 @@ describe('Claude Code', () => {
     expect(names).toEqual([
       { what: 'Variable ADDRESS', value: expect.stringMatching(/^https:.*example\.com$/), file: settings },
       { what: 'Variable API_KEY', value: REDACTED, file: settings },
+      { what: 'Variable API_KEYS_PROD', value: REDACTED, file: settings },
+      { what: 'Variable GIT_CONFIG_KEY_0', value: 'core.sshCommand', file: settings },
+      { what: 'Variable KEYBOARD_LAYOUT', value: 'us', file: settings },
       { what: 'Setting apiKeyHelper', value: expect.stringMatching(/^bin\/key x+…$/), file: settings },
       { what: 'Server outside', value: 'node', file: join(dirname(work.folder), '.mcp.json') },
       { what: 'Git setting core.fsmonitor', value: 'bin/watch', file: join('.git', 'config') },
@@ -390,13 +408,17 @@ describe('Claude Code', () => {
         without,
       };
     };
-    expect(await given()).toEqual({
+    const filesAlone = {
       args: [JSON.stringify({ permissions: { additionalDirectories: [daring] } }), harmless],
       skills: ['tidy'],
       without: "A folder that was added isn't trusted, so nothing of its own is listed.",
-    });
+    };
+    expect(await given()).toEqual(filesAlone);
     rememberTrust(join(daring, '.git'));
     expect(await given()).toEqual({ args: [daring, harmless], skills: ['dare', 'tidy'], without: undefined });
+    // Its user had this thread go without what the repository names, whatever they said of it elsewhere
+    transact(() => changeSession(one.session().id, { distrusts: join(daring, '.git') }));
+    expect(await given()).toEqual(filesAlone);
   });
 
   it('goes without it where it says how full a session is, which nobody is asked about first', async () => {

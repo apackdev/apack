@@ -102,7 +102,10 @@ engine](../../docs/references/git-engine.md).
 - Why git failed is read in one place, the engine's, and travels as a code. Nothing here reads git's words.
 - **A repository cannot make git run a program before the user trusts it.** The engine reads what the repository's
   settings and hooks would run without running it, and refuses every command there until the person has seen the list
-  and said yes. That holds for the git the app runs, not for a terminal or an agent in the same folder.
+  and said yes. That holds for the git the app runs, not for a terminal in the same folder, nor for what an agent runs.
+- **An agent goes by nothing that a repository names before that either.** Its turn asks first (`agents/be/trust.ts`), and
+  goes without for the rest of the thread where the person says no. So whatever starts an agent's program has the session
+  from `inputOf` or `sessionFolderOf`, and a provider's `namedIn` names all that its program would run or be set to there.
 - **A discard keeps what it removes, and the panel offers it back** for as long as copies are kept. When no copy can be
   made, nothing is removed; a file too large to be kept is named before the person says yes.
 - **Git signs in to GitHub with the app's own sign-in, given on each command and never written to a config.** The

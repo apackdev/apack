@@ -8,17 +8,12 @@ import { broadcast, emitFlowEvent } from '#generated/events.ts';
 import { AgentNotFound } from './agent-process.ts';
 import {
   agentAt,
-  answer,
   changeSettings,
   choose,
   forgetDistrust,
   revoke,
   send,
   sessionAt,
-  stop,
-  unqueue,
-  type AnswerArgs,
-  type Answered,
   type ChangeSettingsArgs,
   type ChooseArgs,
   type RevokeArgs,
@@ -26,7 +21,9 @@ import {
   type Sent,
   type Where,
 } from './agents.ts';
+import { answer, type AnswerArgs, type Answered } from './answers.ts';
 import { fork, type ForkArgs } from './fork.ts';
+import { stop, unqueue } from './messages.ts';
 import { findModels } from './models.ts';
 import { askOnce } from './one-off.ts';
 import type { FoundSkills } from './provider.ts';
