@@ -18,7 +18,7 @@ without the owner's word, copy nothing from pull request 390, and publish, push 
 
 # Agents at parity with their own apps
 
-Status: phase 1 is under way since 2026-12-30.
+Status: phase 1 is written since 2026-12-30, and waits to be merged.
 
 ## Scope
 
