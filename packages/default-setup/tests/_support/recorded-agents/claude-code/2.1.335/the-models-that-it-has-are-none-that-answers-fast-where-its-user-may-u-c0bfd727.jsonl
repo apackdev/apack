@@ -18,7 +18,7 @@
 {"process":2,"said":{"type":"control_response","response":{"subtype":"success","request_id":"auto","response":{"mode":"auto"}}}}
 {"process":2,"said":{"type":"system","subtype":"status","status":null,"permissionMode":"auto","uuid":"00000000-0000-4000-8000-000000000006","session_id":"00000000-0000-4000-8000-000000000005","written_at":"2026-01-01T00:00:00.000Z"}}
 {"process":2,"ended":{"code":0,"signal":null}}
-{"process":3,"agent":"claude-code","args":["--print","--input-format","stream-json","--output-format","stream-json","--verbose","--include-partial-messages","--replay-user-messages","--permission-prompt-tool","stdio","--permission-mode","acceptEdits","--allow-dangerously-skip-permissions","--settings","{\"fastMode\":true}","--append-system-prompt","Implement only what the plan specifies. If something unexpected comes up, flag it instead of working around it."],"cwd":"<project>"}
+{"process":3,"agent":"claude-code","args":["--print","--input-format","stream-json","--output-format","stream-json","--verbose","--include-partial-messages","--replay-user-messages","--permission-prompt-tool","stdio","--permission-mode","acceptEdits","--allow-dangerously-skip-permissions","--settings","{\"fastMode\":true}","--append-system-prompt","Where there is a plan, implement only what it specifies. If something unexpected comes up, flag it instead of working around it."],"cwd":"<project>"}
 {"process":3,"told":{"type":"control_request","request_id":"initialize","request":{"subtype":"initialize","hooks":{}}}}
 {"process":3,"long":"long/ab954c1d.json"}
 {"process":3,"told":{"type":"control_request","request_id":"00000000-0000-4000-8000-000000000007","request":{"subtype":"get_settings"}}}

@@ -6,8 +6,8 @@
 {"process":1,"told":{"id":2,"method":"config/read","params":{"cwd":"<project>","includeLayers":true}}}
 {"process":1,"long":"long/1bc09e96.json"}
 {"process":1,"told":{"id":3,"method":"config/read","params":{"cwd":"<project>","includeLayers":true}}}
-{"model":{"reached":"github.com:443"}}
 {"process":1,"long":"long/5868ad3f.json"}
+{"model":{"reached":"github.com:443"}}
 {"process":1,"told":{"id":4,"method":"config/read","params":{"cwd":"<project>","includeLayers":true}}}
 {"process":1,"long":"long/f6c480cb.json"}
 {"process":1,"told":{"id":5,"method":"thread/start","params":{"sandbox":"workspace-write","approvalsReviewer":"user","config":{"projects":{"<project>":{"trust_level":"trusted"}},"web_search":"cached"},"cwd":"<project>"}}}
@@ -34,11 +34,11 @@
 {"process":1,"said":{"method":"thread/status/changed","params":{"threadId":"00000000-0000-7000-8000-000000000002","status":{"type":"idle"}},"emittedAtMs":0}}
 {"process":1,"said":{"method":"turn/completed","params":{"threadId":"00000000-0000-7000-8000-000000000002","turn":{"id":"00000000-0000-7000-8000-000000000003","rootTurnId":"00000000-0000-7000-8000-000000000003","items":[{"type":"agentMessage","moderation":null,"id":"item_1_0","text":"one","phase":null,"memoryCitation":null,"delivery":null,"questions":null,"startedAtMs":0,"completedAtMs":0}],"itemsView":"summary","status":"completed","error":null,"startedAt":1767225600,"completedAt":1767225600,"durationMs":0}},"emittedAtMs":0}}
 {"process":1,"told":{"id":9,"method":"config/read","params":{"cwd":"<project>","includeLayers":true}}}
+{"model":{"reached":"api.github.com:443"}}
+{"model":{"reached":"chatgpt.com:443"}}
 {"process":1,"long":"long/15f6dd95.json"}
 {"process":1,"told":{"id":10,"method":"config/read","params":{"cwd":"<project>","includeLayers":true}}}
 {"process":1,"long":"long/df6fe05d.json"}
-{"model":{"reached":"api.github.com:443"}}
-{"model":{"reached":"chatgpt.com:443"}}
 {"process":1,"told":{"id":11,"method":"config/read","params":{"cwd":"<project>","includeLayers":true}}}
 {"process":1,"long":"long/a49786f6.json"}
 {"process":1,"told":{"id":12,"method":"config/read","params":{"cwd":"<project>","includeLayers":true}}}

@@ -1,18 +1,18 @@
 {"process":1,"agent":"codex","args":["exec","-","--sandbox","read-only","--config","approval_policy=never","--skip-git-repo-check","--ephemeral","--json"],"cwd":"<project>"}
 {"process":1,"asked":"What changed?"}
-{"model":{"reached":"github.com:443"}}
 {"model":{"does":[{"says":"I heard: What changed?"}],"on":{"model":"gpt-6.2-sol","effort":"low"}}}
+{"model":{"reached":"github.com:443"}}
 {"process":1,"printed":"{\"type\":\"thread.started\",\"thread_id\":\"00000000-0000-7000-8000-000000000001\"}\n{\"type\":\"turn.started\"}\n{\"type\":\"item.completed\",\"item\":{\"id\":\"item_0\",\"type\":\"agent_message\",\"text\":\"I heard: What changed?\"}}\n{\"type\":\"turn.completed\",\"usage\":{\"input_tokens\":120,\"cached_input_tokens\":20,\"cache_write_input_tokens\":0,\"output_tokens\":4,\"reasoning_output_tokens\":0}}\n"}
 {"process":1,"ended":{"code":0,"signal":null}}
 {"process":2,"agent":"codex","args":["exec","-","--sandbox","read-only","--config","approval_policy=never","--skip-git-repo-check","--ephemeral","--json"],"cwd":"<project>"}
 {"process":2,"asked":"全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部 全部… (1200000 characters)"}
-{"model":{"reached":"github.com:443"}}
 {"process":2,"complained":"Error: turn/start: turn/start failed: Input exceeds the maximum length of 1048576 characters. (code -32602), data: {\"input_error_code\":\"input_too_large\",\"max_chars\":1048576,\"actual_chars\":1200000}"}
 {"process":2,"printed":"{\"type\":\"thread.started\",\"thread_id\":\"00000000-0000-7000-8000-000000000002\"}\n"}
 {"process":2,"ended":{"code":1,"signal":null}}
+{"model":{"reached":"github.com:443"}}
 {"process":3,"agent":"codex","args":["exec","-","--sandbox","read-only","--config","approval_policy=never","--skip-git-repo-check","--ephemeral","--json"],"cwd":"<project>"}
 {"process":3,"asked":"What changed?"}
-{"model":{"reached":"github.com:443"}}
 {"model":{"does":[{"refuses":400,"why":"the model is overloaded"}],"on":{"model":"gpt-6.2-sol","effort":"low"}}}
+{"model":{"reached":"github.com:443"}}
 {"process":3,"printed":"{\"type\":\"thread.started\",\"thread_id\":\"00000000-0000-7000-8000-000000000003\"}\n{\"type\":\"turn.started\"}\n{\"type\":\"error\",\"message\":\"{\\\"error\\\":{\\\"message\\\":\\\"the model is overloaded\\\",\\\"type\\\":\\\"invalid_request_error\\\",\\\"param\\\":null,\\\"code\\\":null}}\"}\n{\"type\":\"turn.failed\",\"error\":{\"message\":\"{\\\"error\\\":{\\\"message\\\":\\\"the model is overloaded\\\",\\\"type\\\":\\\"invalid_request_error\\\",\\\"param\\\":null,\\\"code\\\":null}}\"}}\n"}
 {"process":3,"ended":{"code":1,"signal":null}}
