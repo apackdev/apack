@@ -7,7 +7,8 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import { resetTestData, startApp } from '@apackdev/tools/testing/harness';
-import { trustedRepositories } from '#features/sourceControl/be/trust.ts';
+import { rememberTrust, trustedRepositories } from '#features/sourceControl/be/trust.ts';
+import { transact } from '#generated/ears.ts';
 import { answered, refused } from '../../../_support/asks.ts';
 
 const dirs: string[] = [];
@@ -70,6 +71,20 @@ it('reads the repository once the window trusts it, and remembers that, once', a
   expect(status.files.map((file) => file.path)).toEqual(['a.txt']);
   expect(ran(), 'git runs what the repository names, as it does in a terminal').toBe(true);
   await answered(app!.ask('sourceControl', 'trustRepository', { directory, repository }, asWindow));
+  expect(trustedRepositories()).toEqual([repository]);
+});
+
+it('asks still where it was trusted for the agents alone, and trusts it for both then, which stays', async () => {
+  const { ran, repository } = await sourceControlOverARepositoryThatRunsAProgram();
+  transact(() => rememberTrust(repository, { gitUnseen: true }));
+  expect(await refused(askForStatus())).toMatchObject({ code: 'untrusted' });
+  expect(ran()).toBe(false);
+
+  await answered(app!.ask('sourceControl', 'trustRepository', { directory, repository }, asWindow));
+  // What an agent's user says of it later takes nothing back
+  transact(() => rememberTrust(repository, { gitUnseen: true }));
+  await answered(askForStatus());
+  expect(ran()).toBe(true);
   expect(trustedRepositories()).toEqual([repository]);
 });
 

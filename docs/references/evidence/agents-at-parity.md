@@ -1,8 +1,8 @@
 # What the agents' programs were recorded to do
 
-Claude Code 2.1.335 and Codex 0.174.0, as they were installed on a Mac, played the cases of `npm run record:agents` on
-2026-12-30: each in a folder and a home made for the case, with nobody signed in and a stand-in for its model. Every line that
-either said lies in `packages/default-setup/tests/_support/recorded-agents`, and the questions are in
+Claude Code 2.1.335 and Codex 0.174.0, as they were installed on a Mac, played the cases of `npm run record:agents` between
+2026-12-30 and 2027-01-01: each in a folder and a home made for the case, with nobody signed in and a stand-in for its model.
+Every line that either said lies in `packages/default-setup/tests/_support/recorded-agents`, and the questions are in
 `tests/features/agents/be/questions.recording.ts`, which names each by what it asks. Here stands what they answered, as far as
 the documentation of the two leaves it open or says something else, for whoever changes how the app drives them.
 [The design](../../plans/agent-sessions-that-stay-open.md) says how a recording is made, and what the later phases still have
@@ -39,6 +39,15 @@ In a folder nobody has trusted, with no rule of the person's:
 - A hook of the person's that answers for them (`PermissionRequest`) does so after the app was asked. The app then hears that
   its answer is not wanted any more (`control_cancel_request`).
 
+## What is asked about a server
+
+- Codex asks before it uses the tool of a server, unless that says it only reads (`readOnlyHint`). It asks with
+  `mcpServer/elicitation/request`, whose `_meta` says that it is about a tool (`codex_approval_kind`), which one and what that
+  is given. `accept` lets it be used this once, and with `persist: session` in the answer's `_meta` from then on, in later
+  turns of the thread too. After `decline` or `cancel` the turn goes on without it, and the next use is asked about again.
+- What a server itself wants of its user Codex asks with the same request, without `_meta`. Claude Code asks it with a request
+  of its own (`elicitation`). Both go on where the answer is `decline`, and the server is told that.
+
 ## What a repository has it run
 
 Claude Code, started as the app starts it, in a repository that nobody trusted:
@@ -47,13 +56,24 @@ Claude Code, started as the app starts it, in a repository that nobody trusted:
   (`apiKeyHelper`), and the servers of `.mcp.json`. The other hooks run in the turn.
 - `env` of its settings holds for the program itself. With `ANTHROPIC_BASE_URL` in it, the conversation goes to another
   address, and the key with it.
-- It ignores what the repository's settings allow (`permissions`), and says so. `disableAllHooks` it does not ignore: that
-  switches the person's own hooks off.
+- What `settings.json` allows (`permissions`) it ignores, and says so. It goes by that once Claude Code itself trusts the
+  folder, for its user said so in a terminal, or the repository that a linked worktree is of. A folder above it doesn't
+  count. What `settings.local.json` allows holds though nobody trusted anything, in a linked worktree and in no repository
+  too. The mode that either sets is not taken, for the app gives one.
+- `disableAllHooks` it does not ignore: that switches the person's own hooks off.
 - A command of the repository's that is typed runs what its header allows it to, and its hooks, unasked. A skill that its model
   picks is asked about first where the header allows something. The header is read as YAML, in all the ways that can be
   written, and `allowedTools` or `Allowed-Tools` is nothing to it.
 - What does nothing without being asked about: agents, also with hooks, servers or a mode in their header; workflows; a plugin
   among the skills; `CLAUDE.md`, also where it names a file elsewhere (`@`), which is not read.
+- Where Claude Code itself trusts the folder, the first and the third do more. Any turn runs the hooks and the servers of a
+  plugin among the skills. An agent's run as that agent starts, and one whose header says `acceptEdits` writes unasked, while
+  one that says `bypassPermissions` asks as it did.
+- It goes by these files anew as they change while it works, for a branch say that it checks out. A hook ran that came with it,
+  and what it asked its model next went to the address in the new `env`. Told of a hook of the app's for that (`ConfigChange`,
+  in the `hooks` of `initialize`), it asks the app first, and goes on as it was where the answer is `decision: block`. One
+  change that is let through, be it to the person's own settings, has it read all the files anew, so each is to be refused. It
+  finds a change in its own time, which was once after more than four seconds.
 - A folder given with `--add-dir` brings its commands, skills and agents, and neither its hooks nor its servers, nor what is in
   a folder above it. There too a command that is typed runs what its header allows it to, and a skill its hooks. A folder that
   a setting gives (`additionalDirectories`), with `--settings` or as the person's own, brings nothing: its files can be used
@@ -66,7 +86,7 @@ Claude Code, started as the app starts it, in a repository that nobody trusted:
 | Which files | Where it reads them |
 |---|---|
 | `.claude/settings.json` | in the folder it is started in, and nowhere above |
-| `.claude/settings.local.json` | in that folder, and at the root of the repository. In a linked worktree, at the main checkout's root too |
+| `.claude/settings.local.json` | in that folder, and at the root of the repository, which is the nearest folder with anything called `.git`, also where that is none to Git. In a linked worktree, at the main checkout's root too |
 | `.mcp.json` | in that folder and in every one above it, outside the repository too |
 | Skills, commands, agents | from that folder up to the root of the repository. In none, up to the top |
 
@@ -78,7 +98,9 @@ Claude Code, started as the app starts it, in a repository that nobody trusted:
 - `-p /context` and `--rewind-files` run the repository's hook of `SessionStart`, its `apiKeyHelper` and its servers, and of
   the person's hooks those of `SessionStart` and `SessionEnd`. With `disableAllHooks` in `--settings` no hook runs, and the
   other two still do.
-- `mcp list`, `agents` and `auth status` run nothing that a repository names. `mcp list` runs the person's `SessionEnd`.
+- `agents`, `auth status` and `doctor` run nothing that a repository names. `mcp list` and `mcp get` start its servers where
+  Claude Code itself trusts the folder, and none with the settings of its user alone. `mcp add` and `mcp remove` start nothing,
+  and change the same file either way. `mcp list` runs the person's `SessionEnd`.
 - Told `initialize` and nothing else, with hooks and servers off (`--strict-mcp-config`), it runs the `apiKeyHelper` alone,
   and not even that with the settings of its user alone. It answers where nobody is signed in too.
 
@@ -87,6 +109,12 @@ Codex, where a thread is started in one:
 - Told nothing, with a sandbox that may write in the folder, it starts the servers of `.codex/config.toml`, goes by the rules
   of `.codex/rules`, and writes the repository into the person's `config.toml` as trusted. Told of each folder that it is
   trusted (`projects`, in `config`), it does the same and writes nothing. Told that none is, it does neither.
+- It does so below a folder too that the person told it not to trust, though that is the root by marks of theirs
+  (`project_root_markers`). It keeps from that only where it is told of these folders too that they aren't trusted.
+- Of a trusted one it takes where else a thread may write, and whether it may reach the network (`sandbox_workspace_write`),
+  though each turn is told otherwise. It asks about neither.
+- A thread that is open goes by nothing that the repository names since, nor does an agent that it starts. A copy of the thread
+  goes by all of it.
 - A repository that isn't trusted has it ask before each command and each change, unless it is told who is asked
   (`approvalPolicy`). It keeps that with the thread.
 - It does not run the repository's hooks before each was trusted by itself. An agent of the repository's that names a server

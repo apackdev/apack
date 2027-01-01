@@ -41,7 +41,7 @@ export const AGENTS: Agent[] = [
 
 /** What a command refuses with, as an error that says its kind */
 export const scope = {
-  refuse: (kind: string, message: string) => Object.assign(new Error(message), { kind }),
+  refuse: (kind: string, message: string, detail?: unknown) => Object.assign(new Error(message), { kind, detail }),
   signal: new AbortController().signal,
   progress: () => {},
 };

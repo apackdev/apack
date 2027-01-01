@@ -160,6 +160,8 @@ export interface RepositoryRequest {
   folder: string;
   isInRepository: boolean;
   names: NamedByRepository[];
+  /** Git couldn't say what it would run there. What is answered is for the agents alone then, and Code asks for Git once it can */
+  gitUnseen?: true;
   /** The agent makes a worktree of it first, whose files may name something else */
   makesWorktree?: true;
   /** What it does where the user doesn't trust it, in a sentence */
@@ -172,8 +174,10 @@ export interface NamedByRepository {
   what: string;
   /** What that runs, or is set to */
   value: string;
-  /** The file that says so */
+  /** The file that says so, by its whole path */
   file: string;
+  /** What else there is to know of it, in a sentence or two */
+  note?: string;
 }
 
 /** What a request is answered with, by its kind */

@@ -20,6 +20,8 @@ export interface Played {
   /** The folder that all of the case was in, and the address of the stand-in for a model */
   stage: string;
   model: string;
+  /** The file of each program, which is in the home folder of whoever installed it */
+  programs: Record<AgentId, string>;
   versions: Record<AgentId, string>;
   person: Person;
   /** Where all of it goes, and what is kept of it: each in a folder by the agent and its version */
@@ -85,13 +87,15 @@ const DAY_MS = 86_400_000;
 /** The lines of a recording. Throws where one of them would say who ran it */
 export function cleaned(
   entries: Array<Partial<JournalEntry>>,
-  { stage, model, person }: Pick<Played, 'stage' | 'model' | 'person'>,
+  { stage, model, programs, person }: Pick<Played, 'stage' | 'model' | 'programs' | 'person'>,
   now = Date.now(),
 ): string[] {
   // What is in the stage before the stage itself
-  const names = ['project', 'home', 'claude-home', 'codex-home', ''].flatMap((name) =>
-    waysToSay(path.join(stage, name)).map((place) => [place, `<${name || 'stage'}>`]),
-  );
+  const places = [
+    ...['project', 'home', 'claude-home', 'codex-home', ''].map((name) => [path.join(stage, name), name || 'stage']),
+    ...Object.entries(programs).map(([id, file]) => [file, id]),
+  ];
+  const names = places.flatMap(([place, name]) => waysToSay(place).map((each) => [each, `<${name}>`]));
   const ids = new Map<string, number>();
   const hashes = new Map<string, number>();
   const madeUp = new Map<string, number>();
@@ -143,10 +147,10 @@ export function cleaned(
   };
 
   const theirs = person.names.map((name) => new RegExp(`\\b${escaped(name)}\\b`, 'i'));
-  const places = [person.home, path.dirname(stage)].flatMap(waysToSay);
+  const notToBe = [person.home, path.dirname(stage)].flatMap(waysToSay);
   return entries.map(({ pid, ...entry }) => {
     const line = JSON.stringify({ ...(pid !== undefined && { process: nth(processes, pid) }), ...(clean(entry) as object) });
-    const found = places.find((place) => line.includes(place)) ?? theirs.map((name) => name.exec(line)?.[0]).find(Boolean);
+    const found = notToBe.find((place) => line.includes(place)) ?? theirs.map((name) => name.exec(line)?.[0]).find(Boolean);
     if (found === undefined) return line;
     const index = line.indexOf(found);
     throw new Error(`"${found}" says who ran this: …${line.slice(Math.max(0, index - 80), index + 80)}…`);

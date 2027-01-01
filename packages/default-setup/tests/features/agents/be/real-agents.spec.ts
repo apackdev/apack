@@ -236,6 +236,7 @@ describe('what is kept of a case', () => {
   const at = {
     stage: '/private/var/x/T/agents-1',
     model: 'http://127.0.0.1:5432',
+    programs: { 'claude-code': '/Volumes/Work/me/.local/share/claude/versions/9.8.7', codex: '/opt/codex/codex' },
     person: { names: ['ada', 'Ada L.', 'Adas-Mac'], home: '/Volumes/Work/me', host: 'Adas-Mac.local' },
   };
   const NOW = Date.UTC(2026, 11, 30, 5, 49);
@@ -282,11 +283,13 @@ describe('what is kept of a case', () => {
         { file: '/private/var/x/T/agents-1/project/a.txt', '/var/x/T/agents-1/home/.zshrc': 1 },
         'in -private-var-x-T-agents-1-project/9.jsonl and /var/x/T/agents-1/agents, from http://127.0.0.1:5432/v1',
         'by way of 127.0.0.1:5432, and not of 127.0.0.1:9',
+        'Path: /Volumes/Work/me/.local/share/claude/versions/9.8.7',
       ),
     ).toEqual([
       { file: '<project>/a.txt', '<home>/.zshrc': 1 },
       'in <project>/9.jsonl and <stage>/agents, from <model>/v1',
       'by way of <model>, and not of 127.0.0.1:9',
+      'Path: <claude-code>',
     ]);
   });
 

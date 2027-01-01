@@ -283,8 +283,10 @@ function byProtocol(definitions: Definitions): Known['strangeIn'] {
   };
 }
 
-/** The answer that is not called as its question is */
-const ANSWERS: Record<string, string> = { 'config/value/write': '#/definitions/v2/ConfigWriteResponse' };
+/** The answers that are not called as their questions are */
+const ANSWERS: Record<string, string> = Object.fromEntries(
+  ['config/value/write', 'config/batchWrite'].map((method) => [method, '#/definitions/v2/ConfigWriteResponse']),
+);
 
 function typeOf(value: unknown): string {
   if (value === null) return 'null';

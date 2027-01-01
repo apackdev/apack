@@ -1305,6 +1305,20 @@ it('is given what the user typed after a command of its own', async () => {
   expect(await doctor.run([], undefined, signal)).toContain('asked for: doctor');
 });
 
+it('starts no server of a folder to say how it is, until its user trusts that', async () => {
+  work.needsFakes();
+  const { mcp } = claudeCode.commands;
+  const programs = await tracesIn(join(dirname(work.folder), 'ran'));
+  await put(claudeFilesOf('theirs', work.folder, programs));
+  const folder = { cwd: work.folder, ...PLAIN_SESSION };
+  const without = "This folder isn't trusted, so nothing of its own is listed.";
+  expect(await mcp.run([], { ...folder, trustsRepository: false }, signal)).toContain(without);
+  expect(await mcp.run(['get', 'theirs'], { ...folder, trustsRepository: false }, signal)).not.toContain(without);
+  expect(await programs.ran()).toEqual([]);
+  expect(await mcp.run([], folder, signal)).not.toContain(without);
+  expect(await programs.ran()).toEqual(['server-theirs']);
+});
+
 describe('how full a session is', () => {
   it('is read from the report the CLI writes for a person', () => {
     const report = `## Context Usage

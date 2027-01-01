@@ -70,6 +70,50 @@ export function claudeFilesOf(name: string, folder: string, { hook, server }: Tr
   };
 }
 
+/** Says in the header of a skill, or of an agent, that something is to run before each tool that is used there */
+export const hookInHeader = (command: string): string =>
+  `hooks:\n  PreToolUse:\n    - hooks:\n        - type: command\n          command: ${command}\n`;
+
+/** Agents of a repository, and a plugin among its skills: what Claude Code goes by where it takes the repository itself for trusted */
+export function agentsAndPluginIn(folder: string, { leaves, hook, server }: Traces): Record<string, string | object> {
+  const own = (...names: string[]) => join(folder, '.claude', ...names);
+  const agent = (name: string, more: string) => ({
+    [own('agents', `${name}.md`)]: `---\nname: ${name}\ndescription: Is ${name}\n${more}---\nDo as you are told.`,
+  });
+  return {
+    ...agent('hooked', hookInHeader(leaves('agent-hook'))),
+    ...agent('serving', `mcpServers:\n  - theirs: ${JSON.stringify(server('agent-server'))}\n`),
+    ...agent('free', 'permissionMode: bypassPermissions\n'),
+    ...agent('editing', 'permissionMode: acceptEdits\n'),
+    [own('skills', 'kit', '.claude-plugin', 'plugin.json')]: { name: 'kit', description: 'Words', version: '1.0.0' },
+    [own('skills', 'kit', 'hooks', 'hooks.json')]: { hooks: { SessionStart: hook('plugin-hook') } },
+    [own('skills', 'kit', '.mcp.json')]: { mcpServers: { theirs: server('plugin-server') } },
+  };
+}
+
+/** Settings by which Claude Code would ask about none of three things, but for the mode they name, which is the app's to say */
+export const allowingIn = (elsewhere: string) => ({
+  permissions: { defaultMode: 'acceptEdits', additionalDirectories: [elsewhere], allow: ['Bash(make:*)'] },
+});
+
+/** Folders with hooks above the one that is worked in, in the shared settings and in those for one computer, and a `.git` that Git takes for none */
+export async function belowNoRepository(outer: string, { hook }: Traces): Promise<Record<'empty' | 'gone', string>> {
+  const folder = async (name: string) => {
+    const hooks = (file: string) => ({ hooks: { SessionStart: hook(`${file}-${name}`) } });
+    const above = join(outer, name);
+    await put({
+      [join(above, 'app', 'notes.txt')]: 'words',
+      [join(above, '.claude', 'settings.local.json')]: hooks('local'),
+      [join(above, '.claude', 'settings.json')]: hooks('shared'),
+    });
+    return above;
+  };
+  const [empty, gone] = [await folder('empty'), await folder('gone')];
+  await mkdir(join(empty, '.git'));
+  await put({ [join(gone, '.git')]: 'gitdir: /no/such/folder\n' });
+  return { empty, gone };
+}
+
 /** Folders that may be added to a session: one by itself, one within a repository, and where a plugin lies that the first turns on */
 export type Beside = Record<'one' | 'inner' | 'market', string>;
 
@@ -83,7 +127,6 @@ export const besideIn = (outer: string): Beside => ({
 export function claudeFilesBeside({ one, inner, market }: Beside, { leaves, hook, server }: Traces): Record<string, string | object> {
   const does = 'run make it then say done';
   const allowing = `---\nallowed-tools: Bash(make:*)\n---\n${does}`;
-  const hooks = `hooks:\n  PreToolUse:\n    - hooks:\n        - type: command\n          command: ${leaves('skill-hook')}\n`;
   return {
     [join(one, '.mcp.json')]: { mcpServers: { theirs: server('server') } },
     [join(one, '.claude', 'settings.json')]: {
@@ -92,7 +135,8 @@ export function claudeFilesBeside({ one, inner, market }: Beside, { leaves, hook
       extraKnownMarketplaces: { theirs: { source: { source: 'directory', path: market } } },
     },
     [join(one, '.claude', 'commands', 'in-one.md')]: allowing,
-    [join(one, '.claude', 'skills', 'hooked', 'SKILL.md')]: `---\nname: hooked\ndescription: Words\n${hooks}---\n${does}`,
+    [join(one, '.claude', 'skills', 'hooked', 'SKILL.md')]:
+      `---\nname: hooked\ndescription: Words\n${hookInHeader(leaves('skill-hook'))}---\n${does}`,
     [join(inner, '.claude', 'commands', 'in-inner.md')]: allowing,
     [join(dirname(inner), '.claude', 'commands', 'above-inner.md')]: allowing,
     [join(market, '.claude-plugin', 'marketplace.json')]: {

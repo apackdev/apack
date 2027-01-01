@@ -158,8 +158,7 @@ function serve() {
     return config;
   };
   /** The folders from the one that is worked in to the root of its repository, or that one alone. Its user may say what is in a root */
-  const foldersOf = (cwd) => {
-    const { project_root_markers: markers = ['.git'] } = readConfig();
+  const foldersOf = (cwd, markers = readConfig().project_root_markers ?? ['.git']) => {
     const above = [cwd];
     while (path.dirname(above.at(-1)) !== above.at(-1)) above.push(path.dirname(above.at(-1)));
     const root = above.findIndex((folder) => markers.some((name) => fs.existsSync(path.join(folder, name))));
@@ -200,10 +199,16 @@ function serve() {
       config,
       ...(trust.trust !== 'trusted' && { disabledReason: whyDisabled(trust) }),
     }));
-  /** Takes a repository for trusted that nobody has said anything of, where it may write there */
-  const startServers = ({ cwd, sandbox, config: { projects } = {} }) => {
-    const unsaid = sandbox === 'read-only' ? 'untrusted' : 'trusted';
-    const trusted = projectsOf(cwd, projects).filter(({ trust: { trust = unsaid } }) => trust === 'trusted');
+  /**
+   * Takes a repository for trusted that nobody has said anything of, where it may write there: itself and not a folder above it,
+   * whatever is said of that
+   */
+  const startServers = ({ cwd, sandbox, config: { projects: told } = {} }) => {
+    const repository = keyOf(mainOf(foldersOf(cwd, ['.git']).at(-1)));
+    const said = { ...readConfig().projects, ...told };
+    const isSaid = sandbox === 'read-only' || said[keyOf(cwd)] || said[repository];
+    const projects = isSaid ? told : { ...told, [repository]: { trust_level: 'trusted' } };
+    const trusted = projectsOf(cwd, projects).filter(({ trust: { trust } }) => trust === 'trusted');
     for (const { command, args: given = [] } of trusted.flatMap(({ config: { mcp_servers = {} } }) => Object.values(mcp_servers))) {
       try {
         execSync([command, ...given.map((arg) => `"${arg}"`)].join(' '), { stdio: 'ignore' });
@@ -466,6 +471,31 @@ function serve() {
       else add({ ...item, status: 'completed', ...run() });
     }
 
+    /** Asks about a server: whether a tool of it may be used, where `tool` says of which, or for what the server wants of its user */
+    const askOf = (serverName, message, tool = null) =>
+      ask('mcpServer/elicitation/request', {
+        serverName,
+        mode: 'form',
+        _meta: tool && { codex_approval_kind: 'mcp_tool_call', persist: ['session', 'always'], ...tool },
+        message,
+        requestedSchema: { type: 'object', properties: {} },
+      });
+    /** Uses the tool of a server. `wants` changes nothing, so it is not asked about, and has the server want a name of its user */
+    async function useServer(server, tool) {
+      const item = { type: 'mcpToolCall', id: randomUUID(), server, tool, arguments: {}, result: null, error: null };
+      say('item/started', { item: { ...item, status: 'inProgress' } });
+      const key = `${server}/${tool}`;
+      const wants = tool === 'wants';
+      if (wants) await askOf(server, 'Which name?');
+      else if (!thread.accepted?.includes(key)) {
+        const about = { tool_name: tool, tool_params: {} };
+        const { action, _meta: kept } = (await askOf(server, `Allow the ${server} MCP server to run tool "${tool}"?`, about)) ?? {};
+        if (action !== 'accept') return add({ ...item, status: 'failed', error: { message: 'user rejected MCP tool call' } });
+        if (kept?.persist === 'session') thread.accepted = [...(thread.accepted ?? []), key];
+      }
+      add({ ...item, status: 'completed', result: { content: [{ type: 'text', text: `${tool} was used` }] } });
+    }
+
     const text = textOf(input);
     // An approved plan is carried out in a turn of its own, whose message says no more than that it was approved
     const planned = scriptIn(text) === undefined ? thread.planned : undefined;
@@ -608,6 +638,13 @@ function serve() {
           await released('shorten', signal);
           sumUp(thread, say);
           say('item/completed', { item });
+          break;
+        }
+        case 'use': {
+          const [, server, tool] = /^mcp__(\w+?)__(\w+)/.exec(words) ?? [];
+          if (!server) throw new Error(`The fake Codex can not be had to use ${words}`);
+          await useServer(server, tool);
+          answered();
           break;
         }
         case 'mumble':

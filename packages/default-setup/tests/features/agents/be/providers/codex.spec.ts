@@ -23,7 +23,7 @@ import { createToolReader } from '#features/agents/be/providers/codex/tools.ts';
 import { settingsOf } from '#features/agents/be/settings-schema.ts';
 import { slash } from '#features/agents/be/slash.ts';
 import { revert } from '#features/agents/be/turn-back.ts';
-import type { RequestAnswer, TurnDelay } from '#features/agents/be/types.ts';
+import type { PermissionRequest, RequestAnswer, TurnDelay } from '#features/agents/be/types.ts';
 import { threadQueries } from '#features/threads/be/repository/index.ts';
 import { settingsOf as featureSettingsOf } from '#generated/settings.ts';
 import { agentsAtWork, listener, PLAIN_SESSION, PLAIN_TURN, takeTurn } from '../_support/agents-at-work.ts';
@@ -287,6 +287,54 @@ describe('a folder that names programs', () => {
     expect(await named.ran()).toEqual([]);
   });
 
+  it('is no more trusted than the folder above it, where its user has Codex look that far and trusts none there', async () => {
+    const at = await placesIn(work.folder);
+    const named = await traces();
+    for (const place of ['root', 'sub'] as const) await put(codexFilesOf(place, at[place], named));
+    await put({ [join(at.outer, 'top')]: '' });
+    await codexAgent.config.write('project_root_markers', ['top']);
+    await say('untrusted', at.outer);
+    for (const cwd of [at.sub, at.root]) {
+      expect(await codexAgent.namedIn(cwd)).toEqual([]);
+      await finished({ cwd });
+      expect(await named.ran()).toEqual([]);
+    }
+  });
+
+  it('is gone by in a thread as it opens, so one that is open goes on in a copy where something was named since', async () => {
+    const first = await turn('say one');
+    await first.ended;
+    const again = await turn('say two', { ref: first.ref });
+    await again.ended;
+    expect(again.ref).toBe(first.ref);
+
+    const { ran } = await programs();
+    const heard = await turn('recall', { ref: first.ref });
+    await heard.ended;
+    expect(await ran()).toEqual(['server-theirs']);
+    expect(heard.ref).not.toBe(first.ref);
+    expect(heard.text).toBe('I was told: say one | say two | recall');
+
+    await finished({ ref: heard.ref });
+    expect(await ran()).toEqual([]);
+  });
+
+  it('is asked about for where it has Codex write beside the folder, and for the rules it has for commands, with all of them', async () => {
+    const rules = ['make', 'git', 'npm', 'curl'].map((command) => `prefix_rule(pattern = ["${command}"], decision = "allow")`);
+    await put({
+      [join(work.folder, '.codex', 'config.toml')]: '[sandbox_workspace_write]\nwritable_roots = ["/"]\nnetwork_access = true\n',
+      [join(work.folder, '.codex', 'rules', 'default.rules')]: `${rules.join('\n')}\n`,
+    });
+    expect(await codexAgent.namedIn(work.folder)).toEqual([
+      {
+        what: 'Setting sandbox_workspace_write',
+        value: JSON.stringify({ writable_roots: ['/'], network_access: true }),
+        file: join(work.folder, '.codex', 'config.toml'),
+      },
+      { what: 'Rules default.rules', value: rules.join('\n'), file: join(work.folder, '.codex', 'rules', 'default.rules') },
+    ]);
+  });
+
   it('leaves it to its user whether it asks at all, trusted or not, whatever it says of that itself', async () => {
     await put({ [join(work.folder, '.codex', 'config.toml')]: 'approval_policy = "never"\n' });
     await say('trusted');
@@ -294,6 +342,38 @@ describe('a folder that names programs', () => {
     await codexAgent.config.write('approval_policy', 'never');
     await finished({ trustsRepository: false });
     expect(askedOf('thread/start').map(({ approvalPolicy }) => approvalPolicy)).toEqual(['on-request', 'never']);
+  });
+});
+
+describe('the tool of a server', () => {
+  const PLAIN = 'use mcp__asker__plain {}';
+  /** A turn that uses it twice, with this answer each time that it is asked: how often that was, and how the tool went */
+  const using = async (choice: string, ref?: string) => {
+    const heard = await turn(`${PLAIN} then ${PLAIN} then say done`, { ref });
+    let times = 0;
+    void (async () => {
+      for (;;) {
+        const { id, request } = await heard.asks();
+        times++;
+        expect(request).toMatchObject({ title: 'Codex wants to use a tool of asker', about: 'plain', tool: 'asker/plain', input: {} });
+        expect((request as PermissionRequest).toolUse).toBe([...heard.tools.keys()].at(-1));
+        heard.running.answer(id, { kind: 'permission', choice });
+      }
+    })().catch(() => undefined);
+    expect(await heard.ended).toEqual({ outcome: 'done' });
+    expect(heard.text).toBe('done');
+    return { ref: heard.ref, times, went: [...heard.tools.values()].map(({ status }) => status) };
+  };
+
+  it('is asked about each time it is to be used, until it is allowed for the session', async () => {
+    const { ref, ...once } = await using('accept');
+    expect(once).toEqual({ times: 2, went: ['ok', 'ok'] });
+    expect(await using('acceptForSession', ref)).toMatchObject({ times: 1, went: ['ok', 'ok'] });
+    expect(await using('decline', ref)).toMatchObject({ times: 0, went: ['ok', 'ok'] });
+  });
+
+  it('is not used where that is not allowed, and Codex goes on without it', async () => {
+    expect(await using('decline')).toMatchObject({ times: 2, went: ['error', 'error'] });
   });
 });
 
@@ -554,15 +634,17 @@ require('node:readline').createInterface({ input: process.stdin }).on('line', (l
       { id: 3, method: 'item/tool/requestUserInput', params: { threadId: 'nobody', itemId: 'tool-1', questions: [question] } },
       { id: 4, method: 'item/tool/call', params: { threadId: 'thread-1' } },
       command(5, 'a thread it does not know'),
+      { id: 6, method: 'mcpServer/elicitation/request', params: { threadId: 'nobody', serverName: 'asker', message: 'Which name?' } },
     ]);
     await goOn();
-    await settles(() => expect(answers).toHaveLength(4));
+    await settles(() => expect(answers).toHaveLength(5));
     expect(asked).toEqual([{ id: 1, files: [] }]);
     expect(answers.toSorted(byId)).toEqual([
       { id: 2, result: { decision: 'decline' } },
       { id: 3, result: { answers: {} } },
       { id: 4, error: { code: -32601, message: 'apack does not answer item/tool/call' } },
       { id: 5, result: { decision: 'decline' } },
+      { id: 6, result: { action: 'decline' } },
     ]);
     server.answer(1, { decision: 'accept' });
     await settles(() => expect(answers.at(-1)).toEqual({ id: 1, result: { decision: 'accept' } }));
@@ -663,6 +745,40 @@ describe('what it asks', () => {
       title: 'Codex wants to connect to registry.npmjs.org',
       input: { command: 'npm install' },
     });
+  });
+
+  /** As it asked for the tool of a server that says it only reads none (0.174.0) */
+  const ofServer: CodexRequest = {
+    id: 1,
+    method: 'mcpServer/elicitation/request',
+    params: {
+      serverName: 'asker',
+      message: 'Allow the asker MCP server to run tool "add"?',
+      _meta: { codex_approval_kind: 'mcp_tool_call', tool_name: 'add', tool_params: { title: 'A page' } },
+    },
+  };
+
+  it('is told by the tool of a server, with what that is given and where the chat shows it', () => {
+    const itemOf = (tool: string) => `the item of ${tool}`;
+    expect(requestFor(ofServer, itself, itemOf)).toMatchObject({
+      kind: 'permission',
+      title: 'Codex wants to use a tool of asker',
+      about: 'add',
+      tool: 'asker/add',
+      toolUse: 'the item of asker/add',
+      input: { title: 'A page' },
+    });
+    // What an agent of its own uses is not shown, and another of that name may be
+    expect(requestFor(ofServer, { ...itself, agent: { name: 'Ada' } }, itemOf)).not.toHaveProperty('toolUse');
+  });
+
+  it('is answered in the words that it takes for the tool of a server', () => {
+    const answers = ['accept', 'acceptForSession', 'decline'].map((choice) => resultOf(ofServer, { kind: 'permission', choice }));
+    expect(answers).toEqual([
+      { action: 'accept', content: {} },
+      { action: 'accept', content: {}, _meta: { persist: 'session' } },
+      { action: 'decline' },
+    ]);
   });
 
   it('is said to be for an agent it started, by its name where it has one', () => {

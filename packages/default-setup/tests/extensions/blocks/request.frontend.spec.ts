@@ -25,11 +25,12 @@ import type {
 } from '../../../src/features/agents/be/types.ts';
 import RequestInput from '../../../src/extensions/blocks/input/RequestInput.vue';
 
-const doors = vi.hoisted(() => ({ ask: vi.fn(), sendToSurface: vi.fn() }));
+const doors = vi.hoisted(() => ({ ask: vi.fn(), sendToSurface: vi.fn(), openSurface: vi.fn() }));
 const views = vi.hoisted((): Record<string, unknown> => ({}));
 vi.mock('#generated/events.ts', () => doors);
 vi.mock('#generated/fe.ts', async (load) => ({
   ...(await load<object>()),
+  openSurface: doors.openSurface,
   useFeature: () => ({ view: { waiting: () => ({ data: views.waiting }), agents: () => ({ data: views.agents }) } }),
 }));
 
@@ -70,6 +71,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   doors.ask.mockReset();
   doors.sendToSurface.mockReset();
+  doors.openSurface.mockReset();
   selectDirectory.mockReset();
 });
 
@@ -136,8 +138,8 @@ const REPOSITORY: RepositoryRequest = {
   folder: '/work/site',
   isInRepository: true,
   names: [
-    { what: 'Hook SessionStart', value: 'make check', file: '.claude/settings.json' },
-    { what: 'Server docs', value: 'node docs.js', file: '.mcp.json' },
+    { what: 'Hook SessionStart', value: 'make check', file: '/work/site/.claude/settings.json' },
+    { what: 'Server docs', value: 'KEY=*** node docs.js', file: '/work/site/.mcp.json', note: "What looks like a key isn't shown." },
   ],
   without: 'Without trust, Coder leaves out the instructions there too, for the rest of this thread.',
 };
@@ -494,12 +496,39 @@ describe('a repository', () => {
   it('is said with what its files name, and with what goes without trust', async () => {
     const { root } = await show(REPOSITORY);
     expect(textOf(root)).toContain('/work/site');
-    expect(Array.from(root.querySelectorAll('li'), (item) => Array.from(item.querySelectorAll('span, pre'), textOf))).toEqual([
+    expect(textOf(root)).toContain('Its files name 2 things that can run programs, or change how the agent works, without asking you:');
+    const partsOf = (item: Element) => Array.from(item.querySelectorAll('span, button, pre, pre + p'), textOf);
+    expect(Array.from(root.querySelectorAll('li'), partsOf)).toEqual([
       ['Hook SessionStart', '.claude/settings.json', 'make check'],
-      ['Server docs', '.mcp.json', 'node docs.js'],
+      ['Server docs', '.mcp.json', 'KEY=*** node docs.js', "What looks like a key isn't shown."],
     ]);
     const without = byRole('button', 'Work without trusting it').getAttribute('aria-describedby')!;
     expect(document.getElementById(without)!.textContent).toBe(REPOSITORY.without);
+  });
+
+  it('opens each file that names something, which is called by its whole path where it is outside the folder', async () => {
+    await show({ ...REPOSITORY, folder: '/work/site/.claude' });
+    for (const name of ['settings.json', '/work/site/.mcp.json']) await choose(name);
+    expect(doors.openSurface.mock.calls).toEqual(REPOSITORY.names.map(({ file }) => ['code', { type: 'explorer.OPEN_FILE', path: file }]));
+    expect(doors.ask).not.toHaveBeenCalled();
+    unmountAll();
+    // One beside it, whose name begins as the folder's does
+    await show({ ...REPOSITORY, folder: '/work/si' });
+    expect(buttons().map(textOf)).toContain('/work/site/.mcp.json');
+  });
+
+  it('says that the answer is none for Git where what Git would run there could not be read, and only where Git is there', async () => {
+    const forGit = "your answer doesn't count for Git. Code asks you about that once it can be read.";
+    const { root } = await show(REPOSITORY);
+    expect(textOf(root)).toContain('Every agent, and Git, then goes by what its files name');
+    expect(textOf(root)).not.toContain(forGit);
+    unmountAll();
+    const { root: unseen } = await show({ ...REPOSITORY, gitUnseen: true });
+    expect(textOf(unseen)).toContain(forGit);
+    expect(textOf(unseen)).toContain('Every agent then goes by what its files name');
+    unmountAll();
+    const { root: none } = await show({ ...REPOSITORY, repository: '/work/site', isInRepository: false, gitUnseen: true });
+    expect(textOf(none)).not.toContain('Git');
   });
 
   it.each([
@@ -539,7 +568,7 @@ describe('a repository', () => {
     const { root } = await show(REPOSITORY, { closed: true, answer: { kind: 'repository', trusted } });
     expect(textOf(root)).toContain('node docs.js');
     expect(textOf(root).endsWith(said)).toBe(true);
-    expect(buttons()).toEqual([]);
+    expect(buttons().map(textOf)).toEqual(['.claude/settings.json', '.mcp.json']);
   });
 });
 

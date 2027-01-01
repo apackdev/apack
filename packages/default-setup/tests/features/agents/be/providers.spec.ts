@@ -323,6 +323,14 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     });
   });
 
+  it('has a server that wants something of its user be told no, as the chat can not ask that yet, and says so', async () => {
+    work.needsFakes();
+    const heard = await finished('use mcp__asker__wants {} then say done', { settings: free });
+    expect(heard.unasked).toEqual([{ server: 'asker', message: 'Which name?' }]);
+    expect(heard.states).toEqual(['running', 'ok']);
+    expect(heard.text).toBe('done');
+  });
+
   it('says of a tool it is not allowed that it was denied, and goes on without it', async () => {
     const heard = await turn('run make it then say done');
     const { id, request } = await heard.asks();

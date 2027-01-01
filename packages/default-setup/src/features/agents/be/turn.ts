@@ -11,6 +11,7 @@ import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { query, transact, update } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { emitFlowEvent, tell } from '#generated/events.ts';
+import { isTrusted } from '#features/sourceControl/be/trust.ts';
 import { chatCommands } from '#features/threads/be/repository/index.ts';
 import * as chat from '#features/threads/be/services/chat.ts';
 import { diffOfTurn, noteWritten, startOfTurn } from './changes.ts';
@@ -251,7 +252,8 @@ function takeTurn(id: IdOf, held: () => boolean, allowed: AllowedAlready | undef
     // Where that can't be found out, the agent can't be started either, and the turn fails with why
     const untrusted = await requestForTrust(session).catch(() => undefined);
     if (!held()) return;
-    if (untrusted && !stopping) return askFirst(untrusted);
+    // It may have been trusted while that was found out
+    if (untrusted && !stopping && !isTrusted(untrusted.repository)) return askFirst(untrusted);
 
     const written = turn.compacts ? createSummary(turn, provider.name) : createReply(turn);
     reply = written;
@@ -315,6 +317,11 @@ function takeTurn(id: IdOf, held: () => boolean, allowed: AllowedAlready | undef
         const now = turnById(id)!;
         const open = now.requests.find((each) => each.id === requestId);
         if (open && transact(() => settleRequest(now, open))) written.goOn();
+      }),
+      unasked: heard(({ server, message }) => {
+        const asked = "asked for something that the chat can't ask you yet, and was told no";
+        const text = `⚠️ ${server}, a server that ${provider.name} uses, ${asked}: ${message}`;
+        chat.sendSystemMessage({ threadId: turn.thread, text });
       }),
       delayed: heard((by) => {
         if (by || turnById(id)!.delay) transact(() => changeTurn(id, { delay: by }));

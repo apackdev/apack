@@ -35,10 +35,11 @@
 //                                    what it asked is answered
 //   fail <words>                     ends the turn as one that failed
 //   die                              ends its process with the turn unfinished
-//   use <Tool> <input>               uses any tool of a real program, with an input in JSON. The fake Claude Code has
-//                                    `EnterPlanMode`, with which it plans without being told to; `Agent`, whose prompt is a
-//                                    script too; and `Bash` for what is to be left running, such as `hold <name>`, a command
-//                                    that is over once the spec says so
+//   use <Tool> <input>               uses any tool of a real program, with an input in JSON. Both fakes have that of a server
+//                                    which wants a name of its user, `mcp__asker__wants`, and the fake Codex another, which it
+//                                    asks about: `mcp__asker__plain`. The fake Claude Code has `EnterPlanMode`, with which it
+//                                    plans without being told to; `Agent`, whose prompt is a script too; and `Bash` for what
+//                                    is to be left running, such as `hold <name>`, a command that is over once the spec says so
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';

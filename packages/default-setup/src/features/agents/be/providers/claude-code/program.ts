@@ -48,6 +48,15 @@ export const STREAMING = [
 /** What it is told first in one. It answers with what it has where it was started (`Inventory`) */
 export const INITIALIZE = { type: 'control_request', request_id: 'initialize', request: { subtype: 'initialize', hooks: {} } };
 
+/**
+ * The same, for one that is to ask before it goes by what changed of its settings or its skills. It is to be told no of every
+ * change, its user's own too: as it takes up one of them, it reads all of its files anew
+ */
+export const ASKING_OF_CHANGES = {
+  ...INITIALIZE,
+  request: { ...INITIALIZE.request, hooks: { ConfigChange: [{ hookCallbackIds: ['changed'] }] } },
+};
+
 /** Has it go by what is its user's alone, and by nothing that the folder it works in has for it */
 export const USER_ALONE = ['--setting-sources', 'user'];
 

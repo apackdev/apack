@@ -269,6 +269,19 @@ interface Requests {
   'item/fileChange/requestApproval': { itemId: string; reason?: string | null; grantRoot?: string | null };
   /** Its model's own questions, and those of a tool it was given */
   'item/tool/requestUserInput': { itemId: string; questions: CodexQuestion[] };
+  /**
+   * What an MCP server asks of its user: fields to fill in, or a link to open. Codex itself asks so too whether a tool of one may
+   * be used, where that doesn't say that it only reads
+   */
+  'mcpServer/elicitation/request': { serverName: string; message: string; _meta?: ToolApproval | object | null };
+}
+
+/** What says that it is Codex that asks, for a tool of the server */
+export interface ToolApproval {
+  codex_approval_kind: 'mcp_tool_call';
+  tool_name: string;
+  /** What the tool is to be given */
+  tool_params?: Record<string, unknown>;
 }
 
 export type CodexRequest = { [Method in keyof Requests]: { method: Method; id: number; params: Requests[Method] } }[keyof Requests];
@@ -278,6 +291,7 @@ export const UNANSWERED: { readonly [Method in keyof Requests]: object } = {
   'item/commandExecution/requestApproval': { decision: 'decline' },
   'item/fileChange/requestApproval': { decision: 'decline' },
   'item/tool/requestUserInput': { answers: {} },
+  'mcpServer/elicitation/request': { action: 'decline' },
 };
 
 export interface CodexQuestion {

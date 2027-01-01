@@ -199,6 +199,18 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     });
   });
 
+  it('what a server wants of the user is no question yet: the chat says that it was asked and told no, and goes on', async () => {
+    const one = chat(free);
+    one.say('use mcp__asker__wants {} then say done');
+    expect(await one.quiet()).toMatchObject({ state: 'done', requests: [] });
+    const asked = `asker, a server that ${provider.name} uses, asked for something that the chat can't ask you yet`;
+    expect(one.shown()).toEqual([
+      'user: use mcp__asker__wants {} then say done',
+      'assistant: [ok] done',
+      `system: ⚠️ ${asked}, and was told no: Which name?`,
+    ]);
+  });
+
   describe('a question', () => {
     it('is answered by an option', async () => {
       const one = chat();

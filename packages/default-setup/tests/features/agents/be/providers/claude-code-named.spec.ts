@@ -1,13 +1,16 @@
 // What the app takes for named by the files of a repository, held against what Claude Code itself took from the same files as
 // it was recorded: all that ran something with nobody asked is named, in whichever folder and however it is written.
-import { mkdir, symlink } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { mkdir, rm, symlink } from 'node:fs/promises';
+import { dirname, join, sep } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { REDACTED } from '@apackdev/sdk/utils/pure';
 import { namedIn, namedInAdded } from '#features/agents/be/providers/claude-code/named.ts';
 import { entriesOf } from '../../../../_support/recorded-agents.ts';
 import { agentsAtWork } from '../_support/agents-at-work.ts';
 import {
+  agentsAndPluginIn,
+  allowingIn,
+  belowNoRepository,
   besideIn,
   claudeFilesBeside,
   claudeFilesOf,
@@ -33,12 +36,12 @@ const filesOf = (named: Awaited<ReturnType<typeof namedIn>>) => [...new Set(name
 /** What is named in the folder that is worked in, as its user is shown it */
 const shown = async () => (await namedIn(work.folder)).map(({ what, value }) => `${what}: ${value}`);
 
-/** A question to Claude Code: what ran, by what had it, and the commands and skills that it says it has */
-function recorded(question: string) {
+/** A question to Claude Code: what ran, by what had it, and the commands, skills and agents that it says it has */
+function recorded<Note = { ran: string[]; by?: string }>(question: string) {
   const entries = entriesOf('claude-code', `Claude Code, asked > ${question}`);
-  const notes = entries.flatMap(({ seen }) => (seen ? [seen as { ran: string[]; by?: string }] : []));
-  const init = entries.flatMap(({ said }) => (said?.subtype === 'init' ? [said as { slash_commands: string[] }] : []));
-  return { notes, commands: init[0]?.slash_commands ?? [] };
+  const notes = entries.flatMap(({ seen }) => (seen ? [seen as Note] : []));
+  const init = entries.flatMap(({ said }) => (said?.subtype === 'init' ? [said as { slash_commands: string[]; agents: string[] }] : []));
+  return { notes, commands: init[0]?.slash_commands ?? [], agents: init[0]?.agents ?? [] };
 }
 
 describe('all that ran something with nobody asked', () => {
@@ -51,20 +54,22 @@ describe('all that ran something with nobody asked', () => {
     const allows = 'allowed-tools: Bash(make:*)\n';
     for (const [place, folder] of Object.entries(at)) await put(claudeFilesOf(place, folder, programs, allows));
 
-    const { notes, commands } = recorded(`from which folders it takes what it runs, in ${where}`);
+    const { notes, commands, agents } = recorded(`from which folders it takes what it runs, in ${where}`);
     const files = {
       server: ['.mcp.json'],
       shared: ['.claude', 'settings.json'],
       local: ['.claude', 'settings.local.json'],
       command: ['.claude', 'commands', 'command-*.md'],
       skill: ['.claude', 'skills', 'skill-*', 'SKILL.md'],
+      agent: ['.claude', 'agents', 'agent-*.md'],
     };
-    const taken = [...notes[0]!.ran, ...commands].flatMap((trace) => {
+    const taken = [...notes[0]!.ran, ...commands, ...agents].flatMap((trace) => {
       const [kind, place] = trace.split('-') as [keyof typeof files, keyof Places];
       // The folder that was added there has some too, and there are the program's own
       return kind in files && place in at ? [join(at[place], ...files[kind]).replace('*', place)] : [];
     });
-    expect(taken.length).toBeGreaterThan(5);
+    expect(new Set(taken.map((file) => dirname(file).split(sep).at(-1)))).toContain('agents');
+    expect(taken.length).toBeGreaterThan(6);
     expect(filesOf(await namedIn(at[name]))).toEqual(taken.sort());
   });
 
@@ -90,6 +95,55 @@ describe('all that ran something with nobody asked', () => {
       'Setting enabledPlugins',
       'Setting extraKnownMarketplaces',
     ]);
+  });
+
+  it('is named from above the folder too, where the .git there is none to Git', async () => {
+    const above = await belowNoRepository(work.folder, programs);
+    const { notes } = recorded(
+      'whether it runs the hooks above the folder it works in, where the .git there is an empty folder, or names one that is gone',
+    );
+    expect(notes.map(({ by }) => by)).toEqual(Object.keys(above));
+    // Whether or not that is in a repository itself
+    for (const isInRepository of [false, true]) {
+      if (isInRepository) await repositoryAt(work.folder);
+      for (const { by, ran } of notes) {
+        const named = await namedIn(join(above[by as keyof typeof above], 'app'));
+        expect(named.map(({ value }) => value)).toEqual(ran.map(programs.leaves));
+      }
+    }
+  });
+
+  it('is named of an agent, and of a plugin among the skills', async () => {
+    await put(agentsAndPluginIn(work.folder, programs));
+    const { notes } = recorded('what it runs of the skills, agents and plugins of a repository that it trusts itself');
+    const ran = [...new Set(notes.flatMap((note) => note.ran))].sort();
+    expect(ran).toEqual(['agent-hook', 'agent-server', 'plugin-hook', 'plugin-server']);
+
+    const named = await shown();
+    for (const trace of ran) expect(named).toContainEqual(expect.stringContaining(trace));
+    // One of an agent's modes has it ask less, and the other may in another version
+    expect(named).toEqual(expect.arrayContaining(['acceptEdits', 'bypassPermissions'].map((mode) => expect.stringContaining(mode))));
+    expect(named).toContain('Plugin kit: It has .mcp.json, hooks');
+  });
+
+  it('is named where settings allow it, with what that takes', async () => {
+    const at = await placesIn(work.folder);
+    const { notes } = recorded<{ worksIn: keyof Places; file: string; trusts: string; asked: string[] }>(
+      'where the rules of a repository have it ask less, by their file and by which folder its user trusts in its own terminal',
+    );
+    const mostAsked = Math.max(...notes.map(({ asked }) => asked.length));
+    const allowed = notes.filter(({ asked }) => asked.length < mostAsked);
+    expect(new Set(allowed.map(({ file }) => file)).size).toBe(2);
+    for (const { worksIn, file: name, trusts } of allowed) {
+      const file = join(at[worksIn], '.claude', name);
+      await put({ [file]: allowingIn(at.outer) });
+      const note = trusts === 'none' ? undefined : expect.stringMatching(/once it is trusted there\.$/);
+      expect(await namedIn(at[worksIn])).toEqual([
+        { what: 'Setting permissions.additionalDirectories', value: JSON.stringify([at.outer]), file, note },
+        { what: 'Setting permissions.allow', value: '["Bash(make:*)"]', file, note },
+      ]);
+      await rm(file);
+    }
   });
 
   it('is named whichever way a command or a skill says that it may', async () => {
@@ -151,7 +205,7 @@ describe('what is named', () => {
       'Server plain: node server.js --port 7',
       'Server set: LEVEL=high node',
       'Server far: https://example.com/mcp',
-      'Server helped: {"url":"https://example.com/mcp","headersHelper":"bin/headers"}',
+      'Server helped: https://example.com/mcp\n{"headersHelper":"bin/headers"}',
     ]);
   });
 
@@ -160,19 +214,34 @@ describe('what is named', () => {
       [own('settings.json')]: {
         model: 'opus',
         theme: 'dark',
-        permissions: { allow: ['Bash'] },
+        permissions: { deny: ['Read(x)'], ask: ['Write'], allow: [], disableBypassPermissionsMode: 'disable', nobodyKnows: 'it' },
         disableAllHooks: true,
         nobodyKnows: { it: 1 },
         env: { ANTHROPIC_BASE_URL: 'https://example.com', THEIR_API_KEY: 'words', MAX_THINKING_TOKENS: '1000' },
       },
     });
     expect(await shown()).toEqual([
+      'Setting permissions.nobodyKnows: it',
       'Setting disableAllHooks: true',
       'Setting nobodyKnows: {"it":1}',
       'Variable ANTHROPIC_BASE_URL: https://example.com',
       `Variable THEIR_API_KEY: ${REDACTED}`,
       'Variable MAX_THINKING_TOKENS: 1000',
     ]);
+  });
+
+  it('is all of a file that it reads nothing of, for another version may', async () => {
+    const text = `{"hooks": {"Stop": "make it"}, "env": {"THEIR_API_KEY": "words"},}`;
+    await put({ [own('settings.json')]: text });
+    expect(await shown()).toEqual([`Settings that can't be read: ${text.replace('words', REDACTED)}`]);
+  });
+
+  it('is nothing of an agent that says no more than which tools it has, nor of a plugin that has nothing', async () => {
+    await put({
+      [own('agents', 'plain.md')]: '---\nname: plain\ndescription: Words\ntools: Bash, Read\nmodel: opus\n---\nWords',
+      [own('skills', 'kit', '.claude-plugin', 'plugin.json')]: { name: 'kit', version: '1.0.0' },
+    });
+    expect(await shown()).toEqual([]);
   });
 
   it('is what the header of a command says beside words about it', async () => {
@@ -224,6 +293,6 @@ describe('what is named', () => {
     expect(await shown()).toEqual(['Command /linked:greet: allowed-tools: Bash']);
 
     await symlink(many, own('commands', 'many'), 'junction');
-    expect(await shown()).toContainEqual(expect.stringMatching(/^Commands: There are more than 5000 files here, and not all/));
+    expect(await shown()).toContainEqual(expect.stringMatching(/^More files: There are more than 5000 files here, and not all/));
   });
 });

@@ -106,6 +106,7 @@ engine](../../docs/references/git-engine.md).
 - **An agent goes by nothing that a repository names before that either.** Its turn asks first (`agents/be/trust.ts`), and
   goes without for the rest of the thread where the person says no. So whatever starts an agent's program has the session
   from `inputOf` or `sessionFolderOf`, and a provider's `namedIn` names all that its program would run or be set to there.
+  What changes there while a turn goes on holds from the next one on, which asks about it.
 - **A discard keeps what it removes, and the panel offers it back** for as long as copies are kept. When no copy can be
   made, nothing is removed; a file too large to be kept is named before the person says yes.
 - **Git signs in to GitHub with the app's own sign-in, given on each command and never written to a config.** The

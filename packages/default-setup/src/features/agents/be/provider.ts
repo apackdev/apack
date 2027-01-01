@@ -146,6 +146,11 @@ export interface SessionInput extends Grants {
   cwd: string;
   /** Whether it may go by what the repository there names (`trust.ts`). It is started without that otherwise */
   trustsRepository: boolean;
+  /**
+   * Whether it may go by what that comes to name while it works, too, as another branch of it does. Not where nobody was asked,
+   * because it named nothing: its user is, before the next turn
+   */
+  trustsChanges: boolean;
   /** Those of `addDirs` that it is given for their files alone, as it may not go by what they name */
   filesAlone: string[];
   /** Added to the agent's own instructions */
@@ -232,10 +237,17 @@ export interface TurnSink {
   request(id: string, request: AskedRequest): void;
   /** It no longer waits for the answer */
   withdrawn(id: string): void;
+  /** A server that it uses wanted something of the user that the chat can't ask, and was told no. `message` is how it asked */
+  unasked(wanted: WantedByServer): void;
   /** Why nothing comes for now; and with nothing, that it goes on, however often that is said */
   delayed(by?: TurnDelay): void;
   usage(usage: { tokens?: TurnUsage; cost?: number; window?: ContextWindow }): void;
   ended(end: TurnEnd): void;
+}
+
+export interface WantedByServer {
+  server: string;
+  message: string;
 }
 
 export type TurnEnd = { outcome: 'done' | 'stopped' } | { outcome: 'failed'; error: string };

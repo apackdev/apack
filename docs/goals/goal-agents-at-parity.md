@@ -152,7 +152,7 @@ Desktop, "CLI" Claude Code in a terminal.
 | | Run a command oneself, with the agent knowing what came of it (`!`) | CLI | It is sent to the agent as words | The same |
 | | Name a file of the project while writing, with `@` | both | `#` names pages and threads. A file is attached, from a dialog or by dropping it | The same |
 | **5** | See the MCP servers, add one, turn it off, sign in to it | both | `/mcp` prints a list, and adds and removes by the words of the command line | `/mcp` prints a list |
-| | Answer what a server asks: a form, a link | CLI | Refused without the person hearing of it | The same |
+| | Answer what a server asks: a form, a link | CLI | Told no, and the chat says what was asked | The same |
 | | Find, add, update and remove plugins | both | No | No |
 | | See which skills, agents, hooks, permission rules and memory hold, from where, and change them | both | `/skills`, `/agents` and `/memory` print lists | `/skills` prints a list |
 | **6** | Follow an agent that the agent started | both | A row for it and one for each tool it uses, without whose they are, or what it says | Not shown |
@@ -215,17 +215,21 @@ it has said so: an older one may not know what it was started with. And these ch
   key and the servers that the files there name as soon as it is started, and Codex trusts a repository by itself as a thread
   starts in it that may write there.
   [What each goes by](../references/evidence/agents-at-parity.md#what-a-repository-has-it-run) was recorded. So before the
-  first turn in a repository the thread asks: this is what runs here, and from which file it comes. A provider finds that
-  (`namedIn`), and takes for harmless only what is known to be. *Trust this repository* goes on, and puts it on the list that
-  git asks for too. *Work without trusting it* starts the agent without what is the repository's, for this thread and until
-  that is taken back in the session's panel: Claude Code with the person's own settings alone (`--setting-sources user`),
-  which leaves out the project's instructions, skills and permission rules too, as the question says; and Codex with the word
-  that none of its folders is trusted (`projects`, in the `config` a thread is started with) and with who is asked
-  (`approvalPolicy`), for without that it asks before each command there. What has no turn to ask in, such as reading how
-  full a session is, runs no hook at all, and nothing of a repository's that isn't trusted. A folder that is added to a
-  thread brings its commands and skills to Claude Code, which asks about that in its own terminal alone. It is added for its
-  files, so the app asks nothing there: where the folder has something that would run, and isn't trusted, the program is given
-  its files and no more (`additionalDirectories`), which `/add-dir` and the `/` list say.
+  first turn in a repository the thread asks: this is what runs here or is allowed, and from which file it comes, which opens
+  in the editor. Only what looks like a key isn't shown, and the question says where. A provider finds all that (`namedIn`),
+  and takes for harmless only what is known to be. *Trust this repository* goes on, and puts it on the list that git asks for
+  too, where a yes counts for the agents as well. It is none for git where git can't say what it would run there. *Work
+  without trusting it* starts the agent without what is the repository's, for this thread and until that is taken back in the
+  session's panel: Claude Code with the person's own settings alone (`--setting-sources user`), which leaves out the
+  project's instructions, skills and permission rules too, as the question says; and Codex with the word that none of its
+  folders is trusted (`projects`, in the `config` a thread is started with) and with who is asked (`approvalPolicy`), for
+  without that it asks before each command there. What a repository comes to name in the middle of a turn, with a branch that
+  the agent checks out for example, is asked about before the next one: Claude Code would go by it at once, and is told to
+  ask the app before (`ConfigChange`). What has no turn to ask in runs nothing of a repository's that isn't trusted, and no
+  hook at all where the app reads how full a session is. A folder that is added to a thread brings its commands and skills to
+  Claude Code, which asks about that in its own terminal alone. It is added for its files, so the app asks nothing there:
+  where the folder has something that would run, and isn't trusted, the program is given its files and no more
+  (`additionalDirectories`), which `/add-dir` and the `/` list say.
 - *Taking a Codex thread back* (written). Codex removed `thread/rollback` in 0.156.0, by which the app cut a thread. So a
   revert, and a fork from any message but the last, ended in a notice and a new session that was told what is left. Both go
   on in a copy now, as with Claude Code, which ends with the last turn that is kept (`thread/fork` with `lastTurnId`). Both
@@ -258,10 +262,10 @@ it has said so: an older one may not know what it was started with. And these ch
   stands below them, with the agent's name: the person's own, the project's, and what comes with the program, such as `/init`
   and `/code-review`. Claude Code names them in its answer to `initialize`, and Codex in `skills/list`. The program is asked
   each time the list is opened, which takes Claude Code 0.7 s (2026-12-30), and what it said last stands meanwhile. No hook
-  and no server runs for that. In a folder that isn't trusted the project's are left out, and the list says so. What is of no
-  use here is left out too: what is about its own terminal, such as `/color`, and what needs a session that stays open, such
-  as `/loop`. Of two with one name, the app's own is meant before a page, and a page before the agent's. `/new` and `/clear`
-  start another chat with the same agent in the same folder.
+  and no server runs for that. In a folder that isn't trusted Claude Code goes without the project's, and the list says so.
+  Codex goes by them either way. What is of no use here is left out too: what is about its own terminal, such as `/color`,
+  and what needs a session that stays open, such as `/loop`. Of two with one name, the app's own is meant before a page, and a
+  page before the agent's. `/new` and `/clear` start another chat with the same agent in the same folder.
   What is chosen goes to the agent as it is written, and not through the app's own commands. Claude Code takes a message for a
   command only where nothing else is in it, so what was said before, what is attached and pictures go above it, in a line of
   their own that begins no turn (`shouldQuery: false`), and its model is given that with the message. Codex finds a skill by a
@@ -289,7 +293,7 @@ it has said so: an older one may not know what it was started with. And these ch
 
 - An edit outside the folder is asked about in *Edits*, and so is a git hook. Removing the home folder is asked about in
   *Everything*. A mode that is chosen in the middle of a turn is told to the program.
-- What an agent asks that Codex started is the person's to answer.
+- What an agent asks that Codex started is the person's to answer, and so is whether Codex may use the tool of a server.
 - A file outside the folder is asked about in *Ask*, and so is a site, in *Edits* too; each once only where the thread allows
   it, and again once that is taken back. A file that is attached is read, and the one beside it is asked about. The line in
   which the app puts a page says that it was composed.

@@ -6,7 +6,7 @@ import { connect, type AppServer, type Asker } from './app-server.ts';
 import { delayOf } from './delays.ts';
 import { reasonIn } from './failures.ts';
 import { UNANSWERED, type CodexItem, type CodexNotification, type CodexRequest, type TurnOptions, type UserInput } from './protocol.ts';
-import { asksNothing, requestFor, resultOf } from './requests.ts';
+import { asksNothing, requestFor, resultOf, wantedByServer } from './requests.ts';
 import { sandboxPolicyOf, type CodexSettings } from './settings.ts';
 import { saidTo } from './skills.ts';
 import { openThread, reopenThread, type RunningThread } from './threads.ts';
@@ -155,9 +155,11 @@ function converse(
   const ask = (request: CodexRequest, by: Asker) => {
     // It was on its way when the user stopped the turn, and is over with it
     if (stopped) return;
-    if (asksNothing(request)) return server.answer(request.id, UNANSWERED[request.method]);
+    const wanted = wantedByServer(request);
+    if (wanted) sink.unasked(wanted);
+    if (wanted || asksNothing(request)) return server.answer(request.id, UNANSWERED[request.method]);
     asked.set(String(request.id), request);
-    sink.request(String(request.id), requestFor(request, by));
+    sink.request(String(request.id), requestFor(request, by, tools.itemOf));
   };
 
   const forget = server.listen(threadId, { heard, used: createTokenCounter(sink), asked: ask, gone: fail });

@@ -83,6 +83,24 @@ it.each<[of: string, folder: string, found: () => Checkout | undefined]>([
   expect(named).toBe(found()?.repository);
 });
 
+// A search that began anew at each of them would take days
+it('is through a file of a stranger at once, which has a million signs in the place of a path', async () => {
+  const many = 1_000_000;
+  fs.mkdirSync(at('wide'));
+  fs.writeFileSync(at('wide', '.git'), `gitdir: a${' '.repeat(many)}b`);
+  expect(await checkoutOf(at('wide'))).toBeUndefined();
+
+  fs.mkdirSync(at('tall', 'hidden'), { recursive: true });
+  for (const [name, text] of Object.entries({
+    '.git': 'gitdir: hidden',
+    'hidden/HEAD': 'ref: refs/heads/main',
+    'hidden/config': `x${'\n'.repeat(many)}y`,
+  })) {
+    fs.writeFileSync(at('tall', name), text);
+  }
+  expect(await checkoutOf(at('tall'))).toEqual({ root: at('tall'), repository: at('tall') });
+});
+
 it.each(['says-its', 'says-shared', 'says-a-worktree', 'links', 'apart'])(
   'takes a folder for itself that a repository knows nothing of, whichever way it names one: %s',
   async (name) => {
