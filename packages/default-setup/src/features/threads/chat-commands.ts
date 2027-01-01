@@ -1,5 +1,3 @@
-import type { AgentMode } from '#features/agents/be/provider.ts';
-
 /** A slash command that the chat does itself: no agent is told of it, and no thread keeps it */
 interface ChatCommand {
   readonly description: string;
@@ -26,7 +24,7 @@ export const CHAT_COMMANDS = {
 export type ChatCommandName = keyof typeof CHAT_COMMANDS;
 
 /** Those there are with an agent that has these modes: not every one has any, or plans */
-export const chatCommandsWith = (modes: ReadonlyArray<Pick<AgentMode, 'plans'>>): ChatCommandName[] =>
+export const chatCommandsWith = (modes: ReadonlyArray<{ readonly plans?: unknown }>): ChatCommandName[] =>
   (Object.keys(CHAT_COMMANDS) as ChatCommandName[]).filter((name) => {
     if (name === 'permissions') return modes.length > 0;
     return name !== 'plan' || modes.some(({ plans }) => plans);

@@ -25,7 +25,7 @@ import type {
 } from '../../../src/features/agents/be/types.ts';
 import type { Chosen } from '../../../src/features/agents/be/views.ts';
 import RequestInput from '../../../src/extensions/blocks/input/RequestInput.vue';
-import { CLAUDE_CODE } from '../../_support/agent-infos.ts';
+import { CLAUDE_CODE, NOTHING_CHOSEN } from '../../_support/agent-infos.ts';
 
 const doors = vi.hoisted(() => ({ ask: vi.fn(), sendToSurface: vi.fn(), openSurface: vi.fn() }));
 const views = vi.hoisted((): Record<string, unknown> => ({}));
@@ -38,6 +38,7 @@ vi.mock('#generated/fe.ts', async (load) => ({
       waiting: () => ({ data: views.waiting }),
       agents: () => ({ data: views.agents }),
       chosen: () => ({ data: views.chosen }),
+      models: () => ({ data: views.models }),
     },
   }),
 }));
@@ -70,6 +71,7 @@ beforeEach(() => {
   );
   doors.ask.mockResolvedValue({ ok: true, value: {} });
   views.chosen = undefined;
+  views.models = { models: [] };
 });
 afterEach(() => {
   // A window remembers that its last request was answered with the keys, until the pointer is used
@@ -156,7 +158,7 @@ const REPOSITORY: RepositoryRequest = {
 let blocks = 0;
 
 /** What the thread's agent is set to work in */
-const inMode = (mode?: string, isModeHeld = false): Chosen => ({ agent: 'coder', mode, isModeHeld, isEffortChosen: false, fast: false });
+const inMode = (mode?: string, isModeHeld = false): Chosen => ({ ...NOTHING_CHOSEN, agent: 'coder', mode, isModeHeld });
 
 interface Shown {
   request: AgentRequest;
@@ -327,18 +329,28 @@ describe('a plan', () => {
     expect(answered()).toEqual({ kind: 'plan', ...answer });
   });
 
-  it('is carried out in the mode that is chosen for it, among those that do not plan', async () => {
-    await show(PLAN);
-    expect(carriedOutIn().textContent!.trim()).toBe('Edits');
+  const options = () => [...document.querySelectorAll('[role="option"]')];
+  /** Looks at the modes there are, and answers what each says, and which of them can't be chosen */
+  async function look() {
     carriedOutIn().focus();
     await press('Enter');
     await settle();
-    const offered = Array.from(document.querySelectorAll('[role="option"]'), (option) => option.textContent!.trim());
-    expect(offered).toEqual(['Ask', 'Edits', 'Auto', 'Everything']);
-    for (const key of ['ArrowUp', 'Enter']) {
+    const isOff = (option: Element) => option.getAttribute('aria-disabled') === 'true' || option.hasAttribute('data-disabled');
+    return { offered: options().map(({ textContent }) => textContent!.trim()), off: options().map(isOff) };
+  }
+  /** Goes from the one that is chosen to another, and chooses that */
+  async function take(...keys: string[]) {
+    for (const key of [...keys, 'Enter']) {
       await press(key);
       await settle();
     }
+  }
+
+  it('is carried out in the mode that is chosen for it, among those that do not plan', async () => {
+    await show(PLAN);
+    expect(carriedOutIn().textContent!.trim()).toBe('Edits');
+    expect(await look()).toEqual({ offered: ['Ask', 'Edits', 'Auto', 'Everything'], off: [false, false, false, false] });
+    await take('ArrowUp');
     expect(carriedOutIn().textContent!.trim()).toBe('Ask');
     await choose('Approve');
     expect(answered()).toEqual({ kind: 'plan', decision: 'approve', mode: 'ask' });
@@ -350,6 +362,38 @@ describe('a plan', () => {
     expect(carriedOutIn().textContent!.trim()).toBe('Auto');
     await choose('Approve');
     expect(answered()).toEqual({ kind: 'plan', decision: 'approve', mode: 'auto' });
+  });
+
+  it.each([
+    ['as the agent was set before it planned', 'plan', undefined],
+    ['as the thread was set while it waits', undefined, 'edits'],
+  ])('is carried out %s where that is no mode of it, unless one is chosen', async (_, now, mode) => {
+    for (const isChosen of [false, true]) {
+      views.chosen = inMode(now);
+      await show({ ...PLAN, mode });
+      expect(carriedOutIn().textContent!.trim()).toBe('Custom');
+      if (isChosen) {
+        expect((await look()).offered).toEqual(['Ask', 'Edits', 'Auto', 'Everything', expect.stringMatching(/^Custom/)]);
+        await take('ArrowUp');
+      }
+      await choose('Approve');
+      expect(answered()).toEqual({ kind: 'plan', decision: 'approve', ...(isChosen && { mode: 'everything' }) });
+      unmountAll();
+      doors.ask.mockClear();
+    }
+  });
+
+  it('is carried out in no mode that the agent can not be in there, and says why', async () => {
+    views.models = { models: [], withoutModes: { auto: 'Auto mode disabled by settings.' } };
+    await show({ ...PLAN, mode: 'auto' });
+    // It is the one in which it asks about the most, until another is chosen
+    expect(carriedOutIn().textContent!.trim()).toBe('Ask');
+    const { offered, off } = await look();
+    expect([offered[2], off]).toEqual(['AutoAuto mode disabled by settings.', [false, false, true, false]]);
+    await take('ArrowDown', 'ArrowDown');
+    expect(carriedOutIn().textContent!.trim()).toBe('Everything');
+    await choose('Approve');
+    expect(answered()).toEqual({ kind: 'plan', decision: 'approve', mode: 'everything' });
   });
 
   it('is carried out in the one that the goal needs, which nobody chooses here', async () => {

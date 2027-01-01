@@ -1043,6 +1043,55 @@ describe('the mode it is in', () => {
     await expect(heard.asks()).rejects.toThrow('asked nothing');
   });
 
+  it('is asked for as it is chosen while something waits for an answer, which does not name it', async () => {
+    const heard = await started('run one then wait go then run two then say done', 'ask');
+    const { id } = await heard.asks();
+    const chosen = putInto(heard, 'everything');
+    heard.running.answer(id, { kind: 'permission', choice: 'allow' });
+    await chosen;
+    work.agents.release('go');
+    expect(await heard.ended).toEqual({ outcome: 'done' });
+    expect(told()).toEqual(['started in default', 'bypassPermissions']);
+    expect(heard.modes).toEqual([]);
+    await expect(heard.asks()).rejects.toThrow('asked nothing');
+  });
+
+  it.each([
+    ['auto', 'auto'],
+    ['everything', 'bypassPermissions'],
+  ])('is asked for before it is named with the approval of a plan, where its settings may forbid it, as %s', async (mode, its) => {
+    const heard = await started('plan a house then write house.md a house then say built', 'plan');
+    await approve(heard, mode);
+    expect(await heard.ended).toEqual({ outcome: 'done' });
+    expect(told()).toEqual(['started in plan', its, `${its}, with an answer`]);
+    expect(heard.modes).toEqual([]);
+    await expect(heard.asks()).rejects.toThrow('asked nothing');
+  });
+
+  it('is the last that is chosen before it is told that its plan is approved', async () => {
+    const heard = await started('plan a house then write house.md a house then say built', 'plan');
+    await approve(heard, 'everything');
+    await putInto(heard, 'edits');
+    expect(await heard.ended).toEqual({ outcome: 'done' });
+    expect(told()).toEqual(['started in plan', 'bypassPermissions', 'acceptEdits', 'acceptEdits, with an answer']);
+    expect(heard.modes).toEqual([]);
+    await expect(heard.asks()).rejects.toThrow('asked nothing');
+  });
+
+  it('is to plan once more before it is told what to change of its plan, where it was told of another while that waited', async () => {
+    const heard = await started('plan a house then say built', 'plan');
+    const { id } = await heard.asks();
+    await putInto(heard, 'edits');
+    heard.set(inMode(claudeCode, 'plan'));
+    const words = 'plan a shed then write shed.md a shed then say built smaller';
+    heard.running.answer(id, { kind: 'plan', decision: 'revise', words });
+    await approve(heard, 'edits');
+    expect(await heard.ended).toEqual({ outcome: 'done' });
+    expect(told()).toEqual(['started in plan', 'acceptEdits', 'plan', 'acceptEdits, with an answer']);
+    expect(heard.modes).toEqual([]);
+    await expect(heard.asks()).rejects.toThrow('asked nothing');
+  });
+
   it('is named with the approval of a plan also where it was told of it while that waited', async () => {
     const heard = await started('plan a house then write house.md a house then say built', 'plan');
     const { id } = await heard.asks();
@@ -1059,8 +1108,23 @@ describe('the mode it is in', () => {
     await approve(heard, 'everything');
     expect(await heard.ended).toEqual({ outcome: 'done' });
     expect(heard.modes).toEqual([{ mode: 'plan' }]);
-    expect(told()).toEqual(['started in bypassPermissions', 'bypassPermissions, with an answer']);
+    expect(told()).toEqual(['started in bypassPermissions', 'bypassPermissions', 'bypassPermissions, with an answer']);
     await expect(heard.asks()).rejects.toThrow('asked nothing');
+  });
+
+  it.each([
+    ['goes on in none that it names', 'default', { leftPlanning: 1, modes: [] }],
+    ['has it go into another', 'acceptEdits', { leftPlanning: 0, modes: [{ mode: 'edits' }] }],
+  ])("is not refused where a hook of its user's approves its plan and %s", async (_, permissionMode, heardOfIt) => {
+    await saying(
+      asks('ExitPlanMode', { plan: 'a house' }),
+      { type: 'control_cancel_request', request_id: 'request-1' },
+      { type: 'system', subtype: 'status', status: null, permissionMode },
+      DONE,
+    );
+    const heard = await started('plan a house', 'plan');
+    expect(await heard.ended).toEqual({ outcome: 'done' });
+    expect(heard).toMatchObject({ withdrawn: ['request-1'], ...heardOfIt });
   });
 
   it('may not be the one that asks for the least where that is forbidden: every other is, and it says so', async () => {
@@ -1103,6 +1167,19 @@ describe('the mode it is in', () => {
       expect(heard.modes).toEqual([{ mode: 'ask', refused: {} }]);
       heard.running.answer(id, { kind: 'permission', choice: 'allow' });
       expect(await heard.ended).toEqual({ outcome: 'done' });
+      // It would go into it where that were named with the answer
+      expect(told()).toEqual(['started in auto']);
+    });
+
+    it('is the one in which it asks once a plan is approved with it, and it says why', async () => {
+      const heard = await started('plan a house then run make it then say built', 'plan');
+      await approve(heard, 'auto');
+      const { id, request } = await heard.asks();
+      expect(request).toMatchObject({ about: 'make it' });
+      expect(heard.modes).toEqual([{ mode: 'ask', refused: { why: 'Auto mode disabled by settings.' } }]);
+      expect(told()).toEqual(['started in plan', 'auto', 'default, with an answer']);
+      heard.running.answer(id, { kind: 'permission', choice: 'allow' });
+      expect(await heard.ended).toEqual({ outcome: 'done' });
     });
 
     it('stays as it was in a turn, and it says why', async () => {
@@ -1117,6 +1194,7 @@ describe('the mode it is in', () => {
 
   describe('where its own settings forbid the one that asks for the least', () => {
     const KEPT = "Claude Code can't run with “Everything” here, so it asks";
+    const why = 'It is disabled by settings or configuration.';
     const forbid = () => {
       const permissions = { disableBypassPermissionsMode: 'disable' };
       return writeFile(join(process.env.CLAUDE_CONFIG_DIR!, 'settings.json'), JSON.stringify({ permissions }));
@@ -1138,9 +1216,43 @@ describe('the mode it is in', () => {
       await approve(heard, 'everything');
       const { id, request } = await heard.asks();
       expect(request).toMatchObject({ about: 'make it', reason: KEPT });
-      expect(heard.modes).toEqual([{ mode: 'ask', refused: {} }]);
+      expect(heard.modes).toEqual([{ mode: 'ask', refused: { why } }]);
+      expect(told()).toEqual(['started in plan', 'bypassPermissions', 'default, with an answer']);
       heard.running.answer(id, { kind: 'permission', choice: 'allow' });
       expect(await heard.ended).toEqual({ outcome: 'done' });
+    });
+
+    it('is not changed as something waits for an answer either, and it says why', async () => {
+      await forbid();
+      const heard = await started('run one then wait go then run two then say done', 'ask');
+      const { id } = await heard.asks();
+      const chosen = putInto(heard, 'everything');
+      heard.running.answer(id, { kind: 'permission', choice: 'allow' });
+      await chosen;
+      expect(heard.modes).toEqual([{ mode: 'ask', refused: { why } }]);
+      work.agents.release('go');
+      const next = await heard.asks();
+      expect(next.request).toMatchObject({ about: 'two', reason: KEPT });
+      heard.running.answer(next.id, { kind: 'permission', choice: 'allow' });
+      expect(await heard.ended).toEqual({ outcome: 'done' });
+      expect(told()).toEqual(['started in default', 'bypassPermissions']);
+    });
+
+    it('is the one that was chosen between two tries, and it says so of the last alone', async () => {
+      await forbid();
+      const heard = await started('wait go then write a.txt one then say done', 'ask');
+      await settles(() => expect(heard.sessions).toHaveLength(1));
+      const answers = [];
+      for (const mode of ['everything', 'edits', 'everything']) {
+        answers.push(putInto(heard, mode));
+        // It is told by then, and has not answered
+        await Promise.resolve();
+      }
+      await Promise.all(answers);
+      expect(heard.modes).toEqual([{ mode: 'edits', refused: { why } }]);
+      work.agents.release('go');
+      expect(await heard.ended).toEqual({ outcome: 'done' });
+      await expect(heard.asks()).rejects.toThrow('asked nothing');
     });
 
     it('is not changed in a turn either, and it says why', async () => {
@@ -1149,7 +1261,7 @@ describe('the mode it is in', () => {
       // As it is changed, the turn is under way
       await settles(() => expect(heard.sessions).toHaveLength(1));
       await putInto(heard, 'everything');
-      expect(heard.modes).toEqual([{ mode: 'ask', refused: { why: 'It is disabled by settings or configuration.' } }]);
+      expect(heard.modes).toEqual([{ mode: 'ask', refused: { why } }]);
       work.agents.release('go');
       const { id, request } = await heard.asks();
       expect(request).toMatchObject({ about: 'make it', reason: KEPT });

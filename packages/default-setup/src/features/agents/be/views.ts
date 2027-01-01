@@ -8,7 +8,7 @@ import type { AgentMode, FoundModels } from './provider.ts';
 import { agentProviders, providerOf } from './providers/index.ts';
 import { sessionById, sessionsOf, turnsIn, turnsOf, turnsSince } from './repository.ts';
 import { folderOf } from './session-input.ts';
-import { modeNow, modeOfGoal, settingsNow } from './session-settings.ts';
+import { isHeldByGoal, modeNow, settingsNow } from './session-settings.ts';
 import type { SettingsSchema } from './settings-schema.ts';
 import { commandsOf } from './slash-commands.ts';
 import type { Grants, OpenRequest, TurnUsage } from './types.ts';
@@ -33,7 +33,9 @@ export interface AgentInfo {
 }
 
 /** One of an agent's modes */
-export interface ModeInfo extends Omit<AgentMode, 'settings'> {
+export interface ModeInfo extends Omit<AgentMode, 'settings' | 'plans'> {
+  /** It changes nothing until the user has approved its plan */
+  plans?: true;
   /** A turn under way goes by all of it at once. Otherwise it does so by a part at most, and the next one by all */
   atOnce: boolean;
 }
@@ -46,8 +48,10 @@ export interface Chosen extends ModelNow {
   folder?: string;
   /** The mode it is in, by its id; absent where its settings are of none of them */
   mode?: string;
-  /** Its goal needs it to be in that one, for as long as it works towards that */
+  /** Its goal has it be in that one, for as long as it works towards that */
   isModeHeld: boolean;
+  /** All that its next turn goes by */
+  settings: Record<string, unknown>;
 }
 
 /** A thread's session with an agent, as the panel shows it */
@@ -55,8 +59,6 @@ export interface SessionInfo
   extends Grants, Pick<AgentSession, 'id' | 'ref' | 'cwd' | 'worktreeOf' | 'distrusts' | 'model' | 'window' | 'goal'> {
   /** The agent, by its id */
   agent: string;
-  /** What its next turn goes by */
-  settings: Record<string, unknown>;
   turns: number;
   /** Why the thread's last turn failed, where that was one of its */
   error?: string;
@@ -94,8 +96,9 @@ export const agentViews = {
       name: agent.name,
       settings: agent.settings,
       atOnce: agent.atOnce,
-      modes: agent.modes.map(({ settings, ...mode }) => ({
+      modes: agent.modes.map(({ settings, plans, ...mode }) => ({
         ...mode,
+        ...(plans && { plans: true as const }),
         atOnce: Object.keys(settings).every((name) => agent.atOnce.includes(name)),
       })),
       commands: Object.entries(commandsOf(agent)).map(([name, { description, usage }]) => ({ name, description, usage })),
@@ -110,7 +113,8 @@ export const agentViews = {
       agent: session.provider,
       folder: folderOf(session),
       mode: modeNow(session)?.id,
-      isModeHeld: modeOfGoal(session) !== undefined,
+      isModeHeld: isHeldByGoal(session),
+      settings: settingsNow(session),
       ...modelNow(session),
     };
   },
@@ -141,7 +145,6 @@ export const agentViews = {
           model,
           window,
           goal,
-          settings: settingsNow(session),
           turns: own.length,
           ...(last?.session === id && last.error !== undefined && { error: last.error }),
           usage: totalOf(own.map(({ usage }) => usage)),

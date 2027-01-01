@@ -119,6 +119,13 @@ function hooksOf(settings, event) {
   return hooks.map(({ command }) => command);
 }
 
+/** Whether a hook says yes to a plan before anybody is asked, which has to say as well what the tool is to be used with */
+const isApprovedByHook = (settings) =>
+  hooksOf(settings, 'PreToolUse').some((command) => {
+    const { hookSpecificOutput: says } = JSON.parse(execSync(command, { encoding: 'utf8' }) || '{}');
+    return says?.permissionDecision === 'allow' && says.updatedInput !== undefined;
+  });
+
 /** What starts each server of the folder. It leaves them out where it is told to take none but what it is given, which is none here */
 function serversThere() {
   const servers = has('--strict-mcp-config') ? [] : Object.values(inFolder('.mcp.json').mcpServers ?? {});
@@ -346,12 +353,18 @@ function converse() {
     return isToldThatItMay ? undefined : ` because ${NOT_STARTED_SO}`;
   };
   let mode = whyNotInto(wanted) ? 'default' : wanted;
-  /** Goes into a mode, and says so where that is another than it is in. One that it may not go into still ends its planning */
-  const goInto = (told) => {
-    const next = !whyNotInto(told) ? told : mode === 'plan' ? 'default' : mode;
+  /** Goes into a mode, and says so where that is another than it is in */
+  const goInto = (next) => {
     if (next === mode) return;
     mode = next;
     emit({ type: 'system', subtype: 'status', status: null, permissionMode: mode });
+  };
+  /**
+   * The same for one that is named with an answer, where it doesn't say that it may not: into the one that asks for the least it
+   * doesn't go then, and into any other it goes all the same
+   */
+  const goIntoNamed = (next) => {
+    if (next !== BYPASS || !whyNotInto(next)) goInto(next);
   };
 
   const resumed = option('--resume');
@@ -612,7 +625,7 @@ function converse() {
     return [];
   }
   const allow = (update) => {
-    if (update.type === 'setMode') goInto(update.mode);
+    if (update.type === 'setMode') goIntoNamed(update.mode);
     if (update.type === 'addDirectories') folders.push(...update.directories);
     if (update.type === 'addRules') for (const { toolName, ruleContent } of update.rules) rules.add(`${toolName}(${ruleContent})`);
   };
@@ -788,13 +801,17 @@ function converse() {
       if (isRefused) refuseUnchecked(tool, toolUseId);
       const refused = { behavior: 'deny', message: 'Auto mode is unavailable: its safety check does not run for this session' };
       const allowed = { behavior: 'allow', updatedInput: input };
-      const verdict = isRefused ? refused : asks ? await ask(request, takenBack) : allowed;
+      const isPlan = tool === 'ExitPlanMode';
+      const isAsked = asks && !(isPlan && isApprovedByHook(settings));
+      const verdict = isRefused ? refused : isAsked ? await ask(request, takenBack) : allowed;
       if (!verdict) return undefined;
       const answered = (output, isError) => {
         const block = { type: 'tool_result', tool_use_id: toolUseId, content: output, ...(isError && { is_error: true }) };
         tell({ type: 'user', uuid: randomUUID(), message: { role: 'user', content: [block] } }, by);
       };
       verdict.updatedPermissions?.forEach(allow);
+      // It plans no longer then, and is in the mode in which it asks where it was told of no other
+      if (isPlan && verdict.behavior === 'allow' && mode === 'plan') goInto('default');
       if (verdict.behavior !== 'allow') answered(`<tool_use_error>${verdict.message}</tool_use_error>`, true);
       else {
         answered(await act(verdict.updatedInput, toolUseId));

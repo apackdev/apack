@@ -30,8 +30,11 @@ function play({ lines, answers, end, named }) {
   createInterface({ input: process.stdin })
     .on('line', (text) => {
       const line = JSON.parse(text);
-      const { id, method, params, uuid } = line;
+      const { id, method, params, uuid, request_id, request } = line;
       if (uuid !== undefined) name = uuid;
+      // Claude Code says nothing here of what it was not recorded to answer, and the app goes on without that
+      const response = request && answers[request.subtype];
+      if (response) say({ type: 'control_response', response: { subtype: 'success', request_id, response } });
       if (id !== undefined && method !== undefined) {
         const result = answers[`${method} ${params?.threadId}`] ?? answers[method];
         say(result === undefined ? { id, error: { code: -32601, message: `${method} was not recorded` } } : { id, result });

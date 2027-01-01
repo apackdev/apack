@@ -22,4 +22,4 @@ You can choose another mode while the agent works. Claude Code goes by it at onc
 
 **To choose what new threads start with,** right-click the button. The same is under Settings → Agents.
 
-**To choose without the mouse,** type a command as the message: **/model**, **/effort**, **/fast**, **/permissions** or **/plan**. You can add what you want, as in **/effort high**. What you write after **/plan** is what the agent plans.
+**To choose without the mouse,** type a command as the message: **/model**, **/effort**, **/fast**, **/permissions** or **/plan**. You can add what you want, as in **/effort high**. What you write after **/plan** is what the agent plans, once it has finished what it is doing.

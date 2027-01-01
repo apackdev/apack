@@ -6,12 +6,14 @@ import { threadCommands } from '#features/threads/be/repository/index.ts';
 import type { MessageReferences } from '#features/threads/be/types.ts';
 import { inOneLine, shortened } from '#features/threads/one-line.ts';
 import { allowOpen } from './answers.ts';
-import { agentOfNewThreads, settingsOfNewThreads } from './defaults.ts';
+import { agentOfNewThreads, modeOfNewThreads, settingsOfNewThreads } from './defaults.ts';
 import { say } from './messages.ts';
 import { refusalOfModel, settingsOfModel } from './models.ts';
+import { modeCalled } from './modes.ts';
+import type { AgentMode } from './provider.ts';
 import { agentProviders, providerOf } from './providers/index.ts';
 import { addSession, changeSession, findSession, latestTurnOf, sessionById, sessionsOf } from './repository.ts';
-import { modeCalled, modeOfItsOwn, withSettings, type SessionMakings } from './session-settings.ts';
+import { modeAfterPlanning, modeOfItsOwn, withSettings, type SessionMakings } from './session-settings.ts';
 import { refusalOfChange } from './settings-schema.ts';
 import { retune } from './turn.ts';
 import type { ChosenModel } from '../model-choice.ts';
@@ -107,14 +109,18 @@ const makingsIn = ({ folder, pickFolder }: Pick<Where, 'folder' | 'pickFolder'>,
   settings: settingsOfNewThreads(providerOf(provider)),
 });
 
-/** Says something to a thread's agent, or starts a thread with it. What no window asks for, a flow does, and nobody typed it */
+/**
+ * Says something to a thread's agent, or starts a thread with it. What no window asks for, a flow does, and nobody typed it. The mode
+ * that it is said with is for the turn that answers it, and nothing that one under way is to go by
+ */
 export function send(
-  { text, references, ...where }: SendArgs,
+  { text, references, mode, ...where }: SendArgs,
   scope: Refusing<'gone' | 'no-agent' | 'invalid'> & Pick<CommandScope, 'client'>,
 ): Sent {
   return transact(() => {
-    const { thread, session, started } = placeFor(where, text, scope);
-    return { threadId: thread, messageId: say(thread, session, { text, references, composed: !scope.client }), started };
+    const { thread, session, agent, started } = placeFor(where, text, scope);
+    assertMode(mode, agent, scope);
+    return { threadId: thread, messageId: say(thread, session, { text, references, mode, composed: !scope.client }), started };
   });
 }
 
@@ -124,7 +130,8 @@ export const sessionFor = (thread: IdOf, provider: string): IdOf =>
 
 /**
  * What a thread's session with another agent has: it is to work in the folder that the thread's last agent did, and in the mode
- * where it has one of the name. Which agent does everything unasked, the user says of each
+ * where it has one of the name, which goes for the mode that a plan is to be carried out in too. Which agent does everything unasked,
+ * the user says of each
  */
 function makingsFor(thread: IdOf, provider: string): SessionMakings {
   const last = latestTurnOf(thread);
@@ -132,9 +139,26 @@ function makingsFor(thread: IdOf, provider: string): SessionMakings {
   const before = last ? sessionById(last.session) : (sessions.find((each) => each.cwd ?? each.asksFolder) ?? sessions[0]);
   const { cwd, asksFolder, distrusts, addDirs } = before ?? {};
   const agent = providerOf(provider);
-  const mode = before && modeCalled(agent, modeOfItsOwn(before)?.id);
-  const settings = { ...settingsOfNewThreads(agent), ...(!mode?.unasked && mode?.settings) };
-  return { provider, cwd, asksFolder, distrusts, addDirs, settings };
+  const asIn = (mode: AgentMode | undefined) => {
+    const its = modeCalled(agent, mode?.id);
+    return its?.unasked ? undefined : its?.settings;
+  };
+  const mode = before && modeOfItsOwn(before);
+  const settings = { ...settingsOfNewThreads(agent), ...asIn(mode) };
+  const beforePlanning = before && mode?.plans && asIn(modeAfterPlanning(before));
+  return { provider, cwd, asksFolder, distrusts, addDirs, settings, beforePlanning };
+}
+
+/**
+ * Has the agent of a thread that came in from a file be in the mode that it was in there, where it does no more in that than where new
+ * threads start: the file may be of anyone
+ */
+export function takeInMode(thread: IdOf, agent: string, mode: string): void {
+  const provider = agentProviders().find(({ id }) => id === agent);
+  const was = provider && modeCalled(provider, mode);
+  if (!was) return;
+  const { modes } = provider;
+  if (was.plans || modes.indexOf(was) < modes.indexOf(modeOfNewThreads(provider))) setSession(sessionFor(thread, agent), was.settings);
 }
 
 export interface ChooseArgs extends Choice {
@@ -158,13 +182,17 @@ const settingsChosen = (choice: Choice, session: SessionMakings): Record<string,
 });
 
 /** The same, where the session's agent can be set to it */
-function take(choice: Choice, session: SessionMakings, { refuse }: Refusing<'invalid'>): Record<string, unknown> {
-  const { mode } = choice;
-  const provider = providerOf(session.provider);
-  const hasMode = mode === undefined || modeCalled(provider, mode);
-  const problem = hasMode ? refusalOfModel(choice, session) : `${provider.name} has no mode "${mode}"`;
-  if (problem !== undefined) throw refuse('invalid', problem);
+function take(choice: Choice, session: SessionMakings, scope: Refusing<'invalid'>): Record<string, unknown> {
+  assertMode(choice.mode, session.provider, scope);
+  const problem = refusalOfModel(choice, session);
+  if (problem !== undefined) throw scope.refuse('invalid', problem);
   return settingsChosen(choice, session);
+}
+
+/** Throws where an agent has no such mode */
+function assertMode(mode: string | undefined, agent: string, { refuse }: Refusing<'invalid'>): void {
+  const provider = providerOf(agent);
+  if (mode !== undefined && !modeCalled(provider, mode)) throw refuse('invalid', `${provider.name} has no mode "${mode}"`);
 }
 
 export interface ChangeSettingsArgs {

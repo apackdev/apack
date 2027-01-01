@@ -9,6 +9,7 @@ import { startApp } from '@apackdev/tools/testing/harness';
 import type { FoundSkills } from '#features/agents/be/provider.ts';
 import { agentProviders } from '#features/agents/be/providers/index.ts';
 import { fork } from '#features/agents/be/fork.ts';
+import { settingsOf as withDefaults } from '#features/agents/be/settings-schema.ts';
 import { rememberFolder } from '#features/code/be/last-folder.ts';
 import {
   addSession,
@@ -35,7 +36,7 @@ import { settingsOf } from '#generated/settings.ts';
 import type { AgentId } from '../../../_support/agent-programs.ts';
 import { answered, refused } from '../../../_support/asks.ts';
 import { agentsAtWork, inMode } from './_support/agents-at-work.ts';
-import { AGENTS, chatWith, quietIn, scope, toldToFlows } from './_support/chats.ts';
+import { AGENTS, chatWith, quietIn, scope, toldToFlows, type Agent } from './_support/chats.ts';
 import { ownSkillsOf, put, skillIn, tidyIn } from './_support/named-programs.ts';
 
 const work = agentsAtWork();
@@ -192,6 +193,14 @@ describe('what is said', () => {
     expect(messages(byFlow)).toEqual([]);
     // The agent is told that nobody typed it
     expect(one.turns().map(({ composed }) => composed)).toEqual([undefined, true]);
+
+    // One that waits is told with the mode it is for, which the agent is in once it takes it
+    await app.asked('send', { ...said, text: 'wait go then say one' });
+    const queued = await toldToFlows(() => app.asked('send', { ...said, mode: 'edits' }));
+    expect([messages(queued).map(({ payload }) => payload.mode), modeOf(one.thread)]).toEqual([['edits'], 'ask']);
+    work.agents.release('go');
+    await one.quiet();
+    expect(modeOf(one.thread)).toBe('edits');
   });
 });
 
@@ -404,7 +413,6 @@ describe('what a window reads', () => {
         {
           agent: claude.provider.id,
           cwd: work.folder,
-          settings: claude.free,
           turns: 2,
           usage: { input: 200, output: 2, cacheRead: 40, cacheWrite: 10 },
           cost: expect.closeTo(0.02),
@@ -423,9 +431,6 @@ describe('what a window reads', () => {
     await settles(() => expect(read()[1]).toMatchObject({ turns: 2 }));
     expect(read()[0]).not.toHaveProperty('error');
     await one.quiet();
-
-    transact(() => changeSession(one.session().id, { settings: claude.strict, goal: { text: 'All of it', state: 'active', turns: 1 } }));
-    await settles(() => expect(read()).toMatchObject([{ settings: inMode(claude.provider, claude.provider.towardsGoal!) }, {}]));
   });
 
   it('is what a message goes to: an agent, its folder and its mode, of the thread, or of the one that is started with it', async () => {
@@ -445,10 +450,16 @@ describe('what a window reads', () => {
     const ofNew = chosen({});
     const ofNewWith = chosen({ agent: codex.provider.id });
     const isFree = { isModeHeld: false, isByItself: true, isEffortChosen: false, fast: false };
+    /** One that is set to this, and to its defaults in all else */
+    const setTo = ({ provider }: Agent, changed: Record<string, unknown> = {}) => ({
+      agent: provider.id,
+      settings: withDefaults(provider.settings, changed),
+      ...isFree,
+    });
     await settles(() => {
-      const inEdits = { mode: 'edits', ...isFree };
-      expect([its(), ofNew()]).toEqual([work.folder, atlas].map((folder) => ({ agent: claude.provider.id, folder, ...inEdits })));
-      expect([others(), ofNewWith()]).toEqual([work.folder, atlas].map((folder) => ({ agent: codex.provider.id, folder, ...inEdits })));
+      const inEdits = (agent: Agent) => [work.folder, atlas].map((folder) => ({ folder, mode: 'edits', ...setTo(agent) }));
+      expect([its(), ofNew()]).toEqual(inEdits(claude));
+      expect([others(), ofNewWith()]).toEqual(inEdits(codex));
     });
     rememberFolder(tides);
     await settles(() => expect([its(), ofNew()]).toMatchObject([{ folder: work.folder }, { folder: tides }]));
@@ -458,7 +469,7 @@ describe('what a window reads', () => {
     // Nothing was ever chosen for this one, so its settings have no place yet for what new threads start in
     settings().reset(['agents', codex.provider.id]);
     settings().set({ path: ['agents', codex.provider.id, 'mode'], value: 'plan' });
-    await settles(() => expect(ofNewWith()).toMatchObject({ mode: 'plan' }));
+    await settles(() => expect(ofNewWith()).toMatchObject({ mode: 'plan', settings: inMode(codex.provider, 'plan') }));
     expect(ofNew()).toMatchObject({ mode: 'edits' });
     one.work('ask');
     await settles(() => expect([its(), others()]).toMatchObject([{ mode: 'ask' }, { mode: 'ask' }]));
@@ -466,10 +477,9 @@ describe('what a window reads', () => {
     transact(() => changeSession(one.session().id, { goal: { text: 'All of it', state: 'active', turns: 1 } }));
     await settles(() =>
       expect(its()).toEqual({
-        agent: claude.provider.id,
         folder: work.folder,
         mode: claude.provider.towardsGoal,
-        ...isFree,
+        ...setTo(claude, inMode(claude.provider, claude.provider.towardsGoal!)),
         isModeHeld: true,
       }),
     );
@@ -478,12 +488,7 @@ describe('what a window reads', () => {
 
     const custom = { sandbox: 'danger-full-access' };
     const two = chatWith(work, codex.provider, custom);
-    expect(agentViews.chosen({ threadId: two.thread })).toEqual({
-      agent: codex.provider.id,
-      folder: work.folder,
-      mode: undefined,
-      ...isFree,
-    });
+    expect(agentViews.chosen({ threadId: two.thread })).toEqual({ folder: work.folder, mode: undefined, ...setTo(codex, custom) });
   });
 
   it('is what the agent was allowed in the thread, until that is taken back', async () => {

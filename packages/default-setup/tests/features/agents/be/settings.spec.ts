@@ -4,9 +4,9 @@ import { describe, expect, it } from 'vitest';
 import { settles } from '@apackdev/sdk/testing';
 import { send, sessionFor } from '#features/agents/be/agents.ts';
 import { claudeCode } from '#features/agents/be/providers/claude-code/index.ts';
-import { changeSession, findSession, sessionsOf } from '#features/agents/be/repository.ts';
+import { changeSession, findSession, sessionById, sessionsOf } from '#features/agents/be/repository.ts';
 import { inputOf } from '#features/agents/be/session-input.ts';
-import { modeNow, movedByWorktree, settingsNow } from '#features/agents/be/session-settings.ts';
+import { modeAfterPlanning, modeNow, movedByWorktree, settingsNow } from '#features/agents/be/session-settings.ts';
 import { refusalOfChange, settingsOf } from '#features/agents/be/settings-schema.ts';
 import type { AgentSession } from '#features/agents/entities.ts';
 import { transact } from '#generated/ears.ts';
@@ -76,6 +76,25 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       expect(one.shown()).toEqual(['user: wait go then run make it then say done', 'assistant: [ok] done']);
     });
 
+    it('is not what a message is said with meanwhile, which is for the turn that answers it', async () => {
+      const one = await underWay();
+      one.say('plan # A house then say built', { mode: 'plan' });
+      expect(modeNow(one.session())?.id).toBe('ask');
+      work.agents.release('go');
+      permit(await one.asked());
+      const asked = await settles(async () => {
+        const { request, ...next } = await one.asked();
+        expect(request).toMatchObject({ kind: 'plan', mode: 'ask' });
+        return { request, ...next };
+      });
+      expect(modeNow(one.session())?.id).toBe('plan');
+      expect(toldTo(work.agents)).not.toMatch(/set_permission_mode|turn\/settings\/update/);
+      reply(asked, { kind: 'plan', decision: 'approve' });
+      await one.quiet();
+      expect(one.turns()).toMatchObject([{ state: 'done' }, { state: 'done' }]);
+      for (const turn of one.turns()) expect(turn).not.toHaveProperty('mode');
+    });
+
     it('is said not to hold in it where the agent does not take it, with why, and said once', async () => {
       const { forget } = work.needsFakes();
       for (const request of ['set_permission_mode', 'turn/settings/update']) forget(request);
@@ -98,8 +117,9 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
 });
 
 describe('Claude Code', () => {
-  /** What its user forbids it for good, in its own settings */
-  const forbid = (permissions: Record<string, string>) => put({ [join(process.env.CLAUDE_CONFIG_DIR!, 'settings.json')]: { permissions } });
+  /** What its user has set for it in its own file, and what they forbid it there for good */
+  const own = (settings: object) => put({ [join(process.env.CLAUDE_CONFIG_DIR!, 'settings.json')]: settings });
+  const forbid = (permissions: Record<string, string>) => own({ permissions });
   const KEPT = "system: ⚠️ Claude Code can't work in “Auto” here, so it is in “Ask” now.";
 
   it('is in the mode it says to be in where it can not be in the one that was chosen, and its thread is told', async () => {
@@ -112,6 +132,50 @@ describe('Claude Code', () => {
     one.say('say two');
     await one.quiet();
     expect(one.shown().slice(3)).toEqual(['user: say two', 'assistant: two']);
+  });
+
+  it('carries its plan out as before where it can not be in the mode that was chosen while it planned', async () => {
+    await forbid({ disableBypassPermissionsMode: 'disable' });
+    const one = chatWith(work, claudeCode, inMode(claudeCode, 'edits'));
+    one.say('wait go then plan # A house then say built', { mode: 'plan' });
+    await settles(() => expect(toldTo(work.agents)).toContain('wait go'));
+    one.work('everything');
+    await settles(() => expect(one.shown()).toContainEqual(expect.stringContaining('so it is in “Plan” now')));
+    work.agents.release('go');
+    const asked = await one.asked();
+    expect(asked.request).toMatchObject({ kind: 'plan', mode: 'edits' });
+    reply(asked, { kind: 'plan', decision: 'approve' });
+    expect(modeNow(one.session())?.id).toBe('edits');
+    await one.quiet();
+  });
+
+  it.each([
+    ['as it was set before it planned', 'edits', 'edits'],
+    ['in the mode in which it asks, where that was the one that asks for nothing', 'everything', 'ask'],
+  ])('goes on %s once a hook of its user approves its plan, which nobody is asked about', async (_, before, after) => {
+    const says = { hookEventName: 'PreToolUse', permissionDecision: 'allow', updatedInput: { plan: '# A house' } };
+    const program = join(process.env.CLAUDE_CONFIG_DIR!, 'approves.mjs');
+    await put({ [program]: `console.log(${JSON.stringify(JSON.stringify({ hookSpecificOutput: says }))})` });
+    const hook = { type: 'command', command: `"${process.execPath}" "${program}"` };
+    await own({ hooks: { PreToolUse: [{ matcher: 'ExitPlanMode', hooks: [hook] }] } });
+    const one = chatWith(work, claudeCode, inMode(claudeCode, before));
+    one.say('plan # A house then wait go then write a.txt one then say built', { mode: 'plan' });
+    const mode = await settles(() => {
+      const isIn = modeNow(one.session())?.id;
+      expect(isIn).not.toBe('plan');
+      return isIn;
+    });
+    expect(mode).toBe(after);
+    // It is in the one in which it asks by then, and is told of any other
+    const isAnother = after !== 'ask';
+    if (isAnother) await settles(() => expect(toldTo(work.agents)).toContain('set_permission_mode'));
+    work.agents.release('go');
+    if (!isAnother) permit(await one.asked());
+    expect(await one.quiet()).toMatchObject({ state: 'done' });
+    expect(one.shown().slice(1)).toEqual([
+      `assistant: [ok]${isAnother ? ' built' : ''}`,
+      ...(isAnother ? [] : [expect.stringMatching(/^asked: ✓ Approved/), 'assistant: built']),
+    ]);
   });
 
   it('stays in the mode that its goal needs where it can not be in that one, and says nothing of it', async () => {
@@ -145,6 +209,34 @@ describe('Claude Code', () => {
   });
 });
 
+describe('Codex', () => {
+  /** What no mode of it has */
+  const own = { approvals: 'auto_review', sandbox: 'read-only' };
+
+  it('carries its plan out as its user set it one by one, which is in none of its modes', async () => {
+    const one = chatWith(work, codex.provider, own);
+    one.say('plan # A house then say built', { mode: 'plan' });
+    const asked = await one.asked();
+    expect(modeNow(one.session())?.id).toBe('plan');
+    expect(asked.request).toMatchObject({ kind: 'plan' });
+    expect(asked.request).not.toHaveProperty('mode');
+    reply(asked, { kind: 'plan', decision: 'approve' });
+    expect(one.session().settings).toEqual(own);
+    expect(modeNow(one.session())).toBeUndefined();
+    expect(await one.quiet()).toMatchObject({ state: 'done' });
+  });
+
+  it('plans on whatever else of it is changed meanwhile, and is then in the mode from before that', () => {
+    const one = chatWith(work, codex.provider);
+    one.work('ask');
+    one.work('plan');
+    for (const sandbox of ['workspace-write', 'read-only']) {
+      one.set({ sandbox });
+      expect([modeNow(one.session())?.id, modeAfterPlanning(one.session())?.id]).toEqual(['plan', 'ask']);
+    }
+  });
+});
+
 it('is one session for each agent of a thread, made as it is first needed, for the folder the last one works in', () => {
   const one = chatWith(work, claude.provider);
   expect(findSession(one.thread, codex.provider.id)).toBeUndefined();
@@ -164,6 +256,18 @@ it.each([
   one.work(mode);
   const made = transact(() => sessionFor(one.thread, codex.provider.id));
   expect(modeNow(sessionsOf(one.thread).find(({ id }) => id === made)!)?.id).toBe(its);
+});
+
+it.each([
+  ['ask', 'ask'],
+  ['everything', 'edits'],
+])('is what a plan is to be carried out in for another agent of the thread too, but where that asks for nothing: %s', (mode, its) => {
+  const one = chatWith(work, claude.provider);
+  one.work(mode);
+  one.work('plan');
+  const made = transact(() => sessionFor(one.thread, codex.provider.id));
+  expect(modeNow(sessionById(made)!)?.id).toBe('plan');
+  expect(modeAfterPlanning(sessionById(made)!)?.id).toBe(its);
 });
 
 it('is a folder of its own for a thread that is started in one', async () => {

@@ -350,10 +350,10 @@ const everyAgents: Readonly<Record<string, SlashCommand>> = {
           return `This thread now works in \`${folder}\`. ${whatElse}`;
         }
         // A session stays where it was started
-        const { provider, addDirs, settings } = session;
+        const { provider, addDirs, settings, beforePlanning } = session;
         const { id: other } = threadCommands.create({ topic: `New session in ${path.basename(folder)}`, instructions: '' });
         update(other, { agent: provider });
-        addSession({ thread: other, provider, cwd: folder, addDirs, settings });
+        addSession({ thread: other, provider, cwd: folder, addDirs, settings, beforePlanning });
         show(other);
         return `Started **${topicOf(other)}**. ${whatElse}`;
       });

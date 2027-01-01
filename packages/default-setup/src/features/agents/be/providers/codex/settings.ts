@@ -21,7 +21,7 @@ export const codexModes: readonly AgentMode[] = [
     label: 'Plan',
     means: 'makes a plan, and changes nothing until you approve it',
     settings: { planning: true, approvals: 'user', sandbox: 'read-only' },
-    plans: true,
+    plans: { planning: true },
   },
   {
     id: 'auto',

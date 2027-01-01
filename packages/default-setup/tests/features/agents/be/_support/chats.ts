@@ -85,14 +85,17 @@ export async function quietIn(thread: IdOf): Promise<Turn> {
   return latestTurnOf(thread)!;
 }
 
-/** The first thing that waits for the user in a thread, once something does */
+/** The first thing that waits for the user in a thread, once something does. Fails where the thread has nothing under way any more */
 export async function askedIn(thread: IdOf): Promise<AskedOfUser> {
-  return settles(() => {
+  const shown = () => shownIn(thread).join(' | ');
+  const asked = await settles(() => {
     const [open] = latestTurnOf(thread)?.requests ?? [];
-    const asked = open && findOpenRequest(open.messageId, open.blockId);
-    if (!asked) throw new Error(`Nothing is asked in the thread: ${shownIn(thread).join(' | ')}`);
-    return asked;
+    const found = open && findOpenRequest(open.messageId, open.blockId);
+    if (!found && isHeld(thread)) throw new Error(`Nothing is asked in the thread yet: ${shown()}`);
+    return found;
   });
+  if (!asked) throw new Error(`Nothing was asked in the thread: ${shown()}`);
+  return asked;
 }
 
 export const reply = ({ open: { messageId, blockId } }: AskedOfUser, response: RequestAnswer) =>

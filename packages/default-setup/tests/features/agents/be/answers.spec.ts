@@ -276,7 +276,8 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       expect(plansOf(one.thread)).toEqual(['# A house: draft']);
       reply(asked, { kind: 'plan', decision: 'approve' });
       expect(plansOf(one.thread)).toEqual(['# A house: approved']);
-      expect([modeOf(one.thread), modeOf(elsewhere.thread)]).toEqual([expect.not.stringMatching('plan'), 'plan']);
+      expect(modeOf(one.thread)).not.toBe('plan');
+      expect(modeOf(elsewhere.thread)).toBe('plan');
       expect(await one.quiet()).toMatchObject({ state: 'done' });
       expect(one.turns()).toHaveLength(1);
       expect(one.shown()).toEqual(['user: plan # A house then say built', 'asked: ✓ Approved — Plan', 'assistant: built']);
@@ -369,9 +370,11 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
           expect(modeOf(one.thread)).toBe(mode);
           expect(await asksLeave(one)).toBe(asks);
         }
-        const { one, asked } = await planned();
-        const { threadId } = reply(asked, { kind: 'plan', decision: 'approve-afresh', mode: 'auto' });
-        expect([modeOf(threadId!), modeOf(one.thread)]).toEqual(['auto', 'auto']);
+        // The thread that made it is as it was before that, for nothing of it is done there
+        const one = chat(strict);
+        one.say('plan # A house then say built', { mode: 'plan' });
+        const { threadId } = reply(await one.asked(), { kind: 'plan', decision: 'approve-afresh', mode: 'everything' });
+        expect([modeOf(threadId!), modeOf(one.thread)]).toEqual(['everything', 'ask']);
         await quietIn(threadId!);
       });
 
@@ -383,6 +386,21 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
         reply(asked, { kind: 'plan', decision: 'approve' });
         expect(modeOf(one.thread)).toBe('everything');
         expect(await asksLeave(one)).toBe(false);
+      });
+
+      it('in that one as well where it is changed first, which is planned like the one before', async () => {
+        const one = chat(strict);
+        one.say('plan # A house then say built', { mode: 'plan' });
+        const asked = await one.asked();
+        one.work('edits');
+        reply(asked, { kind: 'plan', decision: 'revise', words: 'plan # A shed then say built smaller' });
+        expect(modeOf(one.thread)).toBe('plan');
+        const second = await one.asked();
+        expect(second.request).toMatchObject({ kind: 'plan', mode: 'edits' });
+        reply(second, { kind: 'plan', decision: 'approve' });
+        expect(modeOf(one.thread)).toBe('edits');
+        expect(await one.quiet()).toMatchObject({ state: 'done' });
+        expect(plansOf(one.thread)).toEqual(['# A house: rejected', '# A shed: approved']);
       });
 
       it('in no mode that plans, and in none that its agent does not have', async () => {

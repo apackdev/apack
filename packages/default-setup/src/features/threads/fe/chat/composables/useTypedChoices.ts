@@ -17,7 +17,6 @@ interface ChosenWith {
   chosen: () => Chosen | undefined;
   /** What that one has to choose from */
   found: () => FoundModels;
-  isWorking: () => boolean;
   choose: (choice: Choice) => void;
   /** Shows what there is to choose from */
   open: (picker: 'model' | 'mode') => void;
@@ -39,7 +38,7 @@ type Typed = { choice: Choice; said: string } | { picker: 'model' | 'mode' } | {
  * What is chosen from within the message, by its commands and by the key that takes the next mode. It is chosen as the pickers below
  * it do that, or the user is told why it can't be
  */
-export function useTypedChoices({ chosen, found, isWorking, choose, open }: ChosenWith) {
+export function useTypedChoices({ chosen, found, choose, open }: ChosenWith) {
   const agents = useFeature('agents').view.agents();
   const nameOf = useAgentName();
 
@@ -76,16 +75,12 @@ export function useTypedChoices({ chosen, found, isWorking, choose, open }: Chos
       take(all && nextMode(all));
     },
 
-    /** The mode for something that is to be planned, by its id, where that can be said now */
+    /** The mode for something that is to be planned, by its id, where that can be said now. A turn under way stays in its own */
     modeToPlanIn(): string | undefined {
       const all = among();
       if (!all) return undefined;
       const planning = all.modes.find(({ plans }) => plans)!;
-      // It would plan the rest of what it does first, and carry this out unplanned after that
-      const waits = isWorking() && planning.atOnce && planning.id !== all.chosen.mode;
-      const typed = waits
-        ? { refusal: `${all.agent} is at work, and would go into “${planning.label}” with that. Wait until it is done, or stop it first.` }
-        : intoMode(planning, all);
+      const typed = intoMode(planning, all);
       if (!('refusal' in typed)) return planning.id;
       take(typed);
       return undefined;
@@ -139,7 +134,7 @@ const COMMANDS: Readonly<Record<ChoiceCommand, (typed: string, among: Among) => 
 
 function intoMode({ id, label }: ModeInfo, { agent, chosen, modes, found }: Among): Typed {
   if (chosen.isModeHeld) {
-    const held = modes.find((mode) => mode.id === chosen.mode)!.label;
+    const held = modes.find((mode) => mode.id === chosen.mode)?.label ?? 'Custom';
     return { refusal: `${agent} works on a goal. Until it is done, it stays in “${held}”. Type “/goal pause” to choose its mode.` };
   }
   const why = found.withoutModes?.[id];

@@ -135,7 +135,8 @@ describe.each(recordingsOf('claude-code'))('Claude Code $version', ({ cases }) =
       const byItself = ended.code !== 0 || !said.some(({ type }) => type === 'result');
       await playing('claude-code', work.folder, {
         lines: linesToSay(entries, isTold),
-        answers: {},
+        // Before it says that a plan is approved, the app waits until it is in the mode for that
+        answers: { set_permission_mode: {} },
         named: above?.uuid as string | undefined,
         end: { code: ended.code, byItself },
       });

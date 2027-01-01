@@ -439,6 +439,25 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       expect(await heard.ended).toEqual({ outcome: 'done' });
       expect(heard.text).toBe('built higher');
     });
+
+    it('is a plan, which is made anew where another mode was chosen as it waited, and is carried out in that one', async () => {
+      const heard = await turn('plan one storey then say built', { settings: inMode(provider, 'plan') });
+      const { id: first } = await heard.asks();
+      heard.set(inMode(provider, 'everything'));
+      await heard.running.retune();
+      heard.set(inMode(provider, 'plan'));
+      const words = 'plan two storeys then run make it then say built higher';
+      heard.running.answer(first, { kind: 'plan', decision: 'revise', words });
+      const { id: second, request } = await heard.asks();
+      expect(request).toEqual({ kind: 'plan', plan: 'two storeys' });
+      heard.set(inMode(provider, 'everything'));
+      heard.running.answer(second, { kind: 'plan', decision: 'approve' });
+
+      expect(await heard.ended).toEqual({ outcome: 'done' });
+      await expect(heard.asks()).rejects.toThrow('asked nothing');
+      expect(heard.text).toBe('built higher');
+      expect(heard.modes).toEqual([]);
+    });
   });
 
   it('has a server that wants something of its user be told no, as the chat can not ask that yet, and says so', async () => {

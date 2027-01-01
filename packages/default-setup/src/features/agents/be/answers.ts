@@ -9,8 +9,8 @@ import { threadCommands } from '#features/threads/be/repository/index.ts';
 import type { Refusing } from './agents.ts';
 import { workFrom } from './defaults.ts';
 import { say } from './messages.ts';
+import { modeCalled } from './modes.ts';
 import { changePlan, headingOf } from './plans.ts';
-import type { AgentMode } from './provider.ts';
 import { providerOf } from './providers/index.ts';
 import { addSession, addTurn, changeSession, queuedTurnsOf, sessionById, turnById, turnsIn } from './repository.ts';
 import {
@@ -24,9 +24,9 @@ import {
   settleRequest,
   type AskedOfUser,
 } from './requests.ts';
-import { modeCalled, modeOfItsOwn, withGrants, withSettings } from './session-settings.ts';
+import { afterPlanning, backToPlanning, withGrants, withSettings } from './session-settings.ts';
 import { cancelQueued, goOnWith, settleTurn, startTurn, stopTurn } from './turn.ts';
-import type { AgentRequest, PermissionRequest, PlanRequest, RepositoryRequest, RequestAnswer } from './types.ts';
+import type { AgentRequest, PermissionRequest, PlanAnswer, PlanRequest, RepositoryRequest, RequestAnswer } from './types.ts';
 import type { AgentSession } from '../entities.ts';
 
 export interface AnswerArgs {
@@ -64,30 +64,40 @@ function act(asked: AskedOfUser, response: RequestAnswer): Answered {
 
   const session = sessionById(turn.session)!;
   const grants = grantsBy(request, response);
-  const isApproved = approves(response);
-  const mode = request.kind === 'plan' && response.kind === 'plan' && isApproved && modeToCarryOut(session, request, response.mode);
   changeSession(session.id, {
-    ...withSettings(session, { ...settingsChangedBy(request, response), ...(mode && mode.settings) }),
+    ...withSettings(session, response.kind === 'plan' ? settingsAfter(response, session) : settingsChangedBy(request, response)),
     ...(grants && withGrants(session, grants)),
   });
-  if (request.kind === 'plan') changePlan(request.artifactId, { status: isApproved ? 'approved' : 'rejected' });
+  if (request.kind === 'plan') changePlan(request.artifactId, { status: approves(response) ? 'approved' : 'rejected' });
 
-  const afresh = response.kind === 'plan' && response.decision === 'approve-afresh';
+  const afresh = response.kind === 'plan' && response.decision === 'approve-afresh' ? response : undefined;
   if (afresh || saysNo(request, response)) {
     settleRequest(turn, open, response);
     cancelQueued(queuedTurnsOf(turn.thread));
     stopTurn(turn.thread);
-    return afresh ? { threadId: carryOutAfresh(turn.session, request as PlanRequest) } : {};
+    return afresh ? { threadId: carryOutAfresh(turn.session, request as PlanRequest, afresh.mode) } : {};
   }
   if (!goOnWith(turn.thread, open, response)) takeUpAgain(asked, response);
   else if (grants && request.kind === 'permission') allowOpen(turn.id, (other) => needSameGrants(other, request));
   return {};
 }
 
-/** The mode a plan is carried out in: the one chosen as it was approved, or else the one the session has gone into meanwhile */
-function modeToCarryOut(session: AgentSession, { mode }: PlanRequest, chosen: string | undefined): AgentMode {
-  const now = modeOfItsOwn(session);
-  return modeCalled(providerOf(session.provider), chosen ?? (now && !now.plans ? now.id : mode))!;
+/**
+ * What of a session's settings an answer on its plan changes. A plan is carried out in the mode that is chosen as it is approved, or in
+ * the one that the session was put in meanwhile, or else as the session was set before it planned
+ */
+function settingsAfter({ decision, mode }: PlanAnswer, session: AgentSession): Record<string, unknown> {
+  switch (decision) {
+    case 'approve':
+      return modeCalled(providerOf(session.provider), mode)?.settings ?? afterPlanning(session);
+    // What was chosen is for the thread of its own that carries it out
+    case 'approve-afresh':
+      return afterPlanning(session);
+    case 'revise':
+      return backToPlanning(session);
+    case 'deny':
+      return {};
+  }
 }
 
 /** Allows what a turn still asks, where something else the user did settles it */
@@ -139,13 +149,22 @@ function startAsked({ turn, open }: AskedOfUser, trusted: boolean): void {
   startTurn(turn.id);
 }
 
-/** Has a thread of its own carry a plan out, whose agent starts from the plan alone, set as the one is that made it */
-function carryOutAfresh(session: IdOf, { plan }: PlanRequest): IdOf {
+/** Has a thread of its own carry a plan out, whose agent starts from the plan alone, set as the one is that made it, but for its mode */
+function carryOutAfresh(session: IdOf, { plan }: PlanRequest, mode: string | undefined): IdOf {
   const { provider, cwd, worktreeOf, distrusts, addDirs, allowedTools, settings } = sessionById(session)!;
   const { id: thread } = threadCommands.create({ topic: headingOf(plan) ?? 'Implementation plan', instructions: '' });
   threadCommands.markAsVisited(thread);
   update(thread, { agent: provider });
-  const own = addSession({ thread, provider, cwd, worktreeOf, distrusts, addDirs, allowedTools, settings });
+  const own = addSession({
+    thread,
+    provider,
+    cwd,
+    worktreeOf,
+    distrusts,
+    addDirs,
+    allowedTools,
+    settings: { ...settings, ...modeCalled(providerOf(provider), mode)?.settings },
+  });
   say(thread, own, { text: `Implement the following plan:\n\n${plan}`, composed: true });
   return thread;
 }

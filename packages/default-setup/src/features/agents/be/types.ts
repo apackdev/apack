@@ -121,8 +121,11 @@ export interface Grants {
 export interface PlanRequest {
   kind: 'plan';
   plan: string;
-  /** The mode it is carried out in once it is approved, by its id, where the session still plans by then and no other is chosen */
-  mode: string;
+  /**
+   * The mode it is carried out in once it is approved, by its id, where the session still plans by then and no other is chosen. Absent
+   * where the session was set to what no mode has before it planned, and is again then
+   */
+  mode?: string;
   /** Where the plan is kept */
   artifactId: IdOf;
 }
@@ -198,3 +201,6 @@ export type RequestAnswer =
   | { kind: 'folder'; path: string; worktree?: boolean }
   /** Where it isn't trusted, the agent works without what it names, for the rest of the thread */
   | { kind: 'repository'; trusted: boolean };
+
+/** What the user answers on a plan */
+export type PlanAnswer = Extract<RequestAnswer, { kind: 'plan' }>;

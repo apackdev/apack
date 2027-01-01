@@ -6,7 +6,7 @@ import type { AgentId } from '../../../_support/agent-programs.ts';
 import type { FoundModels } from '#features/agents/be/provider.ts';
 import type { Chosen } from '#features/agents/be/views.ts';
 import AgentsSettings from '#features/agents/fe/AgentsSettings.vue';
-import { CLAUDE_CODE, CLAUDE_MODELS, CODEX } from '../../../_support/agent-infos.ts';
+import { CLAUDE_CODE, CLAUDE_MODELS, CODEX, NOTHING_CHOSEN } from '../../../_support/agent-infos.ts';
 
 const { check, findModels, agents, models } = vi.hoisted(() => ({
   check: vi.fn(),
@@ -25,7 +25,7 @@ vi.mock('#generated/fe.ts', async (load) => {
     const chosenOf = (agent: AgentId): Chosen => {
       const { mode = BY_ITSELF[agent], model = models[agent]!.own, effort, fast = false } = settings.value.value?.agents[agent] ?? {};
       const byItself = models[agent]!.models.find(({ id }) => id === model)?.effort;
-      return { agent, mode, isModeHeld: false, model, effort: effort ?? byItself, isEffortChosen: effort !== undefined, fast };
+      return { ...NOTHING_CHOSEN, agent, mode, model, effort: effort ?? byItself, isEffortChosen: effort !== undefined, fast };
     };
     return {
       view: {

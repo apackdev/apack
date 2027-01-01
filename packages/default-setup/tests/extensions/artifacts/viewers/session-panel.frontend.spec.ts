@@ -9,15 +9,15 @@ import type { SettingSchema } from '../../../../src/features/agents/be/settings-
 import type { AgentInfo, SessionInfo } from '../../../../src/features/agents/be/views.ts';
 import { formatCost, formatTokens } from '../../../../src/features/agents/words.ts';
 import SessionPanel from '../../../../src/extensions/artifacts/viewers/SessionPanel.vue';
-import { CLAUDE_CODE, CODEX, THIRD } from '../../../_support/agent-infos.ts';
+import { CLAUDE_CODE, CODEX, NOTHING_CHOSEN, THIRD } from '../../../_support/agent-infos.ts';
 
-const doors = vi.hoisted(() => ({ ask: vi.fn(), openSurface: vi.fn(), agents: vi.fn(), sessions: vi.fn() }));
+const doors = vi.hoisted(() => ({ ask: vi.fn(), openSurface: vi.fn(), agents: vi.fn(), sessions: vi.fn(), chosen: vi.fn() }));
 vi.mock('#generated/events.ts', () => ({ ask: doors.ask }));
 vi.mock('#generated/fe.ts', async (load) => ({
   ...(await load<object>()),
   openSurface: doors.openSurface,
   useFeature: () => ({
-    view: { agents: doors.agents, sessions: doors.sessions },
+    view: { agents: doors.agents, sessions: doors.sessions, chosen: doors.chosen },
     run: {
       revoke: (args: object) => doors.ask('agents', 'revoke', args),
       forgetDistrust: (args: object) => doors.ask('agents', 'forgetDistrust', args),
@@ -25,7 +25,7 @@ vi.mock('#generated/fe.ts', async (load) => ({
   }),
 }));
 
-interface Row extends Omit<SessionInfo, 'settings'> {
+interface Row extends SessionInfo {
   thread: string;
   /** What the thread has set, which may be less than what holds */
   set: Record<string, unknown>;
@@ -44,7 +44,13 @@ const rowOf = (agent: string, more: Partial<Row> = {}): Row => ({
   ...more,
 });
 
-let app: { agents: AgentInfo[] | undefined; rows: Row[]; error?: string };
+let app: {
+  agents: AgentInfo[] | undefined;
+  rows: Row[];
+  /** What a session starts with that is not there yet, where that is not what its agent has by itself */
+  first: Record<string, unknown>;
+  error?: string;
+};
 const defaultsOf = (agent: string) =>
   Object.fromEntries(
     Object.entries(app.agents!.find(({ id }) => id === agent)!.settings.properties).flatMap(([name, setting]) =>
@@ -52,9 +58,8 @@ const defaultsOf = (agent: string) =>
     ),
   );
 const sessionsOf = (thread: string): SessionInfo[] =>
-  app.rows
-    .filter((row) => row.thread === thread)
-    .map(({ thread: _thread, set, ...row }) => ({ ...row, settings: { ...defaultsOf(row.agent), ...set } }));
+  app.rows.filter((row) => row.thread === thread).map(({ thread: _thread, set: _set, ...row }) => row);
+const rowFor = (thread: string, agent: string) => app.rows.find((row) => row.thread === thread && row.agent === agent);
 
 interface Asked {
   threadId: string;
@@ -64,11 +69,8 @@ interface Asked {
   grant: string;
 }
 function carryOut(command: string, { threadId, agent, change, text, grant }: Asked) {
-  let row = app.rows.find((one) => one.thread === threadId && one.agent === agent);
-  if (!row) {
-    app.rows.push(rowOf(agent, { thread: threadId }));
-    row = app.rows.at(-1)!;
-  }
+  if (!rowFor(threadId, agent)) app.rows.push(rowOf(agent, { thread: threadId, set: { ...app.first } }));
+  const row = rowFor(threadId, agent)!;
   if (command === 'changeSettings') {
     row.set = Object.fromEntries(Object.entries({ ...row.set, ...change }).filter(([, value]) => value !== null));
     return {};
@@ -90,7 +92,7 @@ function carryOut(command: string, { threadId, agent, change, text, grant }: Ask
 }
 
 beforeEach(() => {
-  app = reactive({ agents: [CLAUDE_CODE, CODEX], rows: [] });
+  app = reactive({ agents: [CLAUDE_CODE, CODEX], rows: [], first: {} });
   doors.agents.mockReturnValue({
     get data() {
       return app.agents;
@@ -102,6 +104,12 @@ beforeEach(() => {
     },
     get error() {
       return app.error;
+    },
+  }));
+  doors.chosen.mockImplementation((args: () => { threadId: string; agent: string }) => ({
+    get data() {
+      const { threadId, agent } = args();
+      return { ...NOTHING_CHOSEN, agent, settings: { ...defaultsOf(agent), ...(rowFor(threadId, agent)?.set ?? app.first) } };
     },
   }));
   doors.ask.mockImplementation(async (_feature: string, command: string, args: Asked) => ({ ok: true, value: carryOut(command, args) }));
@@ -227,13 +235,15 @@ describe('a setting', () => {
     expect(isChecked('Folder')).toBe(true);
   });
 
-  it('can be chosen before the first message', async () => {
+  it('is what the first session starts with before there is one, and can be chosen for that', async () => {
+    app.first = { sandbox: 'read-only' };
     await open([], { agent: 'codex' });
     expect(text()).toContain('The session starts with your first message');
     expect(text()).toContain('install-codex');
+    expect([isChecked('Read only'), isChecked('Folder')]).toEqual([true, false]);
     await choose('switch', 'Network');
-    expect(app.rows).toMatchObject([{ thread: 'Thread-1', agent: 'codex', set: { network: true } }]);
-    expect(byRole('switch', 'Network').ariaChecked).toBe('true');
+    expect(app.rows).toMatchObject([{ thread: 'Thread-1', agent: 'codex', set: { sandbox: 'read-only', network: true } }]);
+    expect([byRole('switch', 'Network').ariaChecked, isChecked('Read only')]).toEqual(['true', true]);
   });
 
   it('that is still being written goes to the thread it was written for', async () => {

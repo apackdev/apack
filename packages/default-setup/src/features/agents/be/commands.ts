@@ -28,7 +28,7 @@ import { findModels } from './models.ts';
 import { askOnce } from './one-off.ts';
 import type { FoundSkills } from './provider.ts';
 import { agentProviders } from './providers/index.ts';
-import { findSession } from './repository.ts';
+import { findSession, turnById } from './repository.ts';
 import { modeNow } from './session-settings.ts';
 import { checkAgent, findFolders, setUp, type CheckedAgent, type FoundFolder, type SetUp, type SetUpArgs } from './setup.ts';
 import { slash, type SlashArgs } from './slash.ts';
@@ -152,6 +152,8 @@ function showUnlessAsked(threadId: IdOf, { client }: Pick<CommandScope, 'client'
 /** Tells the flows what the user said */
 function tellFlowsOfMessage({ threadId, messageId }: Sent, { text, references }: SendArgs): void {
   const agent = query.ids(threadId).ofType('Thread').first(['agent'])!.agent!;
-  const mode = modeNow(findSession(threadId, agent)!)?.id;
+  const turn = query.ids(messageId).ofType('Message').first(['turn'])!.turn!;
+  // One that waits is in the mode it was sent with as it begins
+  const mode = turnById(turn)!.mode ?? modeNow(findSession(threadId, agent)!)?.id;
   emitFlowEvent('user.message', { threadId, messageId, text, agent, ...(mode && { mode }), ...(references && { references }) });
 }

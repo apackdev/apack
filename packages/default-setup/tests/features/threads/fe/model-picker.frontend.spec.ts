@@ -7,18 +7,10 @@ import type { Choice } from '#features/agents/be/agents.ts';
 import type { FoundModels } from '#features/agents/be/provider.ts';
 import type { Chosen } from '#features/agents/be/views.ts';
 import ModelPicker from '#features/threads/fe/chat/ModelPicker.vue';
-import { CLAUDE_CODE, CLAUDE_MODELS } from '../../../_support/agent-infos.ts';
+import { CLAUDE_CODE, CLAUDE_MODELS, NOTHING_CHOSEN } from '../../../_support/agent-infos.ts';
 import { checked, descriptions, disabled, offered, openMenu, rightClick, take } from '../../../_support/pointer.ts';
 
-const CHOSEN: Chosen = {
-  agent: CLAUDE_CODE.id,
-  mode: 'edits',
-  isModeHeld: false,
-  model: 'fake',
-  effort: 'medium',
-  isEffortChosen: false,
-  fast: false,
-};
+const CHOSEN: Chosen = { ...NOTHING_CHOSEN, model: 'fake', effort: 'medium' };
 
 /** What new threads start with */
 const ofNewThreads = vi.hoisted(() => ({ now: {} as object }));

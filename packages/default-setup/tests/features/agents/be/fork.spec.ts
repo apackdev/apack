@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { settles } from '@apackdev/sdk/testing';
 import { fork } from '#features/agents/be/fork.ts';
 import { changeSession, sessionsOf, turnsOf } from '#features/agents/be/repository.ts';
+import { modeAfterPlanning, modeNow } from '#features/agents/be/session-settings.ts';
 import { revert, summarize } from '#features/agents/be/turn-back.ts';
 import { transact, update } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
@@ -57,6 +58,14 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       { topic: 'Fork 2 - Colours' },
     ]);
     expect(sessionsOf(threads[0]!.id)).toMatchObject([{ cwd: work.folder, settings: free, ...allowed }]);
+  });
+
+  it('plans as the other does, and carries its plan out as that was set before', async () => {
+    const one = chat(strict);
+    await converse(one, 'say one');
+    one.work('plan');
+    const copy = one.fork().session();
+    expect([modeNow(copy)?.id, modeAfterPlanning(copy)?.id]).toEqual(['plan', 'ask']);
   });
 
   it('has turns of its own, that say what those they are copies of do', async () => {

@@ -355,9 +355,9 @@ third go once the turn is over.
   the effort too and, where the model has it, fast mode. The mode's holds planning, and is colored where the agent does
   everything unasked. Shift+Tab goes through the modes, as in both command lines, but not into that one. `/model`, `/effort`,
   `/fast`, `/plan` and `/permissions` choose the same from within the message, and are told to no agent. A mode holds at once
-  with Claude Code. With Codex who decides does, and the rest of it by the next turn, as another model does with both. So
-  words after `/plan` have to wait there until a turn is over: it would plan the rest of that first, and carry them out
-  unplanned once that plan is approved. A right click says what new threads start with, as it does for the agent.
+  with Claude Code. With Codex who decides does, and the rest of it by the next turn, as another model does with both. The
+  mode that a message is sent with, as the words after `/plan` are, is for the turn that answers it (`Turn.mode`): the one
+  under way goes on as it was set. A right click says what new threads start with, as it does for the agent.
 - *Where it works* stands there too: the folder, its branch, and whether that is a worktree. Each can be chosen until the
   thread has begun.
 - *The panel* keeps the rest, and gets two that Claude Code has: a sandbox, in which its commands change nothing outside the

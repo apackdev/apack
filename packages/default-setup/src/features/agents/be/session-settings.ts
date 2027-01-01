@@ -1,7 +1,8 @@
 // What an agent is set to in a thread: its own defaults, what the thread changed of them, and what holds for now.
-import { isDeepStrictEqual } from 'node:util';
 import type { BaseEntity } from '@apackdev/sdk/ears';
-import type { AgentMode, AgentProvider } from './provider.ts';
+import { modeForPlans } from './defaults.ts';
+import { modeCalled, modeWith, planningModeOf } from './modes.ts';
+import type { AgentMode } from './provider.ts';
 import { providerOf } from './providers/index.ts';
 import type { SessionChange } from './repository.ts';
 import { settingsOf } from './settings-schema.ts';
@@ -11,23 +12,30 @@ import type { AgentSession } from '../entities.ts';
 /** A session, or what one is to have that is not made yet: a chat asks after some things before it has a thread */
 export type SessionMakings = Omit<AgentSession, keyof BaseEntity | 'thread'>;
 
-export function settingsNow(session: SessionMakings): Record<string, unknown> {
+export const settingsNow = (session: SessionMakings): Record<string, unknown> =>
+  settingsOf(providerOf(session.provider).settings, changed(session.settings, changeForGoal(session)));
+
+/** What a thread has changed once it made `change` as well. A setting that is `null` goes back to the agent's default */
+const changed = (settings: Record<string, unknown>, change: Record<string, unknown> = {}): Record<string, unknown> =>
+  Object.fromEntries(Object.entries({ ...settings, ...change }).filter(([, value]) => value !== null));
+
+/**
+ * What a session has changed for as long as it works towards its goal, whatever it is set to. Its agent may need a mode for that. One
+ * that needs none doesn't plan then, for nobody is there to approve a plan in turn after turn. But the turn in which the goal is set
+ * ends as it began where that plans: what it plans is not carried out before its user has seen it
+ */
+function changeForGoal(session: SessionMakings): Record<string, unknown> | undefined {
+  const { goal } = session;
+  if (goal?.state !== 'active') return undefined;
+  const plans = modeOfItsOwn(session)?.plans !== undefined;
+  if (plans && goal.turns === 0) return undefined;
   const provider = providerOf(session.provider);
-  return { ...settingsOf(provider.settings, session.settings), ...modeOfGoal(session)?.settings };
+  return modeCalled(provider, provider.towardsGoal)?.settings ?? (plans ? afterPlanning(session) : undefined);
 }
 
-/** The mode of that id, where the agent has one */
-export const modeCalled = ({ modes }: AgentProvider, id: string | undefined): AgentMode | undefined => modes.find((mode) => mode.id === id);
-
-/** The mode a session is in for as long as it works towards its goal, whatever it is set to. An agent may need none for that */
-export function modeOfGoal({ provider: id, goal }: SessionMakings): AgentMode | undefined {
-  const provider = providerOf(id);
-  return goal?.state === 'active' ? modeCalled(provider, provider.towardsGoal) : undefined;
-}
-
-/** The mode an agent is in that is set to `settings`: none where one of them was set by itself to what no mode has it at */
-export const modeWith = ({ modes }: AgentProvider, settings: Record<string, unknown>): AgentMode | undefined =>
-  modes.find((mode) => Object.entries(mode.settings).every(([name, value]) => isDeepStrictEqual(settings[name], value)));
+/** Whether what it is in is for its goal to say, and no choice changes it until that is done */
+export const isHeldByGoal = (session: SessionMakings): boolean =>
+  session.goal?.state === 'active' && (providerOf(session.provider).towardsGoal !== undefined || changeForGoal(session) !== undefined);
 
 /** The mode a session is in */
 export const modeNow = (session: SessionMakings): AgentMode | undefined => modeWith(providerOf(session.provider), settingsNow(session));
@@ -42,19 +50,37 @@ export const modeOfItsOwn = ({ provider, settings }: SessionMakings): AgentMode 
 export function withSettings(
   session: SessionMakings,
   change: Record<string, unknown>,
-): Pick<SessionChange, 'modeBefore' | 'effort' | 'fast'> & Pick<SessionMakings, 'settings'> {
-  const changed = Object.entries({ ...session.settings, ...change }).filter(([, value]) => value !== null);
-  const settings: Record<string, unknown> = Object.fromEntries(changed);
-  const before = modeOfItsOwn(session);
-  const plansNow = !before?.plans && modeOfItsOwn({ ...session, settings })?.plans;
+): Pick<SessionChange, 'beforePlanning' | 'effort' | 'fast'> & Pick<SessionMakings, 'settings'> {
+  const settings = changed(session.settings, change);
+  const planning = modeOfItsOwn({ ...session, settings });
+  const plansNow = planning?.plans && !modeOfItsOwn(session)?.plans;
   const isAnother = (name: string) => settings[name] !== session.settings[name];
   return {
     settings,
-    ...(plansNow && { modeBefore: before?.id }),
+    ...(plansNow && {
+      beforePlanning: Object.fromEntries(Object.keys(planning.settings).map((name) => [name, session.settings[name] ?? null])),
+    }),
     ...((isAnother('model') || isAnother('effort')) && { effort: undefined }),
     ...((isAnother('model') || isAnother('fast')) && { fast: undefined }),
   };
 }
+
+/**
+ * What of a session's settings is changed once its plan is approved, where nobody says how that is carried out: they are again what
+ * they were before it planned. One that planned from its start carries its plan out as new threads work
+ */
+export function afterPlanning(session: SessionMakings): Record<string, unknown> {
+  if (!modeOfItsOwn(session)?.plans) return {};
+  return session.beforePlanning ?? modeForPlans(providerOf(session.provider)).settings;
+}
+
+/** The mode it is in then: none where it was set to what no mode has */
+export const modeAfterPlanning = (session: SessionMakings): AgentMode | undefined =>
+  modeOfItsOwn({ ...session, settings: changed(session.settings, afterPlanning(session)) });
+
+/** What has a session plan that was put in another mode while its plan waited: that one is for once a plan is approved */
+export const backToPlanning = (session: SessionMakings): Record<string, unknown> =>
+  isHeldByGoal(session) || modeOfItsOwn(session)?.plans ? {} : { ...planningModeOf(providerOf(session.provider))?.settings };
 
 /** Whether its agent has a worktree to make, as it is set to work in one and is in none yet */
 export const needsWorktree = (session: SessionMakings): boolean =>

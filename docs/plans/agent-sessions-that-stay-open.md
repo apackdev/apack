@@ -240,6 +240,8 @@ came to handle:
 - What was allowed for the rest of a thread is given to its session each time that is opened (phase 1 keeps it on the row),
   for the program forgets it as it ends. Codex can't be given its own again, and asks once more after it was closed.
 - With an approved plan the app says which mode follows, since the documentation names none for a program without a terminal.
+  Where a hook of the person's approves it and names none, the program goes on in *Ask*. The app then tells it of the mode
+  that the thread was in before it planned, but for *Everything*: to that nobody said yes.
 - `ENABLE_TOOL_SEARCH: 'false'` has every tool of every server in the context from the start. It is there because a session's
   first turn found no `ExitPlanMode`. Look again whether an open session needs it.
 

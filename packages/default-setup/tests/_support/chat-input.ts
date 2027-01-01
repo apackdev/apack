@@ -12,7 +12,7 @@ import ChatInput from '#features/threads/fe/chat/input.vue';
 import threadsState from '#features/threads/fe/state.ts';
 import { provide } from '#generated/fe.ts';
 import { ref } from '#generated/ref.ts';
-import { CLAUDE_CODE, CLAUDE_MODELS } from './agent-infos.ts';
+import { CLAUDE_CODE, CLAUDE_MODELS, NOTHING_CHOSEN } from './agent-infos.ts';
 import { mount, unmountAll } from './page.ts';
 
 const SHELL = {
@@ -97,7 +97,7 @@ export async function openChatInput(given: Record<string, unknown> = {}, others:
   sys.start('default-setup/threads', threadsState);
   const props = reactive({
     where: { agent: agent.id },
-    chosen: { agent: agent.id, mode: 'edits', isModeHeld: false, model: 'default', isEffortChosen: false, fast: false },
+    chosen: { ...NOTHING_CHOSEN, agent: agent.id, model: 'default' },
     messages: [],
     isWorking: false,
     canStop: false,

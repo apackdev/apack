@@ -7,6 +7,9 @@ import { resolveAppEnvironment } from '@apackdev/sdk/utils';
 import type { IdOf } from '@apackdev/sdk/define';
 import { transact, update } from '#generated/ears.ts';
 import { startApp } from '@apackdev/tools/testing/harness';
+import { codexModes } from '#features/agents/be/providers/codex/settings.ts';
+import { addSession, removeThreadRows } from '#features/agents/be/repository.ts';
+import { agentViews } from '#features/agents/be/views.ts';
 import { listArtifacts, readArtifact } from '#features/threads/be/artifacts.ts';
 import { exportThreads } from '#features/threads/be/export-threads.ts';
 import { importThreads } from '#features/threads/be/import-threads.ts';
@@ -90,6 +93,25 @@ it('brings back all that was said and made in a thread, as it was', () => {
   for (const owner of [id, 'Message-1']) fs.rmSync(path.join(resolveAppEnvironment().appDir, 'media', owner), { recursive: true });
   expect(takeIn(from)).toEqual({ created: 1, errors: [] });
   expect(seen()).toEqual(before);
+});
+
+it.each([
+  ['plan', 'plan'],
+  ['ask', 'ask'],
+  // Whoever wrote the file has no say in that
+  ['auto', 'edits'],
+  ['everything', 'edits'],
+])('has its agent be in the mode that it was in, but in none that asks about less than new threads do: %s', (mode, its) => {
+  const id = thread('Tides');
+  transact(() => {
+    update(id, { agent: 'codex' });
+    addSession({ thread: id, provider: 'codex', settings: { ...codexModes.find((each) => each.id === mode)!.settings } });
+  });
+  const from = written();
+  transact(() => removeThreadRows(id));
+  remove(id);
+  expect(takeIn(from)).toEqual({ created: 1, errors: [] });
+  expect(agentViews.chosen({ threadId: id }).mode).toBe(its);
 });
 
 it('links a thread that comes in to those that are still there, and leaves these as they are', () => {

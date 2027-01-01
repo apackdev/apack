@@ -43,6 +43,8 @@ const modePicker = () => pickers()[2]!;
 const message = () => document.querySelector<TiptapEditorHTMLElement>('.ProseMirror')!;
 const settingsOf = (mode: string) => claudeModes.find(({ id }) => id === mode)!.settings;
 const threads = () => query.of('Thread').ids();
+/** Waits for the window to have gone to the thread that a message started, which shows it */
+const showsSaid = (text: string) => settles(() => expect(document.body.textContent).toContain(text));
 const newThread = () => [...document.querySelectorAll('button')].find((one) => /^New\s+thread$/.test(one.textContent!.trim()))!;
 
 /** Writes in the message, and sends it */
@@ -72,6 +74,7 @@ it('is kept until the thread is there that a message starts, which has it from i
   });
   const settings = { ...settingsOf('ask'), model: 'mini', effort: 'high' };
   expect(sessionsOf(started)).toMatchObject([{ provider: 'claude-code', settings }]);
+  await showsSaid('Look at the tides');
   await shows('Claude Code', 'Mini 5 High', 'Ask');
   send({ type: 'OPEN_THREAD_CHAT', threadId: other });
   await shows('Claude Code', 'Fake 5 Medium', 'Edits');
@@ -89,6 +92,24 @@ it('is another model with another agent, in a chat that has not started either',
   await shows('Codex', 'Large Low', 'Ask');
   await choose(agentPicker(), 'Claude Code');
   await shows('Claude Code', 'Fake 5 Medium', 'Ask');
+});
+
+it('is not the mode of another agent in which that does everything unasked: the user says it of each', async () => {
+  await openThreads(Chat);
+  newThread().click();
+  await shows('Claude Code', 'Fake 5 Medium', 'Edits');
+  await choose(modePicker(), 'Everything');
+  await choose(agentPicker(), 'Claude Code');
+  await shows('Claude Code', 'Fake 5 Medium', 'Everything');
+  await choose(agentPicker(), 'Codex');
+  await settles(() => expect(modelPicker().textContent!.trim()).toBe('Large Low'));
+  expect(modePicker().textContent!.trim()).toBe('Edits');
+  await say('Look at the tides');
+  const [started] = await settles(() => {
+    expect(threads()).toHaveLength(1);
+    return threads() as IdOf[];
+  });
+  expect(agentViews.chosen({ threadId: started })).toMatchObject({ agent: 'codex', mode: 'edits' });
 });
 
 it('is asked of its agent once for each chat in which nobody chose it, and again each time that somebody looks', async () => {
@@ -175,6 +196,8 @@ it('is the mode that plans for what is said with /plan, in a thread that is star
     expect(id).toBeDefined();
     return id as IdOf;
   });
+  await showsSaid('the garden');
+  await shows('Claude Code', 'Fake 5 Medium', 'Plan');
   send({ type: 'OPEN_THREAD_CHAT', threadId: other });
   await shows('Claude Code', 'Fake 5 Medium', 'Edits');
   await plan('the harbour');

@@ -55,8 +55,14 @@ Claude Code:
   `permission_denied` of each, with `auto_mode_no_check_in_session`, and once in words that it can't check (`informational`).
 - Where the person has switched *Auto* off (`disableAutoMode`), a start in it is one in *Ask*, which is what it then says
   that it is in. Told to go into it later, it answers with an error.
+- Where an answer names such a mode (`setMode`), nothing checks that. It goes into *Auto* all the same. *Everything* it leaves
+  out without a word, and is in *Ask* after a plan that was approved with it. So the app asks for either of the two by itself
+  first, and names it only where that was taken.
 - An approved plan goes on in the mode that the answer names (`setMode`), also where it was told of another while the plan
   waited. With none named it goes on in that other, or in *Ask*.
+- A hook of the person's approves a plan for them only where it says what `ExitPlanMode` is to be used with (`updatedInput`).
+  With `PreToolUse` nobody is asked then, with `PermissionRequest` the app is until the hook has answered. It goes on in *Ask*
+  from there, or in the mode that the second names.
 - A session that is gone on with keeps its model, and neither the effort nor fast mode. For a summary of it (`/compact`) its
   model is asked twice, on the model and the effort that the process was started with.
 - The answer to `initialize` names its models, each with its efforts, and whether it has fast mode and *Auto*. A model that

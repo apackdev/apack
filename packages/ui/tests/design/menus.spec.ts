@@ -128,6 +128,31 @@ describe('a menu', () => {
     expect(focused()).toBe(button);
   });
 
+  it('stays at the row that the keys went to where others come and go, also such as are called the same', async () => {
+    const ran: string[] = [];
+    const row = (id: string, label = id) => ({ label, run: () => ran.push(id) });
+    const rows = [row('Ask'), { separator: true as const }, row('Auto'), row('Everything')];
+    const all = [{ heading: 'From the next turn on' }, { separator: true as const }, row('first', 'Same'), ...rows, row('last', 'Same')];
+    const nameOf = (item: (typeof all)[number]) => ('label' in item ? item.label : 'heading' in item ? item.heading : 'separator');
+    const shown = () =>
+      [...document.querySelector('[role="menu"]')!.children].map((one) => one.textContent!.trim() || one.getAttribute('role'));
+    const more = () => h('button', { type: 'button' }, 'More');
+    const { props } = await mountHeld(Menu, { items: all }, [], { default: more });
+    byRole('button', 'More').focus();
+    await press('Enter');
+    await settle();
+    byRole('menuitem', 'Auto').focus();
+    for (const items of [rows, all, [...rows, row('last', 'Same')], rows]) {
+      props.items = items;
+      await settle();
+      expect(shown()).toEqual(items.map(nameOf));
+      expect(focused()).toBe(byRole('menuitem', 'Auto'));
+    }
+    await press('Enter');
+    await settle();
+    expect(ran).toEqual(['Auto']);
+  });
+
   it('asks what it offers each time it opens', async () => {
     let name = 'One';
     const offered = vi.fn(() => [{ label: name }]);

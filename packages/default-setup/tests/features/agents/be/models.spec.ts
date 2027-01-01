@@ -10,6 +10,7 @@ import { fork } from '#features/agents/be/fork.ts';
 import { modelInWords } from '#features/agents/be/models.ts';
 import type { AgentModel } from '#features/agents/be/provider.ts';
 import { findSession, sessionsOf } from '#features/agents/be/repository.ts';
+import { settingsNow } from '#features/agents/be/session-settings.ts';
 import { agentViews } from '#features/agents/be/views.ts';
 import { labelOfEffort } from '#features/agents/model-choice.ts';
 import { threadQueries } from '#features/threads/be/repository/index.ts';
@@ -47,7 +48,8 @@ describe.each(AGENTS.map((agent, index) => ({ name: agent.provider.name, ...agen
       const where = { threadId: one.thread };
       expect(found(where)).toEqual({ models: [] });
       const byItself = { isByItself: true, isEffortChosen: false, fast: false };
-      expect(chosen(where)).toEqual({ agent, folder: work.folder, mode: 'edits', isModeHeld: false, ...byItself });
+      const inEdits = { mode: 'edits', isModeHeld: false, settings: settingsNow(one.session()) };
+      expect(chosen(where)).toEqual({ agent, folder: work.folder, ...inEdits, ...byItself });
       await look(where);
       const { models, own } = found(where);
       const { effort } = models.find(({ id }) => id === own)!;
@@ -146,6 +148,7 @@ describe.each(AGENTS.map((agent, index) => ({ name: agent.provider.name, ...agen
         folder: work.folder,
         mode: 'edits',
         isModeHeld: false,
+        settings: settingsNow(one.session()),
         model: its.id,
         effort: its.effort,
         isEffortChosen: false,

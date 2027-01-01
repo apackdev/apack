@@ -6,6 +6,7 @@ import { startAgent } from '../../agent-process.ts';
 import { calledIn } from '../../own-command.ts';
 import { promptText } from '../../prompts.ts';
 import type { RunningTurn, SessionAt, SessionInput, TurnEnd, TurnImage, TurnInput, TurnSink } from '../../provider.ts';
+import type { PlanAnswer, RequestAnswer } from '../../types.ts';
 import { assertNewEnough } from '../../versions.ts';
 import { speedOf } from './models.ts';
 import {
@@ -24,7 +25,7 @@ import { requestFor, resultOf, writesPlan } from './requests.ts';
 import { rulesToRead } from './rules.ts';
 import { idOf, resuming } from './session-ref.ts';
 import { hasSession } from './sessions.ts';
-import { BYPASS, claudeModes, PLANNING, whyNotInto } from './settings.ts';
+import { ASKING, AUTO, BYPASS, claudeModes, PLANNING, whyNotInto } from './settings.ts';
 import { createToolReader } from './tools.ts';
 import { readTurn } from './turn-lines.ts';
 
@@ -35,6 +36,12 @@ import { readTurn } from './turn-lines.ts';
 const MAY_BYPASS = '--allow-dangerously-skip-permissions';
 /** What it says where it isn't started so, as it isn't for root */
 const MAY_NOT_BYPASS = /dangerously-skip-permissions/;
+
+/**
+ * The modes that its settings may forbid, its user's or a company's. Where one is named with an answer it doesn't say so: it goes into
+ * the first all the same, and not into the second. So it is asked to go into them, which it refuses with why it doesn't
+ */
+const MAY_BE_FORBIDDEN: readonly string[] = [AUTO, BYPASS];
 
 /** Why it is not to go by what changed since it was started, for whoever reads down what it was told */
 const IS_FOR_THE_NEXT = 'apack looks at what changed here before the next turn, and asks its user';
@@ -150,9 +157,16 @@ export async function converse(
   { opening, otherwise }: { opening: Opening; otherwise?: Opening },
 ): Promise<RunningTurn> {
   const setTo = () => String(settings().permissionMode);
-  /** The mode it was last told to go into, and the one it is in as far as it said */
-  let told = setTo();
-  let mode = told;
+  /**
+   * The mode it was last told to go into, which is an object of its own each time, so that what it answers to an earlier one isn't
+   * taken for that of this. And the one it is in as far as it said
+   */
+  let told = { mode: setTo() };
+  let { mode } = told;
+  /** Until it has said whether it goes into the one that it was last asked to go into */
+  let going: Promise<void> = Promise.resolve();
+  /** Whether its plan is approved, which it is told once it is in the mode that the plan is carried out in */
+  let isApproved = false;
   /** Those it was told to go into and has not said to be in, in that order. Of a request to do so it says first that it takes it */
   const expected: string[] = [];
   const untaken = new Map<string, string>();
@@ -167,7 +181,8 @@ export async function converse(
   let isTold = false;
 
   const begin = async () => {
-    told = mode = setTo();
+    told = { mode: setTo() };
+    mode = told.mode;
     expected.length = 0;
     untaken.clear();
     const mayDo = ['--permission-mode', mode, ...(mayBypass ? [MAY_BYPASS] : [])];
@@ -268,8 +283,9 @@ export async function converse(
 
   /** It is in a mode that it was not told to go into: by itself, or as it was `refused` the one that it was told of */
   const isInstead = (now: string, refused?: { why?: string }) => {
-    if (refused && told === BYPASS) isForbidden = true;
-    told = mode = now;
+    if (refused && told.mode === BYPASS) isForbidden = true;
+    told = { mode: now };
+    mode = now;
     const known = claudeModes.find((each) => each.settings.permissionMode === now);
     if (known) sink.mode(known.id, refused);
   };
@@ -282,9 +298,64 @@ export async function converse(
   /** It says which mode it is in, as it does whenever that changes */
   const isIn = (now: string) => {
     mode = now;
-    // Until it takes the last that it was told, this is of the time before that. Its model may have it plan without being told to
-    if (wasExpected(now) || untaken.size > 0 || now === told) return;
-    isInstead(now, now === PLANNING ? undefined : {});
+    // Until it takes the last that it was told, this is of the time before that
+    if (wasExpected(now) || untaken.size > 0 || now === told.mode) return;
+    // So it goes on from a plan that was approved with no mode named for it, as a hook does that
+    if (told.mode === PLANNING && now === ASKING) {
+      told = { mode: now };
+      sink.leavesPlanning();
+      return;
+    }
+    // Its model may have it plan without being told to, and a hook may put it in any other
+    isInstead(now, now !== PLANNING && MAY_BE_FORBIDDEN.includes(told.mode) ? {} : undefined);
+  };
+  /** Asks it to go into a mode. Where it refuses it stays in the one it is in, or asks about what it does for a plan that is approved */
+  const askInto = async (wanted: string) => {
+    const telling = { mode: wanted };
+    told = telling;
+    const id = randomUUID();
+    expected.push(wanted);
+    untaken.set(id, wanted);
+    const why = await request({ subtype: 'set_permission_mode', mode: wanted }, id).then(
+      () => undefined,
+      (error: unknown) => whyNotInto(errorMessage(error)),
+    );
+    // It was told of another since
+    if (told !== telling) return;
+    if (why === undefined) isForbidden = false;
+    else isInstead(isApproved && mode === PLANNING ? ASKING : mode, { why });
+  };
+  /** Has it be in the mode that it is set to, and waits until it has said whether it is, or is in another that it was told of since */
+  const follow = async () => {
+    const wanted = setTo();
+    if (wanted !== told.mode) going = askInto(wanted);
+    for (let last; last !== going;) await (last = going);
+  };
+
+  /** Answers what it asked, and names the mode that it is to go on in, where it is to go into one with that */
+  const respondTo = (id: string, request: ToolRequest, answer: RequestAnswer, next?: string) => {
+    const response = resultOf(answer, request, next);
+    if (response.behavior === 'deny') tools.denied(request.tool_use_id);
+    respond(id, response);
+    if (next === undefined || next === mode) return;
+    told = { mode: next };
+    expected.push(next);
+  };
+  /**
+   * The same for its plan. It is always told what that is carried out in: with no mode named, it may go on in another than the one it
+   * was told of while the plan waited. To change its plan it goes on planning, also where it was told of another meanwhile
+   */
+  const respondToPlan = async (id: string, request: ToolRequest, answer: PlanAnswer) => {
+    if (answer.decision !== 'approve') {
+      if (setTo() === PLANNING) await follow();
+      return respondTo(id, request, answer);
+    }
+    const next = isKept() ? ASKING : setTo();
+    if (!MAY_BE_FORBIDDEN.includes(next)) return respondTo(id, request, answer, next);
+    isApproved = true;
+    await follow();
+    isApproved = false;
+    respondTo(id, request, answer, told.mode);
   };
 
   const takeTurn = async (): Promise<TurnEnd> => {
@@ -324,35 +395,15 @@ export async function converse(
       const request = asked.get(requestId);
       if (!request) return;
       asked.delete(requestId);
-      const isApproved = answer.kind === 'plan' && answer.decision === 'approve';
-      // Its goal may need it to be in the mode that it can't be in, or its model have it plan first
-      const stays = isKept() || (mode === PLANNING && !isApproved);
-      const next = stays ? undefined : setTo();
-      // Which one a plan is carried out in it is always told: with none named it may go into another than it was told of before
-      const response = resultOf(answer, request, isApproved || next !== mode ? next : undefined);
-      if (response.behavior === 'deny') tools.denied(request.tool_use_id);
-      respond(requestId, response);
-      if (next === undefined || next === mode) return;
-      told = next;
-      expected.push(next);
+      if (answer.kind === 'plan') return void respondToPlan(requestId, request, answer);
+      const wanted = setTo();
+      // The answer may have changed it. What was chosen beside that, it is told by itself
+      respondTo(requestId, request, answer, wanted === told.mode || MAY_BE_FORBIDDEN.includes(wanted) ? undefined : wanted);
     },
     async retune() {
       // One that is being started once more is told as soon as it can be, where it isn't started so
       await beginning;
-      const wanted = setTo();
-      if (wanted === told) return;
-      told = wanted;
-      const id = randomUUID();
-      expected.push(wanted);
-      untaken.set(id, wanted);
-      const why = await request({ subtype: 'set_permission_mode', mode: wanted }, id).then(
-        () => undefined,
-        (error: unknown) => whyNotInto(errorMessage(error)),
-      );
-      // It was told to go into another since
-      if (told !== wanted) return;
-      if (why === undefined) isForbidden = false;
-      else isInstead(mode, { why });
+      await follow();
     },
     stop() {
       stopped = true;

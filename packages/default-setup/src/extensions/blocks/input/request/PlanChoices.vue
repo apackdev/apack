@@ -34,7 +34,7 @@
 <script setup lang="ts">
 import { computed, ref, useId } from 'vue';
 import Button from '@apackdev/ui/design/Button';
-import Select from '@apackdev/ui/design/Select';
+import Select, { type SelectOption } from '@apackdev/ui/design/Select';
 import { useFeature } from '#generated/fe.ts';
 import type { PlanRequest, RequestAnswer } from '#features/agents/be/types.ts';
 import { useAsker, type Sending } from './answering.ts';
@@ -57,21 +57,38 @@ const noted = (about: readonly string[]) =>
   about.flatMap((note) => (note === 'mode' && modes.value.length === 0 ? [] : `${id}-${note}`)).join(' ') || undefined;
 
 const asker = useAsker(blockId);
-const chosen = useFeature('agents').view.chosen(() => asker.value && { threadId: asker.value.threadId, agent: asker.value.agent.id });
-/** Those it can be carried out in. Its goal keeps it in the one that it needs for that */
-const modes = computed(() => {
+const { view } = useFeature('agents');
+const where = () => asker.value && { threadId: asker.value.threadId, agent: asker.value.agent.id };
+const chosen = view.chosen(where);
+const models = view.models(where);
+
+/**
+ * The mode it is carried out in where nobody chooses one: that from before the agent planned, or the one that the thread was put in while
+ * the plan waits. `null` is for settings that are of no mode
+ */
+const byItself = computed(() => {
+  const now = asker.value?.agent.modes.find(({ id }) => id === chosen.data?.mode);
+  return (now?.plans ? request.mode : now?.id) ?? null;
+});
+const AS_IT_IS = { value: null, label: 'Custom', description: 'Its settings as you chose them one by one' };
+
+/** Those it can be carried out in, as far as the agent can be in them there. Its goal keeps it in the one that it needs for that */
+const modes = computed((): SelectOption<string | null>[] => {
   if (!chosen.data || chosen.data.isModeHeld) return [];
-  const { modes: all } = asker.value!.agent;
-  return all.filter(({ plans }) => !plans).map(({ id: value, label }) => ({ value, label }));
+  const without = models.data?.withoutModes ?? {};
+  const own = asker
+    .value!.agent.modes.filter(({ plans }) => !plans)
+    .map(({ id: value, label }) => ({ value, label, description: without[value], disabled: value in without }));
+  return byItself.value === null ? [...own, AS_IT_IS] : own;
 });
 
-const taken = ref<string>();
-/** The one that was chosen here, the one the thread was put in while the plan waits, or the one it was meant to be */
+const taken = ref<string | null>();
+/** The one that was chosen here, or the one it is in by itself. Where it can't be in that, the one in which it asks about the most */
 const mode = computed({
-  get: () =>
-    modes.value.length === 0
-      ? undefined
-      : (taken.value ?? modes.value.find(({ value }) => value === chosen.data?.mode)?.value ?? request.mode),
+  get: () => {
+    const open = modes.value.flatMap(({ value, disabled }) => (disabled ? [] : [value]));
+    return open.find((each) => each === taken.value) ?? (open.includes(byItself.value) ? byItself.value : open[0]);
+  },
   set: (next) => {
     taken.value = next;
   },

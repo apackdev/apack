@@ -460,6 +460,21 @@ describe('Claude Code, asked', () => {
     });
   });
 
+  it.each(['a permission', 'a plan'].flatMap((on) => ['auto', 'bypassPermissions'].map((mode) => [mode, on] as const)))(
+    'what it goes on in where the mode %s, which its user has switched off, is named with the answer on %s',
+    async (mode, on) => {
+      work.needsReal();
+      await ownSettings({ permissions: { disableAutoMode: 'disable', disableBypassPermissionsMode: 'disable' } });
+      const [permissionMode, allowed, first] =
+        on === 'a plan' ? ['plan', 'ExitPlanMode', 'plan Do it'] : ['default', 'Bash', 'run make it'];
+      await talk(
+        ['--permission-mode', permissionMode, '--allow-dangerously-skip-permissions'],
+        [message(`${first} then write a.txt words then run make more then say done`)],
+        { allowed, changes: [{ type: 'setMode', mode, destination: 'session' }] },
+      );
+    },
+  );
+
   it('what it goes on in where its plan is approved after it was told of another mode, and with none', async () => {
     work.needsReal();
     const plans = message('plan Do it then write a.txt words then run make it then say done');
@@ -518,13 +533,18 @@ describe('Claude Code, asked', () => {
     await talk([], [asking(request)]);
   });
 
-  /** Has a hook of the person's own say something as `event` comes, and takes a turn that it is about */
-  async function withHook(event: string, says: object, permissionMode: string): Promise<HeardTurn> {
+  /** Has a hook of the person's own say something as `event` comes for a tool, and takes a turn that it is about */
+  async function withHook(
+    event: string,
+    says: object,
+    permissionMode: string,
+    { tool = 'Bash', text = 'run make it then say done' } = {},
+  ): Promise<HeardTurn> {
     const said = JSON.stringify({ hookSpecificOutput: { hookEventName: event, ...says } });
     // It thinks for a moment, in which the app was asked too
     const hook = { type: 'command', command: `sleep 1; echo '${said}'` };
-    await put({ [join(process.env.CLAUDE_CONFIG_DIR!, 'settings.json')]: { hooks: { [event]: [{ matcher: 'Bash', hooks: [hook] }] } } });
-    return takeTurn(claudeCode, work.folder, 'run make it then say done', { settings: { permissionMode } });
+    await ownSettings({ hooks: { [event]: [{ matcher: tool, hooks: [hook] }] } });
+    return takeTurn(claudeCode, work.folder, text, { settings: { permissionMode } });
   }
 
   it.each(['allow', 'deny'])("what it says where a hook of the person's own answers what it asks, with %s", async (behavior) => {
@@ -532,6 +552,30 @@ describe('Claude Code, asked', () => {
     const heard = await withHook('PermissionRequest', { decision: { behavior } }, 'default');
     await heard.ended;
     real.note({ asked: (await heard.asks().catch(() => undefined)) ?? 'nothing', withdrawn: heard.withdrawn.length });
+  });
+
+  /** It takes no yes of a hook on a plan, or on a question, that doesn't say what the tool is to be used with */
+  const APPROVES = { behavior: 'allow', updatedInput: { plan: 'Do it' } };
+  it.each([
+    ['as it asks about that', 'PermissionRequest', { decision: APPROVES }],
+    [
+      'as it asks about that, with a mode',
+      'PermissionRequest',
+      {
+        decision: {
+          ...APPROVES,
+          updatedPermissions: [{ type: 'setMode', mode: 'acceptEdits', destination: 'session' }] satisfies PermissionUpdate[],
+        },
+      },
+    ],
+    ['before it asks about that', 'PreToolUse', { permissionDecision: 'allow', updatedInput: APPROVES.updatedInput }],
+  ])("what it goes on in where a hook of the person's own approves its plan %s", async (_, event, says) => {
+    work.needsReal();
+    const text = 'plan Do it then write a.txt words then run make it then say done';
+    const heard = await withHook(event, says, 'plan', { tool: 'ExitPlanMode', text });
+    // The app is asked about it too, until the hook has answered
+    if (event === 'PermissionRequest') await heard.asks();
+    await refuse(heard);
   });
 
   it.each(['default', 'bypassPermissions'])("what it says where a hook of the person's own has it ask, in the mode %s", async (mode) => {

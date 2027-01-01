@@ -6,11 +6,13 @@ import * as path from 'node:path';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { importSessions, type ImportOptions } from '#features/agents/be/import.ts';
 import { findSession } from '#features/agents/be/repository.ts';
-import { findNamed, startThreadWith } from '#features/agents/be/sessions.ts';
+import { modeNow } from '#features/agents/be/session-settings.ts';
+import { findNamed, startThreadWith, takeOver } from '#features/agents/be/sessions.ts';
 import { revert } from '#features/agents/be/turn-back.ts';
 import { shownMessage } from '#features/threads/be/chat-page.ts';
 import type { Message } from '#features/threads/entities.ts';
 import { transact } from '#generated/ears.ts';
+import { settingsOf } from '#generated/settings.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { threadQueries } from '#features/threads/be/repository/index.ts';
 import { agentsAtWork, takeTurn, toldTo } from './_support/agents-at-work.ts';
@@ -74,6 +76,22 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       expect(threadOf(thread).lastMessageTimestamp).toBe(later);
       // Nobody knows how long the agent took, so nothing is said of that under its reply
       expect(shownMessage(messagesIn(thread)[2].id)?.took).toMatchObject({ startedAt: undefined, endedAt: later });
+    });
+
+    it('is in the mode that new threads start in, and on the model that it has unless another was chosen for the thread', () => {
+      const session = { ref: 'a session', title: 'Old', turns: [{ ref: 'one', user: 'say one', reply: 'one' }] };
+      const ofNewThreads = { mode: 'ask', model: 'for-new-threads', effort: 'low' };
+      const settings = settingsOf('agents');
+      settings.set({ path: ['agents', provider.id], value: { ...settings.get().agents[provider.id], ...ofNewThreads } });
+      const thread = transact(() => startThreadWith(provider, session, 'Old'));
+      const its = findSession(thread, provider.id)!;
+      expect(modeNow(its)?.id).toBe('ask');
+      expect(its.settings).not.toHaveProperty('model');
+
+      const { mode: _, ...speed } = ofNewThreads;
+      const one = chatWith(work, provider, { ...its.settings, ...speed, model: 'chosen' });
+      transact(() => takeOver(one.session().id, one.thread, session));
+      expect(one.session().settings).toEqual({ ...its.settings, model: 'chosen' });
     });
   });
 

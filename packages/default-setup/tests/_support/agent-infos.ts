@@ -2,10 +2,10 @@
 import type { AgentMode, FoundModels } from '#features/agents/be/provider.ts';
 import { claudeModes, claudeSettings } from '#features/agents/be/providers/claude-code/settings.ts';
 import { codexModes, codexSettings } from '#features/agents/be/providers/codex/settings.ts';
-import type { AgentInfo, ModeInfo } from '#features/agents/be/views.ts';
+import type { AgentInfo, Chosen, ModeInfo } from '#features/agents/be/views.ts';
 
 const shown = (modes: readonly AgentMode[], atOnce: boolean): ModeInfo[] =>
-  modes.map(({ settings: _settings, ...mode }) => ({ ...mode, atOnce }));
+  modes.map(({ settings: _settings, plans, ...mode }) => ({ ...mode, ...(plans && { plans: true as const }), atOnce }));
 
 export const CLAUDE_CODE: AgentInfo = {
   id: 'claude-code',
@@ -60,6 +60,16 @@ export const CODEX: AgentInfo = {
   commands: [],
   install: 'install-codex',
   signIn: 'codex login',
+};
+
+/** What a thread with Claude Code is set to where nobody chose a thing for it, before its models are known */
+export const NOTHING_CHOSEN: Chosen = {
+  agent: CLAUDE_CODE.id,
+  mode: 'edits',
+  isModeHeld: false,
+  isEffortChosen: false,
+  fast: false,
+  settings: {},
 };
 
 /** One this pack knows nothing of, but that it is there */

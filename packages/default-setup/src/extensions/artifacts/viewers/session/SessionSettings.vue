@@ -2,7 +2,7 @@
   <section :aria-labelledby="id">
     <h4 :id="id" class="text-sm font-semibold text-fg">Settings</h4>
     <p class="mt-0.5 text-xs text-fg-subtle">{{ applies }}</p>
-    <SchemaForm class="mt-4" :schema="shown" :model-value="settings ?? startOf(shown)" :save="save" :reset="reset" />
+    <SchemaForm v-if="now.data" class="mt-4" :schema="shown" :model-value="now.data.settings" :save="save" :reset="reset" />
   </section>
 </template>
 
@@ -10,17 +10,15 @@
 import { computed, useId } from 'vue';
 import type { IdOf } from '@apackdev/sdk/define';
 import type { SettingsWriteResult } from '@apackdev/sdk';
-import SchemaForm, { startOf } from '@apackdev/ui/components/SchemaForm';
+import SchemaForm from '@apackdev/ui/components/SchemaForm';
 import { ask } from '#generated/events.ts';
+import { useFeature } from '#generated/fe.ts';
 import type { AgentInfo } from '#features/agents/be/views.ts';
 
 /** What an agent is set to in a thread, which each of its next turns goes by, but for what is chosen under the message */
-const { threadId, agent, settings } = defineProps<{
-  threadId: IdOf;
-  agent: AgentInfo;
-  /** Absent where the thread has no session with it yet: each is what it is by itself */
-  settings?: Record<string, unknown>;
-}>();
+const { threadId, agent } = defineProps<{ threadId: IdOf; agent: AgentInfo }>();
+/** Where the thread has no session with it yet, that is what the first one would start with */
+const now = useFeature('agents').view.chosen(() => ({ threadId, agent: agent.id }));
 
 const id = useId();
 const shown = computed(() => {

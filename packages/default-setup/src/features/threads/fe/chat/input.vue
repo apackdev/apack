@@ -219,7 +219,6 @@ const { found: models, note: modelsNote, look: lookForModels } = useAgentModels(
 const choices = useTypedChoices({
   chosen: () => props.chosen,
   found: () => models.value,
-  isWorking: () => props.isWorking,
   choose: (choice) => emit('choose', choice),
   open: (picker) => pickers[picker].value?.open(),
 });

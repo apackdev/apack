@@ -1,7 +1,11 @@
 import type { AgentMode } from '../../provider.ts';
 import { MODEL_SETTINGS, type SettingsSchema } from '../../settings-schema.ts';
 
-/** What the CLI calls the mode in which it plans, the one in which a model checks it, and the one in which it asks for the least */
+/**
+ * What the CLI calls the mode in which it asks about the most, the one in which it plans, the one in which a model checks it, and the
+ * one in which it asks for the least
+ */
+export const ASKING = 'default';
 export const PLANNING = 'plan';
 export const AUTO = 'auto';
 export const BYPASS = 'bypassPermissions';
@@ -11,7 +15,7 @@ export const claudeModes: readonly AgentMode[] = [
     id: 'ask',
     label: 'Ask',
     means: 'asks before it changes a file or runs a command',
-    settings: { permissionMode: 'default' },
+    settings: { permissionMode: ASKING },
   },
   {
     id: 'edits',
@@ -24,7 +28,7 @@ export const claudeModes: readonly AgentMode[] = [
     label: 'Plan',
     means: 'makes a plan, and changes nothing until you approve it',
     settings: { permissionMode: PLANNING },
-    plans: true,
+    plans: { permissionMode: PLANNING },
   },
   {
     id: AUTO,

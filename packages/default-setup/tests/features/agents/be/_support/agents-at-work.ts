@@ -154,6 +154,8 @@ export interface HeardTurn {
   runsOn: RunsOn;
   /** Every time it said to be in another mode than it is set to, with whether that is for it can't be in that one, and why */
   modes: Array<{ mode: string; refused?: { why?: string } }>;
+  /** How often it said that it plans no longer, though nobody answered here */
+  leftPlanning: number;
   /** What it had its user know beside the reply */
   warnings: string[];
   /** Every time it said that it starts a new session in place of the one it was to go on with, with why */
@@ -214,6 +216,7 @@ export function listener(): { heard: Omit<HeardTurn, 'running'>; sink: TurnSink 
     },
     runsOn: {},
     modes: [],
+    leftPlanning: 0,
     warnings: [],
     startedOver: [],
     turn: '',
@@ -258,6 +261,9 @@ export function listener(): { heard: Omit<HeardTurn, 'running'>; sink: TurnSink 
       runsOn: onTime('runsOn', (on) => Object.assign(heard.runsOn, on)),
       startsOver: onTime('startsOver', (why) => heard.startedOver.push(why)),
       mode: onTime('mode', (mode, refused) => heard.modes.push({ mode, ...(refused && { refused }) })),
+      leavesPlanning: onTime('leavesPlanning', () => {
+        heard.leftPlanning++;
+      }),
       warns: onTime('warns', (text) => heard.warnings.push(text)),
       turn: onTime('turn', (ref) => {
         heard.turn = ref;

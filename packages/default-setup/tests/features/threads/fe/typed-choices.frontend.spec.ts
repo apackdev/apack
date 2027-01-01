@@ -7,7 +7,7 @@ import type { Choice } from '#features/agents/be/agents.ts';
 import type { FoundModels } from '#features/agents/be/provider.ts';
 import type { AgentInfo, Chosen } from '#features/agents/be/views.ts';
 import type { Written } from '#features/threads/fe/chat/composables/useSaying.ts';
-import { CLAUDE_CODE, CLAUDE_MODELS, CODEX, THIRD } from '../../../_support/agent-infos.ts';
+import { CLAUDE_CODE, CLAUDE_MODELS, CODEX, NOTHING_CHOSEN, THIRD } from '../../../_support/agent-infos.ts';
 import { closeChatInput, openChatInput } from '../../../_support/chat-input.ts';
 import { announced, press } from '../../../_support/page.ts';
 import { checked, offered, take } from '../../../_support/pointer.ts';
@@ -29,10 +29,9 @@ async function open({ agent = CLAUDE_CODE, models = CLAUDE_MODELS, chosen = {}, 
   const choices: Choice[] = [];
   const said: Omit<Written, 'references'>[] = [];
   const prompts = fakePrompts();
-  const now: Chosen = { agent: agent.id, mode: 'edits', isModeHeld: false, model: 'default', isEffortChosen: false, fast: false };
   const props = await openChatInput(
     {
-      chosen: { ...now, ...chosen },
+      chosen: { ...NOTHING_CHOSEN, agent: agent.id, model: 'default', ...chosen },
       isWorking,
       onChoose: (choice: Choice) => {
         choices.push(choice);
@@ -148,6 +147,7 @@ describe('a command', () => {
   });
 
   const HELD = 'Claude Code works on a goal. Until it is done, it stays in “Everything”. Type “/goal pause” to choose its mode.';
+  const HELD_AS_IT_IS = 'Codex works on a goal. Until it is done, it stays in “Custom”. Type “/goal pause” to choose its mode.';
   const held = { mode: 'everything', isModeHeld: true };
   it.each<[string, Given, string]>([
     ['/effort max', { chosen: { model: 'mini' } }, 'Mini 5 has no effort “Max”. It has Low, Medium, and High.'],
@@ -169,11 +169,7 @@ describe('a command', () => {
     ['/permissions ask', { chosen: held }, HELD],
     ['/plan', { chosen: held }, HELD],
     ['/plan the garden', { chosen: held }, HELD],
-    [
-      '/plan the garden',
-      { isWorking: true },
-      'Claude Code is at work, and would go into “Plan” with that. Wait until it is done, or stop it first.',
-    ],
+    ['/plan', { agent: CODEX, chosen: { mode: undefined, isModeHeld: true } }, HELD_AS_IT_IS],
   ])('says why something can not be chosen, which stays written: %s', async (line, given, why) => {
     const { types, choices, said, told } = await open(given);
     await types(line);
@@ -183,8 +179,7 @@ describe('a command', () => {
 
   it.each<[string, Given]>([
     ['at once', {}],
-    ['also at work, where that begins to plan with its next turn', { agent: CODEX, isWorking: true }],
-    ['also at work, where it plans already', { chosen: { mode: 'plan' }, isWorking: true }],
+    ['while it is at work, in a turn that stays as it is', { isWorking: true }],
   ])('says what is to be planned to the agent, with the mode for it: %s', async (_when, given) => {
     const { types, choices, said } = await open(given);
     await types('/plan 1. the *whole* garden');

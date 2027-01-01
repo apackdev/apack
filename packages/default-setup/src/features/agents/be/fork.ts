@@ -32,9 +32,9 @@ export function fork({ threadId, messageId }: ForkArgs, { refuse }: Refusing<'go
 
     const copies = sessionsOf(threadId).map((session) => {
       const { provider, cwd, asksFolder, worktreeOf, distrusts, addDirs, allowedTools } = session;
-      const { settings, modeBefore, model, effort, fast } = session;
+      const { settings, beforePlanning, model, effort, fast } = session;
       const where = { provider, cwd, asksFolder, worktreeOf, distrusts, addDirs, allowedTools };
-      const id = addSession({ thread, ...where, settings, modeBefore, model, effort, fast });
+      const id = addSession({ thread, ...where, settings, beforePlanning, model, effort, fast });
       return { id, of: session, cut: cutSession(session, cut) };
     });
     const sessions = new Map(copies.map(({ of, id }) => [of.id, id]));

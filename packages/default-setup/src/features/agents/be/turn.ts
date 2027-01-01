@@ -17,8 +17,8 @@ import * as chat from '#features/threads/be/services/chat.ts';
 import { diffOfTurn, noteWritten, startOfTurn } from './changes.ts';
 import { askWindow, noteWindow } from './context-window.ts';
 import { dropTurn, dropTurns, forgetDropped, type LostSession } from './cut.ts';
-import { modeForPlans } from './defaults.ts';
 import { goOnWithGoal } from './goal.ts';
+import { modeCalled } from './modes.ts';
 import { toldAs } from './own-command.ts';
 import { keepPlan, noteBranch } from './plans.ts';
 import type { AgentProvider, AskedRequest, RunningTurn, TurnEnd, TurnSink } from './provider.ts';
@@ -41,7 +41,16 @@ import {
 import { closeRequest, putRequest, settleRequest } from './requests.ts';
 import { toldBefore } from './said.ts';
 import { folderOf, inputOf } from './session-input.ts';
-import { modeCalled, modeNow, modeOfGoal, movedByWorktree, needsWorktree, settingsNow, withSettings } from './session-settings.ts';
+import {
+  afterPlanning,
+  isHeldByGoal,
+  modeAfterPlanning,
+  modeNow,
+  movedByWorktree,
+  needsWorktree,
+  settingsNow,
+  withSettings,
+} from './session-settings.ts';
 import { createSummary } from './summary.ts';
 import { requestForTrust } from './trust.ts';
 import { createTurnSlots } from './turn-slots.ts';
@@ -126,7 +135,10 @@ export function startTurn(id: IdOf): void {
   transact(() => {
     const turn = turnById(id)!;
     const before = sessionById(turn.session)!;
-    changeSession(before.id, movedByWorktree(before));
+    const mode = modeCalled(providerOf(before.provider), turn.mode);
+    changeSession(before.id, { ...movedByWorktree(before), ...(mode && withSettings(before, mode.settings)) });
+    // It may be asked about something first, and be put in another meanwhile
+    if (mode) changeTurn(id, { mode: undefined });
     const session = sessionById(before.id)!;
     const cwd = folderOf(session);
     update(turn.thread, { turn: id });
@@ -257,7 +269,7 @@ function takeTurn(id: IdOf, held: () => boolean): Work {
     // It may have been trusted while that was found out
     if (untrusted && !stopping && !isTrusted(untrusted.repository)) return askFirst(untrusted);
 
-    const plans = () => modeNow(sessionById(session.id)!)?.plans === true;
+    const plans = () => modeNow(sessionById(session.id)!)?.plans !== undefined;
     const written = turn.compacts ? createSummary(turn, provider.name) : createReply(turn, plans);
     reply = written;
     if (!turn.compacts) emitFlowEvent('agent.turn.started', named(turn, provider.id));
@@ -319,13 +331,24 @@ function takeTurn(id: IdOf, held: () => boolean): Work {
       mode: heard((mode, refused) => {
         const now = sessionById(session.id)!;
         // What its goal needs it to be in stays as it is, and what it can't do for that it asks about
-        if (modeOfGoal(now)) return;
+        if (isHeldByGoal(now)) return;
         const wanted = modeNow(now)!;
         const is = modeCalled(provider, mode)!;
-        transact(() => changeSession(session.id, withSettings(now, is.settings)));
+        // Where it was kept from leaving the one in which it plans, its plan is to be carried out as before that was tried
+        const { beforePlanning } = now;
+        transact(() => changeSession(session.id, { ...withSettings(now, is.settings), ...(refused && { beforePlanning }) }));
         if (!refused) return;
         const text = `⚠️ ${provider.name} can't work in “${wanted.label}” here, so it is in “${is.label}” now.${refused.why ? ` ${refused.why}` : ''}`;
         chat.sendSystemMessage({ threadId: turn.thread, text });
+      }),
+      leavesPlanning: heard(() => {
+        const now = sessionById(session.id)!;
+        if (!isHeldByGoal(now)) {
+          // Into the mode in which it asks about nothing only its user puts it, and nobody here approved its plan
+          const change = modeAfterPlanning(now)?.unasked ? provider.modes[0]!.settings : afterPlanning(now);
+          transact(() => changeSession(session.id, withSettings(now, change)));
+        }
+        void retune(session.id);
       }),
       warns: heard((text) => {
         chat.sendSystemMessage({ threadId: turn.thread, text: `⚠️ ${provider.name}: ${text}` });
@@ -471,10 +494,9 @@ async function begin(turn: Turn, provider: AgentProvider, sink: TurnSink, lost?:
 }
 
 /** A plan as the user is asked about it, once it is kept */
-function planned({ thread, provider: id, modeBefore }: AgentSession, asked: Extract<AskedRequest, { kind: 'plan' }>): PlanRequest {
-  const provider = providerOf(id);
-  const { id: mode } = modeCalled(provider, modeBefore) ?? modeForPlans(provider);
-  return { ...asked, mode, artifactId: keepPlan(thread, asked.plan) };
+function planned(session: AgentSession, asked: Extract<AskedRequest, { kind: 'plan' }>): PlanRequest {
+  const mode = modeAfterPlanning(session)?.id;
+  return { ...asked, ...(mode && { mode }), artifactId: keepPlan(session.thread, asked.plan) };
 }
 
 /** Asks the user something a turn waits for */

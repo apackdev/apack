@@ -2,11 +2,11 @@
 // come. What chooses it from within the message: `typed-choices`. Where what is chosen is kept: `what-is-chosen`
 import { afterEach, expect, it, vi } from 'vitest';
 import { nextTick, reactive } from 'vue';
-import { fakeSettings, mount, press, startFeTestRuntime, stopFeTestRuntime, unmountAll } from '@apackdev/sdk/testing/fe';
+import { byRole, fakeSettings, mount, press, startFeTestRuntime, stopFeTestRuntime, unmountAll } from '@apackdev/sdk/testing/fe';
 import type { Choice } from '#features/agents/be/agents.ts';
 import type { AgentInfo, Chosen } from '#features/agents/be/views.ts';
 import ModePicker from '#features/threads/fe/chat/ModePicker.vue';
-import { CLAUDE_CODE, CODEX, THIRD } from '../../../_support/agent-infos.ts';
+import { CLAUDE_CODE, CODEX, NOTHING_CHOSEN, THIRD } from '../../../_support/agent-infos.ts';
 import { checked, descriptions, disabled, offered, openMenu, rightClick, take } from '../../../_support/pointer.ts';
 
 vi.mock('#generated/fe.ts', async (load) => ({
@@ -26,13 +26,7 @@ vi.mock('#generated/fe.ts', async (load) => ({
 }));
 
 /** What is chosen where an agent is in this mode */
-const inMode = (mode: string | undefined, agent = CLAUDE_CODE.id): Chosen => ({
-  agent,
-  mode,
-  isModeHeld: false,
-  isEffortChosen: false,
-  fast: false,
-});
+const inMode = (mode: string | undefined, agent = CLAUDE_CODE.id): Chosen => ({ ...NOTHING_CHOSEN, agent, mode });
 
 interface Given {
   agent?: AgentInfo;
@@ -149,6 +143,17 @@ it.each([
     expect(choices).toEqual([{ mode: 'ask' }]);
   },
 );
+
+it('is the one that the keys went to, also where the turn ends before that is pressed', async () => {
+  const { props, choices } = await open('edits', { agent: CODEX, isWorking: true });
+  await openMenu(button());
+  byRole('menuitemcheckbox', 'Auto').focus();
+  props.isWorking = false;
+  await nextTick();
+  expect(menu()).toMatch(/^Ask/);
+  await press('Enter');
+  await vi.waitFor(() => expect(choices).toEqual([{ mode: 'auto' }]));
+});
 
 it('has nothing to choose for an agent without modes, and before it is known who answers', async () => {
   const { props } = await open(undefined, { agent: THIRD });

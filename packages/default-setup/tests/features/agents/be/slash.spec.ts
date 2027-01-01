@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { settles, testRootEvents } from '@apackdev/sdk/testing';
 import { changeSession, findSession, queuedTurnsOf } from '#features/agents/be/repository.ts';
 import { slash, type SlashArgs } from '#features/agents/be/slash.ts';
+import { modeAfterPlanning, modeNow } from '#features/agents/be/session-settings.ts';
 import { commandsOf } from '#features/agents/be/slash-commands.ts';
 import type { Message } from '#features/threads/entities.ts';
 import { transact } from '#generated/ears.ts';
@@ -14,7 +15,7 @@ import { settingsOf } from '#generated/settings.ts';
 import type { AgentId } from '../../../_support/agent-programs.ts';
 import { writeAnew } from '../../../_support/shipped-scripts.ts';
 import { agentsAtWork, toldTo } from './_support/agents-at-work.ts';
-import { AGENTS, chatWith, inThread, scope, toldToFlows, type Chat } from './_support/chats.ts';
+import { AGENTS, chatWith, inThread, reply, scope, toldToFlows, type Chat } from './_support/chats.ts';
 import { ownSkillsOf, put, skillIn, tidyIn } from './_support/named-programs.ts';
 
 const work = agentsAtWork();
@@ -286,6 +287,30 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     },
   );
 
+  it('/goal says how it works towards it where it is set to plan, and has it do so once the turn is over that plans', async () => {
+    const one = chat(strict);
+    one.say('wait go then plan # A house then say built', { mode: 'plan' });
+    await settles(() => expect(toldTo(work.agents)).toContain('wait go'));
+    const needed = provider.modes.find(({ id }) => id === provider.towardsGoal);
+    const { means } = needed ?? provider.modes.find(({ id }) => id === 'ask')!;
+    const how = `While it works on this goal, ${provider.name} ${needed ? means : `doesn't plan first. It ${means}`}.`;
+    expect((await one.types('/goal say GOAL_MET')).text).toBe(`After this turn, the agent starts on this goal: say GOAL_MET\n\n${how}`);
+    work.agents.release('go');
+    const asked = await one.asked();
+    expect(asked.request).toMatchObject({ kind: 'plan', mode: 'ask' });
+    reply(asked, { kind: 'plan', decision: 'revise', words: 'write b.txt two then say done' });
+    expect((await one.asked()).request).toMatchObject({ kind: 'permission' });
+    expect(modeNow(one.session())?.id).toBe('plan');
+    expect(toldTo(work.agents)).not.toContain('set_permission_mode');
+    one.stop();
+    await one.quiet();
+
+    expect((await one.types('/goal wait further then say GOAL_MET')).text).toBe(how);
+    work.agents.release('further');
+    expect(await one.quiet()).toMatchObject({ state: 'done' });
+    expect(modeNow(one.session())?.id).toBe('plan');
+  });
+
   it('/goal takes it back at any of its words for that, alone', async () => {
     const one = chat();
     for (const word of ['clear', 'stop', 'off', 'reset', 'none', 'cancel']) {
@@ -417,6 +442,17 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     expect(one.session().cwd).toBe(other);
     expect(threadOf(shown)).toMatchObject({ topic: `New session in ${path.basename(work.folder)}`, agent: provider.id });
     expect(findSession(shown, provider.id)).toMatchObject({ cwd: work.folder, settings: free });
+  });
+
+  it('/set-dir has a plan that is made there be carried out as this thread was set before it planned', async () => {
+    const other = path.join(work.folder, 'other');
+    fs.mkdirSync(other);
+    const one = chat(strict);
+    one.say('say hello', { mode: 'plan' });
+    await one.quiet();
+    const [shown] = await shownDuring(() => one.types(`/set-dir ${other}`));
+    const there = findSession(shown, provider.id)!;
+    expect([modeNow(there)?.id, modeAfterPlanning(there)?.id]).toEqual(['plan', 'ask']);
   });
 
   it('/skills lists what the agent has of its own in the folder, but for what the app or the chat does by the same name', async () => {

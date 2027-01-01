@@ -150,16 +150,25 @@ function openPicture(src: string) {
 const newChat = computed((): NewChat => (chat.value && within(chat.value, 'empty') ? chat.value.data.newChat : {}));
 /** The thread that is open, or how one is to start, with the agent as far as one was chosen */
 const place = computed((): Where => (thread.value.id ? { threadId: thread.value.id, agent: thread.value.agent } : newChat.value));
+const { view } = useFeature('agents');
+const agents = view.agents();
 /** What the agents say of that: who answers, and how that one works */
-const known = useFeature('agents').view.chosen(() => place.value, { keepPrevious: true });
+const known = view.chosen(() => place.value, { keepPrevious: true });
 const agent = computed(() => place.value.agent ?? known.data?.agent);
 /** Where a message goes */
 const where = computed((): Where => ({ ...place.value, agent: agent.value }));
 
 function choose(choice: Choice) {
   // A model is one of the agent's, whichever that is by the time the message is sent
-  sendChat({ type: 'CHOOSE', choice: { agent: agent.value, ...choice } });
+  sendChat({ type: 'CHOOSE', choice: { agent: agent.value, ...leftBehind(choice), ...choice } });
   if (thread.value.id) void actions.choose(thread.value.id, choice);
+}
+
+/** A mode goes along to another agent. Which one does everything unasked, the user says of each, as in a thread (`makingsFor`) */
+function leftBehind(choice: Choice): Choice {
+  if (choice.agent === undefined || choice.agent === agent.value) return {};
+  const { modes = [] } = agents.data?.find(({ id }) => id === agent.value) ?? {};
+  return modes.find(({ id }) => id === newChat.value.mode)?.unasked ? { mode: undefined } : {};
 }
 
 // A thread the user opens is written in at once. One that is shown to them leaves the keys where they are, in another text maybe

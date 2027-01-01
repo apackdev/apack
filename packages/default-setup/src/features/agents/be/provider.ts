@@ -109,8 +109,8 @@ export interface AgentMode {
   readonly means: string;
   /** What it is made of. All of an agent's modes set the same of its settings, so none leaves anything of another behind */
   readonly settings: Readonly<Record<string, unknown>>;
-  /** It changes nothing until the user has approved its plan */
-  readonly plans?: true;
+  /** It changes nothing until the user has approved its plan: those of its settings that have it do so, whatever the others are */
+  readonly plans?: Readonly<Record<string, unknown>>;
   /** It does all it can without asking */
   readonly unasked?: true;
 }
@@ -282,6 +282,8 @@ export interface TurnSink {
    * can't be in the one it is set to, `refused` says so, and why if it knows
    */
   mode(id: string, refused?: { why?: string }): void;
+  /** It plans no longer, though nobody answered here: a hook of the user's approved its plan. In which mode it goes on was not said */
+  leavesPlanning(): void;
   /** Something it has its user know of the turn, which is none of the reply: in its own words */
   warns(text: string): void;
   /** More of the reply. Each `part` is a paragraph of its own */

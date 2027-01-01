@@ -2,10 +2,10 @@
 import { afterCommit } from '@apackdev/sdk/ears';
 import { tell } from '#generated/events.ts';
 import { settingsOf } from '#generated/settings.ts';
+import { modeCalled, modeWith } from './modes.ts';
 import type { AgentMode, AgentProvider } from './provider.ts';
 import { agentProviders } from './providers/index.ts';
 import { lastAgent } from './repository.ts';
-import { modeCalled, modeWith } from './session-settings.ts';
 import { settingsOf as withDefaults } from './settings-schema.ts';
 
 const settings = () => settingsOf('agents').get();
@@ -27,12 +27,17 @@ export function settingsOfNewThreads(provider: AgentProvider): Record<string, un
   };
 }
 
+/** The mode it is in there */
+export const modeOfNewThreads = (provider: AgentProvider): AgentMode => modeSetTo(provider, settingsOfNewThreads(provider));
+
 /** The mode in which an agent carries out a plan where nobody says: the one of new threads, or its own where that one plans */
 export function modeForPlans(provider: AgentProvider): AgentMode {
-  const modeSetTo = (changed: Record<string, unknown>) => modeWith(provider, withDefaults(provider.settings, changed))!;
-  const ofNewThreads = modeSetTo(settingsOfNewThreads(provider));
-  return ofNewThreads.plans ? modeSetTo({}) : ofNewThreads;
+  const ofNewThreads = modeOfNewThreads(provider);
+  return ofNewThreads.plans ? modeSetTo(provider, {}) : ofNewThreads;
 }
+
+const modeSetTo = (provider: AgentProvider, changed: Record<string, unknown>): AgentMode =>
+  modeWith(provider, withDefaults(provider.settings, changed))!;
 
 /** Has the app work in a folder the user chose from now on: it opens in Code, and new threads work in the one open there */
 export function workFrom(folder: string): void {
