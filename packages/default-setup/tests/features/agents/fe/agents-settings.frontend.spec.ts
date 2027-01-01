@@ -21,11 +21,12 @@ vi.mock('#generated/fe.ts', async (load) => {
   const generated = await load<typeof import('#generated/fe.ts')>();
   const useFeature = () => {
     const settings = generated.useSettings('agents');
-    /** What new threads start with. How much a model thinks by itself, its agent says */
+    /** What new threads start with. How much a model thinks by itself, its agent says, and whether it can answer fast */
     const chosenOf = (agent: AgentId): Chosen => {
-      const { mode = BY_ITSELF[agent], model = models[agent]!.own, effort, fast = false } = settings.value.value?.agents[agent] ?? {};
-      const byItself = models[agent]!.models.find(({ id }) => id === model)?.effort;
-      return { ...NOTHING_CHOSEN, agent, mode, model, effort: effort ?? byItself, isEffortChosen: effort !== undefined, fast };
+      const { mode = BY_ITSELF[agent], model = models[agent]!.own, effort, fast } = settings.value.value?.agents[agent] ?? {};
+      const its = models[agent]!.models.find(({ id }) => id === model);
+      const isFast = fast === true && (!its || its.fast !== undefined);
+      return { ...NOTHING_CHOSEN, agent, mode, model, effort: effort ?? its?.effort, isEffortChosen: effort !== undefined, fast: isFast };
     };
     return {
       view: {
@@ -153,6 +154,75 @@ it('says why there is no fast mode, shows a model that the agent does not list, 
   expect(fastMode('Claude Code')!.matches(':disabled')).toBe(true);
   expect(agent('Claude Code').textContent).toContain('It needs a paid plan.');
   expect(chosenOf('Codex')).toEqual(['fake-large', 'Ask']);
+});
+
+it('asks each for its models as the page opens, whichever is set', async () => {
+  await open({ agents: { codex: { model: 'large' } } });
+  const asked = () => findModels.mock.calls.map(([{ agent }]) => agent as string);
+  expect(asked().toSorted()).toEqual(['claude-code', 'codex']);
+});
+
+it('asks for the models again once the agent is found', async () => {
+  models.codex = { models: [] };
+  findModels.mockResolvedValue({ ok: false, failure: { kind: 'not-there', message: "Codex wasn't found" } });
+  check.mockResolvedValueOnce({ ok: false, failure: { kind: 'not-there', message: "Codex wasn't found" } });
+  await open({});
+  await vi.runAllTimersAsync();
+  const its = () => agent('Codex').textContent;
+  expect(its()).toContain("Couldn't ask Codex for its models: Codex wasn't found");
+  findModels.mockClear();
+  byRole('button', 'Check Codex').click();
+  await vi.runAllTimersAsync();
+  expect(findModels).not.toHaveBeenCalled();
+
+  findModels.mockResolvedValue({ ok: true });
+  write(field('Codex', 'Program'), '/opt/codex');
+  byRole('button', 'Check Codex').click();
+  await vi.runAllTimersAsync();
+  expect(findModels).toHaveBeenCalledOnce();
+  expect(its()).not.toContain("Couldn't ask");
+});
+
+it('asks the one that was found, and no longer the one that was there before', async () => {
+  const calledOff: string[] = [];
+  findModels.mockImplementation(({ agent: id }: { agent: string }, { signal }: { signal: AbortSignal }) => {
+    const { promise, reject } = Promise.withResolvers<never>();
+    signal.addEventListener('abort', () => {
+      calledOff.push(id);
+      reject(signal.reason);
+    });
+    return promise;
+  });
+  await open({});
+  findModels.mockReset().mockResolvedValue({ ok: true });
+  write(field('Codex', 'Program'), '/opt/codex');
+  byRole('button', 'Check Codex').click();
+  await vi.runAllTimersAsync();
+  expect(calledOff).toEqual(['codex']);
+  expect(findModels).toHaveBeenCalledOnce();
+});
+
+it.each<[string, FoundModels, string]>([
+  ['the agent can’t use it any more', { ...CLAUDE_MODELS, withoutFast: 'It needs a paid plan.' }, 'It needs a paid plan.'],
+  ['the model that it goes by has none', { ...CLAUDE_MODELS, own: 'mini' }, 'Mini 5 has no fast mode.'],
+])('has fast mode be switched off where it is set and %s', async (_, found, why) => {
+  models['claude-code'] = found;
+  const stored = await open({ agents: { 'claude-code': { fast: true } } });
+  const toggle = fastMode('Claude Code')!;
+  expect([isOn(toggle), toggle.matches(':disabled')]).toEqual([true, false]);
+  expect(agent('Claude Code').textContent).toContain(why);
+  toggle.click();
+  await vi.runAllTimersAsync();
+  expect(stored()).toEqual({ agents: { 'claude-code': { fast: false } } });
+  // There is nothing to switch on
+  expect(fastMode('Claude Code')?.matches(':disabled') ?? true).toBe(true);
+});
+
+it('leaves fast mode out with a model that has none, also where it did not hold before', async () => {
+  models['claude-code'] = { ...CLAUDE_MODELS, own: 'mini' };
+  const stored = await open({ agents: { 'claude-code': { fast: true } } });
+  await pick(lists('Claude Code')[0]!, 'ArrowDown', 'ArrowDown', 'ArrowDown');
+  expect(stored()).toEqual({ agents: { 'claude-code': { model: 'mini' } } });
 });
 
 it('leaves one that can be chosen, and says why', async () => {

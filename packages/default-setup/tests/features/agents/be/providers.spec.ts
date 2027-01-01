@@ -231,10 +231,10 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       expect(asked().at(-1)).toMatchObject({ model: nameOf(its), effort });
     });
 
-    it('is one that it does not list, where that was chosen', async () => {
-      const heard = await finished('say done', { settings: { model: 'fake-large' } });
-      expect(heard.runsOn).toMatchObject({ model: 'fake-large' });
-      expect(asked()).toMatchObject([{ model: 'fake-large' }]);
+    it('is one that it does not list, where that was chosen, and thinks as much as was chosen with that', async () => {
+      const heard = await finished('say done', { settings: { model: 'fake-large', effort: 'high' } });
+      expect(heard.runsOn).toMatchObject({ model: 'fake-large', effort: 'high' });
+      expect(asked()).toMatchObject([{ model: 'fake-large', effort: 'high' }]);
     });
 
     it('answers fast where that was chosen, for that turn alone', async () => {

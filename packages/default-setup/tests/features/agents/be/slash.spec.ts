@@ -3,6 +3,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { settles, testRootEvents } from '@apackdev/sdk/testing';
+import { choose } from '#features/agents/be/agents.ts';
 import { changeSession, findSession, queuedTurnsOf } from '#features/agents/be/repository.ts';
 import { slash, type SlashArgs } from '#features/agents/be/slash.ts';
 import { modeAfterPlanning, modeNow } from '#features/agents/be/session-settings.ts';
@@ -14,7 +15,7 @@ import { threadQueries, threadCommands } from '#features/threads/be/repository/i
 import { settingsOf } from '#generated/settings.ts';
 import type { AgentId } from '../../../_support/agent-programs.ts';
 import { writeAnew } from '../../../_support/shipped-scripts.ts';
-import { agentsAtWork, toldTo } from './_support/agents-at-work.ts';
+import { agentsAtWork, takeTurn, toldTo } from './_support/agents-at-work.ts';
 import { AGENTS, chatWith, inThread, reply, scope, toldToFlows, type Chat } from './_support/chats.ts';
 import { ownSkillsOf, put, skillIn, tidyIn } from './_support/named-programs.ts';
 
@@ -467,6 +468,31 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     expect(text).toMatch(/^- `\/tidy`: Keeps a place tidy/m);
     expect(text).not.toMatch(/\/(status|new)`/);
     expect((await one.types('/status')).text).toContain(`- Folder: \`${work.folder}\``);
+  });
+
+  it('is asked where its thread works by then, also where it was chosen before that and has taken no turn', async () => {
+    const one = chatWith(work, AGENTS.find((agent) => agent.provider !== provider)!.provider);
+    choose({ threadId: one.thread, agent: provider.id, mode: 'ask' }, scope);
+    const folder = path.join(work.folder, 'moved to');
+    const sub = path.join(folder, 'sub');
+    await put({ ...tidyIn(folder), [path.join(folder, 'CLAUDE.md')]: 'Be brief.', [path.join(sub, 'notes.txt')]: 'Notes' });
+    for (const where of [work.folder, folder]) await takeTurn(provider, where, 'say here');
+    transact(() => changeSession(one.session().id, { cwd: folder }));
+
+    const says = async (line: string) => {
+      type(one.thread, line, { agent: provider.id });
+      return (await answerIn(one.thread)).text;
+    };
+    expect(await says('/status')).toContain(`- Folder: \`${folder}\``);
+    expect(await says('/skills')).toContain('`/tidy`');
+    // Codex has settings of a folder, and Claude Code more commands of its own
+    await says('/config get model');
+    if (provider.id === 'codex') expect(toldTo(work.agents)).toContain(`{"includeLayers":false,"cwd":${JSON.stringify(folder)}}`);
+    else expect(await says('/memory')).toContain(path.join(folder, 'CLAUDE.md'));
+    expect(await says('/resume')).toBe('1 session');
+    expect(await says('/import')).toBe('Imported 1 session.');
+    expect(await says('/add-dir sub')).toContain(`\`${sub}\``);
+    expect(await says('/set-dir sub')).toContain(`\`${sub}\``);
   });
 
   it.each(Object.keys(provider.commands))('/%s, which is for it alone, is asked of it', async (name) => {

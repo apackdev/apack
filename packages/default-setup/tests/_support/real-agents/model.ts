@@ -6,6 +6,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import type { AddressInfo } from 'node:net';
 import { text } from 'node:stream/consumers';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
+import type { AskedOn } from '../agent-programs.ts';
 import { anthropic } from './anthropic.ts';
 import { openai } from './openai.ts';
 import { playNext, type Act, type Conversation, type Playing, type Round, type Tools } from './play.ts';
@@ -18,13 +19,6 @@ export interface ModelEvent {
 
 /** What it says or has done, once what comes before that is over */
 export type SpokenAct = Extract<Act, { says: string } | { thinks: string } | { uses: string }>;
-
-/** What an answer is asked for on: which model, and as far as it is said how much that is to think and how fast it is to be */
-export interface AskedOn {
-  model: string;
-  effort?: string;
-  speed?: string;
-}
 
 /** How a kind of program asks its model, and is answered */
 export interface Protocol<Request> {

@@ -165,6 +165,8 @@ export interface CodexThread {
   /** The start of what the user said first */
   preview?: string | null;
   cwd?: string;
+  /** The one it was last on */
+  model?: string;
   /** In seconds since the epoch */
   updatedAt?: number;
   /** Oldest first, where they were asked for */

@@ -258,6 +258,7 @@ export function listener(): { heard: Omit<HeardTurn, 'running'>; sink: TurnSink 
     heard,
     sink: {
       session: onTime('session', (session) => heard.sessions.push(session)),
+      begins: onTime('begins', () => {}),
       runsOn: onTime('runsOn', (on) => Object.assign(heard.runsOn, on)),
       startsOver: onTime('startsOver', (why) => heard.startedOver.push(why)),
       mode: onTime('mode', (mode, refused) => heard.modes.push({ mode, ...(refused && { refused }) })),

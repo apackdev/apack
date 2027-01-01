@@ -13,6 +13,7 @@ import { modeCalled } from './modes.ts';
 import type { AgentMode } from './provider.ts';
 import { agentProviders, providerOf } from './providers/index.ts';
 import { addSession, changeSession, findSession, latestTurnOf, sessionById, sessionsOf } from './repository.ts';
+import { placeOfWork } from './session-place.ts';
 import { modeAfterPlanning, modeOfItsOwn, withSettings, type SessionMakings } from './session-settings.ts';
 import { refusalOfChange } from './settings-schema.ts';
 import { retune } from './turn.ts';
@@ -98,7 +99,9 @@ export function sessionAt(where: Where): SessionMakings {
 function sessionOf(where: Where): SessionMakings {
   const { threadId } = where;
   const agent = agentMeant(where);
-  return threadId ? (findSession(threadId, agent) ?? makingsFor(threadId, agent)) : makingsIn(where, agent);
+  if (!threadId) return makingsIn(where, agent);
+  const session = findSession(threadId, agent) ?? makingsFor(threadId, agent);
+  return { ...session, ...placeOfWork(threadId, session) };
 }
 
 /** What the first session of a thread has that is started here */
@@ -129,15 +132,13 @@ export const sessionFor = (thread: IdOf, provider: string): IdOf =>
   findSession(thread, provider)?.id ?? addSession({ thread, ...makingsFor(thread, provider) });
 
 /**
- * What a thread's session with another agent has: it is to work in the folder that the thread's last agent did, and in the mode
- * where it has one of the name, which goes for the mode that a plan is to be carried out in too. Which agent does everything unasked,
- * the user says of each
+ * What a thread's session with another agent has: it is to work in the mode that the thread's last agent did, where it has one of
+ * the name, which goes for the mode that a plan is to be carried out in too. Which agent does everything unasked, the user says of
+ * each. Where it is to work is for its first turn to find (`session-place.ts`)
  */
 function makingsFor(thread: IdOf, provider: string): SessionMakings {
   const last = latestTurnOf(thread);
-  const sessions = sessionsOf(thread);
-  const before = last ? sessionById(last.session) : (sessions.find((each) => each.cwd ?? each.asksFolder) ?? sessions[0]);
-  const { cwd, asksFolder, distrusts, addDirs } = before ?? {};
+  const before = last ? sessionById(last.session) : sessionsOf(thread)[0];
   const agent = providerOf(provider);
   const asIn = (mode: AgentMode | undefined) => {
     const its = modeCalled(agent, mode?.id);
@@ -146,7 +147,7 @@ function makingsFor(thread: IdOf, provider: string): SessionMakings {
   const mode = before && modeOfItsOwn(before);
   const settings = { ...settingsOfNewThreads(agent), ...asIn(mode) };
   const beforePlanning = before && mode?.plans && asIn(modeAfterPlanning(before));
-  return { provider, cwd, asksFolder, distrusts, addDirs, settings, beforePlanning };
+  return { provider, settings, beforePlanning };
 }
 
 /**

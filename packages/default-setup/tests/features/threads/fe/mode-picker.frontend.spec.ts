@@ -31,22 +31,21 @@ const inMode = (mode: string | undefined, agent = CLAUDE_CODE.id): Chosen => ({ 
 interface Given {
   agent?: AgentInfo;
   isModeHeld?: boolean;
-  isWorking?: boolean;
+  isInTurn?: boolean;
   without?: Record<string, string>;
 }
 
 /** The picker for a thread whose agent is in this mode, in which each that is chosen holds from then on */
 async function open(mode?: string, given: Given = {}) {
-  const { agent = CLAUDE_CODE, isModeHeld = false, isWorking = false, without } = given;
+  const { agent = CLAUDE_CODE, isModeHeld = false, isInTurn = false, without } = given;
   const settings = fakeSettings({ features: { 'default-setup/agents': { agents: {} } } });
   startFeTestRuntime({ settings });
   const choices: Choice[] = [];
   /** What it was on each time that somebody looked at which there are */
   const looks: string[] = [];
   const props = reactive({
-    chosen: { ...inMode(mode, agent.id), isModeHeld } as Chosen | undefined,
+    chosen: { ...inMode(mode, agent.id), isModeHeld, isInTurn } as Chosen | undefined,
     without,
-    isWorking,
     onLook: () => looks.push(shown()),
     onChoose: (choice: Choice) => {
       choices.push(choice);
@@ -130,13 +129,13 @@ it('can not be chosen while a goal holds it, which it says. New threads are none
 });
 
 it.each([
-  { agent: CODEX, isWorking: true, waits: true },
-  { agent: CODEX, isWorking: false, waits: false },
-  { agent: CLAUDE_CODE, isWorking: true, waits: false },
+  { agent: CODEX, isInTurn: true, waits: true },
+  { agent: CODEX, isInTurn: false, waits: false },
+  { agent: CLAUDE_CODE, isInTurn: true, waits: false },
 ])(
-  'says that one holds in full from the next turn on where it does: $agent.name, at work: $isWorking',
-  async ({ agent, isWorking, waits }) => {
-    const { choices } = await open('edits', { agent, isWorking });
+  'says that one holds in full from the next turn on where it does: $agent.name, in a turn: $isInTurn',
+  async ({ agent, isInTurn, waits }) => {
+    const { choices } = await open('edits', { agent, isInTurn });
     await openMenu(button());
     expect(menu().startsWith('In full from the next turn on')).toBe(waits);
     await take('Ask');
@@ -145,10 +144,10 @@ it.each([
 );
 
 it('is the one that the keys went to, also where the turn ends before that is pressed', async () => {
-  const { props, choices } = await open('edits', { agent: CODEX, isWorking: true });
+  const { props, choices } = await open('edits', { agent: CODEX, isInTurn: true });
   await openMenu(button());
   byRole('menuitemcheckbox', 'Auto').focus();
-  props.isWorking = false;
+  props.chosen = { ...props.chosen!, isInTurn: false };
   await nextTick();
   expect(menu()).toMatch(/^Ask/);
   await press('Enter');

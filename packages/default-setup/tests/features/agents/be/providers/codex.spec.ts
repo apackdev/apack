@@ -24,6 +24,7 @@ import { settingsOf } from '#features/agents/be/settings-schema.ts';
 import { slash } from '#features/agents/be/slash.ts';
 import { revert } from '#features/agents/be/turn-back.ts';
 import type { PermissionRequest, RequestAnswer, TurnDelay } from '#features/agents/be/types.ts';
+import { refusalOfChoice } from '#features/agents/model-choice.ts';
 import { threadQueries } from '#features/threads/be/repository/index.ts';
 import { settingsOf as featureSettingsOf } from '#generated/settings.ts';
 import { askedOn } from '../../../../_support/agent-programs.ts';
@@ -239,8 +240,15 @@ describe('the models that it has', () => {
       const { models, own } = await found();
       expect(own).toBe(id);
       expect(models.map((model) => model.id).sort()).toEqual([...before, id].sort());
-      const added = models.find((model) => model.id === id)!;
-      expect([added.label, added.efforts.length > 0]).toEqual([label, isKnown]);
+      const { label: its, efforts } = models.find((model) => model.id === id)!;
+      expect(its).toBe(label);
+      // What one has that it doesn't know nobody says. It may be told whatever all of the others have
+      const [first, ...others] = models.filter((model) => model.id !== id);
+      const shared = first!.efforts.filter((effort) => others.every((other) => other.efforts.includes(effort)));
+      expect(shared).not.toEqual([]);
+      if (!isKnown) expect(efforts).toEqual(shared);
+      for (const effort of efforts) expect(refusalOfChoice({ effort }, { models }, { model: id }, 'Codex')).toBeUndefined();
+      expect(efforts).not.toEqual([]);
     }
   });
 
@@ -282,8 +290,10 @@ describe('the models that it has', () => {
     await configure({ service_tier: 'fast' });
     expect((await found()).models.filter(({ fast, isFast }) => fast && !isFast)).toEqual([]);
     expect(await runs({ model: other.id })).toMatchObject({ says: { fast: true }, asked: { speed: 'priority' } });
-    // One that isn't listed may have any speed
-    expect(await runs({ model: 'fake-large' })).toMatchObject({ says: { fast: true } });
+    // One that it doesn't know answers at its usual speed, and nothing is said of that
+    const unlisted = await runs({ model: 'fake-large' });
+    expect(unlisted.says).not.toHaveProperty('fast');
+    expect(unlisted.asked).not.toHaveProperty('speed');
   });
 
   it('can not be told to answer fast where that is turned off, which is said', async () => {

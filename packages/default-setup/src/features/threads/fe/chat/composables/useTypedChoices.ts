@@ -13,10 +13,12 @@ export type ChoiceCommand = Exclude<ChatCommandName, 'new' | 'clear'>;
 
 /** Where something is chosen, and how */
 interface ChosenWith {
-  /** How the agent works. Not known yet as the window opens */
+  /** How the agent works. Not known yet as the window opens, or as it goes to another chat */
   chosen: () => Chosen | undefined;
-  /** What that one has to choose from */
+  /** What that one has to choose from, as it said last */
   found: () => FoundModels;
+  /** Asks it what it has by now, and answers whether that is still the agent a message goes to */
+  look: () => Promise<boolean>;
   choose: (choice: Choice) => void;
   /** Shows what there is to choose from */
   open: (picker: 'model' | 'mode') => void;
@@ -32,20 +34,35 @@ interface Among {
 }
 
 /** What comes of it: a choice, and what is said of that; what shows which there are; or why it can't be */
-type Typed = { choice: Choice; said: string } | { picker: 'model' | 'mode' } | { refusal: string };
+type Typed = ({ choice: Choice; said: string } | { picker: 'model' | 'mode' } | { refusal: string }) & {
+  /** It comes of what the agent said last, which may be something else by now */
+  isOfLast?: true;
+};
 
 /**
  * What is chosen from within the message, by its commands and by the key that takes the next mode. It is chosen as the pickers below
  * it do that, or the user is told why it can't be
  */
-export function useTypedChoices({ chosen, found, choose, open }: ChosenWith) {
+export function useTypedChoices({ chosen, found, look, choose, open }: ChosenWith) {
   const agents = useFeature('agents').view.agents();
   const nameOf = useAgentName();
+  /** The mode that the key took last, and what was known as it did. Until it is known that the agent is in that one, the next follows it */
+  let taken: { mode: string; since: Chosen } | undefined;
 
   function among(): Among | undefined {
     const now = chosen();
     const modes = agents.data?.find(({ id }) => id === now?.agent)?.modes ?? [];
     return now && { agent: nameOf(now.agent), chosen: now, modes, found: found() };
+  }
+
+  /** What comes of something typed. Where that goes by what the agent said last, it is asked first: its user may have changed that */
+  async function judge(typed: (all: Among) => Typed): Promise<Typed | undefined> {
+    const all = among();
+    const first = all && typed(all);
+    if (!first?.isOfLast) return first;
+    if (!(await look())) return undefined;
+    const now = among();
+    return now && typed(now);
   }
 
   /** Whether it is so now */
@@ -65,23 +82,23 @@ export function useTypedChoices({ chosen, found, choose, open }: ChosenWith) {
 
   return {
     /** Does what a command says that `typed` follows, and answers whether that is done */
-    carryOut(command: ChoiceCommand, typed: string): boolean {
-      const all = among();
-      return take(all && COMMANDS[command](typed, all));
-    },
+    carryOut: async (command: ChoiceCommand, typed: string): Promise<boolean> => take(await judge((all) => COMMANDS[command](typed, all))),
 
     takeNextMode(): void {
       const all = among();
-      take(all && nextMode(all));
+      if (!all) return;
+      const following = modesAfter(taken?.since === all.chosen ? taken.mode : all.chosen.mode, all.modes);
+      const isThere = ({ id }: ModeInfo) => all.found.withoutModes?.[id] === undefined;
+      const next = following.find(isThere);
+      // What is passed over it may be able to be in by now. The next press goes by what it says
+      if (following[0] && following[0] !== next) void look();
+      if (next && take(intoMode(next, all))) taken = { mode: next.id, since: all.chosen };
     },
 
     /** The mode for something that is to be planned, by its id, where that can be said now. A turn under way stays in its own */
-    modeToPlanIn(): string | undefined {
-      const all = among();
-      if (!all) return undefined;
-      const planning = all.modes.find(({ plans }) => plans)!;
-      const typed = intoMode(planning, all);
-      if (!('refusal' in typed)) return planning.id;
+    async modeToPlanIn(): Promise<string | undefined> {
+      const typed = await judge(intoPlanning);
+      if (typed && 'choice' in typed) return typed.choice.mode;
       take(typed);
       return undefined;
     },
@@ -95,7 +112,8 @@ const COMMANDS: Readonly<Record<ChoiceCommand, (typed: string, among: Among) => 
     if (!typed) return { picker: 'model' };
     const named = models.find(({ id }) => isNamed(typed, id)) ?? models.find(({ label }) => isNamed(typed, label));
     // An agent may know one that it doesn't list
-    const id = named?.id ?? (isNamed(typed, 'default') ? own : undefined) ?? typed;
+    const id = named?.id ?? (isNamed(typed, 'default') ? own : typed);
+    if (id === undefined) return { picker: 'model', isOfLast: true };
     const model = models.find((each) => each.id === id);
     return { choice: { model: id, ...droppedWith(model, chosen) }, said: `Model: ${model ? nameOfModel(model) : id}` };
   },
@@ -106,14 +124,14 @@ const COMMANDS: Readonly<Record<ChoiceCommand, (typed: string, among: Among) => 
     const known = found.models.flatMap(({ efforts }) => efforts);
     const effort = known.find((each) => isNamed(typed, each, labelOfEffort(each))) ?? typed;
     const refusal = refusalOfChoice({ effort }, found, chosen, agent);
-    return refusal === undefined ? { choice: { effort }, said: `Effort: ${labelOfEffort(effort)}` } : { refusal };
+    return refusal === undefined ? { choice: { effort }, said: `Effort: ${labelOfEffort(effort)}` } : { refusal, isOfLast: true };
   },
 
   fast(typed, { agent, chosen, found }) {
     if (typed && !isNamed(typed, 'on', 'off')) return { refusal: 'Fast mode is either “on” or “off”.' };
     const fast = typed ? isNamed(typed, 'on') : !chosen.fast;
     const refusal = refusalOfChoice({ fast }, found, chosen, agent);
-    return refusal === undefined ? { choice: { fast }, said: `Fast mode: ${fast ? 'On' : 'Off'}` } : { refusal };
+    return refusal === undefined ? { choice: { fast }, said: `Fast mode: ${fast ? 'On' : 'Off'}` } : { refusal, isOfLast: true };
   },
 
   permissions(typed, among) {
@@ -125,11 +143,7 @@ const COMMANDS: Readonly<Record<ChoiceCommand, (typed: string, among: Among) => 
     return { refusal: `${agent} has no mode “${typed}”. It has ${names}.` };
   },
 
-  plan: (_typed, among) =>
-    intoMode(
-      among.modes.find(({ plans }) => plans)!,
-      among,
-    ),
+  plan: (_typed, among) => intoPlanning(among),
 };
 
 function intoMode({ id, label }: ModeInfo, { agent, chosen, modes, found }: Among): Typed {
@@ -138,13 +152,22 @@ function intoMode({ id, label }: ModeInfo, { agent, chosen, modes, found }: Amon
     return { refusal: `${agent} works on a goal. Until it is done, it stays in “${held}”. Type “/goal pause” to choose its mode.` };
   }
   const why = found.withoutModes?.[id];
-  return why === undefined ? { choice: { mode: id }, said: `Mode: ${label}` } : { refusal: `${agent} can't be in “${label}” here. ${why}` };
+  if (why !== undefined) return { refusal: `${agent} can't be in “${label}” here. ${why}`, isOfLast: true };
+  return { choice: { mode: id }, said: `Mode: ${label}` };
 }
 
-/** The mode after the one it is in. What does everything unasked is to be chosen for itself: it answers what is asked by then */
-function nextMode(among: Among): Typed | undefined {
-  const { chosen, modes, found } = among;
-  const inTurn = modes.filter(({ id, unasked }) => !unasked && found.withoutModes?.[id] === undefined);
-  const next = inTurn[(inTurn.findIndex(({ id }) => id === chosen.mode) + 1) % inTurn.length];
-  return next && next.id !== chosen.mode ? intoMode(next, among) : undefined;
+const intoPlanning = (among: Among): Typed =>
+  intoMode(
+    among.modes.find(({ plans }) => plans)!,
+    among,
+  );
+
+/**
+ * The modes that the key takes one after another from the one called `now` on. What does everything unasked is to be chosen for itself:
+ * it answers what is asked by then
+ */
+function modesAfter(now: string | undefined, modes: readonly ModeInfo[]): ModeInfo[] {
+  const inTurn = modes.filter(({ unasked }) => !unasked);
+  const at = inTurn.findIndex(({ id }) => id === now);
+  return [...inTurn.slice(at + 1), ...inTurn.slice(0, Math.max(at, 0))];
 }

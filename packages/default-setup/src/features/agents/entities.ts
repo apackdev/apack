@@ -17,7 +17,7 @@ export const AgentSession = entity(
     former: optional(list(text())),
     /** What the agent is still to forget, the thread having been taken back since it took a turn */
     cut: optional(json<SessionCut>()),
-    /** The folder its turns run in */
+    /** The folder its turns run in. One that took none yet may have no place of its own (`be/session-place.ts`) */
     cwd: optional(text()),
     /** The user is to be asked for it, once, before the app's own folder is taken */
     asksFolder: optional(bool()),

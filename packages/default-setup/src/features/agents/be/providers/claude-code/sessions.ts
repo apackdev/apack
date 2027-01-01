@@ -73,6 +73,8 @@ export async function readSession(ref: string): Promise<SessionTranscript | unde
   const turns: SessionTranscript['turns'] = [];
   /** What was said above the message that comes next */
   let above: string[] = [];
+  /** The one that answered last. What the CLI says in the model's place is of none */
+  let model: string | undefined;
   for await (const line of linesOf(file.path)) {
     const { type, uuid = '', message, timestamp } = line;
     if (line.isSidechain || line.isMeta || line.isCompactSummary) continue;
@@ -88,10 +90,11 @@ export async function readSession(ref: string): Promise<SessionTranscript | unde
     }
     const turn = turns.at(-1);
     if (type !== 'assistant' || !turn) continue;
+    if (message?.model !== '<synthetic>') model = message?.model ?? model;
     turn.ref = `${turn.ref.split('/')[0]}/${uuid}`;
     if (text) turn.reply = turn.reply ? `${turn.reply}\n\n${text}` : text;
   }
-  return { ...(await summaryOf(file)), turns };
+  return { ...(await summaryOf(file)), ...(model && { model }), turns };
 }
 
 export async function renameSession(ref: string, title: string): Promise<void> {

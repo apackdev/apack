@@ -1512,6 +1512,14 @@ describe('the sessions it keeps', () => {
     });
   });
 
+  it('say which model replied last, which is none where the CLI speaks in its place', async () => {
+    const by = (model: string, more: object = {}) =>
+      replied('ok', { message: { model, content: [{ type: 'text', text: 'ok' }] }, ...more });
+    const ofItsOwn = by('of-an-agent', { isSidechain: true });
+    await keep('-me-app', 'session-1', [said('one'), by('first'), said('two'), by('last'), ofItsOwn, said('three'), by('<synthetic>')]);
+    expect(await claudeCode.sessions.read('session-1')).toMatchObject({ model: 'last' });
+  });
+
   it('are none by a name that leads out of where they are kept', async () => {
     await writeFile(join(work.folder, 'secret.jsonl'), '{}');
     expect(await claudeCode.sessions.read('../../../secret')).toBeUndefined();

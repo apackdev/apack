@@ -103,7 +103,6 @@
               :chosen="chosen"
               :found="models"
               :note="modelsNote"
-              :is-working="isWorking"
               @look="lookForModels"
               @choose="emit('choose', $event)"
             />
@@ -111,7 +110,6 @@
               ref="modePicker"
               :chosen="chosen"
               :without="models.withoutModes"
-              :is-working="isWorking"
               @look="lookForModels"
               @choose="emit('choose', $event)"
             />
@@ -215,10 +213,11 @@ const agentPicker = useTemplateRef('agentPicker');
 const pickers = { model: useTemplateRef('modelPicker'), mode: useTemplateRef('modePicker') };
 
 // ─── Who answers ────────────────────────────────────────────────────
-const { found: models, note: modelsNote, look: lookForModels } = useAgentModels(() => props.where);
+const { found: models, note: modelsNote, look: lookForModels, isKnown } = useAgentModels(() => props.where);
 const choices = useTypedChoices({
-  chosen: () => props.chosen,
+  chosen: () => (isKnown.value ? props.chosen : undefined),
   found: () => models.value,
+  look: lookForModels,
   choose: (choice) => emit('choose', choice),
   open: (picker) => pickers[picker].value?.open(),
 });
@@ -278,7 +277,7 @@ function clear() {
   field.value?.editor?.commands.clearContent(true);
 }
 
-function submit() {
+async function submit() {
   const { editor } = field.value ?? {};
   const written = text.value.trim();
   if (!editor || (!written && !isAnyAttached.value)) return;
@@ -288,14 +287,16 @@ function submit() {
   const command = chatCommandCalled(begins?.command.name ?? /^\/(\S+)$/.exec(written)?.[1]);
   if (!command) return void sayWritten(saidBy(written, begins));
   const words = begins?.text ?? '';
+  // The agent may be asked first, and the user write on meanwhile
+  const isAsWritten = () => text.value.trim() === written;
   if (command === 'new' || command === 'clear') {
     // What follows its name stays, with what is attached, for the chat that starts
     write(words);
     emit('start-anew');
   } else if (command === 'plan' && words) {
-    const mode = choices.modeToPlanIn();
-    if (mode !== undefined) void sayWritten({ text: words, mode, context: [] });
-  } else if (choices.carryOut(command, asTyped(words))) clear();
+    const mode = await choices.modeToPlanIn();
+    if (mode !== undefined && isAsWritten()) void sayWritten({ text: words, mode, context: [] });
+  } else if ((await choices.carryOut(command, asTyped(words))) && isAsWritten()) clear();
 }
 
 /** Says what is written, which is there again where that could not be said */

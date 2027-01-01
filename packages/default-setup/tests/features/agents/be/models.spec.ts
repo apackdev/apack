@@ -16,7 +16,7 @@ import { labelOfEffort } from '#features/agents/model-choice.ts';
 import { threadQueries } from '#features/threads/be/repository/index.ts';
 import { settingsOf } from '#generated/settings.ts';
 import { agentsAtWork, toldTo } from './_support/agents-at-work.ts';
-import { AGENTS, chatWith, quietIn, scope } from './_support/chats.ts';
+import { AGENTS, chatWith, quietIn, reply, saysLate, scope } from './_support/chats.ts';
 
 const work = agentsAtWork();
 const settings = () => settingsOf('agents');
@@ -38,7 +38,9 @@ describe.each(AGENTS.map((agent, index) => ({ name: agent.provider.name, ...agen
       const { models, own } = found(where);
       const [large, small] = [models.find(({ fast, isFast }) => fast && !isFast)!, models.find(({ fast }) => !fast)!];
       const more = large.efforts.find((effort) => !small.efforts.includes(effort))!;
-      return { one, where, models, its: models.find(({ id }) => id === own)!, large, small, more };
+      /** What the thread was told beside what was said in it */
+      const warnings = () => one.shown().filter((line) => line.startsWith('system:'));
+      return { one, where, models, its: models.find(({ id }) => id === own)!, large, small, more, warnings };
     };
     /** What a turn says that it runs on, for one of its models */
     const nameOf = ({ id, runs = id }: AgentModel) => runs;
@@ -46,17 +48,18 @@ describe.each(AGENTS.map((agent, index) => ({ name: agent.provider.name, ...agen
     it('has none that are known until it is asked, and then those that it has where the thread works, with the one it is on', async () => {
       const one = chatWith(work, provider);
       const where = { threadId: one.thread };
-      expect(found(where)).toEqual({ models: [] });
+      expect(found(where)).toEqual({ models: [], isFromElsewhere: true });
       const byItself = { isByItself: true, isEffortChosen: false, fast: false };
-      const inEdits = { mode: 'edits', isModeHeld: false, settings: settingsNow(one.session()) };
+      const inEdits = { mode: 'edits', isModeHeld: false, isInTurn: false, settings: settingsNow(one.session()) };
       expect(chosen(where)).toEqual({ agent, folder: work.folder, ...inEdits, ...byItself });
       await look(where);
+      expect(found(where)).not.toHaveProperty('isFromElsewhere');
       const { models, own } = found(where);
       const { effort } = models.find(({ id }) => id === own)!;
       expect(effort).toBeDefined();
       expect(chosen(where)).toMatchObject({ model: own, effort, ...byItself });
       expect(sessionsOf(one.thread)).toHaveLength(1);
-      expect(found({ agent: other.id, folder: work.folder })).toEqual({ models: [] });
+      expect(found({ agent: other.id, folder: work.folder })).toEqual({ models: [], isFromElsewhere: true });
     });
 
     it('may be on another in another folder, which it is asked in as well, and is kept for each of the last twenty', async () => {
@@ -69,7 +72,8 @@ describe.each(AGENTS.map((agent, index) => ({ name: agent.provider.name, ...agen
       const [there, ...others] = folders.map((folder) => ({ agent, folder }));
 
       // Which models it has is much the same, but not what it goes by
-      expect(found(there)).toEqual({ models: models.map(({ effort: _effort, isFast: _isFast, ...model }) => model) });
+      const elsewhere = { models: models.map(({ effort: _effort, isFast: _isFast, ...model }) => model), isFromElsewhere: true };
+      expect(found(there)).toEqual(elsewhere);
       expect(chosen(there)).toMatchObject({ isByItself: true });
       expect(chosen(there)).not.toHaveProperty('model');
       vi.spyOn(provider, 'modelsIn').mockResolvedValue({ models, own: another.id });
@@ -148,6 +152,7 @@ describe.each(AGENTS.map((agent, index) => ({ name: agent.provider.name, ...agen
         folder: work.folder,
         mode: 'edits',
         isModeHeld: false,
+        isInTurn: false,
         settings: settingsNow(one.session()),
         model: its.id,
         effort: its.effort,
@@ -186,6 +191,72 @@ describe.each(AGENTS.map((agent, index) => ({ name: agent.provider.name, ...agen
       one.say('say two');
       await one.quiet();
       expect(one.session()).toMatchObject({ model: nameOf(small), effort: least });
+    });
+
+    it('keeps fast mode that was chosen with another model while a turn went on that has none, which the thread is told once', async () => {
+      const { one, small, large, warnings } = await chatWithModels();
+      one.set({ model: small.id, fast: true });
+      one.say('wait go then say one');
+      await settles(() => expect(warnings()).toEqual([expect.stringContaining("can't use fast mode here, so it is off now.")]));
+      one.choose({ model: large.id, fast: true });
+      work.agents.release('go');
+      expect(await one.quiet()).toMatchObject({ state: 'done' });
+      expect(one.session().settings).toEqual({ model: large.id, fast: true });
+      expect(warnings()).toHaveLength(1);
+      one.say('say two');
+      await one.quiet();
+      expect(one.session()).toMatchObject({ model: nameOf(large), fast: true });
+    });
+
+    it('keeps fast mode that was chosen with another model before a turn said that its own has none', async () => {
+      const { one, small, large, warnings } = await chatWithModels();
+      one.set({ model: small.id, fast: true });
+      const { release } = saysLate(provider, 'runsOn');
+      one.say('say one then wait go');
+      await settles(() => expect(one.shown()).toContain('assistant: one'));
+      one.choose({ model: large.id, fast: true });
+      release();
+      work.agents.release('go');
+      expect(await one.quiet()).toMatchObject({ state: 'done' });
+      expect([one.session().settings, warnings()]).toEqual([{ model: large.id, fast: true }, []]);
+    });
+
+    it('keeps fast mode that was chosen anew after a turn said that it has none, until the agent begins again and says so then', async () => {
+      const { one, small, warnings } = await chatWithModels();
+      const isSaid = () => [one.session().settings.fast, warnings().length];
+      one.set({ model: small.id, fast: true });
+      one.say('plan # A house then say built', { mode: 'plan' });
+      const asked = await one.asked();
+      expect(isSaid()).toEqual([undefined, 1]);
+      one.set({ fast: true });
+      reply(asked, { kind: 'plan', decision: 'approve' });
+      await one.quiet();
+      // Codex carries it out in a turn of its own, and Claude Code goes on as it began
+      if (provider === AGENTS[0].provider) {
+        expect(isSaid()).toEqual([true, 1]);
+        one.say('say one');
+        await one.quiet();
+      }
+      expect(isSaid()).toEqual([undefined, 2]);
+    });
+
+    it('is not to answer fast any more where another that was chosen while a plan waited can not, which carries it out', async () => {
+      const { one, large, warnings } = await chatWithModels();
+      one.set({ model: large.id, fast: true });
+      one.say('plan # A house then say built', { mode: 'plan' });
+      const asked = await one.asked();
+      // Nothing is known of this one, so nothing is refused
+      one.choose({ model: 'fake-large' });
+      expect(one.session().settings).toMatchObject({ model: 'fake-large', fast: true });
+      reply(asked, { kind: 'plan', decision: 'approve' });
+      await one.quiet();
+      // Codex carries it out in a turn of its own, and Claude Code goes on as it began
+      if (provider === AGENTS[0].provider) {
+        one.say('say one');
+        await one.quiet();
+      }
+      expect(one.session().settings).not.toHaveProperty('fast');
+      expect(warnings()).toHaveLength(1);
     });
 
     it('is not to answer fast any more where it says that it can not, which the thread is told once', async () => {

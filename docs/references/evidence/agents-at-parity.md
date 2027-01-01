@@ -63,8 +63,9 @@ Claude Code:
 - A hook of the person's approves a plan for them only where it says what `ExitPlanMode` is to be used with (`updatedInput`).
   With `PreToolUse` nobody is asked then, with `PermissionRequest` the app is until the hook has answered. It goes on in *Ask*
   from there, or in the mode that the second names.
-- A session that is gone on with keeps its model, and neither the effort nor fast mode. For a summary of it (`/compact`) its
-  model is asked twice, on the model and the effort that the process was started with.
+- A session that is gone on with keeps its model, and neither the effort nor fast mode. Its file says of each reply which
+  model gave it. For a summary of it (`/compact`) its model is asked twice, on the model and the effort that the process was
+  started with.
 - The answer to `initialize` names its models, each with its efforts, and whether it has fast mode and *Auto*. A model that
   the person's settings name, and that it doesn't know, comes last, as `Custom model`. With `availableModels` it leaves out
   the others, but for `default`. Started with `--model default` it is on the one that it has for whoever chose none, also
@@ -87,8 +88,9 @@ Codex:
 - What a turn's mode (`collaborationMode`) says of the effort comes before what the turn says: with `null` there, the model's
   default holds.
 - An effort that a model lacks becomes the highest that it has. `ultra` is `xhigh` in what the model is asked, also one that
-  lists `ultra`. An effort that there is none of goes to the model as it is, a speed that there is none of is left out, and a
-  model that it doesn't know is asked all the same, with a `warning`.
+  lists `ultra`. An effort that there is none of goes to the model as it is, and a speed that there is none of is left out. A
+  model that it doesn't know is asked all the same, on the effort that it is told and at the usual speed, with a `warning`.
+- What it says of a thread has the model that this was last on (`thread.model`), also where the thread is only read or listed.
 - `model/list` names for each model its efforts and speeds (`serviceTiers`), and which of them are meant for it. Every one
   that it doesn't hide has one speed beside the usual, `priority`, which it calls *Fast*. A turn that is told no speed goes
   at the usual one, also on a model that is meant for the other (`defaultServiceTier`): by its published source, its terminal

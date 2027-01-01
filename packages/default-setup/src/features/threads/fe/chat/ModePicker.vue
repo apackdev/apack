@@ -13,16 +13,11 @@ import type { Chosen } from '#features/agents/be/views.ts';
 import ChoiceMenu from './ChoiceMenu.vue';
 
 /** How the agent works that the next message goes to: what it does unasked, and whether it plans first */
-const {
-  chosen,
-  without = {},
-  isWorking,
-} = defineProps<{
+const { chosen, without = {} } = defineProps<{
   /** Not known yet as the window opens */
   chosen?: Chosen;
   /** The modes that it can't work in there, by their ids, each with why */
   without?: Readonly<Record<string, string>>;
-  isWorking: boolean;
 }>();
 const emit = defineEmits<{
   choose: [choice: Choice];
@@ -52,7 +47,8 @@ const rowsOf = (current: string | undefined, take: (mode: string) => void): Menu
 const toModes = computed((): MenuItem[] => {
   const rows = rowsOf(chosen?.mode, (mode) => emit('choose', { mode }));
   if (chosen?.isModeHeld) return [{ heading: 'Held by its goal' }, ...rows.map((row) => ({ ...row, disabled: true }))];
-  return isWorking && !modes.value.every(({ atOnce }) => atOnce) ? [{ heading: 'In full from the next turn on' }, ...rows] : rows;
+  const isLater = chosen?.isInTurn && !modes.value.every(({ atOnce }) => atOnce);
+  return isLater ? [{ heading: 'In full from the next turn on' }, ...rows] : rows;
 });
 
 /** What a new thread with the agent starts as */

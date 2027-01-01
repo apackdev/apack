@@ -93,7 +93,8 @@ export interface AgentTask {
 - What a `TurnSink` hears of the session goes to the session's sink. It keeps the rest, and that nothing is heard after
   `ended`. The end of a turn says one thing more, `wentOn`, beside its outcome: the next message began at once.
 - A `TurnSink` also hears why nothing comes for now, `delayed(by?: TurnDelay)`, and with nothing that it goes on. Phase 1
-  added it.
+  added it. And it hears when the agent begins with what the session is set to by then, `begins()`, where that goes on so
+  whatever else is chosen meanwhile. Codex does, and begins once more as it carries out a plan. The pickers added it.
 - Of what a session `has`, its models are stored (`AgentModels`), for the pickers show at once what the agent said last in
   the folder. The rest is not. The `/` list and the pickers are there before a first turn, for a program is started to say
   what there is in the folder as one is opened (`skillsIn`, `modelsIn`). Where a session is open, it says so itself.

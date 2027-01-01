@@ -31,11 +31,14 @@ export function fork({ threadId, messageId }: ForkArgs, { refuse }: Refusing<'go
     const thread = startThreadLike(threadId);
 
     const copies = sessionsOf(threadId).map((session) => {
+      const its = cutSession(session, cut);
       const { provider, cwd, asksFolder, worktreeOf, distrusts, addDirs, allowedTools } = session;
       const { settings, beforePlanning, model, effort, fast } = session;
-      const where = { provider, cwd, asksFolder, worktreeOf, distrusts, addDirs, allowedTools };
-      const id = addSession({ thread, ...where, settings, beforePlanning, model, effort, fast });
-      return { id, of: session, cut: cutSession(session, cut) };
+      // One that was in on nothing of it is to work where the one does that was
+      const isElsewhere = its.kept.length === 0 && cut.kept.length > 0;
+      const where = { ...(!isElsewhere && { cwd, asksFolder, worktreeOf }), distrusts, addDirs, allowedTools };
+      const id = addSession({ thread, provider, ...where, settings, beforePlanning, model, effort, fast });
+      return { id, of: session, cut: its };
     });
     const sessions = new Map(copies.map(({ of, id }) => [of.id, id]));
     const turns = new Map(

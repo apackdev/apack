@@ -38,7 +38,7 @@
           <Composer
             ref="composer"
             :where="where"
-            :chosen="known.data"
+            :chosen="known"
             :messages="messages"
             :is-working="isWorking"
             :can-stop="isWorking || thread.turn?.state === 'waiting'"
@@ -100,6 +100,7 @@ import ImageLightbox from '@apackdev/ui/design/ImageLightbox';
 import PanelResizer from '@apackdev/ui/design/PanelResizer';
 import Setup from '#extensions/app/Setup.vue';
 import type { Choice, Where } from '#features/agents/be/agents.ts';
+import type { Chosen } from '#features/agents/be/views.ts';
 import { openSurface, useFeature, useSettings, useState } from '#generated/fe.ts';
 import type { ShownMessage } from '../../be/types.ts';
 import AgentCanvas from '../canvas/agent/canvas.vue';
@@ -152,9 +153,15 @@ const newChat = computed((): NewChat => (chat.value && within(chat.value, 'empty
 const place = computed((): Where => (thread.value.id ? { threadId: thread.value.id, agent: thread.value.agent } : newChat.value));
 const { view } = useFeature('agents');
 const agents = view.agents();
-/** What the agents say of that: who answers, and how that one works */
-const known = view.chosen(() => place.value, { keepPrevious: true });
-const agent = computed(() => place.value.agent ?? known.data?.agent);
+/** What the agents say of each: who answers, and how that one works. That of a new chat is there before one is started */
+const ofThread = view.chosen(() => (thread.value.id ? place.value : undefined));
+const ofNewChat = view.chosen(() => newChat.value, { keepPrevious: true });
+/** What was known last stands while that of another thread is read. A new chat has nothing of the thread that was left */
+const known = computed<Chosen | undefined>((before) => {
+  if (!thread.value.id) return ofNewChat.data;
+  return ofThread.data ?? (ofThread.status === 'loading' ? before : undefined);
+});
+const agent = computed(() => place.value.agent ?? known.value?.agent);
 /** Where a message goes */
 const where = computed((): Where => ({ ...place.value, agent: agent.value }));
 

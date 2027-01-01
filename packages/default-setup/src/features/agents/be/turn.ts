@@ -12,7 +12,7 @@ import { query, transact, update } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { emitFlowEvent, tell } from '#generated/events.ts';
 import { isTrusted } from '#features/sourceControl/be/trust.ts';
-import { chatCommands } from '#features/threads/be/repository/index.ts';
+import { chatCommands, threadQueries } from '#features/threads/be/repository/index.ts';
 import * as chat from '#features/threads/be/services/chat.ts';
 import { diffOfTurn, noteWritten, startOfTurn } from './changes.ts';
 import { askWindow, noteWindow } from './context-window.ts';
@@ -41,6 +41,7 @@ import {
 import { closeRequest, putRequest, settleRequest } from './requests.ts';
 import { toldBefore } from './said.ts';
 import { folderOf, inputOf } from './session-input.ts';
+import { placeOfWork } from './session-place.ts';
 import {
   afterPlanning,
   isHeldByGoal,
@@ -134,9 +135,11 @@ export function endAllTurns(): void {
 export function startTurn(id: IdOf): void {
   transact(() => {
     const turn = turnById(id)!;
-    const before = sessionById(turn.session)!;
+    const its = sessionById(turn.session)!;
+    const place = placeOfWork(turn.thread, its);
+    const before = { ...its, ...place };
     const mode = modeCalled(providerOf(before.provider), turn.mode);
-    changeSession(before.id, { ...movedByWorktree(before), ...(mode && withSettings(before, mode.settings)) });
+    changeSession(before.id, { ...place, ...movedByWorktree(before), ...(mode && withSettings(before, mode.settings)) });
     // It may be asked about something first, and be put in another meanwhile
     if (mode) changeTurn(id, { mode: undefined });
     const session = sessionById(before.id)!;
@@ -269,7 +272,9 @@ function takeTurn(id: IdOf, held: () => boolean): Work {
     // It may have been trusted while that was found out
     if (untrusted && !stopping && !isTrusted(untrusted.repository)) return askFirst(untrusted);
 
-    const plans = () => modeNow(sessionById(session.id)!)?.plans !== undefined;
+    /** The session as its agent last said that it begins with what that is set to */
+    let begun: AgentSession | undefined;
+    const plans = () => modeNow(begun ?? sessionById(session.id)!)?.plans !== undefined;
     const written = turn.compacts ? createSummary(turn, provider.name) : createReply(turn, plans);
     reply = written;
     if (!turn.compacts) emitFlowEvent('agent.turn.started', named(turn, provider.id));
@@ -278,6 +283,8 @@ function takeTurn(id: IdOf, held: () => boolean): Work {
     /** The session that it can't go on with, until it has begun another */
     let lost: LostSession | undefined;
     let start = turn.compacts ? undefined : startOfTurn(session.cwd!);
+    /** Whether its fast mode was taken back since. It may say to the end that it is in none, also once its user chose that anew */
+    let isWithoutFast = false;
     const edited: string[] = [];
     const ended = Promise.withResolvers<TurnEnd>();
     /** What a provider still has to say of a turn that lost its thread is nobody's to hear */
@@ -299,13 +306,18 @@ function takeTurn(id: IdOf, held: () => boolean): Work {
           changeSession(session.id, { ref, ...(moved && { cwd, worktreeOf: now.cwd }) });
         });
       }),
+      begins: heard(() => {
+        begun = sessionById(session.id)!;
+        isWithoutFast = false;
+      }),
       runsOn: heard(({ model, effort, fast, withoutFast }) => {
         const now = sessionById(session.id)!;
         // Once something else is chosen, this turn says nothing of what the next one runs on
-        const isAsItWas = (name: string) => settingsNow(now)[name] === settingsNow(session)[name];
+        const isAsItWas = (name: string) => settingsNow(now)[name] === settingsNow(begun ?? session)[name];
         const isAsChosen = isAsItWas('model');
         const isAnother = model !== undefined && model !== now.model;
-        const isRefused = withoutFast !== undefined && settingsNow(now).fast === true;
+        const isRefused = withoutFast !== undefined && !isWithoutFast && isAsChosen && settingsNow(now).fast === true;
+        isWithoutFast ||= isRefused;
         transact(() => {
           changeSession(session.id, {
             ...(isRefused && withSettings(now, { fast: null })),
@@ -350,8 +362,11 @@ function takeTurn(id: IdOf, held: () => boolean): Work {
         }
         void retune(session.id);
       }),
-      warns: heard((text) => {
-        chat.sendSystemMessage({ threadId: turn.thread, text: `⚠️ ${provider.name}: ${text}` });
+      warns: heard((warning) => {
+        const text = `⚠️ ${provider.name}: ${warning}`;
+        // An agent that says so once in a session may have a process of its own for each turn
+        if (threadQueries.messages(turn.thread).some((message) => message.sender === 'system' && message.text === text)) return;
+        chat.sendSystemMessage({ threadId: turn.thread, text });
       }),
       text: heard(written.say),
       thinking: heard(written.think),
@@ -480,6 +495,8 @@ async function begin(turn: Turn, provider: AgentProvider, sink: TurnSink, lost?:
   return provider.start(
     {
       ...at,
+      // To sum up changes nothing, whatever mode the thread is in. In one that plans its agent would end with a plan in its place
+      ...(turn.compactsFrom && { settings: () => ({ ...at.settings(), ...provider.modes[0]!.settings }) }),
       ref,
       ...toldBefore(turn, session),
       // What nobody typed has no signs of an editor in it, and is told as it stands

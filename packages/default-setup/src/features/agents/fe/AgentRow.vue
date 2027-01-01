@@ -29,12 +29,12 @@
       <Button :loading="checks[agent.id] === 'checking'" :aria-label="`Check ${agent.name}`" @click="checkIt">Check</Button>
     </div>
     <AgentState :agent="agent" :check="program === checkedAt ? checks[agent.id] : undefined" />
-    <NewThreadsWith v-if="!own.off" :agent="agent" :own="own" @change="keep" />
+    <NewThreadsWith v-if="!own.off" ref="newThreads" :agent="agent" :own="own" @change="keep" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, useTemplateRef } from 'vue';
 import { notify, useSavedSetting } from '@apackdev/sdk/fe';
 import { useDebouncedSave } from '@apackdev/ui/composables/useDebounce';
 import Button from '@apackdev/ui/design/Button';
@@ -94,9 +94,12 @@ const { checks, check } = useAgentChecks();
 /** The path it is looked for at. What came of a check says nothing of another one */
 const program = computed(() => (typed.value.program ?? own.value.program ?? '').trim());
 const checkedAt = ref<string>();
-function checkIt() {
+const newThreads = useTemplateRef('newThreads');
+async function checkIt() {
   checkedAt.value = program.value;
   keepNow();
-  void check(agent.id);
+  const { isThere } = await check(agent.id);
+  // By its program alone it is known which models it has
+  if (isThere) void newThreads.value?.lookAnew();
 }
 </script>

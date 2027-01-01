@@ -139,32 +139,40 @@ function serve() {
   const opened = (thread) => ({
     thread: described(thread),
     model: modelOf(thread),
-    reasoningEffort: thread.effort ?? configured(thread, 'model_reasoning_effort') ?? null,
+    reasoningEffort: effortOf(thread),
     serviceTier: thread.serviceTier ?? null,
     cwd: thread.cwd,
   });
   /** The one that a thread was last told, or else the one that is configured where it works */
   const modelOf = (thread) => thread.model ?? configured(thread, 'model') ?? MODELS.find(({ isDefault }) => isDefault).id;
+  const effortOf = (thread) => thread.effort ?? configured(thread, 'model_reasoning_effort') ?? null;
   /** What a thread's model is asked on. An effort that this hasn't got is the most that it has */
   const runningOn = (thread) => {
     const model = modelOf(thread);
-    const { supportedReasoningEfforts = [], defaultReasoningEffort } = MODELS.find(({ id }) => id === model) ?? {};
+    const { supportedReasoningEfforts = [], defaultReasoningEffort, serviceTiers = [] } = MODELS.find(({ id }) => id === model) ?? {};
     const efforts = supportedReasoningEfforts.map(({ reasoningEffort }) => reasoningEffort);
-    const wanted = thread.effort ?? configured(thread, 'model_reasoning_effort') ?? defaultReasoningEffort;
+    const wanted = effortOf(thread) ?? defaultReasoningEffort;
     const effort = efforts.length === 0 || efforts.includes(wanted) ? wanted : efforts.at(-1);
-    return { model, ...(effort && { effort }), ...(thread.serviceTier && { speed: thread.serviceTier }) };
+    // A speed that it doesn't know the model to have it leaves out, but for the slow one
+    const speed = [...serviceTiers.map(({ id }) => id), 'flex'].find((id) => id === thread.serviceTier);
+    return { model, ...(effort && { effort }), ...(speed && { speed }) };
   };
-  const described = ({ id, name, cwd, updatedAt, turns, agent }, withTurns = false) => ({
-    id,
-    name,
-    cwd,
-    updatedAt,
-    parentThreadId: agent?.worksFor ?? null,
-    agentNickname: agent?.name ?? null,
-    agentRole: agent?.role ?? null,
-    preview: textOf(turns.flatMap(messagesOf)[0]?.content ?? []),
-    turns: withTurns ? turns : [],
-  });
+  const described = (thread, withTurns = false) => {
+    const { id, name, cwd, updatedAt, turns, agent } = thread;
+    return {
+      id,
+      name,
+      cwd,
+      model: modelOf(thread),
+      reasoningEffort: effortOf(thread),
+      updatedAt,
+      parentThreadId: agent?.worksFor ?? null,
+      agentNickname: agent?.name ?? null,
+      agentRole: agent?.role ?? null,
+      preview: textOf(turns.flatMap(messagesOf)[0]?.content ?? []),
+      turns: withTurns ? turns : [],
+    };
+  };
   /** One of its own, or a copy where it is made of another */
   const newThread = (from = {}) => {
     const thread = { name: null, turns: [], ...from, id: randomUUID(), updatedAt: Math.floor(Date.now() / 1000) };

@@ -1,17 +1,26 @@
 // What an agent is set to in a thread, and the folder it works in: what the next turn goes by, whichever agent it is.
+import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { settles } from '@apackdev/sdk/testing';
-import { send, sessionFor } from '#features/agents/be/agents.ts';
+import { choose, revoke, send, sessionFor } from '#features/agents/be/agents.ts';
+import { stop } from '#features/agents/be/messages.ts';
+import type { AgentProvider } from '#features/agents/be/provider.ts';
 import { claudeCode } from '#features/agents/be/providers/claude-code/index.ts';
 import { changeSession, findSession, sessionById, sessionsOf } from '#features/agents/be/repository.ts';
 import { inputOf } from '#features/agents/be/session-input.ts';
 import { modeAfterPlanning, modeNow, movedByWorktree, settingsNow } from '#features/agents/be/session-settings.ts';
 import { refusalOfChange, settingsOf } from '#features/agents/be/settings-schema.ts';
+import { slash } from '#features/agents/be/slash.ts';
+import { agentViews } from '#features/agents/be/views.ts';
 import type { AgentSession } from '#features/agents/entities.ts';
+import { rememberFolder } from '#features/code/be/last-folder.ts';
+import { chatPage } from '#features/threads/be/chat-page.ts';
+import { threadCommands, threadQueries } from '#features/threads/be/repository/index.ts';
 import { transact } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
 import { agentsAtWork, inMode, toldTo } from './_support/agents-at-work.ts';
-import { AGENTS, chatWith, permit, quietIn, reply, scope, shownIn } from './_support/chats.ts';
+import { AGENTS, askedIn, chatWith, permit, quietIn, reply, scope, shownIn } from './_support/chats.ts';
 import { put } from './_support/named-programs.ts';
 
 const work = agentsAtWork();
@@ -74,6 +83,33 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       work.agents.release('go');
       await one.quiet();
       expect(one.shown()).toEqual(['user: wait go then run make it then say done', 'assistant: [ok] done']);
+    });
+
+    it('holds else from the next one on, which a window is told of this agent alone', async () => {
+      const isIn = (thread: IdOf, { id }: AgentProvider = provider) => agentViews.chosen({ threadId: thread, agent: id }).isInTurn;
+      const one = await underWay();
+      const other = AGENTS.find((agent) => agent.provider !== provider)!.provider;
+      expect([isIn(one.thread), isIn(one.thread, other)]).toEqual([true, false]);
+      work.agents.release('go');
+      const asked = await one.asked();
+      expect(isIn(one.thread)).toBe(true);
+      permit(asked);
+      await one.quiet();
+      expect(isIn(one.thread)).toBe(false);
+
+      // Codex carries a plan out in a turn of its own, which goes by what is set as the user approves it
+      one.say('plan # A house then say built', { mode: 'plan' });
+      const plan = await one.asked();
+      expect(isIn(one.thread)).toBe(provider === claudeCode);
+      reply(plan, { kind: 'plan', decision: 'approve' });
+      await one.quiet();
+
+      // One that has no folder yet has not begun
+      const { threadId } = send({ agent: provider.id, text: 'say one', pickFolder: true }, scope);
+      const folder = await askedIn(threadId);
+      expect(isIn(threadId)).toBe(false);
+      reply(folder, { kind: 'folder', path: work.folder });
+      await quietIn(threadId);
     });
 
     it('is not what a message is said with meanwhile, which is for the turn that answers it', async () => {
@@ -204,8 +240,13 @@ describe('Claude Code', () => {
     const one = chatWith(work, claudeCode);
     one.say('run make it then say done', { mode: 'auto' });
     await one.quiet();
-    expect(one.shown()).toContainEqual(expect.stringMatching(/^system: ⚠️ Claude Code: Auto mode can't check actions in this session\./));
+    const warnings = () => one.shown().filter((line) => line.startsWith('system:'));
+    expect(warnings()).toEqual([expect.stringMatching(/^system: ⚠️ Claude Code: Auto mode can't check actions in this session\./)]);
     expect(modeNow(one.session())?.id).toBe('auto');
+    // Its process says so again in the next turn
+    one.say('run make all then say done');
+    await one.quiet();
+    expect(warnings()).toHaveLength(1);
   });
 });
 
@@ -226,6 +267,31 @@ describe('Codex', () => {
     expect(await one.quiet()).toMatchObject({ state: 'done' });
   });
 
+  it('is not said to plan in a turn that it began to work in, whatever is chosen for the next one, nor the other way round', async () => {
+    const isPlanning = () =>
+      threadQueries
+        .messages(one.thread)
+        .flatMap(({ blocks = [] }) => blocks.flatMap(({ type, props }) => (type === 'tool-activity' ? [props.isPlanning === true] : [])));
+    const one = chatWith(work, codex.provider);
+    one.say('say first then wait go then write a.txt one then say done');
+    await settles(() => expect(one.shown()).toContain('assistant: first'));
+    one.work('plan');
+    work.agents.release('go');
+    await one.quiet();
+    expect(isPlanning()).toEqual([false]);
+
+    work.agents.hold('go');
+    one.say('say second then wait go then read a.txt then plan # A house then write b.txt two');
+    await settles(() => expect(one.shown()).toContain('assistant: second'));
+    one.work('edits');
+    work.agents.release('go');
+    const asked = await one.asked();
+    expect(isPlanning()).toEqual([false, true]);
+    reply(asked, { kind: 'plan', decision: 'approve' });
+    await one.quiet();
+    expect(isPlanning()).toEqual([false, true, false]);
+  });
+
   it('plans on whatever else of it is changed meanwhile, and is then in the mode from before that', () => {
     const one = chatWith(work, codex.provider);
     one.work('ask');
@@ -237,13 +303,102 @@ describe('Codex', () => {
   });
 });
 
-it('is one session for each agent of a thread, made as it is first needed, for the folder the last one works in', () => {
+it('is one session for each agent of a thread, made as it is first needed, in the mode that the last one works in', () => {
   const one = chatWith(work, claude.provider);
   expect(findSession(one.thread, codex.provider.id)).toBeUndefined();
   const made = transact(() => sessionFor(one.thread, codex.provider.id));
   expect(transact(() => sessionFor(one.thread, codex.provider.id))).toBe(made);
   expect(sessionsOf(one.thread)).toHaveLength(2);
-  expect(findSession(one.thread, codex.provider.id)).toMatchObject({ cwd: work.folder, settings: inMode(codex.provider, 'edits') });
+  expect(findSession(one.thread, codex.provider.id)).toMatchObject({ settings: inMode(codex.provider, 'edits') });
+});
+
+describe('an agent that something was chosen for before its first turn in a thread', () => {
+  const its = { agent: codex.provider.id };
+  const sessionIn = (thread: IdOf) => findSession(thread, its.agent)!;
+  /** Where it would work if something was said to it now, as the chat shows that, its panel and what is asked for it */
+  const placesOf = (threadId: IdOf) => [
+    chatPage(threadId, 1)!.cwd,
+    agentViews.sessions({ threadId }).find(({ agent }) => agent === its.agent)!.cwd,
+    agentViews.chosen({ threadId, ...its }).folder,
+  ];
+
+  it('begins where the thread works by then, with what is added to that, and not where it did as that was chosen', async () => {
+    const one = chatWith(work, claude.provider);
+    one.say('say one');
+    await one.quiet();
+    one.choose({ ...its, mode: 'ask' });
+    expect(placesOf(one.thread)).toEqual([work.folder, work.folder, work.folder]);
+
+    one.choose({});
+    one.set({ worktree: true });
+    one.say('say two');
+    await one.quiet();
+    const worktree = one.session().cwd!;
+    expect(worktree).not.toBe(work.folder);
+    const added = join(work.folder, 'added');
+    await mkdir(added);
+    slash({ threadId: one.thread, agent: claude.provider.id, name: 'add-dir', text: added }, scope);
+    await settles(() => expect(one.session().addDirs).toEqual([added]));
+
+    one.choose(its);
+    expect(placesOf(one.thread)).toEqual([worktree, worktree, worktree]);
+    one.say('say three', its);
+    await one.quiet();
+    expect(sessionIn(one.thread)).toMatchObject({ cwd: worktree, addDirs: [added], settings: inMode(codex.provider, 'ask') });
+    expect(toldTo(work.agents)).toContain(`"cwd":${JSON.stringify(worktree)}`);
+
+    // From there on it has a place of its own
+    one.set({ worktree: false });
+    one.say('say four');
+    await one.quiet();
+    expect([one.session().cwd, sessionIn(one.thread).cwd]).toEqual([work.folder, worktree]);
+  });
+
+  it('begins in the folder that another was given, also where none was known as that was chosen', async () => {
+    const { id: thread } = transact(() => threadCommands.create({ topic: 'From the board', instructions: '' }));
+    for (const { provider } of AGENTS) choose({ threadId: thread, agent: provider.id, mode: 'ask' }, scope);
+    const folder = join(work.folder, 'other');
+    await mkdir(folder);
+    slash({ threadId: thread, agent: claude.provider.id, name: 'set-dir', text: folder }, scope);
+    await settles(() => expect(findSession(thread, claude.provider.id)!.cwd).toBe(folder));
+    expect(agentViews.chosen({ threadId: thread, ...its }).folder).toBe(folder);
+    send({ threadId: thread, ...its, text: 'say one' }, scope);
+    await quietIn(thread);
+    expect(sessionIn(thread).cwd).toBe(folder);
+  });
+
+  it('asks for a folder where another was to, and no second time once it was stopped as it did', async () => {
+    rememberFolder(work.folder);
+    // A command begins the thread, and no turn
+    const { threadId: thread } = slash({ agent: claude.provider.id, pickFolder: true, name: 'of-a-flow', text: '' }, scope);
+    send({ threadId: thread, ...its, text: 'say one' }, scope);
+    expect((await askedIn(thread)).request.kind).toBe('folder');
+    stop({ threadId: thread });
+    send({ threadId: thread, ...its, text: 'say two' }, scope);
+    expect(await quietIn(thread)).toMatchObject({ state: 'done' });
+    expect(sessionIn(thread).cwd).toBe(work.folder);
+  });
+
+  it('may use the folders that it was given itself, and none that was taken from it', async () => {
+    const one = chatWith(work, claude.provider);
+    const [theirs, own] = [join(work.folder, 'theirs'), join(work.folder, 'own')];
+    for (const folder of [theirs, own]) await mkdir(folder);
+    const add = async (agent: string, folder: string) => {
+      slash({ threadId: one.thread, agent, name: 'add-dir', text: folder }, scope);
+      await settles(() => expect(findSession(one.thread, agent)?.addDirs).toContain(folder));
+    };
+    await add(claude.provider.id, theirs);
+    await add(its.agent, own);
+    const allowed = () => agentViews.sessions({ threadId: one.thread }).find(({ agent }) => agent === its.agent)!.addDirs;
+    expect(allowed()).toEqual([theirs, own]);
+    revoke({ threadId: one.thread, ...its, grant: theirs });
+    expect(allowed()).toEqual([own]);
+    one.say('say one');
+    await one.quiet();
+    one.say('say two', its);
+    await one.quiet();
+    expect(allowed()).toEqual([own]);
+  });
 });
 
 it.each([

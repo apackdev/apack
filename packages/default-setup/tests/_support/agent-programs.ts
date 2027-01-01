@@ -1,10 +1,16 @@
 // What a spec has of the agents it talks to, whichever they are: the fakes (`fake-agents`), or in a recording the real
 // programs (`real-agents`). Each is a process of its own, and all that is said to one is written down.
 import * as fs from 'node:fs';
-import type { AskedOn } from './real-agents/model.ts';
 
 export const AGENT_IDS = ['claude-code', 'codex'] as const;
 export type AgentId = (typeof AGENT_IDS)[number];
+
+/** What a model is asked for an answer on: which one it is, and as far as it is said how much that is to think and how fast it is to be */
+export interface AskedOn {
+  model: string;
+  effort?: string;
+  speed?: string;
+}
 
 /** Something an agent was started with, or was told by the app, or said to it */
 export interface JournalEntry {

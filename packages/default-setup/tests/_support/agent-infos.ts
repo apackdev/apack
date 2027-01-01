@@ -67,6 +67,7 @@ export const NOTHING_CHOSEN: Chosen = {
   agent: CLAUDE_CODE.id,
   mode: 'edits',
   isModeHeld: false,
+  isInTurn: false,
   isEffortChosen: false,
   fast: false,
   settings: {},

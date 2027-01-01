@@ -2,7 +2,8 @@
 // menus below it choose themselves: `model-picker` and `mode-picker`
 import type { TiptapEditorHTMLElement } from '@tiptap/core';
 import { fakePrompts, settle } from '@apackdev/sdk/testing/fe';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { nextTick } from 'vue';
 import type { Choice } from '#features/agents/be/agents.ts';
 import type { FoundModels } from '#features/agents/be/provider.ts';
 import type { AgentInfo, Chosen } from '#features/agents/be/views.ts';
@@ -14,18 +15,24 @@ import { checked, offered, take } from '../../../_support/pointer.ts';
 
 interface Given {
   agent?: AgentInfo;
+  /** The models that it is known to have, and those that it says it has once it is asked, where that is something else */
   models?: FoundModels;
+  says?: () => Promise<FoundModels>;
   chosen?: Partial<Chosen>;
   isWorking?: boolean;
   /** Whether what is said there can be said */
   isSaid?: boolean;
+  /** What is chosen does not hold yet: the backend takes its time */
+  isLate?: boolean;
 }
 
 const message = () => document.querySelector<TiptapEditorHTMLElement>('.ProseMirror')!;
 const text = () => message().editor!.getText();
 
 /** The field of a chat, in which what is chosen holds from then on, and what comes of what is typed there */
-async function open({ agent = CLAUDE_CODE, models = CLAUDE_MODELS, chosen = {}, isWorking = false, isSaid = true }: Given = {}) {
+async function open(given: Given = {}) {
+  const { agent = CLAUDE_CODE, models = CLAUDE_MODELS, says, chosen = {}, isWorking = false, isSaid = true, isLate = false } = given;
+  const findModels = vi.fn(says ?? (async () => models));
   const choices: Choice[] = [];
   const said: Omit<Written, 'references'>[] = [];
   const prompts = fakePrompts();
@@ -35,14 +42,14 @@ async function open({ agent = CLAUDE_CODE, models = CLAUDE_MODELS, chosen = {}, 
       isWorking,
       onChoose: (choice: Choice) => {
         choices.push(choice);
-        props.chosen = { ...(props.chosen as Chosen), ...choice };
+        if (!isLate) props.chosen = { ...(props.chosen as Chosen), ...choice };
       },
       say: async ({ references: _references, ...written }: Written) => {
         said.push(written);
         return isSaid;
       },
     },
-    { agent, models, prompts },
+    { agent, models, findModels, prompts },
   );
   message().focus();
   await settle();
@@ -51,8 +58,15 @@ async function open({ agent = CLAUDE_CODE, models = CLAUDE_MODELS, chosen = {}, 
       props.chosen = to && { ...(props.chosen as Chosen), ...to };
       await settle();
     },
+    /** The message goes to another chat from here on, of which nothing is known for a moment */
+    async leave() {
+      props.where = { agent: agent.id, folder: '/work/tides' };
+      await nextTick();
+    },
     choices,
     said,
+    /** How often it was asked which models it has */
+    asked: () => findModels.mock.calls.length,
     told: () => prompts.notices.map(({ title, text: why }) => [title, why]),
     async types(line: string) {
       const { view, state } = message().editor!;
@@ -71,6 +85,11 @@ async function open({ agent = CLAUDE_CODE, models = CLAUDE_MODELS, chosen = {}, 
 afterEach(closeChatInput);
 
 const ANOTHER_OWN: FoundModels = { own: 'large', models: [{ id: 'large', label: 'Large', efforts: [] }] };
+/** What it may have said before its user changed that */
+const WITHOUT_FAST: FoundModels = { ...CLAUDE_MODELS, withoutFast: 'It needs a paid plan.' };
+const WITHOUT_AUTO: FoundModels = { ...CLAUDE_MODELS, withoutModes: { auto: 'Its settings forbid it.' } };
+const WITHOUT_PLAN: FoundModels = { ...CLAUDE_MODELS, withoutModes: { plan: 'Its settings forbid it.' } };
+const THINKS_MORE: FoundModels = { own: 'large', models: [{ id: 'large', label: 'Large', efforts: ['low', 'max'] }] };
 
 describe('a command', () => {
   it.each<[string, Choice, string]>([
@@ -154,18 +173,10 @@ describe('a command', () => {
     ['/effort whole', {}, 'Fake 5 has no effort “whole”. It has Low, Medium, High, Extra high, and Max.'],
     ['/effort low', { models: ANOTHER_OWN, chosen: { model: 'large' } }, 'Large has no effort “Low”. It always thinks as much.'],
     ['/fast', { chosen: { model: 'mini' } }, 'Mini 5 has no fast mode.'],
-    [
-      '/fast on',
-      { models: { ...CLAUDE_MODELS, withoutFast: 'It needs a paid plan.' } },
-      "Claude Code can't use fast mode here. It needs a paid plan.",
-    ],
+    ['/fast on', { models: WITHOUT_FAST }, "Claude Code can't use fast mode here. It needs a paid plan."],
     ['/fast please', {}, 'Fast mode is either “on” or “off”.'],
     ['/permissions wild', {}, 'Claude Code has no mode “wild”. It has Ask, Edits, Plan, Auto, and Everything.'],
-    [
-      '/permissions auto',
-      { models: { ...CLAUDE_MODELS, withoutModes: { auto: 'Its settings forbid it.' } } },
-      "Claude Code can't be in “Auto” here. Its settings forbid it.",
-    ],
+    ['/permissions auto', { models: WITHOUT_AUTO }, "Claude Code can't be in “Auto” here. Its settings forbid it."],
     ['/permissions ask', { chosen: held }, HELD],
     ['/plan', { chosen: held }, HELD],
     ['/plan the garden', { chosen: held }, HELD],
@@ -175,6 +186,57 @@ describe('a command', () => {
     await types(line);
     expect([choices, said, told()]).toEqual([[], [], [["Couldn't choose that", why]]]);
     expect(text().trim()).toBe(line);
+  });
+
+  it.each<[string, Given, FoundModels, Choice]>([
+    ['/fast on', { models: WITHOUT_FAST }, CLAUDE_MODELS, { fast: true }],
+    ['/permissions auto', { models: WITHOUT_AUTO }, CLAUDE_MODELS, { mode: 'auto' }],
+    ['/effort max', { models: ANOTHER_OWN, chosen: { model: 'large' } }, THINKS_MORE, { effort: 'max' }],
+    // Which one that is it alone can say
+    ['/model default', { agent: CODEX, models: { models: [] } }, ANOTHER_OWN, { model: 'large' }],
+  ])('asks the agent before it says no, for that may have another answer by now: %s', async (line, given, now, choice) => {
+    const { types, choices, told, asked } = await open({ ...given, says: async () => now });
+    await types(line);
+    expect([choices, told(), text(), asked()]).toEqual([[choice], [], '', 1]);
+  });
+
+  it.each(['/fast on', '/fast please', '/permissions wild', '/effort auto', '/model mini'])(
+    'asks the agent nothing where that changes nothing: %s',
+    async (line) => {
+      const { types, asked } = await open();
+      await types(line);
+      expect(asked()).toBe(0);
+    },
+  );
+
+  it('shows which models there are where the agent can’t say which one it goes by itself', async () => {
+    const { types, choices, told } = await open({ agent: CODEX, models: { models: ANOTHER_OWN.models }, chosen: { model: undefined } });
+    await types('/model default');
+    expect([choices, told(), offered()]).toEqual([[], [], ['Large']]);
+  });
+
+  it.each<[string, FoundModels, Choice[]]>([
+    ['/fast on', WITHOUT_FAST, [{ fast: true }]],
+    // Nothing is said to it but what is written there by then
+    ['/plan the garden', WITHOUT_PLAN, []],
+  ])('leaves what the user wrote since, where the agent had to be asked first: %s', async (line, models, chosen) => {
+    const { promise, resolve } = Promise.withResolvers<FoundModels>();
+    const { types, choices, said } = await open({ models, says: () => promise });
+    await types(line);
+    message().editor!.commands.insertContent('and on');
+    resolve(CLAUDE_MODELS);
+    await settle();
+    expect([choices, said, text()]).toEqual([chosen, [], `${line} and on`]);
+  });
+
+  it('is not carried out once the message goes to another chat', async () => {
+    const { promise, resolve } = Promise.withResolvers<FoundModels>();
+    const { types, leave, choices, told } = await open({ models: WITHOUT_FAST, says: () => promise });
+    await types('/fast on');
+    await leave();
+    resolve(CLAUDE_MODELS);
+    await settle();
+    expect([choices, told(), text().trim()]).toEqual([[], [], '/fast on']);
   });
 
   it.each<[string, Given]>([
@@ -214,11 +276,31 @@ describe('Shift+Tab', () => {
     expect(choices).toHaveLength(7);
   });
 
-  it('leaves out those that the agent can not be in there', async () => {
-    const { next } = await open({ models: { ...CLAUDE_MODELS, withoutModes: { auto: 'Its settings forbid it.' } } });
+  it('leaves out those that the agent can not be in there, and asks it whether that is still so as it passes one', async () => {
+    const answers = [WITHOUT_AUTO, CLAUDE_MODELS];
+    const { next, asked } = await open({ models: WITHOUT_AUTO, says: async () => answers.shift()! });
     const passed = [];
-    for (let time = 0; time < 3; time += 1) passed.push(await next());
-    expect(passed).toEqual(['plan', 'ask', 'edits']);
+    for (let time = 0; time < 6; time += 1) passed.push([await next(), asked()]);
+    expect(passed).toEqual([
+      ['plan', 0],
+      ['ask', 1],
+      ['edits', 1],
+      ['plan', 1],
+      ['ask', 2],
+      ['edits', 2],
+    ]);
+    await next();
+    expect(await next()).toBe('auto');
+  });
+
+  it('goes on from the one that it took last, also before the agent is known to be in that', async () => {
+    const { change, next, choices } = await open({ isLate: true });
+    await next();
+    await next();
+    expect(choices).toEqual([{ mode: 'plan' }, { mode: 'auto' }]);
+    await change({ mode: 'ask' });
+    await next();
+    expect(choices.at(-1)).toEqual({ mode: 'edits' });
   });
 
   it('says why where the mode is held by a goal', async () => {
@@ -234,5 +316,15 @@ describe('Shift+Tab', () => {
     await change(undefined);
     await next();
     expect(choices).toEqual([]);
+  });
+
+  it('chooses nothing for another chat by what holds in the one before, which is shown until it is known', async () => {
+    const { leave, next, choices } = await open();
+    await leave();
+    await next();
+    expect(choices).toEqual([]);
+    await settle();
+    await next();
+    expect(choices).toEqual([{ mode: 'plan' }]);
   });
 });

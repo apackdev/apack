@@ -36,9 +36,11 @@ export function refusalOfChoice(
   if (!model) return undefined;
   const name = nameOfModel(model);
   if (effort && !model.efforts.includes(effort)) return `${name} has no effort “${labelOfEffort(effort)}”. ${effortsOf(model)}`;
-  if (fast && !model.fast) return `${name} has no fast mode.`;
+  if (fast && !model.fast) return noFastMode(model);
   return fast && withoutFast ? `${agent} can't use fast mode here. ${withoutFast}` : undefined;
 }
+
+export const noFastMode = (model: AgentModel): string => `${nameOfModel(model)} has no fast mode.`;
 
 const effortsOf = ({ efforts }: AgentModel): string =>
   efforts.length > 0 ? `It has ${new Intl.ListFormat('en').format(efforts.map(labelOfEffort))}.` : 'It always thinks as much.';

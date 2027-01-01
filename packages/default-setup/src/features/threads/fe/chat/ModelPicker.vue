@@ -15,18 +15,17 @@ import { useAgentName } from '#features/agents/agent-name.ts';
 import type { Choice } from '#features/agents/be/agents.ts';
 import type { AgentModel, FoundModels } from '#features/agents/be/provider.ts';
 import type { Chosen } from '#features/agents/be/views.ts';
-import { droppedWith, effortByItself, labelOfEffort, nameOfModel } from '#features/agents/model-choice.ts';
+import { droppedWith, effortByItself, labelOfEffort, nameOfModel, noFastMode } from '#features/agents/model-choice.ts';
 import ChoiceMenu from './ChoiceMenu.vue';
 
 /** Which model answers the next message, how much that thinks first, and whether it is in its fast mode */
-const { chosen, found, note, isWorking } = defineProps<{
+const { chosen, found, note } = defineProps<{
   /** Not known yet as the window opens */
   chosen?: Chosen;
   /** What its agent has to choose from */
   found: FoundModels;
   /** What is to be said of that */
   note?: string;
-  isWorking: boolean;
 }>();
 const emit = defineEmits<{
   choose: [choice: Choice];
@@ -59,15 +58,16 @@ function rowsOf(now: Chosen | undefined, current: string | undefined, take: (cho
     })),
     // Its name was typed, or its settings have it
     ...(current !== undefined && !modelOf(current) ? [{ label: current, checked: true }] : []),
-    ...(now && model ? rowsOfModel(model, now, take) : []),
+    ...(now ? rowsOfModel(model, now, take) : []),
   ];
 }
 
-function rowsOfModel(model: AgentModel, now: Chosen, take: (choice: Taken & { model?: undefined }) => void) {
+/** What can be chosen of a model. Of one that the agent doesn't list, nobody knows what it has */
+function rowsOfModel(model: AgentModel | undefined, now: Chosen, take: (choice: Taken & { model?: undefined }) => void) {
   const { effort, isEffortChosen, fast } = now;
-  const byItself = effortByItself(model, now);
   const rows: MenuItem[] = [];
-  if (model.efforts.length > 0) {
+  if (model && model.efforts.length > 0) {
+    const byItself = effortByItself(model, now);
     const toDefault = { label: 'Default', description: byItself && labelOfEffort(byItself), checked: !isEffortChosen };
     rows.push({
       label: effort === undefined ? 'Effort' : `Effort: ${labelOfEffort(effort)}`,
@@ -81,13 +81,14 @@ function rowsOfModel(model: AgentModel, now: Chosen, take: (choice: Taken & { mo
       ],
     });
   }
-  if (model.fast) {
+  // What is on can be switched off where it can't be had any more, too
+  if (model?.fast || fast) {
     const { withoutFast } = found;
     rows.push({
       label: 'Fast mode',
-      description: withoutFast ?? model.fast,
+      description: withoutFast ?? (model && (model.fast ?? noFastMode(model))),
       checked: fast,
-      disabled: withoutFast !== undefined,
+      disabled: withoutFast !== undefined && !fast,
       run: () => take({ fast: !fast }),
     });
   }
@@ -96,13 +97,14 @@ function rowsOfModel(model: AgentModel, now: Chosen, take: (choice: Taken & { mo
 
 const toModels = computed((): MenuItem[] => [
   ...(note ? [{ heading: note }] : []),
-  ...(isWorking ? [{ heading: 'From the next turn on' }] : []),
+  ...(chosen?.isInTurn ? [{ heading: 'From the next turn on' }] : []),
   ...rowsOf(chosen, chosen?.model, (choice) => emit('choose', choice)),
 ]);
 
-/** What a new thread with the agent starts with, and what of that was chosen */
-const ofNewThreads = useFeature('agents').view.chosen(() => chosen && { agent: chosen.agent });
+/** What was chosen for new threads with the agent, and what they start with. Fast mode is set for them also where their model has none */
 const setForThem = computed(() => (chosen && settings.value.value?.agents[chosen.agent]) ?? {});
+const startsThem = useFeature('agents').view.chosen(() => chosen && { agent: chosen.agent });
+const ofNewThreads = computed(() => startsThem.data && { ...startsThem.data, fast: setForThem.value.fast ?? startsThem.data.fast });
 function setForNewThreads(choice: Taken) {
   const kept = Object.entries({ ...setForThem.value, ...choice }).filter(([, value]) => value !== null);
   void settings.set({ path: ['agents', chosen!.agent], value: Object.fromEntries(kept) });
@@ -114,7 +116,7 @@ const toModelsOfNewThreads = computed((): MenuItem[] => {
   return [
     ...(note ? [{ heading: note }] : []),
     { ...asTheAgentHasIt, run: () => setForNewThreads({ model: null, effort: null, fast: null }) },
-    ...rowsOf(ofNewThreads.data, model, setForNewThreads),
+    ...rowsOf(ofNewThreads.value, model, setForNewThreads),
   ];
 });
 

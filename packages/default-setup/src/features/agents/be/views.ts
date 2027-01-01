@@ -3,11 +3,12 @@ import { query } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { inOneLine } from '#features/threads/one-line.ts';
 import { sessionAt, type Where } from './agents.ts';
-import { modelNow, modelsFor, type ModelNow } from './models.ts';
-import type { AgentMode, FoundModels } from './provider.ts';
+import { modelNow, modelsFor, type KnownModels, type ModelNow } from './models.ts';
+import type { AgentMode } from './provider.ts';
 import { agentProviders, providerOf } from './providers/index.ts';
-import { sessionById, sessionsOf, turnsIn, turnsOf, turnsSince } from './repository.ts';
+import { latestTurnOf, sessionById, sessionsOf, turnsIn, turnsOf, turnsSince } from './repository.ts';
 import { folderOf } from './session-input.ts';
+import { placeOfWork } from './session-place.ts';
 import { isHeldByGoal, modeNow, settingsNow } from './session-settings.ts';
 import type { SettingsSchema } from './settings-schema.ts';
 import { commandsOf } from './slash-commands.ts';
@@ -50,6 +51,8 @@ export interface Chosen extends ModelNow {
   mode?: string;
   /** Its goal has it be in that one, for as long as it works towards that */
   isModeHeld: boolean;
+  /** It is in a turn, which goes on with what it began with, but for what holds at once (`atOnce`) */
+  isInTurn: boolean;
   /** All that its next turn goes by */
   settings: Record<string, unknown>;
 }
@@ -114,13 +117,14 @@ export const agentViews = {
       folder: folderOf(session),
       mode: modeNow(session)?.id,
       isModeHeld: isHeldByGoal(session),
+      isInTurn: isInTurn(session.provider, where.threadId),
       settings: settingsNow(session),
       ...modelNow(session),
     };
   },
 
   /** The models that its agent has there, as that last said (`findModels`) */
-  models: (where: Where): FoundModels => modelsFor(sessionAt(where)),
+  models: (where: Where): KnownModels => modelsFor(sessionAt(where)),
 
   /** A thread's session with each agent it has talked to, the first it talked to first */
   sessions: ({ threadId }: { threadId: IdOf }): SessionInfo[] => {
@@ -129,7 +133,7 @@ export const agentViews = {
     return sessionsOf(threadId)
       .toSorted((a, b) => a.createdAt - b.createdAt)
       .map((session) => {
-        const { id, provider, ref, cwd, worktreeOf, distrusts, addDirs = [], allowedTools = [], model, window, goal } = session;
+        const { id, provider, ref, worktreeOf, distrusts, addDirs = [], allowedTools = [], model, window, goal } = session;
         const agent = providerOf(provider);
         const own = turns.filter((turn) => turn.session === id);
         const costs = own.flatMap(({ cost }) => (cost === undefined ? [] : [cost]));
@@ -137,7 +141,7 @@ export const agentViews = {
           id,
           agent: provider,
           ref,
-          cwd,
+          cwd: placeOfWork(threadId, session).cwd,
           worktreeOf,
           distrusts,
           addDirs,
@@ -182,6 +186,14 @@ export const agentViews = {
     };
   },
 };
+
+/** Whether an agent goes on with what it began a turn with. One that waits for the folder it is to work in has not begun */
+function isInTurn(agent: string, thread: IdOf | undefined): boolean {
+  const turn = thread && latestTurnOf(thread);
+  if (!turn || turn.startedAt === undefined || turn.endedAt !== undefined) return false;
+  if (sessionById(turn.session)!.provider !== agent) return false;
+  return !providerOf(agent).endsWithPlan || turn.requests.every(({ kind }) => kind !== 'plan');
+}
 
 function totalOf(usages: Array<TurnUsage | undefined>): Required<TurnUsage> {
   const total = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, reasoning: 0 };

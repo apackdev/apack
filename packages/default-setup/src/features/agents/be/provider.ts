@@ -38,6 +38,8 @@ export interface AgentProvider {
   readonly modes: readonly AgentMode[];
   /** The one it is in for as long as it works towards a goal, by its id, for an agent that would stop to ask about each step */
   readonly towardsGoal?: string;
+  /** It is over with its own turn once it has made a plan. What the user answers begins another, which goes by all that is set by then */
+  readonly endsWithPlan?: true;
 
   /**
    * What it would go by unasked, as it is started in a folder, that the user of the repository there did not choose: programs
@@ -268,6 +270,11 @@ export type AskedRequest = PermissionRequest | Omit<PlanRequest, 'artifactId' | 
 export interface TurnSink {
   /** The session the turn is in, once it is known, and again whenever the agent moves it */
   session(session: { ref: string; cwd?: string }): void;
+  /**
+   * It begins with what it is set to by now, as an agent says that goes on with that until it says so again, whatever else is chosen
+   * meanwhile. Of any other the mode is the one that it is set to at the time
+   */
+  begins(): void;
   /** What answers in it, as far as the agent says */
   runsOn(on: RunsOn): void;
   /**
@@ -348,6 +355,8 @@ export interface SessionSummary {
 
 /** What was said in a session, turn by turn, as a thread shows it. A reply is empty where the agent only did things */
 export interface SessionTranscript extends SessionSummary {
+  /** The model that it was on last, as the agent calls it, which it goes on with */
+  model?: string;
   turns: Array<{ ref: string; user: string; reply: string; at?: number }>;
 }
 

@@ -12,10 +12,13 @@ export function useAgentChecks() {
   const checks = reactive<Record<string, AgentCheck | 'checking'>>({});
   return {
     checks: readonly(checks),
-    async check(agent: string): Promise<void> {
+    /** Answers what came of it, which `checks` says too by then */
+    async check(agent: string): Promise<AgentCheck> {
       checks[agent] = 'checking';
       const outcome = await run.check({ agent });
-      checks[agent] = outcome.ok ? { isThere: true, ...outcome.value } : { isThere: false, why: outcome.failure.message };
+      const came: AgentCheck = outcome.ok ? { isThere: true, ...outcome.value } : { isThere: false, why: outcome.failure.message };
+      checks[agent] = came;
+      return came;
     },
   };
 }

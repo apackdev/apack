@@ -449,7 +449,7 @@ describe('what a window reads', () => {
     const others = chosen({ threadId: one.thread, agent: codex.provider.id });
     const ofNew = chosen({});
     const ofNewWith = chosen({ agent: codex.provider.id });
-    const isFree = { isModeHeld: false, isByItself: true, isEffortChosen: false, fast: false };
+    const isFree = { isModeHeld: false, isInTurn: false, isByItself: true, isEffortChosen: false, fast: false };
     /** One that is set to this, and to its defaults in all else */
     const setTo = ({ provider }: Agent, changed: Record<string, unknown> = {}) => ({
       agent: provider.id,

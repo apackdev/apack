@@ -3,9 +3,10 @@
 import { describe, expect, it } from 'vitest';
 import { settles } from '@apackdev/sdk/testing';
 import { fork } from '#features/agents/be/fork.ts';
-import { changeSession, sessionsOf, turnsOf } from '#features/agents/be/repository.ts';
+import { changeSession, findSession, sessionsOf, turnsOf } from '#features/agents/be/repository.ts';
 import { modeAfterPlanning, modeNow } from '#features/agents/be/session-settings.ts';
 import { revert, summarize } from '#features/agents/be/turn-back.ts';
+import { agentViews } from '#features/agents/be/views.ts';
 import { transact, update } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { threadQueries } from '#features/threads/be/repository/index.ts';
@@ -58,6 +59,28 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       { topic: 'Fork 2 - Colours' },
     ]);
     expect(sessionsOf(threads[0]!.id)).toMatchObject([{ cwd: work.folder, settings: free, ...allowed }]);
+  });
+
+  it('has an agent that was in on nothing of it begin where the one works that was', async () => {
+    const one = chat();
+    await converse(one, 'say one');
+    const another = AGENTS.find((agent) => agent.provider !== provider)!.provider.id;
+    one.say('say two', { agent: another });
+    await one.quiet();
+    const elsewhere = { cwd: '/work/its-own', worktreeOf: '/work' };
+    const said = { allowedTools: ['Bash(make)'], distrusts: work.folder };
+    transact(() => changeSession(findSession(one.thread, another)!.id, { ...elsewhere, ...said }));
+    const [early, whole] = [one.fork('assistant: one'), one.fork()];
+    await Promise.all([early.quiet(), whole.quiet()]);
+    const its = () => findSession(early.thread, another)!;
+    for (const name of ['cwd', 'worktreeOf']) expect(its()).not.toHaveProperty(name);
+    expect(agentViews.chosen({ threadId: early.thread, agent: another }).folder).toBe(work.folder);
+    early.say('say here', { agent: another });
+    await early.quiet();
+    // What its user said of it goes for it here too
+    expect(its()).toMatchObject({ cwd: work.folder, ...said });
+    // One that was goes on where it was
+    expect(findSession(whole.thread, another)).toMatchObject(elsewhere);
   });
 
   it('plans as the other does, and carries its plan out as that was set before', async () => {
@@ -138,6 +161,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     const other = one.fork();
     expect(other.shown().at(-1)).toBe('asked: Canceled — make it');
     expect(other.turns()).toEqual([]);
+    expect(other.session()).toMatchObject({ cwd: work.folder });
     permit(await askedIn(one.thread));
     await one.quiet();
     expect(one.shown().at(-1)).toBe('assistant: done');

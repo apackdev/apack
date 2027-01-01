@@ -26,6 +26,7 @@ import { providerOf } from './providers/index.ts';
 import { recapOf, titleOf } from './recap.ts';
 import { addSession, addTurn, changeSession, sessionById, turnsOf } from './repository.ts';
 import { folderOf, sessionFolderOf } from './session-input.ts';
+import { sessionInPlace } from './session-place.ts';
 import type { SessionMakings } from './session-settings.ts';
 import { findNamed, isUnused, startThreadWith, takeOver, threadsBySession } from './sessions.ts';
 import { forFilesAlone } from './trust.ts';
@@ -74,7 +75,7 @@ const asSlashCommand = (agent: AgentProvider, { description, usage, run }: Agent
   usage,
   async run(text, { session, meanwhile, signal }) {
     meanwhile(`Asking ${agent.name}…`);
-    return run(wordsIn(text), await sessionFolderOf(sessionById(session)!), signal);
+    return run(wordsIn(text), await sessionFolderOf(sessionInPlace(session)), signal);
   },
 });
 
@@ -91,7 +92,7 @@ const everyAgents: Readonly<Record<string, SlashCommand>> = {
   'status': {
     description: "Show the agent's version, account, folder and model",
     async run(_text, { thread, session: id, meanwhile, signal }) {
-      const session = sessionById(id)!;
+      const session = sessionInPlace(id);
       const agent = providerOf(session.provider);
       meanwhile(`Asking ${agent.name}…`);
       const [version, account] = await Promise.all([
@@ -115,7 +116,7 @@ const everyAgents: Readonly<Record<string, SlashCommand>> = {
     description: "Read or change the agent's own settings, which apply outside apack too",
     usage: 'get <key> | set <key> <value>',
     async run(text, { session: id }) {
-      const session = sessionById(id)!;
+      const session = sessionInPlace(id);
       const { config } = providerOf(session.provider);
       const [, key] = /^get\s+(\S+)$/.exec(text) ?? [];
       if (key) {
@@ -201,7 +202,7 @@ const everyAgents: Readonly<Record<string, SlashCommand>> = {
   'skills': {
     description: "List the agent's own skills and commands",
     async run(_text, { session: id, meanwhile, signal }) {
-      const session = sessionById(id)!;
+      const session = sessionInPlace(id);
       meanwhile(`Asking ${providerOf(session.provider).name}…`);
       const { skills, without } = await skillsOf(session, signal);
       const lines = skills.map(({ name, description }) => lineOf(`/${name}`, description));
@@ -230,7 +231,7 @@ const everyAgents: Readonly<Record<string, SlashCommand>> = {
     usage: '[session | title]',
     async run(named, place) {
       const { thread, session: id, show } = place;
-      const session = sessionById(id)!;
+      const session = sessionInPlace(id);
       const agent = providerOf(session.provider);
       const cwd = folderOf(session);
       if (!named) return listed(agent, await agent.sessions.list({ cwd, limit: 50 }));
@@ -263,7 +264,7 @@ const everyAgents: Readonly<Record<string, SlashCommand>> = {
     async run(text, { session: id, meanwhile, signal }) {
       const words = wordsIn(text);
       if (words.some((word) => word !== 'all' && word !== 'no-limit')) throw new NotItsUsage();
-      const session = sessionById(id)!;
+      const session = sessionInPlace(id);
       const agent = providerOf(session.provider);
       const cwd = folderOf(session);
       const sessions = await agent.sessions.list({
@@ -301,7 +302,7 @@ const everyAgents: Readonly<Record<string, SlashCommand>> = {
     async run(text, { thread, session: id, meanwhile }) {
       const named = pullRequestNamed(text);
       if (text && !named) throw new NotItsUsage();
-      const folder = folderOf(sessionById(id)!);
+      const folder = folderOf(sessionInPlace(id));
       if (!folder) return 'This thread has no folder yet.';
       meanwhile('Reading the pull request…');
       const read = await pullRequestAsMarkdown(await realPathOf(folder), named);
@@ -316,7 +317,7 @@ const everyAgents: Readonly<Record<string, SlashCommand>> = {
     description: 'Give the agent access to another folder',
     usage: '<folder> [--remember]',
     async run(text, { session: id }) {
-      const session = sessionById(id)!;
+      const session = sessionInPlace(id);
       const typed = text.replace(REMEMBER, '').trim();
       if (!typed) throw new NotItsUsage();
       const folder = folderTyped(typed, folderOf(session));
@@ -340,7 +341,7 @@ const everyAgents: Readonly<Record<string, SlashCommand>> = {
     usage: '<folder>',
     run(typed, { thread, session: id, show }) {
       if (!typed) throw new NotItsUsage();
-      const session = sessionById(id)!;
+      const session = sessionInPlace(id);
       const folder = folderTyped(typed, folderOf(session));
       const whatElse = 'The folder is open in Code too, so new threads work there as well.';
       return transact(() => {

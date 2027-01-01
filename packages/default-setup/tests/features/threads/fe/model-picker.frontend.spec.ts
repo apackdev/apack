@@ -23,13 +23,13 @@ interface Given {
   chosen?: Partial<Chosen>;
   found?: FoundModels;
   note?: string;
-  isWorking?: boolean;
-  /** What is set for new threads */
+  /** What is set for new threads, and what they start with where that is something else */
   set?: object;
+  starts?: object;
 }
 
-async function open({ chosen = {}, found = CLAUDE_MODELS, note, isWorking = false, set = {} }: Given = {}) {
-  ofNewThreads.now = set;
+async function open({ chosen = {}, found = CLAUDE_MODELS, note, set = {}, starts = set }: Given = {}) {
+  ofNewThreads.now = starts;
   const settings = fakeSettings({ features: { 'default-setup/agents': { agents: { [CLAUDE_CODE.id]: { mode: 'plan', ...set } } } } });
   startFeTestRuntime({ settings });
   const choices: Choice[] = [];
@@ -38,7 +38,6 @@ async function open({ chosen = {}, found = CLAUDE_MODELS, note, isWorking = fals
     chosen: { ...CHOSEN, ...chosen } as Chosen | undefined,
     found,
     note,
-    isWorking,
     onLook: look,
     onChoose: (choice: Choice) => choices.push(choice),
   });
@@ -139,11 +138,19 @@ it('turns fast mode on and off where the model has it, and says why it can not',
   expect(offered()).not.toContain('Fast mode');
 });
 
-it('says from when on it holds while the agent is at work, and what is to be said of the models', async () => {
-  const { props } = await open({ isWorking: true });
+it('turns fast mode off also where the agent can’t use it any more', async () => {
+  const { choices } = await open({ chosen: { fast: true }, found: { ...CLAUDE_MODELS, withoutFast: 'It needs a paid plan.' } });
+  await openMenu(button());
+  expect([checked(), disabled(), descriptions().at(-1)]).toEqual([['Fake 5', 'Fast mode'], [], 'It needs a paid plan.']);
+  await take('Fast mode');
+  expect(choices).toEqual([{ fast: false }]);
+});
+
+it('says from when on it holds while the agent is in a turn, and what is to be said of the models', async () => {
+  const { props } = await open({ chosen: { isInTurn: true } });
   await openMenu(button());
   expect(menu()).toMatch(/^From the next turn on/);
-  props.isWorking = false;
+  props.chosen = CHOSEN;
   props.found = { models: [] };
   props.note = 'Asking Claude Code for its models…';
   await nextTick();
@@ -162,6 +169,25 @@ it('says by a right click on which one new threads start with this agent, and le
   expect(written()).toEqual([['agents', 'claude-code'], { mode: 'plan', model: 'fake' }]);
   expect(choices).toEqual([]);
   expect(shown()).toBe('Mini 5 Medium');
+});
+
+it.each<[string, string, FoundModels, string]>([
+  ['their model has none', 'mini', CLAUDE_MODELS, 'Mini 5 has no fast mode.'],
+  ['the agent can’t use it any more', 'fake', { ...CLAUDE_MODELS, withoutFast: 'It needs a paid plan.' }, 'It needs a paid plan.'],
+])('shows that fast mode is set for new threads, and turns it off, also where %s', async (_, model, found, why) => {
+  const { settings } = await open({ found, set: { fast: true }, starts: { model, fast: false } });
+  await rightClick(button());
+  expect([checked(), disabled(), descriptions().at(-1)]).toEqual([['As set in Claude Code', 'Fast mode'], [], why]);
+  await take('Fast mode');
+  expect(settings.updates.map(({ value }) => value)).toEqual([{ mode: 'plan', fast: false }]);
+});
+
+it('leaves out of what is set for new threads what another model has not got, whether that holds or not', async () => {
+  const set = { effort: 'max', fast: true };
+  const { settings } = await open({ set, starts: { model: 'mini', effort: 'max', isEffortChosen: true, fast: false } });
+  await rightClick(button());
+  await take('Mini 5');
+  expect(settings.updates.map(({ value }) => value)).toEqual([{ mode: 'plan', model: 'mini' }]);
 });
 
 it('leaves all of that to the agent again for new threads', async () => {

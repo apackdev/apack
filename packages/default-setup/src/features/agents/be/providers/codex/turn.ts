@@ -187,6 +187,7 @@ function converse(server: AppServer, { id: threadId, model: opened }: RunningThr
     made = '';
     problem = undefined;
     const now = settings();
+    sink.begins();
     reviewer = now.approvals;
     isPlanning = now.planning;
     try {

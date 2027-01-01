@@ -58,11 +58,22 @@ export async function modelsIn(folder: SessionFolder | undefined): Promise<Found
   const shown = offer.models.filter(({ id, hidden }) => !hidden || id === own);
   const isListed = own === undefined || shown.some(({ id }) => id === own);
   return {
-    models: [...shown, ...(isListed ? [] : [{ id: own }])].map((model) => modelOf(offer, model)),
+    models: [...shown, ...(isListed ? [] : [unlisted(own, shown)])].map((model) => modelOf(offer, model)),
     ...(own !== undefined && { own }),
     ...(!offer.hasFast && { withoutFast: NO_FAST }),
   };
 }
+
+/**
+ * What a model is offered with that is configured and that Codex doesn't list, such as one of a server of its user's own. Which efforts
+ * it has nobody says, and Codex asks it on whichever it is told: here on those that all of the others have
+ */
+const unlisted = (id: string, [first, ...others]: CodexModel[]): CodexModel => ({
+  id,
+  supportedReasoningEfforts: (first?.supportedReasoningEfforts ?? []).filter(({ reasoningEffort }) =>
+    others.every((other) => effortsOf(other).includes(reasoningEffort)),
+  ),
+});
 
 function modelOf(offer: Offer, model: CodexModel): AgentModel {
   const { id, displayName, description } = model;
@@ -88,7 +99,10 @@ function effortOf({ effort }: Offer, model: CodexModel): string | undefined {
   return effortsOf(model).includes(effort) ? effort : undefined;
 }
 
-/** How fast a model is to answer where nobody chose, as its terminal has it. One that isn't listed may have any speed */
+/**
+ * How fast a model is to answer where nobody chose, as its terminal has it. One that isn't listed is told whatever is configured, for
+ * Codex leaves out itself what it doesn't know that to have
+ */
 function speedOf({ speed, hasFast }: Offer, model: CodexModel | undefined): string | null {
   if (speed === SLOW) return SLOW;
   const wanted = speed ?? model?.defaultServiceTier ?? USUAL;
@@ -107,7 +121,8 @@ export function runOf(offer: Offer, chosen: { model?: string; effort?: string; f
     runsOn: {
       model: chosen.model,
       effort: chosen.effort ?? known,
-      fast: serviceTier === FAST,
+      // Of one that isn't listed nobody knows what came of it
+      ...((model || chosen.fast !== undefined) && { fast: serviceTier === FAST }),
       ...(why !== undefined && { withoutFast: why }),
     },
   };

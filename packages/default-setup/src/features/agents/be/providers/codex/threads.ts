@@ -128,7 +128,8 @@ export async function readThread(ref: string): Promise<SessionTranscript | undef
     reply: textsOf(items.filter(({ type }) => type === 'agentMessage' || type === 'plan')).join('\n\n'),
     ...(startedAt && { at: startedAt * 1000 }),
   }));
-  return { ...summaryOf(thread), turns: turns.filter(({ user, reply }) => user || reply) };
+  const { model } = thread;
+  return { ...summaryOf(thread), ...(model && { model }), turns: turns.filter(({ user, reply }) => user || reply) };
 }
 
 export async function renameThread(ref: string, title: string): Promise<void> {

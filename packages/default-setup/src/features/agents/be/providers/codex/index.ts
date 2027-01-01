@@ -17,6 +17,7 @@ export const codexAgent: AgentProvider = {
   settings: codexSettings,
   atOnce: ['approvals'],
   modes: codexModes,
+  endsWithPlan: true,
   namedIn,
   doesWithout: 'leaves out the instructions and rules there too',
   start: startTurn,

@@ -17,14 +17,20 @@ export async function findModels(session: SessionMakings, signal: AbortSignal): 
   transact(() => keepModels({ provider, folder: folder?.cwd, found }));
 }
 
+/** What is known of the models that an agent has in a folder */
+export interface KnownModels extends FoundModels {
+  /** It was not asked there lately. These are those that it has in another folder, or none, and what it can't have here is not known */
+  isFromElsewhere?: true;
+}
+
 /** What is known of the models that a session's agent has. Where it was asked in other folders alone, what it goes by there is left out */
-export function modelsFor(session: SessionMakings): FoundModels {
+export function modelsFor(session: SessionMakings): KnownModels {
   const said = modelsSaidBy(session.provider);
   const folder = folderOf(session);
   const here = said.find((each) => each.folder === folder);
   if (here) return here.found;
   const models = said[0]?.found.models ?? [];
-  return { models: models.map(({ effort: _effort, isFast: _isFast, ...model }) => model) };
+  return { models: models.map(({ effort: _effort, isFast: _isFast, ...model }) => model), isFromElsewhere: true };
 }
 
 /** What a session's agent is on */

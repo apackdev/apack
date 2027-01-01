@@ -4,17 +4,21 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { agentCommands } from '#features/agents/be/commands.ts';
 import { importSessions, type ImportOptions } from '#features/agents/be/import.ts';
+import type { AgentModel } from '#features/agents/be/provider.ts';
 import { findSession } from '#features/agents/be/repository.ts';
 import { modeNow } from '#features/agents/be/session-settings.ts';
 import { findNamed, startThreadWith, takeOver } from '#features/agents/be/sessions.ts';
 import { revert } from '#features/agents/be/turn-back.ts';
+import { agentViews } from '#features/agents/be/views.ts';
 import { shownMessage } from '#features/threads/be/chat-page.ts';
 import type { Message } from '#features/threads/entities.ts';
 import { transact } from '#generated/ears.ts';
 import { settingsOf } from '#generated/settings.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { threadQueries } from '#features/threads/be/repository/index.ts';
+import { askedOn } from '../../../_support/agent-programs.ts';
 import { agentsAtWork, takeTurn, toldTo } from './_support/agents-at-work.ts';
 import { AGENTS, chatWith, inThread, scope } from './_support/chats.ts';
 
@@ -25,10 +29,10 @@ const messagesIn = (thread: IdOf) => threadQueries.messages(thread) as Message[]
 
 describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))('$name', ({ provider }) => {
   /** Has a session made in a terminal, and answers what the agent calls it */
-  const elsewhere = async (texts: string[], cwd = work.folder) => {
+  const elsewhere = async (texts: string[], cwd = work.folder, settings?: Record<string, unknown>) => {
     let ref: string | undefined;
     for (const text of texts) {
-      const heard = await takeTurn(provider, cwd, text, { ref });
+      const heard = await takeTurn(provider, cwd, text, { ref, settings });
       await heard.ended;
       ref = heard.ref;
     }
@@ -76,6 +80,26 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       expect(threadOf(thread).lastMessageTimestamp).toBe(later);
       // Nobody knows how long the agent took, so nothing is said of that under its reply
       expect(shownMessage(messagesIn(thread)[2].id)?.took).toMatchObject({ startedAt: undefined, endedAt: later });
+    });
+
+    it('is shown on the model that it has before its first turn in the thread, which goes on with that', async () => {
+      const inFolder = { agent: provider.id, folder: work.folder };
+      await agentCommands.findModels(inFolder, scope);
+      const { models, own } = agentViews.models(inFolder);
+      const nameOf = ({ id, runs = id }: AgentModel) => runs;
+      const its = models.find(({ id }) => id === own)!;
+      const another = models.find((model) => nameOf(model) !== nameOf(its))!;
+      const session = await read(await elsewhere(['say one'], work.folder, { model: another.id }));
+      const thread = transact(() => startThreadWith(provider, session, 'Old'));
+      const shown = () => agentViews.chosen({ threadId: thread });
+      expect(shown()).toMatchObject({ model: another.id, isEffortChosen: false });
+      expect(shown()).not.toHaveProperty('isByItself');
+
+      const one = inThread(thread, provider);
+      one.say('say two');
+      await one.quiet();
+      expect(shown()).toMatchObject({ model: another.id });
+      expect(askedOn(work.agents).at(-1)).toMatchObject({ model: nameOf(another) });
     });
 
     it('is in the mode that new threads start in, and on the model that it has unless another was chosen for the thread', () => {

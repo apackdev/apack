@@ -53,15 +53,15 @@ export function startThreadWith(agent: AgentProvider, session: SessionTranscript
 }
 
 /** Has a thread that is unused hold what was said in a session, and go on with it. In the unit of whoever calls it */
-export function takeOver(id: AgentSession['id'], thread: IdOf, { ref, cwd, updatedAt, turns }: SessionTranscript): void {
+export function takeOver(id: AgentSession['id'], thread: IdOf, { ref, cwd, model, updatedAt, turns }: SessionTranscript): void {
   const { provider, settings: all } = sessionById(id)!;
   // It goes on with the model that it has, but where another was chosen here than new threads start with
   const ofNewThreads = settingsOfNewThreads(providerOf(provider));
   const settings = Object.fromEntries(
     Object.entries(all).filter(([name, value]) => !(name in MODEL_SETTINGS) || value !== ofNewThreads[name]),
   );
-  const unknown = { window: undefined, model: undefined, effort: undefined, fast: undefined };
-  changeSession(id, { ref, cwd, settings, worktreeOf: undefined, cut: undefined, ...unknown });
+  const unknown = { window: undefined, effort: undefined, fast: undefined };
+  changeSession(id, { ref, cwd, settings, model, worktreeOf: undefined, cut: undefined, ...unknown });
   let last: IdOf | undefined;
   for (const { ref: name, user, reply, at = updatedAt ?? Date.now() } of turns) {
     // Its start is left out, for how long it took isn't known

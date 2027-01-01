@@ -27,7 +27,7 @@ export function useSkills(where: () => Where, isLooking: () => boolean) {
 
   async function look(): Promise<void> {
     const here = key.value;
-    if (asked.has(here)) return;
+    if (here === undefined || asked.has(here)) return;
     asked.add(here);
     answers.set(here, await run.findSkills(place.value));
     asked.delete(here);
@@ -36,14 +36,14 @@ export function useSkills(where: () => Where, isLooking: () => boolean) {
     if (isNow) void look();
   });
 
-  const answer = computed(() => answers.get(key.value));
+  const answer = computed(() => (key.value === undefined ? undefined : answers.get(key.value)));
   const skills = computed((): SlashCommand[] =>
     answer.value?.ok ? answer.value.value.skills.map((skill) => ({ ...skill, detail: agent.value })) : [],
   );
 
   /** What is to be said of them: that they are not known yet, or which are missing and why */
   const note = computed(() => {
-    if (!answer.value) return asked.has(key.value) ? `Asking ${agent.value} for its skills…` : undefined;
+    if (!answer.value) return key.value !== undefined && asked.has(key.value) ? `Asking ${agent.value} for its skills…` : undefined;
     if (answer.value.ok) return answer.value.value.without;
     // The chat draws an error as Markdown, with a command in it as code. Here it is words alone
     return `Couldn't ask ${agent.value} for its skills: ${answer.value.failure.message.replaceAll('`', '')}`;
