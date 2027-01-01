@@ -3,6 +3,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { decodeNdjson } from '#features/code/be/utils/ndjson.ts';
+import { realPathOf } from '#features/code/be/utils/real-path.ts';
 import { eachAtMost } from '../../at-most.ts';
 import type { SessionAt, SessionSummary, SessionTranscript } from '../../provider.ts';
 import { nameFrom } from '../../session-name.ts';
@@ -16,7 +17,11 @@ interface SessionLine {
   uuid?: string;
   cwd?: string;
   timestamp?: string;
-  message?: { role?: string; content?: unknown };
+  message?: { role?: string; model?: string; content?: unknown };
+  /** It began no turn: it was said above the next message, and its model is given it with that */
+  queueTranscriptOnly?: boolean;
+  /** What it is of, where the user did not say it */
+  origin?: { kind?: string };
   /** Said by an agent that the session's own started */
   isSidechain?: boolean;
   /** Written by the CLI for the model, and nothing the user said */
@@ -35,18 +40,25 @@ export async function hasSession({ ref, cwd }: SessionPlace): Promise<boolean> {
   return (await fileAt(path.join(await folderFor(cwd), `${ref}.jsonl`))) !== undefined;
 }
 
-/** Whether the session still loads the reply: what was said before it was compacted, it no longer does */
-export async function hasReply({ ref, cwd }: SessionPlace, uuid: string): Promise<boolean> {
-  let has = false;
+/** A line of a session, by what the session calls it */
+export interface LoadedLine {
+  uuid: string;
+  /** Its model said it. What the CLI says in the model's place is none */
+  isReply: boolean;
+}
+
+/** What the session still loads, in order: what was said before it was compacted, it no longer does. Nothing where it is gone */
+export async function loadedOf({ ref, cwd }: SessionPlace): Promise<LoadedLine[]> {
+  let loaded: LoadedLine[] = [];
   try {
-    for await (const line of linesOf(path.join(await folderFor(cwd), `${ref}.jsonl`))) {
-      if (line.subtype === 'compact_boundary') has = false;
-      else if (line.type === 'assistant' && line.uuid === uuid) has = true;
+    for await (const { type, subtype, uuid, isSidechain, message } of linesOf(path.join(await folderFor(cwd), `${ref}.jsonl`))) {
+      if (subtype === 'compact_boundary') loaded = [];
+      else if (uuid && !isSidechain) loaded.push({ uuid, isReply: type === 'assistant' && message?.model !== '<synthetic>' });
     }
   } catch {
-    return false;
+    return [];
   }
-  return has;
+  return loaded;
 }
 
 export async function listSessions({ cwd, limit }: { cwd?: string; limit: number }): Promise<SessionSummary[]> {
@@ -59,12 +71,20 @@ export async function readSession(ref: string): Promise<SessionTranscript | unde
   const file = await findFile(ref);
   if (!file) return undefined;
   const turns: SessionTranscript['turns'] = [];
-  for await (const { type, uuid = '', message, timestamp, ...line } of linesOf(file.path)) {
+  /** What was said above the message that comes next */
+  let above: string[] = [];
+  for await (const line of linesOf(file.path)) {
+    const { type, uuid = '', message, timestamp } = line;
     if (line.isSidechain || line.isMeta || line.isCompactSummary) continue;
     const text = textOf(message?.content);
-    // What a tool answered is a line of the user's as well, with no text on it
-    if (type === 'user' && text && !text.startsWith('[Request interrupted by user')) {
-      turns.push({ ref: `${uuid}/`, user: text, reply: '', ...(timestamp && { at: Date.parse(timestamp) }) });
+    if (isOfUser(line) && text) {
+      if (line.queueTranscriptOnly) {
+        above.push(text);
+        continue;
+      }
+      const user = [...above, asSaid(text)].join('\n\n');
+      above = [];
+      turns.push({ ref: `${uuid}/`, user, reply: '', ...(timestamp && { at: Date.parse(timestamp) }) });
     }
     const turn = turns.at(-1);
     if (type !== 'assistant' || !turn) continue;
@@ -96,15 +116,17 @@ const projectsFolder = () => path.join(configFolder(), 'projects');
 const NAME_LENGTH = 200;
 
 /**
- * The folder the CLI keeps the sessions of `cwd` in, there or not: its path as a name. A longer one is cut and ends in a
- * hash the CLI's documentation says nothing of, so that folder is found by where its sessions say they were started.
+ * The folder the CLI keeps the sessions of `cwd` in, there or not: the path that it really has, past any link, as a name. A
+ * longer one is cut and ends in a hash the CLI's documentation says nothing of, so that folder is found by where its sessions
+ * say they were started.
  */
 async function folderFor(cwd: string): Promise<string> {
-  const name = cwd.replace(/[^a-zA-Z0-9]/g, '-');
+  const real = await realPathOf(cwd);
+  const name = real.replace(/[^a-zA-Z0-9]/g, '-');
   const kept = name.slice(0, NAME_LENGTH);
   if (kept !== name) {
     for (const folder of await subfolders()) {
-      if (path.basename(folder).startsWith(`${kept}-`) && (await startFolderIn(folder)) === cwd) return folder;
+      if (path.basename(folder).startsWith(`${kept}-`) && (await startFolderIn(folder)) === real) return folder;
     }
   }
   return path.join(projectsFolder(), kept);
@@ -150,6 +172,20 @@ function orNone(error: NodeJS.ErrnoException): never[] {
 
 // ─── What is in them ─────────────────────────────────────────────────────────
 
+/**
+ * Whether a line has something that the user said. The CLI writes others in their name: what a tool answered, which has no text
+ * on it, that a turn was stopped, and what came of something that went on in the background
+ */
+const isOfUser = ({ type, message, origin }: SessionLine): boolean =>
+  type === 'user' && origin?.kind !== 'task-notification' && !textOf(message?.content).startsWith('[Request interrupted by user');
+
+/** A message as the user said it. Of one that called a command, the CLI keeps the name and the words after it each in a tag */
+function asSaid(text: string): string {
+  if (!/^<command-(name|message)>/.test(text)) return text;
+  const [name, words] = ['name', 'args'].map((tag) => new RegExp(`<command-${tag}>([^]*)</command-${tag}>`).exec(text)?.[1]);
+  return [name, words].filter(Boolean).join(' ');
+}
+
 /** A session's lines. One that is no JSON is the one the CLI was writing as it was ended */
 async function* linesOf(file: string): AsyncGenerator<SessionLine> {
   for await (const line of decodeNdjson(fs.createReadStream(file))) if (line.ok) yield line.value as SessionLine;
@@ -161,7 +197,7 @@ async function summaryOf({ ref, path: file, size, updatedAt }: SessionFile): Pro
   let title = await titleIn(file, size);
   for await (const line of linesOf(file)) {
     cwd ??= line.cwd;
-    if (line.type === 'user' && !line.isMeta) title ||= nameFrom(textOf(line.message?.content));
+    if (isOfUser(line) && !line.isMeta && !line.queueTranscriptOnly) title ||= nameFrom(asSaid(textOf(line.message?.content)));
     if (cwd && title) break;
   }
   return { ref, title: title || `Session ${ref.slice(0, 8)}`, cwd, updatedAt };

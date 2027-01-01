@@ -1,7 +1,9 @@
 // A chat with an agent as the app has it: what is said in it, its turns and what they ask, with a fake taking them.
 import { onTestFinished, vi } from 'vitest';
 import { settles, testRootEvents } from '@apackdev/sdk/testing';
-import { answer, changeSettings, send, stop, type SendArgs } from '#features/agents/be/agents.ts';
+import { changeSettings, send, type SendArgs } from '#features/agents/be/agents.ts';
+import { answer } from '#features/agents/be/answers.ts';
+import { stop } from '#features/agents/be/messages.ts';
 import type { AgentProvider } from '#features/agents/be/provider.ts';
 import { claudeCode } from '#features/agents/be/providers/claude-code/index.ts';
 import { codexAgent } from '#features/agents/be/providers/codex/index.ts';
@@ -22,17 +24,24 @@ export interface Agent {
   /** The settings with which it asks nothing, and those with which it asks before it changes a file */
   free: Record<string, unknown>;
   strict: Record<string, unknown>;
+  /** What it says where the model refuses what it is asked, and says `why` */
+  refusal: (why: string) => string;
 }
 
 /** Every agent the app has: what each of them has to do is asked of all of them */
 export const AGENTS: Agent[] = [
-  { provider: claudeCode, free: { permissionMode: 'bypassPermissions' }, strict: { permissionMode: 'default' } },
-  { provider: codexAgent, free: { sandbox: 'danger-full-access' }, strict: { sandbox: 'read-only' } },
+  {
+    provider: claudeCode,
+    free: { permissionMode: 'bypassPermissions' },
+    strict: { permissionMode: 'default' },
+    refusal: (why) => `API Error: 400 ${why}`,
+  },
+  { provider: codexAgent, free: { sandbox: 'danger-full-access' }, strict: { sandbox: 'read-only' }, refusal: (why) => why },
 ];
 
 /** What a command refuses with, as an error that says its kind */
 export const scope = {
-  refuse: (kind: string, message: string) => Object.assign(new Error(message), { kind }),
+  refuse: (kind: string, message: string, detail?: unknown) => Object.assign(new Error(message), { kind, detail }),
   signal: new AbortController().signal,
   progress: () => {},
 };
@@ -54,7 +63,8 @@ export function chatWith(work: AgentsAtWork, provider: AgentProvider, settings: 
 export function inThread(thread: IdOf, { id: agent }: AgentProvider) {
   return {
     thread,
-    say: (text: string, over: Partial<SendArgs> = {}) => send({ threadId: thread, agent, plan: false, text, ...over }, scope),
+    say: (text: string, over: Partial<SendArgs> = {}) =>
+      send({ threadId: thread, agent, plan: false, text, ...over }, { ...scope, client: 'window-1' }),
     stop: () => stop({ threadId: thread }),
     set: (change: Record<string, unknown>) => changeSettings({ threadId: thread, agent, change }, scope),
     session: () => findSession(thread, agent)!,
@@ -106,14 +116,14 @@ export function shownIn(thread: IdOf): string[] {
 }
 
 /** Closes the app and opens it again, as far as its agents can tell: no process of theirs is left by then */
-export async function restartApp({ fakes }: AgentsAtWork): Promise<void> {
+export async function restartApp({ agents }: AgentsAtWork): Promise<void> {
   onShutdown();
-  await allGone(fakes);
+  await allGone(agents);
   onInit();
 }
 
 /** Has something an agent does take until it is let go on */
-export function slowly(provider: AgentProvider, what: 'fork' | 'rollBack' | 'start'): () => void {
+export function slowly(provider: AgentProvider, what: 'fork' | 'start' | 'namedIn'): () => void {
   const { promise, resolve } = Promise.withResolvers<void>();
   const original = provider[what] as (...args: unknown[]) => Promise<never>;
   const spy = vi.spyOn(provider, what).mockImplementation(async (...args: unknown[]) => {
@@ -141,21 +151,48 @@ export function namesLate(provider: AgentProvider): { release: () => void } {
   return { release: resolve };
 }
 
+/** Has an agent read of what its turn is set to only once it is let, which is over when the app has done what comes of that */
+export function readsLate(provider: AgentProvider): () => Promise<void> {
+  const { promise, resolve } = Promise.withResolvers<void>();
+  const read: Array<Promise<void>> = [];
+  const { start } = provider;
+  const spy = vi.spyOn(provider, 'start').mockImplementation(async (...args) => {
+    const running = await start(...args);
+    const retune = () => {
+      const late = promise.then(() => running.retune());
+      read.push(late);
+      return late;
+    };
+    return { ...running, retune };
+  });
+  onTestFinished(() => {
+    resolve();
+    spy.mockRestore();
+  });
+  return async () => {
+    resolve();
+    await Promise.allSettled(read);
+    await new Promise((done) => setImmediate(done));
+  };
+}
+
 /** Has an agent leave nothing of a session that is cut: it fails with `why`, or has nothing of what is kept */
-export function failing(provider: AgentProvider, what: 'fork' | 'rollBack', why?: string): void {
-  const spy = vi.spyOn(provider, what);
+export function failing(provider: AgentProvider, why?: string): void {
+  const spy = vi.spyOn(provider, 'fork');
   if (why) spy.mockRejectedValue(new Error(why));
   else spy.mockResolvedValue(undefined);
   onTestFinished(() => void spy.mockRestore());
 }
 
-/** What the flows are told while `during` runs */
-export async function toldToFlows(during: () => Promise<unknown>): Promise<Array<{ name: string; payload: Record<string, unknown> }>> {
-  const told: Array<{ name: string; payload: Record<string, unknown> }> = [];
+/** The events of a type that features are told while `during` runs */
+export async function toldWhile<Told = unknown>(type: string, during: () => unknown): Promise<Told[]> {
+  const told: Told[] = [];
   const stopListening = testRootEvents.onSystemSend(({ event }) => {
-    if (event.type === 'FLOW_EVENT') told.push(event as unknown as (typeof told)[number]);
+    if (event.type === type) told.push(event as Told);
   });
   await during();
   stopListening();
   return told;
 }
+
+export const toldToFlows = (during: () => unknown) => toldWhile<{ name: string; payload: Record<string, unknown> }>('FLOW_EVENT', during);

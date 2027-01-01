@@ -8,6 +8,7 @@ import { claudeCode } from '#features/agents/be/providers/claude-code/index.ts';
 import { changeSession } from '#features/agents/be/repository.ts';
 import { takeBack } from '#features/agents/be/take-back.ts';
 import { cliService } from '#features/code/be/services/cli.ts';
+import { rememberTrust } from '#features/sourceControl/be/trust.ts';
 import type { Message } from '#features/threads/entities.ts';
 import { transact } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
@@ -71,7 +72,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     one.say('write b.txt changed then wait go');
     await settles(() => expect(folder.read('b.txt')).toBe('changed\n'));
     folder.write('a.txt', 'x'.repeat(10 * 1024 * 1024 + 1));
-    work.fakes.release('go');
+    work.agents.release('go');
     await one.quiet();
     const [{ content }] = diffsOf(one.thread);
     expect(linesOf(content)).toEqual({ 'b.txt': ['-committed', '+changed'] });
@@ -142,9 +143,9 @@ it("has nothing of what another agent's tools wrote in the same folder meanwhile
   await settles(() => expect(folder.read('one.txt')).toBe('changed\n'));
   other.say('write other.txt changed then write both.txt first then wait one then make made.txt made');
   await settles(() => expect(folder.read('both.txt')).toBe('first\n'));
-  work.fakes.release('other');
+  work.agents.release('other');
   await one.quiet();
-  work.fakes.release('one');
+  work.agents.release('one');
   await other.quiet();
 
   expect(changesIn(one.thread)).toEqual([{ 'both.txt': ['+changed'], 'one.txt': ['+changed'] }]);
@@ -176,6 +177,8 @@ it('is called by the names of its files, as far as they fit', async () => {
 it('is read in the worktree an agent made for itself, from its first turn on', async () => {
   const main = await repositoryFolder();
   main.write('b.txt', 'mine, in the checkout\n');
+  // What a new worktree names is not known before it is there, so one of any other repository is asked about first
+  rememberTrust(join(main.directory, '.git'));
   const one = chatWith(work, claudeCode, { permissionMode: 'bypassPermissions', worktree: true });
   transact(() => changeSession(one.session().id, { cwd: main.directory }));
   const worktree = folderAt(join(main.directory, '.claude', 'worktrees', 'its-own'));
@@ -187,7 +190,7 @@ it('is read in the worktree an agent made for itself, from its first turn on', a
     const at = copies.mock.calls.findIndex(([options]) => options?.cwd === worktree.directory);
     expect(copies.mock.settledResults[at]?.type).toBe('fulfilled');
   });
-  work.fakes.release('go');
+  work.agents.release('go');
   await one.quiet();
 
   expect(one.session()).toMatchObject({ cwd: worktree.directory, worktreeOf: main.directory });

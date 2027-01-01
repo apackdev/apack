@@ -34,7 +34,10 @@
           <span v-if="item.detail" class="max-w-24 shrink-0 truncate text-xs text-fg-muted">{{ item.detail }}</span>
         </div>
       </div>
-      <p v-else role="status" class="px-3 py-2 text-fg-subtle">{{ none }}</p>
+      <p v-else-if="!note" role="status" class="px-3 py-2 text-fg-subtle">{{ none }}</p>
+      <p v-if="note" role="status" class="shrink-0 px-3 py-2 text-xs text-fg-subtle" :class="items.length > 0 && 'border-t border-line'">
+        {{ note }}
+      </p>
     </div>
   </Teleport>
 </template>
@@ -68,6 +71,8 @@ const props = defineProps<{
   items: readonly Item[];
   /** What it says while there is nothing to list */
   none: string;
+  /** What it says below what it lists, and in the place of `none`: that more is looked for, or what is missing and why */
+  note?: string;
   /** For a list that another led to: what this one has, which leads back to it */
   heading?: string;
   /** The one that is marked at first, by its id: the first of them, where it isn't given */
@@ -77,22 +82,30 @@ const props = defineProps<{
 const emit = defineEmits<{
   choose: [item: Item];
   back: [];
-  /** With Escape, or by a press somewhere else. What was typed is left as it is */
-  close: [];
+  /** With Escape, or by a press somewhere else, as on the button that sends the text. What was typed is left as it is */
+  close: [by: 'escape' | 'press'];
 }>();
 
 const listId = useId();
 const panel = useTemplateRef('panel');
-const startOf = () =>
+const startIn = (items: readonly Item[], start?: string) =>
   Math.max(
-    props.items.findIndex(({ id }) => id === props.start),
+    items.findIndex(({ id }) => id === start),
     0,
   );
-const marked = ref(startOf());
-watch(
-  () => props.items,
-  () => (marked.value = startOf()),
-);
+const marked = ref(startIn(props.items, props.start));
+/**
+ * What was written as the mark was last put at the start. Until something else is, what comes or goes leaves the mark on what it
+ * is on. A start that comes itself takes it, unless the user has put it on another
+ */
+let written = props.editor.state.doc;
+watch([() => props.items, () => props.start], ([items, start], [before, startBefore]) => {
+  const { doc } = props.editor.state;
+  const isAnew = doc !== written || (start !== startBefore && marked.value === startIn(before, startBefore));
+  const stays = isAnew ? -1 : items.findIndex(({ id }) => id === before[marked.value]?.id);
+  written = doc;
+  void mark(stays < 0 ? startIn(items, start) : stays);
+});
 
 const place = ref({ left: 0, top: 0 });
 function putInPlace() {
@@ -103,7 +116,7 @@ function putInPlace() {
 }
 
 // Before it is painted, so it is never seen anywhere else
-watch(() => [props.at, props.items, props.heading], putInPlace, { flush: 'post' });
+watch(() => [props.at, props.items, props.heading, props.note], putInPlace, { flush: 'post' });
 
 // The text has the focus, so it is what tells a screen reader which one is marked
 const { dom } = props.editor.view;
@@ -136,7 +149,7 @@ const KEYS: Record<string, () => void> = {
   ArrowUp: () => void mark(marked.value - 1),
   Enter: choose,
   Tab: choose,
-  Escape: () => emit('close'),
+  Escape: () => emit('close', 'escape'),
 };
 
 function choose() {
@@ -154,7 +167,7 @@ function onKeydown(event: KeyboardEvent) {
 }
 
 function onPress({ target }: MouseEvent) {
-  if (!panel.value?.contains(target as Node)) emit('close');
+  if (!panel.value?.contains(target as Node)) emit('close', 'press');
 }
 
 onMounted(() => {

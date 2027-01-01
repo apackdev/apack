@@ -16,7 +16,8 @@ const cases: Array<[label: string, state: ToolsState, ...uses: Use[]]> = [
   ['Ran 3 tools', 'done', ['read'], ['run'], ['edit']],
   ['Ran 1 tool', 'done', [undefined]],
   ['Edited 2 files · 1 error', 'error', ['edit'], ['edit', 'error']],
-  ['Read 1 file · 1 tool stopped', 'done', ['read'], ['run', 'denied']],
+  ['Read 1 file · 1 tool stopped', 'done', ['read'], ['run', 'stopped']],
+  ['Ran 1 command · 2 tools denied', 'done', ['run', 'denied'], ['run'], ['fetch', 'denied']],
   ['Waiting to run 1 command', 'waiting', ['run', 'running']],
   ['Read 1 file · waiting to run 1 command', 'waiting', ['read'], ['run', 'running']],
   [

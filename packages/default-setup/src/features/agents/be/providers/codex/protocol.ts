@@ -5,31 +5,55 @@
 
 /** Each request by its method: what it takes, and what it answers */
 export interface CodexMethods {
-  'initialize': { takes: { clientInfo: { name: string; version: string }; capabilities: { experimentalApi: boolean } }; answers: unknown };
+  'initialize': {
+    takes: { clientInfo: { name: string; version: string }; capabilities: { experimentalApi: boolean } };
+    /** It calls itself what the app does, with its own version, before what says those of the system and the app: `apack/0.174.0 (…) …` */
+    answers: { userAgent: string };
+  };
   'thread/start': { takes: ThreadOptions & { cwd: string }; answers: ThreadOpened };
-  'thread/resume': { takes: ThreadOptions & { threadId: string }; answers: ThreadOpened };
-  'thread/fork': { takes: ThreadOptions & { threadId: string; cwd: string }; answers: ThreadOpened };
+  'thread/resume': { takes: ThreadOptions & { threadId: string; excludeTurns: true }; answers: ThreadOpened };
+  /** A copy of the thread, whose turns are called what they are in that. It ends with `lastTurnId`, where that is given */
+  'thread/fork': {
+    takes: ThreadOptions & { threadId: string; cwd: string; excludeTurns: true; lastTurnId?: string };
+    answers: ThreadOpened;
+  };
   'thread/read': { takes: { threadId: string; includeTurns: boolean }; answers: { thread: CodexThread } };
-  /** Drops the last turns of a thread it has open, by how many. The files they changed stay as they are */
-  'thread/rollback': { takes: { threadId: string; numTurns: number }; answers: unknown };
   /** A turn of the thread by itself, which is over once the thread is its summary */
   'thread/compact/start': { takes: { threadId: string }; answers: unknown };
   'thread/list': { takes: ThreadQuery; answers: { data: CodexThread[]; nextCursor?: string | null } };
   'thread/name/set': { takes: { threadId: string; name: string }; answers: unknown };
+  /** Has its model know of a message that begins no turn. It is in no turn that Codex reads back either, and calls no skill */
+  'thread/inject_items': { takes: { threadId: string; items: ModelMessage[] }; answers: unknown };
   'turn/start': { takes: TurnOptions & { threadId: string; input: UserInput[] }; answers: unknown };
   /** Answers once the turn is stopped, which `turn/completed` says as well */
   'turn/interrupt': { takes: { threadId: string; turnId: string }; answers: unknown };
+  /** Has a turn that goes on ask somebody else from here on. What it has asked stays with whoever it asked */
+  'turn/settings/update': {
+    takes: { threadId: string; turnId: string; approvalsReviewer: string };
+    answers: { status: 'applied' | 'targetUnavailable' };
+  };
   'account/read': {
     takes: { refreshToken: boolean };
     answers: { account?: { type?: string; email?: string } | null; requiresOpenaiAuth?: boolean };
   };
-  /** The configuration as it holds in a folder, every layer of it put together */
-  'config/read': { takes: { includeLayers: boolean; cwd?: string }; answers: { config?: Record<string, unknown> } };
+  /** The configuration as it holds in a folder, every layer of it put together, and each by itself where that is asked for */
+  'config/read': {
+    takes: { includeLayers: boolean; cwd?: string };
+    answers: { config?: Record<string, unknown>; layers?: ConfigLayer[] | null };
+  };
   'config/value/write': { takes: { keyPath: string; value: unknown; mergeStrategy: 'replace' }; answers: unknown };
   'model/list': { takes: { limit: number; includeHidden: boolean }; answers: { data: CodexModel[] } };
   /** For each of the folders, the skills it finds there */
   'skills/list': { takes: { cwds?: string[]; forceReload: boolean }; answers: { data: Array<{ skills?: CodexSkill[] }> } };
   'mcpServerStatus/list': { takes: { limit: number; detail: 'toolsAndAuthOnly' }; answers: { data: McpServer[] } };
+}
+
+/** What one file sets, or the folder of a repository that such a file would be in */
+export interface ConfigLayer {
+  name: { type: string; /** Where it is a repository's */ dotCodexFolder?: string };
+  config: Record<string, unknown>;
+  /** Why it isn't gone by, where it isn't */
+  disabledReason?: string | null;
 }
 
 interface CodexModel {
@@ -39,9 +63,17 @@ interface CodexModel {
   hidden?: boolean;
 }
 
-interface CodexSkill {
+export interface CodexSkill {
   name: string;
-  path?: string;
+  /** What it is for, as its model is told that */
+  description: string;
+  /** The same for a person, where whoever wrote it said so: in a file of its own, or else in the skill's */
+  interface?: { shortDescription?: string | null } | null;
+  shortDescription?: string | null;
+  /** Its file */
+  path: string;
+  /** Not where its user has switched it off */
+  enabled: boolean;
 }
 
 interface McpServer {
@@ -54,6 +86,9 @@ interface McpServer {
 export interface ThreadOptions {
   model?: string;
   sandbox: string;
+  /** Whether it asks at all, in the words of its user's configuration. Whoever opens a thread again with none has the one it had */
+  approvalPolicy?: unknown;
+  /** Who is asked */
   approvalsReviewer: string;
   /** Over the user's own configuration, by its keys */
   config: Record<string, unknown>;
@@ -98,7 +133,18 @@ export type SandboxPolicy =
   | { type: 'dangerFullAccess' };
 
 /** What a turn is told: text, or an image by its address, which may hold all of it (`data:`) */
-export type UserInput = { type: 'text'; text: string } | { type: 'image'; url: string };
+export type UserInput =
+  | { type: 'text'; text: string }
+  | { type: 'image'; url: string }
+  /** A skill whose text is to go with the words. It is found by `path` */
+  | { type: 'skill'; name: string; path: string };
+
+/** A message as the API of its models has it */
+export interface ModelMessage {
+  type: 'message';
+  role: 'user';
+  content: Array<{ type: 'input_text'; text: string }>;
+}
 
 /** A session, as Codex calls it */
 export interface CodexThread {
@@ -111,6 +157,11 @@ export interface CodexThread {
   updatedAt?: number;
   /** Oldest first, where they were asked for */
   turns?: CodexTurn[];
+  /** The thread whose agent started this one, for an agent of its own to work in */
+  parentThreadId?: string | null;
+  /** What that agent is called, and what it is for */
+  agentNickname?: string | null;
+  agentRole?: string | null;
 }
 
 export interface CodexTurn {
@@ -123,39 +174,59 @@ export interface CodexTurn {
 
 // ─── What it says of a turn ──────────────────────────────────────────────────
 
-/** Its notifications, by method. Each has the `threadId` it is of */
+/** Its notifications, by method. Each has the `threadId` it is of, but the first */
 interface Notifications {
-  'turn/started': { turn: { id: string } };
+  /** Of one that is new, or a copy: not of one that was there and is opened again */
+  'thread/started': { thread: { id: string; forkedFromId?: string | null } };
+  /** `rootTurnId` is its own id, or that of the turn it is work for, where an agent takes it that Codex started for that one */
+  'turn/started': { turn: { id: string; rootTurnId?: string | null } };
   'turn/completed': { turn: { id: string; status: 'completed' | 'interrupted' | 'failed'; error?: { message: string } | null } };
   'item/started': { item: CodexItem };
   'item/completed': { item: CodexItem };
   'item/agentMessage/delta': { itemId: string; delta: string };
   'item/reasoning/summaryTextDelta': { itemId: string; summaryIndex: number; delta: string };
   'item/reasoning/textDelta': { itemId: string; delta: string };
-  /** Sent as each of the model's answers is in, and again with the same counts: `last` is what the last one used */
-  'thread/tokenUsage/updated': {
-    turnId: string;
-    tokenUsage: { total: TokenCounts; last: TokenCounts; modelContextWindow?: number | null };
-  };
+  /** After each of the model's answers, and again where nothing more was used */
+  'thread/tokenUsage/updated': { turnId: string; tokenUsage: ThreadUsage };
   /** One of its requests waits for no answer any more: it had one, or the turn that asked is over */
   'serverRequest/resolved': { requestId: number };
   /** With `willRetry` it tries again by itself; otherwise the turn is about to end as failed */
-  'error': { error: { message: string }; willRetry?: boolean };
+  'error': { error: { message: string; codexErrorInfo?: CodexErrorKind | null }; willRetry?: boolean };
 }
+
+/** Of an error: a name, or one with what the model's API answered where a request to it failed */
+export type CodexErrorKind = string | { [name: string]: { httpStatusCode?: number | null } };
 
 export type CodexNotification = { [Method in keyof Notifications]: { method: Method; params: Notifications[Method] } }[keyof Notifications];
 
+export interface ThreadUsage {
+  /** Since the thread began, and for a copy since the first did. Once it no longer fits its model, only that it is full */
+  total: TokenCounts;
+  /** For the last answer. Once the thread was shortened, only how long that left it */
+  last: TokenCounts;
+  /** How much its model can be told at once */
+  modelContextWindow?: number | null;
+}
+
 export interface TokenCounts {
+  /** All below, or by itself where that is all it says */
+  totalTokens: number;
   /** `cachedInputTokens` of them from the cache */
   inputTokens: number;
-  cachedInputTokens?: number;
+  cachedInputTokens: number;
   /** `reasoningOutputTokens` of them thought, and not said */
   outputTokens: number;
-  reasoningOutputTokens?: number;
+  reasoningOutputTokens: number;
 }
 
 /** What a turn says or does. Others there are, which nothing here reads: the user's message, a train of thought */
-export type CodexItem = MessageItem | ToolItem;
+export type CodexItem = MessageItem | ToolItem | CompactionItem;
+
+/** It shortens the thread to a summary, from the item's start to its end */
+interface CompactionItem {
+  type: 'contextCompaction';
+  id: string;
+}
 
 interface MessageItem {
   type: 'agentMessage' | 'plan';
@@ -207,6 +278,19 @@ interface Requests {
   'item/fileChange/requestApproval': { itemId: string; reason?: string | null; grantRoot?: string | null };
   /** Its model's own questions, and those of a tool it was given */
   'item/tool/requestUserInput': { itemId: string; questions: CodexQuestion[] };
+  /**
+   * What an MCP server asks of its user: fields to fill in, or a link to open. Codex itself asks so too whether a tool of one may
+   * be used, where that doesn't say that it only reads
+   */
+  'mcpServer/elicitation/request': { serverName: string; message: string; _meta?: ToolApproval | object | null };
+}
+
+/** What says that it is Codex that asks, for a tool of the server */
+export interface ToolApproval {
+  codex_approval_kind: 'mcp_tool_call';
+  tool_name: string;
+  /** What the tool is to be given */
+  tool_params?: Record<string, unknown>;
 }
 
 export type CodexRequest = { [Method in keyof Requests]: { method: Method; id: number; params: Requests[Method] } }[keyof Requests];
@@ -216,6 +300,7 @@ export const UNANSWERED: { readonly [Method in keyof Requests]: object } = {
   'item/commandExecution/requestApproval': { decision: 'decline' },
   'item/fileChange/requestApproval': { decision: 'decline' },
   'item/tool/requestUserInput': { answers: {} },
+  'mcpServer/elicitation/request': { action: 'decline' },
 };
 
 export interface CodexQuestion {

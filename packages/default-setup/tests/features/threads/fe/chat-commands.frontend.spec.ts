@@ -1,13 +1,20 @@
 // What the chat does by keys, whatever in the window has the focus. The threads used last and the tabs, which have keys too,
 // are held beside the rest of what they do (`recent-threads`, `thread-tabs`), and that a key is heard in the middle of a
 // message in the app: tests/e2e/ui/chat-bar.spec.ts
-import { leaveNothing, openThreads, thread } from '../../../_support/threads-window.ts';
+import { leaveNothing, openThreads, storedAs, thread } from '../../../_support/threads-window.ts';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { TiptapEditorHTMLElement } from '@tiptap/core';
 import { settles } from '@apackdev/sdk/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 import Chat from '#features/threads/fe/chat/chat.vue';
 import ThreadTabs from '#features/threads/fe/components/ThreadTabs.vue';
-import { chatCommands } from '#features/threads/be/repository/index.ts';
+import { addSession, addTurn, sessionsOf, turnsOf } from '#features/agents/be/repository.ts';
+import { chatCommands, threadQueries } from '#features/threads/be/repository/index.ts';
+import { transact, update } from '#generated/ears.ts';
+import { settingsOf } from '#generated/settings.ts';
 import { button, press } from '../../../_support/page.ts';
 
 afterEach(() => {
@@ -243,6 +250,59 @@ describe('dictating', () => {
       vi.useRealTimers();
     }
   });
+});
+
+it.each(['new', 'clear'])('starts another chat with /%s, with the agent and in the folder of the one that is open', async (name) => {
+  // Another agent than new threads are with
+  settingsOf('agents').set({ path: ['defaultAgent'], value: 'claude-code' });
+  const { id } = await openChat();
+  const folder = await mkdtemp(join(tmpdir(), 'chat-'));
+  transact(() => {
+    addSession({ thread: id, provider: 'codex', cwd: folder });
+    update(id, { agent: 'codex' });
+  });
+  await settles(() => button('Codex'));
+  const { editor } = document.querySelector<TiptapEditorHTMLElement>('.ProseMirror')!;
+  editor!.view.focus();
+  editor!.commands.setContent(`/${name} Look at the ${name} tides`);
+  await press('Enter');
+  await settles(() => expect(isThere('[aria-label="Release, open artifacts"]')).toBe(false));
+  expect(editor!.getText()).toBe(`Look at the ${name} tides`);
+  button('Codex');
+
+  await press('Enter');
+  const started = await settles(() => storedAs(`Look at the ${name} tides`));
+  expect(started.agent).toBe('codex');
+  expect(sessionsOf(started.id)).toMatchObject([{ provider: 'codex', cwd: folder }]);
+  expect(threadQueries.messages(id)).toEqual([]);
+  // Nothing of it goes on in the folder: this test run has no Codex
+  await settles(() => expect(turnsOf(started.id)).toMatchObject([{ state: 'failed' }]));
+  await rm(folder, { recursive: true });
+});
+
+it.each([
+  ['is to ask for one with the first message', false],
+  ['waits to be told one', true],
+])('starts a chat with /new that asks for its folder, where the one that is open %s', async (_, isWaiting) => {
+  const open = await mkdtemp(join(tmpdir(), 'chat-'));
+  settingsOf('code').set({ path: ['defaultBaseDirectory'], value: open });
+  const { id } = await openChat();
+  transact(() => {
+    const session = addSession({ thread: id, provider: 'codex', ...(!isWaiting && { asksFolder: true }) });
+    update(id, { agent: 'codex', ...(isWaiting && { turn: addTurn({ thread: id, session, state: 'waiting', requests: [] }) }) });
+  });
+  await settles(() => button('Codex'));
+  const { editor } = document.querySelector<TiptapEditorHTMLElement>('.ProseMirror')!;
+  editor!.view.focus();
+  editor!.commands.setContent('/new Look at the tides');
+  await press('Enter');
+  await settles(() => expect(editor!.getText()).toBe('Look at the tides'));
+  await press('Enter');
+  const started = await settles(() => storedAs('Look at the tides'));
+  expect(turnsOf(started.id)).toMatchObject([{ state: 'waiting' }]);
+  expect(sessionsOf(started.id)).toMatchObject([{ provider: 'codex' }]);
+  expect(sessionsOf(started.id)[0].cwd).toBeUndefined();
+  await rm(open, { recursive: true });
 });
 
 it('shows the person around when they ask for it in the search', async () => {

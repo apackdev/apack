@@ -2,24 +2,45 @@
 // made it is over, and what the user answers is told in another: the app's turn is as many of the server's as that takes.
 import { createLogger } from '@apackdev/sdk/events';
 import type { RunningTurn, SessionAt, SessionInput, TurnEnd, TurnImage, TurnInput, TurnSink } from '../../provider.ts';
-import { connect, type AppServer } from './app-server.ts';
-import type { CodexItem, CodexNotification, CodexRequest, TokenCounts, TurnOptions, UserInput } from './protocol.ts';
-import { answerWithoutAsking, requestFor, resultOf } from './requests.ts';
+import { connect, type AppServer, type Asker } from './app-server.ts';
+import { delayOf } from './delays.ts';
+import { reasonIn } from './failures.ts';
+import {
+  UNANSWERED,
+  type CodexItem,
+  type CodexNotification,
+  type CodexRequest,
+  type ModelMessage,
+  type TurnOptions,
+  type UserInput,
+} from './protocol.ts';
+import { asksNothing, requestFor, resultOf, wantedByServer } from './requests.ts';
 import { sandboxPolicyOf, type CodexSettings } from './settings.ts';
+import { saidTo } from './skills.ts';
 import { openThread, reopenThread, type RunningThread } from './threads.ts';
 import { createToolReader, isTool } from './tools.ts';
+import { createTokenCounter } from './usage.ts';
 
 const logger = createLogger('codex');
 
 /** What a plan is asked about as, beside what the server asks, which it numbers */
 const PLAN = 'plan';
 
+/**
+ * Has it take the turn up. A `$` and a name call the skill of that name anywhere in what a turn says, and nowhere in what was put
+ * into its thread before that, so there goes all that its user did not type. Where they typed nothing, the turn says the last of
+ * it, for Codex lists no thread in which nothing was said: but not where that has the sign
+ */
 export async function startTurn(turn: TurnInput, sink: TurnSink): Promise<RunningTurn> {
   const server = await connect();
   const thread = await openThread(server, turn, sink);
+  const { text, skill } = await saidTo(server, turn);
+  const above = [thread.isNew ? turn.history : turn.unheard, turn.attached, text].filter((each) => each !== undefined && each !== '');
+  const isTyped = text !== '' && !turn.composed;
+  const said = isTyped || !above.at(-1)?.includes('$') ? above.pop() : undefined;
   const conversation = converse(server, thread, turn, sink, turn.plan);
-  const before = thread.isNew ? turn.history : turn.unheard;
-  await conversation.say([textInput(before ? `${before}\n\n${turn.text}` : turn.text), ...turn.images.map(imageInput)]);
+  const input = [...(skill ? [skill] : []), ...(said === undefined ? [] : [textInput(said)]), ...turn.images.map(imageInput)];
+  await conversation.say(input, above.join('\n\n'));
   return conversation;
 }
 
@@ -35,7 +56,8 @@ export async function compact(session: SessionAt, sink: TurnSink): Promise<Runni
 interface Conversation extends RunningTurn {
   /** Has the server start a turn. Rejects where it does not take it up */
   begin(start: () => Promise<unknown>): Promise<void>;
-  say(input: UserInput[]): Promise<void>;
+  /** Has it start one that says this, once it has put what is to stand above that into the thread */
+  say(input: UserInput[], above?: string): Promise<void>;
 }
 
 /** Hears the thread to the end of the app's turn, and tells it what the user answers */
@@ -48,12 +70,13 @@ function converse(
 ): Conversation {
   const settings = () => session.settings() as unknown as CodexSettings;
   const tools = createToolReader(sink);
-  const count = createTokenCounter(sink);
   /** What the server calls its turns so far, by which this one is dropped from the thread again */
   const turns: string[] = [];
-  /** The one that goes on, and whether one was asked for that is still to start */
+  /** The one that goes on, and what is over once one that was asked for has started */
   let current: string | undefined;
-  let starting = false;
+  let starting: PromiseWithResolvers<void> | undefined;
+  /** Who it was last told decides on what the sandbox doesn't allow */
+  let reviewer: string | undefined;
   let stopped = false;
   let over = false;
   let planning = plan;
@@ -83,8 +106,12 @@ function converse(
     }
   };
 
+  const startIsOver = () => {
+    starting?.resolve();
+    starting = undefined;
+  };
   const begun = (turnId: string) => {
-    starting = false;
+    startIsOver();
     current = turnId;
     turns.push(turnId);
     sink.turn(turns.join(','));
@@ -94,7 +121,7 @@ function converse(
   const completed = (status: 'completed' | 'interrupted' | 'failed', error = problem) => {
     current = undefined;
     if (status === 'interrupted') end({ outcome: 'stopped' });
-    else if (status === 'failed') fail(error ?? "Codex didn't say what went wrong");
+    else if (status === 'failed') fail(error ? reasonIn(error) : "Codex didn't say what went wrong");
     else if (planning && made && !stopped) {
       asked.set(PLAN, PLAN);
       sink.request(PLAN, { kind: 'plan', plan: made });
@@ -103,6 +130,7 @@ function converse(
 
   const itemDone = (item: CodexItem) => {
     if (isTool(item)) tools.completed(item);
+    else if (item.type === 'contextCompaction') sink.delayed();
     else if (item.type === 'plan') made = item.text.trim();
     // A model that does not stream says it here, and nowhere before
     else if (item.type === 'agentMessage' && !streamed.has(item.id) && item.text) sink.text(item.text, item.id);
@@ -123,49 +151,58 @@ function converse(
       case 'item/reasoning/textDelta':
         return sink.thinking(params.delta, params.itemId);
       case 'item/started':
+        sink.delayed(params.item.type === 'contextCompaction' ? { kind: 'compacting' } : undefined);
         if (isTool(params.item)) tools.started(params.item);
         return;
       case 'item/completed':
         return itemDone(params.item);
-      case 'thread/tokenUsage/updated':
-        if (params.turnId === current) count(params.tokenUsage);
-        return;
       case 'serverRequest/resolved':
         // One the user answered is not waited for any more by then
         if (asked.delete(String(params.requestId))) sink.withdrawn(String(params.requestId));
         return;
-      case 'error':
-        if (!params.willRetry) problem = params.error.message;
-        else logger.info('Codex tries again', { threadId, error: params.error.message });
+      case 'error': {
+        const { message, codexErrorInfo } = params.error;
+        if (!params.willRetry) return void (problem = message);
+        logger.info('Codex tries again', { threadId, error: message });
+        return sink.delayed(delayOf(codexErrorInfo));
+      }
     }
   };
 
-  const ask = (request: CodexRequest) => {
+  const ask = (request: CodexRequest, by: Asker) => {
     // It was on its way when the user stopped the turn, and is over with it
     if (stopped) return;
-    const standing = answerWithoutAsking(request, settings());
-    if (standing) return server.answer(request.id, standing);
+    const wanted = wantedByServer(request);
+    if (wanted) sink.unasked(wanted);
+    if (wanted || asksNothing(request)) return server.answer(request.id, UNANSWERED[request.method]);
     asked.set(String(request.id), request);
-    sink.request(String(request.id), requestFor(request, tools.filesOf));
+    sink.request(String(request.id), requestFor(request, by, tools.itemOf));
   };
 
-  const forget = server.listen(threadId, { heard, asked: ask, gone: fail });
+  const forget = server.listen(threadId, { heard, used: createTokenCounter(sink), asked: ask, gone: fail });
   sink.session({ ref: threadId, cwd: session.cwd, model: runsOn.model });
 
   const begin = async (start: () => Promise<unknown>) => {
-    starting = true;
+    starting = Promise.withResolvers();
     made = '';
     problem = undefined;
     try {
       await start();
     } catch (error) {
-      starting = false;
+      startIsOver();
       if (turns.length === 0) forget();
       throw error;
     }
   };
-  const say = (input: UserInput[]) =>
-    begin(() => server.request('turn/start', { threadId, input, ...optionsOf(session, settings(), runsOn, planning) }));
+  const say = (input: UserInput[], above?: string) => {
+    const now = settings();
+    reviewer = now.approvals;
+    return begin(async () => {
+      const options = optionsOf(session, now, runsOn, planning);
+      if (above) await server.request('thread/inject_items', { threadId, items: [messageOf(above)] });
+      await server.request('turn/start', { threadId, input, ...options });
+    });
+  };
 
   return {
     begin,
@@ -179,6 +216,23 @@ function converse(
       const words = answer.kind === 'plan' && planning ? answer.words : undefined;
       say([textInput(words || 'Approved. Implement the plan now.')]).catch((error: Error) => fail(error.message));
     },
+    async retune() {
+      await starting?.promise;
+      const { approvals } = settings();
+      const turnId = current;
+      // With none of the server's turns going on, the next one starts with it
+      if (!turnId || approvals === reviewer) return;
+      const before = reviewer;
+      reviewer = approvals;
+      try {
+        const { status } = await server.request('turn/settings/update', { threadId, turnId, approvalsReviewer: approvals });
+        if (status !== 'applied' && turnId === current) throw new Error(`Codex says of the turn: ${status}`);
+      } catch (error) {
+        // Unless it was told of another since
+        if (reviewer === approvals) reviewer = before;
+        throw error;
+      }
+    },
     stop() {
       stopped = true;
       if (current) void interrupt(current);
@@ -187,6 +241,7 @@ function converse(
   };
 }
 
+const messageOf = (text: string): ModelMessage => ({ type: 'message', role: 'user', content: [{ type: 'input_text', text }] });
 const textInput = (text: string): UserInput => ({ type: 'text', text });
 const imageInput = ({ mimeType, data }: TurnImage): UserInput => ({ type: 'image', url: `data:${mimeType};base64,${data}` });
 
@@ -215,30 +270,5 @@ function optionsOf(
         settings: { model, reasoning_effort: effort || null, developer_instructions: null },
       },
     }),
-  };
-}
-
-/** Counts what the turn used, from counts that run from the start of the thread */
-function createTokenCounter(sink: Pick<TurnSink, 'usage'>) {
-  let before: Required<TokenCounts> | undefined;
-  return ({ total, last, modelContextWindow: max }: { total: TokenCounts; last: TokenCounts; modelContextWindow?: number | null }) => {
-    before ??= {
-      inputTokens: total.inputTokens - last.inputTokens,
-      cachedInputTokens: (total.cachedInputTokens ?? 0) - (last.cachedInputTokens ?? 0),
-      outputTokens: total.outputTokens - last.outputTokens,
-      reasoningOutputTokens: (total.reasoningOutputTokens ?? 0) - (last.reasoningOutputTokens ?? 0),
-    };
-    const cacheRead = (total.cachedInputTokens ?? 0) - before.cachedInputTokens;
-    const reasoning = (total.reasoningOutputTokens ?? 0) - before.reasoningOutputTokens;
-    const tokens = last.inputTokens + last.outputTokens;
-    sink.usage({
-      tokens: {
-        input: total.inputTokens - before.inputTokens - cacheRead,
-        output: total.outputTokens - before.outputTokens,
-        cacheRead,
-        ...(reasoning > 0 && { reasoning }),
-      },
-      ...(max && { window: { tokens, max, percentage: Math.round((tokens / max) * 100) } }),
-    });
   };
 }

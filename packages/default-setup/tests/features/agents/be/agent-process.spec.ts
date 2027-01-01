@@ -1,8 +1,8 @@
 // The process an agent is, with Node standing in for the CLI: how each way it can end reaches whoever started it
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises';
+import { homedir, tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { describeEnd, runAgent, startAgent, type AgentProcess } from '#features/agents/be/agent-process.ts';
 import type { AgentIdentity } from '#features/agents/be/programs.ts';
 import { settingsOf } from '#generated/settings.ts';
@@ -10,7 +10,7 @@ import { settingsOf } from '#generated/settings.ts';
 const node: AgentIdentity = {
   id: 'node',
   name: 'Node',
-  program: { command: 'node', places: { win32: [], unix: [] }, install: 'brew install node', signIn: 'node --sign-in' },
+  program: { command: 'node', places: { win32: [], unix: [] }, oldest: '24.0.0', install: 'brew install node', signIn: 'node --sign-in' },
 };
 
 beforeEach(() => {
@@ -19,6 +19,9 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllEnvs();
 });
+
+/** Says where it is, for in the folder that the app happens to run in it could find what a repository names */
+const WHERE = ['-e', 'console.log(JSON.stringify(process.cwd()))'];
 
 /** Every value it says, to its end */
 async function allOf(lines: AsyncIterable<unknown>): Promise<unknown[]> {
@@ -33,6 +36,10 @@ describe('an agent run once', () => {
 
   it('answers with what it printed', async () => {
     await expect(runAgent(node, ['-e', "console.log('1.2.3')"])).resolves.toBe('1.2.3');
+  });
+
+  it("works in its user's home folder where it is given none", async () => {
+    await expect(runAgent(node, WHERE).then(JSON.parse)).resolves.toBe(await realpath(homedir()));
   });
 
   it("runs in the user's environment, without the app's own variables or its model key, which its tools would get", async () => {
@@ -50,6 +57,19 @@ describe('an agent run once', () => {
   it('fails with how it ended and what it said of it', async () => {
     const failed = runAgent(node, ['-e', "console.error('not signed in'); process.exitCode = 2"]);
     await expect(failed).rejects.toThrow('Node ended with exit code 2: not signed in');
+  });
+
+  it('fails with why, wherever it says that: where it is known to, where an error belongs, or in all it printed', async () => {
+    const says = (printed: string, complained: string) => [
+      '-e',
+      `console.log(${JSON.stringify(printed)}); console.error(${JSON.stringify(complained)}); process.exitCode = 1`,
+    ];
+    const whyIn = (printed: string) => printed.split('because ')[1];
+    const failing = (args: string[], asking = {}) => runAgent(node, args, asking).catch((error: Error) => error.message);
+
+    expect(await failing(says('no, because it is late', 'a warning'), { whyIn })).toBe('Node ended with exit code 1: it is late');
+    expect(await failing(says('no', 'it is broken'), { whyIn })).toBe('Node ended with exit code 1: it is broken');
+    expect(await failing(says('it is broken', ''))).toBe('Node ended with exit code 1: it is broken');
   });
 
   it('is only ever the one its settings name in a test run, where another would act as whoever runs it', async () => {
@@ -90,11 +110,71 @@ describe('an agent run once', () => {
   });
 });
 
+describe('an agent that npm installed on Windows', () => {
+  const START = ['@ECHO off', 'GOTO start', ':find_dp0', 'SET dp0=%~dp0', 'EXIT /b', ':start', 'SETLOCAL', 'CALL :find_dp0'];
+  /** What npm puts there for a program, and for a file of JavaScript */
+  const FOR_A_PROGRAM = [...START, '"%dp0%\\node_modules\\tool\\bin\\tool.exe"   %*', ''];
+  const FOR_JAVASCRIPT = [
+    ...START,
+    '',
+    'IF EXIST "%dp0%\\node.exe" (',
+    '  SET "_prog=%dp0%\\node.exe"',
+    ') ELSE (',
+    '  SET "_prog=node"',
+    '  SET PATHEXT=%PATHEXT:;.JS;=;%',
+    ')',
+    '',
+    'endLocal & goto #_undefined_# 2>NUL || title %COMSPEC% & "%_prog%"  "%dp0%\\node_modules\\tool\\bin\\tool.js" %*',
+    '',
+  ];
+
+  /** Puts that there as the agent, and answers the folder of what it starts */
+  async function install(script: string[], mode = 0o600): Promise<string> {
+    const folder = await mkdtemp(join(tmpdir(), 'npm-'));
+    onTestFinished(() => rm(folder, { recursive: true }));
+    const bin = join(folder, 'node_modules', 'tool', 'bin');
+    await mkdir(bin, { recursive: true });
+    await writeFile(join(folder, 'tool.cmd'), script.join('\r\n'), { mode });
+    settingsOf('agents').set({ path: ['agents', 'node'], value: { program: join(folder, 'tool.cmd') } });
+    return bin;
+  }
+
+  it('is the program that is named there, and is told what it is to be, whatever a shell would make of that', async () => {
+    await symlink(process.execPath, join(await install(FOR_A_PROGRAM), 'tool.exe'));
+    await expect(runAgent(node, ['-p', '"a & b > c"'])).resolves.toBe('a & b > c');
+  });
+
+  it('is the JavaScript that is named there, by the Node beside it where there is one', async () => {
+    const bin = await install(FOR_JAVASCRIPT);
+    await writeFile(join(bin, 'tool.js'), 'console.log(JSON.stringify([process.argv0, ...process.argv.slice(2)]))');
+    const told = ['--say', 'a & b "c" %PATH%'];
+    await expect(runAgent(node, told).then(JSON.parse)).resolves.toEqual(['node', ...told]);
+    const talkedTo = await startAgent(node, told, {});
+    expect(await allOf(talkedTo.lines)).toEqual([['node', ...told]]);
+
+    const beside = join(dirname(dirname(dirname(bin))), 'node.exe');
+    await symlink(process.execPath, beside);
+    await expect(runAgent(node, told).then(JSON.parse)).resolves.toEqual([beside, ...told]);
+  });
+
+  it('is none where a script of somebody else names nothing that can be started', async () => {
+    await install(['@ECHO off', 'wsl tool %*']);
+    await expect(runAgent(node, [])).rejects.toThrow(
+      /tool\.cmd" doesn't say which program it starts\. Set that one in Settings → Agents\./,
+    );
+  });
+
+  it.skipIf(process.getuid?.() === 0)('is told of as one that is not there, where it may not be read', async () => {
+    await install(FOR_A_PROGRAM, 0o000);
+    await expect(runAgent(node, [])).rejects.toThrow("Node wasn't found at");
+  });
+});
+
 describe('an agent talked to', () => {
   /** One that says it is up, then does `onTerm` when told to end, and otherwise lives on */
-  async function running(onTerm: string, killGraceMs?: number): Promise<AgentProcess> {
+  async function running(onTerm: string, limits: { killGraceMs?: number; idleMs?: number } = {}): Promise<AgentProcess> {
     const code = `process.on('SIGTERM', () => { ${onTerm} }); setInterval(() => {}, 1000); console.log('{"type":"up"}')`;
-    const agent = await startAgent(node, ['-e', code], { killGraceMs });
+    const agent = await startAgent(node, ['-e', code], limits);
     for await (const _line of agent.lines) break;
     return agent;
   }
@@ -112,6 +192,10 @@ describe('an agent talked to', () => {
     expect(agent.write({ say: 'three' })).toBe(false);
   });
 
+  it("works in its user's home folder where it is given none", async () => {
+    expect(await allOf((await startAgent(node, WHERE, {})).lines)).toEqual([await realpath(homedir())]);
+  });
+
   it('passes over a line that is no JSON', async () => {
     const agent = await startAgent(node, ['-e', `console.log('{"n":1}\\nwarning: something\\n{"n":2}')`], {});
     expect(await allOf(agent.lines)).toEqual([{ n: 1 }, { n: 2 }]);
@@ -124,11 +208,24 @@ describe('an agent talked to', () => {
   });
 
   it('is killed when it takes no notice of being told to, so its turn gives the thread back', async () => {
-    const agent = await running('', 50);
+    const agent = await running('', { killGraceMs: 50 });
     agent.kill();
     const end = await agent.gone;
     expect(end).toMatchObject({ signal: 'SIGKILL' });
     expect(describeEnd(node, end)).toBe('Node was stopped by SIGKILL');
+  });
+
+  it('is ended once it does no work, where it is to be, unless that is called off', async () => {
+    const [one, other] = [await running('process.exit(3)', { idleMs: 400 }), await running('process.exit(4)', { idleMs: 400 })];
+    try {
+      one.endUnlessWorking()();
+      other.endUnlessWorking();
+      expect(await other.gone).toMatchObject({ exitCode: 4 });
+      expect(one.write({ say: 'still there?' })).toBe(true);
+    } finally {
+      one.kill();
+    }
+    expect(await one.gone).toMatchObject({ exitCode: 3 });
   });
 
   /** A program that does nothing, past where a test left waiting on it fails, and then ends by itself */

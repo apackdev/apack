@@ -20,15 +20,17 @@ import type {
   PermissionRequest,
   PlanRequest,
   QuestionRequest,
+  RepositoryRequest,
   RequestAnswer,
 } from '../../../src/features/agents/be/types.ts';
 import RequestInput from '../../../src/extensions/blocks/input/RequestInput.vue';
 
-const doors = vi.hoisted(() => ({ ask: vi.fn(), sendToSurface: vi.fn() }));
+const doors = vi.hoisted(() => ({ ask: vi.fn(), sendToSurface: vi.fn(), openSurface: vi.fn() }));
 const views = vi.hoisted((): Record<string, unknown> => ({}));
 vi.mock('#generated/events.ts', () => doors);
 vi.mock('#generated/fe.ts', async (load) => ({
   ...(await load<object>()),
+  openSurface: doors.openSurface,
   useFeature: () => ({ view: { waiting: () => ({ data: views.waiting }), agents: () => ({ data: views.agents }) } }),
 }));
 
@@ -69,6 +71,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   doors.ask.mockReset();
   doors.sendToSurface.mockReset();
+  doors.openSurface.mockReset();
   selectDirectory.mockReset();
 });
 
@@ -129,6 +132,17 @@ const KEYS: InputRequest = {
   ],
 };
 const FOLDER: FolderRequest = { kind: 'folder', worktree: true };
+const REPOSITORY: RepositoryRequest = {
+  kind: 'repository',
+  repository: '/work/site/.git',
+  folder: '/work/site',
+  isInRepository: true,
+  names: [
+    { what: 'Hook SessionStart', value: 'make check', file: '/work/site/.claude/settings.json' },
+    { what: 'Server docs', value: 'KEY=*** node docs.js', file: '/work/site/.mcp.json', note: "What looks like a key isn't shown." },
+  ],
+  without: 'Without trust, Coder leaves out the instructions there too, for the rest of this thread.',
+};
 
 let blocks = 0;
 
@@ -192,6 +206,19 @@ function answered(): unknown {
 }
 
 describe('a permission', () => {
+  it('says what a choice covers for the rest of the thread, and has a screen reader say it with the choice', async () => {
+    const grants = { allowedTools: ['WebFetch(domain:example.com)'], addDirs: ['/work/state'] };
+    const forSession = { id: 'allow-session', label: 'Allow for session', allows: true, grants };
+    await show({ ...COMMAND, choices: [COMMAND.choices[0], forSession, COMMAND.choices.at(-1)!] });
+    const note = '“Allow for session” covers WebFetch(domain:example.com), /work/state for the rest of this thread.';
+    const said = document.getElementById(byRole('button', 'Allow for session').getAttribute('aria-describedby')!)!;
+    expect(said.textContent!.trim().replace(/\s+/g, ' ')).toBe(note);
+    expect(byRole('button', 'Allow').hasAttribute('aria-describedby')).toBe(false);
+
+    await choose('Allow for session');
+    expect(answered()).toEqual({ kind: 'permission', choice: 'allow-session' });
+  });
+
   it('says what it is for, and is given or refused by the choices of the agent', async () => {
     const { root, props } = await show(COMMAND);
     expect(root.textContent).toContain('npm test -- --run');
@@ -463,6 +490,88 @@ it.each([
   expect(doors.ask).toHaveBeenCalledExactlyOnceWith('agents', 'stop', { threadId: 'Thread-1' });
 });
 
+describe('a repository', () => {
+  const textOf = (element: Element) => element.textContent!.replace(/\s+/g, ' ').trim();
+
+  it('is said with what its files name, and with what goes without trust', async () => {
+    const { root } = await show(REPOSITORY);
+    expect(textOf(root)).toContain('/work/site');
+    expect(textOf(root)).toContain('Its files name 2 things that can run programs, or change how the agent works, without asking you:');
+    const partsOf = (item: Element) => Array.from(item.querySelectorAll('span, button, pre, pre + p'), textOf);
+    expect(Array.from(root.querySelectorAll('li'), partsOf)).toEqual([
+      ['Hook SessionStart', '.claude/settings.json', 'make check'],
+      ['Server docs', '.mcp.json', 'KEY=*** node docs.js', "What looks like a key isn't shown."],
+    ]);
+    const without = byRole('button', 'Work without trusting it').getAttribute('aria-describedby')!;
+    expect(document.getElementById(without)!.textContent).toBe(REPOSITORY.without);
+  });
+
+  it('opens each file that names something, which is called by its whole path where it is outside the folder', async () => {
+    await show({ ...REPOSITORY, folder: '/work/site/.claude' });
+    for (const name of ['settings.json', '/work/site/.mcp.json']) await choose(name);
+    expect(doors.openSurface.mock.calls).toEqual(REPOSITORY.names.map(({ file }) => ['code', { type: 'explorer.OPEN_FILE', path: file }]));
+    expect(doors.ask).not.toHaveBeenCalled();
+    unmountAll();
+    // One beside it, whose name begins as the folder's does
+    await show({ ...REPOSITORY, folder: '/work/si' });
+    expect(buttons().map(textOf)).toContain('/work/site/.mcp.json');
+  });
+
+  it('says that the answer is none for Git where what Git would run there could not be read, and only where Git is there', async () => {
+    const forGit = "your answer doesn't count for Git. Code asks you about that once it can be read.";
+    const { root } = await show(REPOSITORY);
+    expect(textOf(root)).toContain('Every agent, and Git, then goes by what its files name');
+    expect(textOf(root)).not.toContain(forGit);
+    unmountAll();
+    const { root: unseen } = await show({ ...REPOSITORY, gitUnseen: true });
+    expect(textOf(unseen)).toContain(forGit);
+    expect(textOf(unseen)).toContain('Every agent then goes by what its files name');
+    unmountAll();
+    const { root: none } = await show({ ...REPOSITORY, repository: '/work/site', isInRepository: false, gitUnseen: true });
+    expect(textOf(none)).not.toContain('Git');
+  });
+
+  it.each([
+    ['Trust this repository', true],
+    ['Work without trusting it', false],
+  ])('is answered with %s', async (name, trusted) => {
+    await show(REPOSITORY);
+    await choose(name);
+    expect(answered()).toEqual({ kind: 'repository', trusted });
+  });
+
+  it('is called a folder where it is none', async () => {
+    await show({ ...REPOSITORY, repository: '/work/site', isInRepository: false });
+    await choose('Trust this folder');
+    expect(answered()).toEqual({ kind: 'repository', trusted: true });
+  });
+
+  it('says that what a new worktree names is not known yet, whether anything else is or not', async () => {
+    const { root } = await show({ ...REPOSITORY, makesWorktree: true });
+    expect(textOf(root)).toContain("What the files there name besides can't be known before that.");
+    unmountAll();
+    const { root: alone } = await show({ ...REPOSITORY, names: [], makesWorktree: true });
+    expect(textOf(alone)).toContain("What the files there would run can't be known before that.");
+    expect(alone.querySelector('ul')).toBeNull();
+  });
+
+  it('is left without an answer, which ends the turn', async () => {
+    await show(REPOSITORY);
+    await choose('Stop without answering');
+    expect(doors.ask).toHaveBeenCalledExactlyOnceWith('agents', 'stop', { threadId: 'Thread-1' });
+  });
+
+  it.each([
+    [true, 'Trusted'],
+    [false, 'Not trusted'],
+  ])('keeps what it named once it is answered with %s', async (trusted, said) => {
+    const { root } = await show(REPOSITORY, { closed: true, answer: { kind: 'repository', trusted } });
+    expect(textOf(root)).toContain('node docs.js');
+    expect(textOf(root).endsWith(said)).toBe(true);
+    expect(buttons().map(textOf)).toEqual(['.claude/settings.json', '.mcp.json']);
+  });
+});
+
 describe('an answer on its way', () => {
   it('is said by the button that was pressed, and no other is sent before the block is closed', async () => {
     const settled = holdAnswer();
@@ -603,6 +712,22 @@ describe('the focus', () => {
     byRole('button', 'Copy').focus();
     await show(COMMAND);
     expect(document.activeElement).toBe(byRole('button', 'Allow'));
+  });
+
+  it('is on no where that comes first, as for what can not be made good again', async () => {
+    chat();
+    byRole('button', 'Copy').focus();
+    await show({ ...COMMAND, choices: COMMAND.choices.toReversed() });
+    expect(document.activeElement).toBe(byRole('button', 'Deny'));
+  });
+
+  it('is on all of what is allowed for good, which no press answers before the next tab', async () => {
+    chat();
+    byRole('button', 'Copy').focus();
+    await show(REPOSITORY);
+    expect(document.activeElement).toBe(byRole('group', 'Repository'));
+    await press('Enter');
+    expect(doors.ask).not.toHaveBeenCalled();
   });
 
   it('goes from one request that was answered with the keys to the next, which the same press does not answer', async () => {

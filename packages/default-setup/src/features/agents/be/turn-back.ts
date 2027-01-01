@@ -7,11 +7,12 @@ import type { IdOf } from '@apackdev/sdk/define';
 import { emitFlowEvent, tell } from '#generated/events.ts';
 import { chatCommands } from '#features/threads/be/repository/index.ts';
 import * as chat from '#features/threads/be/services/chat.ts';
-import { stop, type Refusing } from './agents.ts';
+import type { Refusing } from './agents.ts';
+import { stop } from './messages.ts';
 import { cutThread, dropTurns } from './cut.ts';
 import { providerOf } from './providers/index.ts';
 import { addTurn, changeSession, removeTurns, sessionsOf } from './repository.ts';
-import { inputOf } from './session-settings.ts';
+import { inputOf } from './session-input.ts';
 import { summaryPrompt } from './summary.ts';
 import { endTurn, holdThread, settleTurn, takeNext } from './turn.ts';
 import type { AgentSession } from '../entities.ts';
@@ -47,7 +48,11 @@ export function revert(
       async run() {
         await over;
         if (!restoreFiles) return;
-        for (const { session, left } of shortened) if (left.dropped.length > 0) await putFilesBack(session, left.dropped[0]);
+        for (const session of shortened) {
+          // Of this one's alone: in those of an earlier revert the user has left the files as they were. A compaction changed none
+          const first = cut.dropped.find(({ session: of, ref, compacts }) => of === session.id && ref !== undefined && !compacts);
+          if (first) await putFilesBack(session, first.ref!);
+        }
       },
     }));
     emitFlowEvent('thread.revert', { threadId, messageId, kind: restoreFiles ? 'rewind' : 'revert', deletedMessageIds: deletedIds });
@@ -56,7 +61,7 @@ export function revert(
 
 /** Has the agent that answered last sum up what was said from a message on. What was said before that stays as it is */
 export function summarize({ threadId, messageId }: TurnBackArgs, scope: Refusing<'gone' | 'nothing'>): void {
-  const last = cutAt({ threadId, messageId }, scope).dropped.findLast(({ ref }) => ref !== undefined);
+  const last = cutAt({ threadId, messageId }, scope).dropped.findLast(({ ref, compacts }) => ref !== undefined && !compacts);
   if (!last) throw scope.refuse('nothing', 'Nothing to summarize: no agent has replied since that message');
   const { text } = query.ids(messageId).ofType('Message').first(['text'])!;
   transact(() => {
@@ -86,7 +91,7 @@ async function putFilesBack(session: AgentSession, turnRef: string): Promise<voi
   const provider = providerOf(session.provider);
   try {
     if (!provider.rewindFiles) throw new Error(`${provider.name} doesn't keep copies of them.`);
-    await provider.rewindFiles({ ...inputOf(session), ref: session.ref! }, turnRef);
+    await provider.rewindFiles({ ...(await inputOf(session)), ref: session.ref! }, turnRef);
     tell('code', { type: 'CHECK_FOR_EXTERNAL_CHANGES' });
   } catch (error) {
     chat.sendSystemMessage({ threadId: session.thread, text: `⚠️ Couldn't restore the files. ${errorMessage(error)}` });

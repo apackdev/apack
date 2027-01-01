@@ -12,6 +12,8 @@ package-lock.json
 packages/sdk/tests/generated/mini/src/__generated__/
 # npm run sdk-modules:update -w @apackdev/host
 packages/host/src/packs/runtime/sdk-modules.ts
+# npm run record:agents
+packages/default-setup/tests/_support/recorded-agents/
 # Other tools' own settings
 .vscode/
 # Icon Composer's documents

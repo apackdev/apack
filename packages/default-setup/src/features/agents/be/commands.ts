@@ -7,22 +7,26 @@ import type { IdOf } from '@apackdev/sdk/define';
 import { broadcast, emitFlowEvent } from '#generated/events.ts';
 import { AgentNotFound } from './agent-process.ts';
 import {
-  answer,
   changeSettings,
+  forgetDistrust,
+  revoke,
   send,
-  stop,
-  unqueue,
-  type AnswerArgs,
-  type Answered,
+  sessionAt,
   type ChangeSettingsArgs,
+  type RevokeArgs,
   type SendArgs,
   type Sent,
+  type Where,
 } from './agents.ts';
+import { answer, type AnswerArgs, type Answered } from './answers.ts';
 import { fork, type ForkArgs } from './fork.ts';
+import { stop, unqueue } from './messages.ts';
 import { askOnce } from './one-off.ts';
+import type { FoundSkills } from './provider.ts';
 import { agentProviders } from './providers/index.ts';
 import { checkAgent, findFolders, setUp, type CheckedAgent, type FoundFolder, type SetUp, type SetUpArgs } from './setup.ts';
 import { slash, type SlashArgs } from './slash.ts';
+import { skillsOf } from './slash-commands.ts';
 import { takeBack, type TakeBackArgs } from './take-back.ts';
 import { revert, summarize, type TurnBackArgs } from './turn-back.ts';
 
@@ -73,6 +77,12 @@ export const agentCommands = {
   /** Changes what an agent is set to in a thread */
   changeSettings: (args: ChangeSettingsArgs, scope: CommandScope<'invalid'>): void => changeSettings(args, scope),
 
+  /** Takes back something an agent was allowed for the rest of a thread, from its next turn on */
+  revoke: (args: RevokeArgs): void => revoke(args),
+
+  /** Has an agent that works without what its repository names ask about that again */
+  forgetDistrust: (args: Pick<RevokeArgs, 'threadId' | 'agent'>): void => forgetDistrust(args),
+
   /** Takes a thread back to before a message, and with `restoreFiles` the files that were changed since */
   revert: (args: TurnBackArgs & { restoreFiles?: boolean }, scope: CommandScope<'gone'>): void => revert(args, scope),
 
@@ -105,7 +115,17 @@ export const agentCommands = {
     try {
       return await checkAgent(agent, signal);
     } catch (error) {
-      throw refuse('not-there', error instanceof AgentNotFound ? error.where : errorMessage(error));
+      throw refuse('not-there', whyNotThere(error));
+    }
+  },
+
+  /** The skills and commands of its own that an agent has where something would be said to it, for a message to begin with */
+  async findSkills(where: Omit<Where, 'plan'>, scope: CommandScope<'gone' | 'no-agent' | 'not-there'>): Promise<FoundSkills> {
+    const session = sessionAt(where, scope);
+    try {
+      return await skillsOf(session, scope.signal);
+    } catch (error) {
+      throw scope.refuse('not-there', whyNotThere(error));
     }
   },
 
@@ -115,6 +135,9 @@ export const agentCommands = {
   /** Sets the app up the first time it is opened, as the user chose */
   setUp: (args: SetUpArgs, { signal }: CommandScope): Promise<SetUp> => setUp(args, signal),
 };
+
+/** Why an agent has no answer. The window says itself what can be done where its program isn't found */
+const whyNotThere = (error: unknown): string => (error instanceof AgentNotFound ? error.where : errorMessage(error));
 
 /** A window opens the thread it had started from the answer. One that no window asked for is shown in all of them */
 function showUnlessAsked(threadId: IdOf, { client }: Pick<CommandScope, 'client'>): void {

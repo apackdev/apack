@@ -29,7 +29,7 @@ export const flowEvents = {
   ),
   'agent.turn.started': object(ofTurn, { label: 'An agent started a turn', help: 'It begins to work on a message.' }),
   'agent.turn.asked': object(
-    { ...ofTurn, request: choice({ options: ['permission', 'plan', 'question', 'input', 'folder'] }) },
+    { ...ofTurn, request: choice({ options: ['permission', 'plan', 'question', 'input', 'folder', 'repository'] }) },
     { label: 'An agent needs you', help: 'It is waiting for your answer.' },
   ),
   'agent.turn.ended': object(

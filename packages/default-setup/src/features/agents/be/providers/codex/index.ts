@@ -1,22 +1,27 @@
 // Codex, by its app server: one process for every session, which keeps them all.
-import { runAgent } from '../../agent-process.ts';
 import type { AgentProvider } from '../../provider.ts';
 import { connect, disconnect } from './app-server.ts';
 import { codexCommands } from './commands.ts';
 import { codexConfig } from './config.ts';
+import { askExec } from './exec.ts';
+import { namedIn } from './named.ts';
 import { codex } from './program.ts';
 import { codexSettings } from './settings.ts';
-import { forkThread, listThreads, readThread, renameThread, rollBackThread } from './threads.ts';
+import { skillsIn } from './skills.ts';
+import { forkThread, listThreads, readThread, renameThread } from './threads.ts';
 import { compact, startTurn } from './turn.ts';
 
 export const codexAgent: AgentProvider = {
   ...codex,
   settings: codexSettings,
   bypass: { approvals: 'auto_review' },
+  bypassMeans:
+    "has its own reviewer approve or deny what the sandbox doesn't allow. It still asks you where its rules say that a person has to decide",
+  namedIn,
+  doesWithout: 'leaves out the instructions and rules there too',
   start: startTurn,
   compact,
   fork: forkThread,
-  rollBack: rollBackThread,
   sessions: {
     list: listThreads,
     read: readThread,
@@ -24,17 +29,10 @@ export const codexAgent: AgentProvider = {
     nameOf: (ref) => ref,
     commandFor: (ref) => `codex resume ${ref}`,
   },
+  skillsIn,
   commands: codexCommands,
   config: codexConfig,
-
-  // What it is asked can be longer than a system takes on a command line, so it is piped in, which `-` says
-  ask: ({ system, text, cwd, signal }) =>
-    runAgent(codex, ['exec', '-', '--sandbox', 'read-only', '--ask-for-approval', 'never', '--skip-git-repo-check', '--ephemeral'], {
-      cwd,
-      input: `${system}\n\n${text}`,
-      signal,
-      timeoutMs: 60_000,
-    }),
+  ask: askExec,
 
   async account() {
     const server = await connect();

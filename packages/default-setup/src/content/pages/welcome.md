@@ -56,6 +56,6 @@ The window has these parts:
 ## 💡 Tips
 
 - **Resize the chat** by dragging the divider between the main area and the chat. Right-click the divider to maximize the chat.
-- **Use commands** like `/resume`, `/fork`, `/compact`, and `/context` directly in chat. A page can be a command of your own.
+- **Use commands**: type `/` in the chat. The list has the app's own, like `/resume`, `/fork`, `/compact`, and `/context`, those you wrote as pages, and the agent's own skills and commands.
 - **Fork a conversation** from any message to explore a different approach without losing your original thread.
 - **Look at a flow's runs** to see what each of its steps did, as it happens — useful when one doesn't do what you meant.

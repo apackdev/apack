@@ -106,10 +106,11 @@ watch(
   { immediate: true },
 );
 
+/** Those that take what they are told */
 const there = computed(() =>
   (agents.data ?? []).filter((agent) => {
     const now = checks[agent.id];
-    return typeof now === 'object' && now.isThere;
+    return typeof now === 'object' && now.isThere && !now.outdated;
   }),
 );
 const wanted = ref<string>();

@@ -1,0 +1,9 @@
+{"process":1,"agent":"codex","args":["app-server","--listen","stdio://"],"cwd":"<home>"}
+{"process":1,"told":{"id":1,"method":"initialize","params":{"clientInfo":{"name":"apack","version":"0.0.0-test"},"capabilities":{"experimentalApi":true}}}}
+{"process":1,"said":{"id":1,"result":{"userAgent":"apack/0.174.0 (Mac OS) unknown (apack; 0.0.0-test)","codexHome":"<codex-home>","platformFamily":"unix","platformOs":"macos"}}}
+{"process":1,"said":{"method":"remoteControl/status/changed","params":{"status":"disabled","serverName":"<computer>","installationId":"00000000-0000-4000-8000-000000000001","environmentId":null},"emittedAtMs":0}}
+{"process":1,"told":{"method":"initialized"}}
+{"process":1,"told":{"id":2,"method":"account/read","params":{"refreshToken":false}}}
+{"process":1,"said":{"id":2,"result":{"account":null,"userId":null,"requiresOpenaiAuth":true,"workspaceRouting":null}}}
+{"process":1,"ended":{"code":0,"signal":null}}
+{"model":{"reached":"github.com:443"}}

@@ -8,12 +8,12 @@ import { transact } from '#generated/ears.ts';
 import { broadcast } from '#generated/events.ts';
 import { services } from '@apackdev/sdk/services';
 import { settingsOf } from '#generated/settings.ts';
-import { runAgent } from './agent-process.ts';
-import { workFrom } from './agents.ts';
+import { workFrom } from './defaults.ts';
 import { importSessions } from './import.ts';
 import { programOf } from './programs.ts';
 import type { AgentProvider, SessionSummary } from './provider.ts';
 import { agentProviders } from './providers/index.ts';
+import { AgentOutdated, assertNewEnough } from './versions.ts';
 
 /** How many of an agent's sessions are looked at, the last used first */
 const LATELY = 50;
@@ -21,6 +21,8 @@ const LATELY = 50;
 export interface CheckedAgent {
   /** What it is started by */
   program: string;
+  /** What is wrong and what updates it, where it is too old to take anything. Nothing else is known of it then */
+  outdated?: { what: string; update: string };
   /** Who is signed in to it; absent where nobody is */
   account?: string;
   /** Why it could not say who is signed in */
@@ -29,8 +31,13 @@ export interface CheckedAgent {
 
 /** Looks for an agent, and asks it who is signed in. Rejects with what is wrong, in words for the user, where it can't be started */
 export async function checkAgent(agent: AgentProvider, signal: AbortSignal): Promise<CheckedAgent> {
-  await runAgent(agent, ['--version'], { signal });
   const program = programOf(agent);
+  try {
+    await assertNewEnough(agent, undefined, signal);
+  } catch (error) {
+    if (!(error instanceof AgentOutdated)) throw error;
+    return { program, outdated: { what: error.what, update: error.update } };
+  }
   return agent.account().then(
     (account) => ({ program, account }),
     (error) => ({ program, problem: errorMessage(error) }),

@@ -1,6 +1,7 @@
 // The tools a turn uses, read from its items: each as a row of the reply, and the files they change.
 import type { ToolKind } from '#features/threads/entities.ts';
 import type { ToolUse, TurnSink } from '../../provider.ts';
+import { commandIn } from './command-line.ts';
 import type { CodexItem, CommandAction, FileChange, ToolItem } from './protocol.ts';
 
 const TOOLS = new Set<string>(['commandExecution', 'fileChange', 'mcpToolCall'] satisfies ToolItem['type'][]);
@@ -8,20 +9,22 @@ const TOOLS = new Set<string>(['commandExecution', 'fileChange', 'mcpToolCall'] 
 export const isTool = (item: CodexItem): item is ToolItem => TOOLS.has(item.type);
 
 export function createToolReader(sink: Pick<TurnSink, 'tool' | 'changed'>) {
-  /** The files each change is of, by its item: what asks for it to be allowed names the item alone */
-  const changing = new Map<string, string[]>();
-
+  /** The tools that it uses now, by item */
+  const running = new Map<string, string>();
   return {
     started(item: ToolItem): void {
-      if (item.type === 'fileChange') changing.set(item.id, filesIn(item.changes));
-      sink.tool(item.id, { ...describe(item), status: 'running' });
+      const described = describe(item);
+      running.set(item.id, described.tool);
+      sink.tool(item.id, { ...described, status: 'running' });
     },
     completed(item: ToolItem): void {
+      running.delete(item.id);
       const { durationMs } = item;
       sink.tool(item.id, { ...describe(item), status: statusOf(item), ...(durationMs && { durationMs }) });
       if (item.type === 'fileChange' && item.status === 'completed') sink.changed(filesIn(item.changes));
     },
-    filesOf: (itemId: string) => changing.get(itemId) ?? [],
+    /** The item that a tool is used in now, and the last of them where there are several */
+    itemOf: (tool: string) => [...running].findLast(([, name]) => name === tool)?.[0],
   };
 }
 
@@ -30,7 +33,7 @@ function describe(item: ToolItem): Pick<ToolUse, 'tool' | 'summary' | 'details'>
     case 'commandExecution': {
       const { command, cwd, commandActions, aggregatedOutput: output } = item;
       const details = { input: { command, cwd }, ...(output && { output }) };
-      return { tool: 'command', kind: kindOf(commandActions), summary: command, details };
+      return { tool: 'command', kind: kindOf(commandActions), summary: commandIn(command), details };
     }
     case 'fileChange': {
       const summary = item.changes.map(summaryOf).join(', ') || 'File changes';
@@ -63,6 +66,6 @@ function summaryOf({ path, kind }: FileChange): string {
 }
 
 /** The files a change is of: one that was moved is two, where it was and where it went */
-function filesIn(changes: FileChange[]): string[] {
+export function filesIn(changes: FileChange[]): string[] {
   return changes.flatMap(({ path, kind }) => (kind.type === 'update' && kind.move_path ? [path, kind.move_path] : [path]));
 }

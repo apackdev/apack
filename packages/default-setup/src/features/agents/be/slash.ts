@@ -16,7 +16,7 @@ import { asTyped } from '#features/threads/one-line.ts';
 import { placeFor, type Place, type Sent, type Where } from './agents.ts';
 import { providerOf } from './providers/index.ts';
 import { commandsOf, NotItsUsage, type CommandAnswer } from './slash-commands.ts';
-import { untilStopped } from './turn.ts';
+import { untilStopped } from './until-stopped.ts';
 
 export interface SlashArgs extends Where {
   /** The command, without its slash */

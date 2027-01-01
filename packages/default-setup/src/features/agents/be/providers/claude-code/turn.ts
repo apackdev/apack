@@ -1,33 +1,35 @@
 // A turn of Claude Code: a process of its own, told one message, and read line by line until it is gone.
+import { randomUUID } from 'node:crypto';
+import { answerWhileWorking } from '@apackdev/sdk/progress';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
-import { describeEnd, hearLines, startAgent, type AgentProcess } from '../../agent-process.ts';
+import { startAgent } from '../../agent-process.ts';
+import { calledIn } from '../../own-command.ts';
 import { promptText } from '../../prompts.ts';
-import type { RunningTurn, TurnEnd, TurnImage, TurnInput, TurnSink } from '../../provider.ts';
-import { claude, claudeEnv } from './program.ts';
-import type { AssistantLine, ClaudeLine, ControlRequestLine, PermissionResult, ResultLine, UserLine } from './protocol.ts';
-import { isAllowed, requestFor, resultOf } from './requests.ts';
+import type { RunningTurn, SessionInput, TurnEnd, TurnImage, TurnInput, TurnSink } from '../../provider.ts';
+import { assertNewEnough } from '../../versions.ts';
+import { ASKING_OF_CHANGES, claude, claudeEnv, foldersFor, INITIALIZE, sourcesFor, STREAMING } from './program.ts';
+import type { ControlAnswer, ControlRequestLine, ControlResponseLine, Inventory, ToolRequest } from './protocol.ts';
+import { requestFor, resultOf, writesPlan } from './requests.ts';
+import { rulesToRead } from './rules.ts';
 import { idOf, resuming } from './session-ref.ts';
 import { hasSession } from './sessions.ts';
-import { createToolReader, textOf } from './tools.ts';
+import { BYPASS } from './settings.ts';
+import { createToolReader } from './tools.ts';
+import { readTurn } from './turn-lines.ts';
 
-/** The tools that change nothing and reach nothing of the user's, which it never asks about */
-const READ_ONLY_TOOLS = [
-  'Read',
-  'Glob',
-  'Grep',
-  'WebSearch',
-  'WebFetch',
-  'Agent',
-  'ToolSearch',
-  'TaskList',
-  'TaskGet',
-  'TaskOutput',
-  'CronList',
-  'LSP',
-  'ListMcpResources',
-  'ReadMcpResource',
-  'SyntheticOutput',
-];
+/** The mode in which it makes a plan and changes nothing. Which one comes after that, the session is set to */
+const PLANNING = 'plan';
+
+/**
+ * Without it, a process goes into the mode that asks for the least only where it was started in it. That is all it does
+ * here: by its documentation plan mode asks for less with it too, but in a terminal alone
+ */
+const MAY_BYPASS = '--allow-dangerously-skip-permissions';
+/** What it says where it isn't started so, as it isn't for root */
+const MAY_NOT_BYPASS = /dangerously-skip-permissions/;
+
+/** Why it is not to go by what changed since it was started, for whoever reads down what it was told */
+const IS_FOR_THE_NEXT = 'apack looks at what changed here before the next turn, and asks its user';
 
 /** What it says of a session it can't go on with, or not from where it is told to */
 const CAN_NOT_GO_ON = /No conversation found with session ID|No message found with message\.uuid|Failed to resume session/i;
@@ -36,87 +38,191 @@ type Content =
   | string
   | Array<{ type: 'text'; text: string } | { type: 'image'; source: { type: 'base64'; media_type: string; data: string } }>;
 
-/** What a process is started with, and told */
-interface Opening {
-  args: string[];
+/** A line that a process is told as its user's */
+interface Message {
   content: Content;
+  /**
+   * It is to be taken as it stands. The CLI takes a line for what its user typed: in the place of an `@` and a path it puts what
+   * is in that file, and one that begins with the name of a command it runs, asking nobody. To say so also keeps it from naming
+   * its skills to its model with the line, so that is done only where there is something of the kind in it
+   */
+  verbatim?: boolean;
+}
+
+/** What a process is started with, and told once it has said which version it is */
+interface Opening extends Message {
+  args: string[];
+  /** What it is told first of that, which begins no turn by itself: its model is given it with the message, right before that */
+  above?: Message;
 }
 
 export async function startTurn(turn: TurnInput, sink: TurnSink): Promise<RunningTurn> {
-  const { ref, cwd, images, text } = turn;
-  const { model, effort, permissionMode, worktree } = turn.settings();
+  const { ref, cwd } = turn;
+  const { model, effort, worktree } = turn.settings();
   const advice = await promptText(turn.plan ? 'advice-planning' : 'advice-editing');
   const instructions = [turn.instructions, advice].filter(Boolean).join('\n\n');
+  const permissions = await permissionsIn(turn);
   const args = [
+    ...sourcesFor(turn),
     ...(model ? ['--model', String(model)] : []),
     ...(effort ? ['--effort', String(effort)] : []),
-    '--permission-mode',
-    turn.plan ? 'plan' : String(permissionMode),
-    '--allowed-tools',
-    ...READ_ONLY_TOOLS,
+    ...(Object.keys(permissions).length > 0 ? ['--settings', JSON.stringify({ permissions })] : []),
     ...(instructions ? ['--append-system-prompt', instructions] : []),
-    ...(turn.addDirs.length > 0 ? ['--add-dir', ...turn.addDirs] : []),
+    ...foldersFor(turn),
   ];
-  const afresh: Opening = {
-    args: [...args, ...(worktree ? ['--worktree'] : [])],
-    content: contentOf(above(turn.history, text), images),
-  };
+  const afresh: Opening = { args: [...args, ...(worktree ? ['--worktree'] : [])], ...tellingOf(turn, turn.history) };
   const goesOn = ref !== undefined && (await hasSession({ ref: idOf(ref), cwd }));
   const running = await converse(turn, sink, {
-    opening: goesOn ? { args: [...args, ...resuming(ref)], content: contentOf(above(turn.unheard, text), images) } : afresh,
+    opening: goesOn ? { args: [...args, ...resuming(ref)], ...tellingOf(turn, turn.unheard) } : afresh,
     ...(goesOn && { otherwise: afresh }),
   });
   if (ref !== undefined && !goesOn) sink.startsOver();
   return running;
 }
 
-const above = (before: string | undefined, text: string) => (before ? `${before}\n\n${text}` : text);
+/** What it may do there without asking, and the folders whose files alone it has. Nothing of either where there is none */
+async function permissionsIn({
+  allowedTools,
+  files,
+  filesAlone,
+}: TurnInput): Promise<{ allow?: string[]; additionalDirectories?: string[] }> {
+  const allow = [...allowedTools, ...(await Promise.all(files.map(rulesToRead))).flat()];
+  return { ...(allow.length > 0 && { allow }), ...(filesAlone.length > 0 && { additionalDirectories: filesAlone }) };
+}
+
+/**
+ * What it is told. The user's words are a message by themselves, for the CLI takes one for a command only where there is nothing
+ * else in it, no picture either. What was said before and what is attached go above it. Without any words, they are the message
+ */
+function tellingOf({ text, attached, composed, images }: TurnInput, before: string | undefined): Omit<Opening, 'args'> {
+  const above = [before, attached].filter(Boolean).join('\n\n');
+  const rest: Message = { content: contentOf(above, images), verbatim: isTakenUp(above) };
+  if (text.trim() === '') return rest;
+  const words: Message = { content: text, verbatim: composed && isTakenUp(text) };
+  return above || images.length > 0 ? { ...words, above: rest } : words;
+}
+
+/** Whether a text has something that the CLI takes up in what its user typed, and so in all that isn't said to be `verbatim` */
+const isTakenUp = (text: string): boolean => text.includes('@') || calledIn(text) !== undefined;
 
 function contentOf(text: string, images: TurnImage[]): Content {
   if (images.length === 0) return text;
   return [
-    { type: 'text', text },
+    ...(text ? [{ type: 'text' as const, text }] : []),
     ...images.map(({ mimeType, data }) => ({ type: 'image' as const, source: { type: 'base64' as const, media_type: mimeType, data } })),
   ];
 }
 
 /**
- * Starts the CLI on `opening` and reads it to its end. Where the session that was to go on with is gone, it is started
- * once more, on `otherwise`.
+ * Starts the CLI on `opening` and reads it to its end. It is started once more where the session it was to go on with is
+ * gone, on `otherwise`; and without `MAY_BYPASS` where it ended over that.
  */
 export async function converse(
-  { cwd, plan, settings }: Pick<TurnInput, 'cwd' | 'settings'> & { plan: boolean },
+  {
+    cwd,
+    trustsRepository,
+    trustsChanges,
+    plan,
+    settings,
+  }: Pick<SessionInput, 'cwd' | 'trustsRepository' | 'trustsChanges' | 'settings'> & {
+    plan: boolean;
+  },
   sink: TurnSink,
   { opening, otherwise }: { opening: Opening; otherwise?: Opening },
 ): Promise<RunningTurn> {
-  const begin = async ({ args, content }: Opening) => {
-    const started = await startAgent(claude, [...STREAMING, ...args], { cwd, env: claudeEnv });
-    started.write({ type: 'control_request', request_id: 'initialize', request: { subtype: 'initialize', hooks: {} } });
-    started.write({ type: 'user', message: { role: 'user', content }, parent_tool_use_id: null });
+  const setTo = () => String(settings().permissionMode);
+  /** The mode it was last told to go into, and the one it is in as far as it said */
+  let told = plan ? PLANNING : setTo();
+  let mode = told;
+  let mayBypass = true;
+  /** Whether it did not go into the one that asks for the least when it was told to: its settings may forbid that, or a company's */
+  let isForbidden = false;
+  /** Whether the session is set to that one all the same */
+  const isKept = () => isForbidden && setTo() === BYPASS;
+
+  /** Which version it says that it is, and whether it was told what it was started for. One that is too old for that never is */
+  let version: string | undefined;
+  let isTold = false;
+
+  const begin = async () => {
+    if (!plan) told = mode = setTo();
+    const mayDo = ['--permission-mode', mode, ...(mayBypass ? [MAY_BYPASS] : [])];
+    const started = await startAgent(claude, [...STREAMING, ...mayDo, ...opening.args], { cwd, env: claudeEnv });
+    started.write(trustsRepository && !trustsChanges ? ASKING_OF_CHANGES : INITIALIZE);
     return started;
   };
 
-  let cli = await begin(opening);
-  let stopped = false;
-  let planning = plan;
-  /** What each tool it asked about, and was not answered on, would be called with */
-  const asked = new Map<string, Record<string, unknown>>();
+  let beginning = begin();
+  let cli = await beginning;
+  const beginAgain = async () => {
+    beginning = begin();
+    cli = await beginning;
+  };
 
-  const respond = (requestId: string, response: PermissionResult) =>
+  /** What the session is to call the line above the message, by which what is said of it is known */
+  const aboveId = randomUUID();
+  const tell = () => {
+    isTold = true;
+    const say = ({ content, verbatim }: Message, more: object = {}) =>
+      cli.write({
+        type: 'user',
+        message: { role: 'user', content },
+        parent_tool_use_id: null,
+        ...(verbatim && { client_composed: true }),
+        ...more,
+      });
+    if (opening.above) say(opening.above, { uuid: aboveId, shouldQuery: false });
+    say(opening);
+  };
+  let stopped = false;
+  const tools = createToolReader(sink);
+  /** What it asked to use its tools for, and was not answered on */
+  const asked = new Map<string, ToolRequest>();
+  /** What it was asked and has not answered */
+  const waiting = new Map<string, PromiseWithResolvers<Record<string, unknown>>>();
+
+  const respond = (requestId: string, response: ControlAnswer) =>
     cli.write({ type: 'control_response', response: { subtype: 'success', request_id: requestId, response } });
   const refuse = (requestId: string, error: string) =>
     cli.write({ type: 'control_response', response: { subtype: 'error', request_id: requestId, error } });
 
-  const askUser = ({ request_id: id, request: { subtype, tool_name: tool, input = {} } }: ControlRequestLine) => {
+  /** Asks something of it. One that is gone, or goes before it answers, has nothing to say */
+  const request = (what: { subtype: string; [field: string]: unknown }): Promise<Record<string, unknown>> => {
+    const id = randomUUID();
+    const answer = Promise.withResolvers<Record<string, unknown>>();
+    waiting.set(id, answer);
+    if (!cli.write({ type: 'control_request', request_id: id, request: what })) answer.resolve({});
+    return answerWhileWorking(answer.promise, { work: cli.work, what: claude.name });
+  };
+  const answered = ({ response }: ControlResponseLine) => {
+    if (response.request_id === INITIALIZE.request_id) {
+      if (response.subtype === 'success') version = (response.response as Partial<Inventory>).claude_code_version;
+      void assertNewEnough(claude, version).then(tell, () => cli.kill());
+      return;
+    }
+    const asker = waiting.get(response.request_id);
+    waiting.delete(response.request_id);
+    if (response.subtype === 'error') asker?.reject(new Error(response.error));
+    else asker?.resolve(response.response ?? {});
+  };
+
+  const askUser = ({ request_id: id, request: asking }: ControlRequestLine) => {
+    const { subtype, tool_name: tool, input = {}, mcp_server_name: server, message = '', ...why } = asking;
+    if (subtype === 'hook_callback') return void respond(id, { decision: 'block', reason: IS_FOR_THE_NEXT });
+    if (subtype === 'elicitation' && server) {
+      sink.unasked({ server, message });
+      return void respond(id, { action: 'decline' });
+    }
     if (subtype !== 'can_use_tool' || !tool) return void refuse(id, `apack does not answer ${subtype}`);
-    const { permissionMode } = settings();
-    const request = isAllowed(tool, input, permissionMode, planning) ? undefined : requestFor(tool, input, permissionMode);
-    if (!request) {
+    const request: ToolRequest = { ...why, tool_name: tool, input };
+    const planning = mode === PLANNING;
+    const asks = planning && writesPlan(request) ? undefined : requestFor(request, { permissionMode: setTo(), planning, isKept: isKept() });
+    if (!asks) {
       respond(id, { behavior: 'allow', updatedInput: input });
       return;
     }
-    asked.set(id, input);
-    sink.request(id, request);
+    asked.set(id, request);
+    sink.request(id, asks);
   };
   const ask = (line: ControlRequestLine) => {
     try {
@@ -129,12 +235,28 @@ export async function converse(
   };
 
   const takeTurn = async (): Promise<TurnEnd> => {
-    const end = await read(cli, sink, { ask, withdraw: (id) => asked.delete(id) });
-    if (stopped && end.outcome === 'failed') return { outcome: 'stopped' };
-    if (!otherwise || end.outcome !== 'failed' || !CAN_NOT_GO_ON.test(end.error)) return end;
-    cli = await begin(otherwise);
-    sink.startsOver(end.error);
-    otherwise = undefined;
+    const isIn = (now: string) => {
+      // Its model may have it plan without being told to
+      if (told === BYPASS && now !== BYPASS && now !== PLANNING) isForbidden = true;
+      mode = now;
+    };
+    const end = await readTurn(cli, sink, tools, { aboveId, ask, answered, withdrawn: (id) => asked.delete(id), isIn });
+    for (const { resolve } of waiting.values()) resolve({});
+    waiting.clear();
+    if (stopped) return { outcome: 'stopped' };
+    if (end.outcome !== 'failed') return end;
+    if (mayBypass && mode !== BYPASS && MAY_NOT_BYPASS.test(end.error)) {
+      mayBypass = false;
+      await beginAgain();
+    } else if (otherwise && CAN_NOT_GO_ON.test(end.error)) {
+      opening = otherwise;
+      otherwise = undefined;
+      await beginAgain();
+      sink.startsOver(end.error);
+    } else {
+      if (!isTold) await assertNewEnough(claude, version);
+      return end;
+    }
     if (stopped) cli.kill();
     return takeTurn();
   };
@@ -144,152 +266,38 @@ export async function converse(
 
   return {
     answer(requestId, answer) {
-      const input = asked.get(requestId);
-      if (!input) return;
+      const request = asked.get(requestId);
+      if (!request) return;
       asked.delete(requestId);
-      if (answer.kind === 'plan' && answer.decision === 'approve') planning = false;
-      respond(requestId, resultOf(answer, input));
+      const isPlanned = answer.kind === 'plan' && answer.decision === 'approve';
+      const next = (mode === PLANNING && !isPlanned) || isKept() ? mode : setTo();
+      const response = resultOf(answer, request, next === mode ? undefined : next);
+      if (response.behavior === 'deny') tools.denied(request.tool_use_id);
+      respond(requestId, response);
+      told = mode = next;
+    },
+    async retune() {
+      const wanted = setTo();
+      // It plans until its plan is approved, and is told with that what it goes on in
+      if (mode === PLANNING || wanted === told) return;
+      const before = told;
+      told = wanted;
+      // One that is being started once more is told as soon as it can be
+      await beginning;
+      try {
+        await request({ subtype: 'set_permission_mode', mode: wanted });
+      } catch (error) {
+        // That one is not asked for again: it is forbidden in the next moment too
+        if (wanted === BYPASS) isForbidden = true;
+        else if (told === wanted) told = before;
+        throw error;
+      }
+      mode = wanted;
+      isForbidden = false;
     },
     stop() {
       stopped = true;
       cli.kill();
     },
-  };
-}
-
-/** What every conversation is started with: lines of JSON both ways, the reply as it is written, and each tool asked about */
-const STREAMING = [
-  '--print',
-  '--input-format',
-  'stream-json',
-  '--output-format',
-  'stream-json',
-  '--verbose',
-  '--include-partial-messages',
-  '--replay-user-messages',
-  // Without it the CLI refuses what it would ask about, and says nothing of it
-  '--permission-prompt-tool',
-  'stdio',
-];
-
-/** Reads what the CLI says to the turn's result, and on until it is gone */
-async function read(
-  cli: AgentProcess,
-  sink: TurnSink,
-  { ask, withdraw }: { ask: (line: ControlRequestLine) => void; withdraw: (requestId: string) => void },
-): Promise<TurnEnd> {
-  const tools = createToolReader(sink);
-  let result = undefined as ResultLine | undefined;
-  /** What the session calls the user's message, and the last of the reply so far */
-  let message = '';
-  let reply = '';
-  /** The piece of the reply being written, of which each is a paragraph of its own */
-  let part = 0;
-  let said = false;
-  /** Whether text was streamed that has not come whole, as it does once it is written */
-  let streamed = false;
-
-  const say = (text: string) => {
-    said = true;
-    sink.text(text, String(part));
-  };
-
-  const readAssistant = (line: AssistantLine) => {
-    for (const block of line.message?.content ?? []) if (block?.type === 'tool_use') tools.called(block);
-    // What an agent it started says is for itself. What the CLI says in the model's place is on the result as well
-    if (line.parent_tool_use_id || line.message?.model === '<synthetic>') return;
-    if (line.uuid) {
-      reply = line.uuid;
-      sink.turn(`${message}/${reply}`);
-    }
-    const text = textOf(line.message?.content);
-    if (text && !streamed) {
-      part++;
-      say(text);
-    }
-    streamed = false;
-  };
-
-  const readUser = (line: UserLine) => {
-    tools.answered(line);
-    // The message is said back twice, and named only once the session has it
-    if (message || !line.uuid || !textOf(line.message?.content)) return;
-    message = line.uuid;
-    sink.turn(`${message}/${reply}`);
-  };
-
-  await hearLines(claude, cli, (line: ClaudeLine) => {
-    switch (line.type) {
-      case 'system':
-        if (line.subtype === 'init' && line.session_id) sink.session({ ref: line.session_id, cwd: line.cwd, model: line.model });
-        break;
-      case 'stream_event':
-        if (line.parent_tool_use_id) break;
-        if (line.event.type === 'content_block_start') part++;
-        if (line.event.delta?.thinking) sink.thinking(line.event.delta.thinking, String(part));
-        if (line.event.delta?.text) {
-          streamed = true;
-          say(line.event.delta.text);
-        }
-        break;
-      case 'assistant':
-        readAssistant(line);
-        break;
-      case 'user':
-        readUser(line);
-        break;
-      case 'tool_progress':
-        tools.progressed(line);
-        break;
-      case 'tool_use_summary':
-        tools.summarised(line);
-        break;
-      case 'control_request':
-        ask(line);
-        break;
-      case 'control_cancel_request':
-        withdraw(line.request_id);
-        sink.withdrawn(line.request_id);
-        break;
-      case 'result':
-        result = line;
-        // It waits for more to do until it is told that nothing comes
-        void cli.close();
-        break;
-    }
-  });
-  await cli.close();
-  if (!result) {
-    const end = await cli.gone;
-    return {
-      outcome: 'failed',
-      error: end.exitCode === 0 ? 'Claude Code ended without a result' : describeEnd(claude, end),
-    };
-  }
-
-  sink.usage(usageOf(result));
-  if (result.subtype !== 'success' || result.is_error) return { outcome: 'failed', error: errorOf(result) };
-  // The name it goes on by, which compacting a session changes
-  if (result.session_id) sink.session({ ref: result.session_id });
-  if (!said && result.result) say(result.result);
-  return { outcome: 'done' };
-}
-
-function errorOf({ errors, result, subtype }: ResultLine): string {
-  return errors?.join('; ') || result || `Claude Code ended the turn with ${subtype}`;
-}
-
-function usageOf({ usage, total_cost_usd: total, modelUsage = {} }: ResultLine) {
-  const cost = total || Object.values(modelUsage).reduce((sum, model) => sum + (model?.costUSD ?? 0), 0);
-  return {
-    ...(usage && {
-      tokens: {
-        input: usage.input_tokens ?? 0,
-        output: usage.output_tokens ?? 0,
-        cacheRead: usage.cache_read_input_tokens ?? 0,
-        cacheWrite: usage.cache_creation_input_tokens ?? 0,
-      },
-    }),
-    ...(cost > 0 && { cost }),
   };
 }

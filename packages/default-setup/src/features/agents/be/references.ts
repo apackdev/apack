@@ -1,5 +1,4 @@
-// What the user attached to a message, as an agent is told of it: in words, as images, and as folders it may read.
-import { dirname, parse } from 'node:path';
+// What the user attached to a message, as an agent is told of it: in words, as images, and as files it may read.
 import { extractMediaRefs, readMediaBuffer } from '@apackdev/sdk/utils';
 import type { IdOf } from '@apackdev/sdk/define';
 import type { PageId } from '#features/pages/entities.ts';
@@ -13,7 +12,7 @@ export interface Attached {
   /** A paragraph for each thing that is not an image, and the name of each that is */
   text: string;
   images: TurnImage[];
-  dirs: string[];
+  files: string[];
 }
 
 export function readAttached({ files = [], context = [], images = [] }: MessageReferences = {}): Attached {
@@ -29,8 +28,7 @@ export function readAttached({ files = [], context = [], images = [] }: MessageR
       ...pictures.map(({ name }) => `[Image: ${name}]`),
     ].join('\n\n'),
     images: pictures.map(({ mimeType, data }) => ({ mimeType, data })),
-    // A file at the top of a disk does not open all of it
-    dirs: [...new Set(files.map(({ path }) => dirname(path)))].filter((folder) => folder !== parse(folder).root),
+    files: files.map(({ path }) => path),
   };
 }
 

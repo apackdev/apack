@@ -1,11 +1,13 @@
 // What a turn asks the user, kept where the user sees it: each request is a message of the thread, whose block of type
 // `request` shows it and takes the answer. The turn's row names the ones that are open.
+import { basename } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { query } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { chatCommands } from '#features/threads/be/repository/index.ts';
 import { shortened } from '#features/threads/one-line.ts';
 import { changeTurn, turnById } from './repository.ts';
-import type { AgentRequest, OpenRequest, PermissionChoice, RequestAnswer, RequestBlockProps } from './types.ts';
+import type { AgentRequest, Grants, OpenRequest, PermissionChoice, PermissionRequest, RequestAnswer, RequestBlockProps } from './types.ts';
 import type { Turn } from '../entities.ts';
 
 /** Adds the message a request is asked in, as the turn names it from then on */
@@ -80,6 +82,15 @@ export function settingsChangedBy(request: AgentRequest, answer: RequestAnswer):
   return { ...choiceIn(request, answer)?.settings };
 }
 
+/** What an answer allows the agent for the rest of the thread */
+export const grantsBy = (request: AgentRequest, answer: RequestAnswer): Grants | undefined => choiceIn(request, answer)?.grants;
+
+/** Whether what is allowed for good with one permission is what the other needs: two pages of one site do, say */
+export function needSameGrants(one: PermissionRequest, other: PermissionRequest): boolean {
+  const [grants, others] = [one, other].map(({ choices }) => choices.find((choice) => choice.grants)?.grants);
+  return grants !== undefined && one.tool === other.tool && one.bySettings === other.bySettings && isDeepStrictEqual(grants, others);
+}
+
 function choiceIn(request: AgentRequest, answer: RequestAnswer): PermissionChoice | undefined {
   return request.kind === 'permission' && answer.kind === 'permission' ? request.choices.find(({ id }) => id === answer.choice) : undefined;
 }
@@ -92,6 +103,8 @@ function titleOf(request: AgentRequest): string {
       return request.questions.length > 1 ? `The agent has ${request.questions.length} questions` : request.questions[0].question;
     case 'folder':
       return 'Which folder should the agent work in?';
+    case 'repository':
+      return `Trust this ${request.isInRepository ? 'repository' : 'folder'}?`;
     default:
       return request.title;
   }
@@ -102,6 +115,7 @@ function summaryOf(request: AgentRequest, answer: RequestAnswer | undefined): st
   const about = shortened(aboutOf(request), 60);
   if (!answer) return `Canceled — ${about}`;
   if (answer.kind === 'folder') return `Selected: ${answer.path}`;
+  if (answer.kind === 'repository') return `${answer.trusted ? '✓ Trusted' : '✗ Not trusted'} — ${about}`;
   if (answer.kind === 'plan' && answer.decision === 'revise') return `Changes requested — ${about}`;
   if (answer.kind === 'plan' || answer.kind === 'permission') return `${saysNo(request, answer) ? '✗ Denied' : '✓ Approved'} — ${about}`;
   return `Answered — ${about}`;
@@ -119,6 +133,8 @@ function aboutOf(request: AgentRequest): string {
       return request.title;
     case 'folder':
       return 'Folder';
+    case 'repository':
+      return basename(request.folder);
   }
 }
 

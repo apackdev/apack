@@ -23,25 +23,28 @@ type Pause = (ms: number, signal?: AbortSignal) => Promise<unknown>;
 
 /** What stands in for `agent`, in a tour */
 export function standInFor(agent: AgentProvider, pause: Pause = (ms, signal) => after(ms, undefined, { signal })): AgentProvider {
-  const { id, name, program, settings, bypass, towardsGoal, config } = agent;
+  const { id, name, program, settings, bypass, bypassMeans, towardsGoal, doesWithout, config } = agent;
   return {
     id,
     name,
     program,
     settings,
     bypass,
+    bypassMeans,
     towardsGoal,
+    // It goes by nothing there
+    namedIn: async () => [],
+    doesWithout,
     start: (turn, sink) => perform((stage) => partFor(turn)(stage, name), { agent: id, turn, sink, pause }),
     compact: (session, sink) =>
       perform(({ say }) => say('A stand-in has nothing to shorten.'), {
         agent: id,
-        turn: { ...session, text: '', images: [], plan: false },
+        turn: { ...session, text: '', composed: false, images: [], files: [], plan: false },
         sink,
         pause,
       }),
     // Whoever asks is then told the conversation again, which a stand-in doesn't read
     fork: async () => undefined,
-    rollBack: async () => undefined,
     sessions: {
       list: async () => [],
       read: async () => undefined,
@@ -49,6 +52,7 @@ export function standInFor(agent: AgentProvider, pause: Pause = (ms, signal) => 
       nameOf: (ref) => ref,
       commandFor: () => 'echo "Only the agent itself can go on in a terminal. This was a stand-in."',
     },
+    skillsIn: async () => ({ skills: [] }),
     commands: {},
     config: { folders: config.folders, read: async () => undefined, write: async () => {} },
     async ask(question) {
@@ -168,7 +172,7 @@ async function perform(part: (stage: Stage) => Promise<void>, performance: Perfo
     },
     (error: unknown) => sink.ended(stopping.signal.aborted ? { outcome: 'stopped' } : { outcome: 'failed', error: errorMessage(error) }),
   );
-  return { answer: (id, answer) => answers.get(id)?.(answer), stop: () => stopping.abort() };
+  return { answer: (id, answer) => answers.get(id)?.(answer), retune: async () => {}, stop: () => stopping.abort() };
 }
 
 type ShownTool = Pick<ToolUse, 'tool' | 'kind' | 'summary'>;

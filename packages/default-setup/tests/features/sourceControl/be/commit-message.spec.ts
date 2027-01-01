@@ -16,10 +16,10 @@ beforeEach(() => writeAnew('commit-message', 'return `Describe ${params.diff} on
 
 const write = (diff = '+a line') => writeCommitMessage({ diff, branch: 'main', repoName: 'house', signal });
 /** What the agent was asked last */
-const asked = () => work.fakes.journal().findLast((entry) => entry.asked)?.asked;
+const asked = () => work.agents.journal().findLast((entry) => entry.asked)?.asked;
 
 it('is asked for with the change, the branch and the repository', async () => {
-  work.fakes.answerOneShotsWith('feat: a line\n\n- One more\n');
+  work.agents.answerOneShotsWith('feat: a line\n\n- One more\n');
   expect(await write()).toBe('feat: a line\n\n- One more');
   expect(asked()).toContain('Describe +a line on main of house');
 });
@@ -30,14 +30,14 @@ it.each([
   ['words before a fence', 'Here is the commit message:\n```\nfeat: a line\n```'],
   ['quotes', '"feat: a line"'],
 ])('is taken out of %s', async (_, answer) => {
-  work.fakes.answerOneShotsWith(answer);
+  work.agents.answerOneShotsWith(answer);
   expect(await write()).toBe('feat: a line');
 });
 
 it.each(['fix: read "a" and `b`\n\nSure of it: `b`', '"Save" also saves "all"'])(
   'keeps what looks like a wrapping and is the message',
   async (message) => {
-    work.fakes.answerOneShotsWith(message);
+    work.agents.answerOneShotsWith(message);
     expect(await write()).toBe(message);
   },
 );
@@ -49,9 +49,9 @@ it('is asked for with the start of a change that is very long', async () => {
 
 it('says why there is none', async () => {
   await expect(write(' \n')).rejects.toThrow('There are no changes');
-  work.fakes.answerOneShotsWith('```\n\n```');
+  work.agents.answerOneShotsWith('```\n\n```');
   await expect(write()).rejects.toThrow("The agent's answer had no commit message");
-  work.fakes.answerOneShotsWith('\n');
+  work.agents.answerOneShotsWith('\n');
   await expect(write()).rejects.toThrow("didn't answer");
 });
 
@@ -71,7 +71,7 @@ it('is about what is staged, and about every change where nothing is', async () 
   expect(asked()).toBeUndefined();
 
   write('changed');
-  work.fakes.answerOneShotsWith('feat: both');
+  work.agents.answerOneShotsWith('feat: both');
   expect(await answered(generate())).toBe('feat: both');
   for (const line of ['+a changed', '+b changed', 'on main']) expect(asked()).toContain(line);
 

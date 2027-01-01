@@ -24,6 +24,8 @@ export default defineConfigWithVueTs(
     '**/*.{js,mjs,cjs}',
     '**/dist/**',
     '**/coverage/**',
+    // What a build is made in, which it deletes while this may read there
+    '**/.temp/**',
     '**/.apack/**',
     '**/__generated__/**',
     'packages/tools/templates/**',

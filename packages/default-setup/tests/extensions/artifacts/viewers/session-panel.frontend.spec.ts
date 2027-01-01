@@ -1,5 +1,5 @@
-// A thread's session with its agent: what the next turn goes by and how each of it is changed, its goal, and what is known
-// of the session. The two commands it asks for are carried out here as the agents feature carries them out
+// A thread's session with its agent: what the next turn goes by and how each of it is changed, what it was allowed, its goal,
+// and what is known of the session. The commands it asks for are carried out here as the agents feature carries them out
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick, reactive } from 'vue';
 import type { IdOf } from '@apackdev/sdk/define';
@@ -16,13 +16,20 @@ vi.mock('#generated/events.ts', () => ({ ask: doors.ask }));
 vi.mock('#generated/fe.ts', async (load) => ({
   ...(await load<object>()),
   openSurface: doors.openSurface,
-  useFeature: () => ({ view: { agents: doors.agents, sessions: doors.sessions } }),
+  useFeature: () => ({
+    view: { agents: doors.agents, sessions: doors.sessions },
+    run: {
+      revoke: (args: object) => doors.ask('agents', 'revoke', args),
+      forgetDistrust: (args: object) => doors.ask('agents', 'forgetDistrust', args),
+    },
+  }),
 }));
 
 const CLAUDE: AgentInfo = {
   id: 'claude-code',
   name: 'Claude Code',
   settings: claudeSettings,
+  atOnce: ['permissionMode'],
   commands: [],
   install: 'npm install -g claude',
   signIn: 'claude login',
@@ -31,6 +38,7 @@ const CODEX: AgentInfo = {
   id: 'codex',
   name: 'Codex',
   settings: codexSettings,
+  atOnce: ['approvals'],
   commands: [],
   install: 'npm install -g codex',
   signIn: 'codex login',
@@ -52,6 +60,7 @@ const THIRD: AgentInfo = {
       },
     },
   },
+  atOnce: [],
   commands: [],
   install: 'brew install third',
   signIn: 'third login',
@@ -73,6 +82,7 @@ const rowOf = (agent: string, more: Partial<Row> = {}): Row => ({
   thread: 'Thread-1',
   agent,
   addDirs: [],
+  allowedTools: [],
   set: {},
   plan: false,
   turns: 0,
@@ -101,8 +111,9 @@ interface Asked {
   agent: string;
   change: Record<string, unknown>;
   text: string;
+  grant: string;
 }
-function carryOut(command: string, { threadId, agent, change, text }: Asked) {
+function carryOut(command: string, { threadId, agent, change, text, grant }: Asked) {
   let row = app.rows.find((one) => one.thread === threadId && one.agent === agent);
   if (!row) {
     app.rows.push(rowOf(agent, { thread: threadId }));
@@ -111,6 +122,15 @@ function carryOut(command: string, { threadId, agent, change, text }: Asked) {
   if (command === 'changeSettings') {
     row.set = Object.fromEntries(Object.entries({ ...row.set, ...change }).filter(([, value]) => value !== null));
     return {};
+  }
+  if (command === 'revoke') {
+    row.allowedTools = row.allowedTools.filter((each) => each !== grant);
+    row.addDirs = row.addDirs.filter((each) => each !== grant);
+    return undefined;
+  }
+  if (command === 'forgetDistrust') {
+    row.distrusts = undefined;
+    return undefined;
   }
   if (text === 'clear') row.goal = undefined;
   else if (text === 'pause') row.goal!.state = 'paused';
@@ -252,6 +272,20 @@ describe('a setting', () => {
       expect(shown()).toBe(true);
     }
     expect(doors.ask).toHaveBeenCalledTimes(changes.length);
+  });
+
+  it('is said to hold from when it does: at once for what the agent asks about, or else from the next turn on', async () => {
+    const all = 'Changes apply from the next turn.';
+    await open([rowOf('claude-code')]);
+    expect(text()).toContain('A change to Permissions applies at once, any other from the next turn.');
+    // One that can't be changed for now is no change to speak of
+    app.rows[0]!.goal = { text: 'Every spec passes', state: 'active', turns: 3 };
+    await settle();
+    expect(text()).toContain(all);
+    unmountAll();
+    app.agents = [THIRD];
+    await open([rowOf('third')]);
+    expect(text()).toContain(all);
   });
 
   it('is said not to be all where the next turn plans', async () => {
@@ -411,6 +445,54 @@ describe('a goal', () => {
   });
 });
 
+describe('what it was allowed in the thread', () => {
+  const items = () => [...document.querySelectorAll('[aria-label="Allowed in this thread"] li')].map((item) => item.textContent!.trim());
+
+  it('is not spoken of where it was allowed nothing', async () => {
+    await open([rowOf('claude-code')]);
+    expect(has('heading', 'Allowed in this thread')).toBe(false);
+  });
+
+  it('is its rules and the folders beside its own, each of which can be taken back', async () => {
+    await open([rowOf('claude-code', { allowedTools: ['WebFetch(domain:example.com)'], addDirs: ['/work/state'] })]);
+    expect(has('heading', 'Allowed in this thread')).toBe(true);
+    expect(items()).toEqual(['WebFetch(domain:example.com)', '/work/state']);
+
+    await choose('button', 'Remove WebFetch(domain:example.com)');
+    expect(items()).toEqual(['/work/state']);
+    await choose('button', 'Remove /work/state');
+    const revoked = { feature: 'agents', command: 'revoke', threadId: 'Thread-1', agent: 'claude-code' };
+    expect(asked()).toEqual([
+      { ...revoked, grant: 'WebFetch(domain:example.com)' },
+      { ...revoked, grant: '/work/state' },
+    ]);
+    // The keyboard stays where it was, rather than at the top of the window
+    expect(has('heading', 'Allowed in this thread')).toBe(true);
+    expect(document.activeElement).not.toBe(document.body);
+  });
+});
+
+describe('the repository that it was told not to trust', () => {
+  const NAME = 'Not trusted in this thread';
+  const items = () => [...document.querySelectorAll(`[aria-label="${NAME}"] li`)].map((item) => item.textContent!.trim());
+
+  it('is not spoken of where there is none', async () => {
+    await open([rowOf('claude-code')]);
+    expect(has('heading', NAME)).toBe(false);
+  });
+
+  it('is one that the agent asks about again once it is removed', async () => {
+    await open([rowOf('claude-code', { distrusts: '/work/site/.git' })]);
+    expect(items()).toEqual(['/work/site/.git']);
+    await choose('button', 'Remove /work/site/.git');
+    expect(items()).toEqual([]);
+    expect(asked()).toEqual([{ feature: 'agents', command: 'forgetDistrust', threadId: 'Thread-1', agent: 'claude-code' }]);
+    // The keyboard stays where it was, rather than at the top of the window
+    expect(has('heading', NAME)).toBe(true);
+    expect(document.activeElement).not.toBe(document.body);
+  });
+});
+
 describe('what is known of the session', () => {
   /** The rows of the list below the settings, as they are read */
   const facts = () =>
@@ -433,7 +515,6 @@ describe('what is known of the session', () => {
         ref: 'abc',
         cwd: '/work/apack-harbor',
         worktreeOf: '/work/apack',
-        addDirs: ['/work/state', '/work/link'],
         model: 'opus-5',
         terminal: 'claude --resume abc',
         turns: 4,
@@ -445,7 +526,6 @@ describe('what is known of the session', () => {
     expect(facts()).toEqual({
       Folder: '/work/apack-harbor',
       'Worktree of': '/work/apack',
-      'Other folders': '/work/state/work/link',
       'Last model used': 'opus-5',
       'Session ID': 'abc',
       'Terminal command': 'claude --resume abc',

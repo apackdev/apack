@@ -89,10 +89,10 @@ describe('one that sums up the open threads', () => {
     thread('Roof', ['one', 'two', 'three', 'four', 'five']);
     thread('Garden', ['planted'], { status: 'Done' });
     thread('Cellar', ['flooded'], { archived: true });
-    work.fakes.answerOneShotsWith('Roof: five things were said');
+    work.agents.answerOneShotsWith('Roof: five things were said');
     await runIt();
     await settles(() => expect(told()).toEqual([['Your open threads this morning', 'Roof: five things were said']]));
-    const asked = toldTo(work.fakes) + JSON.stringify(work.fakes.journal().map((entry) => entry.asked));
+    const asked = toldTo(work.agents) + JSON.stringify(work.agents.journal().map((entry) => entry.asked));
     expect(asked).toContain('# Roof\\nassistant: two\\nuser: three\\nassistant: four\\nuser: five');
     expect(asked).not.toMatch(/user: one|waits|planted|flooded/);
   });
@@ -105,7 +105,7 @@ describe('one that sums up the open threads', () => {
 
 it('one that answers a page tagged “ask” puts the answer under it, and leaves pages with other tags alone', async () => {
   const [plans, ideas] = [pagesService.add({ title: 'Plans', content: 'How many tiles?' }), pagesService.add({ title: 'Ideas' })];
-  work.fakes.answerOneShotsWith('Thirty.');
+  work.agents.answerOneShotsWith('Thirty.');
   const tag = (id: typeof plans, tags: string[]) => () => {
     pagesService.change(id, { tags: [] });
     pagesService.change(id, { tags });
@@ -115,5 +115,5 @@ it('one that answers a page tagged “ask” puts the answer under it, and leave
   await runsOn('ask-about-page', tag(plans, ['ask']));
   await settles(() => expect(told()).toContainEqual(['“Plans” was answered', 'The answer is on a subpage.']));
   expect(pagesService.list(plans)[0]).toMatchObject({ title: 'Answer to Plans', content: 'Thirty.' });
-  expect(work.fakes.journal().findLast(({ asked }) => asked)!.asked).toContain('How many tiles?');
+  expect(work.agents.journal().findLast(({ asked }) => asked)!.asked).toContain('How many tiles?');
 });

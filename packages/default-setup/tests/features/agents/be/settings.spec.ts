@@ -1,13 +1,15 @@
 // What an agent is set to in a thread, and the folder it works in: what the next turn goes by, whichever agent it is.
 import { describe, expect, it } from 'vitest';
+import { settles } from '@apackdev/sdk/testing';
 import { send, sessionFor } from '#features/agents/be/agents.ts';
 import { changeSession, findSession, sessionsOf } from '#features/agents/be/repository.ts';
-import { inputOf, movedByWorktree, settingsNow } from '#features/agents/be/session-settings.ts';
+import { inputOf } from '#features/agents/be/session-input.ts';
+import { movedByWorktree, settingsNow } from '#features/agents/be/session-settings.ts';
 import { settingsOf } from '#features/agents/be/settings-schema.ts';
 import type { AgentSession } from '#features/agents/entities.ts';
 import { transact } from '#generated/ears.ts';
-import { agentsAtWork } from './_support/agents-at-work.ts';
-import { AGENTS, chatWith, quietIn, scope, shownIn } from './_support/chats.ts';
+import { agentsAtWork, toldTo } from './_support/agents-at-work.ts';
+import { AGENTS, chatWith, permit, quietIn, scope, shownIn } from './_support/chats.ts';
 
 const work = agentsAtWork();
 const [claude, codex] = AGENTS;
@@ -38,15 +40,42 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     one.set(strict);
     expect(other.session().settings).toEqual({});
   });
-});
 
-it('is changed by a turn under way, for the rest of it', async () => {
-  const one = chatWith(work, claude.provider, claude.strict);
-  one.say('wait go then run make it then say done');
-  one.set(claude.provider.bypass);
-  work.fakes.release('go');
-  await one.quiet();
-  expect(one.shown()).toEqual(['user: wait go then run make it then say done', 'assistant: [ok] done']);
+  describe('in a turn under way', () => {
+    /** A turn that asks to run something, once it is let */
+    const underWay = async () => {
+      const one = chatWith(work, provider, strict);
+      one.say('wait go then run make it then say done');
+      await settles(() => expect(toldTo(work.agents)).toContain('wait go'));
+      return one;
+    };
+
+    it('is gone by from there on, as far as it says what is asked about', async () => {
+      const one = await underWay();
+      one.set(provider.bypass);
+      await settles(() => expect(toldTo(work.agents)).toMatch(/set_permission_mode|turn\/settings\/update/));
+      work.agents.release('go');
+      await one.quiet();
+      expect(one.shown()).toEqual(['user: wait go then run make it then say done', 'assistant: [ok] done']);
+    });
+
+    it('is said not to hold in it where the agent does not take it, with why, and said once', async () => {
+      const { forget } = work.needsFakes();
+      for (const request of ['set_permission_mode', 'turn/settings/update']) forget(request);
+      const one = await underWay();
+      one.set(provider.bypass);
+      const said = expect.stringMatching(new RegExp(`^system: ⚠️ ${provider.name} goes on in this turn as it was set before: \\w`));
+      await settles(() => expect(one.shown()).toContainEqual(said));
+      one.set({ model: 'another' });
+      work.agents.release('go');
+      permit(await one.asked());
+      expect(await one.quiet()).toMatchObject({ state: 'done' });
+      expect(one.shown().filter((line) => line.startsWith('system:'))).toEqual([said]);
+      one.say('run make it then say done');
+      expect(await one.quiet()).toMatchObject({ state: 'done' });
+      expect(one.shown().at(-1)).toBe('assistant: [ok] done');
+    });
+  });
 });
 
 it('is one session for each agent of a thread, made as it is first needed, for the folder the last one works in', () => {
@@ -78,12 +107,12 @@ describe('a session', () => {
     expect(movedByWorktree(session(inWorktree))).toEqual({ cwd: '/work', worktreeOf: undefined, ref: undefined });
   });
 
-  it('is still set to a worktree once it is in one, and makes no second', () => {
+  it('is still set to a worktree once it is in one, and makes no second', async () => {
     const one = chatWith(work, claude.provider, { worktree: true });
-    const given = () => inputOf(one.session()).settings();
-    expect(given()).toMatchObject({ worktree: true });
+    const given = async () => (await inputOf(one.session())).settings();
+    expect(await given()).toMatchObject({ worktree: true });
     transact(() => changeSession(one.session().id, { worktreeOf: '/work' }));
-    expect(given()).toMatchObject({ worktree: false });
+    expect(await given()).toMatchObject({ worktree: false });
     expect(settingsNow(one.session())).toMatchObject({ worktree: true });
   });
 

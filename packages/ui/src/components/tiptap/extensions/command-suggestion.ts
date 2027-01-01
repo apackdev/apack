@@ -11,6 +11,8 @@ export interface SlashCommand {
   description?: string;
   /** What is typed after its name, which is shown there until something is. Without it that is what the command does */
   usage?: string;
+  /** What else tells it from the others: whose it is */
+  detail?: string;
 }
 
 export interface CommandSuggestionState {
@@ -52,11 +54,11 @@ const textOf = (node: Node) => node.textBetween(0, node.content.size, undefined,
 /**
  * The command a message begins with. While its first paragraph starts with a `/`:
  *   - the list is open, narrowed by what is typed after the sign (`active && !selectedCommand`)
- *   - a command that was chosen, or typed in full with a space after it, is selected (`selectedCommand`): its name is
- *     marked, and what follows is the message. Changing the name opens the list again
+ *   - a command that was chosen, or typed in full with a space or a press elsewhere after it, is selected
+ *     (`selectedCommand`): its name is marked, and what follows is the message. Changing the name opens the list again
  *
- * `/ `, a path, and a name with a space after it that is no command are text. So is what Escape or a press elsewhere closed,
- * until the `/` is deleted or another one begins the message.
+ * `/ `, a path, and a name with a space after it that is no command are text. So is what Escape closed, or a press elsewhere
+ * where no name was typed in full, until the `/` is deleted or another one begins the message.
  */
 function plugin(editor: Editor, commands: () => readonly SlashCommand[]): Plugin<CommandSuggestionState> {
   return new Plugin<CommandSuggestionState>({

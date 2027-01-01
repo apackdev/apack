@@ -72,7 +72,7 @@ describe('rows', () => {
 describe('a question to the data', () => {
   it('is answered with what the agent’s query finds, and the query', async () => {
     thread('Roof');
-    work.fakes.answerOneShotsWith("return query.of('Thread').all(['topic'])");
+    work.agents.answerOneShotsWith("return query.of('Thread').all(['topic'])");
     expect(await run('ask-data', { question: 'Which threads are there?' })).toEqual({
       query: "return query.of('Thread').all(['topic'])",
       rows: [{ id: query.of('Thread').ids()[0], topic: 'Roof' }],
@@ -118,8 +118,8 @@ describe('a page', () => {
 });
 
 it('an agent is asked, and told first who it is', async () => {
-  work.fakes.answerOneShotsWith('Thirty tiles');
+  work.agents.answerOneShotsWith('Thirty tiles');
   expect(await run('ask-agent', { request: 'How many tiles?', system: 'You are a roofer.' })).toEqual({ text: 'Thirty tiles' });
-  expect(work.fakes.journal().findLast((entry) => entry.asked)!.asked).toContain('How many tiles?');
-  expect(toldTo(work.fakes)).toContain('You are a roofer.');
+  expect(work.agents.journal().findLast((entry) => entry.asked)!.asked).toContain('How many tiles?');
+  expect(toldTo(work.agents)).toContain('You are a roofer.');
 });

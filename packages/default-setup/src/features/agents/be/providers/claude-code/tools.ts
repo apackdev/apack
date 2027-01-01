@@ -1,7 +1,8 @@
 // The tools a turn uses, read from the lines of its conversation: each as a row of the reply, and the files they change.
+import { stripVTControlCharacters } from 'node:util';
 import type { ToolKind } from '#features/threads/entities.ts';
 import type { ToolUse, TurnSink } from '../../provider.ts';
-import type { ToolProgressLine, ToolSummaryLine, ToolUseBlock, UserLine } from './protocol.ts';
+import type { TaskEndLine, ToolProgressLine, ToolSummaryLine, ToolUseBlock, UserLine } from './protocol.ts';
 
 /** What its own tools do. The others have been given to it, or do nothing that a person would count */
 const KINDS: ReadonlyMap<string, ToolKind> = new Map([
@@ -22,10 +23,13 @@ const KINDS: ReadonlyMap<string, ToolKind> = new Map([
 const FILE_FIELDS = ['file_path', 'notebook_path', 'path'];
 
 /** What says most of a tool's call, the first of them it has */
-const TELLING_FIELDS = [...FILE_FIELDS, 'command', 'pattern', 'url', 'query', 'description', 'skill'];
+const TELLING_FIELDS = [...FILE_FIELDS, 'command', 'pattern', 'url', 'query', 'description', 'skill', 'name'];
 
 /** The tools by which it asks the user something: what they ask is shown, and not that a tool was used for it */
 const QUESTIONS = new Set(['ExitPlanMode', 'AskUserQuestion']);
+
+/** How a tool went that went on in the background */
+const WENT = { completed: 'ok', failed: 'error', stopped: 'stopped' } as const satisfies Record<TaskEndLine['status'], ToolUse['status']>;
 
 /** Whether it changes a file */
 export function isEdit(tool: string): boolean {
@@ -33,12 +37,16 @@ export function isEdit(tool: string): boolean {
   return kind === 'write' || kind === 'edit';
 }
 
-export const asksTheUser = (tool: string) => QUESTIONS.has(tool);
+export type ToolReader = ReturnType<typeof createToolReader>;
 
 export function createToolReader(sink: Pick<TurnSink, 'tool' | 'changed'>) {
   /** The tools that are running, each with the file it was told to change where it is one that does */
   const running = new Map<string, string | undefined>();
   const shown = new Set<string>();
+  /** Those it was not allowed: what one of them answers says no more than that */
+  const denied = new Set<string>();
+  /** Those that go on in the background, and whether one still does: what it answers says no more than that, and is for its model */
+  const inBackground = new Map<string, boolean>();
 
   const show = (id: string | undefined, use: Partial<ToolUse>) => {
     if (id !== undefined && shown.has(id)) sink.tool(id, use);
@@ -46,7 +54,7 @@ export function createToolReader(sink: Pick<TurnSink, 'tool' | 'changed'>) {
 
   return {
     called({ id, name, input = {} }: ToolUseBlock): void {
-      if (!id || asksTheUser(name)) return;
+      if (!id || QUESTIONS.has(name)) return;
       const file = FILE_FIELDS.map((field) => input[field]).find((value) => typeof value === 'string');
       running.set(id, isEdit(name) ? (file as string | undefined) : undefined);
       shown.add(id);
@@ -63,13 +71,37 @@ export function createToolReader(sink: Pick<TurnSink, 'tool' | 'changed'>) {
       if (!Array.isArray(message?.content)) return;
       for (const block of message.content) {
         if (block?.type !== 'tool_result' || !block.tool_use_id) continue;
+        if (inBackground.has(block.tool_use_id)) continue;
         const file = running.get(block.tool_use_id);
         running.delete(block.tool_use_id);
         const said = textOf(block.content);
-        if (block.is_error) show(block.tool_use_id, { status: 'error', details: { error: withoutEnvelope(said) } });
+        const failed = denied.has(block.tool_use_id) ? 'denied' : 'error';
+        if (block.is_error) show(block.tool_use_id, { status: failed, details: { error: withoutEnvelope(said) } });
         else show(block.tool_use_id, { status: 'ok', details: { output: said } });
         if (file && !block.is_error) sink.changed([file]);
       }
+    },
+
+    /** One goes on in the background, until it is said to be over (`finished`) */
+    goesOn(id: string | undefined): void {
+      if (id !== undefined) inBackground.set(id, true);
+    },
+
+    finished({ tool_use_id: id, status, summary }: TaskEndLine): void {
+      if (id === undefined || !inBackground.has(id)) return;
+      inBackground.set(id, false);
+      show(id, { status: WENT[status], details: status === 'failed' ? { error: summary } : { output: summary } });
+    },
+
+    /** Its program is gone, and with it what still went on in the background */
+    gone(): void {
+      for (const [id, goesOn] of inBackground) if (goesOn) show(id, { status: 'stopped' });
+    },
+
+    /** One is not allowed, and `why` where that is said */
+    denied(id: string | undefined, why?: string): void {
+      if (id !== undefined) denied.add(id);
+      show(id, { status: 'denied', ...(why && { outputSummary: inPlain(why) }) });
     },
 
     summarised({ summary, preceding_tool_use_ids: ids = [] }: ToolSummaryLine): void {
@@ -92,6 +124,9 @@ export function textOf(content: unknown): string {
     .flatMap((block) => (block?.type === 'text' && block.text ? [block.text] : []))
     .join('\n');
 }
+
+/** What it says for a terminal, without the colors */
+export const inPlain = (text: string): string => stripVTControlCharacters(text).trim();
 
 /** A tool's failure without the tag the CLI puts around it for the model */
 function withoutEnvelope(text: string): string {

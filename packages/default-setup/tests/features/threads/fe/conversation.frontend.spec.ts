@@ -2,6 +2,8 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { h } from 'vue';
 import { startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing/fe';
+import { formatDateTime, formatTime } from '@apackdev/ui/format';
+import type { TurnDelay } from '#features/agents/be/types.ts';
 import type { AgentThreadData, ShownMessage } from '#features/threads/be/types.ts';
 import Conversation from '#features/threads/fe/chat/Conversation.vue';
 import { defaultChatThread } from '#features/threads/fe/state/shared.ts';
@@ -44,13 +46,14 @@ async function conversation(
     },
     render: () => h(Conversation, { thread, messages, isComplete: true, pagination, isWorking: true, quote: 'Say something', ...given }),
   });
-  return { failures, text: () => document.body.textContent! };
+  const text = () => document.body.textContent!;
+  return { failures, text, end: (length: number) => text().trimEnd().slice(-length) };
 }
 
 it('says what its agent does for as long as nothing of it is to be seen', async () => {
   expect((await conversation({ state: 'running' })).text()).toContain('Thinking…');
   unmountAll();
-  expect((await conversation({ state: 'running', compacts: true })).text()).toContain('Compacting…');
+  expect((await conversation({ state: 'running', compacts: true })).text()).toContain('Compacting the conversation…');
   unmountAll();
   expect((await conversation({ state: 'running', compacts: true, compactsFrom: ASKED.id })).text()).toContain('Summarizing…');
   unmountAll();
@@ -59,6 +62,22 @@ it('says what its agent does for as long as nothing of it is to be seen', async 
   const replying = await conversation({ state: 'running', reply: reply.id }, [ASKED, reply]);
   expect(replying.text()).toContain('High water');
   expect(replying.text()).not.toContain('Thinking…');
+});
+
+const AT = new Date(2027, 2, 12, 14, 5, 9).getTime();
+it.each<[words: string, TurnDelay]>([
+  [`The model is overloaded. Trying again at ${formatTime(AT, { seconds: true })}…`, { kind: 'retry', status: 529, at: AT }],
+  ['The model gets too many requests. Trying again…', { kind: 'retry', status: 429 }],
+  ['The model had an error (500). Trying again…', { kind: 'retry', status: 500 }],
+  ["The model can't be reached. Trying again…", { kind: 'retry' }],
+  [`Waiting for your weekly limit to reset (${formatDateTime(AT)})…`, { kind: 'limit', which: 'weekly limit', until: AT }],
+  [`Waiting for your usage limit to reset (${formatDateTime(AT)})…`, { kind: 'limit', until: AT }],
+  ['Compacting the conversation…', { kind: 'compacting' }],
+])('says "%s" below all that was said, whether a reply has begun or not', async (words, delay) => {
+  expect((await conversation({ state: 'running', delay })).end(words.length)).toBe(words);
+  unmountAll();
+  const reply = said('Message-2', 'assistant', 'High water');
+  expect((await conversation({ state: 'running', reply: reply.id, delay }, [ASKED, reply])).end(words.length)).toBe(words);
 });
 
 it('has the quote where nothing was said, and not while that is still to be read', async () => {

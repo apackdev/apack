@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { settles } from '@apackdev/sdk/testing';
 import { fork } from '#features/agents/be/fork.ts';
-import { sessionsOf, turnsOf } from '#features/agents/be/repository.ts';
+import { changeSession, sessionsOf, turnsOf } from '#features/agents/be/repository.ts';
 import { revert, summarize } from '#features/agents/be/turn-back.ts';
 import { transact, update } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
@@ -49,12 +49,14 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     const one = chat();
     transact(() => update(one.thread, { topic: 'Colours', instructions: 'Be brief' }));
     await converse(one, 'say one');
+    const allowed = { allowedTools: ['WebFetch(domain:example.com)'], addDirs: ['/work/state'] };
+    transact(() => changeSession(one.session().id, allowed));
     const threads = [one.fork(), one.fork()].map(({ thread }) => threadQueries.byId(thread));
     expect(threads).toMatchObject([
       { topic: 'Fork 1 - Colours', instructions: 'Be brief', agent: provider.id, plan: false },
       { topic: 'Fork 2 - Colours' },
     ]);
-    expect(sessionsOf(threads[0]!.id)).toMatchObject([{ cwd: work.folder, settings: free }]);
+    expect(sessionsOf(threads[0]!.id)).toMatchObject([{ cwd: work.folder, settings: free, ...allowed }]);
   });
 
   it('has turns of its own, that say what those they are copies of do', async () => {
@@ -89,7 +91,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
   ])('is told what was said where the agent %s', async (_, why, said) => {
     const one = chat();
     await converse(one, 'say one');
-    failing(provider, 'fork', why);
+    failing(provider, why);
     const other = one.fork();
     await other.quiet();
     await converse(other, 'say two');
@@ -98,7 +100,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       'user: say two',
       'assistant: two',
     ]);
-    expect(toldTo(work.fakes)).toMatch(/You go on with a conversation the user had before.*say one/);
+    expect(toldTo(work.agents)).toMatch(/You go on with a conversation the user had before.*say one/);
   });
 
   it('from a turn under way holds what was said by then, which its agent is told, and the turn goes on', async () => {
@@ -113,9 +115,9 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     expect(other.turns()).toHaveLength(1);
     await other.quiet();
     await converse(other, 'say here');
-    expect(toldTo(work.fakes)).toMatch(/Since you last answered, this was said here without you:.*say two/);
+    expect(toldTo(work.agents)).toMatch(/Since you last answered, this was said here without you:.*say two/);
 
-    work.fakes.release('go');
+    work.agents.release('go');
     await one.quiet();
     expect(one.shown().at(-1)).toBe('assistant: [ok] two\n\nthree');
   });
@@ -155,7 +157,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     goOn();
     await other.quiet();
     expect(other.shown()).toEqual(['user: say one', 'assistant: one', 'user: say three', 'assistant: three']);
-    const [, history] = /You go on with a conversation the user had before(.*)say three/.exec(toldTo(work.fakes))!;
+    const [, history] = /You go on with a conversation the user had before(.*)/.exec(toldTo(work.agents))!;
     expect(history).toContain('say one');
     expect(history).not.toContain('say two');
   });

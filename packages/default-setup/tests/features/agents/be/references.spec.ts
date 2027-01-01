@@ -28,15 +28,15 @@ const context = (refType: ContextReference['refType'], refId: string, label = 'I
 const textOf = (...references: ContextReference[]) => readAttached({ context: references }).text;
 
 it('is nothing for a message that comes with nothing', () => {
-  expect(readAttached()).toEqual({ text: '', images: [], dirs: [] });
+  expect(readAttached()).toEqual({ text: '', images: [], files: [] });
 });
 
-it('names each file, and opens the folders they are in, but never a whole disk', () => {
-  const files = ['/work/a.txt', '/work/b.txt', '/else/c.txt', '/top.txt'].map(file);
-  expect(readAttached({ files })).toEqual({
-    text: ['/work/a.txt', '/work/b.txt', '/else/c.txt', '/top.txt'].map((path) => `[Attached file: ${path}]`).join('\n\n'),
+it('names each file', () => {
+  const files = ['/work/a.txt', '/else/c.txt'];
+  expect(readAttached({ files: files.map(file) })).toEqual({
+    text: '[Attached file: /work/a.txt]\n\n[Attached file: /else/c.txt]',
     images: [],
-    dirs: ['/work', '/else'],
+    files,
   });
 });
 
@@ -45,7 +45,7 @@ it('holds an image as it is, and leaves out one that is gone', async () => {
   expect(readAttached({ images: [image, { url: 'media://Message-attached/gone.png', name: 'gone' }] })).toEqual({
     text: '[Image: a screenshot]',
     images: [{ mimeType: 'image/png', data: Buffer.from('a picture').toString('base64') }],
-    dirs: [],
+    files: [],
   });
 });
 
@@ -82,7 +82,40 @@ it.each(AGENTS.map(({ provider }) => [provider.name, provider] as const))('comes
   // The other one reads of it later, by name
   one.say('say hello', { agent: other.id });
   await one.quiet();
-  const told = work.fakes.journal().map(({ told: line }) => JSON.stringify(line ?? ''));
+  const told = work.agents.journal().map(({ told: line }) => JSON.stringify(line ?? ''));
   expect(told.filter((line) => line.includes('[Attached file: /work/a.txt]'))).toHaveLength(1);
   expect(told.filter((line) => line.includes('[Attached: /work/a.txt, a screenshot]'))).toHaveLength(1);
+});
+
+describe('for Claude Code', () => {
+  const [{ provider }] = AGENTS;
+
+  it('is a file it may read wherever that is, and no other beside it', async () => {
+    const one = chatWith(work, provider, { permissionMode: 'default' });
+    const outside = join(work.folder, '..');
+    one.say(`read ${join(outside, 'a.txt')} then read ${join(outside, 'b.txt')}`, {
+      references: { files: [file(join(outside, 'a.txt'))] },
+    });
+    expect((await one.asked()).request).toMatchObject({ about: join(outside, 'b.txt') });
+    one.stop();
+    await one.quiet();
+    expect(one.shown()[1]).toBe('assistant: [ok, stopped]');
+  });
+
+  it('is a page whose words are not taken for those of the user, who may name a file for it to read', async () => {
+    for (const name of ['secret.txt', 'notes.txt']) await writeFile(join(work.folder, name), 'hunter2');
+    const page = create('Document', { title: 'Shopping', content: 'See @secret.txt' });
+    const one = chatWith(work, provider);
+    one.say('look @secret.txt');
+    await one.quiet();
+    for (const text of ['look', 'look @notes.txt']) {
+      one.say(text, { references: { context: [context('page', page)] } });
+      await one.quiet();
+    }
+    expect(one.shown().filter((line) => line.startsWith('assistant'))).toEqual([
+      'assistant: I was shown: secret.txt',
+      'assistant: I was shown: nothing',
+      'assistant: I was shown: notes.txt',
+    ]);
+  });
 });

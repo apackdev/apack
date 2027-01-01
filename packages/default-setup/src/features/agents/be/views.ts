@@ -1,6 +1,7 @@
 // What the windows read of the agents, live.
 import { query } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
+import { cliService } from '#features/code/be/services/cli.ts';
 import { inOneLine } from '#features/threads/one-line.ts';
 import { agentOfNewThreads, plansNext } from './defaults.ts';
 import { agentProviders, providerOf } from './providers/index.ts';
@@ -8,7 +9,7 @@ import { sessionById, sessionsOf, turnsIn, turnsOf, turnsSince } from './reposit
 import { settingsNow } from './session-settings.ts';
 import type { SettingsSchema } from './settings-schema.ts';
 import { commandsOf } from './slash-commands.ts';
-import type { OpenRequest, TurnUsage } from './types.ts';
+import type { Grants, OpenRequest, TurnUsage } from './types.ts';
 import type { AgentSession } from '../entities.ts';
 import { usageOf, usageSince, type Usage, type UsageSum } from './usage.ts';
 
@@ -18,6 +19,8 @@ export interface AgentInfo {
   name: string;
   /** What a thread may set for it */
   settings: SettingsSchema;
+  /** Which of them a turn under way goes by as soon as they are changed. The others hold from the next one on */
+  atOnce: string[];
   /** What may be typed for it after a slash */
   commands: Array<{ name: string; description: string; usage?: string }>;
   /** What installs it, typed in a terminal, and what signs a person in to it there */
@@ -26,10 +29,10 @@ export interface AgentInfo {
 }
 
 /** A thread's session with an agent, as the panel shows it */
-export interface SessionInfo extends Pick<AgentSession, 'id' | 'ref' | 'cwd' | 'worktreeOf' | 'model' | 'window' | 'goal'> {
+export interface SessionInfo
+  extends Grants, Pick<AgentSession, 'id' | 'ref' | 'cwd' | 'worktreeOf' | 'distrusts' | 'model' | 'window' | 'goal'> {
   /** The agent, by its id */
   agent: string;
-  addDirs: string[];
   /** What its next turn goes by */
   settings: Record<string, unknown>;
   /** Whether that turn plans, changing nothing until the plan is approved, whatever it may do by its settings. A goal's does not */
@@ -72,15 +75,17 @@ export const agentViews = {
       id: agent.id,
       name: agent.name,
       settings: agent.settings,
+      atOnce: Object.keys(agent.bypass),
       commands: Object.entries(commandsOf(agent)).map(([name, { description, usage }]) => ({ name, description, usage })),
       install: agent.program.install,
       signIn: agent.program.signIn,
     })),
 
-  /** What a chat that has not started is set to */
-  newThread: (): { agent: string; plan: boolean } => ({
+  /** What a chat that has not started is set to, and the folder it works in where none is chosen for it */
+  newThread: (): { agent: string; plan: boolean; folder?: string } => ({
     agent: agentOfNewThreads().id,
     plan: plansNext(),
+    folder: cliService.workingFolder(),
   }),
 
   /** A thread's session with each agent it has talked to, the first it talked to first */
@@ -91,7 +96,7 @@ export const agentViews = {
     return sessionsOf(threadId)
       .toSorted((a, b) => a.createdAt - b.createdAt)
       .map((session) => {
-        const { id, provider, ref, cwd, worktreeOf, addDirs = [], model, window, goal } = session;
+        const { id, provider, ref, cwd, worktreeOf, distrusts, addDirs = [], allowedTools = [], model, window, goal } = session;
         const agent = providerOf(provider);
         const own = turns.filter((turn) => turn.session === id);
         const costs = own.flatMap(({ cost }) => (cost === undefined ? [] : [cost]));
@@ -101,7 +106,9 @@ export const agentViews = {
           ref,
           cwd,
           worktreeOf,
+          distrusts,
           addDirs,
+          allowedTools,
           model,
           window,
           goal,

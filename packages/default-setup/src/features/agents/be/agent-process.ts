@@ -1,13 +1,14 @@
 // The process an agent is: run once for what it prints, or talked to in lines of JSON for as long as it lives.
 import { spawn } from 'node:child_process';
 import * as fs from 'node:fs';
+import { homedir } from 'node:os';
 import type { Readable } from 'node:stream';
 import { withoutAppProcessEnv } from '@apackdev/sdk/utils';
 import { createLogger } from '@apackdev/sdk/events';
 import { processWork, runProcess, workSignal, type WorkReading } from '@apackdev/sdk/progress';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { decodeNdjson, encodeNdjsonLine } from '#features/code/be/utils/ndjson.ts';
-import { programOf, type AgentIdentity } from './programs.ts';
+import { programOf, startOf, type AgentIdentity } from './programs.ts';
 import { createStderrTail } from './stderr-tail.ts';
 
 const logger = createLogger('agent-process');
@@ -16,6 +17,7 @@ const logger = createLogger('agent-process');
 const KILL_GRACE_MS = 10_000;
 
 export interface AgentRunOptions {
+  /** The folder it is to work in. Absent for what is about none, which is done in the user's own */
   cwd?: string;
   /** What the agent's environment has beside the user's own */
   env?: NodeJS.ProcessEnv;
@@ -37,19 +39,22 @@ export interface AgentAsking extends AgentRunOptions {
   timeoutMs?: number;
   /** The exit code by which it says no. What it printed is an answer then too */
   saysNoWith?: number;
+  /** Finds why it failed in what it printed, for one that says it there. What it writes where an error belongs may be another thing */
+  whyIn?: (printed: string) => string | undefined;
 }
 
 /** Runs the agent once, on `input` where it reads any, and gives what it printed. Rejects with what went wrong, in words for the user */
 export async function runAgent(
   agent: AgentIdentity,
   args: readonly string[],
-  { cwd, env, input, signal, timeoutMs = 30_000, saysNoWith }: AgentAsking = {},
+  { cwd = homedir(), env, input, signal, timeoutMs = 30_000, saysNoWith, whyIn }: AgentAsking = {},
 ): Promise<string> {
-  const program = programOf(agent);
+  const at = { program: programOf(agent), cwd };
+  const { command, first } = startFor(agent, at);
   // The caller's clock, and the only one: the rest of its life is `runProcess`'s
   // oxlint-disable-next-line apack/clock -- a model is asked over the network, and nothing of the process says whether it answers
   const deadline = AbortSignal.timeout(timeoutMs);
-  const outcome = await runProcess(program, args, {
+  const outcome = await runProcess(command, [...first, ...args], {
     cwd,
     env: environmentOf(env),
     input,
@@ -60,10 +65,12 @@ export async function runAgent(
   const { failure } = outcome;
   switch (failure.kind) {
     case 'not-started':
-      throw notStarted(agent, { program, cwd }, failure.error);
-    case 'exited':
-      if (failure.exitCode === saysNoWith && failure.stdout.trim()) return failure.stdout.trim();
-      throw new Error(describeEnd(agent, failure));
+      throw notStarted(agent, at, failure.error);
+    case 'exited': {
+      const printed = failure.stdout.trim();
+      if (failure.exitCode === saysNoWith && printed) return printed;
+      throw new Error(describeEnd(agent, { ...failure, stderr: whyIn?.(printed) || failure.stderr.trim() || printed }));
+    }
     // Whichever signal aborted first is the reason it was stopped for
     case 'aborted':
       if (failure.reason !== deadline.reason) throw failure.reason;
@@ -90,18 +97,34 @@ export interface AgentProcess {
   write(message: object): boolean;
   /** Tells it that nothing more is coming, and waits for it to be gone: as long as it works, and no longer than that */
   close(): Promise<void>;
+  /** Ends it once it does no work, though more may be coming, unless what this answers is called before */
+  endUnlessWorking(): () => void;
   /** Tells it to end, and ends it when it has not in time */
   kill(): void;
+}
+
+export interface AgentStarting extends AgentRunOptions {
+  /** Has it told to end as this aborts. One that has aborted already starts nothing */
+  signal?: AbortSignal;
+  killGraceMs?: number;
+  idleMs?: number;
 }
 
 /** Starts the agent as a process to talk to in lines of JSON. Rejects when it is not one that can be started */
 export async function startAgent(
   agent: AgentIdentity,
   args: readonly string[],
-  { cwd, env, killGraceMs = KILL_GRACE_MS }: AgentRunOptions & { killGraceMs?: number },
+  { cwd = homedir(), env, signal, killGraceMs = KILL_GRACE_MS, idleMs }: AgentStarting = {},
 ): Promise<AgentProcess> {
-  const program = programOf(agent);
-  const child = spawn(program, args, { cwd, env: environmentOf(env), stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
+  signal?.throwIfAborted();
+  const at = { program: programOf(agent), cwd };
+  const { command, first } = startFor(agent, at);
+  const child = spawn(command, [...first, ...args], {
+    cwd,
+    env: environmentOf(env),
+    stdio: ['pipe', 'pipe', 'pipe'],
+    windowsHide: true,
+  });
   const gone = new Promise<ProcessEnd>((resolve) => {
     child.once('close', (exitCode, signal) => resolve({ exitCode, signal, stderr: stderr.text() }));
   });
@@ -114,7 +137,7 @@ export async function startAgent(
 
   const pid = await new Promise<number>((resolve, reject) => {
     child.once('spawn', () => resolve(child.pid!));
-    child.once('error', (error) => reject(notStarted(agent, { program, cwd }, error)));
+    child.once('error', (error) => reject(notStarted(agent, at, error)));
   });
   child.on('error', (error) => logger.warn('an agent could not be signalled', { agent: agent.id, pid, error: error.message }));
 
@@ -129,16 +152,23 @@ export async function startAgent(
   };
   child.once('exit', () => {
     clearTimeout(grace);
+    signal?.removeEventListener('abort', kill);
     closeOnceRead([child.stdout, child.stderr]);
   });
+  signal?.addEventListener('abort', kill);
+  if (signal?.aborted) kill();
 
   const work = processWork(pid);
+  const endUnlessWorking = () => {
+    const watch = workSignal({ work, idleMs });
+    watch.signal.addEventListener('abort', kill, { once: true });
+    return watch.stop;
+  };
   const close = async () => {
     child.stdin.end();
-    const watch = workSignal({ work });
-    watch.signal.addEventListener('abort', kill, { once: true });
+    const callOff = endUnlessWorking();
     await gone;
-    watch.stop();
+    callOff();
   };
   let closing: Promise<void> | undefined;
   return {
@@ -151,6 +181,7 @@ export async function startAgent(
       return true;
     },
     close: () => (closing ??= close()),
+    endUnlessWorking,
     kill,
   };
 }
@@ -174,10 +205,24 @@ export class AgentNotFound extends Error {
   }
 }
 
-function notStarted(agent: AgentIdentity, at: { program: string; cwd?: string }, error: Error): Error {
+/** What an agent is, as it is started, and where */
+interface StartedAt {
+  program: string;
+  cwd: string;
+}
+
+function startFor(agent: AgentIdentity, at: StartedAt): ReturnType<typeof startOf> {
+  try {
+    return startOf(at.program);
+  } catch (error) {
+    throw notStarted(agent, at, error as Error);
+  }
+}
+
+function notStarted(agent: AgentIdentity, at: StartedAt, error: Error): Error {
   const { code } = error as NodeJS.ErrnoException;
   // A folder that is gone reads as the program not being there
-  if (at.cwd !== undefined && !fs.existsSync(at.cwd)) return new Error(`The folder ${at.cwd} no longer exists`, { cause: error });
+  if (!fs.existsSync(at.cwd)) return new Error(`The folder ${at.cwd} no longer exists`, { cause: error });
   return code === 'ENOENT' || code === 'EACCES' ? new AgentNotFound(agent, at.program, error) : error;
 }
 

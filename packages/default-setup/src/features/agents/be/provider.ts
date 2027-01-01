@@ -3,16 +3,19 @@
 // folder, the reply's rows, what is asked of the user, how a turn ends and what comes after.
 //
 // A new agent is a folder beside the others and a line in `providers/index.ts`.
-import type { ToolKind } from '#features/threads/entities.ts';
+import type { ToolKind, ToolStatus } from '#features/threads/entities.ts';
 import type { SettingsSchema } from './settings-schema.ts';
 import type {
   ContextWindow,
+  Grants,
   InputRequest,
+  NamedByRepository,
   PermissionRequest,
   PlanRequest,
   QuestionRequest,
   RequestAnswer,
   SessionCut,
+  TurnDelay,
   TurnUsage,
 } from './types.ts';
 
@@ -26,10 +29,22 @@ export interface AgentProvider {
    * has a session made in a git worktree of its own, whose folder it says once it has it
    */
   readonly settings: SettingsSchema;
-  /** The settings under which it asks for no permission */
+  /** The settings under which it asks for as little as it can */
   readonly bypass: Readonly<Record<string, unknown>>;
+  /** What it does under them, and what it asks about all the same: the rest of a sentence that begins with its name */
+  readonly bypassMeans: string;
   /** What of them holds while it works towards a goal, for an agent that would stop to ask about each step */
   readonly towardsGoal?: Readonly<Record<string, unknown>>;
+
+  /**
+   * What it would go by unasked, as it is started in a folder, that the user of the repository there did not choose: programs
+   * that run by themselves, and settings that could do harm. Found with nothing of that started. Rejects where it can't be
+   */
+  namedIn(cwd: string): Promise<NamedByRepository[]>;
+  /** The same of a folder that is added to a session, for an agent that takes more from one than its files */
+  namedInAdded?(folder: string): Promise<NamedByRepository[]>;
+  /** What else it does without, where it is started without that (`trustsRepository`): the rest of a sentence that begins with its name */
+  readonly doesWithout: string;
 
   /**
    * Has it take up what it is told. Resolves once it has, and rejects when it could not be started at all; how the
@@ -40,10 +55,11 @@ export interface AgentProvider {
   /** Has it shorten the session to a summary, which is the turn's text where it says it. `words` say what to keep */
   compact(session: SessionAt & { words?: string }, sink: TurnSink): Promise<RunningTurn>;
 
-  /** A session of its own that holds what `cut` keeps. Nothing where the agent has none of that, and is to be told it instead */
+  /**
+   * A copy of the session that holds what `cut` keeps, for another thread to go on with, or for this one where it was taken
+   * back. Nothing where the agent has none of that, and is to be told it instead
+   */
   fork(session: SessionAt, cut: SessionCut): Promise<SessionLeft | undefined>;
-  /** The session itself without the turns `cut` drops, answered as `fork` is */
-  rollBack(session: SessionAt, cut: SessionCut): Promise<SessionLeft | undefined>;
   /** Puts the files back as they were before the turn it calls `turnRef`, for one that can. Rejects with why it could not */
   rewindFiles?(session: SessionAt, turnRef: string): Promise<void>;
 
@@ -61,7 +77,13 @@ export interface AgentProvider {
   /** How full the session is, for an agent that says so only when asked */
   readWindow?(session: SessionAt, signal: AbortSignal): Promise<ContextWindow | undefined>;
 
-  /** What the user may type for it that no other agent has, by name. What every agent has is in `slash-commands.ts` */
+  /**
+   * What of its own a message to it may begin with, after a slash: its user's skills and commands, those of the folder, and
+   * those that come with it, but for what is of no use here. It is asked, and nothing runs for that which a folder names that
+   * isn't trusted. Without a folder it has its user's alone
+   */
+  skillsIn(folder: SessionFolder | undefined, signal: AbortSignal): Promise<FoundSkills>;
+  /** What the user may type for the app to do that no other agent has, by name. What there is for each agent is in `slash-commands.ts` */
   readonly commands: Readonly<Record<string, AgentCommand>>;
   /** The user's own configuration of it, which holds wherever it is started */
   readonly config: AgentConfig;
@@ -78,15 +100,29 @@ export interface AgentCommand {
   readonly description: string;
   /** What may follow its name */
   readonly usage?: string;
-  /** Does it, and answers what is said of it. `words` are what followed its name, and `cwd` the folder it is asked in */
-  run(words: string[], at: { cwd?: string }): Promise<string>;
+  /** Does it, and answers what is said of it. `words` are what followed its name, and `folder` is where, if one is chosen by now */
+  run(words: string[], folder: SessionFolder | undefined, signal: AbortSignal): Promise<string>;
+}
+
+/** One of an agent's own skills or commands, which it takes up as a message begins with a slash and its name */
+export interface AgentSkill {
+  readonly name: string;
+  readonly description: string;
+  /** What may follow its name */
+  readonly usage?: string;
+}
+
+export interface FoundSkills {
+  skills: AgentSkill[];
+  /** Which others there may be, and why they are not among these: a sentence for the user */
+  without?: string;
 }
 
 /** A key is a name in the configuration, or a path to one that is inside another: `sandbox.network` */
 export interface AgentConfig {
   read(key: string, cwd?: string): Promise<unknown>;
   write(key: string, value: unknown): Promise<void>;
-  /** The key of the folders it may use in every session, beside the one it works in */
+  /** The key of the folders it may use in every session that begins, beside the one it works in */
   readonly folders: string;
 }
 
@@ -95,19 +131,28 @@ export interface AgentProgram {
   readonly command: string;
   /** The places its installers put it, which may hold one `*` for a version. PATH is looked in after them */
   readonly places: Readonly<Record<'win32' | 'unix', readonly string[]>>;
-  /** What installs it, typed in a terminal */
+  /** The oldest version that the app works with, which is the oldest that was recorded (`versions.ts`) */
+  readonly oldest: string;
+  /** What installs it with npm, typed in a terminal */
   readonly install: string;
   /** What signs a person in to it there */
   readonly signIn: string;
 }
 
 /** A session as the agent finds it, or the makings of one */
-export interface SessionInput {
+export interface SessionInput extends Grants {
   /** What the agent calls it; absent to start one */
   ref?: string;
   cwd: string;
-  /** Folders beside `cwd` it may use */
-  addDirs: string[];
+  /** Whether it may go by what the repository there names (`trust.ts`). It is started without that otherwise */
+  trustsRepository: boolean;
+  /**
+   * Whether it may go by what that comes to name while it works, too, as another branch of it does. Not where nobody was asked,
+   * because it named nothing: its user is, before the next turn
+   */
+  trustsChanges: boolean;
+  /** Those of `addDirs` that it is given for their files alone, as it may not go by what they name */
+  filesAlone: string[];
   /** Added to the agent's own instructions */
   instructions?: string;
   /** What it is set to as of now: the user may change it while a turn runs */
@@ -115,6 +160,9 @@ export interface SessionInput {
 }
 
 export type SessionAt = SessionInput & { ref: string };
+
+/** Where a session works, or would. What its agent has there depends on all of it */
+export type SessionFolder = Pick<SessionInput, 'cwd' | 'trustsRepository' | 'addDirs' | 'filesAlone'>;
 
 /** What is left of a session that was cut */
 export interface SessionLeft {
@@ -125,10 +173,19 @@ export interface SessionLeft {
 }
 
 export interface TurnInput extends SessionInput {
-  /** What the user said, with the text of what they attached */
+  /** What the user said. One that begins with a slash and a name may call a command or a skill of the agent's own (`own-command.ts`) */
   text: string;
+  /**
+   * The user did not type `text`: a flow said it, say, or it holds what an agent said. What an agent does by itself with the
+   * words of its user, such as to open a file they name or to run a command they begin with, it is not to do with these
+   */
+  composed: boolean;
+  /** The text of what they attached: a page, say. It is as little typed as what was said before, and goes above `text` with that */
+  attached?: string;
   images: TurnImage[];
-  /** What was said in the thread that the session has not heard, which goes above `text` */
+  /** The files they attached, by path, which it may read wherever they are. Nothing else opens with them */
+  files: string[];
+  /** What was said in the thread that the session has not heard, which goes above all of it */
   unheard?: string;
   /** All that was said in the thread before, which goes there instead where the session is new, or turns out to be gone */
   history?: string;
@@ -144,8 +201,13 @@ export interface TurnImage {
 
 /** A turn under way, for whoever has something to tell it */
 export interface RunningTurn {
-  /** What the user answered to something it asked, which goes on with the turn: an answer that says no stops it instead */
+  /**
+   * What the user answered to something it asked, which goes on with the turn: an answer that says no stops it instead.
+   * What the answer changed of the settings holds from there on
+   */
   answer(requestId: string, answer: RequestAnswer): void;
+  /** Has it go by what it is now set to ask about. Rejects where it does so from its next turn on, and not before */
+  retune(): Promise<void>;
   /** Has it stop where it is. The sink hears that it ended, once nothing of it runs any more */
   stop(): void;
 }
@@ -162,7 +224,7 @@ export interface TurnSink {
    * from that one, absent where it no longer has it
    */
   startsOver(why?: string): void;
-  /** What the agent calls the turn, the last said counting: what `fork`, `rollBack` and `rewindFiles` are given */
+  /** What the agent calls the turn, the last said counting: what `fork` and `rewindFiles` are given */
   turn(ref: string): void;
   /** More of the reply. Each `part` is a paragraph of its own */
   text(delta: string, part: string): void;
@@ -175,8 +237,17 @@ export interface TurnSink {
   request(id: string, request: AskedRequest): void;
   /** It no longer waits for the answer */
   withdrawn(id: string): void;
+  /** A server that it uses wanted something of the user that the chat can't ask, and was told no. `message` is how it asked */
+  unasked(wanted: WantedByServer): void;
+  /** Why nothing comes for now; and with nothing, that it goes on, however often that is said */
+  delayed(by?: TurnDelay): void;
   usage(usage: { tokens?: TurnUsage; cost?: number; window?: ContextWindow }): void;
   ended(end: TurnEnd): void;
+}
+
+export interface WantedByServer {
+  server: string;
+  message: string;
 }
 
 export type TurnEnd = { outcome: 'done' | 'stopped' } | { outcome: 'failed'; error: string };
@@ -188,7 +259,7 @@ export interface ToolUse {
   kind: ToolKind;
   /** What it was called with, in a line */
   summary: string;
-  status: 'running' | 'ok' | 'denied' | 'error';
+  status: ToolStatus;
   durationMs: number;
   /** What came of it in a line, where the agent has one better than the start of what the tool gave */
   outputSummary: string;

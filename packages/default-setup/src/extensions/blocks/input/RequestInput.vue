@@ -1,6 +1,14 @@
 <template>
-  <div ref="block" role="group" :aria-label="name" class="space-y-3" :class="!isOver && 'w-[480px] max-w-full'">
+  <div
+    ref="block"
+    role="group"
+    :aria-label="name"
+    :tabindex="isForGood ? -1 : undefined"
+    class="space-y-3"
+    :class="!isOver && 'w-[480px] max-w-full'"
+  >
     <PermissionDetails v-if="request.kind === 'permission'" :request="request" />
+    <RepositoryDetails v-else-if="request.kind === 'repository'" :request="request" />
     <Button v-else-if="request.kind === 'plan'" variant="link" tone="accent" @click="showPlan(request.artifactId)">Open plan</Button>
 
     <RequestAnswered v-if="isOver" :request="request" :answer="answer" :closed="closed" />
@@ -37,6 +45,8 @@ import PermissionChoices from './request/PermissionChoices.vue';
 import PermissionDetails from './request/PermissionDetails.vue';
 import PlanChoices from './request/PlanChoices.vue';
 import QuestionForm from './request/QuestionForm.vue';
+import RepositoryChoices from './request/RepositoryChoices.vue';
+import RepositoryDetails from './request/RepositoryDetails.vue';
 import RequestAnswered from './request/RequestAnswered.vue';
 import type { Instead, Sending } from './request/answering.ts';
 import { focusFirst, isNextToPress, noteAnswered } from './request/focus.ts';
@@ -62,10 +72,14 @@ const KINDS: Record<AgentRequest['kind'], Component> = {
   question: QuestionForm,
   input: InputForm,
   folder: FolderChoices,
+  repository: RepositoryChoices,
 };
-const NAMES = { plan: 'Plan', question: 'Question', folder: 'Folder' };
+const NAMES = { plan: 'Plan', question: 'Question', folder: 'Folder', repository: 'Repository' };
 /** For a screen reader. The message above says it in full */
 const name = computed(() => ('title' in request ? request.title : NAMES[request.kind]));
+
+/** What trusting a repository allows is not for this thread alone, and runs at once */
+const isForGood = computed(() => request.kind === 'repository');
 
 const block = useTemplateRef<HTMLElement>('block');
 const asking = useTemplateRef<{ $el: HTMLElement }>('asking');
@@ -139,6 +153,9 @@ function wordsIn(answer: RequestAnswer, instead?: Instead): string {
 const showPlan = (artifactId: string) => sendToSurface('threads', { type: 'SELECT_ARTIFACT', artifactId });
 
 onMounted(() => {
-  if (asking.value && isNextToPress()) focusFirst(asking.value.$el);
+  if (!asking.value || !isNextToPress()) return;
+  // A second press that was meant for the request before must not answer such a one: the answers are a tab further
+  if (isForGood.value) block.value!.focus();
+  else focusFirst(asking.value.$el);
 });
 </script>

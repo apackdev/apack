@@ -1,5 +1,5 @@
 import { bool, choice, entity, id, json, list, number, optional, type RowOf, text } from '@apackdev/sdk/define';
-import type { AgentGoal, ContextWindow, OpenRequest, SessionCut, TurnUsage } from './be/types.ts';
+import type { AgentGoal, AllowedAlready, ContextWindow, OpenRequest, SessionCut, TurnDelay, TurnUsage } from './be/types.ts';
 
 /**
  * A thread's session with one agent: the conversation as the agent keeps it on its own side, and what the thread
@@ -12,6 +12,8 @@ export const AgentSession = entity(
     provider: text(),
     /** What the agent calls the conversation; absent until it has named one, and once it no longer has it */
     ref: optional(text()),
+    /** What the agent called it before: one that was cut goes on in a copy, and the agent has the one before that still */
+    former: optional(list(text())),
     /** What the agent is still to forget, the thread having been taken back since it took a turn */
     cut: optional(json<SessionCut>()),
     /** The folder its turns run in */
@@ -20,8 +22,12 @@ export const AgentSession = entity(
     asksFolder: optional(bool()),
     /** Where that is a git worktree the agent made for itself: the folder it made it from */
     worktreeOf: optional(text()),
+    /** The repository that its agent works without what that names, as the user chose for the thread: by what trust in it goes by */
+    distrusts: optional(text()),
     /** Folders beside `cwd` it may use */
     addDirs: optional(list(text())),
+    /** What it may use its tools for without asking, as the user allowed for the thread: each a rule of the agent's own */
+    allowedTools: optional(list(text())),
     /** What the thread changed of the agent's settings, whose schema has the default of each of the others */
     settings: json<Record<string, unknown>>(),
     /** The model the agent said its last turn ran on */
@@ -51,7 +57,9 @@ export const Turn = entity(
     message: optional(id()),
     /** What the agent is told, where that is not what the user's message says */
     text: optional(text()),
-    /** It plans, and changes nothing until the plan is approved */
+    /** Its message is not one the user typed: a flow said it, or the app, which had it hold a plan an agent made */
+    composed: optional(bool()),
+    /** It plans, and changes nothing. Once its plan is approved, it plans no more */
     plan: optional(bool()),
     /** It shortens the session to a summary, which is not a reply */
     compacts: optional(bool()),
@@ -61,6 +69,10 @@ export const Turn = entity(
     reply: optional(id()),
     /** What it waits for the user to answer */
     requests: list(json<OpenRequest>()),
+    /** What the user allowed in the turn that this one takes up, which its agent asks for once more */
+    allowed: optional(json<AllowedAlready>()),
+    /** Why nothing comes of it, for as long as that is so */
+    delay: optional(json<TurnDelay>()),
     /** What the agent calls it, for a fork or a revert to cut its session there; only its provider reads it */
     ref: optional(text()),
     usage: optional(json<TurnUsage>()),

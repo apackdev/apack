@@ -1,9 +1,10 @@
 // `/goal`: gives a thread's agent a goal in place of the one it has, and says, holds or takes that one back.
 import { transact } from '#generated/ears.ts';
 import { takeGoalTurn } from './goal.ts';
+import { providerOf } from './providers/index.ts';
 import { changeSession, latestTurnOf, sessionById } from './repository.ts';
 import type { CommandPlace } from './slash-commands.ts';
-import { assertFree, takeNext } from './turn.ts';
+import { assertFree, retune, takeNext } from './turn.ts';
 import type { AgentGoal } from './types.ts';
 
 /** How long one may be, in characters: it is told with every turn */
@@ -22,7 +23,11 @@ const NONE = 'No goal is set.';
 export function sayGoal(text: string, place: CommandPlace): string | void {
   const { session } = place;
   const goal = sessionById(session)!.goal;
-  const change = (to: AgentGoal | undefined) => transact(() => changeSession(session, { goal: to }));
+  const change = (to: AgentGoal | undefined) =>
+    transact(() => {
+      changeSession(session, { goal: to });
+      retune(session);
+    });
   switch (text.toLowerCase()) {
     case '':
     case 'show':
@@ -50,21 +55,27 @@ export function sayGoal(text: string, place: CommandPlace): string | void {
   return workTowards(place, { text, state: 'active', turns: 0 });
 }
 
-/** Has it work towards a goal: at once, or after the turn that is under way */
+/** Has it work towards a goal, at once or after the turn that is under way, and says what it may do for that */
 function workTowards({ thread, session }: CommandPlace, goal: AgentGoal): string | void {
   if (goal.text.length > LONGEST) {
     throw new Error(`A goal can have up to ${LONGEST} characters, and this one has ${goal.text.length}`);
   }
+  const { name, towardsGoal, bypassMeans } = providerOf(sessionById(session)!.provider);
+  const allowed = towardsGoal && `While it works on this goal, ${name} ${bypassMeans}.`;
   const last = latestTurnOf(thread);
   // One that is being stopped is not gone on from
   if (last && last.endedAt === undefined && last.state !== 'stopped') {
     // Another agent's
     if (last.session !== session) assertFree(thread);
-    transact(() => changeSession(session, { goal: { ...goal, first: goal.first ?? last.id } }));
-    return `After this turn, the agent starts on this goal: ${goal.text}`;
+    transact(() => {
+      changeSession(session, { goal: { ...goal, first: goal.first ?? last.id } });
+      retune(session);
+    });
+    return [`After this turn, the agent starts on this goal: ${goal.text}`, allowed].filter(Boolean).join('\n\n');
   }
   transact(() => {
     takeGoalTurn({ thread, session }, goal);
     takeNext(thread);
   });
+  return allowed;
 }

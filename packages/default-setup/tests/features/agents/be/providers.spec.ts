@@ -1,14 +1,20 @@
 // What every agent has to do for the app, whichever it is: the same cases, each run with a process that speaks as that
-// agent's CLI does. An agent that is added passes them by a line in `AGENTS`.
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
-import type { AskedRequest, SessionAt } from '#features/agents/be/provider.ts';
+// agent's CLI does. An agent that is added passes them by a line in `AGENTS`. A recording plays them with the programs
+// themselves, so a case has nothing in it that a real one could not do (`needsFakes` where it has to).
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { settles } from '@apackdev/sdk/testing';
+import type { AskedRequest, SessionAt, SessionFolder } from '#features/agents/be/provider.ts';
 import { agentProviders } from '#features/agents/be/providers/index.ts';
 import { settingsOf } from '#features/agents/be/settings-schema.ts';
 import type { PermissionRequest } from '#features/agents/be/types.ts';
-import { agentsAtWork, listener, takeTurn, toldTo } from './_support/agents-at-work.ts';
+import { settingsOf as featureSettingsOf } from '#generated/settings.ts';
+import type { AgentId } from '../../../_support/agent-programs.ts';
+import { agentsAtWork, listener, PIXEL, PLAIN_SESSION, takeTurn, toldTo, type HeardTurn } from './_support/agents-at-work.ts';
 import { AGENTS } from './_support/chats.ts';
+import { ownSkillsOf, put, skillIn, THEIRS, theirsIn, tidyIn, tracesIn, type Traces } from './_support/named-programs.ts';
+import { repositoryAt } from './_support/repository-folder.ts';
 
 const work = agentsAtWork();
 
@@ -16,27 +22,40 @@ it('covers every agent the app has', () => {
   expect(AGENTS.map(({ provider }) => provider)).toEqual(agentProviders());
 });
 
-describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))('$name', ({ provider, free, strict }) => {
+describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))('$name', ({ provider, free, strict, refusal }) => {
   const turn = (text: string, over: Parameters<typeof takeTurn>[3] = {}) => takeTurn(provider, work.folder, text, over);
-  const sessionAt = (ref: string): SessionAt => ({ ref, cwd: work.folder, addDirs: [], settings: () => settingsOf(provider.settings) });
+  const sessionAt = (ref: string): SessionAt => ({
+    ...PLAIN_SESSION,
+    ref,
+    cwd: work.folder,
+    settings: () => settingsOf(provider.settings),
+  });
   /** What it says it was told, in a turn that goes on with the session */
   const recalled = async (ref: string | undefined) => {
     const recalling = await turn('recall', { ref });
     expect(await recalling.ended).toEqual({ outcome: 'done' });
     return recalling.text;
   };
-  /** A session of these turns, and what the agent calls each */
+  const finished = async (text: string, over: Parameters<typeof turn>[1] = {}) => {
+    const heard = await turn(text, over);
+    expect(await heard.ended).toEqual({ outcome: 'done' });
+    return heard;
+  };
+  /** A session of these turns, what the agent calls each, and what each used */
   const converse = async (...texts: string[]) => {
     let ref: string | undefined;
     const turns: string[] = [];
+    const used: Array<HeardTurn['usage']> = [];
     for (const text of texts) {
-      const heard = await turn(text, { ref });
-      expect(await heard.ended).toEqual({ outcome: 'done' });
+      const heard = await finished(text, { ref });
       turns.push(heard.turn);
+      used.push(heard.usage);
       ref = heard.ref;
     }
-    return { ref: ref!, turns };
+    return { ref: ref!, turns, used };
   };
+  /** Has a file be there for it to read */
+  const leave = (name: string) => writeFileSync(join(work.folder, name), `the contents of ${name}\n`);
   const allowing = (request: AskedRequest) => (request as PermissionRequest).choices.find(({ allows }) => allows)!.id;
 
   describe('a turn', () => {
@@ -60,6 +79,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     });
 
     it('says each tool it uses, with what it was called with and what came of it', async () => {
+      leave('notes.txt');
       const heard = await turn('read notes.txt then say done');
       await heard.ended;
       const [tool] = heard.tools.values();
@@ -84,26 +104,44 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     });
 
     it('sees the images it is given', async () => {
-      const heard = await turn('look', { images: [{ mimeType: 'image/png', data: Buffer.from('a picture').toString('base64') }] });
+      const heard = await turn('look', { images: [{ mimeType: 'image/png', data: PIXEL }] });
       await heard.ended;
-      expect(heard.text).toBe('I was shown: image/png of 9 bytes');
+      expect(heard.text).toBe('I was shown: image/png of 70 bytes');
+    });
+
+    it('takes up what is attached, or a picture, where nothing is typed', async () => {
+      const images = [{ mimeType: 'image/png', data: PIXEL }];
+      const { ref, text } = await finished('', { attached: 'look', images });
+      expect(text).toBe('I was shown: image/png of 70 bytes');
+      expect((await finished('', { images })).text).toBe('I heard: ');
+      expect(await recalled(ref)).toBe('I was told: look | recall');
     });
 
     it("has the thread's instructions beside its own, and the folders it was given beside its own", async () => {
-      const heard = await turn('rules', { instructions: 'Answer in one line', addDirs: ['/another/folder'] });
+      const beside = join(dirname(work.folder), 'beside');
+      mkdirSync(beside);
+      const heard = await turn('rules Answer in one line', { instructions: 'Answer in one line', addDirs: [beside] });
       await heard.ended;
-      expect(heard.text).toContain('My rules: Answer in one line');
-      expect(toldTo(work.fakes)).toContain('/another/folder');
+      expect(heard.text).toBe('My rules: Answer in one line');
+      expect(toldTo(work.agents)).toContain(JSON.stringify(beside));
+    });
+
+    it('goes on where a folder that it was given is gone by now', async () => {
+      const heard = await turn('write notes.txt words then say done', { addDirs: [join(dirname(work.folder), 'gone')] });
+      expect(await heard.ended).toEqual({ outcome: 'done' });
+      expect(heard.text).toBe('done');
+      expect(readFileSync(join(work.folder, 'notes.txt'), 'utf8')).toBe('words\n');
     });
 
     it('runs on the model and the effort it is set to', async () => {
       const heard = await turn('say done', { settings: { model: 'fake-large', effort: 'high' } });
       await heard.ended;
       expect(heard.sessions[0].model).toBe('fake-large');
-      expect(toldTo(work.fakes)).toMatch(/effort[":,]+high/);
+      expect(toldTo(work.agents)).toMatch(/effort[":,]+high/);
     });
 
     it("goes on past what can't be read, as another version of the agent may write it, and has the agent go on past what it asks so", async () => {
+      work.needsFakes();
       const heard = await turn('say before then mumble then say after');
       expect(await heard.ended).toEqual({ outcome: 'done' });
       expect(heard.text).toBe('before\n\nafter');
@@ -111,12 +149,13 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     });
 
     it('fails with what the agent says went wrong', async () => {
-      const heard = await turn('say hello then fail the model is overloaded');
-      expect(await heard.ended).toEqual({ outcome: 'failed', error: 'the model is overloaded' });
+      const heard = await turn('say hello then read notes.txt then fail the model is overloaded');
+      expect(await heard.ended).toEqual({ outcome: 'failed', error: refusal('the model is overloaded') });
       expect(heard.text).toBe('hello');
     });
 
     it('fails with how the agent ended, where it went without a word', async () => {
+      work.needsFakes();
       const heard = await turn('say hello then die');
       const end = await heard.ended;
       expect(end).toMatchObject({ outcome: 'failed', error: expect.stringContaining(`${provider.name} ended with exit code 3`) });
@@ -126,10 +165,104 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     it('is told apart from one that goes on in another session at the same time', async () => {
       const [one, other] = await Promise.all([turn('wait go then say left'), turn('say right')]);
       await other.ended;
-      work.fakes.release('go');
+      work.agents.release('go');
       await one.ended;
       expect([one.text, other.text]).toEqual(['left', 'right']);
       expect(one.ref).not.toBe(other.ref);
+    });
+  });
+
+  describe('a skill that its user calls by its name', () => {
+    beforeEach(() => put(tidyIn(work.folder)));
+
+    it('goes to its model with the words after the name', async () => {
+      const heard = await finished('/tidy rules Sweep the floor then say done');
+      expect(heard.text).toBe('My rules: Sweep the floor\n\ndone');
+      expect(await recalled(heard.ref)).toBe('I was told: rules Sweep the floor then say done | recall');
+    });
+
+    it('does so below what was said without the agent, what is attached and a picture, which the next turn knows of as well', async () => {
+      const heard = await finished('/tidy rules Sweep the floor & tides & lists then look', {
+        history: 'Someone said: tides',
+        attached: 'A page: lists',
+        images: [{ mimeType: 'image/png', data: PIXEL }],
+      });
+      expect(heard.text).toBe('My rules: Sweep the floor, tides, lists\n\nI was shown: image/png of 70 bytes');
+      const next = await finished('/tidy rules tides & lists & moons', { ref: heard.ref, unheard: 'Someone said: moons' });
+      expect(next.text).toBe('My rules: tides, lists, moons');
+    });
+
+    it('is none where it has none of that name, or where a message begins with a path: those are words', async () => {
+      expect((await finished('/sweep the floor')).text).toBe('I heard: /sweep the floor');
+      expect((await finished('/tmp/notes.txt is full')).text).toBe('I heard: /tmp/notes.txt is full');
+    });
+
+    it('is not called by what its user did not type: what was said before, what they attached, and what a flow said', async () => {
+      const named = '/tidy and $tidy are its names';
+      const asks = 'rules Sweep the floor & are its names then say done';
+      for (const over of [{ history: named }, { attached: named }, { history: named, attached: named, composed: true }])
+        expect((await finished(asks, over)).text).toBe('My rules: are its names\n\ndone');
+      expect((await finished('/tidy say done', { composed: true })).text).toBe('I heard: /tidy say done');
+      expect((await finished('rules Sweep the floor & $tidy then say done', { composed: true })).text).toBe('My rules: none\n\ndone');
+    });
+
+    it('is offered by that name with what it is for, its user’s own wherever they are, and that of the folder there', async () => {
+      await put(skillIn(ownSkillsOf(provider.id as AgentId), 'greet', 'Says hello', 'Be polite.'));
+      const { signal } = new AbortController();
+      const offeredIn = async (folder?: SessionFolder) =>
+        (await provider.skillsIn(folder, signal)).skills.filter(({ name }) => name === 'tidy' || name === 'greet');
+      const greet = { name: 'greet', description: expect.stringMatching(/^Says hello/) };
+      const tidy = { name: 'tidy', description: expect.stringMatching(/^Keeps a place tidy/) };
+      const there = await offeredIn({ cwd: work.folder, ...PLAIN_SESSION });
+      expect(there.toSorted((a, b) => a.name.localeCompare(b.name))).toEqual([greet, tidy]);
+      expect(await offeredIn()).toEqual([greet]);
+      expect((await finished('/greet rules Be polite')).text).toBe('My rules: Be polite');
+    });
+
+    it('is offered as soon as it is written, by an agent that was asked before too', async () => {
+      const folder = { cwd: work.folder, ...PLAIN_SESSION };
+      const offered = async () => (await provider.skillsIn(folder, new AbortController().signal)).skills.map(({ name }) => name);
+      expect(await offered()).not.toContain('greet');
+      await put(skillIn(ownSkillsOf(provider.id as AgentId), 'greet', 'Says hello', 'Be polite.'));
+      expect(await offered()).toContain('greet');
+    });
+  });
+
+  describe('what a turn used', () => {
+    it('is that of the turn alone, however long its session is by then, and in a copy of that as well', async () => {
+      const { ref, turns, used } = await converse('say one', 'say two');
+      const whole = await provider.fork(sessionAt(ref), { kept: turns, dropped: [] });
+      const cut = await provider.fork(sessionAt(ref), { kept: turns.slice(0, 1), dropped: turns.slice(1) });
+      for (const copy of [whole, cut]) used.push((await finished('say three', { ref: copy!.ref })).usage);
+      provider.close?.();
+      used.push((await finished('say four', { ref })).usage);
+
+      const [{ tokens, cost }] = used;
+      expect(tokens).toMatchObject({ input: 100, output: 1, cacheRead: 20 });
+      // Not every agent says what it cost
+      const [sameTokens, sameCost] = [used.map(() => tokens), used.map(() => cost && expect.closeTo(cost, 6))];
+      expect(used.map((each) => each.tokens)).toEqual(sameTokens);
+      expect(used.map((each) => each.cost)).toEqual(sameCost);
+    });
+
+    it('is what each answer of its model took, and those to an agent that it started for the turn', async () => {
+      const alone = await finished('run make it then say done', { settings: free });
+      expect(alone.usage.tokens).toMatchObject({ input: 200, output: 1, cacheRead: 40 });
+      // It starts the agent, waits for it and says that it is done, and the agent uses a tool and says so
+      const helped = await finished('delegate run make it then say done', { settings: free });
+      expect(helped.usage.tokens).toMatchObject({ input: 500, cacheRead: 100 });
+    });
+
+    it('has what it thought with told apart', async () => {
+      const { usage } = await finished('think well now then say one');
+      expect(usage.tokens).toMatchObject({ input: 100, output: 3, cacheRead: 20, reasoning: 2 });
+      expect((await finished('say one')).usage.tokens).not.toHaveProperty('reasoning');
+    });
+
+    it('is nothing where its model gave no answer', async () => {
+      const heard = await turn('fail the model is overloaded');
+      expect(await heard.ended).toMatchObject({ outcome: 'failed' });
+      expect(heard.usage).toEqual({});
     });
   });
 
@@ -137,7 +270,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     it('is asked before a command is run, by what is run', async () => {
       const heard = await turn('run make it then say done');
       const { id, request } = await heard.asks();
-      expect(request).toMatchObject({ kind: 'permission', input: { command: 'make it' }, about: 'make it' });
+      expect(request).toMatchObject({ kind: 'permission', input: { command: expect.stringContaining('make it') }, about: 'make it' });
       expect(heard.states).toEqual(['running']);
       heard.running.answer(id, { kind: 'permission', choice: allowing(request) });
 
@@ -166,7 +299,8 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     });
 
     it('is a question, answered by an option or in words', async () => {
-      const heard = await turn('ask Which colour? red, blue then ask And why? because, no reason');
+      // Codex asks one as it plans, and no other time
+      const heard = await turn('ask Which colour? red, blue then ask And why? because, no reason', { plan: true });
       for (const answer of [{ selected: ['blue'] }, { selected: [], words: 'it is calm' }]) {
         const { id, request } = await heard.asks();
         if (request.kind !== 'question') throw new Error(`It asked for ${request.kind}`);
@@ -179,9 +313,10 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     });
 
     it('is taken back when it goes on without the answer', async () => {
+      work.needsFakes();
       const heard = await turn('wonder Which colour? red, blue then say blue it is');
       const { id } = await heard.asks();
-      work.fakes.release('wonder');
+      work.agents.release('wonder');
       expect(await heard.ended).toEqual({ outcome: 'done' });
       expect(heard.withdrawn).toEqual([id]);
       expect(heard.text).toBe('blue it is');
@@ -198,6 +333,52 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
 
       expect(await heard.ended).toEqual({ outcome: 'done' });
       expect(heard.text).toBe('built higher');
+    });
+  });
+
+  it('has a server that wants something of its user be told no, as the chat can not ask that yet, and says so', async () => {
+    work.needsFakes();
+    const heard = await finished('use mcp__asker__wants {} then say done', { settings: free });
+    expect(heard.unasked).toEqual([{ server: 'asker', message: 'Which name?' }]);
+    expect(heard.states).toEqual(['running', 'ok']);
+    expect(heard.text).toBe('done');
+  });
+
+  it('says of a tool it is not allowed that it was denied, and goes on without it', async () => {
+    const heard = await turn('run make it then say done');
+    const { id, request } = await heard.asks();
+    const no = (request as PermissionRequest).choices.find(({ allows }) => !allows)!.id;
+    heard.running.answer(id, { kind: 'permission', choice: no });
+    expect(await heard.ended).toEqual({ outcome: 'done' });
+    expect(heard.states.at(-1)).toBe('denied');
+    expect(heard.states).not.toContain('ok');
+    expect(heard.text).toBe('done');
+  });
+
+  describe('why nothing comes for now', () => {
+    it.each([
+      ['with what its model answered', 'again 529', { kind: 'retry', status: 529 }],
+      ['where its model gave no answer', 'again nothing', { kind: 'retry' }],
+    ])('is said as it asks again, %s, until something comes', async (_, step, delay) => {
+      const heard = await turn(`say one then read notes.txt then ${step} then wait answer then say two then wait end`);
+      await settles(() => expect(heard.delays).toHaveLength(1));
+      const { at: _at, ...said } = heard.delays[0] as { at?: number };
+      expect(said).toEqual(delay);
+      work.agents.release('answer');
+      await settles(() => expect(heard.text).toBe('one\n\ntwo'));
+      expect(heard.delays.slice(1), 'before the turn is over').toEqual([undefined]);
+      work.agents.release('end');
+      expect(await heard.ended).toEqual({ outcome: 'done' });
+    });
+
+    it('is said while it shortens the conversation, and no longer', async () => {
+      const heard = await turn('say one then read notes.txt then shorten then wait answer then say two');
+      await settles(() => expect(heard.delays).toEqual([{ kind: 'compacting' }]));
+      work.agents.release('shorten');
+      await settles(() => expect(heard.delays).toEqual([{ kind: 'compacting' }, undefined]));
+      work.agents.release('answer');
+      expect(await heard.ended).toEqual({ outcome: 'done' });
+      expect(heard.text).toBe('one\n\ntwo');
     });
   });
 
@@ -249,8 +430,8 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       await heard.ended;
       expect(heard.ref).toBe(ref);
       expect(heard.startedOver).toEqual([]);
-      expect(toldTo(work.fakes)).toContain('Someone said: two');
-      expect(toldTo(work.fakes)).not.toContain('Someone said: one, two');
+      expect(toldTo(work.agents)).toContain('Someone said: two');
+      expect(toldTo(work.agents)).not.toContain('Someone said: one, two');
     });
 
     it('is started afresh where the agent has it no more, which it says, and told all that was said', async () => {
@@ -260,7 +441,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       expect(heard.text).toBe('here');
       expect(heard.ref).not.toBe(gone);
       expect(heard.startedOver).toEqual([undefined]);
-      expect(toldTo(work.fakes)).toContain('Someone said: one, two');
+      expect(toldTo(work.agents)).toContain('Someone said: one, two');
     });
 
     it('is copied as it is then, or up to a turn, and goes on by itself', async () => {
@@ -277,8 +458,16 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     it('is without the turns that are dropped from it, also once the agent was started again', async () => {
       const { ref, turns } = await converse('say one', 'say two', 'say three');
       provider.close?.();
-      const cut = await provider.rollBack(sessionAt(ref), { kept: turns.slice(0, 1), dropped: turns.slice(1) });
+      const cut = await provider.fork(sessionAt(ref), { kept: turns.slice(0, 1), dropped: turns.slice(1) });
       expect(await recalled(cut?.ref)).toBe('I was told: say one | recall');
+    });
+
+    it('keeps what was said in it elsewhere, as in a terminal, until the first turn that is dropped from it', async () => {
+      const { ref, turns } = await converse('say one', 'say elsewhere', 'say three');
+      // The thread knows nothing of the second
+      const cut = await provider.fork(sessionAt(ref), { kept: turns.slice(0, 1), dropped: turns.slice(2) });
+      expect(cut?.kept).toEqual(turns.slice(0, 1));
+      expect(await recalled(cut?.ref)).toBe('I was told: say one | say elsewhere | recall');
     });
 
     it('is without a turn that planned and then did it, where that is dropped', async () => {
@@ -286,25 +475,35 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       const planned = await turn('plan one storey then say built', { ref, plan: true });
       planned.running.answer((await planned.asks()).id, { kind: 'plan', decision: 'approve' });
       await planned.ended;
-      const cut = await provider.rollBack(sessionAt(planned.ref), { kept: turns, dropped: [planned.turn] });
+      const cut = await provider.fork(sessionAt(planned.ref), { kept: turns, dropped: [planned.turn] });
       expect(await recalled(cut?.ref)).toBe('I was told: say one | recall');
+    });
+
+    it('has all of a turn that planned and then did it, where what came after that is dropped', async () => {
+      const planned = await turn('plan one storey then say built', { plan: true });
+      planned.running.answer((await planned.asks()).id, { kind: 'plan', decision: 'approve' });
+      await planned.ended;
+      const asItWas = await provider.fork(sessionAt(planned.ref), { kept: [planned.turn], dropped: [] });
+      const next = await turn('say two', { ref: planned.ref });
+      await next.ended;
+      const cut = await provider.fork(sessionAt(next.ref), { kept: [planned.turn], dropped: [next.turn] });
+      expect(await recalled(cut?.ref)).toBe(await recalled(asItWas?.ref));
+    });
+
+    it('is cut again as it was the first time, for a copy calls its turns what they were called', async () => {
+      const { ref, turns } = await converse('say one', 'say two', 'say three');
+      const once = await provider.fork(sessionAt(ref), { kept: turns.slice(0, 2), dropped: turns.slice(2) });
+      const heard = await turn('say more', { ref: once!.ref });
+      await heard.ended;
+      const twice = await provider.fork(sessionAt(heard.ref), { kept: turns.slice(0, 1), dropped: [turns[1], heard.turn] });
+      expect(await recalled(twice?.ref)).toBe('I was told: say one | recall');
     });
 
     it('has nothing to copy or to cut where the agent has it no more, or has none of what is kept in it', async () => {
       const { ref, turns } = await converse('say one', 'say two');
       const [gone, later] = [sessionAt('11111111-2222-4333-8444-555555555555'), sessionAt(ref)];
-      for (const cut of [provider.fork, provider.rollBack]) {
-        expect(await cut(gone, { kept: ['a/b'], dropped: ['c/d'] })).toBeUndefined();
-        expect(await cut(later, { kept: ['a/b'], dropped: turns })).toBeUndefined();
-      }
-    });
-
-    it('can not be cut to before it was shortened, for the summary knows what came after', async () => {
-      const { ref, turns } = await converse('say one', 'say two');
-      const { heard, sink } = listener();
-      await provider.compact(sessionAt(ref), sink);
-      await heard.ended;
-      expect(await provider.rollBack(sessionAt(heard.ref), { kept: turns.slice(0, 1), dropped: turns.slice(1) })).toBeUndefined();
+      expect(await provider.fork(gone, { kept: ['a/b'], dropped: ['c/d'] })).toBeUndefined();
+      for (const kept of [['a/b'], []]) expect(await provider.fork(later, { kept, dropped: turns })).toBeUndefined();
     });
 
     it('is shortened to a summary, and goes on from that', async () => {
@@ -315,14 +514,16 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       expect(await recalled(heard.ref)).toBe('I was told: A summary of 2 messages | recall');
     });
 
-    it('says how full it is', async () => {
+    it('says how full it is, in numbers that can be kept', async () => {
       const heard = await turn('say one two three');
       await heard.ended;
       const window = heard.usage.window ?? (await provider.readWindow?.(sessionAt(heard.ref), new AbortController().signal));
       expect(window).toMatchObject({ tokens: expect.any(Number), max: 200_000, percentage: expect.any(Number) });
+      expect(JSON.parse(JSON.stringify(window))).toEqual(window);
     });
 
     it('is found by what was said in it, read turn by turn, and renamed', async () => {
+      leave('notes.txt');
       const { ref } = await converse('say one', 'read notes.txt then say two');
       await converse('say something else');
 
@@ -348,35 +549,91 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     });
   });
 
+  describe('what the repository it works in names', () => {
+    const { named, runs } = THEIRS[provider.id as AgentId];
+    let programs: Traces;
+    beforeEach(async () => {
+      programs = await tracesIn(join(dirname(work.folder), 'ran'));
+      await repositoryAt(work.folder);
+      await put(theirsIn(work.folder, programs));
+      leave('notes.txt');
+    });
+
+    it('is said, with nothing of it started', async () => {
+      expect((await provider.namedIn(work.folder)).map(({ what }) => what)).toEqual(named);
+      expect(await programs.ran()).toEqual([]);
+    });
+
+    it('runs where it is trusted', async () => {
+      const heard = await turn('say done');
+      expect(await heard.ended).toEqual({ outcome: 'done' });
+      expect(await programs.ran()).toEqual(runs);
+    });
+
+    it('does not run where it is not trusted, and the agent may do there what it is set to', async () => {
+      const text = 'read notes.txt then run make it then write a.txt words then say done';
+      const heard = await turn(text, { settings: free, trustsRepository: false });
+      await expect(heard.asks()).rejects.toThrow('The turn ended and asked nothing more');
+      expect(await heard.ended).toEqual({ outcome: 'done' });
+
+      const careful = await turn('run make it then say done', { settings: strict, trustsRepository: false });
+      const { id, request } = await careful.asks();
+      careful.running.answer(id, { kind: 'permission', choice: allowing(request) });
+      expect(await careful.ended).toEqual({ outcome: 'done' });
+      expect(await programs.ran()).toEqual([]);
+    });
+
+    it('runs in a session that goes on once it is trusted, which asks no more than any other', async () => {
+      const heard = await turn('say one', { settings: free, trustsRepository: false });
+      expect(await heard.ended).toEqual({ outcome: 'done' });
+      const next = await turn('run make it then say done', { ref: heard.ref, settings: free });
+      await expect(next.asks()).rejects.toThrow('The turn ended and asked nothing more');
+      expect(await programs.ran()).toEqual(runs);
+    });
+  });
+
   describe('beside any thread', () => {
     it('answers one question, with its system prompt, however long what it is given is', async () => {
-      work.fakes.answerOneShotsWith('feat: a thing');
-      // More than a system takes on a command line
-      const text = `What changed? ${'all of it '.repeat(200_000)}`;
+      work.agents.answerOneShotsWith('feat: a thing');
+      // More than a system takes on a command line, which counts bytes, and no more than either agent takes, which count otherwise
+      const text = `What changed? ${'全部 '.repeat(160_000)}`;
       expect(await provider.ask({ system: 'Write one line', text, cwd: work.folder })).toBe('feat: a thing');
-      const told = JSON.stringify(work.fakes.journal());
+      const told = JSON.stringify(work.agents.journal());
       expect(told).toContain('Write one line');
       expect(told).toContain(text);
     });
 
-    it('says who is signed in, that nobody is, and what is wrong where it can not be asked', async () => {
-      expect(await provider.account()).toBe('user@example.com');
-      work.fakes.signOut();
+    it('says why it has no answer, and nothing else', async () => {
+      work.agents.refuseOneShotsWith('the model is overloaded');
+      const asked = provider.ask({ system: 'Write one line', text: 'What changed?', cwd: work.folder });
+      await expect(asked).rejects.toEqual(new Error(`${provider.name} ended with exit code 1: ${refusal('the model is overloaded')}`));
+    });
+
+    it('says that nobody is signed in', async () => {
+      work.agents.signOut();
       expect(await provider.account()).toBeUndefined();
+    });
+
+    it('says who is signed in, and what is wrong where it can not be asked', async () => {
+      work.needsFakes();
+      expect(await provider.account()).toBe('user@example.com');
       provider.close?.();
-      writeFileSync(work.fakes.paths[provider.id as 'codex'], '#!/bin/sh\necho out of order >&2\nexit 9\n');
+      const program = join(work.folder, 'broken');
+      writeFileSync(program, '#!/bin/sh\necho out of order >&2\nexit 9\n', { mode: 0o700 });
+      featureSettingsOf('agents').set({ path: ['agents', provider.id], value: { program } });
       await expect(provider.account()).rejects.toThrow(`${provider.name} ended with exit code 9: out of order`);
     });
 
     it("reads and changes the user's configuration by key, and leaves the rest of it", async () => {
       const { read, write } = provider.config;
-      expect(await read('one.other')).toBeUndefined();
-      await write('one.thing', 'first');
-      await write('one.other', { deep: [1] });
-      expect(await read('one')).toEqual({ thing: 'first', other: { deep: [1] } });
-      expect(await read('one.other.deep')).toEqual([1]);
-      await write('one.other', false);
-      expect(await read('one')).toEqual({ thing: 'first', other: false });
+      // The one table of its configuration in which Codex takes any key and gives it back
+      expect(await read('desktop.other')).toBeUndefined();
+      await write('desktop.thing', 'first');
+      await write('desktop.other', { deep: [1] });
+      expect(await read('desktop')).toEqual({ thing: 'first', other: { deep: [1] } });
+      expect(await read('desktop.other.deep')).toEqual([1]);
+      await write('desktop.other', false);
+      expect(await read('desktop')).toEqual({ thing: 'first', other: false });
     });
   });
 });

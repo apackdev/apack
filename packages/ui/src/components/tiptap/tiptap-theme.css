@@ -184,19 +184,19 @@
   color: rgb(var(--fg-subtle));
 }
 
-/* Table. The one that is edited stands in a wrapper, which scrolls when it is wider than the text */
+/* Table. It stands in a wrapper, which scrolls when it is wider than the text */
 .tiptap-wrapper :is(.ProseMirror, .tiptap-body) table {
   border-collapse: collapse;
   width: 100%;
   margin: 0.5em 0;
 }
 
-.tiptap-wrapper .ProseMirror .tableWrapper {
+.tiptap-wrapper :is(.ProseMirror, .tiptap-body) .tableWrapper {
   margin: 0.5em 0;
   overflow-x: auto;
 }
 
-.tiptap-wrapper .ProseMirror .tableWrapper > table {
+.tiptap-wrapper :is(.ProseMirror, .tiptap-body) .tableWrapper > table {
   margin: 0;
 }
 

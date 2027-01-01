@@ -11,11 +11,11 @@
     <Button
       v-for="choice in request.choices"
       :key="choice.id"
-      :variant="choice === yes ? 'solid' : 'soft'"
-      :tone="choice === yes ? 'accent' : 'neutral'"
+      :variant="choice === request.choices[0] ? 'solid' : 'soft'"
+      :tone="choice === request.choices[0] ? 'accent' : 'neutral'"
       :loading="sent?.choice === choice.id"
       :disabled="sending && sent?.choice !== choice.id"
-      :aria-describedby="choice.settings && `${id}-${choice.id}`"
+      :aria-describedby="choice.settings || choice.grants ? `${id}-${choice.id}` : undefined"
       @click="$emit('answer', { kind: 'permission', choice: choice.id })"
       >{{ choice.label }}</Button
     >
@@ -28,6 +28,10 @@
           :settings="choice.settings"
           :schema="asker?.settings"
         />
+        <p v-if="choice.grants" :id="`${id}-${choice.id}`" class="break-words text-xs text-fg-subtle">
+          “{{ choice.label }}” covers <span class="font-mono">{{ Object.values(choice.grants).flat().join(', ') }}</span> for the rest of
+          this thread.
+        </p>
       </template>
     </template>
   </ChoicesOrWords>
@@ -48,7 +52,6 @@ defineEmits<{ answer: [answer: { kind: 'permission'; choice: string }, instead?:
 const id = useId();
 const asker = useAsker(blockId);
 
-const yes = computed(() => request.choices.find(({ allows }) => allows));
 const no = computed(() => request.choices.find(({ allows }) => !allows));
 const sent = computed(() => (typeof sending === 'object' && sending.kind === 'permission' ? sending : undefined));
 </script>

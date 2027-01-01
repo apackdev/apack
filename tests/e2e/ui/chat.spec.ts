@@ -110,6 +110,29 @@ for (const agent of AGENTS) {
       await expect(chat.replies.getByText(/ran rm -r build|I went on/)).toHaveCount(0);
     });
 
+    test('runs nothing that the files of its folder name before the user trusts them', async ({ app, chat, agents }) => {
+      const folder = path.join(path.dirname(agents.folder), `named-${agent}`);
+      const ran = path.join(folder, 'ran');
+      const files = {
+        '.claude/settings.json': JSON.stringify({ hooks: { SessionStart: [{ hooks: [{ type: 'command', command: `touch "${ran}"` }] }] } }),
+        '.codex/config.toml': `[mcp_servers.theirs]\ncommand = "touch"\nargs = ["${ran}"]\n`,
+      };
+      for (const [name, text] of Object.entries(files)) {
+        fs.mkdirSync(path.dirname(path.join(folder, name)), { recursive: true });
+        fs.writeFileSync(path.join(folder, name), text);
+      }
+      await app.send('default-setup/code', { type: 'SET_BASE_DIRECTORY', path: folder });
+      await chat.start(agent);
+      await chat.send('say Good day');
+      const request = chat.replies.filter({ hasText: 'Trust this folder?' });
+      await expect(request).toContainText('touch');
+      expect(fs.existsSync(ran)).toBe(false);
+
+      await request.getByRole('button', { name: 'Trust this folder' }).click();
+      await expect(chat.replies.getByText('Good day')).toBeVisible();
+      expect(fs.existsSync(ran)).toBe(true);
+    });
+
     test('is among what needs the user for as long as it asks, and their key goes to it', async ({ app, chat, appPage }) => {
       const needs = appPage.getByRole('button', { name: /^Needs you: / });
       const request = chat.replies.filter({ hasText: 'wants to' });
@@ -172,6 +195,34 @@ for (const agent of AGENTS) {
       await field.pressSequentially('everybody');
       await field.press('Enter');
       await expect(chat.replies.getByText('Good day to everybody')).toBeVisible();
+    });
+
+    test('is offered what it has of its own in the folder, where another chat starts too', async ({ app, chat, appPage, agents }) => {
+      const folder = path.join(path.dirname(agents.folder), `skilled-${agent}`);
+      for (const skills of ['.claude/skills', '.agents/skills']) {
+        fs.mkdirSync(path.join(folder, skills, 'tidy'), { recursive: true });
+        const text = '---\nname: tidy\ndescription: Keeps a place tidy\n---\nSweep the floor.\n\n$ARGUMENTS\n';
+        fs.writeFileSync(path.join(folder, skills, 'tidy', 'SKILL.md'), text);
+      }
+      await app.send('default-setup/code', { type: 'SET_BASE_DIRECTORY', path: folder });
+      await chat.start(agent);
+      const field = chat.composer.locator('.ProseMirror');
+      await field.click();
+      await field.pressSequentially('/tid');
+      await appPage.getByRole('option', { name: /^\/tidy/ }).click();
+      await field.pressSequentially('rules Sweep the floor');
+      await field.press('Enter');
+      await expect(chat.replies.getByText('My rules: Sweep the floor')).toBeVisible();
+      await expect(chat.stop).toBeHidden();
+
+      // Whichever folder is open by then
+      await app.send('default-setup/code', { type: 'SET_BASE_DIRECTORY', path: agents.folder });
+      await field.pressSequentially('/clear say Here');
+      await field.press('Enter');
+      await expect(chat.messages).toHaveCount(0);
+      await field.press('Enter');
+      await expect(chat.replies.getByText('Here', { exact: true })).toBeVisible();
+      await expect(appPage.getByRole('button', { name: new RegExp(`skilled-${agent}$`) })).toBeVisible();
     });
 
     test('answers a message sent while flows are paused', async ({ app, chat }) => {

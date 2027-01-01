@@ -34,8 +34,8 @@ export function retiredNames(file: string, text: string): string[] {
 
 const isRead = (file: string) =>
   /\.([cm]?[jt]sx?|vue|json|sh|md)$/.test(file)
-  // What was written of the names on their day, and the names of installed packages
-  && !/^docs\/archive\/|^CHANGELOG\.md$|package-lock\.json$|(^|\/)check-words\.(spec\.)?ts$/.test(file);
+  // What was written of the names on their day, the names of installed packages, and what other programs said
+  && !/^docs\/archive\/|^CHANGELOG\.md$|package-lock\.json$|\/recorded-agents\/|(^|\/)check-words\.(spec\.)?ts$/.test(file);
 
 if (import.meta.main) {
   const files = treePaths(REPO_ROOT).filter(isRead);

@@ -36,7 +36,7 @@ async function diffOf(one: Chat, script: string, meanwhile?: () => unknown): Pro
     one.say(`${script} then say so far then wait go`);
     await settles(() => expect(one.shown().at(-1)).toMatch(/^assistant:.* so far$/));
     await meanwhile();
-    work.fakes.release('go');
+    work.agents.release('go');
   } else one.say(script);
   await one.quiet();
   return diffsOf(one.thread).at(-1)!.id;
@@ -201,4 +201,5 @@ it("knows the agent's own edits in a folder inside the repository, one above it,
   fs.symlinkSync(join(folder.directory, 'inner'), link);
   transact(() => changeSession(one.session().id, { cwd: link }));
   expect(await takingBack(await diffOf(one, 'write made.txt made'))).toEqual({ outcome: 'done' });
+  expect(one.shown().join('\n'), 'it goes on with its session there').not.toContain('no longer has its session');
 });

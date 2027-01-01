@@ -84,7 +84,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     await chat.quiet();
     chat.say('say \\*\\*two\\*\\*\n\nand three', { agent: provider.id });
     await chat.quiet();
-    expect(toldTo(work.fakes)).toContain('You go on with a conversation');
+    expect(toldTo(work.agents)).toContain('You go on with a conversation');
 
     const ref = provider.sessions.nameOf(findSession(chat.thread, provider.id)!.ref!);
     const listed = await provider.sessions.list({ cwd: work.folder, limit: 10 });
@@ -137,6 +137,22 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       expect(all).toMatchObject({ known: 3, failed: 0 });
       expect(all.threads.map((thread) => findSession(thread, provider.id)!.ref)).toEqual([there]);
       expect(found).toEqual([2, 1]);
+    });
+
+    it('leaves out what a thread went on from in a copy, which has in it what was taken back', async () => {
+      const one = chatWith(work, provider);
+      one.say('say one');
+      await one.quiet();
+      const { messageId } = one.say('say two');
+      await one.quiet();
+      const { ref } = one.session();
+      revert({ threadId: one.thread, messageId }, scope);
+      one.say('say three');
+      await one.quiet();
+      expect(one.session().ref).not.toBe(ref);
+      const there = await provider.sessions.list({ cwd: work.folder, limit: Infinity });
+      expect(there.map((session) => session.ref).sort()).toEqual([ref, one.session().ref].sort());
+      expect(await importing()).toEqual({ threads: [], known: 2, failed: 0 });
     });
 
     it('goes on past one that can not be read, and stops where nobody waits', async () => {

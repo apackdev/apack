@@ -15,7 +15,7 @@ import { githubService } from '#features/pullRequests/be/github.ts';
 import { GITHUB_TOKEN_USERNAME, storedSignIn } from '#features/pullRequests/be/sign-in.ts';
 import { gitPath } from './git-program.ts';
 import { signInHelpFor, type SignInHelp } from './sign-in-help.ts';
-import { isTrusted } from './trust.ts';
+import { isTrustedForGit } from './trust.ts';
 
 const logger = createLogger('git');
 const watcherLogger = createLogger('git-watcher');
@@ -79,7 +79,7 @@ export const APP_TIES: RepositoryTies = {
   environment: () => appGitHubSignIn(agentChildEnvironment(process.env)),
   run: (file, args, options) => execFileWhileWorking(file, args, { ...options, env: withEditorOnNode(options.env) }),
   watchProcess: (pid, onStalled, idleMs) => watchWork({ work: processWork(pid), idleMs, onRefused: onStalled }),
-  isTrusted,
+  isTrusted: isTrustedForGit,
   // Copies of a working tree, kept with the pack's own data: one store a repository, by its common git directory
   checkpointDirectory: (commonDir) =>
     path.join(packDataDir(packId, 'checkpoints'), createHash('sha256').update(commonDir).digest('hex').slice(0, 24)),

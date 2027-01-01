@@ -21,7 +21,8 @@
         <li v-if="trust.asks.length > LISTED">and {{ trust.asks.length - LISTED }} more</li>
       </ul>
       <p class="mt-2">
-        Trust this repository only if you know where it came from. Git can then run these programs here, as it does in a terminal.
+        Trust this repository only if you know where it came from. Git can then run these programs here, as it does in a terminal, and an
+        agent can run what the files here name for it.
       </p>
     </template>
     <template v-else-if="ownership">

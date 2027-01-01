@@ -36,7 +36,7 @@ async function* untilClosed(stream: Readable): AsyncGenerator<string> {
   }
 }
 
-function parseLine(line: string): DecodedLine {
+export function parseLine(line: string): DecodedLine {
   try {
     return { ok: true, value: JSON.parse(line) };
   } catch (error) {

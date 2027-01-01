@@ -35,8 +35,14 @@ export async function repositoryFolder(): Promise<RepositoryFolder> {
   // Under a folder of its own, where a worktree of it can be made beside it
   const parent = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'agent-turn-')));
   onTestFinished(() => fs.rmSync(parent, { recursive: true, force: true }));
-  const folder = folderAt(path.join(parent, 'repository'));
-  fs.mkdirSync(folder.directory);
+  const directory = path.join(parent, 'repository');
+  fs.mkdirSync(directory);
+  return repositoryAt(directory);
+}
+
+/** Has a folder that is there be such a repository */
+export async function repositoryAt(directory: string): Promise<RepositoryFolder> {
+  const folder = folderAt(directory);
   await folder.git('init', '--quiet', '--initial-branch=main');
   for (const name of ['a.txt', 'b.txt']) folder.write(name, 'committed\n');
   await folder.git('add', '.');

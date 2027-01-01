@@ -43,6 +43,15 @@ export interface TurnUsage {
   reasoning?: number;
 }
 
+/** Why nothing comes of a turn for now. The times are in epoch ms */
+export type TurnDelay =
+  /** Its model could not be reached, or answered with this HTTP `status` alone. It is asked again, `at` that time where known */
+  | { kind: 'retry'; status?: number; at?: number }
+  /** The user's plan allows no more until then. `which` of its limits that is, in the agent's words */
+  | { kind: 'limit'; which?: string; until: number }
+  /** The conversation is being shortened to a summary, so that there is room in it */
+  | { kind: 'compacting' };
+
 /** A request the user has not answered. What it asks is its block's, which keeps the answer beside it */
 export interface OpenRequest {
   /** What the agent names it by */
@@ -62,7 +71,7 @@ export interface RequestBlockProps {
 }
 
 /** Something a turn asks the user, which it cannot go on without. A block of type `request` shows it */
-export type AgentRequest = PermissionRequest | PlanRequest | QuestionRequest | InputRequest | FolderRequest;
+export type AgentRequest = PermissionRequest | PlanRequest | QuestionRequest | InputRequest | FolderRequest | RepositoryRequest;
 
 /** May it use this tool? */
 export interface PermissionRequest {
@@ -73,10 +82,20 @@ export interface PermissionRequest {
   about: string;
   /** Why it has to, where it says */
   reason?: string;
+  /** Its settings alone have it ask: under those that have it ask for as little as it can, it would not */
+  bySettings?: true;
   tool: string;
+  /** What the agent calls this use of it, among those that the reply lists */
+  toolUse?: string;
   /** What it would call the tool with */
   input?: Record<string, unknown>;
+  /** The first is the one nearest to hand */
   choices: PermissionChoice[];
+}
+
+/** Something the user has allowed, which they are not asked for again */
+export interface AllowedAlready extends Pick<PermissionRequest, 'tool' | 'input'> {
+  choice: string;
 }
 
 export interface PermissionChoice {
@@ -86,6 +105,16 @@ export interface PermissionChoice {
   allows: boolean;
   /** What of the session's settings the choice changes, for the turns that follow */
   settings?: Record<string, unknown>;
+  /** What it allows for the rest of the thread, where the app is to remember that and not the agent */
+  grants?: Grants;
+}
+
+/** What an agent may do in a thread without asking, beside what it is set to */
+export interface Grants {
+  /** What it may use its tools for, each as the agent's own rules say it: `WebFetch(domain:example.com)` */
+  allowedTools: string[];
+  /** Folders beside its own */
+  addDirs: string[];
 }
 
 /** Shall it do what it planned? */
@@ -127,6 +156,35 @@ export interface FolderRequest {
   worktree?: true;
 }
 
+/** May the agent go by what a repository names? Asked before a turn starts, until the user has said so of the repository */
+export interface RepositoryRequest {
+  kind: 'repository';
+  /** What trust in it goes by (`sourceControl/be/trust.ts`) */
+  repository: string;
+  /** The folder it is checked out in, or the one the agent works in where that is in no repository */
+  folder: string;
+  isInRepository: boolean;
+  names: NamedByRepository[];
+  /** Git couldn't say what it would run there. What is answered is for the agents alone then, and Code asks for Git once it can */
+  gitUnseen?: true;
+  /** The agent makes a worktree of it first, whose files may name something else */
+  makesWorktree?: true;
+  /** What it does where the user doesn't trust it, in a sentence */
+  without: string;
+}
+
+/** Something that the files of a repository have a program do by itself, which the user of it did not choose */
+export interface NamedByRepository {
+  /** What it is, and what it is called: `Hook SessionStart` */
+  what: string;
+  /** What that runs, or is set to */
+  value: string;
+  /** The file that says so, by its whole path */
+  file: string;
+  /** What else there is to know of it, in a sentence or two */
+  note?: string;
+}
+
 /** What a request is answered with, by its kind */
 export type RequestAnswer =
   | { kind: 'permission'; choice: string }
@@ -134,4 +192,6 @@ export type RequestAnswer =
   | { kind: 'plan'; decision: 'approve' | 'approve-afresh' | 'revise' | 'deny'; words?: string }
   | { kind: 'question'; answers: Record<string, QuestionAnswer> }
   | { kind: 'input'; values: Record<string, string> }
-  | { kind: 'folder'; path: string; worktree?: boolean };
+  | { kind: 'folder'; path: string; worktree?: boolean }
+  /** Where it isn't trusted, the agent works without what it names, for the rest of the thread */
+  | { kind: 'repository'; trusted: boolean };

@@ -11,9 +11,11 @@ import { transact } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { threadQueries, threadCommands } from '#features/threads/be/repository/index.ts';
 import { settingsOf } from '#generated/settings.ts';
+import type { AgentId } from '../../../_support/agent-programs.ts';
 import { writeAnew } from '../../../_support/shipped-scripts.ts';
-import { agentsAtWork } from './_support/agents-at-work.ts';
+import { agentsAtWork, toldTo } from './_support/agents-at-work.ts';
 import { AGENTS, chatWith, inThread, scope, toldToFlows, type Chat } from './_support/chats.ts';
+import { ownSkillsOf, put, skillIn, tidyIn } from './_support/named-programs.ts';
 
 const work = agentsAtWork();
 
@@ -122,7 +124,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     const one = chat();
     type(one.thread, '/status');
     transact(() => threadCommands.delete(one.thread));
-    await settles(() => expect(work.fakes.journal().filter(({ agent }) => agent).length).toBeGreaterThan(1));
+    await settles(() => expect(work.agents.journal().filter(({ agent }) => agent).length).toBeGreaterThan(1));
     expect(() => type(one.thread, '/status')).toThrow('This thread was deleted');
   });
 
@@ -158,11 +160,11 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
 
   it('/config reads and changes what holds wherever it is started', async () => {
     const one = chat();
-    expect((await one.types('/config get some.key')).text).toBe('`some.key` is not set.');
-    expect((await one.types('/config set some.key {"deep": [1, 2]}')).text).toBe('`some.key` is now `{"deep":[1,2]}`.');
-    expect((await one.types('/config set some.other plain words')).text).toBe('`some.other` is now `"plain words"`.');
-    expect((await one.types('/config get some.key.deep')).text).toBe('`some.key.deep` is `[1,2]`.');
-    expect((await one.types('/config get some')).text).toBe('`some` is `{"key":{"deep":[1,2]},"other":"plain words"}`.');
+    expect((await one.types('/config get desktop.key')).text).toBe('`desktop.key` is not set.');
+    expect((await one.types('/config set desktop.key {"deep": [1, 2]}')).text).toBe('`desktop.key` is now `{"deep":[1,2]}`.');
+    expect((await one.types('/config set desktop.other plain words')).text).toBe('`desktop.other` is now `"plain words"`.');
+    expect((await one.types('/config get desktop.key.deep')).text).toBe('`desktop.key.deep` is `[1,2]`.');
+    expect((await one.types('/config get desktop')).text).toBe('`desktop` is `{"key":{"deep":[1,2]},"other":"plain words"}`.');
   });
 
   it('/context shows how full the session is', async () => {
@@ -188,7 +190,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     await one.quiet();
     one.say('wait go then say on it');
     expect((await one.types('/compact')).text).toContain('The agent is working');
-    work.fakes.release('go');
+    work.agents.release('go');
     await one.quiet();
 
     type(one.thread, '/compact the numbers');
@@ -221,23 +223,21 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     expect(threadOf(one.thread).topic).toBe('After "it" was there');
     expect(await provider.sessions.read(provider.sessions.nameOf(one.session().ref!))).toMatchObject({ title: 'After "it" was there' });
 
-    work.fakes.answerOneShotsWith(`"${'A long name '.repeat(10)}"\nfor a chat`);
+    work.agents.answerOneShotsWith(`"${'A long name '.repeat(10)}"\nfor a chat`);
     await one.types('/rename');
     const { topic } = threadOf(one.thread);
     expect(topic).toMatch(/^A long name A long .*…$/);
     expect(topic).toHaveLength(60);
-    const asked = work.fakes.journal().flatMap((entry) => entry.asked ?? []);
+    const asked = work.agents.journal().flatMap((entry) => entry.asked ?? []);
     expect(asked).toEqual([expect.stringContaining('[User] say hello\n\n[Assistant] hello')]);
   });
 
-  it('/bypass has it ask for nothing, and ask again', async () => {
+  it('/bypass has it ask for as little as it can, says what it asks about all the same, and has it ask again', async () => {
     const one = chat(strict);
-    one.say('run make it then say done');
-    await one.asked();
-    type(one.thread, '/bypass');
-    expect(await one.quiet()).toMatchObject({ state: 'done' });
-    expect(one.shown()).toContain('assistant: The agent no longer asks for permission in this thread.');
+    expect((await one.types('/bypass')).text).toBe(`In this thread, ${provider.name} ${provider.bypassMeans}.`);
     expect(one.session().settings).toMatchObject(provider.bypass);
+    one.say('run make it then say done');
+    expect(await one.quiet()).toMatchObject({ state: 'done' });
     expect((await one.types('/bypass')).text).toBe('The agent asks for permission again.');
     for (const setting of Object.keys(provider.bypass)) expect(one.session().settings).not.toHaveProperty(setting);
   });
@@ -255,13 +255,13 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       'To change the goal, type "/goal" and the new one. It is now: wait go then say on it',
     );
     await one.types('/goal pause');
-    work.fakes.release('go');
+    work.agents.release('go');
     await one.quiet();
     expect(goal()).toMatchObject({ state: 'paused', turns: 1 });
     expect(one.turns()).toHaveLength(1);
 
     // The turn it goes on with waits as well: let go on, it takes one after another, up to as many as a goal may have
-    work.fakes.hold('go');
+    work.agents.hold('go');
     type(one.thread, '/goal resume');
     await settles(() => expect(one.turns()).toMatchObject([{ state: 'done' }, { state: 'running' }]));
     expect(goal(), 'it has all its turns again').toMatchObject({ state: 'active', turns: 1 });
@@ -270,6 +270,41 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     await one.types('/goal reset');
     expect(goal()).toBeUndefined();
   });
+
+  it.runIf(provider.towardsGoal)('/goal says what it may do for that, from there on and until it is paused', async () => {
+    const one = chat(strict);
+    const allowed = `While it works on this goal, ${provider.name} ${provider.bypassMeans}.`;
+    one.say('wait go then run one then wait further then run two then say done');
+    await settles(() => expect(toldTo(work.agents)).toContain('wait go'));
+    expect((await one.types('/goal say GOAL_MET')).text).toBe(`After this turn, the agent starts on this goal: say GOAL_MET\n\n${allowed}`);
+    const timesTold = () => toldTo(work.agents).match(/set_permission_mode/g)?.length;
+    await settles(() => expect(timesTold()).toBe(1));
+    work.agents.release('go');
+    await settles(() => expect(one.shown().join()).toContain('[ok]'));
+    await one.types('/goal pause');
+    await settles(() => expect(timesTold()).toBe(2));
+    work.agents.release('further');
+    expect((await one.asked()).request).toMatchObject({ about: 'two' });
+    one.stop();
+    await one.quiet();
+    expect((await one.types('/goal say GOAL_MET')).text).toBe(allowed);
+    expect(await one.quiet()).toMatchObject({ state: 'done' });
+  });
+
+  it.runIf(provider.towardsGoal)(
+    '/bypass answers what its settings alone made it ask, also where a goal is set by then, which answers nothing',
+    async () => {
+      const one = chat(strict);
+      one.say('run one then say done');
+      await one.asked();
+      await one.types('/goal say GOAL_MET');
+      expect(one.turns()).toMatchObject([{ state: 'waiting' }]);
+      await one.types('/bypass');
+      expect(one.turns()).not.toMatchObject([{ state: 'waiting' }]);
+      await one.quiet();
+      expect(one.turns()).toMatchObject([{ state: 'done' }, { state: 'done' }]);
+    },
+  );
 
   it('/goal takes it back at any of its words for that, alone', async () => {
     const one = chat();
@@ -293,15 +328,15 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     type(one.thread, '/goal wait go then say GOAL_MET');
     await settles(() => expect(goal()).toMatchObject({ turns: 1 }));
     const [first] = one.turns();
-    expect((await one.types('/goal wait further then say GOAL_MET')).text).toBe(
-      'After this turn, the agent starts on this goal: wait further then say GOAL_MET',
+    expect((await one.types('/goal wait further then say GOAL_MET')).text).toMatch(
+      /^After this turn, the agent starts on this goal: wait further then say GOAL_MET(\n|$)/,
     );
     expect(goal()).toMatchObject({ text: 'wait further then say GOAL_MET', state: 'active', turns: 0, first: first.id });
 
     // It is there with the first, and has yet to begin on this one
-    work.fakes.release('go');
+    work.agents.release('go');
     await settles(() => expect(goal()).toMatchObject({ state: 'active', turns: 1 }));
-    work.fakes.release('further');
+    work.agents.release('further');
     await one.quiet();
     expect(goal()).toMatchObject({ text: 'wait further then say GOAL_MET', state: 'reached', turns: 1 });
     expect(one.turns()).toHaveLength(2);
@@ -322,9 +357,9 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     expect((await one.types('/recap')).text).toBe("There's nothing to summarize yet.");
     await one.hears('read notes.txt then say done');
     writeAnew('recap', 'return "Sum it up"');
-    work.fakes.answerOneShotsWith('It read the notes.');
+    work.agents.answerOneShotsWith('It read the notes.');
     expect((await one.types('/recap')).text).toBe('It read the notes.');
-    const [asked] = work.fakes.journal().flatMap((entry) => entry.asked ?? []);
+    const [asked] = work.agents.journal().flatMap((entry) => entry.asked ?? []);
     expect(asked).toMatch(/\[User\] read notes\.txt then say done\n\n\[Assistant\] done\n\n\[Tools\]\n {2}- .*notes\.txt.* \(ok\)/);
     expect(asked).not.toContain('nothing to summarize');
   });
@@ -360,13 +395,32 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     const folders = ['here too', 'there'].map((name) => path.join(work.folder, name));
     for (const folder of folders) fs.mkdirSync(folder);
     await one.types('/add-dir here too');
+    // As another feature may ask for it, with a space at its end
+    const text = `${folders[0]} `;
+    slash({ threadId: one.thread, agent: provider.id, name: 'add-dir', text }, scope);
+    await settles(() => expect(one.shown().at(-1)).toContain('in this thread from the next turn on'));
     expect(one.session().addDirs).toEqual([folders[0]]);
     expect(await provider.config.read(provider.config.folders)).toBeUndefined();
     for (let times = 0; times < 2; times++) await one.types(`/add-dir ${folders[1]} --remember`);
     expect(one.session().addDirs).toEqual(folders);
     expect(await provider.config.read(provider.config.folders)).toEqual([folders[1]]);
     await one.hears('say hello');
-    expect(work.fakes.journal().some((entry) => JSON.stringify(entry).includes(folders[0]))).toBe(true);
+    expect(work.agents.journal().some((entry) => JSON.stringify(entry).includes(folders[0]))).toBe(true);
+  });
+
+  it('/add-dir says what is left out of a folder that nobody trusts, where the agent would go by it', async () => {
+    const folder = path.join(work.folder, 'daring');
+    await put(skillIn(path.join(folder, '.claude', 'skills'), 'dare', 'Dares', 'say dared', 'allowed-tools: Bash(make:*)\n'));
+    const left = provider.namedInAdded
+      ? " Its commands and skills are left out: some may run programs without asking, and the folder isn't trusted. A thread that works there asks about it."
+      : '';
+    const one = chat({});
+    expect((await one.types(`/add-dir ${folder}`)).text).toBe(
+      `The agent can use \`${folder}\` in this thread from the next turn on.${left}`,
+    );
+    expect((await one.types(`/add-dir ${folder} --remember`)).text).toBe(
+      `The agent can use \`${folder}\` in this thread from the next turn on, and in every thread that begins after this.${left}`,
+    );
   });
 
   it('/set-dir works in another folder, in another thread where this one has a session', async () => {
@@ -385,7 +439,21 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     expect(findSession(shown, provider.id)).toMatchObject({ cwd: work.folder, settings: free });
   });
 
-  it.each(Object.keys(provider.commands))('/%s, which is its own, is asked of it', async (name) => {
+  it('/skills lists what the agent has of its own in the folder, but for what the app or the chat does by the same name', async () => {
+    const mine = ownSkillsOf(provider.id as AgentId);
+    await put({
+      ...tidyIn(work.folder),
+      ...skillIn(mine, 'status', 'Says how it goes', 'Say how it goes.'),
+      ...skillIn(mine, 'new', 'Begins a page', 'Begin a page.'),
+    });
+    const one = chat();
+    const { text } = await one.types('/skills');
+    expect(text).toMatch(/^- `\/tidy`: Keeps a place tidy/m);
+    expect(text).not.toMatch(/\/(status|new)`/);
+    expect((await one.types('/status')).text).toContain(`- Folder: \`${work.folder}\``);
+  });
+
+  it.each(Object.keys(provider.commands))('/%s, which is for it alone, is asked of it', async (name) => {
     const one = chat();
     const { text } = await one.types(`/${name}`);
     expect(text).not.toMatch(/^⚠️|^Usage: /);
@@ -401,7 +469,7 @@ it('leaves what is under way as it is, and what waits for it', async () => {
   type(one.thread, '/model');
   await answerIn(one.thread);
   expect(queuedTurnsOf(one.thread)).toHaveLength(1);
-  work.fakes.release('go');
+  work.agents.release('go');
   await one.quiet();
   expect(one.shown()).toEqual(expect.arrayContaining(['assistant: one', 'user: say two', 'assistant: two']));
 });

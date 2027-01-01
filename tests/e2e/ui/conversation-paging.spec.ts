@@ -1,8 +1,6 @@
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import type { Page, TestInfo } from '@playwright/test';
 import { test, expect, type AppDriver } from '@apackdev/tools/testing';
+import { importThreads, openChat, THREADS, type StoredThread } from '../threads.ts';
 
 interface PagingWindow {
   applicationState: {
@@ -15,18 +13,12 @@ interface PagingWindow {
 }
 
 /** Two threads of a hundred messages, two pages each. A message holds every kind of block, and says which it is and where it ends */
-function richThreads(name: string) {
+function richThreads(name: string): StoredThread[] {
   const start = 1_700_000_000_000;
   return Array.from({ length: 2 }, (_, thread) => ({
     id: `Thread-paging-${name}-${thread}`,
     topic: `Fixture ${thread}`,
-    instructions: '',
-    status: 'Backlog',
-    tags: [],
-    shortCode: '',
     timestamp: start + thread * 1_000_000,
-    linkedThreads: [],
-    artifacts: [],
     messages: Array.from({ length: 100 }, (_, message) => ({
       sender: message % 2 === 0 ? 'user' : 'assistant',
       timestamp: start + thread * 1_000_000 + message * 1_000,
@@ -45,20 +37,13 @@ const older = (page: Page) => page.getByRole('button', { name: 'Load older messa
 
 async function prepare(app: AppDriver, name: string) {
   const threads = richThreads(name);
-  const directory = mkdtempSync(path.join(tmpdir(), 'apack-paging-'));
-  try {
-    writeFileSync(path.join(directory, 'exported-threads.json'), JSON.stringify({ version: 1, threads }));
-    await app.navigate('default-setup/threads');
-    const imported = await app.ask('default-setup/threads', 'import', { directory });
-    expect(imported).toEqual({ ok: true, value: { count: threads.length, errors: [] } });
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
+  await app.navigate(THREADS);
+  await importThreads(app, ...threads);
   return threads.map((thread) => thread.id);
 }
 
 async function open(app: AppDriver, page: Page, threadId: string, fixtureIndex = 0) {
-  await app.sendEvent({ type: 'SEND_TO_SURFACE', surface: 'default-setup/threads', events: [{ type: 'OPEN_THREAD_CHAT', threadId }] });
+  await openChat(app, threadId);
   await page.waitForFunction((id) => {
     const sys = (window as unknown as PagingWindow).applicationState.system;
     const chat = sys.read(sys.child({ ref: 'default-setup/threads' }, 'activeChat'))?.data as

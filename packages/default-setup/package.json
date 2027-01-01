@@ -13,6 +13,7 @@
     "typecheck": "vue-tsc --noEmit",
     "pretest": "node ../../scripts/ensure-packages-built.ts",
     "test": "vitest run",
+    "record:agents": "vitest run -c tests/_support/real-agents/vitest.config.ts",
     "generate:entries": "apack pack build --codegen",
     "build": "apack pack build",
     "build:dev": "apack pack build --dev"

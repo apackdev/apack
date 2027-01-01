@@ -47,16 +47,19 @@ const said = computed((): { mark: keyof typeof MARKS | 'busy'; words: string } |
   if (!check) return undefined;
   if (check === 'checking') return { mark: 'busy', words: `Checking ${agent.name}…` };
   if (!check.isThere) return { mark: 'bad', words: check.why };
-  const { account, problem } = check;
+  const { account, problem, outdated } = check;
+  if (outdated) return { mark: 'bad', words: outdated.what };
   if (account) return { mark: 'good', words: `Signed in: ${account}` };
   return { mark: 'half', words: problem ? `Couldn't tell who is signed in: ${problem}` : 'Not signed in' };
 });
 
 /** What is typed in a terminal next */
 const command = computed(() => {
-  if (check === 'checking' || found.value?.account || found.value?.problem) return undefined;
-  return found.value
-    ? { lead: 'To sign in, run:', text: agent.signIn, copy: `Copy the command to sign in to ${agent.name}` }
-    : { lead: 'To install it, run:', text: agent.install, copy: `Copy the command to install ${agent.name}` };
+  if (check === 'checking') return undefined;
+  if (!found.value) return { lead: 'To install it, run:', text: agent.install, copy: `Copy the command to install ${agent.name}` };
+  const { account, problem, outdated } = found.value;
+  if (outdated) return { lead: 'To update it, run:', text: outdated.update, copy: `Copy the command to update ${agent.name}` };
+  if (account || problem) return undefined;
+  return { lead: 'To sign in, run:', text: agent.signIn, copy: `Copy the command to sign in to ${agent.name}` };
 });
 </script>

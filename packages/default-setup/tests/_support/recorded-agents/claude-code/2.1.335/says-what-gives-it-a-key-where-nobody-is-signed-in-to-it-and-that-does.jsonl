@@ -1,0 +1,3 @@
+{"process":1,"agent":"claude-code","args":["auth","status","--json"],"cwd":"<home>"}
+{"process":1,"printed":"{\n  \"loggedIn\": true,\n  \"authMethod\": \"api_key_helper\",\n  \"apiProvider\": \"firstParty\",\n  \"analyticsDisabled\": true,\n  \"projectsDirectory\": \"<claude-home>/projects\",\n  \"configDirectory\": \"<claude-home>\",\n  \"loginExpiresAt\": null,\n  \"consoleProfileSignInOffered\": true,\n  \"apiKeySource\": \"apiKeyHelper\"\n}\n"}
+{"process":1,"ended":{"code":0,"signal":null}}
