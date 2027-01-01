@@ -1,6 +1,7 @@
 // What the windows read of the agents, live.
 import { query } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
+import { cliService } from '#features/code/be/services/cli.ts';
 import { inOneLine } from '#features/threads/one-line.ts';
 import { agentOfNewThreads, plansNext } from './defaults.ts';
 import { agentProviders, providerOf } from './providers/index.ts';
@@ -80,10 +81,11 @@ export const agentViews = {
       signIn: agent.program.signIn,
     })),
 
-  /** What a chat that has not started is set to */
-  newThread: (): { agent: string; plan: boolean } => ({
+  /** What a chat that has not started is set to, and the folder it works in where none is chosen for it */
+  newThread: (): { agent: string; plan: boolean; folder?: string } => ({
     agent: agentOfNewThreads().id,
     plan: plansNext(),
+    folder: cliService.workingFolder(),
   }),
 
   /** A thread's session with each agent it has talked to, the first it talked to first */

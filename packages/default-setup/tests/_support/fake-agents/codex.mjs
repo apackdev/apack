@@ -119,7 +119,7 @@ function serve() {
     parentThreadId: agent?.worksFor ?? null,
     agentNickname: agent?.name ?? null,
     agentRole: agent?.role ?? null,
-    preview: turns[0] ? textOf(turns[0].items[0].content) : '',
+    preview: textOf(turns.flatMap(messagesOf)[0]?.content ?? []),
     turns: withTurns ? turns : [],
   });
   /** One of its own, or a copy where it is made of another */
@@ -244,6 +244,7 @@ function serve() {
         if (last < 0) throw new Error(`lastTurnId '${lastTurnId}' was not found in the source thread`);
         if (going.get(threadId)?.id === lastTurnId) throw new Error(`lastTurnId '${lastTurnId}' identifies an in-progress turn`);
         thread.turns = thread.turns.slice(0, last + 1);
+        thread.put = thread.put?.filter(({ before }) => before <= last);
         thread.used = thread.usedBy[lastTurnId];
       }
       return open(thread, params);
@@ -254,8 +255,9 @@ function serve() {
     },
     'thread/list': ({ cwd, searchTerm }) => ({
       data: [...threads.values()]
-        // One that an agent of its own works in is none of a person's, which is all it is asked for
-        .filter((thread) => !thread.agent && (!cwd || [cwd].flat().includes(thread.cwd)))
+        // One that an agent of its own works in is none of a person's, which is all it is asked for. Nor is one where none said a word
+        .filter((thread) => !thread.agent && thread.turns.flatMap(messagesOf).length > 0)
+        .filter((thread) => !cwd || [cwd].flat().includes(thread.cwd))
         .map((thread) => described(thread))
         .filter((thread) => !searchTerm || `${thread.name} ${thread.preview}`.includes(searchTerm))
         .sort((a, b) => b.updatedAt - a.updatedAt),
@@ -263,6 +265,13 @@ function serve() {
     }),
     'thread/name/set': ({ threadId, name }) => {
       known(threadId).name = name;
+      keep();
+      return {};
+    },
+    'thread/inject_items': ({ threadId, items }) => {
+      const thread = live(threadId);
+      const texts = items.map(({ content }) => content.map(({ text }) => text).join('\n'));
+      thread.put = [...(thread.put ?? []), ...texts.map((text) => ({ before: thread.turns.length, text }))];
       keep();
       return {};
     },
@@ -405,7 +414,7 @@ function serve() {
       keep();
       say('item/completed', { item });
     };
-    add({ type: 'userMessage', id: randomUUID(), content: input });
+    if (input.length > 0) add({ type: 'userMessage', id: randomUUID(), content: input });
 
     /** The words of the answer its model is giving. That ends with the turn, or with a tool, of which it is told in the next request */
     let said = 0;
@@ -496,7 +505,8 @@ function serve() {
       add({ ...item, status: 'completed', result: { content: [{ type: 'text', text: `${tool} was used` }] } });
     }
 
-    const text = textOf(input);
+    // Where it says nothing itself, it is about what was put before it
+    const { text = '' } = saidIn(thread).at(-1).at(-1) ?? {};
     // An approved plan is carried out in a turn of its own, whose message says no more than that it was approved
     const planned = scriptIn(text) === undefined ? thread.planned : undefined;
     thread.planned = undefined;
@@ -720,31 +730,41 @@ function skillsAt(cwd, set = []) {
   );
 }
 
+/** What its user said in a turn, which is nothing where all of it was put before that */
+const messagesOf = ({ items }) => items.filter(({ type }) => type === 'userMessage');
+
+/** What its model is told as its user's in each turn of a thread: what was put before that, and what the turn says, with its `input` */
+const saidIn = ({ turns, put = [] }) =>
+  turns.map((turn, index) => [
+    ...put.filter(({ before }) => before === index).map(({ text }) => ({ text, input: [] })),
+    ...messagesOf(turn).map(({ content }) => ({ text: textOf(content), input: content })),
+  ]);
+
 /** Where the turns of a thread begin that its model has as they were: after the last time that it was compacted */
-const compactedIn = ({ turns }) => turns.findLastIndex(({ items: [{ type }] }) => type === 'contextCompaction') + 1;
+const compactedIn = ({ turns }) => turns.findLastIndex(({ items }) => items[0]?.type === 'contextCompaction') + 1;
 
 /**
- * What its model has of what its user said, with the text of each skill that a message calls: one that came with it, or that it
- * names behind a `$`, which is a name up to the first space
+ * What its model has of what its user said, with the text of each skill that a turn calls: one that came with what it says, or that
+ * it names behind a `$`, which is a name up to the first space
  */
 function toldIn(thread, set) {
   const found = skillsAt(thread.cwd, set).filter(({ enabled }) => enabled);
-  return thread.turns.slice(compactedIn(thread)).flatMap(({ items: [{ content }] }) => {
-    const text = textOf(content);
-    const named = Array.from(text.matchAll(/\$([\w:-]+)/g), ([, name]) => found.find((each) => each.name === name) ?? []).flat();
-    const called = new Map([...named, ...content.filter(({ type }) => type === 'skill')].map(({ name, path: file }) => [name, file]));
+  const messages = saidIn(thread).slice(compactedIn(thread)).flat();
+  return messages.flatMap(({ text, input }) => {
+    const names = Array.from(textOf(input).matchAll(/\$([\w:-]+)/g), ([, name]) => name);
+    const named = names.flatMap((name) => found.find((each) => each.name === name) ?? []);
+    const called = new Map([...named, ...input.filter(({ type }) => type === 'skill')].map(({ name, path: file }) => [name, file]));
     return [...Array.from(called.values(), textOfSkill), text];
   });
 }
 
-/** The messages of the user's a thread holds, those from before it was last compacted as a summary */
+/** The message that each turn of a thread is about, those from before it was last compacted as a summary */
 function told(thread) {
-  const { turns } = thread;
   const compacted = compactedIn(thread);
-  const messages = turns.map(({ items: [{ type, content }] }) => (type === 'userMessage' ? textOf(content) : undefined));
-  const summedUp = messages.slice(0, compacted).filter((text) => text !== undefined);
+  const messages = saidIn(thread).map((said) => said.slice(-1));
+  const since = messages.slice(compacted).flat();
   return [
-    ...(compacted > 0 ? [`A summary of ${summedUp.length} messages`] : []),
-    ...messages.slice(compacted).map((text) => scriptIn(text) ?? text.trim().split('\n').at(-1)),
+    ...(compacted > 0 ? [`A summary of ${messages.slice(0, compacted).flat().length} messages`] : []),
+    ...since.map(({ text }) => scriptIn(text) ?? text.trim().split('\n').at(-1)),
   ];
 }

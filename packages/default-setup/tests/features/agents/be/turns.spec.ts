@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { settles } from '@apackdev/sdk/testing';
 import { send } from '#features/agents/be/agents.ts';
+import { fork } from '#features/agents/be/fork.ts';
 import { unqueue } from '#features/agents/be/messages.ts';
 import { changeSession, changeTurn, turnById } from '#features/agents/be/repository.ts';
 import { slash } from '#features/agents/be/slash.ts';
@@ -13,7 +14,7 @@ import { chatPage } from '#features/threads/be/chat-page.ts';
 import { threadQueries } from '#features/threads/be/repository/index.ts';
 import { settingsOf } from '#generated/settings.ts';
 import { agentsAtWork, toldTo } from './_support/agents-at-work.ts';
-import { AGENTS, chatWith, inThread, permit, reply, restartApp, scope, toldToFlows } from './_support/chats.ts';
+import { AGENTS, chatWith, inThread, permit, quietIn, reply, restartApp, scope, toldToFlows } from './_support/chats.ts';
 import { put, tidyIn } from './_support/named-programs.ts';
 
 const work = agentsAtWork();
@@ -351,6 +352,17 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       const one = inThread(threadId, provider);
       one.say('say hello');
       expect((await one.asked()).request.kind).toBe('folder');
+    });
+
+    it('is asked for in a copy of the thread too, where nobody was asked for it yet', async () => {
+      settingsOf('code').set({ path: ['defaultBaseDirectory'], value: work.folder });
+      const typed = slash({ agent: provider.id, name: 'model', text: '', pickFolder: true }, scope);
+      const copy = inThread(fork(typed, scope).threadId, provider);
+      await quietIn(copy.thread);
+      copy.say('say hello');
+      await settles(() => expect(copy.turns()).toMatchObject([{ state: expect.stringMatching(/waiting|done/) }]));
+      expect(copy.turns()).toMatchObject([{ state: 'waiting' }]);
+      expect((await copy.asked()).request.kind).toBe('folder');
     });
 
     it('is asked for no more once the user says something else, where the app has one to work in', async () => {

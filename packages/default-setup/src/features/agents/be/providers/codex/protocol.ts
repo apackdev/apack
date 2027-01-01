@@ -22,6 +22,8 @@ export interface CodexMethods {
   'thread/compact/start': { takes: { threadId: string }; answers: unknown };
   'thread/list': { takes: ThreadQuery; answers: { data: CodexThread[]; nextCursor?: string | null } };
   'thread/name/set': { takes: { threadId: string; name: string }; answers: unknown };
+  /** Has its model know of a message that begins no turn. It is in no turn that Codex reads back either, and calls no skill */
+  'thread/inject_items': { takes: { threadId: string; items: ModelMessage[] }; answers: unknown };
   'turn/start': { takes: TurnOptions & { threadId: string; input: UserInput[] }; answers: unknown };
   /** Answers once the turn is stopped, which `turn/completed` says as well */
   'turn/interrupt': { takes: { threadId: string; turnId: string }; answers: unknown };
@@ -136,6 +138,13 @@ export type UserInput =
   | { type: 'image'; url: string }
   /** A skill whose text is to go with the words. It is found by `path` */
   | { type: 'skill'; name: string; path: string };
+
+/** A message as the API of its models has it */
+export interface ModelMessage {
+  type: 'message';
+  role: 'user';
+  content: Array<{ type: 'input_text'; text: string }>;
+}
 
 /** A session, as Codex calls it */
 export interface CodexThread {

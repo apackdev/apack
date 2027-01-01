@@ -73,13 +73,15 @@ export async function readTurn(
         break;
       case 'status':
         if (line.status === 'compacting') sink.delayed({ kind: 'compacting' });
-        else if (line.status === null) sink.delayed();
+        // It says so too as its mode is changed, which ends no wait
+        else if (line.status === null && line.permissionMode === undefined) sink.delayed();
         break;
       case 'background_tasks_changed':
         hasTasks = line.tasks.some(({ ambient }) => !ambient);
         break;
       case 'task_started':
-        if (line.is_backgrounded) tools.goesOn(line.tool_use_id);
+        // A workflow always is, which it doesn't say
+        if (line.is_backgrounded || line.task_type === 'local_workflow') tools.goesOn(line.tool_use_id);
         break;
       case 'task_notification':
         tools.finished(line);

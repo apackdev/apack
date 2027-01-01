@@ -325,6 +325,15 @@ describe('what goes on in the background', () => {
     expect(heard.tools.get('tool-1')!.details).not.toMatchObject({ output: 'It goes on' });
   });
 
+  it('is a workflow, of which it does not say that it goes on in the background', async () => {
+    const started = { type: 'system', subtype: 'task_started', tool_use_id: 'tool-1', task_type: 'local_workflow' };
+    const over = { type: 'system', subtype: 'task_notification', tool_use_id: 'tool-1', status: 'failed', summary: 'What came of it' };
+    await saying(uses('tool-1', 'Workflow', { name: 'sweep' }), started, answers('tool-1', 'It was launched'), over, DONE);
+    const heard = await finished('a question');
+    expect(heard.states).toEqual(['running', 'error']);
+    expect(heard.tools.get('tool-1')).toMatchObject({ summary: 'sweep', details: { error: 'What came of it' } });
+  });
+
   it('has no tool that is waited for be as that ended: it has an answer of its own', async () => {
     const [started, over] = [
       { type: 'system', subtype: 'task_started', tool_use_id: 'tool-1', is_backgrounded: false },
@@ -381,6 +390,11 @@ describe('why nothing comes for now', () => {
   ])('is over once its model %s, though that shows the user nothing', async (_, line) => {
     await saying(again(), line, DONE);
     expect((await finished('a question')).delays).toEqual([expect.anything(), undefined]);
+  });
+
+  it('stays as it was said where its mode is changed meanwhile, which it says with no status', async () => {
+    await saying(again(), { type: 'system', subtype: 'status', status: null, permissionMode: 'acceptEdits' }, DONE);
+    expect((await finished('a question')).delays).toEqual([expect.objectContaining({ kind: 'retry' })]);
   });
 
   it('is nothing where it only asks its model, which leaves what was said before', async () => {
@@ -1162,7 +1176,7 @@ describe('the sessions it keeps', () => {
   const said = (text: string, more: object = {}) => ({ type: 'user', message: { role: 'user', content: text }, ...more });
   const replied = (text: string, more: object = {}) => ({ type: 'assistant', message: { content: [{ type: 'text', text }] }, ...more });
 
-  it.each(['/Users/me/my-app', '/Users/me/site.com', '/Users/me/My Project', '/Users/me/résumé', '/tmp/"quoted"'])(
+  it.each(['/Users/me/my-app', '/Users/me/site.com', '/Users/me/My Project', '/Users/me/résumé', '/Users/me/"quoted"'])(
     'are found by their folder, and say which it was: %s',
     async (cwd) => {
       await keep(cwd.replace(/[^a-zA-Z0-9]/g, '-'), 'session-1', [{ type: 'summary' }, said('hello', { cwd })]);
@@ -1178,6 +1192,42 @@ describe('the sessions it keeps', () => {
     await keep(`${name}-9x8y7`, 'session-1', [said('hello', { cwd })]);
     expect(await claudeCode.sessions.list({ cwd, limit: 5 })).toMatchObject([{ ref: 'session-1' }]);
     expect(await claudeCode.sessions.list({ cwd: `${cwd}c`, limit: 5 })).toEqual([]);
+  });
+
+  it.each([
+    ['as it is', 'real'],
+    ['cut, for it is long', 'r'.repeat(210)],
+  ])('are found by where their folder really is, past a link to it, with its name %s', async (_, name) => {
+    const [real, link] = [name, 'link'].map((each) => join(work.folder, each));
+    await mkdir(real);
+    await symlink(real, link);
+    const kept = real.replace(/[^a-zA-Z0-9]/g, '-');
+    await keep(kept.length > 200 ? `${kept.slice(0, 200)}-1b2c3` : kept, 'session-1', [said('hello', { cwd: real })]);
+    expect(await claudeCode.sessions.list({ cwd: link, limit: 5 })).toMatchObject([{ ref: 'session-1', cwd: real }]);
+  });
+
+  it.each<[string, object[], string]>([
+    [
+      'with what was said in it elsewhere, until the first turn that goes',
+      [said('said elsewhere', { uuid: 'elsewhere' }), replied('there', { uuid: 'there' })],
+      'there',
+    ],
+    [
+      'not at what the CLI says where its model gave no reply',
+      [replied('', { uuid: 'no-reply', message: { model: '<synthetic>', content: [{ type: 'text', text: 'API Error: 529' }] } })],
+      'reply-1',
+    ],
+    ['not at what an agent of its own replied', [replied('of an agent', { uuid: 'of-an-agent', isSidechain: true })], 'reply-1'],
+  ])('are cut %s', async (_, between, reply) => {
+    await keep('-me-app', 'session-1', [
+      said('one', { uuid: 'said-1' }),
+      replied('one', { uuid: 'reply-1' }),
+      ...between,
+      said('two', { uuid: 'said-2' }),
+      replied('two', { uuid: 'reply-2' }),
+    ]);
+    const cut = { kept: ['said-1/reply-1'], dropped: ['said-2/reply-2'] };
+    expect(await claudeCode.fork(sessionAt('session-1', '/me/app'), cut)).toEqual({ ref: `session-1@${reply}`, kept: cut.kept });
   });
 
   it('tell two folders apart that the CLI keeps under one name', async () => {
@@ -1342,6 +1392,12 @@ describe('how full a session is', () => {
 | Free space | 90.5k | 45.3% |
 | Autocompact buffer | 33k | 16.5% |
 
+### Custom Agents
+
+| Agent Type | Source | Tokens |
+|------------|--------|--------|
+| sweeper | User | 26 |
+
 ### Memory Files
 
 | Type | Path | Tokens |
@@ -1364,6 +1420,7 @@ describe('how full a session is', () => {
         { name: 'Messages', tokens: 1250, percentage: 0.6 },
       ],
       lists: [
+        { title: 'Custom agents', items: [{ name: 'sweeper', tokens: 26 }] },
         { title: 'Memory files', items: [{ name: '/me/app/CLAUDE.md', tokens: 1500 }] },
         {
           title: 'Skills',

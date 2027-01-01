@@ -10,7 +10,7 @@ import type { FoundSkills } from '#features/agents/be/provider.ts';
 import { agentProviders } from '#features/agents/be/providers/index.ts';
 import { fork } from '#features/agents/be/fork.ts';
 import { addSession, addTurn, changeSession, changeTurn, removeThreadRows, sessionsOf, turnsOf } from '#features/agents/be/repository.ts';
-import type { AgentInfo, SessionInfo, UsageReport, WaitingRequest } from '#features/agents/be/views.ts';
+import { agentViews, type AgentInfo, type SessionInfo, type UsageReport, type WaitingRequest } from '#features/agents/be/views.ts';
 import { transact, update } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { threadQueries, threadCommands, chatCommands } from '#features/threads/be/repository/index.ts';
@@ -229,6 +229,7 @@ describe('what an agent has of its own for a message to begin with', () => {
     const empty = join(work.folder, 'empty');
     mkdirSync(empty);
     const threads = threadQueries.all().length;
+    expect(agentViews.newThread().folder, 'which the window tells two places apart by').toBe(work.folder);
     for (const [{ provider }, { provider: other }] of [AGENTS, AGENTS.toReversed()]) {
       expect(await offers({ agent: provider.id, folder: work.folder })).toBe(true);
       expect(await offers({ agent: provider.id, folder: empty })).toBe(false);

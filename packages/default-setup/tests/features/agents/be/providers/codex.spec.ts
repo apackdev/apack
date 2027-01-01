@@ -874,6 +874,14 @@ describe('its sessions', () => {
     await expect(codexAgent.sessions.rename(gone, 'A name')).rejects.toThrow('no rollout found');
   });
 
+  it('are called by what was typed first, and have that alone for their user: nothing of what stood above it', async () => {
+    const above = { history: 'Someone said: tides', attached: 'A page: lists' };
+    const { ref, ended } = await turn('say one', above);
+    await ended;
+    expect(await codexAgent.sessions.list({ limit: 1 })).toMatchObject([{ ref, title: 'say one' }]);
+    expect((await codexAgent.sessions.read(ref))?.turns).toMatchObject([{ user: 'say one', reply: 'one' }]);
+  });
+
   it('are not taken for gone where it is the agent that can not be started', async () => {
     featureSettingsOf('agents').set({ path: ['agents', 'codex'], value: {} });
     await expect(codexAgent.fork(sessionAt('thread-1'), { kept: [], dropped: [] })).rejects.toThrow('A test run starts only the Codex');

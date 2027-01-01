@@ -96,11 +96,14 @@ async function permissionsIn({
  */
 function tellingOf({ text, attached, composed, images }: TurnInput, before: string | undefined): Omit<Opening, 'args'> {
   const above = [before, attached].filter(Boolean).join('\n\n');
-  const rest: Message = { content: contentOf(above, images), verbatim: above.includes('@') };
+  const rest: Message = { content: contentOf(above, images), verbatim: isTakenUp(above) };
   if (text.trim() === '') return rest;
-  const words: Message = { content: text, verbatim: composed && (text.includes('@') || calledIn(text) !== undefined) };
+  const words: Message = { content: text, verbatim: composed && isTakenUp(text) };
   return above || images.length > 0 ? { ...words, above: rest } : words;
 }
+
+/** Whether a text has something that the CLI takes up in what its user typed, and so in all that isn't said to be `verbatim` */
+const isTakenUp = (text: string): boolean => text.includes('@') || calledIn(text) !== undefined;
 
 function contentOf(text: string, images: TurnImage[]): Content {
   if (images.length === 0) return text;

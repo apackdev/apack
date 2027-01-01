@@ -12,12 +12,13 @@ const ofChat = CHAT_COMMANDS.map((name): SlashCommand => ({ name, description: '
 
 /**
  * What a message can begin with after a `/`: what the chat does itself, what the app does for the agent it goes to, the pages that
- * the user wrote for it, and what that agent has of its own. Where two have one name, the first of them is meant
+ * the user wrote for it, and what that agent has of its own in the `folder` it works in, once it does. Where two have one name,
+ * the first of them is meant
  */
-export function useSlashCommands(where: () => Where, isLooking: () => boolean) {
+export function useSlashCommands(where: () => Where, folder: () => string | undefined, isLooking: () => boolean) {
   const agents = useFeature('agents').view.agents();
   const pages = useFeature('pages').view.commands();
-  const { skills, note } = useSkills(where, isLooking);
+  const { skills, note } = useSkills(where, folder, isLooking);
 
   const ofApp = computed(() => agents.data?.find(({ id }) => id === where().agent)?.commands ?? []);
   const ofUser = computed(() => {

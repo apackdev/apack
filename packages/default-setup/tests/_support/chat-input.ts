@@ -3,7 +3,7 @@ import { system } from '@apackdev/state';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { fakeSettings, startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
 import { vi } from 'vitest';
-import { nextTick, reactive } from 'vue';
+import { nextTick, reactive, watch } from 'vue';
 import type { Where } from '#features/agents/be/agents.ts';
 import type { FoundSkills } from '#features/agents/be/provider.ts';
 import type { AgentInfo } from '#features/agents/be/views.ts';
@@ -52,18 +52,21 @@ interface Others {
   /** The slash commands the user wrote */
   pages?: readonly PageCommand[];
   findSkills?: FindSkills;
+  /** The folder that is open in Code, which may be another later */
+  workingFolder?: () => string | undefined;
 }
 
 /** Draws the field, and answers its props, which can be changed */
 export async function openChatInput(
   given: Record<string, unknown> = {},
-  { pages = [], findSkills = async () => ({ skills: [] }) }: Others = {},
+  { pages = [], findSkills = async () => ({ skills: [] }), workingFolder = () => undefined }: Others = {},
 ): Promise<Record<string, unknown>> {
   standInForLayout();
   localStorage.clear();
-  const views = new Map<string, unknown>([
-    [`${ref('agents')} agents`, [AGENT]],
-    [`${ref('pages')} commands`, pages],
+  const views = new Map<string, () => unknown>([
+    [`${ref('agents')} agents`, () => [AGENT]],
+    [`${ref('agents')} newThread`, () => ({ agent: AGENT.id, plan: false, folder: workingFolder() })],
+    [`${ref('pages')} commands`, () => pages],
   ]);
   startFeTestRuntime({
     settings: fakeSettings(),
@@ -78,9 +81,8 @@ export async function openChatInput(
         return () => {};
       },
       watchView: ({ ref: feature, view }, observe) => {
-        const value = views.get(`${feature} ${view}`);
-        if (value !== undefined) observe({ ok: true, commit: 1, value });
-        return () => {};
+        const read = views.get(`${feature} ${view}`);
+        return read ? watch(read, (value) => observe({ ok: true, commit: 1, value }), { immediate: true }) : () => {};
       },
     },
   });

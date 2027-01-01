@@ -934,6 +934,18 @@ describe('Claude Code, asked', () => {
   });
 
   it.each([
+    ['as its user would type it', {}],
+    ['that nobody typed', { client_composed: true }],
+  ])('whether a line that begins no turn calls the command that it begins with, %s', async (_, more) => {
+    const real = work.needsReal();
+    await put({ [join(process.env.CLAUDE_CONFIG_DIR!, 'commands', 'greet.md')]: 'The first words' });
+    const above = message('/greet you', { shouldQuery: false, ...more });
+    const asks = message('rules The first words & /greet you');
+    const session = await talk([], [above, asks], { later: asks, isLast: isIdle });
+    real.note({ kept: (await keptOf(session)).filter(({ type }) => type === 'user' || type === 'assistant') });
+  });
+
+  it.each([
     ['whose input was closed as the turn was over', isResult],
     ['whose input is closed once it is idle', isIdle],
   ])('how long a command runs on in the background, in a process %s', async (_, isLast) => {

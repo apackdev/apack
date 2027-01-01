@@ -1,6 +1,6 @@
 // What Claude Code asks before it uses a tool. It goes by the mode it is in, and by the user's own rules, so what it asks
-// about is the user's to answer. In every mode there are such things: to change what a shell or git runs by itself, say, or
-// to remove the home folder.
+// about is the user's to answer. In every mode there is something, if only to remove the home folder; and but in the one that
+// asks for the least, to change what a shell or git runs by itself.
 import type { BlockQuestion } from '#features/threads/be/types.ts';
 import type { AskedRequest } from '../../provider.ts';
 import type { PermissionChoice, RequestAnswer } from '../../types.ts';

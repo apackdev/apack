@@ -171,6 +171,7 @@ describe.each(recordingsOf('claude-code'))('Claude Code $version', ({ cases }) =
   const reports = cases.flatMap(({ name, entries }) =>
     entries.flatMap(({ printed = '' }) => (printed.startsWith('## Context') ? [[name, printed] as const] : [])),
   );
+  if (reports.length === 0) throw new Error('No case has it write how full a session is');
 
   it('has each command of its own offered, or left out on purpose', async () => {
     // Any time that it said what it has, and that was nothing of its user's or of a folder's
@@ -197,7 +198,8 @@ describe.each(recordingsOf('claude-code'))('Claude Code $version', ({ cases }) =
     const rows = report.split('### ').flatMap((section) => {
       const [heading, ...lines] = section.split('\n');
       // One row says what is in them
-      return ['Memory Files', 'Skills'].includes(heading) ? [lines.filter((line) => line.startsWith('| ')).length - 1] : [];
+      const items = lines.filter((line) => line.startsWith('| ')).length - 1;
+      return heading === 'Estimated usage by category' || items < 0 ? [] : [items];
     });
     expect(lists.map(({ items }) => items.filter((item) => item.tokens > 0).length)).toEqual(rows);
   });

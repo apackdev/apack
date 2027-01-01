@@ -4,11 +4,47 @@ import { transact } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import * as chat from '#features/threads/be/services/chat.ts';
 import { formatTokens } from '../words.ts';
+import type { AgentProvider } from './provider.ts';
 import { changeSession, sessionById } from './repository.ts';
+import { inputOf } from './session-input.ts';
 import type { ContextWindow } from './types.ts';
 
 /** The shares it is told at, of 100 */
 const TOLD_AT = [25, 50, 75, 90];
+
+/** What was asked last of each session that is asked. What was asked before that may be answered after it */
+const askedLast = new Map<IdOf, symbol>();
+
+/**
+ * How full a session is, which some agents say only when asked. `keep` is given it where it still is so: not where it was asked
+ * again meanwhile, nor where another session has taken its place or is to, without a part of what was said
+ */
+export async function askWindow(
+  id: IdOf,
+  agent: AgentProvider,
+  signal: AbortSignal,
+  keep: (window: ContextWindow) => void,
+): Promise<ContextWindow | undefined> {
+  const session = sessionById(id);
+  if (session?.ref === undefined) return undefined;
+  const { ref, window: said } = session;
+  if (!agent.readWindow) {
+    if (said) keep(said);
+    return said;
+  }
+
+  const question = Symbol();
+  const isLast = () => askedLast.get(id) === question;
+  askedLast.set(id, question);
+  try {
+    const window = await agent.readWindow({ ...(await inputOf(session)), ref }, signal);
+    const now = sessionById(id);
+    if (window && isLast() && now?.ref === ref && !now.cut) keep(window);
+    return window;
+  } finally {
+    if (isLast()) askedLast.delete(id);
+  }
+}
 
 /** Keeps how full a session is, as its agent said, and tells the thread where that is news */
 export function noteWindow(id: IdOf, window: ContextWindow): void {

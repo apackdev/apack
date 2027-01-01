@@ -419,7 +419,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       `The agent can use \`${folder}\` in this thread from the next turn on.${left}`,
     );
     expect((await one.types(`/add-dir ${folder} --remember`)).text).toBe(
-      `The agent can use \`${folder}\` in every session from now on.${left}`,
+      `The agent can use \`${folder}\` in this thread from the next turn on, and in every thread that begins after this.${left}`,
     );
   });
 

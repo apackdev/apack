@@ -52,10 +52,12 @@ interface TasksLine {
   tasks: Array<{ ambient?: boolean }>;
 }
 
-/** An agent or a command of its own begins. In the background it goes on by itself, whatever the tool that began it answers */
+/** Something of its own begins. In the background it goes on by itself, whatever the tool that began it answers */
 interface TaskStartLine {
   subtype: 'task_started';
   tool_use_id?: string;
+  /** Such as `local_agent`, `local_bash` for a command, or `local_workflow` */
+  task_type?: string;
   is_backgrounded?: boolean;
 }
 

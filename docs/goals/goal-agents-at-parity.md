@@ -68,7 +68,7 @@ Entry points: `packages/default-setup/src/features/agents` (`be/provider.ts`, `b
   [the decision](../references/adr/agents-by-their-own-protocol.md) too.
 - The installed programs were recorded on 2026-12-30, Claude Code 2.1.335 and Codex 0.174.0, with `npm run record:agents`.
   [What they do](../references/evidence/agents-at-parity.md) is written down. The specs play every recorded turn to the app,
-  and refuse a fake program that says what no recording has.
+  and those that play the fake programs refuse what no recording has.
 - Done, and shown by the recordings: *What Claude Code asks all the same*, *What Codex asks all the same*, *What is read and
   fetched unasked*, *The programs a repository names*, *Taking a Codex thread back*, *What Codex is asked beside a thread*,
   *What a turn cost*, *What goes on in the background*, *Its skills and commands*, *Why nothing happens*, *A wide table*, and
@@ -143,7 +143,7 @@ Desktop, "CLI" Claude Code in a terminal.
 | **4** | Change model, effort and mode where one writes, planning among the modes | both | A switch for planning stands there. The rest is in the session's panel, or `/model` and `/bypass` do it, the model by typing its name | The same |
 | | See and choose where one writes: the folder, the branch, a worktree | Desktop | The folder is shown, and chosen as a thread is begun. A worktree is chosen in the panel, and the branch is shown nowhere | The same, without a worktree |
 | | Let it decide by itself what is safe (auto mode), and see what it refused | both | No | Its reviewer can be chosen. What that refused is not shown |
-| | See who asks and why, and allow something for good, for this session, project or everywhere | CLI | Allow, allow all edits where it is one, or deny | Why, and also for the session |
+| | See who asks and why, and allow something for good, for this session, project or everywhere | CLI | Who and why, and also for the session | Why, and also for the session |
 | | Say no, and what to do instead, and have it go on | CLI | The turn ends, and a new one is told. A plan takes words | The same |
 | | Change a plan by hand, and choose how it is carried out as it is approved | both | Approve, approve in a new thread, or ask for changes | The same |
 | | Compare what a question offers | CLI | Names and descriptions, no previews | Done: it has no previews |
@@ -232,14 +232,15 @@ it ends before it has said so: an older one may not know what it was started wit
   where the folder has something that would run, and isn't trusted, the program is given its files and no more
   (`additionalDirectories`), which `/add-dir` and the `/` list say.
 - *Taking a Codex thread back* (written). Codex removed `thread/rollback` in 0.156.0, by which the app cut a thread. So a
-  revert, and a fork from any message but the last, ended in a notice and a new session that was told what is left. Both go
-  on in a copy now, as with Claude Code, which ends with the last turn that is kept (`thread/fork` with `lastTurnId`). Both
-  agents keep the one before it, and `/import` leaves that out. By Codex's own tests a copy calls its turns what they were
-  called, so it can be cut again. One that ends before the thread was shortened has all that was said by then. One that ends
-  after that stays short, for the app keeps the name of the turn that shortened it too. What Codex names in place of the
-  lost request, `thread/revert`, refuses a thread whose history it doesn't keep in pages. A session of either agent that can't
-  be copied is given up once another has begun in its place, and no sooner: a mistake in the agent's configuration, over which
-  it doesn't start at all, costs the thread nothing.
+  revert, and a fork from any message but the last, ended in a notice and a new session that was told what is left. Both go on
+  in a copy now, as with Claude Code. It ends right before the first turn that goes (`thread/fork` with `lastTurnId`), and so
+  has what was said in the session elsewhere until then, as in a terminal. Both agents keep the one before it, and `/import`
+  leaves that out. By Codex's own tests a copy calls its turns what they were called, so it can be cut again. One that ends
+  before the thread was shortened has all that was said by then. One that ends after that stays short, for the app keeps the
+  name of the turn that shortened it too. What Codex names in place of the lost request, `thread/revert`, refuses a thread
+  whose history it doesn't keep in pages. A session of either agent that can't be copied is given up once another has begun in
+  its place, and no sooner: a mistake in the agent's configuration, over which it doesn't start at all, costs the thread
+  nothing.
 - *What Codex is asked beside a thread* (written). A commit message, a recap, the question of a flow and whatever else has no
   thread goes to `codex exec`. The app gave it an option that the program has in a terminal alone (`--ask-for-approval`), and
   `exec` refuses that, so nothing was answered. That nobody is there to be asked is a word of its configuration now
@@ -256,11 +257,12 @@ it ends before it has said so: an older one may not know what it was started wit
   every recorded turn is held against the program's own totals.
 - *What goes on in the background* (written). Claude Code has the agents that it starts work in the background, and goes on
   with its reply. The app closed the program's input as that reply was over, and with a closed input nothing more can be
-  asked: such an agent was refused what it wanted from there on, and so was the model in what it did about the agent's
-  report. Its row said that it was done as soon as it had begun, and showed a note that is for the model alone. Now the
-  program is asked to say what it does (`CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS`), and its input is closed once it is idle.
-  [That waits for its agents, and not for a command that it left running](../references/evidence/agents-at-parity.md#what-goes-on-in-the-background),
-  so the app waits for one as long as it works. The row of either runs until it is over, and then has what came of it.
+  asked: such an agent was refused what it wanted from there on, and so was the model in what it did about the agent's report.
+  Its row said that it was done as soon as it had begun, and showed a note that is for the model alone. Now the program is
+  asked to say what it does (`CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS`), and its input is closed once it is idle. [That waits
+  for its agents, and not for a command that it left
+  running](../references/evidence/agents-at-parity.md#what-goes-on-in-the-background), so the app waits for one as long as it
+  works. The row of an agent, a command or a workflow runs until that is over, and then has what came of it.
 - *Its skills and commands* (written). The `/` list had what the app does and the pages, and nothing of the agent's. Now that
   stands below them, with the agent's name: the person's own, the project's, and what comes with the program, such as `/init`
   and `/code-review`. Claude Code names them in its answer to `initialize`, and Codex in `skills/list`. The program is asked
@@ -275,7 +277,8 @@ it ends before it has said so: an older one may not know what it was started wit
   command only where nothing else is in it, so what was said before, what is attached and pictures go above it, in a line of
   their own that begins no turn (`shouldQuery: false`), and its model is given that with the message. Codex finds a skill by a
   sign of its own, which goes in the place of the slash, and is handed the skill with that (`own-command.ts`,
-  `codex/skills.ts`). What nobody typed, such as a message of a flow, calls nothing.
+  `codex/skills.ts`). It looks for that sign in all that a turn says, and so a turn says what the person typed. The rest is put
+  into its thread before that (`thread/inject_items`). What nobody typed, such as a message of a flow, calls nothing.
 - *Why nothing happens* (written). While an agent tried again, or shortened the conversation, the chat went on saying
   “Thinking…”, or nothing. Now it says so below the reply, for as long as that lasts
   ([`delayed`](../plans/agent-sessions-that-stay-open.md#the-contract)): that the model is overloaded, or can't be reached,

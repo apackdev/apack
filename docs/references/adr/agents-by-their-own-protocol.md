@@ -28,10 +28,13 @@ be good enough anyway. And all of it is for one of the two agents.
 - **What only its own screen has stays there.** A session can be opened in a terminal of the app, and gone on with here.
 - **A thing counts as there once the documentation or the published types name it, and a recording of the real program
   shows it.** The second is no formality: Codex took a request out of its protocol in 0.156.0 of September 2026, and the
-  app went on asking for it, with every spec passing against a program of the tests that still answered. There is one
-  exception, `model_usage_since_last_result`, by which a turn of Claude Code tells what it cost. Neither names it. What they
-  do name counts the session since it began, so a turn's own part can't be told once the session was gone on with elsewhere.
-  Where a version is without that field, its turns tell no cost, and nothing else is missing.
+  app went on asking for it, with every spec passing against a program of the tests that still answered. Three things of
+  Claude Code's are exceptions, and being without one costs that one thing:
+  - `model_usage_since_last_result`, by which a turn tells what it cost, is recorded, and neither names it. What they do name
+    counts the session since it began, so a turn's own part can't be told once the session was gone on with elsewhere.
+  - `usage_limit`, the limit of a plan that it waits for, and until when, is documented alone: nobody who records is signed in
+    to a plan.
+  - `ambient`, by which something in the background says that it is no work of its own, is documented alone too.
 - **What is marked as experimental** is used only for a thing that can be missing without breaking another.
 
 ## What it gives up
@@ -43,10 +46,17 @@ be good enough anyway. And all of it is for one of the two agents.
 
 Beside the protocol, Claude Code's files are read, for it has no request for what is in them: those it keeps its sessions in,
 for what was said there and to give one a title, as its maker's SDK does; and its settings, skills and memory, whose places
-it documents. A file that isn't as expected costs what was to be read from it, and no turn. Three answers are still taken
-from the words of a text: how full a conversation is, whether files were put back, and whether a session can be gone on with.
-The first two go with [the goal](../../goals/goal-agents-at-parity.md). For the third each program has no more than a
-sentence; where that changes, the person sees it as the error it is.
+it documents. A file that isn't as expected costs what was to be read from it, and no turn.
+
+Some answers are still taken from the words of a text, for no field has them. Where the words change:
+
+- How full a conversation of Claude Code is isn't known any more. This one goes with
+  [the goal](../../goals/goal-agents-at-parity.md): a session that stays open says it in numbers.
+- A session that an agent can't go on with isn't started afresh, and the person sees that as the error it is.
+- So they do where *Everything* is forbidden to Claude Code. By its words it is started once more without that.
+- Why Claude Code can't put files back is said in its own words, and no longer in the app's.
+- A repository that the person told Codex not to trust is asked about once more, by the app. Codex keeps those words for
+  others to know that by.
 
 ## When to look at it again
 

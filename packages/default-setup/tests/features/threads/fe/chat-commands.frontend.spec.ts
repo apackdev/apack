@@ -11,7 +11,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 import Chat from '#features/threads/fe/chat/chat.vue';
 import ThreadTabs from '#features/threads/fe/components/ThreadTabs.vue';
-import { addSession, sessionsOf, turnsOf } from '#features/agents/be/repository.ts';
+import { addSession, addTurn, sessionsOf, turnsOf } from '#features/agents/be/repository.ts';
 import { chatCommands, threadQueries } from '#features/threads/be/repository/index.ts';
 import { transact, update } from '#generated/ears.ts';
 import { settingsOf } from '#generated/settings.ts';
@@ -278,6 +278,31 @@ it.each(['new', 'clear'])('starts another chat with /%s, with the agent and in t
   // Nothing of it goes on in the folder: this test run has no Codex
   await settles(() => expect(turnsOf(started.id)).toMatchObject([{ state: 'failed' }]));
   await rm(folder, { recursive: true });
+});
+
+it.each([
+  ['is to ask for one with the first message', false],
+  ['waits to be told one', true],
+])('starts a chat with /new that asks for its folder, where the one that is open %s', async (_, isWaiting) => {
+  const open = await mkdtemp(join(tmpdir(), 'chat-'));
+  settingsOf('code').set({ path: ['defaultBaseDirectory'], value: open });
+  const { id } = await openChat();
+  transact(() => {
+    const session = addSession({ thread: id, provider: 'codex', ...(!isWaiting && { asksFolder: true }) });
+    update(id, { agent: 'codex', ...(isWaiting && { turn: addTurn({ thread: id, session, state: 'waiting', requests: [] }) }) });
+  });
+  await settles(() => button('Codex'));
+  const { editor } = document.querySelector<TiptapEditorHTMLElement>('.ProseMirror')!;
+  editor!.view.focus();
+  editor!.commands.setContent('/new Look at the tides');
+  await press('Enter');
+  await settles(() => expect(editor!.getText()).toBe('Look at the tides'));
+  await press('Enter');
+  const started = await settles(() => storedAs('Look at the tides'));
+  expect(turnsOf(started.id)).toMatchObject([{ state: 'waiting' }]);
+  expect(sessionsOf(started.id)).toMatchObject([{ provider: 'codex' }]);
+  expect(sessionsOf(started.id)[0].cwd).toBeUndefined();
+  await rm(open, { recursive: true });
 });
 
 it('shows the person around when they ask for it in the search', async () => {

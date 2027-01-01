@@ -3,6 +3,7 @@
 // it was typed
 import type { TiptapEditorHTMLElement } from '@tiptap/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ref } from 'vue';
 import type { AgentSkill, FoundSkills } from '#features/agents/be/provider.ts';
 import type { PageCommand } from '#features/pages/views.ts';
 import type { PageId } from '#features/pages/entities.ts';
@@ -36,16 +37,22 @@ const TIDY = skill('tidy', 'Keeps a place tidy');
 let said: { text: string; command?: string; references?: MessageReferences }[];
 let startedAnew: number;
 let findSkills: ReturnType<typeof vi.fn<FindSkills>>;
+/** The folder that is open in Code */
+const workingFolder = ref('');
 let props: Record<string, unknown>;
 beforeEach(async () => {
   said = [];
   startedAnew = 0;
+  workingFolder.value = '/open';
   findSkills = vi.fn<FindSkills>(async () => ({ skills: [TIDY] }));
   const say = async ({ references, ...written }: Written) => {
     said.push({ ...written, references: await references });
     return true;
   };
-  props = await openChatInput({ say, onStartAnew: () => void startedAnew++ }, { pages: PAGES, findSkills: (where) => findSkills(where) });
+  props = await openChatInput(
+    { say, onStartAnew: () => void startedAnew++ },
+    { pages: PAGES, findSkills: (where) => findSkills(where), workingFolder: () => workingFolder.value },
+  );
 });
 afterEach(closeChatInput);
 
@@ -120,6 +127,24 @@ describe('the list of them', () => {
     props.where = { ...where, threadId: 'Thread-1', plan: true };
     await settle();
     expect(listed()).toEqual([...OTHERS, '/sweepDoes itClaude Code']);
+    expect(findSkills).toHaveBeenCalledOnce();
+  });
+
+  it('is of the folder that the agent works in there, or that is open in Code where it has none', async () => {
+    await open();
+    for (const change of [() => (workingFolder.value = '/another'), () => (props.folder = '/its-own')]) {
+      const { promise, resolve } = Promise.withResolvers<FoundSkills>();
+      findSkills.mockClear().mockReturnValue(promise);
+      change();
+      await settle();
+      expect([listed(), note()]).toEqual([OTHERS, 'Asking Claude Code for its skills…']);
+      expect(findSkills.mock.calls).toEqual([[props.where]]);
+      resolve({ skills: [skill('sweep')] });
+      await settle();
+      expect(listed()).toEqual([...OTHERS, '/sweepDoes itClaude Code']);
+    }
+    workingFolder.value = '/a-third';
+    await settle();
     expect(findSkills).toHaveBeenCalledOnce();
   });
 

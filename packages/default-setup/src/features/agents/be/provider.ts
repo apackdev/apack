@@ -79,8 +79,8 @@ export interface AgentProvider {
 
   /**
    * What of its own a message to it may begin with, after a slash: its user's skills and commands, those of the folder, and
-   * those that come with it, but for what is of no use here. It is asked, and nothing runs for that which the folder names.
-   * Without a folder it has its user's alone
+   * those that come with it, but for what is of no use here. It is asked, and nothing runs for that which a folder names that
+   * isn't trusted. Without a folder it has its user's alone
    */
   skillsIn(folder: SessionFolder | undefined, signal: AbortSignal): Promise<FoundSkills>;
   /** What the user may type for the app to do that no other agent has, by name. What there is for each agent is in `slash-commands.ts` */
@@ -122,7 +122,7 @@ export interface FoundSkills {
 export interface AgentConfig {
   read(key: string, cwd?: string): Promise<unknown>;
   write(key: string, value: unknown): Promise<void>;
-  /** The key of the folders it may use in every session, beside the one it works in */
+  /** The key of the folders it may use in every session that begins, beside the one it works in */
   readonly folders: string;
 }
 

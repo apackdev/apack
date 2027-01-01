@@ -42,6 +42,8 @@ export function chatPage(threadId: IdOf, limit: number): ChatPage | null {
       },
     }),
     cwd: session?.cwd,
+    // Where there is a turn, that asks for one
+    ...(session && !session.cwd && (session.asksFolder || turn) && { asksFolder: true }),
     ...chatQueries.messagePage(threadId, limit),
   };
 }

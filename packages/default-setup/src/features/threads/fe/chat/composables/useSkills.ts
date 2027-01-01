@@ -5,11 +5,13 @@ import type { Where } from '#features/agents/be/agents.ts';
 import { useFeature } from '#generated/fe.ts';
 
 /**
- * The skills and commands of its own that the agent has where a message goes. Its program says which those are, and nothing says
- * that they changed: it is asked each time somebody looks, and once more where the message goes somewhere else meanwhile
+ * The skills and commands of its own that the agent has where a message goes, and in the `folder` that it works in there, once it
+ * does. Its program says which those are, and nothing says that they changed: it is asked each time somebody looks, and once more
+ * where the message goes somewhere else meanwhile
  */
-export function useSkills(where: () => Where, isLooking: () => boolean) {
-  const { run } = useFeature('agents');
+export function useSkills(where: () => Where, folder: () => string | undefined, isLooking: () => boolean) {
+  const { run, view } = useFeature('agents');
+  const newThread = view.newThread();
   const nameOf = useAgentName();
   /** What the user calls it. Which one it is may not be known yet as the window opens */
   const agent = computed(() => {
@@ -17,8 +19,11 @@ export function useSkills(where: () => Where, isLooking: () => boolean) {
     return id === undefined ? 'the agent' : nameOf(id);
   });
 
-  /** Where a message goes, as a key: whether it is planned there first makes no difference */
-  const place = computed(() => JSON.stringify({ ...where(), plan: undefined }));
+  /** Where a message goes, as a key, with the folder that is: whether it is planned there first makes no difference */
+  const place = computed(() => {
+    const at = where();
+    return JSON.stringify({ ...at, plan: undefined, folder: at.folder ?? folder() ?? newThread.data?.folder });
+  });
   /** What was answered last for a place, which stands until it is answered anew */
   const answers = shallowReactive(new Map<string, Awaited<ReturnType<typeof run.findSkills>>>());
   /** Those that are being asked about */

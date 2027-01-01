@@ -31,8 +31,8 @@ export function fork({ threadId, messageId }: ForkArgs, { refuse }: Refusing<'go
     const thread = startThreadLike(threadId);
 
     const copies = sessionsOf(threadId).map((session) => {
-      const { provider, cwd, worktreeOf, distrusts, addDirs, allowedTools, settings, model } = session;
-      const id = addSession({ thread, provider, cwd, worktreeOf, distrusts, addDirs, allowedTools, settings, model });
+      const { provider, cwd, asksFolder, worktreeOf, distrusts, addDirs, allowedTools, settings, model } = session;
+      const id = addSession({ thread, provider, cwd, asksFolder, worktreeOf, distrusts, addDirs, allowedTools, settings, model });
       return { id, of: session, cut: cutSession(session, cut) };
     });
     const sessions = new Map(copies.map(({ of, id }) => [of.id, id]));

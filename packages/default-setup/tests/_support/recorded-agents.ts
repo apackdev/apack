@@ -83,16 +83,16 @@ export function fictionIn(journal: JournalEntry[]): string[] {
 function check(agent: AgentId, entries: JournalEntry[]): string[] {
   if (entries.length === 0) return [];
   known[agent] ??= read(agent);
-  const { options, strangeIn } = known[agent];
+  const { starts, strangeIn } = known[agent];
   return [
-    ...optionsIn(entries).flatMap((option) => (options.has(option) ? [] : [`${agent} started with ${option}`])),
+    ...startsIn(entries).flatMap((start) => (starts.has(start) ? [] : [`${agent} started with ${start}`])),
     ...linesIn(entries).flatMap((line) => strangeIn(line).map((what) => `${agent} ${what}`)),
   ];
 }
 
 interface Known {
-  /** Every option that it was started with. It ends over one that it doesn't know */
-  options: Set<string>;
+  /** Every command and option that it was started with. It ends over one that it doesn't know */
+  starts: Set<string>;
   /** What in a line is not its own */
   strangeIn(line: SpokenLine): string[];
 }
@@ -101,16 +101,24 @@ const known: Partial<Record<AgentId, Known>> = {};
 function read(agent: AgentId): Known {
   const cases = recordedVersions(agent).flatMap(casesIn);
   // Before the first case, a recording asks each for its version
-  const options = new Set(['--version', ...cases.flatMap(({ entries }) => optionsIn(entries))]);
+  const starts = new Set(['--version', ...cases.flatMap(({ entries }) => startsIn(entries))]);
   const kinds = byKind(cases.flatMap(({ entries }) => linesIn(entries)));
-  if (agent === 'claude-code') return { options, strangeIn: kinds };
+  if (agent === 'claude-code') return { starts, strangeIn: kinds };
   // What it prints is in no protocol of its app server's
   const protocol = byProtocol(protocolIn(cases));
-  return { options, strangeIn: (line) => (line.by === 'printed' ? kinds : protocol)(line) };
+  return { starts, strangeIn: (line) => (line.by === 'printed' ? kinds : protocol)(line) };
 }
 
-const optionsIn = (entries: JournalEntry[]): string[] =>
-  entries.flatMap(({ args = [] }) => args.filter((arg) => arg.startsWith('--')).map((arg) => arg.split('=')[0]));
+/** What each was started with: its command, where it was given one, and the names of its options */
+const startsIn = (entries: JournalEntry[]): string[] =>
+  entries.flatMap(({ args = [] }) => [...commandIn(args), ...args.filter((arg) => arg.startsWith('--')).map((arg) => arg.split('=')[0])]);
+
+/** The command in what one was started with, and which of its own, where it has some. None for a conversation */
+function commandIn(args: string[]): string[] {
+  const words = args[0] === '--setting-sources' ? args.slice(2) : args;
+  const named = words.slice(0, ['auth', 'mcp'].includes(words[0]) ? 2 : 1).filter((word) => !word.startsWith('-'));
+  return words[0]?.startsWith('-') || named.length === 0 ? [] : [named.join(' ')];
+}
 
 /** A line that went one way or the other, and what it printed in JSON where it was asked one thing */
 interface SpokenLine {

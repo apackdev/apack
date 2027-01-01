@@ -109,6 +109,14 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       expect(heard.text).toBe('I was shown: image/png of 70 bytes');
     });
 
+    it('takes up what is attached, or a picture, where nothing is typed', async () => {
+      const images = [{ mimeType: 'image/png', data: PIXEL }];
+      const { ref, text } = await finished('', { attached: 'look', images });
+      expect(text).toBe('I was shown: image/png of 70 bytes');
+      expect((await finished('', { images })).text).toBe('I heard: ');
+      expect(await recalled(ref)).toBe('I was told: look | recall');
+    });
+
     it("has the thread's instructions beside its own, and the folders it was given beside its own", async () => {
       const beside = join(dirname(work.folder), 'beside');
       mkdirSync(beside);
@@ -189,8 +197,13 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       expect((await finished('/tmp/notes.txt is full')).text).toBe('I heard: /tmp/notes.txt is full');
     });
 
-    it('is not called by what its user did not type', async () => {
+    it('is not called by what its user did not type: what was said before, what they attached, and what a flow said', async () => {
+      const named = '/tidy and $tidy are its names';
+      const asks = 'rules Sweep the floor & are its names then say done';
+      for (const over of [{ history: named }, { attached: named }, { history: named, attached: named, composed: true }])
+        expect((await finished(asks, over)).text).toBe('My rules: are its names\n\ndone');
       expect((await finished('/tidy say done', { composed: true })).text).toBe('I heard: /tidy say done');
+      expect((await finished('rules Sweep the floor & $tidy then say done', { composed: true })).text).toBe('My rules: none\n\ndone');
     });
 
     it('is offered by that name with what it is for, its user’s own wherever they are, and that of the folder there', async () => {
@@ -447,6 +460,14 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       provider.close?.();
       const cut = await provider.fork(sessionAt(ref), { kept: turns.slice(0, 1), dropped: turns.slice(1) });
       expect(await recalled(cut?.ref)).toBe('I was told: say one | recall');
+    });
+
+    it('keeps what was said in it elsewhere, as in a terminal, until the first turn that is dropped from it', async () => {
+      const { ref, turns } = await converse('say one', 'say elsewhere', 'say three');
+      // The thread knows nothing of the second
+      const cut = await provider.fork(sessionAt(ref), { kept: turns.slice(0, 1), dropped: turns.slice(2) });
+      expect(cut?.kept).toEqual(turns.slice(0, 1));
+      expect(await recalled(cut?.ref)).toBe('I was told: say one | say elsewhere | recall');
     });
 
     it('is without a turn that planned and then did it, where that is dropped', async () => {

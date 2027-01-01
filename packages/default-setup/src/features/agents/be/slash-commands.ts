@@ -15,6 +15,7 @@ import type { BlockConfig } from '#features/threads/be/types.ts';
 import { CHAT_COMMANDS } from '#features/threads/chat-commands.ts';
 import { runAgent } from './agent-process.ts';
 import { changeSettings, topicFrom } from './agents.ts';
+import { askWindow } from './context-window.ts';
 import { workFrom } from './defaults.ts';
 import { fork } from './fork.ts';
 import { sayGoal } from './goal-command.ts';
@@ -24,7 +25,7 @@ import type { AgentCommand, AgentProvider, FoundSkills, SessionSummary } from '.
 import { providerOf } from './providers/index.ts';
 import { recapOf, titleOf } from './recap.ts';
 import { addSession, addTurn, changeSession, sessionById, turnsOf } from './repository.ts';
-import { folderOf, inputOf, sessionFolderOf } from './session-input.ts';
+import { folderOf, sessionFolderOf } from './session-input.ts';
 import type { SessionMakings } from './session-settings.ts';
 import { findNamed, isUnused, startThreadWith, takeOver, threadsBySession } from './sessions.ts';
 import { settingsOf } from './settings-schema.ts';
@@ -150,12 +151,10 @@ const everyAgents: Readonly<Record<string, SlashCommand>> = {
     async run(_text, { session: id, meanwhile, signal }) {
       const session = sessionById(id)!;
       const agent = providerOf(session.provider);
-      const { ref } = session;
-      if (ref === undefined) return `${agent.name} has no session in this thread yet.`;
+      if (session.ref === undefined) return `${agent.name} has no session in this thread yet.`;
       if (agent.readWindow) meanwhile(`Asking ${agent.name}…`);
-      const window = agent.readWindow ? await agent.readWindow({ ...(await inputOf(session)), ref }, signal) : session.window;
+      const window = await askWindow(id, agent, signal, (now) => transact(() => changeSession(id, { window: now })));
       if (!window) return `${agent.name} doesn't say how full its context window is.`;
-      transact(() => changeSession(id, { window }));
       return { text: '', blocks: [{ type: 'context-usage', props: { window, model: session.model } }] };
     },
   },
@@ -360,7 +359,8 @@ const everyAgents: Readonly<Record<string, SlashCommand>> = {
       const { config } = providerOf(session.provider);
       const known = await config.read(config.folders);
       await config.write(config.folders, [...new Set([...(Array.isArray(known) ? (known as unknown[]) : []), folder])]);
-      return `The agent can use \`${folder}\` in every session from now on.${but}`;
+      // One that is open already may keep the folders it was opened with
+      return `The agent can use \`${folder}\` in this thread from the next turn on, and in every thread that begins after this.${but}`;
     },
   },
 
@@ -392,7 +392,7 @@ const everyAgents: Readonly<Record<string, SlashCommand>> = {
 
 // ─── What they share ─────────────────────────────────────────────────────────
 
-/** The word by which a folder is for every session of the agent's, and not for the thread's alone */
+/** The word by which a folder is for the agent's sessions to come as well, and not for the thread's alone */
 const REMEMBER = /(^|\s)--remember(?=\s|$)/;
 
 const wordsIn = (text: string): string[] => text.split(/\s+/).filter(Boolean);

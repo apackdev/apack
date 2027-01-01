@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Stands in for the Claude Code CLI: its arguments, its lines on the standard streams and its session files, acting
 // out the script in the message it is sent (`script.mjs`). It reaches no network, and runs nothing but git, for a worktree,
-// and what the folder it is started in names: the hooks of a start and of a tool it used, a server and a program that has a key.
+// and what its user's settings and the folder it is started in name: the hooks of a start and of a tool it used, a server and a
+// program that has a key.
 import { execFileSync, execSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -190,12 +191,15 @@ function inventory() {
   };
 }
 
+/** Whether a line of the user's is words alone that somebody typed: nothing else is taken for a command */
+const isTyped = ({ message, client_composed: isComposed }) => typeof message.content === 'string' && !isComposed;
+
 /**
- * What a message calls of its user's commands and skills, and the folder's: how the session keeps such a message, and what its
- * model is told with it. Nothing where none has that name
+ * What a line calls of its user's commands and skills, and the folder's: how the session keeps such a line, and what its model is
+ * told for it. Nothing where none has that name
  */
-function calledBy(message) {
-  const [, name, words] = /^\/(\S+)\s*([^]*)$/.exec(message) ?? [];
+function calledBy(line) {
+  const [, name, words] = (isTyped(line) && /^\/(\S+)\s*([^]*)$/.exec(line.message.content)) || [];
   const file = ownCommands().find((each) => each.name === name)?.file;
   if (!file) return undefined;
   const written = textOfSkill(file);
@@ -405,19 +409,22 @@ function converse() {
       permissionMode: mode,
       tools: [],
     });
-  /** Keeps a message of the user's, and says it back where it was started to */
-  const take = (content, uuid = randomUUID(), more = {}) => {
-    keep({ type: 'user', uuid, message: { role: 'user', content }, ...more });
-    const said = { type: 'user', uuid, session_id: id, message: { role: 'user', content }, isReplay: true };
-    if (has('--replay-user-messages')) emit(said);
+  /** Keeps a message of the user's, with what its model is told for what it calls, and says it back where it was started to */
+  const take = ({ uuid = randomUUID(), message }, called, more = {}) => {
+    const said = { type: 'user', uuid, message: { role: 'user', content: called?.kept ?? message.content } };
+    keep({ ...said, ...more });
+    if (has('--replay-user-messages')) emit({ ...said, session_id: id, isReplay: true });
+    const beside = called && { role: 'user', content: [{ type: 'text', text: called.text }] };
+    if (beside) keep({ type: 'user', uuid: randomUUID(), isMeta: true, message: beside, ...more });
   };
 
   /** Takes a line that begins no turn. It has a result of its own, by which whoever wrote it knows it where they gave it an id */
   function takeAbove(line) {
-    const { uuid, message } = line;
-    above.push(line);
+    const { uuid } = line;
+    const called = calledBy(line);
+    above.push(called ? { ...line, message: { role: 'user', content: called.text } } : line);
     sayWhereItIs();
-    take(message.content, uuid, { queueTranscriptOnly: true });
+    take(line, called, { queueTranscriptOnly: true });
     const nothing = { duration_ms: 0, num_turns: 0, result: '', total_cost_usd: cost, model_usage_since_last_result: {} };
     const about = uuid && { user_message_uuid: uuid, user_message_uuids: [uuid] };
     emit({ type: 'result', subtype: 'success', is_error: false, session_id: id, ...nothing, ...about });
@@ -589,11 +596,9 @@ function converse() {
     const { above } = taken;
     const { content } = taken.message;
     const text = textIn(content);
-    /** What it calls, where it is nothing but text that somebody typed */
-    const isTyped = typeof content === 'string' && !taken.client_composed;
-    const called = isTyped ? calledBy(content) : undefined;
+    const called = calledBy(taken);
     /** It leaves the session for one that knows nothing, by the three names that it has for that */
-    const leaves = isTyped && !called && /^\/(?:clear|reset|new)(?:\s|$)/.test(content);
+    const leaves = isTyped(taken) && !called && /^\/(?:clear|reset|new)(?:\s|$)/.test(content);
     if (!leaves) sayWhereItIs();
     let answer = '';
     /** The assistant message being written, which a tool's answer ends */
@@ -657,11 +662,7 @@ function converse() {
       return;
     }
 
-    if (!hears) {
-      take(called?.kept ?? content);
-      const beside = called && { role: 'user', content: [{ type: 'text', text: called.text }] };
-      if (beside) keep({ type: 'user', uuid: randomUUID(), isMeta: true, message: beside });
-    }
+    if (!hears) take(taken, called);
 
     const stream = (event) => has('--include-partial-messages') && emit({ type: 'stream_event', session_id: id, event });
     const begin = () => {

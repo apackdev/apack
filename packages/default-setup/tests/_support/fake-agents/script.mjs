@@ -25,7 +25,8 @@
 //                                    a command that it left running (Claude Code alone)
 //   plan <words>                     hands over a plan; what follows is done once it is approved
 //   wait <name>                      goes on once the spec says so (`release`)
-//   recall                           says every message its session holds, which a fork or a revert has cut
+//   recall                           says every message its session holds, which a fork or a revert has cut, but for what the app
+//                                    told it above one. To the model of a real Codex that is a message too, and it says it
 //   look                             says what images the message came with, and which files it put in the place of an `@`
 //   rules <words> & <words> …        says which of these it was told of: by its instructions, by a skill, or by its user beside
 //                                    a script

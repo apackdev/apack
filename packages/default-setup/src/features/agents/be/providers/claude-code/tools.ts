@@ -23,7 +23,7 @@ const KINDS: ReadonlyMap<string, ToolKind> = new Map([
 const FILE_FIELDS = ['file_path', 'notebook_path', 'path'];
 
 /** What says most of a tool's call, the first of them it has */
-const TELLING_FIELDS = [...FILE_FIELDS, 'command', 'pattern', 'url', 'query', 'description', 'skill'];
+const TELLING_FIELDS = [...FILE_FIELDS, 'command', 'pattern', 'url', 'query', 'description', 'skill', 'name'];
 
 /** The tools by which it asks the user something: what they ask is shown, and not that a tool was used for it */
 const QUESTIONS = new Set(['ExitPlanMode', 'AskUserQuestion']);

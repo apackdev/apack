@@ -195,6 +195,7 @@ const history = useSentHistory(write);
 const isLookingForCommand = ref(false);
 const { commands, note, saidBy } = useSlashCommands(
   () => props.where,
+  () => props.folder,
   () => isLookingForCommand.value,
 );
 /** Whether it begins with a command */

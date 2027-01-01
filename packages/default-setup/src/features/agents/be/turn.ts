@@ -15,7 +15,7 @@ import { isTrusted } from '#features/sourceControl/be/trust.ts';
 import { chatCommands } from '#features/threads/be/repository/index.ts';
 import * as chat from '#features/threads/be/services/chat.ts';
 import { diffOfTurn, noteWritten, startOfTurn } from './changes.ts';
-import { noteWindow } from './context-window.ts';
+import { askWindow, noteWindow } from './context-window.ts';
 import { dropTurn, dropTurns, forgetDropped, type LostSession } from './cut.ts';
 import { goOnWithGoal } from './goal.ts';
 import { toldAs } from './own-command.ts';
@@ -453,14 +453,10 @@ function closeRequests(id: IdOf): void {
   changeTurn(id, { requests: [] });
 }
 
-/** How full the session is by now, for the agents that say so only when asked */
+/** Has it noted how full the session is by now */
 async function readWindowOf(id: IdOf, provider: AgentProvider): Promise<void> {
   try {
-    const session = sessionById(id);
-    if (session?.ref === undefined) return;
-    const at = { ...(await inputOf(session)), ref: session.ref };
-    const window = provider.readWindow ? await provider.readWindow(at, untilStopped()) : session.window;
-    if (window) noteWindow(id, window);
+    await askWindow(id, provider, untilStopped(), (window) => noteWindow(id, window));
   } catch (error) {
     logger.debug('how full a session is could not be read', { error: errorMessage(error) });
   }

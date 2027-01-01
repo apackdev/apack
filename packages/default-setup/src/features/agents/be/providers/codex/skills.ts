@@ -26,9 +26,9 @@ export async function skillsIn(folder: SessionFolder | undefined): Promise<Found
 
 /**
  * What the user said, as Codex is told it. One that calls a skill by a slash and its name, as the chat lists them, has its sign
- * for that in the place of the slash, and the skill comes with it. Codex looks for its sign in all that it is told, so that alone
- * would do; with the skill there too, it is the very one that was looked up here. Behind its sign a name ends at a space, so one
- * that has a space in it is left as it was typed, and the skill alone is what calls it
+ * for that in the place of the slash, and the skill comes with it. Codex looks for its sign in all that a turn says, so that
+ * alone would do; with the skill there too, it is the very one that was looked up here. Behind its sign a name ends at a space, so
+ * one that has a space in it is left as it was typed, and the skill alone is what calls it
  */
 export async function saidTo(
   server: AppServer,

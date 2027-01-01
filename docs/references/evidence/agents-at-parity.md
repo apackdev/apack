@@ -158,7 +158,7 @@ Codex says it with `thread/tokenUsage/updated`, and tells no cost:
 Claude Code has an agent of its own work in the background. The tool that starts one answers at once, with a note that is for
 the model. `task_started` names that tool, with `is_backgrounded`, and `task_notification` says how it ended, with all of its
 report however long that is (119,999 characters). A command that is started with `run_in_background` is told of in the same
-way, but for what it printed.
+way, but for what it printed. So is a workflow, whose `task_started` (`local_workflow`) has no `is_backgrounded`.
 
 With `CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS` in its environment it says what it does (`session_state_changed`). `env` in the
 person's own settings can have it say nothing.
@@ -203,8 +203,9 @@ Claude Code:
   `result` of its own, with `num_turns: 0`, and with its `uuid` as the `user_message_uuid` where it was given one. If nothing
   else was told by then, the program says `idle` over it.
 - Its model is told such a line together with the message, as a text right before that, and has it in later turns too. It
-  sees a picture in it. An `@` and a path in it are replaced by that file, as in any message, unless it says that it was
-  composed. A hook of the person's that is shown each message (`UserPromptSubmit`) is not shown this one.
+  sees a picture in it. An `@` and a path in it are replaced by that file, and one that begins with a command calls that, as in
+  any message, unless it says that it was composed. A hook of the person's that is shown each message (`UserPromptSubmit`) is
+  not shown this one.
 - `--rewind-files` takes the name of the message, and not that of the line above it. A message from before a summary
   (`/compact`) is none of the session's to it any more, and for the summary it has no files.
 
@@ -217,6 +218,11 @@ Codex:
 - It takes a skill by a `$` and its name, wherever in the text that is, or as an input of its own (`skill`), and puts the
   skill's text before its model. A name that no skill has is words. Behind the `$` a name ends at the first space, so a skill
   with a space in its name can be given as an input alone.
+- It looks for none in a message that is put into its thread beside a turn (`thread/inject_items`). Its model is told that one
+  with the next turn, and has it in later ones, in a copy, and once the thread was opened again. A turn may say nothing itself
+  then (`input: []`).
+- `thread/read` has no such message, and no message of a turn that said nothing. `thread/list` leaves a thread out until
+  something was said in it.
 
 ## Who is signed in
 
@@ -237,9 +243,12 @@ Codex:
 - An error of the model's API ends a turn of Claude Code with `success` and `is_error`. `error_during_execution` came only
   where it was to go on from a message that the session doesn't have.
 - `/context` writes a count as `2k`, as `~480` and as `< 20`.
+- Claude Code keeps a session under the path that its folder really has, also where it was started in it by a link.
 - `codex exec --json` prints what went wrong, and what it writes where an error belongs is something else. The words of a
   provider's error can be JSON.
 - Codex says nothing of a command that its sandbox stops at once.
 - Codex wants `initialized` without parameters.
+- A folder that is added to the person's configuration (`sandbox_workspace_write.writable_roots`) is for the threads of Codex
+  that begin after that. One that is there already doesn't get it, by `reloadUserConfig` or opened again in another app server.
 - A mistake in the person's `config.toml` has Codex refuse `thread/start`, `thread/resume` and `thread/fork`, as well as
   `config/read`, each time with the place it is at. One in the file of a repository that isn't trusted counts for nothing.

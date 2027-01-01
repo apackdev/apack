@@ -5,7 +5,15 @@ import type { RunningTurn, SessionAt, SessionInput, TurnEnd, TurnImage, TurnInpu
 import { connect, type AppServer, type Asker } from './app-server.ts';
 import { delayOf } from './delays.ts';
 import { reasonIn } from './failures.ts';
-import { UNANSWERED, type CodexItem, type CodexNotification, type CodexRequest, type TurnOptions, type UserInput } from './protocol.ts';
+import {
+  UNANSWERED,
+  type CodexItem,
+  type CodexNotification,
+  type CodexRequest,
+  type ModelMessage,
+  type TurnOptions,
+  type UserInput,
+} from './protocol.ts';
 import { asksNothing, requestFor, resultOf, wantedByServer } from './requests.ts';
 import { sandboxPolicyOf, type CodexSettings } from './settings.ts';
 import { saidTo } from './skills.ts';
@@ -18,13 +26,21 @@ const logger = createLogger('codex');
 /** What a plan is asked about as, beside what the server asks, which it numbers */
 const PLAN = 'plan';
 
+/**
+ * Has it take the turn up. A `$` and a name call the skill of that name anywhere in what a turn says, and nowhere in what was put
+ * into its thread before that, so there goes all that its user did not type. Where they typed nothing, the turn says the last of
+ * it, for Codex lists no thread in which nothing was said: but not where that has the sign
+ */
 export async function startTurn(turn: TurnInput, sink: TurnSink): Promise<RunningTurn> {
   const server = await connect();
   const thread = await openThread(server, turn, sink);
   const { text, skill } = await saidTo(server, turn);
-  const said = [thread.isNew ? turn.history : turn.unheard, turn.attached, text].filter(Boolean).join('\n\n');
+  const above = [thread.isNew ? turn.history : turn.unheard, turn.attached, text].filter((each) => each !== undefined && each !== '');
+  const isTyped = text !== '' && !turn.composed;
+  const said = isTyped || !above.at(-1)?.includes('$') ? above.pop() : undefined;
   const conversation = converse(server, thread, turn, sink, turn.plan);
-  await conversation.say([...(skill ? [skill] : []), textInput(said), ...turn.images.map(imageInput)]);
+  const input = [...(skill ? [skill] : []), ...(said === undefined ? [] : [textInput(said)]), ...turn.images.map(imageInput)];
+  await conversation.say(input, above.join('\n\n'));
   return conversation;
 }
 
@@ -40,7 +56,8 @@ export async function compact(session: SessionAt, sink: TurnSink): Promise<Runni
 interface Conversation extends RunningTurn {
   /** Has the server start a turn. Rejects where it does not take it up */
   begin(start: () => Promise<unknown>): Promise<void>;
-  say(input: UserInput[]): Promise<void>;
+  /** Has it start one that says this, once it has put what is to stand above that into the thread */
+  say(input: UserInput[], above?: string): Promise<void>;
 }
 
 /** Hears the thread to the end of the app's turn, and tells it what the user answers */
@@ -177,10 +194,14 @@ function converse(
       throw error;
     }
   };
-  const say = (input: UserInput[]) => {
+  const say = (input: UserInput[], above?: string) => {
     const now = settings();
     reviewer = now.approvals;
-    return begin(() => server.request('turn/start', { threadId, input, ...optionsOf(session, now, runsOn, planning) }));
+    return begin(async () => {
+      const options = optionsOf(session, now, runsOn, planning);
+      if (above) await server.request('thread/inject_items', { threadId, items: [messageOf(above)] });
+      await server.request('turn/start', { threadId, input, ...options });
+    });
   };
 
   return {
@@ -220,6 +241,7 @@ function converse(
   };
 }
 
+const messageOf = (text: string): ModelMessage => ({ type: 'message', role: 'user', content: [{ type: 'input_text', text }] });
 const textInput = (text: string): UserInput => ({ type: 'text', text });
 const imageInput = ({ mimeType, data }: TurnImage): UserInput => ({ type: 'image', url: `data:${mimeType};base64,${data}` });
 

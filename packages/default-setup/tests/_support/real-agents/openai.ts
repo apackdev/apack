@@ -84,8 +84,9 @@ export const openai = (folder: string): Protocol<OpenAIRequest> => ({
       else if (item.type === 'message') {
         const texts = item.content.filter((part) => part.type !== 'input_image');
         const words = texts.filter(({ text }) => !isOfProgram(text));
+        const images = imagesIn(item.content);
         beside.push(textIn(texts.filter((part) => !words.includes(part))));
-        if (words.length > 0) said.push({ by: 'user', text: textIn(words), images: imagesIn(item.content) });
+        if (words.length + images.length > 0) said.push({ by: 'user', text: textIn(words), images });
       }
     }
     const last = said.at(-1);

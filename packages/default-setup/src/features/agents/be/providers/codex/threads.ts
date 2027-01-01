@@ -67,21 +67,31 @@ async function copyThread(
 }
 
 /**
- * A copy of the session's thread that ends with the last turn it is to keep. Codex copies what it wrote down as the thread went
- * on, so one that ends before the thread was shortened has all that was said by then, and nothing of the summary
+ * A copy of the session's thread that ends before the first turn that goes, and has all of it where none does: so with what was
+ * said in it elsewhere until then, as in a terminal. Codex copies what it wrote down as the thread went on, so one that ends
+ * before the thread was shortened has all that was said by then, and nothing of the summary
  */
-export async function forkThread(session: SessionAt, { kept, dropped }: SessionCut): Promise<SessionLeft | undefined> {
-  // One of the app's turns may be several of Codex's: a plan, what was changed of it, and doing it
-  const last = kept.at(-1)?.split(',').at(-1);
-  if (dropped.length > 0 && last === undefined) return undefined;
+export async function forkThread(session: SessionAt, cut: SessionCut): Promise<SessionLeft | undefined> {
+  const drops = cut.dropped.length > 0;
+  if (drops && cut.kept.length === 0) return undefined;
   const server = await connect();
   try {
-    // With nothing to drop it is all of it, with what was said in it elsewhere
-    const { id } = await copyThread(server, session, await openingOf(server, session), dropped.length > 0 ? last : undefined);
-    return { ref: id, kept };
+    const last = drops ? await lastOf(server, session.ref, cut) : undefined;
+    const { id } = await copyThread(server, session, await openingOf(server, session), last);
+    return { ref: id, kept: cut.kept };
   } catch (error) {
     return noneWhereGone(error);
   }
+}
+
+/** The turn that a thread ends with once it is cut */
+async function lastOf(server: AppServer, threadId: string, { kept, dropped }: SessionCut): Promise<string | undefined> {
+  // One of the app's turns may be several of Codex's: a plan, what was changed of it, and doing it
+  const namesOf = (turns: string[]) => turns.flatMap((turn) => turn.split(','));
+  const [last, goes] = [namesOf(kept).at(-1)!, namesOf(dropped)];
+  const { thread } = await server.request('thread/read', { threadId, includeTurns: true });
+  const turns = (thread.turns ?? []).map(({ id }) => id);
+  return turns[Math.max(turns.indexOf(last), turns.findIndex((id) => goes.includes(id)) - 1)] ?? last;
 }
 
 export async function listThreads({ cwd, limit }: { cwd?: string; limit: number }): Promise<SessionSummary[]> {
