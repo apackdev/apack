@@ -1,5 +1,6 @@
 <template>
-  <Menu v-model:open="isOpen" :items="items">
+  <!-- The message stands at the window's bottom: only above it there is room for what comes while the menu is open -->
+  <Menu v-model:open="isOpen" side="top" :items="items">
     <ContextMenu :items="[{ heading }, ...ofNewThreads]" :label="heading" @open="emit('open')">
       <!-- In a narrow chat they all stay there to be pressed, each cut short a little -->
       <Button

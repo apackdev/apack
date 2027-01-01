@@ -78,6 +78,23 @@ const test = base.extend<{ chat: ReturnType<typeof chatIn> }, { agents: FakeAgen
 
 test.skip(process.platform === 'win32', 'the fake agents are scripts whose first line names what runs them');
 
+// Before all others, for once an agent was asked for its models they are shown from the start
+test('the menu of the models shows all of them, also where the agent says which those are only once it is open', async ({
+  appPage,
+  chat,
+  agents,
+}) => {
+  agents.startSlowly();
+  await chat.start('Codex');
+  await chat.composer.getByRole('button', { name: 'Default model' }).click();
+  const menu = appPage.getByRole('menu');
+  await expect(menu).toHaveText('Asking Codex for its models…');
+  agents.release('start');
+  await expect(menu).toContainText('Fake Codex Mini');
+  expect(await menu.evaluate((its) => its.scrollHeight - its.clientHeight), 'what has to be scrolled to').toBe(0);
+  await appPage.keyboard.press('Escape');
+});
+
 for (const agent of AGENTS) {
   test.describe(agent, () => {
     test('streams its reply, shows the tools it uses, and asks before it runs a command', async ({ chat, agents }) => {
