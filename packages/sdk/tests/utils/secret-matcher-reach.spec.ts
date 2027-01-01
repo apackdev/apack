@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import * as utils from '../../src/utils/index.ts';
 import * as pure from '../../src/utils/pure.ts';
 
-const SETTER = 'setSecretValueMatcher';
+const SETTER = 'setSecretRedaction';
 const manifest = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '../../package.json'), 'utf-8')) as {
   exports: Record<string, { '@apackdev/source'?: string } | string>;
 };

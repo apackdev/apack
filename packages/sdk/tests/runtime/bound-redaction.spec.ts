@@ -16,7 +16,7 @@ function bindWithRedaction(known: Set<string>): void {
     packs: {} as never,
     appVersion: '0.0.0-test',
     services: {} as never,
-    redaction: { matchesSecret: (text, from, to) => known.has(text.slice(from, to)) },
+    redaction: { lengths: () => [KEY.length], matchesSecret: (text, from, to) => known.has(text.slice(from, to)) },
   } as HostRuntime);
 }
 

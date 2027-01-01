@@ -2,12 +2,12 @@
 import { isError } from './is-error.ts';
 
 /**
- * Strings shaped like provider API keys (OpenAI, Anthropic, Groq, Google), masked or not, wherever they start after a
- * character that isn't a letter or digit (`foo_sk-…` too). Mistral and Cohere keys have no prefix: text can't tell them
- * from other long tokens, so they're redacted as the values of credential fields below, and by value once the app has
- * used them (the app's `HostRuntime.redaction`).
+ * Strings shaped like the keys of model providers (OpenAI, Anthropic, Groq, Google) and the tokens of GitHub and GitLab, masked
+ * or not, wherever they start after a character that isn't a letter or digit (`foo_sk-…` too). Mistral and Cohere keys have no
+ * prefix: text can't tell them from other long tokens, so they're redacted as the values of credential fields below, and by
+ * value once the app has used them (the app's `HostRuntime.redaction`).
  */
-const KEY_SHAPED = /(?<![A-Za-z0-9])(?:sk-(?:ant-|proj-)?|gsk_|AIza)[A-Za-z0-9_\-*.…]{16,}/g;
+const KEY_SHAPED = /(?<![A-Za-z0-9])(?:sk-(?:ant-|proj-)?|gsk_|AIza|gh[pousr]_|github_pat_|glpat-)[A-Za-z0-9_\-*.…]{16,}/g;
 
 /** Names of fields whose values are credentials, whatever they hold */
 const SECRET_FIELD_NAMES =
@@ -23,8 +23,14 @@ const SECRET_FIELD_TEXT = new RegExp(
   'gi',
 );
 
-/** A password in an address (`postgres://user:…@host`), after what comes before it. The user's name alone is none */
-const PASSWORD_IN_ADDRESS = /(:\/\/[^\s/?#@:'"`]*:)[^\s/?#@'"`]+(?=@)/g;
+/**
+ * A password in an address (`postgres://user:…@host`), after what comes before it. It goes up to the last `@` before the path,
+ * as an address is read, so one that holds an `@` itself is found whole. The user's name alone is none
+ */
+const PASSWORD_IN_ADDRESS = /(:\/\/[^\s/?#:'"`]*:)[^\s/?#"`]+(?=@)/g;
+
+/** What lets whoever sends a header in, as a command says it (`Authorization: Bearer …`), after what comes before it. A word is none */
+const IN_HEADER = /(\bauthorization\s*:\s*(?:basic|bearer)\s+)[\w.~+/=-]{16,}/gi;
 
 export const REDACTED = '[redacted]';
 
@@ -34,20 +40,31 @@ const MAX_DEPTH = 50;
 /** The shortest run worth checking against the values the app has used */
 const MIN_RUN = 20;
 
-/** Whether `text` from `from` to `to` is a key value the app has used, from the app's `HostRuntime.redaction` */
-let matchesSecretValue: ((text: string, from: number, to: number) => boolean) | undefined;
+/**
+ * What the app says of the key values this process has used, by which redaction knows one in a text. The host owns the values
+ * (its secrets store records each one it encrypts or decrypts) and binds this; the SDK only reads it, so nothing can install
+ * its own and decide what counts as a secret.
+ */
+export interface SecretRedaction {
+  /** How long the values are, each length once and the longest first: no text of another length is asked about */
+  lengths(): readonly number[];
+  /** Whether `text` from `from` to `to` is one of them */
+  matchesSecret(text: string, from: number, to: number): boolean;
+}
+
+/** The app's `HostRuntime.redaction` */
+let known: SecretRedaction | undefined;
 
 /**
- * Takes the check that tells redaction whether a run of characters is one of the key values this process has used, so
- * keys with no recognizable prefix (Mistral, Cohere) are masked too. `bindHost` calls this with the app's
- * `redaction`, and `unbindHost` clears it: the values belong to the host's secrets store, and the only way to decide
- * what counts as one is to be the app. This module is `@apackdev/sdk/utils/pure`, so it reads the bound app through
- * nothing — the binding pushes the check in, which also keeps the engine out of frontend bundles.
+ * Takes what the app says of the key values it has used, so keys with no recognizable prefix (Mistral, Cohere) are masked
+ * too. `bindHost` calls this with the app's `redaction`, and `unbindHost` clears it: the values belong to the host's secrets
+ * store, and the only way to decide what counts as one is to be the app. This module is `@apackdev/sdk/utils/pure`, so it
+ * reads the bound app through nothing — the binding pushes the check in, which also keeps the engine out of frontend bundles.
  *
  * @internal
  */
-export function setSecretValueMatcher(matches: ((text: string, from: number, to: number) => boolean) | undefined): void {
-  matchesSecretValue = matches;
+export function setSecretRedaction(redaction: SecretRedaction | undefined): void {
+  known = redaction;
 }
 
 const isRunChar = (code: number): boolean =>
@@ -57,12 +74,13 @@ const isSeparator = (code: number): boolean => code === 95 || code === 45 || cod
 
 /**
  * `text` with the key values this process has used replaced, wherever they're printed: a value is found on its own, as
- * part of a longer run (`<key>.`, `prefix_<key>`), and between separators. One pass over the text, and a run is only
- * hashed when its length is one a stored value has, so text without keys costs a scan.
+ * part of a longer run (`<key>.`, `prefix_<key>`), and between separators. One pass over the text: from each place where one
+ * may begin, only the pieces are looked at that are as long as a value is, so the time grows with the text and no faster,
+ * whatever a stranger wrote in it.
  */
 function maskKnownValues(text: string): string {
-  const matches = matchesSecretValue;
-  if (!matches) return text;
+  const lengths = known?.lengths().filter((length) => length >= MIN_RUN) ?? [];
+  if (!known || lengths.length === 0) return text;
   let out = '';
   let copiedTo = 0;
   for (let start = 0; start < text.length;) {
@@ -74,9 +92,9 @@ function maskKnownValues(text: string): string {
     while (end < text.length && isRunChar(text.charCodeAt(end))) end++;
     // The run itself, then the pieces its separators cut it into: a key keeps its own characters either way
     for (let from = start; from < end; from = isSeparator(text.charCodeAt(from)) ? from + 1 : nextSeparator(text, from, end)) {
-      for (let to = end; to > from; to = previousSeparator(text, from, to)) {
-        if (to - from < MIN_RUN) break;
-        if (!matches(text, from, to)) continue;
+      for (const length of lengths) {
+        const to = from + length;
+        if (to > end || (to < end && !isSeparator(text.charCodeAt(to))) || !known.matchesSecret(text, from, to)) continue;
         out += text.slice(copiedTo, from) + REDACTED;
         copiedTo = to;
         from = to;
@@ -96,22 +114,21 @@ function nextSeparator(text: string, from: number, end: number): number {
   return i;
 }
 
-/** The last separator before `to`, else `from` */
-function previousSeparator(text: string, from: number, to: number): number {
-  let i = to - 1;
-  while (i > from && !isSeparator(text.charCodeAt(i))) i--;
-  return i > from ? i : from;
-}
-
 /**
- * `text` with key-shaped strings, the quoted values of credential fields printed in it, the passwords in addresses, and the
- * key values this process has used (the app's `HostRuntime.redaction`), replaced
+ * `text` with key-shaped strings, the quoted values of credential fields printed in it, the passwords in addresses and headers,
+ * and the key values this process has used (the app's `HostRuntime.redaction`), replaced. `isKey` may say of something that
+ * stands where a key would that it is none, and it stays: for a text that somebody is to judge, and would have to see that in
  */
-export function redactSecretText(text: string): string {
+export function redactSecretText(text: string, isKey: (found: string) => boolean = () => true): string {
+  const hidden = (found: string) => (isKey(found) ? REDACTED : found);
+  const afterwards = (whole: string, before: string) => before + hidden(whole.slice(before.length));
   const masked = text
-    .replace(SECRET_FIELD_TEXT, (_match, before: string, _nameQuote: string, quote: string) => `${before}${quote}${REDACTED}${quote}`)
-    .replace(KEY_SHAPED, REDACTED)
-    .replace(PASSWORD_IN_ADDRESS, `$1${REDACTED}`);
+    .replace(SECRET_FIELD_TEXT, (whole, before: string, _nameQuote: string, quote: string) => {
+      return `${before}${quote}${hidden(whole.slice(before.length + 1, -1))}${quote}`;
+    })
+    .replace(KEY_SHAPED, (whole) => hidden(whole))
+    .replace(PASSWORD_IN_ADDRESS, afterwards)
+    .replace(IN_HEADER, afterwards);
   return maskKnownValues(masked);
 }
 
