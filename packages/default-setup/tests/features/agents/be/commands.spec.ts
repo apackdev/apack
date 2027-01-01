@@ -283,6 +283,7 @@ describe('what an agent has of its own for a message to begin with', () => {
     const empty = join(work.folder, 'empty');
     mkdirSync(empty);
     const threads = threadQueries.all().length;
+    expect(agentViews.chosen({}).folder, 'which the window tells two places apart by').toBe(work.folder);
     for (const [{ provider }, { provider: other }] of [AGENTS, AGENTS.toReversed()]) {
       expect(await offers({ agent: provider.id, folder: work.folder })).toBe(true);
       expect(await offers({ agent: provider.id, folder: empty })).toBe(false);

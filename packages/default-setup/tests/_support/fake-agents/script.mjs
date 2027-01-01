@@ -25,7 +25,8 @@
 //                                    a command that it left running (Claude Code alone)
 //   plan <words>                     hands over a plan; what follows is done once it is approved
 //   wait <name>                      goes on once the spec says so (`release`)
-//   recall                           says every message its session holds, which a fork or a revert has cut
+//   recall                           says every message its session holds, which a fork or a revert has cut, but for what the app
+//                                    told it above one. To the model of a real Codex that is a message too, and it says it
 //   look                             says what images the message came with, and which files it put in the place of an `@`
 //   rules <words> & <words> …        says which of these it was told of: by its instructions, by a skill, or by its user beside
 //                                    a script
@@ -35,10 +36,11 @@
 //                                    what it asked is answered
 //   fail <words>                     ends the turn as one that failed
 //   die                              ends its process with the turn unfinished
-//   use <Tool> <input>               uses any tool of a real program, with an input in JSON. The fake Claude Code has
-//                                    `EnterPlanMode`, with which it plans without being told to; `Agent`, whose prompt is a
-//                                    script too; and `Bash` for what is to be left running, such as `hold <name>`, a command
-//                                    that is over once the spec says so
+//   use <Tool> <input>               uses any tool of a real program, with an input in JSON. Both fakes have that of a server
+//                                    which wants a name of its user, `mcp__asker__wants`, and the fake Codex another, which it
+//                                    asks about: `mcp__asker__plain`. The fake Claude Code has `EnterPlanMode`, with which it
+//                                    plans without being told to; `Agent`, whose prompt is a script too; and `Bash` for what
+//                                    is to be left running, such as `hold <name>`, a command that is over once the spec says so
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';

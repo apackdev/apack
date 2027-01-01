@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Stands in for the Claude Code CLI: its arguments, its lines on the standard streams and its session files, acting
 // out the script in the message it is sent (`script.mjs`). It reaches no network, and runs nothing but git, for a worktree,
-// and what the folder it is started in names: a hook, a server and a program that has a key.
+// and what its user's settings and the folder it is started in name: the hooks of a start and of a tool it used, a server and a
+// program that has a key.
 import { execFileSync, execSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -111,18 +112,20 @@ const settingsOfFolder = () => [inFolder('.claude', 'settings.json'), inFolder('
 /** What is set where it works, by its user and by the folder. The last goes before the others */
 const settingsHere = () => [ownSettings(), ...settingsOfFolder()];
 
-/** Runs what its user's settings and those of the folder name, as the CLI does where it has no terminal to ask in: before it is told anything */
-function runWhatIsNamed() {
-  const settings = settingsHere();
-  const hasHooks = settingsGiven().disableAllHooks !== true;
-  const hooks = settings.flatMap(({ hooks }) => (hasHooks && hooks?.SessionStart) || []).flatMap(({ hooks }) => hooks);
-  // Those of a folder it leaves out where it is told to take none but what it is given, which is none here
+/** What these settings have it run as something happens */
+function hooksOf(settings, event) {
+  if (settingsGiven().disableAllHooks === true) return [];
+  const hooks = settings.flatMap(({ hooks }) => hooks?.[event] ?? []).flatMap(({ hooks }) => hooks);
+  return hooks.map(({ command }) => command);
+}
+
+/** What starts each server of the folder. It leaves them out where it is told to take none but what it is given, which is none here */
+function serversThere() {
   const servers = has('--strict-mcp-config') ? [] : Object.values(inFolder('.mcp.json').mcpServers ?? {});
-  const commands = [
-    ...hooks.map(({ command }) => command),
-    ...settings.flatMap(({ apiKeyHelper }) => apiKeyHelper ?? []).slice(-1),
-    ...servers.map(({ command, args: given = [] }) => [command, ...given.map((arg) => `"${arg}"`)].join(' ')),
-  ];
+  return servers.map(({ command, args: given = [] }) => [command, ...given.map((arg) => `"${arg}"`)].join(' '));
+}
+
+function runEach(commands) {
   for (const command of commands) {
     try {
       execSync(command, { stdio: 'ignore' });
@@ -130,6 +133,13 @@ function runWhatIsNamed() {
       // It goes on without
     }
   }
+}
+
+/** Runs what its user's settings and those of the folder name, as the CLI does where it has no terminal to ask in: before it is told anything */
+function runWhatIsNamed() {
+  const settings = settingsHere();
+  const key = settings.flatMap(({ apiKeyHelper }) => apiKeyHelper ?? []).slice(-1);
+  runEach([...hooksOf(settings, 'SessionStart'), ...key, ...serversThere()]);
 }
 
 /**
@@ -233,12 +243,15 @@ function inventory({ speed }) {
   };
 }
 
+/** Whether a line of the user's is words alone that somebody typed: nothing else is taken for a command */
+const isTyped = ({ message, client_composed: isComposed }) => typeof message.content === 'string' && !isComposed;
+
 /**
- * What a message calls of its user's commands and skills, and the folder's: how the session keeps such a message, and what its
- * model is told with it. Nothing where none has that name
+ * What a line calls of its user's commands and skills, and the folder's: how the session keeps such a line, and what its model is
+ * told for it. Nothing where none has that name
  */
-function calledBy(message) {
-  const [, name, words] = /^\/(\S+)\s*([^]*)$/.exec(message) ?? [];
+function calledBy(line) {
+  const [, name, words] = (isTyped(line) && /^\/(\S+)\s*([^]*)$/.exec(line.message.content)) || [];
   const file = ownCommands().find((each) => each.name === name)?.file;
   if (!file) return undefined;
   const written = textOfSkill(file);
@@ -247,12 +260,17 @@ function calledBy(message) {
   return { kept: tags.map(([tag, said]) => `<command-${tag}>${said}</command-${tag}>`).join('\n'), text };
 }
 
+/** Which of its commands it is started for, which may stand after whose settings it is to go by */
+const [command, ...words] = args[0] === '--setting-sources' ? args.slice(2) : args;
 const unknown = unknownIn(args);
 if (unknown) process.stderr.write(`error: unknown option '${unknown}'\n`, () => process.exit(1));
 else if (has('--version')) print(`${VERSION} (Claude Code)`);
-else if (args[0] === 'auth') sayWhoIsSignedIn();
-else if (['doctor', 'mcp'].includes(args[0])) print(`The fake Claude Code was asked for: ${args.join(' ')}`);
-else {
+else if (command === 'auth') sayWhoIsSignedIn();
+else if (['doctor', 'mcp'].includes(command)) {
+  // To say how a server is it starts that, in a folder that its user once trusted in a terminal
+  if (command === 'mcp' && ['list', 'get'].includes(words[0])) runEach(serversThere());
+  print(`The fake Claude Code was asked for: ${[command, ...words].join(' ')}`);
+} else {
   // Whatever else it is started for, it starts these first
   runWhatIsNamed();
   if (has('--rewind-files')) rewindFiles(option('--resume'), option('--rewind-files'));
@@ -357,7 +375,7 @@ function converse() {
   /** Whether it has said by now that nothing checks what it does where it is to ask nobody */
   let hasWarned = false;
   const goesOn = resumed && !has('--fork-session');
-  const id = goesOn ? resumed : randomUUID();
+  let id = goesOn ? resumed : randomUUID();
 
   const keep = (line) => {
     lines.push({ sessionId: id, cwd: process.cwd(), timestamp: new Date().toISOString(), ...line });
@@ -384,6 +402,21 @@ function converse() {
   const saysStates = { ...process.env, ...ownSettings().env }.CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS === '1';
   const saysThatItIs = (state) => saysStates && emit({ type: 'system', subtype: 'session_state_changed', state, session_id: id });
 
+  /** The settings it goes by, those it last found in their files, and the hook by which whoever started it is asked of a change */
+  let settings = settingsHere();
+  let found = JSON.stringify(settings);
+  let askedOfChanges;
+  /** Goes by what changed of them while it runs, unless it is told not to. It takes up all there is then, and not that change alone */
+  async function lookAnew() {
+    const now = settingsHere();
+    if (JSON.stringify(now) === found) return;
+    found = JSON.stringify(now);
+    const input = { session_id: id, cwd: process.cwd(), hook_event_name: 'ConfigChange', source: 'project_settings' };
+    const request = { subtype: 'hook_callback', callback_id: askedOfChanges, input };
+    const answer = askedOfChanges && (await new Promise((resolve) => void sayAsking(request, resolve)));
+    if (answer?.decision !== 'block') settings = now;
+  }
+
   readLines(
     (message) => {
       if (refusal) giveUp();
@@ -391,8 +424,10 @@ function converse() {
         const { subtype, mode: next } = message.request;
         const respond = (response) => emit({ type: 'control_response', response: { request_id: message.request_id, ...response } });
         if (isForgotten(subtype)) respond({ subtype: 'error', error: `Unsupported control request subtype: ${subtype}` });
-        else if (subtype === 'initialize') respond({ subtype: 'success', response: inventory(runs) });
-        else if (subtype === 'get_settings') {
+        else if (subtype === 'initialize') {
+          askedOfChanges = message.request.hooks?.ConfigChange?.[0].hookCallbackIds[0];
+          respond({ subtype: 'success', response: inventory(runs) });
+        } else if (subtype === 'get_settings') {
           const { model, effort } = runs;
           const set = modelSet();
           respond({ subtype: 'success', response: { effective: { ...(set && { model: set }) }, sources: [], applied: { model, effort } } });
@@ -402,7 +437,9 @@ function converse() {
           goInto(next);
         }
       } else if (message.type === 'control_response') {
-        asked.get(message.response.request_id)?.(message.response.response);
+        const heard = asked.get(message.response.request_id);
+        asked.delete(message.response.request_id);
+        heard?.(message.response.response);
       } else if (message.type === 'user') {
         turns.push(message);
         // Once it has read whatever came with it
@@ -436,19 +473,22 @@ function converse() {
       tools: [],
       ...runs.speed,
     });
-  /** Keeps a message of the user's, and says it back where it was started to */
-  const take = (content, uuid = randomUUID(), more = {}) => {
-    keep({ type: 'user', uuid, message: { role: 'user', content }, ...more });
-    const said = { type: 'user', uuid, session_id: id, message: { role: 'user', content }, isReplay: true };
-    if (has('--replay-user-messages')) emit(said);
+  /** Keeps a message of the user's, with what its model is told for what it calls, and says it back where it was started to */
+  const take = ({ uuid = randomUUID(), message }, called, more = {}) => {
+    const said = { type: 'user', uuid, message: { role: 'user', content: called?.kept ?? message.content } };
+    keep({ ...said, ...more });
+    if (has('--replay-user-messages')) emit({ ...said, session_id: id, isReplay: true });
+    const beside = called && { role: 'user', content: [{ type: 'text', text: called.text }] };
+    if (beside) keep({ type: 'user', uuid: randomUUID(), isMeta: true, message: beside, ...more });
   };
 
   /** Takes a line that begins no turn. It has a result of its own, by which whoever wrote it knows it where they gave it an id */
   function takeAbove(line) {
-    const { uuid, message } = line;
-    above.push(line);
+    const { uuid } = line;
+    const called = calledBy(line);
+    above.push(called ? { ...line, message: { role: 'user', content: called.text } } : line);
     sayWhereItIs();
-    take(message.content, uuid, { queueTranscriptOnly: true });
+    take(line, called, { queueTranscriptOnly: true });
     const nothing = { duration_ms: 0, num_turns: 0, result: '', total_cost_usd: cost, model_usage_since_last_result: {} };
     const about = uuid && { user_message_uuid: uuid, user_message_uuids: [uuid] };
     emit({ type: 'result', subtype: 'success', is_error: false, session_id: id, ...nothing, ...runs.speed, ...about });
@@ -482,14 +522,21 @@ function converse() {
     endOnceDone();
   }
 
+  /** Says what it asks, and has the answer to it `heard`. Answers what the request is called */
+  function sayAsking(request, heard) {
+    const requestId = randomUUID();
+    asked.set(requestId, heard);
+    emit({ type: 'control_request', request_id: requestId, request });
+    return requestId;
+  }
+
   /** Asks the app for something, such as whether a tool may be used, and gives its answer; none where `takenBack` aborts before */
   async function ask(request, takenBack) {
-    const requestId = randomUUID();
     saysThatItIs('requires_action');
-    emit({ type: 'control_request', request_id: requestId, request });
+    let requestId;
     const answer = await new Promise((resolve) => {
+      requestId = sayAsking(request, resolve);
       if (isClosed) return resolve({ behavior: 'deny', message: 'Tool permission stream closed before response received' });
-      asked.set(requestId, resolve);
       takenBack?.addEventListener('abort', () => {
         emit({ type: 'control_cancel_request', request_id: requestId });
         resolve(undefined);
@@ -552,7 +599,16 @@ function converse() {
     const top = file?.replace(/^([a-z]):/i, (_, drive) => `/${drive.toLowerCase()}`).replaceAll('\\', '/');
     if (tool === 'Read') return [`Read(/${top})`, `Read(/${path.posix.dirname(top)}/**)`];
     if (tool === 'WebFetch') return [`WebFetch(domain:${new URL(url).hostname})`];
-    if (tool === 'Bash') return [`Bash(${command.split(' ').slice(0, 2).join(' ')} *)`];
+    // Of a command of several parts, for the last
+    if (tool === 'Bash')
+      return [
+        `Bash(${command
+          .split(/; | && /)
+          .at(-1)
+          .split(' ')
+          .slice(0, 2)
+          .join(' ')} *)`,
+      ];
     return [];
   }
   const allow = (update) => {
@@ -573,7 +629,11 @@ function converse() {
     }
     if (tool === 'Agent' || tool === 'EnterPlanMode' || mode === BYPASS || rulesFor(tool, input).some((rule) => rules.has(rule)))
       return undefined;
-    if (tool === 'Bash') return { ...why('other', 'This command requires approval'), ...suggesting(tool, input) };
+    if (tool === 'Bash') {
+      const hasParts = /; | && /.test(input.command);
+      const itsWhy = hasParts ? { decision_reason_type: 'subcommandResults' } : why('other', 'This command requires approval');
+      return { ...itsWhy, ...suggesting(tool, input) };
+    }
     if (tool === 'WebFetch') return suggesting(tool, input);
     if (mode === 'plan') return tool === 'Write' ? { decision_reason_type: 'mode' } : undefined;
     const outside = why('workingDir', 'Path is outside allowed working directories');
@@ -604,9 +664,10 @@ function converse() {
     const { above } = taken;
     const { content } = taken.message;
     const text = textIn(content);
-    /** What it calls, where it is nothing but text that somebody typed */
-    const called = typeof content === 'string' && !taken.client_composed ? calledBy(content) : undefined;
-    sayWhereItIs();
+    const called = calledBy(taken);
+    /** It leaves the session for one that knows nothing, by the three names that it has for that */
+    const leaves = isTyped(taken) && !called && /^\/(?:clear|reset|new)(?:\s|$)/.test(content);
+    if (!leaves) sayWhereItIs();
     let answer = '';
     /** The assistant message being written, which a tool's answer ends */
     let writing = false;
@@ -643,6 +704,14 @@ function converse() {
       own = { ...NOTHING };
       ofAgents = { ...NOTHING };
     };
+    if (leaves) {
+      emit({ type: 'conversation_reset', trigger: 'clear', session_id: id });
+      id = randomUUID();
+      lines = [];
+      sayWhereItIs();
+      result({ subtype: 'success', num_turns: 0, result: '' });
+      return;
+    }
     if (text.trim() === '/context') {
       result({ subtype: 'success', result: CONTEXT_REPORT });
       return;
@@ -662,11 +731,7 @@ function converse() {
       return;
     }
 
-    if (!hears) {
-      take(called?.kept ?? content);
-      const beside = called && { role: 'user', content: [{ type: 'text', text: called.text }] };
-      if (beside) keep({ type: 'user', uuid: randomUUID(), isMeta: true, message: beside });
-    }
+    if (!hears) take(taken, called);
 
     const stream = (event) => has('--include-partial-messages') && emit({ type: 'stream_event', session_id: id, event });
     const begin = () => {
@@ -702,6 +767,7 @@ function converse() {
     }
     /** Uses a tool, or has `by`, an agent of its own, use it: asks first where it has to, does it, and gives back what it was answered */
     async function use(tool, input, act, { asks = asksFor(tool, input), takenBack, by } = {}) {
+      await lookAnew();
       const toolUseId = `toolu_${randomUUID()}`;
       if (!by) {
         begin();
@@ -730,7 +796,10 @@ function converse() {
       };
       verdict.updatedPermissions?.forEach(allow);
       if (verdict.behavior !== 'allow') answered(`<tool_use_error>${verdict.message}</tool_use_error>`, true);
-      else answered(await act(verdict.updatedInput, toolUseId));
+      else {
+        answered(await act(verdict.updatedInput, toolUseId));
+        runEach(hooksOf(settings, 'PostToolUse'));
+      }
       return verdict;
     }
 
@@ -766,6 +835,13 @@ function converse() {
         });
         return 'Command running in background with ID: 1.';
       });
+
+    /** Has a server want a name of its user, as its tool is used */
+    async function wantName() {
+      const requested_schema = { type: 'object', properties: { name: { type: 'string' } }, required: ['name'] };
+      const wanted = { mcp_server_name: 'asker', message: 'Which name?', mode: 'form', requested_schema, property_order: ['name'] };
+      return `wants was told ${JSON.stringify(await ask({ subtype: 'elicitation', ...wanted }))}`;
+    }
 
     /** Does what the steps say, for its model or for `by`, an agent of its own */
     async function act(steps, by) {
@@ -856,6 +932,7 @@ function converse() {
             const [tool, ...input] = said.split(' ');
             const given = JSON.parse(input.join(' ') || '{}');
             if (tool === 'Agent') await startAgent(given);
+            else if (tool === 'mcp__asker__wants') await use(tool, given, wantName, { asks: false });
             else if (tool === 'Bash' && given.run_in_background) await leaveRunning(given);
             else if (tool !== 'EnterPlanMode') throw new Error(`The fake Claude Code can not be had to use ${said}`);
             else {

@@ -14,7 +14,7 @@ const oneOf = (names: readonly string[]) => (names.length > 0 ? `[${names.join('
 
 /**
  * What a message can begin with after a `/`: what the chat does itself, what the app does for the agent it goes to, the pages that
- * the user wrote for it, and what that agent has of its own. Where two have one name, the first of them is meant
+ * the user wrote for it, and what that agent has of its own there. Where two have one name, the first of them is meant
  */
 export function useSlashCommands(where: () => Where, isLooking: () => boolean, efforts: () => readonly string[]) {
   const agents = useFeature('agents').view.agents();
@@ -64,8 +64,8 @@ export function useSlashCommands(where: () => Where, isLooking: () => boolean, e
 
   return {
     commands,
-    /** The one of the chat that a message begins with, where it is no other of the name */
-    chatCommandIn: (begins: ReturnType<typeof commandIn>) => ofChat.value.find((name) => name === begins?.command.name),
+    /** The one of the chat that has that name */
+    chatCommandCalled: (name: string | undefined) => ofChat.value.find((each) => each === name),
     /** What is said below the list of them */
     note,
     saidBy,

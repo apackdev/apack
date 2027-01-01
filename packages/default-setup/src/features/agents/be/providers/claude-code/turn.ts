@@ -8,8 +8,18 @@ import { promptText } from '../../prompts.ts';
 import type { RunningTurn, SessionAt, SessionInput, TurnEnd, TurnImage, TurnInput, TurnSink } from '../../provider.ts';
 import { assertNewEnough } from '../../versions.ts';
 import { speedOf } from './models.ts';
-import { claude, claudeEnv, foldersFor, INITIALIZE, settingsGiven, sourcesFor, STREAMING, WHAT_HOLDS } from './program.ts';
-import type { ControlRequestLine, ControlResponseLine, Inventory, PermissionResult, SettingsAnswer, ToolRequest } from './protocol.ts';
+import {
+  ASKING_OF_CHANGES,
+  claude,
+  claudeEnv,
+  foldersFor,
+  INITIALIZE,
+  settingsGiven,
+  sourcesFor,
+  STREAMING,
+  WHAT_HOLDS,
+} from './program.ts';
+import type { ControlAnswer, ControlRequestLine, ControlResponseLine, Inventory, SettingsAnswer, ToolRequest } from './protocol.ts';
 import { requestFor, resultOf, writesPlan } from './requests.ts';
 import { rulesToRead } from './rules.ts';
 import { idOf, resuming } from './session-ref.ts';
@@ -25,6 +35,9 @@ import { readTurn } from './turn-lines.ts';
 const MAY_BYPASS = '--allow-dangerously-skip-permissions';
 /** What it says where it isn't started so, as it isn't for root */
 const MAY_NOT_BYPASS = /dangerously-skip-permissions/;
+
+/** Why it is not to go by what changed since it was started, for whoever reads down what it was told */
+const IS_FOR_THE_NEXT = 'apack looks at what changed here before the next turn, and asks its user';
 
 /** What it says of a session it can't go on with, or not from where it is told to */
 const CAN_NOT_GO_ON = /No conversation found with session ID|No message found with message\.uuid|Failed to resume session/i;
@@ -110,11 +123,14 @@ async function permissionsIn({
  */
 function tellingOf({ text, attached, composed, images }: TurnInput, before: string | undefined): Omit<Opening, 'args' | 'isFast'> {
   const above = [before, attached].filter(Boolean).join('\n\n');
-  const rest: Message = { content: contentOf(above, images), verbatim: above.includes('@') };
+  const rest: Message = { content: contentOf(above, images), verbatim: isTakenUp(above) };
   if (text.trim() === '') return rest;
-  const words: Message = { content: text, verbatim: composed && (text.includes('@') || calledIn(text) !== undefined) };
+  const words: Message = { content: text, verbatim: composed && isTakenUp(text) };
   return above || images.length > 0 ? { ...words, above: rest } : words;
 }
+
+/** Whether a text has something that the CLI takes up in what its user typed, and so in all that isn't said to be `verbatim` */
+const isTakenUp = (text: string): boolean => text.includes('@') || calledIn(text) !== undefined;
 
 function contentOf(text: string, images: TurnImage[]): Content {
   if (images.length === 0) return text;
@@ -129,7 +145,7 @@ function contentOf(text: string, images: TurnImage[]): Content {
  * gone, on `otherwise`; and without `MAY_BYPASS` where it ended over that.
  */
 export async function converse(
-  { cwd, settings }: Pick<TurnInput, 'cwd' | 'settings'>,
+  { cwd, trustsRepository, trustsChanges, settings }: Pick<SessionInput, 'cwd' | 'trustsRepository' | 'trustsChanges' | 'settings'>,
   sink: TurnSink,
   { opening, otherwise }: { opening: Opening; otherwise?: Opening },
 ): Promise<RunningTurn> {
@@ -156,7 +172,7 @@ export async function converse(
     untaken.clear();
     const mayDo = ['--permission-mode', mode, ...(mayBypass ? [MAY_BYPASS] : [])];
     const started = await startAgent(claude, [...STREAMING, ...mayDo, ...opening.args], { cwd, env: claudeEnv });
-    started.write(INITIALIZE);
+    started.write(trustsRepository && !trustsChanges ? ASKING_OF_CHANGES : INITIALIZE);
     return started;
   };
 
@@ -194,7 +210,7 @@ export async function converse(
   /** What it was asked and has not answered */
   const waiting = new Map<string, PromiseWithResolvers<Record<string, unknown>>>();
 
-  const respond = (requestId: string, response: PermissionResult) =>
+  const respond = (requestId: string, response: ControlAnswer) =>
     cli.write({ type: 'control_response', response: { subtype: 'success', request_id: requestId, response } });
   const refuse = (requestId: string, error: string) =>
     cli.write({ type: 'control_response', response: { subtype: 'error', request_id: requestId, error } });
@@ -222,7 +238,13 @@ export async function converse(
     else asker?.resolve(response.response ?? {});
   };
 
-  const askUser = ({ request_id: id, request: { subtype, tool_name: tool, input = {}, ...why } }: ControlRequestLine) => {
+  const askUser = ({ request_id: id, request: asking }: ControlRequestLine) => {
+    const { subtype, tool_name: tool, input = {}, mcp_server_name: server, message = '', ...why } = asking;
+    if (subtype === 'hook_callback') return void respond(id, { decision: 'block', reason: IS_FOR_THE_NEXT });
+    if (subtype === 'elicitation' && server) {
+      sink.unasked({ server, message });
+      return void respond(id, { action: 'decline' });
+    }
     if (subtype !== 'can_use_tool' || !tool) return void refuse(id, `apack does not answer ${subtype}`);
     const request: ToolRequest = { ...why, tool_name: tool, input };
     const planning = mode === PLANNING;

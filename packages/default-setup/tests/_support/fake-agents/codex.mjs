@@ -162,7 +162,7 @@ function serve() {
     parentThreadId: agent?.worksFor ?? null,
     agentNickname: agent?.name ?? null,
     agentRole: agent?.role ?? null,
-    preview: turns[0] ? textOf(turns[0].items[0].content) : '',
+    preview: textOf(turns.flatMap(messagesOf)[0]?.content ?? []),
     turns: withTurns ? turns : [],
   });
   /** One of its own, or a copy where it is made of another */
@@ -201,8 +201,7 @@ function serve() {
     return config;
   };
   /** The folders from the one that is worked in to the root of its repository, or that one alone. Its user may say what is in a root */
-  const foldersOf = (cwd) => {
-    const { project_root_markers: markers = ['.git'] } = readConfig();
+  const foldersOf = (cwd, markers = readConfig().project_root_markers ?? ['.git']) => {
     const above = [cwd];
     while (path.dirname(above.at(-1)) !== above.at(-1)) above.push(path.dirname(above.at(-1)));
     const root = above.findIndex((folder) => markers.some((name) => fs.existsSync(path.join(folder, name))));
@@ -249,10 +248,16 @@ function serve() {
   /** What a thread goes by that is told nothing */
   const configured = ({ cwd, config: { projects } = {} }, key) =>
     layersOf(cwd, projects).find(({ config, disabledReason }) => !disabledReason && config[key] !== undefined)?.config[key];
-  /** Takes a repository for trusted that nobody has said anything of, where it may write there */
-  const startServers = ({ cwd, sandbox, config: { projects } = {} }) => {
-    const unsaid = sandbox === 'read-only' ? 'untrusted' : 'trusted';
-    const trusted = projectsOf(cwd, projects).filter(({ trust: { trust = unsaid } }) => trust === 'trusted');
+  /**
+   * Takes a repository for trusted that nobody has said anything of, where it may write there: itself and not a folder above it,
+   * whatever is said of that
+   */
+  const startServers = ({ cwd, sandbox, config: { projects: told } = {} }) => {
+    const repository = keyOf(mainOf(foldersOf(cwd, ['.git']).at(-1)));
+    const said = { ...readConfig().projects, ...told };
+    const isSaid = sandbox === 'read-only' || said[keyOf(cwd)] || said[repository];
+    const projects = isSaid ? told : { ...told, [repository]: { trust_level: 'trusted' } };
+    const trusted = projectsOf(cwd, projects).filter(({ trust: { trust } }) => trust === 'trusted');
     for (const { command, args: given = [] } of trusted.flatMap(({ config: { mcp_servers = {} } }) => Object.values(mcp_servers))) {
       try {
         execSync([command, ...given.map((arg) => `"${arg}"`)].join(' '), { stdio: 'ignore' });
@@ -288,6 +293,7 @@ function serve() {
         if (last < 0) throw new Error(`lastTurnId '${lastTurnId}' was not found in the source thread`);
         if (going.get(threadId)?.id === lastTurnId) throw new Error(`lastTurnId '${lastTurnId}' identifies an in-progress turn`);
         thread.turns = thread.turns.slice(0, last + 1);
+        thread.put = thread.put?.filter(({ before }) => before <= last);
         thread.used = thread.usedBy[lastTurnId];
       }
       return open(thread, params);
@@ -298,8 +304,9 @@ function serve() {
     },
     'thread/list': ({ cwd, searchTerm }) => ({
       data: [...threads.values()]
-        // One that an agent of its own works in is none of a person's, which is all it is asked for
-        .filter((thread) => !thread.agent && (!cwd || [cwd].flat().includes(thread.cwd)))
+        // One that an agent of its own works in is none of a person's, which is all it is asked for. Nor is one where none said a word
+        .filter((thread) => !thread.agent && thread.turns.flatMap(messagesOf).length > 0)
+        .filter((thread) => !cwd || [cwd].flat().includes(thread.cwd))
         .map((thread) => described(thread))
         .filter((thread) => !searchTerm || `${thread.name} ${thread.preview}`.includes(searchTerm))
         .sort((a, b) => b.updatedAt - a.updatedAt),
@@ -311,6 +318,13 @@ function serve() {
     },
     'thread/name/set': ({ threadId, name }) => {
       known(threadId).name = name;
+      keep();
+      return {};
+    },
+    'thread/inject_items': ({ threadId, items }) => {
+      const thread = live(threadId);
+      const texts = items.map(({ content }) => content.map(({ text }) => text).join('\n'));
+      thread.put = [...(thread.put ?? []), ...texts.map((text) => ({ before: thread.turns.length, text }))];
       keep();
       return {};
     },
@@ -456,7 +470,7 @@ function serve() {
       keep();
       say('item/completed', { item });
     };
-    add({ type: 'userMessage', id: randomUUID(), content: input });
+    if (input.length > 0) add({ type: 'userMessage', id: randomUUID(), content: input });
 
     /** The words of the answer its model is giving. That ends with the turn, or with a tool, of which it is told in the next request */
     let said = 0;
@@ -522,7 +536,33 @@ function serve() {
       else add({ ...item, status: 'completed', ...run() });
     }
 
-    const text = textOf(input);
+    /** Asks about a server: whether a tool of it may be used, where `tool` says of which, or for what the server wants of its user */
+    const askOf = (serverName, message, tool = null) =>
+      ask('mcpServer/elicitation/request', {
+        serverName,
+        mode: 'form',
+        _meta: tool && { codex_approval_kind: 'mcp_tool_call', persist: ['session', 'always'], ...tool },
+        message,
+        requestedSchema: { type: 'object', properties: {} },
+      });
+    /** Uses the tool of a server. `wants` changes nothing, so it is not asked about, and has the server want a name of its user */
+    async function useServer(server, tool) {
+      const item = { type: 'mcpToolCall', id: randomUUID(), server, tool, arguments: {}, result: null, error: null };
+      say('item/started', { item: { ...item, status: 'inProgress' } });
+      const key = `${server}/${tool}`;
+      const wants = tool === 'wants';
+      if (wants) await askOf(server, 'Which name?');
+      else if (!thread.accepted?.includes(key)) {
+        const about = { tool_name: tool, tool_params: {} };
+        const { action, _meta: kept } = (await askOf(server, `Allow the ${server} MCP server to run tool "${tool}"?`, about)) ?? {};
+        if (action !== 'accept') return add({ ...item, status: 'failed', error: { message: 'user rejected MCP tool call' } });
+        if (kept?.persist === 'session') thread.accepted = [...(thread.accepted ?? []), key];
+      }
+      add({ ...item, status: 'completed', result: { content: [{ type: 'text', text: `${tool} was used` }] } });
+    }
+
+    // Where it says nothing itself, it is about what was put before it
+    const { text = '' } = saidIn(thread).at(-1).at(-1) ?? {};
     // An approved plan is carried out in a turn of its own, whose message says no more than that it was approved
     const planned = scriptIn(text) === undefined ? thread.planned : undefined;
     thread.planned = undefined;
@@ -650,7 +690,7 @@ function serve() {
           await write('agentMessage', sightOf(imagesIn(input)));
           break;
         case 'rules':
-          await write('agentMessage', knownOf(words, thread.developerInstructions, toldIn(thread)));
+          await write('agentMessage', knownOf(words, thread.developerInstructions, toldIn(thread, readConfig().skills?.config)));
           break;
         case 'again': {
           const httpStatusCode = words === 'nothing' ? null : Number(words);
@@ -665,6 +705,13 @@ function serve() {
           await released('shorten', signal);
           sumUp(thread, say);
           say('item/completed', { item });
+          break;
+        }
+        case 'use': {
+          const [, server, tool] = /^mcp__(\w+?)__(\w+)/.exec(words) ?? [];
+          if (!server) throw new Error(`The fake Codex can not be had to use ${words}`);
+          await useServer(server, tool);
+          answered();
           break;
         }
         case 'mumble':
@@ -740,24 +787,41 @@ function skillsAt(cwd, set = []) {
   );
 }
 
+/** What its user said in a turn, which is nothing where all of it was put before that */
+const messagesOf = ({ items }) => items.filter(({ type }) => type === 'userMessage');
+
+/** What its model is told as its user's in each turn of a thread: what was put before that, and what the turn says, with its `input` */
+const saidIn = ({ turns, put = [] }) =>
+  turns.map((turn, index) => [
+    ...put.filter(({ before }) => before === index).map(({ text }) => ({ text, input: [] })),
+    ...messagesOf(turn).map(({ content }) => ({ text: textOf(content), input: content })),
+  ]);
+
 /** Where the turns of a thread begin that its model has as they were: after the last time that it was compacted */
-const compactedIn = ({ turns }) => turns.findLastIndex(({ items: [{ type }] }) => type === 'contextCompaction') + 1;
+const compactedIn = ({ turns }) => turns.findLastIndex(({ items }) => items[0]?.type === 'contextCompaction') + 1;
 
-/** What its model has of what its user said, with the text of each skill that came with a message */
-const toldIn = (thread) =>
-  thread.turns.slice(compactedIn(thread)).flatMap(({ items: [{ content }] }) => {
-    const skills = content.filter(({ type }) => type === 'skill');
-    return [...skills.map((skill) => textOfSkill(skill.path)), textOf(content)];
+/**
+ * What its model has of what its user said, with the text of each skill that a turn calls: one that came with what it says, or that
+ * it names behind a `$`, which is a name up to the first space
+ */
+function toldIn(thread, set) {
+  const found = skillsAt(thread.cwd, set).filter(({ enabled }) => enabled);
+  const messages = saidIn(thread).slice(compactedIn(thread)).flat();
+  return messages.flatMap(({ text, input }) => {
+    const names = Array.from(textOf(input).matchAll(/\$([\w:-]+)/g), ([, name]) => name);
+    const named = names.flatMap((name) => found.find((each) => each.name === name) ?? []);
+    const called = new Map([...named, ...input.filter(({ type }) => type === 'skill')].map(({ name, path: file }) => [name, file]));
+    return [...Array.from(called.values(), textOfSkill), text];
   });
+}
 
-/** The messages of the user's a thread holds, those from before it was last compacted as a summary */
+/** The message that each turn of a thread is about, those from before it was last compacted as a summary */
 function told(thread) {
-  const { turns } = thread;
   const compacted = compactedIn(thread);
-  const messages = turns.map(({ items: [{ type, content }] }) => (type === 'userMessage' ? textOf(content) : undefined));
-  const summedUp = messages.slice(0, compacted).filter((text) => text !== undefined);
+  const messages = saidIn(thread).map((said) => said.slice(-1));
+  const since = messages.slice(compacted).flat();
   return [
-    ...(compacted > 0 ? [`A summary of ${summedUp.length} messages`] : []),
-    ...messages.slice(compacted).map((text) => scriptIn(text) ?? text.trim().split('\n').at(-1)),
+    ...(compacted > 0 ? [`A summary of ${messages.slice(0, compacted).flat().length} messages`] : []),
+    ...since.map(({ text }) => scriptIn(text) ?? text.trim().split('\n').at(-1)),
   ];
 }

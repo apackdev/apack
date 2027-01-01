@@ -56,6 +56,8 @@ export async function readTurn(
   let saysState = false;
   /** Whether something of its own is under way in the background */
   let hasTasks = false;
+  /** Whether it has left the session for one that knows nothing of what was said */
+  let hasForgotten = false;
   let callOffEnd = () => {};
 
   const say = (text: string) => {
@@ -67,7 +69,7 @@ export async function readTurn(
     if (line.permissionMode) isIn(line.permissionMode);
     switch (line.subtype) {
       case 'init':
-        if (line.session_id) sink.session({ ref: line.session_id, cwd: line.cwd });
+        if (line.session_id && !hasForgotten) sink.session({ ref: line.session_id, cwd: line.cwd });
         if (line.model) sink.runsOn({ model: line.model });
         runsAt(line);
         break;
@@ -76,13 +78,15 @@ export async function readTurn(
         break;
       case 'status':
         if (line.status === 'compacting') sink.delayed({ kind: 'compacting' });
-        else if (line.status === null) sink.delayed();
+        // It says so too as its mode is changed, which ends no wait
+        else if (line.status === null && line.permissionMode === undefined) sink.delayed();
         break;
       case 'background_tasks_changed':
         hasTasks = line.tasks.some(({ ambient }) => !ambient);
         break;
       case 'task_started':
-        if (line.is_backgrounded) tools.goesOn(line.tool_use_id);
+        // A workflow always is, which it doesn't say
+        if (line.is_backgrounded || line.task_type === 'local_workflow') tools.goesOn(line.tool_use_id);
         break;
       case 'task_notification':
         tools.finished(line);
@@ -167,6 +171,9 @@ export async function readTurn(
         withdrawn(line.request_id);
         sink.withdrawn(line.request_id);
         break;
+      case 'conversation_reset':
+        hasForgotten = true;
+        break;
       case 'result':
         if (line.user_message_uuid === aboveId) break;
         results.push(line);
@@ -189,6 +196,8 @@ export async function readTurn(
 
   sink.usage(usageOf(results));
   if (result.subtype !== 'success' || result.is_error) return { outcome: 'failed', error: errorOf(result) };
+  // The chat goes on showing all of it, so it goes on in the session it was in, which it keeps
+  if (hasForgotten) return { outcome: 'failed', error: 'This would have it forget what was said here. `/new` starts another chat.' };
   // The name it goes on by, which compacting a session changes
   if (result.session_id) sink.session({ ref: result.session_id });
   if (!said && result.result) say(result.result);

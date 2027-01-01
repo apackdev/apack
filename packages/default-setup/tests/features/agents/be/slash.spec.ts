@@ -271,6 +271,21 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     expect(await one.quiet()).toMatchObject({ state: 'done' });
   });
 
+  it.runIf(provider.towardsGoal)(
+    '/goal settles nothing that was asked before it, which the mode that asks for nothing still does then',
+    async () => {
+      const one = chat(strict);
+      one.say('run one then say done');
+      await one.asked();
+      await one.types('/goal say GOAL_MET');
+      expect(one.turns()).toMatchObject([{ state: 'waiting' }]);
+      one.work('everything');
+      expect(one.turns()).not.toMatchObject([{ state: 'waiting' }]);
+      await one.quiet();
+      expect(one.turns()).toMatchObject([{ state: 'done' }, { state: 'done' }]);
+    },
+  );
+
   it('/goal takes it back at any of its words for that, alone', async () => {
     const one = chat();
     for (const word of ['clear', 'stop', 'off', 'reset', 'none', 'cancel']) {
@@ -384,7 +399,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       `The agent can use \`${folder}\` in this thread from the next turn on.${left}`,
     );
     expect((await one.types(`/add-dir ${folder} --remember`)).text).toBe(
-      `The agent can use \`${folder}\` in every session from now on.${left}`,
+      `The agent can use \`${folder}\` in this thread from the next turn on, and in every thread that begins after this.${left}`,
     );
   });
 

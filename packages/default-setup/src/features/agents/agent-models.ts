@@ -5,7 +5,16 @@ import type { Where } from './be/agents.ts';
 import type { FoundModels } from './be/provider.ts';
 
 /** Where a message goes, for what an agent has there. How it is set to work makes no difference to that */
-export const placeOf = ({ threadId, agent, folder, pickFolder }: Where): Where => ({ threadId, agent, folder, pickFolder });
+export function usePlace(where: () => Where) {
+  const place = computed(() => {
+    const { threadId, agent, folder, pickFolder } = where();
+    return { threadId, agent, folder, pickFolder };
+  });
+  const chosen = useFeature('agents').view.chosen(() => place.value);
+  /** The place, as a key. The agent may work in another folder there by now, such as the one that Code went to */
+  const key = computed(() => JSON.stringify({ ...place.value, folder: chosen.data?.folder }));
+  return { place, chosen, key };
+}
 
 /**
  * The models that the agent has where a message goes. Its program says which those are, and nothing says that they changed: it is
@@ -15,10 +24,7 @@ export function useAgentModels(where: () => Where) {
   const { run, view } = useFeature('agents');
   const nameOf = useAgentName();
 
-  const place = computed(() => placeOf(where()));
-  const chosen = view.chosen(() => place.value);
-  /** The place, as a key. A chat that is still to start may work in another folder by now, as Code went there */
-  const key = computed(() => JSON.stringify({ ...place.value, folder: chosen.data?.folder }));
+  const { place, chosen, key } = usePlace(where);
   const known = view.models(() => place.value, { keepPrevious: true });
   const found = computed((): FoundModels => known.data ?? { models: [] });
   /** How it went as it was asked last, by the place */

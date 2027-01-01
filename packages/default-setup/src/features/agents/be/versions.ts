@@ -15,7 +15,7 @@ export class AgentOutdated extends Error {
   constructor(agent: AgentIdentity, version: string) {
     const what = `${agent.name} ${version} is too old for apack, which needs ${agent.program.oldest} or newer`;
     const update = updateOf(agent);
-    super(`${what}. Update it with \`${update}\`.`);
+    super(`${what}. Update "${programOf(agent)}" with \`${update}\`, or set another in Settings → Agents.`);
     this.what = what;
     this.update = update;
   }

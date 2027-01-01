@@ -24,6 +24,8 @@ export interface CodexMethods {
   'thread/name/set': { takes: { threadId: string; name: string }; answers: unknown };
   /** What the next turn of it is to run on, whatever that is */
   'thread/settings/update': { takes: TurnOptions & { threadId: string }; answers: unknown };
+  /** Has its model know of a message that begins no turn. It is in no turn that Codex reads back either, and calls no skill */
+  'thread/inject_items': { takes: { threadId: string; items: ModelMessage[] }; answers: unknown };
   'turn/start': { takes: TurnOptions & { threadId: string; input: UserInput[] }; answers: unknown };
   /** Answers once the turn is stopped, which `turn/completed` says as well */
   'turn/interrupt': { takes: { threadId: string; turnId: string }; answers: unknown };
@@ -148,6 +150,13 @@ export type UserInput =
   | { type: 'image'; url: string }
   /** A skill whose text is to go with the words. It is found by `path` */
   | { type: 'skill'; name: string; path: string };
+
+/** A message as the API of its models has it */
+export interface ModelMessage {
+  type: 'message';
+  role: 'user';
+  content: Array<{ type: 'input_text'; text: string }>;
+}
 
 /** A session, as Codex calls it */
 export interface CodexThread {
@@ -281,6 +290,19 @@ interface Requests {
   'item/fileChange/requestApproval': { itemId: string; reason?: string | null; grantRoot?: string | null };
   /** Its model's own questions, and those of a tool it was given */
   'item/tool/requestUserInput': { itemId: string; questions: CodexQuestion[] };
+  /**
+   * What an MCP server asks of its user: fields to fill in, or a link to open. Codex itself asks so too whether a tool of one may
+   * be used, where that doesn't say that it only reads
+   */
+  'mcpServer/elicitation/request': { serverName: string; message: string; _meta?: ToolApproval | object | null };
+}
+
+/** What says that it is Codex that asks, for a tool of the server */
+export interface ToolApproval {
+  codex_approval_kind: 'mcp_tool_call';
+  tool_name: string;
+  /** What the tool is to be given */
+  tool_params?: Record<string, unknown>;
 }
 
 export type CodexRequest = { [Method in keyof Requests]: { method: Method; id: number; params: Requests[Method] } }[keyof Requests];
@@ -290,6 +312,7 @@ export const UNANSWERED: { readonly [Method in keyof Requests]: object } = {
   'item/commandExecution/requestApproval': { decision: 'decline' },
   'item/fileChange/requestApproval': { decision: 'decline' },
   'item/tool/requestUserInput': { answers: {} },
+  'mcpServer/elicitation/request': { action: 'decline' },
 };
 
 export interface CodexQuestion {

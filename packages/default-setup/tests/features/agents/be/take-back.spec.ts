@@ -201,4 +201,5 @@ it("knows the agent's own edits in a folder inside the repository, one above it,
   fs.symlinkSync(join(folder.directory, 'inner'), link);
   transact(() => changeSession(one.session().id, { cwd: link }));
   expect(await takingBack(await diffOf(one, 'write made.txt made'))).toEqual({ outcome: 'done' });
+  expect(one.shown().join('\n'), 'it goes on with its session there').not.toContain('no longer has its session');
 });

@@ -195,8 +195,12 @@ function startChat(chat: NewChat) {
   composer.value?.focus();
 }
 
-/** The same with the agent that this is with, in its folder. It works as in any new one */
-const startAnew = () => startChat({ ...newChat.value, agent: agent.value, ...(thread.value.cwd && { folder: thread.value.cwd }) });
+/** The same with the agent that this is with, in its folder, or asking for one where this does. It works as in any new one */
+function startAnew() {
+  const { cwd: folder, asksFolder } = thread.value;
+  const where = folder ? { folder } : asksFolder && { pickFolder: true };
+  startChat({ ...newChat.value, agent: agent.value, ...where });
+}
 
 function resend(message: ShownMessage) {
   conversation.value?.scrollToNext();

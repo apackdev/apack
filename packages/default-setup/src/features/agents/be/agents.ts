@@ -187,12 +187,17 @@ function setSession(id: IdOf, change: Record<string, unknown>): void {
   if (Object.keys(change).length === 0) return;
   const before = sessionById(id)!;
   changeSession(id, withSettings(before, change));
-  retune(id);
+  const heard = retune(id);
 
-  // Put in the mode that asks for nothing, it would not ask any more what it did by its settings alone. All else is still the user's
-  const mode = modeOfItsOwn(sessionById(id)!);
+  // What a goal adds to them is for its own turns, and settles nothing that was asked before
+  const isUnasked = (session = sessionById(id)) => session !== undefined && modeOfItsOwn(session)?.unasked === true;
   const turn = latestTurnOf(before.thread);
-  if (mode?.unasked && mode !== modeOfItsOwn(before) && turn?.session === id) allowOpen(turn.id, ({ bySettings }) => bySettings === true);
+  if (turn?.session !== id || isUnasked(before) || !isUnasked()) return;
+  // Put in the mode that asks for nothing, it would not ask any more what it did by its settings alone. All else is still the user's
+  const allow = () => allowOpen(turn.id, ({ bySettings }) => bySettings === true);
+  allow();
+  // Nor what it asked before it read of that, unless it may not go by it
+  void heard.then((isHeard) => isHeard && isUnasked() && transact(allow));
 }
 
 export interface RevokeArgs {

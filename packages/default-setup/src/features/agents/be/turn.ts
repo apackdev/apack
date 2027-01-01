@@ -11,11 +11,12 @@ import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { query, transact, update } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { emitFlowEvent, tell } from '#generated/events.ts';
+import { isTrusted } from '#features/sourceControl/be/trust.ts';
 import { chatCommands } from '#features/threads/be/repository/index.ts';
 import * as chat from '#features/threads/be/services/chat.ts';
 import { diffOfTurn, noteWritten, startOfTurn } from './changes.ts';
-import { noteWindow } from './context-window.ts';
-import { dropTurn, dropTurns, forgetDropped } from './cut.ts';
+import { askWindow, noteWindow } from './context-window.ts';
+import { dropTurn, dropTurns, forgetDropped, type LostSession } from './cut.ts';
 import { modeForPlans } from './defaults.ts';
 import { goOnWithGoal } from './goal.ts';
 import { toldAs } from './own-command.ts';
@@ -44,7 +45,7 @@ import { modeCalled, modeNow, modeOfGoal, movedByWorktree, needsWorktree, settin
 import { createSummary } from './summary.ts';
 import { requestForTrust } from './trust.ts';
 import { createTurnSlots } from './turn-slots.ts';
-import type { AgentRequest, OpenRequest, PermissionRequest, PlanRequest, RepositoryRequest, RequestAnswer } from './types.ts';
+import type { AgentRequest, OpenRequest, PlanRequest, RepositoryRequest, RequestAnswer } from './types.ts';
 import { stopAsides, untilStopped } from './until-stopped.ts';
 import type { AgentSession, Turn } from '../entities.ts';
 
@@ -56,8 +57,8 @@ interface Hold {
   stop(): void;
   /** What the user answered to something it asked, and goes on with */
   answer?(open: OpenRequest, answer: RequestAnswer): void;
-  /** Has it go by what its session is set to now */
-  retune?(): void;
+  /** Has it go by what its session is set to now, and says whether it does */
+  retune?(): Promise<boolean>;
   /** Settles once nothing of it runs */
   readonly over: Promise<void>;
 }
@@ -120,11 +121,8 @@ export function endAllTurns(): void {
   stopAsides();
 }
 
-/** Something the user has allowed already, and is not asked about again */
-export type AllowedAlready = Pick<PermissionRequest, 'tool' | 'input'> & { choice: string };
-
 /** Starts a turn, which its thread has to be free for. One with no folder to work in asks for one first */
-export function startTurn(id: IdOf, { allowed }: { allowed?: AllowedAlready } = {}): void {
+export function startTurn(id: IdOf): void {
   transact(() => {
     const turn = turnById(id)!;
     const before = sessionById(turn.session)!;
@@ -141,7 +139,7 @@ export function startTurn(id: IdOf, { allowed }: { allowed?: AllowedAlready } = 
     }
     if (!session.cwd) changeSession(session.id, { cwd });
     changeTurn(id, { state: 'running', startedAt: Date.now() });
-    holdThread(turn.thread, (held) => takeTurn(id, held, allowed));
+    holdThread(turn.thread, (held) => takeTurn(id, held));
   });
 }
 
@@ -176,12 +174,16 @@ export function goOnWith(thread: IdOf, open: OpenRequest, answer: RequestAnswer)
   return hold !== undefined;
 }
 
-/** Has a session's turn go by what the session is set to now, where one is under way. Any other goes by it as it starts */
-export function retune(session: IdOf): void {
+/**
+ * Has a session's turn go by what the session is set to now, and says once it does. False where it can't, and where none is under
+ * way: one goes by it as it starts
+ */
+export async function retune(session: IdOf): Promise<boolean> {
   const { thread } = sessionById(session)!;
   const turn = latestTurnOf(thread);
   // One that shortens the conversation asks about nothing
-  if (turn?.session === session && !turn.compacts) slots.getHandle(thread)?.retune?.();
+  if (turn?.session !== session || turn.compacts) return false;
+  return (await slots.getHandle(thread)?.retune?.()) ?? false;
 }
 
 /** Takes back what waits for a thread to be free: the agent is never told it */
@@ -211,7 +213,7 @@ export function settleTurns(): void {
 }
 
 /** The turn itself: what its thread is held for */
-function takeTurn(id: IdOf, held: () => boolean, allowed: AllowedAlready | undefined): Work {
+function takeTurn(id: IdOf, held: () => boolean): Work {
   let agent: Promise<RunningTurn> | undefined;
   let reply: Reply | undefined;
   let stopping = false;
@@ -219,7 +221,7 @@ function takeTurn(id: IdOf, held: () => boolean, allowed: AllowedAlready | undef
   let unheeded: string | undefined;
 
   /** Has the agent hear something, once it is there to */
-  const say = (what: (running: RunningTurn) => void) => void agent?.then(what, () => {});
+  const say = async (what: (running: RunningTurn) => void | Promise<void>) => agent?.then(what, () => {});
 
   const stop = () => {
     if (!held()) reply?.drop();
@@ -252,13 +254,17 @@ function takeTurn(id: IdOf, held: () => boolean, allowed: AllowedAlready | undef
     // Where that can't be found out, the agent can't be started either, and the turn fails with why
     const untrusted = await requestForTrust(session).catch(() => undefined);
     if (!held()) return;
-    if (untrusted && !stopping) return askFirst(untrusted);
+    // It may have been trusted while that was found out
+    if (untrusted && !stopping && !isTrusted(untrusted.repository)) return askFirst(untrusted);
 
     const plans = () => modeNow(sessionById(session.id)!)?.plans === true;
     const written = turn.compacts ? createSummary(turn, provider.name) : createReply(turn, plans);
     reply = written;
     if (!turn.compacts) emitFlowEvent('agent.turn.started', named(turn, provider.id));
 
+    let { allowed } = turn;
+    /** The session that it can't go on with, until it has begun another */
+    let lost: LostSession | undefined;
     let start = turn.compacts ? undefined : startOfTurn(session.cwd!);
     const edited: string[] = [];
     const ended = Promise.withResolvers<TurnEnd>();
@@ -275,7 +281,11 @@ function takeTurn(id: IdOf, held: () => boolean, allowed: AllowedAlready | undef
         const moved = cwd !== undefined && needsWorktree(now);
         // What is changed from here on is changed there
         if (moved && start) start = startOfTurn(cwd);
-        transact(() => changeSession(session.id, { ref, ...(moved && { cwd, worktreeOf: now.cwd }) }));
+        transact(() => {
+          lost?.giveUp();
+          lost = undefined;
+          changeSession(session.id, { ref, ...(moved && { cwd, worktreeOf: now.cwd }) });
+        });
       }),
       runsOn: heard(({ model, effort, fast, withoutFast }) => {
         const now = sessionById(session.id)!;
@@ -351,6 +361,11 @@ function takeTurn(id: IdOf, held: () => boolean, allowed: AllowedAlready | undef
         const open = now.requests.find((each) => each.id === requestId);
         if (open && transact(() => settleRequest(now, open))) written.goOn();
       }),
+      unasked: heard(({ server, message }) => {
+        const asked = "asked for something that the chat can't ask you yet, and was told no";
+        const text = `⚠️ ${server}, a server that ${provider.name} uses, ${asked}: ${message}`;
+        chat.sendSystemMessage({ threadId: turn.thread, text });
+      }),
       delayed: heard((by) => {
         if (by || turnById(id)!.delay) transact(() => changeTurn(id, { delay: by }));
       }),
@@ -364,12 +379,12 @@ function takeTurn(id: IdOf, held: () => boolean, allowed: AllowedAlready | undef
     };
 
     await start;
-    if (!stopping) await forgetDropped(session.id, provider, held);
+    if (!stopping) lost = await forgetDropped(session.id, provider, held);
     if (stopping) ended.resolve({ outcome: 'stopped' });
     else {
       // That it is asked for a summary is no part of the conversation, so it is to forget that, however it ends
       if (turn.compactsFrom) transact(() => void dropTurns(turn.thread, { kept: turnsOf(turn.thread), dropped: [turn] }));
-      agent = begin(turn, provider, sink);
+      agent = begin(turn, provider, sink, lost);
       agent.catch((error: unknown) => ended.resolve({ outcome: 'failed', error: errorMessage(error) }));
     }
     const end = await ended.promise;
@@ -402,19 +417,21 @@ function takeTurn(id: IdOf, held: () => boolean, allowed: AllowedAlready | undef
       if (transact(() => settleRequest(turnById(id)!, open, answer))) reply?.goOn();
       say((running) => running.answer(open.id, answer));
     },
-    retune: () =>
-      say((running) => {
-        running.retune().catch((error: unknown) => {
-          if (stopping || !held()) return;
-          const turn = turnById(id)!;
-          const { id: agent, name } = providerOf(sessionById(turn.session)!.provider);
-          logger.warn('a turn under way goes by what was set before', { agent, error: errorMessage(error) });
-          const text = `⚠️ ${name} goes on in this turn as it was set before: ${errorMessage(error)}`;
-          if (text === unheeded) return;
-          unheeded = text;
-          chat.sendSystemMessage({ threadId: turn.thread, text });
-        });
-      }),
+    async retune() {
+      try {
+        await say((running) => running.retune());
+        return true;
+      } catch (error) {
+        if (stopping || !held()) return false;
+        const turn = turnById(id)!;
+        const { id: agent, name } = providerOf(sessionById(turn.session)!.provider);
+        logger.warn('a turn under way goes by what was set before', { agent, error: errorMessage(error) });
+        const text = `⚠️ ${name} goes on in this turn as it was set before: ${errorMessage(error)}`;
+        if (text !== unheeded) chat.sendSystemMessage({ threadId: turn.thread, text });
+        unheeded = text;
+        return false;
+      }
+    },
     run: () =>
       run().catch((error: unknown) => {
         // No agent's doing, and still no reason to have the thread wait for ever, or to leave the user without a word
@@ -424,25 +441,27 @@ function takeTurn(id: IdOf, held: () => boolean, allowed: AllowedAlready | undef
   };
 }
 
-/** Tells the agent what the turn is told, in the session it has of the thread */
-async function begin(turn: Turn, provider: AgentProvider, sink: TurnSink): Promise<RunningTurn> {
-  const session = sessionById(turn.session)!;
+/** Tells the agent what the turn is told, in the session it has of the thread: a new one where that is lost */
+async function begin(turn: Turn, provider: AgentProvider, sink: TurnSink, lost?: LostSession): Promise<RunningTurn> {
+  const session = { ...sessionById(turn.session)!, ...(lost && { ref: undefined }) };
   const { ref } = session;
   const at = await inputOf(session);
   if (turn.compacts && !turn.compactsFrom) {
-    if (ref === undefined) throw new Error(`Nothing to compact: ${provider.name} has no session in this thread`);
+    if (ref === undefined) throw new Error(lost?.why ?? `Nothing to compact: ${provider.name} has no session in this thread`);
     return provider.compact({ ...at, ref, words: turn.text }, sink);
   }
   const message = turn.message && query.ids(turn.message).ofType('Message').first(['text', 'references']);
   const attached = readAttached(message ? message.references : undefined);
   const words = turn.text ?? (message ? message.text : '');
+  const composed = turn.composed === true || turn.text !== undefined;
   return provider.start(
     {
       ...at,
       ref,
       ...toldBefore(turn, session),
-      text: toldAs(words),
-      composed: turn.composed === true || turn.text !== undefined,
+      // What nobody typed has no signs of an editor in it, and is told as it stands
+      text: composed ? words : toldAs(words),
+      composed,
       ...(attached.text && { attached: attached.text }),
       images: attached.images,
       files: attached.files,
@@ -475,14 +494,10 @@ function closeRequests(id: IdOf): void {
   changeTurn(id, { requests: [] });
 }
 
-/** How full the session is by now, for the agents that say so only when asked */
+/** Has it noted how full the session is by now */
 async function readWindowOf(id: IdOf, provider: AgentProvider): Promise<void> {
   try {
-    const session = sessionById(id);
-    if (session?.ref === undefined) return;
-    const at = { ...(await inputOf(session)), ref: session.ref };
-    const window = provider.readWindow ? await provider.readWindow(at, untilStopped()) : session.window;
-    if (window) noteWindow(id, window);
+    await askWindow(id, provider, untilStopped(), (window) => noteWindow(id, window));
   } catch (error) {
     logger.debug('how full a session is could not be read', { error: errorMessage(error) });
   }

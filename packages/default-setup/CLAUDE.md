@@ -41,10 +41,10 @@ know by name. In `src/scripts/services.ts` those services are written out as typ
   `tests/features/agents/be/providers.spec.ts`, against a script that speaks as the program does
   (`tests/_support/fake-agents`), so no spec needs the program, a sign-in or the network. A test run starts only the
   program that its settings name (`features/agents/be/programs.ts`), never the one of whoever runs it. What the real ones
-  say is recorded (`tests/_support/recorded-agents`): a spec fails whose script says, or is told, what no real one was
-  recorded with, and every recorded turn is said to the app once more. `npm run record:agents` makes the recordings with the
-  programs that are installed on a Mac ([how](../../docs/plans/agent-sessions-that-stay-open.md#recordings-of-the-real-programs)):
-  somebody runs it, no check does.
+  say is recorded (`tests/_support/recorded-agents`): a spec that plays the scripts by `agentsAtWork` fails where one says, or
+  is told, what no real one was recorded with, and every recorded turn is said to the app once more. `npm run record:agents`
+  makes the recordings with the programs that are installed on a Mac
+  ([how](../../docs/plans/agent-sessions-that-stay-open.md#recordings-of-the-real-programs)): somebody runs it, no check does.
 - What a feature wants written without a thread, a commit message for one, it asks with `askOnce`
   (`features/agents/be/one-off.ts`): in no session, and without a tool or a folder to look in.
 - A terminal is a state of its own (`features/terminal/be/terminal.ts`), which outlasts its shell. [The
@@ -106,6 +106,7 @@ engine](../../docs/references/git-engine.md).
 - **An agent goes by nothing that a repository names before that either.** Its turn asks first (`agents/be/trust.ts`), and
   goes without for the rest of the thread where the person says no. So whatever starts an agent's program has the session
   from `inputOf` or `sessionFolderOf`, and a provider's `namedIn` names all that its program would run or be set to there.
+  What changes there while a turn goes on holds from the next one on, which asks about it.
 - **A discard keeps what it removes, and the panel offers it back** for as long as copies are kept. When no copy can be
   made, nothing is removed; a file too large to be kept is named before the person says yes.
 - **Git signs in to GitHub with the app's own sign-in, given on each command and never written to a config.** The

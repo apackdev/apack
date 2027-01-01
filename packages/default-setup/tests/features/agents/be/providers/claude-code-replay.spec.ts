@@ -82,11 +82,14 @@ describe.each(recordingsOf('claude-code'))('Claude Code $version', ({ cases }) =
     const last = results.at(-1) as { is_error: boolean; result?: string; session_id: string } | undefined;
     const reply = messages.filter(({ isReply }) => isReply).flatMap(({ content }) => content);
     const texts = reply.flatMap(({ text }) => text || []);
-    const isDone = last !== undefined && !last.is_error;
+    // By a command of its own it goes into a session that knows nothing. The chat stays in the one it was in
+    const left = said.findIndex(({ type }) => type === 'conversation_reset');
+    const inIt = left < 0 ? said : said.slice(0, left);
+    const isDone = last !== undefined && !last.is_error && left < 0;
     return {
       outcome: isDone ? 'done' : 'failed',
       // A session that is shortened is another from there on
-      ref: isDone ? last.session_id : (said.findLast(({ subtype }) => subtype === 'init')?.session_id ?? ''),
+      ref: isDone ? last.session_id : (inIt.findLast(({ subtype }) => subtype === 'init')?.session_id ?? ''),
       texts: texts.length > 0 || last?.is_error ? texts : [last?.result ?? ''],
       thoughts: reply.flatMap(({ thinking }) => thinking || []),
       tools: Object.fromEntries(
@@ -172,6 +175,7 @@ describe.each(recordingsOf('claude-code'))('Claude Code $version', ({ cases }) =
   const reports = cases.flatMap(({ name, entries }) =>
     entries.flatMap(({ printed = '' }) => (printed.startsWith('## Context') ? [[name, printed] as const] : [])),
   );
+  if (reports.length === 0) throw new Error('No case has it write how full a session is');
 
   it('has each command of its own offered, or left out on purpose', async () => {
     // Any time that it said what it has, and that was nothing of its user's or of a folder's
@@ -198,7 +202,8 @@ describe.each(recordingsOf('claude-code'))('Claude Code $version', ({ cases }) =
     const rows = report.split('### ').flatMap((section) => {
       const [heading, ...lines] = section.split('\n');
       // One row says what is in them
-      return ['Memory Files', 'Skills'].includes(heading) ? [lines.filter((line) => line.startsWith('| ')).length - 1] : [];
+      const items = lines.filter((line) => line.startsWith('| ')).length - 1;
+      return heading === 'Estimated usage by category' || items < 0 ? [] : [items];
     });
     expect(lists.map(({ items }) => items.filter((item) => item.tokens > 0).length)).toEqual(rows);
   });

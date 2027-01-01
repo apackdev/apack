@@ -1,5 +1,5 @@
-// The recordings of the real agents (`npm run record:agents`), and the check that holds the fakes against them: each spec that has
-// a fake at work ends with it (`agentsAtWork`), and one that says what neither agent does is found out.
+// The recordings of the real agents (`npm run record:agents`), and the check that holds the fakes against them: each spec that
+// plays them by `agentsAtWork` ends with it, and one that says what neither agent does is found out.
 import { readdirSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -65,6 +65,15 @@ describe('what no real agent says, or takes', () => {
     ['what it prints', 'codex', { printed: '{"type":"turn.rumour"}' }, 'printed<turn.rumour>'],
   ])('is found out: %s, of %s', (_, agent, entry, what) => {
     expect(fictionIn([started(agent), { pid: 1, ...entry }])).toContain(`${agent} ${what}`);
+  });
+
+  it.each<[AgentId, string[], string]>([
+    ['claude-code', ['rumour', 'mcp', 'list'], 'rumour'],
+    ['claude-code', ['mcp', 'rumour'], 'mcp rumour'],
+    ['claude-code', ['--setting-sources', 'user', 'mcp', 'rumour'], 'mcp rumour'],
+    ['codex', ['rumour', '--json'], 'rumour'],
+  ])('is found out: a command of %s, %j', (agent, args, command) => {
+    expect(fictionIn([started(agent, ...args)])).toEqual([`${agent} started with ${command}`]);
   });
 
   it.each(AGENT_IDS)('is found out: an option of %s', (agent) => {

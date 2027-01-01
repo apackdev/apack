@@ -101,6 +101,20 @@ it('leaves the mark on what it is on as more comes, wherever that is then, and b
   expect([marked(), read()]).toEqual(['Cherry', 'Cherry']);
 });
 
+it('goes to the one it is told to begin at as that comes, unless the mark was put on another', async () => {
+  const { props } = await list({ items: FRUIT.slice(0, 2) });
+  const begins = { start: 'cherry', items: [FRUIT[2]!, ...FRUIT.slice(0, 2)] };
+  Object.assign(props, begins);
+  await settle();
+  expect([marked(), read()]).toEqual(['Cherry', 'Cherry']);
+  Object.assign(props, { start: undefined, items: FRUIT.slice(0, 2) });
+  await settle();
+  await press('ArrowDown');
+  Object.assign(props, begins);
+  await settle();
+  expect([marked(), read()]).toEqual(['Banana', 'Banana']);
+});
+
 it('begins again at its start once something else is typed, and from there on leaves the mark where it is put', async () => {
   const { props } = await list();
   await press('ArrowDown');
@@ -139,6 +153,7 @@ it('says so when there is nothing to list, and keeps Enter from the text', async
 it('is left with Escape, and by a press anywhere but in it', async () => {
   const { close, choose, back } = await list({ heading: 'Food' });
   await press('Escape');
+  expect(close.mock.calls).toEqual([['escape']]);
   const pressOn = (element: Element) => element.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
   pressOn(byRole('option', 'Cherry'));
   pressOn(document.querySelector('[role="presentation"]')!);
@@ -146,7 +161,7 @@ it('is left with Escape, and by a press anywhere but in it', async () => {
   expect(choose.mock.calls).toEqual([[FRUIT[2]]]);
   expect(close).toHaveBeenCalledOnce();
   pressOn(document.body);
-  expect(close).toHaveBeenCalledTimes(2);
+  expect(close.mock.calls).toEqual([['escape'], ['press']]);
 });
 
 it('stands over the place it is about, or under it when only there is room', async () => {

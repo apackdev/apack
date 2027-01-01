@@ -1,7 +1,7 @@
 // The one port between the SDK and the app it runs in: the resources a running app owns, bound once per
 // process. Behaviour over them (sends, logging, error reports, `services`) is SDK code.
 import { _bindEars, type AppEars, type CallReport } from '../ears/index.ts';
-import { setSecretValueMatcher } from '../utils/redact.ts';
+import { setSecretRedaction, type SecretRedaction } from '../utils/redact.ts';
 import type { RootEvents } from './root-events.ts';
 import type { AppDataService } from '../services/app-data.ts';
 import type { OnboardingService } from '../services/onboarding.ts';
@@ -31,14 +31,7 @@ export interface HostRuntimeServices {
   settings: SettingsAdmin;
 }
 
-/**
- * What log redaction asks whether a run of characters is one of the key values this process has used.
- * The host owns the values (its secrets store records each one it encrypts or decrypts) and binds
- * this; the SDK only reads it, so nothing can install its own and decide what counts as a secret.
- */
-export interface SecretRedaction {
-  matchesSecret(text: string, from: number, to: number): boolean;
-}
+export type { SecretRedaction };
 
 /** What each of the app's databases was asked while counting ran: the app's data, and the run history */
 export interface HostCallReports {
@@ -111,7 +104,7 @@ export function bindHost(runtime: HostRuntime): () => void {
     },
   });
   _bindEars(runtime.ears);
-  setSecretValueMatcher(runtime.redaction && ((text, from, to) => runtime.redaction!.matchesSecret(text, from, to)));
+  setSecretRedaction(runtime.redaction);
   return () => {
     if (generation === lifetime) released = true;
   };
@@ -124,7 +117,7 @@ export function unbindHost(): void {
   generation++;
   _setBackendHostPort(undefined);
   _bindEars(undefined);
-  setSecretValueMatcher(undefined);
+  setSecretRedaction(undefined);
 }
 
 /** @internal Whether an app is bound */

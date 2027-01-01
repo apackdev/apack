@@ -17,7 +17,7 @@ import { settingsOf } from '#generated/settings.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { threadQueries } from '#features/threads/be/repository/index.ts';
 import { agentsAtWork, inMode, toldTo } from './_support/agents-at-work.ts';
-import { AGENTS, askedIn, chatWith, permit, quietIn, reply, restartApp, scope, shownIn, type Chat } from './_support/chats.ts';
+import { AGENTS, askedIn, chatWith, permit, quietIn, readsLate, reply, restartApp, scope, shownIn, type Chat } from './_support/chats.ts';
 import { put } from './_support/named-programs.ts';
 
 const work = agentsAtWork();
@@ -203,6 +203,18 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       permit(asked);
       expect(await one.quiet()).toMatchObject({ state: 'done' });
     });
+  });
+
+  it('what a server wants of the user is no question yet: the chat says that it was asked and told no, and goes on', async () => {
+    const one = chat(free);
+    one.say('use mcp__asker__wants {} then say done');
+    expect(await one.quiet()).toMatchObject({ state: 'done', requests: [] });
+    const asked = `asker, a server that ${provider.name} uses, asked for something that the chat can't ask you yet`;
+    expect(one.shown()).toEqual([
+      'user: use mcp__asker__wants {} then say done',
+      'assistant: [ok] done',
+      `system: ⚠️ ${asked}, and was told no: Which name?`,
+    ]);
   });
 
   describe('a question', () => {
@@ -438,6 +450,18 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
   });
 });
 
+it('a plan that Claude Code made by itself is changed in a turn that plans, where the app was restarted before the answer', async () => {
+  const [{ provider }] = AGENTS;
+  const one = chatWith(work, provider, { permissionMode: 'acceptEdits' });
+  one.say('use EnterPlanMode {} then plan # A house then say built');
+  await one.asked();
+  await restartApp(work);
+  reply(await one.asked(), { kind: 'plan', decision: 'revise', words: 'plan # A shed then say built' });
+  const { request } = await one.asked();
+  expect(request).toMatchObject({ kind: 'plan' });
+  expect([one.turns(), modeOf(one.thread)]).toMatchObject([[{ state: 'stopped' }, { state: 'waiting' }], 'plan']);
+});
+
 describe('what is open once the thread is set to ask for as little as its agent can', () => {
   it.each([
     { ...AGENTS[0], left: ['dangerously two'], since: 'its settings alone had it ask for the other' },
@@ -453,6 +477,49 @@ describe('what is open once the thread is set to ask for as little as its agent 
     expect(await one.quiet()).toMatchObject({ state: 'done' });
     expect(askedLines(one)).toEqual(['asked: ✓ Approved — one', 'asked: ✓ Approved — dangerously two']);
     expect(one.shown().at(-1)).toBe('assistant: [ok] done');
+  });
+
+  it('is no command of several parts, which Claude Code would not ask about any more either', async () => {
+    const [{ provider, strict }] = AGENTS;
+    const one = chatWith(work, provider, strict);
+    one.say('run sleep 1; make it then say done');
+    await one.asked();
+    one.work('everything');
+    expect(one.turns()).toMatchObject([{ state: 'running' }]);
+    expect(await one.quiet()).toMatchObject({ state: 'done' });
+  });
+
+  /** Puts a chat in the mode that asks for nothing while it asks something, which it did before it reads of that */
+  async function askedTooEarly() {
+    const [{ provider, strict }] = AGENTS;
+    const read = readsLate(provider);
+    const one = chatWith(work, provider, strict);
+    one.say('wait go then run make it then say done');
+    await settles(() => expect(toldTo(work.agents)).toContain('wait go'));
+    one.work('everything');
+    work.agents.release('go');
+    const asked = await one.asked();
+    await read();
+    return { one, asked };
+  }
+  /** Keeps Claude Code from that mode, as a company may */
+  const forbid = () =>
+    put({ [path.join(process.env.CLAUDE_CONFIG_DIR!, 'settings.json')]: { permissions: { disableBypassPermissionsMode: 'disable' } } });
+
+  it('is not what Claude Code asked before it read of that, once it goes by it', async () => {
+    const { one } = await askedTooEarly();
+    expect(one.turns()).not.toMatchObject([{ state: 'waiting' }]);
+    expect(await one.quiet()).toMatchObject({ state: 'done' });
+    expect(askedLines(one)).toEqual(['asked: ✓ Approved — make it']);
+  });
+
+  it('is that too where it may not go by it', async () => {
+    await forbid();
+    const { one, asked } = await askedTooEarly();
+    expect(one.shown()).toContainEqual(expect.stringMatching(/^system: ⚠️ Claude Code can't work in “Everything” here/));
+    expect(one.turns()).toMatchObject([{ state: 'waiting' }]);
+    permit(asked, false);
+    expect(await one.quiet()).toMatchObject({ state: 'stopped' });
   });
 
   it('is all of it where the thread is set to anything else', async () => {
@@ -471,8 +538,7 @@ describe('what is open once the thread is set to ask for as little as its agent 
 
   it('is all of it where the thread was set to that before, and its agent can not go by it for its goal', async () => {
     const [{ provider }] = AGENTS;
-    const forbidden = { permissions: { disableBypassPermissionsMode: 'disable' } };
-    await put({ [path.join(process.env.CLAUDE_CONFIG_DIR!, 'settings.json')]: forbidden });
+    await forbid();
     const one = chatWith(work, provider, inMode(provider, 'everything'));
     transact(() => changeSession(one.session().id, { goal: { text: 'It is made', state: 'active', turns: 0 } }));
     one.say('run make it then say GOAL_MET');
@@ -547,6 +613,16 @@ describe('what is read and fetched', () => {
     expect(left.request).toMatchObject({ about: 'https://example.org' });
     permit(left);
     expect(await one.quiet()).toMatchObject({ state: 'done' });
+  });
+
+  it('is not asked about again in the thread that was allowed it, whatever signs are in it', async () => {
+    const one = chatWith(work, provider, edits);
+    one.say(String.raw`run make \(it\) then say done`);
+    permitAll(await one.asked());
+    await one.quiet();
+    one.say(String.raw`run make \(it\) then say done again`);
+    await settles(() => expect(one.turns().at(-1)!.state).not.toBe('running'));
+    expect(one.turns()).toMatchObject([{ state: 'done' }, { state: 'done' }]);
   });
 
   it('is allowed for the thread over a restart of the app, whichever turn asked for it', async () => {

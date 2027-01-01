@@ -15,6 +15,7 @@ import type {
   TurnEnd,
   TurnInput,
   TurnSink,
+  WantedByServer,
 } from '#features/agents/be/provider.ts';
 import { agentProviders } from '#features/agents/be/providers/index.ts';
 import { settingsOf } from '#features/agents/be/settings-schema.ts';
@@ -168,6 +169,8 @@ export interface HeardTurn {
   states: string[];
   changed: string[];
   withdrawn: string[];
+  /** What a server wanted of its user and was told no */
+  unasked: WantedByServer[];
   /** Each time it said why nothing comes for now, and nothing where it went on */
   delays: Array<TurnDelay | undefined>;
   usage: Parameters<TurnSink['usage']>[0];
@@ -190,7 +193,7 @@ type TurnOver = Partial<Omit<TurnInput, 'settings'>> & { settings?: Record<strin
 export const PIXEL = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 
 /** What a session or a turn has where nothing is said of it */
-export const PLAIN_SESSION = { trustsRepository: true, addDirs: [], filesAlone: [], allowedTools: [] };
+export const PLAIN_SESSION = { trustsRepository: true, trustsChanges: true, addDirs: [], filesAlone: [], allowedTools: [] };
 export const PLAIN_TURN = { ...PLAIN_SESSION, composed: false, images: [], files: [] };
 
 /** What an agent is set to that is put in one of its modes, which is named by its id */
@@ -225,6 +228,7 @@ export function listener(): { heard: Omit<HeardTurn, 'running'>; sink: TurnSink 
     states: [],
     changed: [],
     withdrawn: [],
+    unasked: [],
     delays: [],
     usage: {},
     late: [],
@@ -274,6 +278,7 @@ export function listener(): { heard: Omit<HeardTurn, 'running'>; sink: TurnSink 
         wake();
       }),
       withdrawn: onTime('withdrawn', (id) => heard.withdrawn.push(id)),
+      unasked: onTime('unasked', (wanted) => heard.unasked.push(wanted)),
       delayed: onTime('delayed', (by) => {
         if (by || heard.delays.at(-1)) heard.delays.push(by);
       }),

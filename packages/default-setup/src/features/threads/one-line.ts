@@ -5,11 +5,15 @@ const SIGN = /\\([!-/:-@[-`{-~])|&(lt|gt);/g;
 /** The same, and space, with its `&nbsp;` for an empty line */
 const SIGN_OR_SPACE = new RegExp(`${SIGN.source}|(?:\\s|&nbsp;)+`, 'g');
 
+/** Code, in which every sign is what was typed. A backtick that begins none has a backslash before it */
+const CODE = /(?<ticks>`+)(?!`)[\s\S]*?(?<!`)\k<ticks>(?!`)/;
+const CODE_OR_SIGN = new RegExp(`${CODE.source}|${SIGN.source}`, 'g');
+
 const signOf = (sign?: string, name?: string): string | undefined => sign ?? (name && (name === 'lt' ? '<' : '>'));
 
 /** What was typed for a message, sign by sign, for what takes it exactly, such as the name of a folder */
 export const asTyped = (markdown: string): string =>
-  markdown.replace(SIGN, (_written, sign?: string, name?: string) => signOf(sign, name)!);
+  markdown.replace(CODE_OR_SIGN, (written, _ticks, sign?: string, name?: string) => signOf(sign, name) ?? written);
 
 /**
  * What a message says, in one line, as a label or a name has it: with the words alone of what it refers to, and without

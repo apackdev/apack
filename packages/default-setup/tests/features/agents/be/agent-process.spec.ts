@@ -1,8 +1,8 @@
 // The process an agent is, with Node standing in for the CLI: how each way it can end reaches whoever started it
-import { mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { dirname, join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { describeEnd, runAgent, startAgent, type AgentProcess } from '#features/agents/be/agent-process.ts';
 import type { AgentIdentity } from '#features/agents/be/programs.ts';
 import { settingsOf } from '#generated/settings.ts';
@@ -107,6 +107,66 @@ describe('an agent run once', () => {
     const reason = new Error('the user closed the panel');
     stopping.abort(reason);
     await expect(run).rejects.toBe(reason);
+  });
+});
+
+describe('an agent that npm installed on Windows', () => {
+  const START = ['@ECHO off', 'GOTO start', ':find_dp0', 'SET dp0=%~dp0', 'EXIT /b', ':start', 'SETLOCAL', 'CALL :find_dp0'];
+  /** What npm puts there for a program, and for a file of JavaScript */
+  const FOR_A_PROGRAM = [...START, '"%dp0%\\node_modules\\tool\\bin\\tool.exe"   %*', ''];
+  const FOR_JAVASCRIPT = [
+    ...START,
+    '',
+    'IF EXIST "%dp0%\\node.exe" (',
+    '  SET "_prog=%dp0%\\node.exe"',
+    ') ELSE (',
+    '  SET "_prog=node"',
+    '  SET PATHEXT=%PATHEXT:;.JS;=;%',
+    ')',
+    '',
+    'endLocal & goto #_undefined_# 2>NUL || title %COMSPEC% & "%_prog%"  "%dp0%\\node_modules\\tool\\bin\\tool.js" %*',
+    '',
+  ];
+
+  /** Puts that there as the agent, and answers the folder of what it starts */
+  async function install(script: string[], mode = 0o600): Promise<string> {
+    const folder = await mkdtemp(join(tmpdir(), 'npm-'));
+    onTestFinished(() => rm(folder, { recursive: true }));
+    const bin = join(folder, 'node_modules', 'tool', 'bin');
+    await mkdir(bin, { recursive: true });
+    await writeFile(join(folder, 'tool.cmd'), script.join('\r\n'), { mode });
+    settingsOf('agents').set({ path: ['agents', 'node'], value: { program: join(folder, 'tool.cmd') } });
+    return bin;
+  }
+
+  it('is the program that is named there, and is told what it is to be, whatever a shell would make of that', async () => {
+    await symlink(process.execPath, join(await install(FOR_A_PROGRAM), 'tool.exe'));
+    await expect(runAgent(node, ['-p', '"a & b > c"'])).resolves.toBe('a & b > c');
+  });
+
+  it('is the JavaScript that is named there, by the Node beside it where there is one', async () => {
+    const bin = await install(FOR_JAVASCRIPT);
+    await writeFile(join(bin, 'tool.js'), 'console.log(JSON.stringify([process.argv0, ...process.argv.slice(2)]))');
+    const told = ['--say', 'a & b "c" %PATH%'];
+    await expect(runAgent(node, told).then(JSON.parse)).resolves.toEqual(['node', ...told]);
+    const talkedTo = await startAgent(node, told, {});
+    expect(await allOf(talkedTo.lines)).toEqual([['node', ...told]]);
+
+    const beside = join(dirname(dirname(dirname(bin))), 'node.exe');
+    await symlink(process.execPath, beside);
+    await expect(runAgent(node, told).then(JSON.parse)).resolves.toEqual([beside, ...told]);
+  });
+
+  it('is none where a script of somebody else names nothing that can be started', async () => {
+    await install(['@ECHO off', 'wsl tool %*']);
+    await expect(runAgent(node, [])).rejects.toThrow(
+      /tool\.cmd" doesn't say which program it starts\. Set that one in Settings → Agents\./,
+    );
+  });
+
+  it.skipIf(process.getuid?.() === 0)('is told of as one that is not there, where it may not be read', async () => {
+    await install(FOR_A_PROGRAM, 0o000);
+    await expect(runAgent(node, [])).rejects.toThrow("Node wasn't found at");
   });
 });
 

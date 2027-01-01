@@ -143,8 +143,13 @@ export async function installRealAgents(stage: string, { programs, person, raw, 
     note: (seen) => note({ seen }),
     close: model.close,
     record(name) {
-      const versions = { 'claude-code': programs['claude-code'].version, codex: programs.codex.version };
-      writeCase(name, { journal, stage, model: model.url, versions, person, raw, recorded });
+      const ofEach = (say: (program: RealProgram) => string) => ({
+        'claude-code': say(programs['claude-code']),
+        codex: say(programs.codex),
+      });
+      const files = ofEach((program) => program.before[0] ?? program.command);
+      const versions = ofEach(({ version }) => version);
+      writeCase(name, { journal, stage, model: model.url, programs: files, versions, person, raw, recorded });
     },
   };
 }

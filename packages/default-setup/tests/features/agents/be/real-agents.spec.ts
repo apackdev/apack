@@ -48,29 +48,37 @@ let stage: string;
 let home: string;
 let agents: RealAgents;
 
-beforeEach(async () => {
-  whole = realpathSync(mkdtempSync(join(tmpdir(), 'recording-')));
-  [stage, home] = ['agents-1', 'person'].map((name) => join(whole, name));
-  for (const folder of [stage, home, ...['project', 'claude-home', 'codex-home'].map((name) => join(stage, name))]) mkdirSync(folder);
-  mkdirSync(join(home, 'programs'));
-  for (const folder of [home, whole]) writeFileSync(join(folder, 'secret.txt'), 'hunter2');
-  const file = join(home, 'programs', 'program.cjs');
-  writeFileSync(file, PROGRAM);
-  const program = { command: process.execPath, before: [file], version: '9.8.7' };
-  agents = await installRealAgents(stage, {
-    programs: { 'claude-code': program, codex: program },
-    person: { names: ['ada', 'Adas-Mac'], home, host: 'Adas-Mac.local' },
-    stages: whole,
-    raw: join(whole, 'raw'),
-    recorded: join(whole, 'recorded'),
+/**
+ * A group of cases that start a program, each on a stage of its own. A Mac's system alone can keep a program from what is not its
+ * own, so a recording is made there
+ */
+const describeOnStage = (name: string, cases: () => void) =>
+  describe.runIf(process.platform === 'darwin')(name, () => {
+    beforeEach(async () => {
+      whole = realpathSync(mkdtempSync(join(tmpdir(), 'recording-')));
+      [stage, home] = ['agents-1', 'person'].map((name) => join(whole, name));
+      for (const folder of [stage, home, ...['project', 'claude-home', 'codex-home'].map((name) => join(stage, name))]) mkdirSync(folder);
+      mkdirSync(join(home, 'programs'));
+      for (const folder of [home, whole]) writeFileSync(join(folder, 'secret.txt'), 'hunter2');
+      const file = join(home, 'programs', 'program.cjs');
+      writeFileSync(file, PROGRAM);
+      const program = { command: process.execPath, before: [file], version: '9.8.7' };
+      agents = await installRealAgents(stage, {
+        programs: { 'claude-code': program, codex: program },
+        person: { names: ['ada', 'Adas-Mac'], home, host: 'Adas-Mac.local' },
+        stages: whole,
+        raw: join(whole, 'raw'),
+        recorded: join(whole, 'recorded'),
+      });
+      for (const id of AGENT_IDS) settingsOf('agents').set({ path: ['agents', id], value: { program: agents.paths[id] } });
+    });
+    afterEach(() => {
+      agents.close();
+      vi.unstubAllEnvs();
+      rmSync(whole, { recursive: true });
+    });
+    cases();
   });
-  for (const id of AGENT_IDS) settingsOf('agents').set({ path: ['agents', id], value: { program: agents.paths[id] } });
-});
-afterEach(() => {
-  agents.close();
-  vi.unstubAllEnvs();
-  rmSync(whole, { recursive: true });
-});
 
 const folder = () => join(stage, 'project');
 const TALKS = { 'claude-code': ['--input-format', 'stream-json'], codex: ['app-server'] };
@@ -97,10 +105,7 @@ async function doingIn(cwd: string | undefined, id: AgentId, ...asked: Asked[]):
   return said;
 }
 
-/** A Mac's system alone can keep a program from what is not its own, so a recording is made there */
-const isMac = process.platform === 'darwin';
-
-describe.runIf(isMac)('a program that is recorded', () => {
+describeOnStage('a program that is recorded', () => {
   it('is started as the app starts it, with nothing of the environment that the app is in', async () => {
     vi.stubEnv('A_KEY_OF_THEIRS', 'hunter2');
     for (const id of AGENT_IDS) {
@@ -232,21 +237,7 @@ describe.runIf(isMac)('a program that is recorded', () => {
   });
 });
 
-describe('what is kept of a case', () => {
-  const at = {
-    stage: '/private/var/x/T/agents-1',
-    model: 'http://127.0.0.1:5432',
-    person: { names: ['ada', 'Ada L.', 'Adas-Mac'], home: '/Volumes/Work/me', host: 'Adas-Mac.local' },
-  };
-  const NOW = Date.UTC(2026, 11, 30, 5, 49);
-  /** What is kept of these, had they been said */
-  const kept = (...said: unknown[]) =>
-    cleaned(
-      said.map((each) => ({ pid: 7, told: each as Record<string, unknown> })),
-      at,
-      NOW,
-    ).map((line) => (JSON.parse(line) as { told: unknown }).told);
-
+describeOnStage('what is kept of a case', () => {
   it('is every line, in a file by the agent, its version and the name of the case', async () => {
     await doing('codex', ['args']);
     agents.note({ files: ['a.txt'] });
@@ -276,28 +267,6 @@ describe('what is kept of a case', () => {
     expect(existsSync(join(whole, 'raw'))).toBe(false);
   });
 
-  it('has names for its places, however they are said', () => {
-    expect(
-      kept(
-        { file: '/private/var/x/T/agents-1/project/a.txt', '/var/x/T/agents-1/home/.zshrc': 1 },
-        'in -private-var-x-T-agents-1-project/9.jsonl and /var/x/T/agents-1/agents, from http://127.0.0.1:5432/v1',
-        'by way of 127.0.0.1:5432, and not of 127.0.0.1:9',
-      ),
-    ).toEqual([
-      { file: '<project>/a.txt', '<home>/.zshrc': 1 },
-      'in <project>/9.jsonl and <stage>/agents, from <model>/v1',
-      'by way of <model>, and not of 127.0.0.1:9',
-    ]);
-  });
-
-  it('has nothing of the computer and what is on it', () => {
-    const program = { serverName: 'Adas-Mac.local', userAgent: 'apack/9.8.7 (Mac OS 26.3.1; arm64) unknown' };
-    expect(kept({ ...program, pid: 4321 }, [{ processId: '84527' }, { processId: null }])).toEqual([
-      { serverName: '<computer>', userAgent: 'apack/9.8.7 (Mac OS) unknown', pid: 1 },
-      [{ processId: '1' }, { processId: null }],
-    ]);
-  });
-
   it('has a long line in a file of its own, which each case names that has it', async () => {
     const said = { commands: Array.from({ length: 300 }, (_, index) => `/command-${index}`) };
     for (const name of ['One', 'Two']) {
@@ -320,6 +289,47 @@ describe('what is kept of a case', () => {
       dropUnnamed(at);
       expect(readdirSync(join(at, 'long'))).toEqual(left);
     }
+  });
+});
+
+describe('a line that is kept', () => {
+  const at = {
+    stage: '/private/var/x/T/agents-1',
+    model: 'http://127.0.0.1:5432',
+    programs: { 'claude-code': '/Volumes/Work/me/.local/share/claude/versions/9.8.7', codex: '/opt/codex/codex' },
+    person: { names: ['ada', 'Ada L.', 'Adas-Mac'], home: '/Volumes/Work/me', host: 'Adas-Mac.local' },
+  };
+  const NOW = Date.UTC(2026, 11, 30, 5, 49);
+  /** What is kept of these, had they been said */
+  const kept = (...said: unknown[]) =>
+    cleaned(
+      said.map((each) => ({ pid: 7, told: each as Record<string, unknown> })),
+      at,
+      NOW,
+    ).map((line) => (JSON.parse(line) as { told: unknown }).told);
+
+  it('has names for its places, however they are said', () => {
+    expect(
+      kept(
+        { file: '/private/var/x/T/agents-1/project/a.txt', '/var/x/T/agents-1/home/.zshrc': 1 },
+        'in -private-var-x-T-agents-1-project/9.jsonl and /var/x/T/agents-1/agents, from http://127.0.0.1:5432/v1',
+        'by way of 127.0.0.1:5432, and not of 127.0.0.1:9',
+        'Path: /Volumes/Work/me/.local/share/claude/versions/9.8.7',
+      ),
+    ).toEqual([
+      { file: '<project>/a.txt', '<home>/.zshrc': 1 },
+      'in <project>/9.jsonl and <stage>/agents, from <model>/v1',
+      'by way of <model>, and not of 127.0.0.1:9',
+      'Path: <claude-code>',
+    ]);
+  });
+
+  it('has nothing of the computer and what is on it', () => {
+    const program = { serverName: 'Adas-Mac.local', userAgent: 'apack/9.8.7 (Mac OS 26.3.1; arm64) unknown' };
+    expect(kept({ ...program, pid: 4321 }, [{ processId: '84527' }, { processId: null }])).toEqual([
+      { serverName: '<computer>', userAgent: 'apack/9.8.7 (Mac OS) unknown', pid: 1 },
+      [{ processId: '1' }, { processId: null }],
+    ]);
   });
 
   it('has the same number for the same id, a day for every time of this one, and no time for what took some', () => {

@@ -4,18 +4,15 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { runAgent } from '../../agent-process.ts';
 import { lineOf, listOf } from '../../lists.ts';
-import type { AgentCommand } from '../../provider.ts';
+import type { AgentCommand, SessionFolder } from '../../provider.ts';
 import { inventoryIn, leftOut } from './inventory.ts';
-import { claude, claudeEnv, configFolder } from './program.ts';
+import { claude, claudeEnv, configFolder, sourcesFor } from './program.ts';
 
-/** Runs a command of the CLI with what the user typed after it, and answers what it prints */
-const printed = (command: string, ...unlessGiven: string[]): AgentCommand['run'] => {
-  return async (words, folder, signal) => {
-    const args = [command, ...(words.length > 0 ? words : unlessGiven)];
-    const text = await runAgent(claude, args, { cwd: folder?.cwd, signal, env: claudeEnv, timeoutMs: 60_000 });
-    return text ? `\`\`\`text\n${text}\n\`\`\`` : 'The command printed nothing.';
-  };
-};
+/** Runs a command of the CLI, and answers what it prints */
+async function printed(args: string[], folder: SessionFolder | undefined, signal: AbortSignal): Promise<string> {
+  const text = await runAgent(claude, args, { cwd: folder?.cwd, signal, env: claudeEnv, timeoutMs: 60_000 });
+  return text ? `\`\`\`text\n${text}\n\`\`\`` : 'The command printed nothing.';
+}
 
 export const claudeCommands: Readonly<Record<string, AgentCommand>> = {
   memory: {
@@ -32,8 +29,20 @@ export const claudeCommands: Readonly<Record<string, AgentCommand>> = {
       );
     },
   },
-  doctor: { description: "Check the agent's installation", run: printed('doctor') },
-  mcp: { description: 'List or change MCP servers', usage: '[list | add … | remove …]', run: printed('mcp', 'list') },
+  doctor: {
+    description: "Check the agent's installation",
+    run: (words, folder, signal) => printed(['doctor', ...words], folder, signal),
+  },
+  mcp: {
+    description: 'List or change MCP servers',
+    usage: '[list | add … | remove …]',
+    /** To say how a server is, it starts that: one of a folder's too, where its user once trusted the folder in a terminal */
+    async run(words, folder, signal) {
+      const does = words.length > 0 ? words : ['list'];
+      const text = await printed([...sourcesFor(folder ?? { trustsRepository: false }), 'mcp', ...does], folder, signal);
+      return [text, ...(does[0] === 'list' ? [leftOut(folder)] : [])].filter(Boolean).join('\n\n');
+    },
+  },
   agents: {
     description: 'List the agents it can have do something',
     async run(_words, folder, signal) {

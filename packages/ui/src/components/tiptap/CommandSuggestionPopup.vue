@@ -4,6 +4,7 @@
     :editor="editor"
     :at="COMMAND_TRIGGER_POS"
     :items="items"
+    :start="named?.id"
     label="Commands"
     none="No matching commands"
     :note="note"
@@ -42,13 +43,18 @@ const items = computed(() => {
     .sort((one, other) => one.rank - other.rank);
 });
 
+/** The one whose name is typed in full */
+const named = computed(() => items.value.find(({ rank }) => rank === 0));
+
 function choose({ command }: { command: SlashCommand }) {
   const end = COMMAND_TRIGGER_POS + '/'.length + suggestion.value.query.length;
   const tr = props.editor.state.tr.insertText(`/${command.name} `, COMMAND_TRIGGER_POS, end);
   props.editor.view.dispatch(tr.setMeta(commandSuggestionKey, { query: '', selectedCommand: command }));
 }
 
-function close() {
-  props.editor.view.dispatch(closeCommands(props.editor.state));
+/** A press elsewhere, as on the button that sends the message, is no word against a name that stands there in full */
+function close(by: 'escape' | 'press') {
+  if (by === 'press' && named.value) choose(named.value);
+  else props.editor.view.dispatch(closeCommands(props.editor.state));
 }
 </script>

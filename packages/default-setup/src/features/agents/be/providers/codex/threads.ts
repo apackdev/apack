@@ -36,52 +36,62 @@ export async function openThread(server: AppServer, session: SessionInput, sink:
 }
 
 async function startThread(server: AppServer, session: SessionInput): Promise<RunningThread> {
-  const options = await optionsOf(server, session);
-  return opened(server, options, await server.request('thread/start', { ...options, cwd: session.cwd }), true);
+  const opening = await openingOf(server, session);
+  return opened(server, opening, await server.request('thread/start', { ...opening.options, cwd: session.cwd }), true);
 }
 
 /** The session's thread, open on its settings. Rejects where Codex no longer has it */
 export async function reopenThread(server: AppServer, session: SessionAt): Promise<RunningThread> {
-  const options = await optionsOf(server, session);
+  const opening = await openingOf(server, session);
   const open = server.open.get(session.ref);
-  if (open?.openedOn === openedOn(options)) return { id: session.ref, model: open.model, isNew: false };
+  if (open?.openedOn === opening.openedOn) return { id: session.ref, model: open.model, isNew: false };
   // A thread that is open keeps what it was opened with, so what has changed since is given to a copy, which goes on
   // in its place
-  if (open) return copyThread(server, session, options);
-  return opened(server, options, await server.request('thread/resume', { ...options, threadId: session.ref, excludeTurns: true }), false);
+  if (open) return copyThread(server, session, opening);
+  const answer = await server.request('thread/resume', { ...opening.options, threadId: session.ref, excludeTurns: true });
+  return opened(server, opening, answer, false);
 }
 
-/** A copy of the session's thread, open on `options`, which ends with the turn called `lastTurnId` where that is given */
+/** A copy of the session's thread, opened so, which ends with the turn called `lastTurnId` where that is given */
 async function copyThread(
   server: AppServer,
   { ref: threadId, cwd }: SessionAt,
-  options: ThreadOptions,
+  opening: Opening,
   lastTurnId?: string,
 ): Promise<RunningThread> {
   const upTo = lastTurnId !== undefined && { lastTurnId };
-  const answer = await server.request('thread/fork', { ...options, threadId, cwd, excludeTurns: true, ...upTo });
-  const copy = opened(server, options, answer, false);
+  const answer = await server.request('thread/fork', { ...opening.options, threadId, cwd, excludeTurns: true, ...upTo });
+  const copy = opened(server, opening, answer, false);
   server.usage.copied(copy.id, lastTurnId ?? threadId);
   return copy;
 }
 
 /**
- * A copy of the session's thread that ends with the last turn it is to keep. Codex copies what it wrote down as the thread went
- * on, so one that ends before the thread was shortened has all that was said by then, and nothing of the summary
+ * A copy of the session's thread that ends before the first turn that goes, and has all of it where none does: so with what was
+ * said in it elsewhere until then, as in a terminal. Codex copies what it wrote down as the thread went on, so one that ends
+ * before the thread was shortened has all that was said by then, and nothing of the summary
  */
-export async function forkThread(session: SessionAt, { kept, dropped }: SessionCut): Promise<SessionLeft | undefined> {
-  // One of the app's turns may be several of Codex's: a plan, what was changed of it, and doing it
-  const last = kept.at(-1)?.split(',').at(-1);
-  if (dropped.length > 0 && last === undefined) return undefined;
+export async function forkThread(session: SessionAt, cut: SessionCut): Promise<SessionLeft | undefined> {
+  const drops = cut.dropped.length > 0;
+  if (drops && cut.kept.length === 0) return undefined;
   const server = await connect();
   try {
-    // With nothing to drop it is all of it, with what was said in it elsewhere
-    const options = await optionsOf(server, session);
-    const { id } = await copyThread(server, session, options, dropped.length > 0 ? last : undefined);
-    return { ref: id, kept };
+    const last = drops ? await lastOf(server, session.ref, cut) : undefined;
+    const { id } = await copyThread(server, session, await openingOf(server, session), last);
+    return { ref: id, kept: cut.kept };
   } catch (error) {
     return noneWhereGone(error);
   }
+}
+
+/** The turn that a thread ends with once it is cut */
+async function lastOf(server: AppServer, threadId: string, { kept, dropped }: SessionCut): Promise<string | undefined> {
+  // One of the app's turns may be several of Codex's: a plan, what was changed of it, and doing it
+  const namesOf = (turns: string[]) => turns.flatMap((turn) => turn.split(','));
+  const [last, goes] = [namesOf(kept).at(-1)!, namesOf(dropped)];
+  const { thread } = await server.request('thread/read', { threadId, includeTurns: true });
+  const turns = (thread.turns ?? []).map(({ id }) => id);
+  return turns[Math.max(turns.indexOf(last), turns.findIndex((id) => goes.includes(id)) - 1)] ?? last;
 }
 
 export async function listThreads({ cwd, limit }: { cwd?: string; limit: number }): Promise<SessionSummary[]> {
@@ -128,11 +138,20 @@ export async function renameThread(ref: string, title: string): Promise<void> {
 
 // ─── What it says of them ────────────────────────────────────────────────────
 
-async function optionsOf(server: AppServer, session: SessionInput): Promise<ThreadOptions> {
+interface Opening {
+  options: ThreadOptions;
+  /**
+   * What a thread takes only as it is opened, of its options and of what the files of a repository hold. The rest is a turn's too,
+   * and goes with each
+   */
+  openedOn: string;
+}
+
+async function openingOf(server: AppServer, session: SessionInput): Promise<Opening> {
   const { settings, instructions } = session;
-  const { projects, approvalPolicy } = await trustFor(server, session);
+  const { projects, approvalPolicy, files } = await trustFor(server, session);
   const { model, sandbox, approvals, webSearch } = settings() as unknown as CodexSettings;
-  return {
+  const options = {
     ...(model && { model }),
     sandbox,
     ...(approvalPolicy !== undefined && { approvalPolicy }),
@@ -140,14 +159,11 @@ async function optionsOf(server: AppServer, session: SessionInput): Promise<Thre
     config: { web_search: webSearch, ...(projects && { projects }) },
     ...(instructions && { developerInstructions: instructions }),
   };
+  return { options, openedOn: JSON.stringify([options.config, instructions, files]) };
 }
 
-/** What of its options a thread takes only as it is opened. The rest is a turn's too, and goes with each */
-const openedOn = ({ config, developerInstructions }: ThreadOptions) => JSON.stringify([config, developerInstructions]);
-
-function opened(server: AppServer, options: ThreadOptions, answer: ThreadOpened, isNew: boolean): RunningThread {
-  const { model, thread } = answer;
-  server.open.set(thread.id, { openedOn: openedOn(options), model });
+function opened(server: AppServer, { openedOn }: Opening, { model, thread }: ThreadOpened, isNew: boolean): RunningThread {
+  server.open.set(thread.id, { openedOn, model });
   return { id: thread.id, model, isNew };
 }
 

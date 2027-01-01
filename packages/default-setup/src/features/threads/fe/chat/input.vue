@@ -241,7 +241,7 @@ const history = useSentHistory(write);
 
 /** The list of what it can begin with is open */
 const isLookingForCommand = ref(false);
-const { commands, note, chatCommandIn, saidBy } = useSlashCommands(
+const { commands, note, chatCommandCalled, saidBy } = useSlashCommands(
   () => props.where,
   () => isLookingForCommand.value,
   () => models.value.models.find(({ id }) => id === props.chosen?.model)?.efforts ?? [],
@@ -281,19 +281,22 @@ function clear() {
 
 function submit() {
   const { editor } = field.value ?? {};
-  if (!editor || (!text.value.trim() && !isAnyAttached.value)) return;
+  const written = text.value.trim();
+  if (!editor || (!written && !isAnyAttached.value)) return;
 
   const begins = commandIn(editor);
-  const command = chatCommandIn(begins);
-  if (!begins || !command) return void sayWritten(saidBy(text.value.trim(), begins));
+  // Also where the list of them was closed on its name. An agent may know that one too, and do something else for it
+  const command = chatCommandCalled(begins?.command.name ?? /^\/(\S+)$/.exec(written)?.[1]);
+  if (!command) return void sayWritten(saidBy(written, begins));
+  const words = begins?.text ?? '';
   if (command === 'new' || command === 'clear') {
     // What follows its name stays, with what is attached, for the chat that starts
-    write(begins.text);
+    write(words);
     emit('start-anew');
-  } else if (command === 'plan' && begins.text) {
+  } else if (command === 'plan' && words) {
     const mode = choices.modeToPlanIn();
-    if (mode !== undefined) void sayWritten({ text: begins.text, mode, context: [] });
-  } else if (choices.carryOut(command, asTyped(begins.text))) clear();
+    if (mode !== undefined) void sayWritten({ text: words, mode, context: [] });
+  } else if (choices.carryOut(command, asTyped(words))) clear();
 }
 
 /** Says what is written, which is there again where that could not be said */

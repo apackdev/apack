@@ -26,7 +26,7 @@ import {
 } from './requests.ts';
 import { modeCalled, modeOfItsOwn, withGrants, withSettings } from './session-settings.ts';
 import { cancelQueued, goOnWith, settleTurn, startTurn, stopTurn } from './turn.ts';
-import type { AgentRequest, PermissionRequest, PlanRequest, RequestAnswer } from './types.ts';
+import type { AgentRequest, PermissionRequest, PlanRequest, RepositoryRequest, RequestAnswer } from './types.ts';
 import type { AgentSession } from '../entities.ts';
 
 export interface AnswerArgs {
@@ -57,7 +57,7 @@ function act(asked: AskedOfUser, response: RequestAnswer): Answered {
     return {};
   }
   if (request.kind === 'repository' && response.kind === 'repository') {
-    if (response.trusted) trust(request.repository);
+    if (response.trusted) trust(request);
     else workWithout(asked, request.repository);
     return {};
   }
@@ -92,7 +92,7 @@ function modeToCarryOut(session: AgentSession, { mode }: PlanRequest, chosen: st
 
 /** Allows what a turn still asks, where something else the user did settles it */
 export function allowOpen(turn: IdOf, isSettled: (request: PermissionRequest) => boolean): void {
-  for (const { messageId, blockId } of turnById(turn)!.requests) {
+  for (const { messageId, blockId } of turnById(turn)?.requests ?? []) {
     const asked = findOpenRequest(messageId, blockId);
     if (asked?.request.kind !== 'permission' || !isSettled(asked.request)) continue;
     act(asked, { kind: 'permission', choice: asked.request.choices.find(({ allows }) => allows)!.id });
@@ -110,10 +110,15 @@ function workIn({ turn, open }: AskedOfUser, answer: Extract<RequestAnswer, { ki
   startTurn(turn.id);
 }
 
-/** Has a repository be trusted, for Git as for every agent, and each turn that waits for that start */
-function trust(repository: string): void {
-  rememberTrust(repository);
+/** Has a repository be trusted, for Git as for every agent, but where nobody could see what Git runs there */
+function trust({ repository, gitUnseen }: RepositoryRequest): void {
+  rememberTrust(repository, { gitUnseen });
   afterCommit(() => tell('code', { type: 'CHECK_FOR_EXTERNAL_CHANGES' }));
+  startTrusted(repository);
+}
+
+/** Starts each turn that waits for a repository to be trusted, once it is */
+export function startTrusted(repository: string): void {
   for (const turn of turnsIn('waiting')) {
     for (const { messageId, blockId } of turn.requests) {
       const asked = findOpenRequest(messageId, blockId);
@@ -149,9 +154,16 @@ function carryOutAfresh(session: IdOf, { plan }: PlanRequest): IdOf {
 function takeUpAgain({ turn, open, request }: AskedOfUser, response: RequestAnswer): void {
   settleRequest(turn, open, response);
   settleTurn(turnById(turn.id)!, { outcome: 'stopped' });
-  const next = addTurn({ thread: turn.thread, session: turn.session, state: 'queued', requests: [], text: inWords(request, response) });
-  const allowed = request.kind === 'permission' && response.kind === 'permission' && { ...request, choice: response.choice };
-  startTurn(next, allowed ? { allowed } : {});
+  const next = addTurn({
+    thread: turn.thread,
+    session: turn.session,
+    state: 'queued',
+    requests: [],
+    text: inWords(request, response),
+    ...(request.kind === 'permission'
+      && response.kind === 'permission' && { allowed: { tool: request.tool, input: request.input, choice: response.choice } }),
+  });
+  startTurn(next);
 }
 
 /** An answer as an agent is told it that no longer waits for it */

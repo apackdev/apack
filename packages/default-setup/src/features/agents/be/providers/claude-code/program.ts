@@ -12,14 +12,7 @@ export const claude: AgentIdentity = {
     command: 'claude',
     places: {
       win32: ['~/.local/bin/claude.exe', '%LOCALAPPDATA%/Programs/claude-code/claude.exe', '%APPDATA%/npm/claude.cmd'],
-      unix: [
-        '~/.local/bin/claude',
-        '/opt/homebrew/bin/claude',
-        '/usr/local/bin/claude',
-        '~/.nvm/versions/node/*/bin/claude',
-        // Where nothing installs it any more. What is left there gets no updates
-        '~/.claude/local/claude',
-      ],
+      unix: ['~/.local/bin/claude', '/opt/homebrew/bin/claude', '/usr/local/bin/claude', '~/.nvm/versions/node/*/bin/claude'],
     },
     oldest: '2.1.335',
     install: 'npm install -g @anthropic-ai/claude-code',
@@ -47,6 +40,15 @@ export const STREAMING = [
 
 /** What it is told first in one. It answers with what it has where it was started (`Inventory`) */
 export const INITIALIZE = { type: 'control_request', request_id: 'initialize', request: { subtype: 'initialize', hooks: {} } };
+
+/**
+ * The same, for one that is to ask before it goes by what changed of its settings or its skills. It is to be told no of every
+ * change, its user's own too: as it takes up one of them, it reads all of its files anew
+ */
+export const ASKING_OF_CHANGES = {
+  ...INITIALIZE,
+  request: { ...INITIALIZE.request, hooks: { ConfigChange: [{ hookCallbackIds: ['changed'] }] } },
+};
 
 /** Asks it what it goes by (`SettingsAnswer`), which no line of a turn says all of */
 export const WHAT_HOLDS = { subtype: 'get_settings' };

@@ -11,6 +11,8 @@ export type ClaudeLine =
   | ControlRequestLine
   | ControlResponseLine
   | { type: 'control_cancel_request'; request_id: string }
+  /** It has begun anew, in a session that knows nothing of what was said: what its own `/clear` does, and the other names of that */
+  | { type: 'conversation_reset' }
   | ResultLine;
 
 /** Something of the session itself. It has more kinds of these */
@@ -58,10 +60,12 @@ interface TasksLine {
   tasks: Array<{ ambient?: boolean }>;
 }
 
-/** An agent or a command of its own begins. In the background it goes on by itself, whatever the tool that began it answers */
+/** Something of its own begins. In the background it goes on by itself, whatever the tool that began it answers */
 interface TaskStartLine {
   subtype: 'task_started';
   tool_use_id?: string;
+  /** Such as `local_agent`, `local_bash` for a command, or `local_workflow` */
+  task_type?: string;
   is_backgrounded?: boolean;
 }
 
@@ -160,7 +164,14 @@ export interface ToolSummaryLine {
 export interface ControlRequestLine {
   type: 'control_request';
   request_id: string;
-  request: { subtype: string } & Partial<ToolRequest>;
+  /** `can_use_tool`, `elicitation`, or `hook_callback` where it was told which hooks are to be asked of. It has more kinds */
+  request: { subtype: string } & Partial<ToolRequest & ServerRequest>;
+}
+
+/** What an `elicitation` says: an MCP server asks something of its user, fields to fill in or a link to open */
+interface ServerRequest {
+  mcp_server_name: string;
+  message: string;
 }
 
 /** What a `can_use_tool` request says: which tool, and why its mode and its rules don't settle it */
@@ -260,6 +271,9 @@ export interface ModelUsage {
   /** What the API would take for that, in US dollars */
   costUSD?: number;
 }
+
+/** What each kind of request is answered with. Of an `elicitation`, and of a change that a hook is asked of, nothing but no */
+export type ControlAnswer = PermissionResult | { action: 'decline' } | { decision: 'block'; reason: string };
 
 /** What a `can_use_tool` request is answered with. One allowed is run with `updatedInput`, which it must be given */
 export type PermissionResult =

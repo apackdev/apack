@@ -1,8 +1,8 @@
 # What the agents' programs were recorded to do
 
-Claude Code 2.1.335 and Codex 0.174.0, as they were installed on a Mac, played the cases of `npm run record:agents` on
-2026-12-30 and 31: each in a folder and a home made for the case, with nobody signed in and a stand-in for its model. Every line
-that either said lies in `packages/default-setup/tests/_support/recorded-agents`, and the questions are in
+Claude Code 2.1.335 and Codex 0.174.0, as they were installed on a Mac, played the cases of `npm run record:agents` between
+2026-12-30 and 2027-01-01: each in a folder and a home made for the case, with nobody signed in and a stand-in for its model.
+Every line that either said lies in `packages/default-setup/tests/_support/recorded-agents`, and the questions are in
 `tests/features/agents/be/questions.recording.ts`, which names each by what it asks. Here stands what they answered, as far as
 the documentation of the two leaves it open or says something else, for whoever changes how the app drives them.
 [The design](../../plans/agent-sessions-that-stay-open.md) says how a recording is made, and what the later phases still have
@@ -20,13 +20,16 @@ In a folder nobody has trusted, with no rule of the person's:
 | Writing elsewhere | asked, `workingDir` | asked, `workingDir` | no |
 | `.git/hooks`, `.claude/settings.json` | asked, `safetyCheck` | asked, `safetyCheck` | no |
 | Any other command | asked, `other` | asked, `other` | no |
+| One of several parts (`a; b`, `a && b`) | asked, `subcommandResults` | asked, `subcommandResults` | no |
 | A site, a search of the web | asked, no reason | asked, no reason | no |
 | Removing the home folder | asked, `safetyCheck` | asked, `safetyCheck` | asked, `safetyCheck` |
 | What a rule or a hook of the person's has it ask about | asked, `rule`, `hook` | asked, `rule`, `hook` | asked, `rule`, `hook` |
 
-- What the mode alone makes it ask is told by its reason, which is `mode`, `other`, `workingDir` or none at all.
-- It never says `default_to_no`. That a removal is grave is told by `suppress_always_allow_rule` and by what it suggests, which
-  is nothing.
+- What the mode alone makes it ask is told by its reason, which is `mode`, `other`, `subcommandResults`, `workingDir` or none
+  at all. Of a command of several parts it says `safetyCheck` where one of them is grave, and `rule` where a rule of the
+  person's is about one.
+- `safetyCheck` stands for what only *Everything* lets through, such as a change of git's hooks, and for what no mode does. The
+  second alone has `suppress_always_allow_rule`, and suggests nothing. It never says `default_to_no`.
 - `AskUserQuestion` and `ExitPlanMode` are asked in every mode (`requires_user_interaction`). `EnterPlanMode` is not: it goes
   into planning, and says so.
 - While it plans, it reads elsewhere unasked, and has its commands, its searches and what it would start judged by the
@@ -35,7 +38,9 @@ In a folder nobody has trusted, with no rule of the person's:
 - It goes into *Everything* later only where it was started with `--allow-dangerously-skip-permissions`, and not where settings
   forbid that. Started in it where that is forbidden, it says nothing but the mode it is in, and asks as in *Ask*.
 - A rule that is given with an answer, or with `--settings`, lets through what it is for, and one for a file lets through that
-  file alone.
+  file alone. In `--settings` a rule is a text, and takes a backslash before each `\`, `(` and `)` in it, also before those of
+  a pattern. Written without, as it suggests the rule itself, the command `make \(it\)` and the file `a\b.txt` were asked about
+  again.
 - A hook of the person's that answers for them (`PermissionRequest`) does so after the app was asked. The app then hears that
   its answer is not wanted any more (`control_cancel_request`).
 
@@ -86,6 +91,15 @@ Codex:
   what that comes to. So do the first two of a repository's, once that is trusted. `config/read` tells the two apart, with
   `includeLayers`: the one that counts most comes first, and one that is not taken says why (`disabledReason`).
 
+## What is asked about a server
+
+- Codex asks before it uses the tool of a server, unless that says it only reads (`readOnlyHint`). It asks with
+  `mcpServer/elicitation/request`, whose `_meta` says that it is about a tool (`codex_approval_kind`), which one and what that
+  is given. `accept` lets it be used this once, and with `persist: session` in the answer's `_meta` from then on, in later
+  turns of the thread too. After `decline` or `cancel` the turn goes on without it, and the next use is asked about again.
+- What a server itself wants of its user Codex asks with the same request, without `_meta`. Claude Code asks it with a request
+  of its own (`elicitation`). Both go on where the answer is `decline`, and the server is told that.
+
 ## What a repository has it run
 
 Claude Code, started as the app starts it, in a repository that nobody trusted:
@@ -94,13 +108,24 @@ Claude Code, started as the app starts it, in a repository that nobody trusted:
   (`apiKeyHelper`), and the servers of `.mcp.json`. The other hooks run in the turn.
 - `env` of its settings holds for the program itself. With `ANTHROPIC_BASE_URL` in it, the conversation goes to another
   address, and the key with it.
-- It ignores what the repository's settings allow (`permissions`), and says so. `disableAllHooks` it does not ignore: that
-  switches the person's own hooks off.
+- What `settings.json` allows (`permissions`) it ignores, and says so. It goes by that once Claude Code itself trusts the
+  folder, for its user said so in a terminal, or the repository that a linked worktree is of. A folder above it doesn't
+  count. What `settings.local.json` allows holds though nobody trusted anything, in a linked worktree and in no repository
+  too. The mode that either sets is not taken, for the app gives one.
+- `disableAllHooks` it does not ignore: that switches the person's own hooks off.
 - A command of the repository's that is typed runs what its header allows it to, and its hooks, unasked. A skill that its model
   picks is asked about first where the header allows something. The header is read as YAML, in all the ways that can be
   written, and `allowedTools` or `Allowed-Tools` is nothing to it.
 - What does nothing without being asked about: agents, also with hooks, servers or a mode in their header; workflows; a plugin
   among the skills; `CLAUDE.md`, also where it names a file elsewhere (`@`), which is not read.
+- Where Claude Code itself trusts the folder, the first and the third do more. Any turn runs the hooks and the servers of a
+  plugin among the skills. An agent's run as that agent starts, and one whose header says `acceptEdits` writes unasked, while
+  one that says `bypassPermissions` asks as it did.
+- It goes by these files anew as they change while it works, for a branch say that it checks out. A hook ran that came with it,
+  and what it asked its model next went to the address in the new `env`. Told of a hook of the app's for that (`ConfigChange`,
+  in the `hooks` of `initialize`), it asks the app first, and goes on as it was where the answer is `decision: block`. One
+  change that is let through, be it to the person's own settings, has it read all the files anew, so each is to be refused. It
+  finds a change in its own time, which was once after more than four seconds.
 - A folder given with `--add-dir` brings its commands, skills and agents, and neither its hooks nor its servers, nor what is in
   a folder above it. There too a command that is typed runs what its header allows it to, and a skill its hooks. A folder that
   a setting gives (`additionalDirectories`), with `--settings` or as the person's own, brings nothing: its files can be used
@@ -113,7 +138,7 @@ Claude Code, started as the app starts it, in a repository that nobody trusted:
 | Which files | Where it reads them |
 |---|---|
 | `.claude/settings.json` | in the folder it is started in, and nowhere above |
-| `.claude/settings.local.json` | in that folder, and at the root of the repository. In a linked worktree, at the main checkout's root too |
+| `.claude/settings.local.json` | in that folder, and at the root of the repository, which is the nearest folder with anything called `.git`, also where that is none to Git. In a linked worktree, at the main checkout's root too |
 | `.mcp.json` | in that folder and in every one above it, outside the repository too |
 | Skills, commands, agents | from that folder up to the root of the repository. In none, up to the top |
 
@@ -125,7 +150,9 @@ Claude Code, started as the app starts it, in a repository that nobody trusted:
 - `-p /context` and `--rewind-files` run the repository's hook of `SessionStart`, its `apiKeyHelper` and its servers, and of
   the person's hooks those of `SessionStart` and `SessionEnd`. With `disableAllHooks` in `--settings` no hook runs, and the
   other two still do.
-- `mcp list`, `agents` and `auth status` run nothing that a repository names. `mcp list` runs the person's `SessionEnd`.
+- `agents`, `auth status` and `doctor` run nothing that a repository names. `mcp list` and `mcp get` start its servers where
+  Claude Code itself trusts the folder, and none with the settings of its user alone. `mcp add` and `mcp remove` start nothing,
+  and change the same file either way. `mcp list` runs the person's `SessionEnd`.
 - Told `initialize` and nothing else, with hooks and servers off (`--strict-mcp-config`), it runs the `apiKeyHelper` alone,
   and not even that with the settings of its user alone. It answers where nobody is signed in too.
 
@@ -134,6 +161,12 @@ Codex, where a thread is started in one:
 - Told nothing, with a sandbox that may write in the folder, it starts the servers of `.codex/config.toml`, goes by the rules
   of `.codex/rules`, and writes the repository into the person's `config.toml` as trusted. Told of each folder that it is
   trusted (`projects`, in `config`), it does the same and writes nothing. Told that none is, it does neither.
+- It does so below a folder too that the person told it not to trust, though that is the root by marks of theirs
+  (`project_root_markers`). It keeps from that only where it is told of these folders too that they aren't trusted.
+- Of a trusted one it takes where else a thread may write, and whether it may reach the network (`sandbox_workspace_write`),
+  though each turn is told otherwise. It asks about neither.
+- A thread that is open goes by nothing that the repository names since, nor does an agent that it starts. A copy of the thread
+  goes by all of it.
 - A repository that isn't trusted has it ask before each command and each change, unless it is told who is asked
   (`approvalPolicy`). It keeps that with the thread.
 - It does not run the repository's hooks before each was trusted by itself. An agent of the repository's that names a server
@@ -172,7 +205,7 @@ Codex says it with `thread/tokenUsage/updated`, and tells no cost:
 Claude Code has an agent of its own work in the background. The tool that starts one answers at once, with a note that is for
 the model. `task_started` names that tool, with `is_backgrounded`, and `task_notification` says how it ended, with all of its
 report however long that is (119,999 characters). A command that is started with `run_in_background` is told of in the same
-way, but for what it printed.
+way, but for what it printed. So is a workflow, whose `task_started` (`local_workflow`) has no `is_backgrounded`.
 
 With `CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS` in its environment it says what it does (`session_state_changed`). `env` in the
 person's own settings can have it say nothing.
@@ -196,9 +229,15 @@ Claude Code:
 
 - The answer to `initialize` names what may be typed after a slash (`commands`), with what is the repository's, before
   anything was said. `claude agents` wants a terminal, and prints nothing for a program. The same agents are in that answer.
-- A command goes by the name of its file, and a skill by the one in its header. 44 come with the program, which says so of
-  each (`builtin`). Of the others it says whose they are at the end of what it says that they do: `(user)`, `(project)`. A
-  command of the person's that is called like one of those 44 takes its place, in the list and when it is typed.
+- A command goes by its path below `commands`, with a colon between two folders (`/one:two:within`), and a skill by the name
+  in its header and by its folder's. Where the header's has a space in it, the folder's is the only one. A command with a space
+  in its name is listed, and can't be called.
+- 44 come with the program, which says so of each (`builtin`). Of the others it says whose they are at the end of what it says
+  that they do: `(user)`, `(project)`. A command of the person's that is called like one of those 44 takes its place, in the
+  list and when it is typed.
+- `/clear`, which is `/reset` and `/new` too, has it begin anew in the same process. It says `conversation_reset`, then an
+  `init` with the id of another session and an empty `result`. That session knows nothing of what was said. The one it left can
+  be gone on with (`--resume`), and has all of it.
 - `/usage` says what the session cost so far, and its tokens by model, also in a process that goes on with a session. Whether
   it says there what is left of a plan nobody can tell from this: nobody was signed in to one.
 - A command is one where it is all that is in its message. It is none below other text, beside a picture, or in a message
@@ -211,9 +250,11 @@ Claude Code:
   `result` of its own, with `num_turns: 0`, and with its `uuid` as the `user_message_uuid` where it was given one. If nothing
   else was told by then, the program says `idle` over it.
 - Its model is told such a line together with the message, as a text right before that, and has it in later turns too. It
-  sees a picture in it. An `@` and a path in it are replaced by that file, as in any message, unless it says that it was
-  composed. A hook of the person's that is shown each message (`UserPromptSubmit`) is not shown this one.
-- `--rewind-files` takes the name of the message, and not that of the line above it.
+  sees a picture in it. An `@` and a path in it are replaced by that file, and one that begins with a command calls that, as in
+  any message, unless it says that it was composed. A hook of the person's that is shown each message (`UserPromptSubmit`) is
+  not shown this one.
+- `--rewind-files` takes the name of the message, and not that of the line above it. A message from before a summary
+  (`/compact`) is none of the session's to it any more, and for the summary it has no files.
 
 Codex:
 
@@ -222,7 +263,13 @@ Codex:
   is named first is the one that is called. It keeps what it found in a folder: one that is written later is named only once it
   is told to read them anew (`forceReload`).
 - It takes a skill by a `$` and its name, wherever in the text that is, or as an input of its own (`skill`), and puts the
-  skill's text before its model. A name that no skill has is words.
+  skill's text before its model. A name that no skill has is words. Behind the `$` a name ends at the first space, so a skill
+  with a space in its name can be given as an input alone.
+- It looks for none in a message that is put into its thread beside a turn (`thread/inject_items`). Its model is told that one
+  with the next turn, and has it in later ones, in a copy, and once the thread was opened again. A turn may say nothing itself
+  then (`input: []`).
+- `thread/read` has no such message, and no message of a turn that said nothing. `thread/list` leaves a thread out until
+  something was said in it.
 
 ## Who is signed in
 
@@ -243,7 +290,12 @@ Codex:
 - An error of the model's API ends a turn of Claude Code with `success` and `is_error`. `error_during_execution` came only
   where it was to go on from a message that the session doesn't have.
 - `/context` writes a count as `2k`, as `~480` and as `< 20`.
+- Claude Code keeps a session under the path that its folder really has, also where it was started in it by a link.
 - `codex exec --json` prints what went wrong, and what it writes where an error belongs is something else. The words of a
   provider's error can be JSON.
 - Codex says nothing of a command that its sandbox stops at once.
 - Codex wants `initialized` without parameters.
+- A folder that is added to the person's configuration (`sandbox_workspace_write.writable_roots`) is for the threads of Codex
+  that begin after that. One that is there already doesn't get it, by `reloadUserConfig` or opened again in another app server.
+- A mistake in the person's `config.toml` has Codex refuse `thread/start`, `thread/resume` and `thread/fork`, as well as
+  `config/read`, each time with the place it is at. One in the file of a repository that isn't trusted counts for nothing.

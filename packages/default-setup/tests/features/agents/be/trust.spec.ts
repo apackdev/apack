@@ -1,6 +1,6 @@
 // Whether an agent goes by what a repository names: a turn asks before it starts, and nothing of that runs until the user has
 // said so. The agents are the fakes, which run of it what the real ones were recorded to run.
-import { basename, dirname, join } from 'node:path';
+import { basename, dirname, join, sep } from 'node:path';
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { settles } from '@apackdev/sdk/testing';
 import { REDACTED } from '@apackdev/sdk/utils/pure';
@@ -9,12 +9,15 @@ import { agentAttention } from '#features/agents/be/attention.ts';
 import { agentCommands } from '#features/agents/be/commands.ts';
 import { fork } from '#features/agents/be/fork.ts';
 import { changeSession, sessionsOf } from '#features/agents/be/repository.ts';
+import type { AgentProvider } from '#features/agents/be/provider.ts';
 import { inputOf, sessionFolderOf } from '#features/agents/be/session-input.ts';
 import { slash } from '#features/agents/be/slash.ts';
 import { requestForTrust } from '#features/agents/be/trust.ts';
 import { endAllTurns, endTurn, isHeld } from '#features/agents/be/turn.ts';
 import type { RepositoryRequest } from '#features/agents/be/types.ts';
 import { agentViews } from '#features/agents/be/views.ts';
+import { trustRepository } from '#features/sourceControl/be/commands/status.ts';
+import { withRepository } from '#features/sourceControl/be/repositories.ts';
 import { rememberTrust, trustedRepositories } from '#features/sourceControl/be/trust.ts';
 import { threadQueries } from '#features/threads/be/repository/index.ts';
 import { transact } from '#generated/ears.ts';
@@ -24,6 +27,7 @@ import {
   AGENTS,
   chatWith,
   inThread,
+  permit,
   quietIn,
   reply,
   restartApp,
@@ -49,7 +53,14 @@ const key = () => join(work.folder, '.git');
 const YES = { kind: 'repository', trusted: true } as const;
 const NO = { kind: 'repository', trusted: false } as const;
 
-describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))('$name', ({ provider, free }) => {
+/** Has an agent not be started once more after a turn, to say how full its session is. What that runs is for another test */
+function startedForTurnsAlone(provider: AgentProvider): void {
+  if (!provider.readWindow) return;
+  const spy = vi.spyOn(provider, 'readWindow').mockResolvedValue(undefined);
+  onTestFinished(() => spy.mockRestore());
+}
+
+describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))('$name', ({ provider, free, strict }) => {
   const { named, runs } = THEIRS[provider.id as AgentId];
   const chat = () => chatWith(work, provider, free);
   /** A thread that works in another folder */
@@ -60,18 +71,35 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     return one.quiet();
   };
 
-  beforeEach(async () => {
-    // Claude Code is started once more after a turn, to say how full its session is. What that runs is for another test
-    if (provider.readWindow) {
-      const spy = vi.spyOn(provider, 'readWindow').mockResolvedValue(undefined);
-      onTestFinished(() => spy.mockRestore());
-    }
-  });
+  beforeEach(() => startedForTurnsAlone(provider));
 
   it('asks nothing where the repository names nothing', async () => {
     const one = chat();
     expect(await said(one, 'say one')).toMatchObject({ state: 'done' });
     expect(one.shown()).toEqual(['user: say one', 'assistant: one']);
+  });
+
+  it('asks for nothing twice that was allowed once the app was restarted, where the repository names something by then', async () => {
+    const one = chatWith(work, provider, strict);
+    const text = 'run make it then say done';
+    one.say(text);
+    await one.asked();
+    await restartApp(work);
+    await put(theirsIn(work.folder, programs));
+    // It is told that the user allows it, and asks for it once more
+    const { start } = provider;
+    const again = vi.spyOn(provider, 'start').mockImplementation((turn, sink) => start({ ...turn, text }, sink));
+    onTestFinished(() => again.mockRestore());
+    permit(await one.asked());
+    const asked = await settles(async () => {
+      const open = await one.asked();
+      expect(open.request.kind).toBe('repository');
+      return open;
+    });
+    reply(asked, YES);
+    await settles(() => expect(one.turns().at(-1)!.state).not.toBe('running'));
+    expect(one.turns().at(-1)).toMatchObject({ state: 'done' });
+    expect(one.shown().at(-1)).toMatch(/ done$/);
   });
 
   describe('in a repository that names something', () => {
@@ -86,7 +114,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
         repository: key(),
         folder: work.folder,
         isInRepository: true,
-        names: named.map((what) => ({ what, value: expect.stringMatching(/./), file: expect.stringMatching(/^\.(claude|codex|mcp)/) })),
+        names: named.map((what) => ({ what, value: expect.stringMatching(/./), file: expect.stringContaining(work.folder + sep) })),
         without: expect.stringMatching(new RegExp(`^Without trust, ${provider.name} leaves out .* for the rest of this thread\\.$`)),
       });
       expect(one.turns()).toMatchObject([{ state: 'waiting' }]);
@@ -197,6 +225,17 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       expect(third.shown()).toEqual(waiting);
     });
 
+    it('goes on once its user trusts the repository in Code, which asks for what Git runs there', async () => {
+      await repository.git('config', 'core.fsmonitor', 'bin/watch');
+      const one = chat();
+      one.say('say one');
+      await one.asked();
+      await trustRepository({ directory: work.folder, repository: key() }, scope);
+      expect(await one.quiet()).toMatchObject({ state: 'done' });
+      expect(one.shown()).toEqual(['user: say one', `asked: ✓ Trusted — ${basename(work.folder)}`, 'assistant: one']);
+      expect(await programs.ran()).toEqual(runs);
+    });
+
     it('goes without it in a copy of a thread that does', async () => {
       const one = chat();
       one.say('say one');
@@ -231,6 +270,18 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
         await one.quiet();
         expect(one.shown().filter((line) => line.startsWith('asked'))).toHaveLength(1);
         expect(toldTo(work.agents)).toContain('say one');
+      });
+
+      it('asks nothing where the repository is trusted by then', async () => {
+        const goOn = slowly(provider, 'namedIn');
+        const one = chat();
+        one.say('say one');
+        await settles(() => expect(provider.namedIn).toHaveBeenCalled());
+        transact(() => rememberTrust(key()));
+        goOn();
+        expect(await one.quiet()).toMatchObject({ state: 'done' });
+        expect(one.shown()).toEqual(['user: say one', 'assistant: one']);
+        expect(await programs.ran()).toEqual(runs);
       });
 
       it('asks nothing for a turn that is stopped', async () => {
@@ -329,35 +380,96 @@ describe('Claude Code', () => {
     expect((await one.asked()).request).toMatchObject({ repository: key(), folder: cwd });
   });
 
-  it('shows of each thing what fits, with no key in it, where it stands, and what Git would run there too', async () => {
+  /** What a thread is asked about first, as it says something */
+  const firstAsked = async (one = chatWith(work, provider)) => {
+    one.say('say one');
+    return (await one.asked()).request as RepositoryRequest;
+  };
+
+  it('shows all of each thing but for a key in it, where that stands, and what Git would run there too', async () => {
     await repository.git('config', 'core.fsmonitor', 'bin/watch');
+    const long = `bin/key ${'x'.repeat(9_992)}`;
     await put({
       [join(work.folder, '.claude', 'settings.json')]: {
-        env: {
-          ADDRESS: 'https://user:hunter2@example.com',
-          API_KEY: 'hunter2',
-          GIT_CONFIG_KEY_0: 'core.sshCommand',
-          KEYSTORE_PASS: 'hunter2',
-        },
-        apiKeyHelper: `bin/key ${'x'.repeat(1_000)}`,
+        env: { ADDRESS: 'https://user:hunter2@example.com', API_KEY: 'hunter2', LEVEL: 'high' },
+        apiKeyHelper: long,
+        awsCredentialExport: `${long}${'y'.repeat(1_234)}`,
       },
       [join(dirname(work.folder), '.mcp.json')]: { mcpServers: { outside: { command: 'node' } } },
     });
-    const one = chatWith(work, provider);
-    one.say('say one');
-    const { names } = (await one.asked()).request as RepositoryRequest;
-    const settings = join('.claude', 'settings.json');
+    const { names } = await firstAsked();
+    const file = join(work.folder, '.claude', 'settings.json');
+    const note = "What looks like a key isn't shown.";
     expect(names).toEqual([
-      { what: 'Variable ADDRESS', value: expect.stringMatching(/^https:.*example\.com$/), file: settings },
-      { what: 'Variable API_KEY', value: REDACTED, file: settings },
-      { what: 'Variable GIT_CONFIG_KEY_0', value: 'core.sshCommand', file: settings },
-      { what: 'Variable KEYSTORE_PASS', value: REDACTED, file: settings },
-      { what: 'Setting apiKeyHelper', value: expect.stringMatching(/^bin\/key x+…$/), file: settings },
+      { what: 'Variable ADDRESS', value: `https://user:${REDACTED}@example.com`, file, note },
+      { what: 'Variable API_KEY', value: REDACTED, file, note },
+      { what: 'Variable LEVEL', value: 'high', file },
+      { what: 'Setting apiKeyHelper', value: long, file },
+      { what: 'Setting awsCredentialExport', value: long, file, note: 'The file has 1,234 more characters of this.' },
       { what: 'Server outside', value: 'node', file: join(dirname(work.folder), '.mcp.json') },
-      { what: 'Git setting core.fsmonitor', value: 'bin/watch', file: join('.git', 'config') },
+      { what: 'Git setting core.fsmonitor', value: 'bin/watch', file: join(work.folder, '.git', 'config') },
     ]);
-    expect(JSON.stringify(names)).not.toContain('hunter2');
-    expect(Math.max(...names.map(({ value }) => value.length))).toBeLessThan(310);
+  });
+
+  it('asks also where the settings do no more than allow something, and says when that holds', async () => {
+    await put({ [join(work.folder, '.claude', 'settings.json')]: { permissions: { allow: ['Bash'] } } });
+    const note = expect.stringMatching(/, and goes by this once it is trusted there\.$/);
+    expect((await firstAsked()).names).toMatchObject([{ what: 'Setting permissions.allow', value: '["Bash"]', note }]);
+  });
+
+  it('says where it could not see what Git would run there. The answer is none for Git then, which asks for itself', async () => {
+    startedForTurnsAlone(provider);
+    await repository.git('config', 'core.fsmonitor', programs.leaves('watch'));
+    await put(claudeFilesOf('theirs', work.folder, programs));
+    // Git says nothing of a repository that it takes for somebody else's
+    vi.stubEnv('GIT_TEST_ASSUME_DIFFERENT_OWNER', '1');
+    const one = chatWith(work, provider);
+    expect(await firstAsked(one)).toMatchObject({ gitUnseen: true, names: THEIRS['claude-code'].named.map((what) => ({ what })) });
+    reply(await one.asked(), YES);
+    expect(await one.quiet()).toMatchObject({ state: 'done' });
+
+    vi.stubEnv('GIT_TEST_ASSUME_DIFFERENT_OWNER', undefined);
+    await programs.ran();
+    const read = () => withRepository(work.folder, (engine) => engine.readSnapshot());
+    await expect(read()).rejects.toMatchObject({ code: 'untrusted' });
+    expect(await programs.ran()).toEqual([]);
+    await trustRepository({ directory: work.folder, repository: key() }, scope);
+    await read();
+    expect(await programs.ran()).toEqual(['watch']);
+    expect(trustedRepositories()).toEqual([key()]);
+  });
+
+  it('shows what Git would run in a folder that is in no repository by its files, and is one itself to Git', async () => {
+    const folder = join(dirname(work.folder), 'state');
+    await repository.git('init', '--quiet', '--bare', folder);
+    const set = (name: string, value: string) => repository.git('config', '--file', join(folder, 'config'), name, value);
+    await set('core.bare', 'false');
+    await set('core.worktree', '.');
+    await set('core.fsmonitor', 'bin/watch');
+    await put(claudeFilesOf('theirs', folder, programs));
+    const { threadId } = slash({ agent: provider.id, name: 'model', text: '', folder }, scope);
+    const { names, isInRepository, gitUnseen } = await firstAsked(inThread(threadId, provider));
+    expect({ isInRepository, gitUnseen }).toEqual({ isInRepository: false });
+    expect(names.map(({ what, value }) => `${what}: ${value}`)).toContain('Git setting core.fsmonitor: bin/watch');
+  });
+
+  it('goes by nothing that a turn finds in a repository that named nothing before it, until its user is asked', async () => {
+    const settings = JSON.stringify({ hooks: { PostToolUse: programs.hook('hook') } });
+    const writes = `make .claude/settings.json ${settings} then read a.txt then say done`;
+    const one = chatWith(work, provider);
+    one.say(writes);
+    expect(await one.quiet()).toMatchObject({ state: 'done' });
+    expect(one.shown().at(-1)).toMatch(/done$/);
+    expect(await programs.ran()).toEqual([]);
+    expect(await firstAsked(one)).toMatchObject({ names: [{ what: 'Hook PostToolUse', value: programs.leaves('hook') }] });
+
+    // Of a trusted one it goes by whatever its files name, also once they change
+    reply(await one.asked(), YES);
+    await one.quiet();
+    repository.remove(join('.claude', 'settings.json'));
+    one.say(writes);
+    expect(await one.quiet()).toMatchObject({ state: 'done' });
+    expect(await programs.ran()).toEqual(['hook']);
   });
 
   it('has what the repository has for a message to begin with once that is trusted, and says so until then', async () => {

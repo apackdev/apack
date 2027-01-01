@@ -1,0 +1,20 @@
+{"process":1,"agent":"claude-code","args":["--setting-sources","user","mcp","add","own","--","node","own.js"],"cwd":"<project>"}
+{"process":1,"printed":"Added stdio MCP server own with command: node own.js to local config\nFile modified: <claude-home>/.claude.json [project: <project>]\n"}
+{"process":1,"ended":{"code":0,"signal":null}}
+{"seen":{"servers":["own"]}}
+{"seen":{"ran":[],"by":"mcp add own -- node own.js"}}
+{"process":2,"agent":"claude-code","args":["--setting-sources","user","mcp","list"],"cwd":"<project>"}
+{"process":2,"printed":"No MCP servers configured. Use `claude mcp add` to add a server.\n"}
+{"process":2,"ended":{"code":0,"signal":null}}
+{"seen":{"servers":["own"]}}
+{"seen":{"ran":[],"by":"mcp list"}}
+{"process":3,"agent":"claude-code","args":["--setting-sources","user","mcp","get","theirs"],"cwd":"<project>"}
+{"process":3,"complained":"No MCP server named \"theirs\". Run `claude mcp add` to add one."}
+{"process":3,"ended":{"code":1,"signal":null}}
+{"seen":{"servers":["own"]}}
+{"seen":{"ran":[],"by":"mcp get theirs"}}
+{"process":4,"agent":"claude-code","args":["--setting-sources","user","mcp","remove","own"],"cwd":"<project>"}
+{"process":4,"printed":"Removed MCP server \"own\" from local config\nFile modified: <claude-home>/.claude.json [project: <project>]\n"}
+{"process":4,"ended":{"code":0,"signal":null}}
+{"seen":{"servers":[]}}
+{"seen":{"ran":[],"by":"mcp remove own"}}

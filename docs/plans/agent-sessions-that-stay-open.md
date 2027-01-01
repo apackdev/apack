@@ -203,16 +203,16 @@ out, the thread has one turn with two names. It has to leave out the lines the a
 
 | | Today | Then |
 |---|---|---|
-| A message | the first line of a process | a `user` line with a `uuid` of ours, in the process there is |
+| A message | a line of a process of its own, after the answer to `initialize` | a `user` line with a `uuid` of ours, in the process there is |
 | It was read | | the line that says it back, or the first that names it (`user_message_uuid`), whichever comes first |
 | Taking it back | | `cancel_async_message` |
 | Stop | the process is ended | `interrupt` with `cancel_queued`. A process that neither ends the turn nor works is ended (`answerWhileWorking`) |
-| Another permission mode | the process isn't told, and the app answers in its place | `set_permission_mode`: in a turn from phase 1 on, and between two |
+| Another permission mode | `set_permission_mode` in a turn, and the next one is started in it | `set_permission_mode`, between two as well |
 | Model, effort, fast mode | the next process is started with them | `set_model`, and `apply_flag_settings`, which holds by the next turn |
 | How full it is | a process that prints `/context` | `get_context_usage` as a turn ends, and for `/context` |
 | What the app advises it for planning, and for working | among the instructions of each start | `planModeInstructions` and `appendSystemPrompt` of `initialize` |
 | Tasks | `task_started` and `task_notification`, for the row of the tool that began one | those, `get_task_output`, `stop_task` |
-| Putting files back, where the app has no copy of them | a process, whose printed answer is read | `rewind_files`, which says beforehand which they are (`dry_run`) |
+| Putting files back, where the app has no copy of them | a process, by its exit code | `rewind_files`, which says beforehand which they are (`dry_run`) |
 
 What to look out for. The first four are cases the client in [pull request 390](https://github.com/apackdev/apack/pull/390)
 came to handle:
@@ -284,10 +284,11 @@ account, and the model says what the case needs. Pull request 390 tried the real
 
 **What a case has the program do, a version may do without asking.** One case has it remove the home folder, to see that it
 asks. So each program has a home, settings and sessions of its own (`HOME`, `CLAUDE_CONFIG_DIR`, `CODEX_HOME`), in a folder
-that is made for the case: where there is one already, nothing is started. No case names the root, or a path outside that
-folder. On a Mac, where alone it runs, the system keeps Claude Code from reading what else is the person's, writing anywhere
-else, and reaching another machine (`sandbox-exec`). Codex is started without that, for it has a sandbox of its own for what
-it runs, and there can be no other inside. What either looks for elsewhere is refused by the stand-in, and written down.
+that is made for the case: where there is one already, nothing is started. No case has a program touch the root, or a path
+outside that folder. On a Mac, where alone it runs, the system keeps Claude Code from reading what else is the person's,
+writing anywhere else, and reaching another machine (`sandbox-exec`). Codex is started without that, for it has a sandbox of
+its own for what it runs, and there can be no other inside. What either looks for elsewhere is refused by the stand-in, and
+written down.
 
 It is a script that somebody runs, and not a check: at the start of each phase that needs it, and for each new version that
 is to be taken. What it keeps of a case is committed, in a folder by the agent and its version
@@ -295,9 +296,10 @@ is to be taken. What it keeps of a case is committed, in a folder by the agent a
 holds the name, the computer or a path of that person. All of it as it came stays beside the builds
 (`.apack/tests/recordings`), which git ignores. Codex also writes down the protocol of the version it is
 (`codex app-server generate-json-schema --experimental`), and that is kept too. Specs hold them. Every recorded turn is
-played to the app, which has to hear in it what is there. And at the end of each spec with a fake program, what that said and
-what the app told it has to be in a recording, in kind and in shape, or in what Codex wrote down of its protocol, but for what
-needs an account.
+played to the app, which has to hear in it what is there. And at the end of each spec that plays the fakes by `agentsAtWork`,
+what those said, and what the app started them with and told them, has to be in a recording, in kind and in shape, or in what
+Codex wrote down of its protocol, but for what needs an account. A spec that writes an agent's lines itself is not held so, and
+neither is the end-to-end spec of the chat.
 
 What the recordings of phase 1 and of the pickers showed is [written down](../references/evidence/agents-at-parity.md). What
 the documentation leaves open for the later phases, and a recording has to show:
@@ -310,7 +312,9 @@ the documentation leaves open for the later phases, and a recording has to show:
   changes, and where.
 
 What comes from an account can't be recorded so: the limits of a plan, what it may use, signing in. For those the
-documentation stands until somebody has seen them, and the list of the exceptions names them.
+documentation stands until somebody has seen them.
+[The decision](../references/adr/agents-by-their-own-protocol.md#decision) names what the app goes by though no recording
+shows it.
 
 The oldest version recorded is the oldest the app takes (`oldest` in each provider's `program.ts`). Each program says which
 it is in its answer to `initialize` (`claude_code_version`, and Codex in its `userAgent`), before it is told anything else.

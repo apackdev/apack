@@ -1,12 +1,15 @@
 // Keeping API keys out of logs: key-shaped strings in text, the values of credential fields, and values the app has used
 import { describe, expect, it } from 'vitest';
-import { REDACTED, redactSecrets, redactSecretText, setSecretValueMatcher } from '../../src/utils/redact.ts';
+import { REDACTED, redactSecrets, redactSecretText, setSecretRedaction } from '../../src/utils/redact.ts';
 
 // What the app binds as `HostRuntime.redaction`, which `bindHost` hands to redaction: here, the values themselves
 const known = new Set<string>();
 const registerSecretValue = (value: string) => {
   known.add(value);
-  setSecretValueMatcher((text, from, to) => known.has(text.slice(from, to)));
+  setSecretRedaction({
+    lengths: () => [...new Set([...known].map(({ length }) => length))].sort((one, other) => other - one),
+    matchesSecret: (text, from, to) => known.has(text.slice(from, to)),
+  });
 };
 
 describe('redactSecretText', () => {
@@ -15,6 +18,9 @@ describe('redactSecretText', () => {
     ['an Anthropic key', 'key sk-ant-api03-abcdefghij1234567890'],
     ['a Groq key', 'key gsk_abcdefghij1234567890'],
     ['a Google key', 'key AIzaabcdefghij1234567890'],
+    ['a GitHub token', 'https://ghp_abcdefghij1234567890:x-oauth-basic@github.com/a'],
+    ['a GitHub token that is for some repositories', 'key github_pat_abcdefghij1234567890'],
+    ['a GitLab token', 'key glpat-abcdefghij1234567890'],
     ['a key after an underscore', 'OPENAI_KEY_sk-abcdefghij1234567890'],
     ['a key after punctuation', 'Bearer:sk-abcdefghij1234567890'],
   ])('redacts %s', (_name, text) => {
@@ -36,8 +42,31 @@ describe('redactSecretText', () => {
     expect(redactSecretText('push https://me:hunter2@example.com:80/a then postgres://me:a:b@db/it')).toBe(
       `push https://me:${REDACTED}@example.com:80/a then postgres://me:${REDACTED}@db/it`,
     );
+    // Signs that should have been encoded, and work all the same
+    expect(redactSecretText("postgres://me:p@ss@db/it mysql://me:it's@db postgres://me@corp:hunter2@db/it")).toBe(
+      `postgres://me:${REDACTED}@db/it mysql://me:${REDACTED}@db postgres://me@corp:${REDACTED}@db/it`,
+    );
     const plain = 'ssh://git@example.com/a http://localhost:8080/@fs/a?b=c:d@e https://example.com:443 http://[::1]:80/a@b';
     expect(redactSecretText(plain)).toBe(plain);
+  });
+
+  it('redacts what a header lets its sender in with, and no word that is said of it', () => {
+    expect(redactSecretText('curl -H "Authorization: Bearer abcdefghij.1234567890" https://example.com')).toBe(
+      `curl -H "Authorization: Bearer ${REDACTED}" https://example.com`,
+    );
+    const plain = 'Authorization: Basic authentication failed, authorization: bearer $TOKEN';
+    expect(redactSecretText(plain)).toBe(plain);
+  });
+
+  it('leaves what whoever shows the text says is no key', () => {
+    const isKey = (found: string) => !/[\s$(]/.test(found);
+    const text = `make token:"$(make it)" password: 'hunter2' https://me:$(make)@example.com/a https://me:hunter2@example.com/b`;
+    expect(redactSecretText(text, isKey)).toBe(
+      `make token:"$(make it)" password: '${REDACTED}' https://me:$(make)@example.com/a https://me:${REDACTED}@example.com/b`,
+    );
+    expect(redactSecretText(text)).toBe(
+      `make token:"${REDACTED}" password: '${REDACTED}' https://me:${REDACTED}@example.com/a https://me:${REDACTED}@example.com/b`,
+    );
   });
 
   it('leaves words that only contain a prefix, and short strings, alone', () => {
@@ -150,6 +179,22 @@ describe('a key value the app has used', () => {
     expect(redactSecretText(`${KEY}-old`)).toBe(`${REDACTED}-old`);
     expect(redactSecretText(`a.${KEY}.b`)).toBe(`a.${REDACTED}.b`);
     expect(redactSecretText(`Bearer ${KEY}, retrying`)).toBe(`Bearer ${REDACTED}, retrying`);
+  });
+
+  it('looks at no more of a text than a value could be, however a stranger wrote it', () => {
+    let looks = 0;
+    setSecretRedaction({
+      lengths: () => [60, 32, 8],
+      matchesSecret: (_text, from, to) => {
+        expect([60, 32]).toContain(to - from);
+        looks++;
+        return false;
+      },
+    });
+    expect(redactSecretText('-'.repeat(100_000))).toBe('-'.repeat(100_000));
+    // One for each length at each place, and not one for each pair of places
+    expect(looks).toBeGreaterThan(100_000);
+    expect(looks).toBeLessThanOrEqual(200_000);
   });
 
   it('leaves a token that only contains part of a value', () => {

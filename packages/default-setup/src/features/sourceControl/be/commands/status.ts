@@ -1,6 +1,7 @@
 // What a checkout's status is, and what stands in the way of reading it.
 import type { GitStatusFile, MergePreview, RepositorySnapshot } from '@apackdev/git';
 import { UnsafeOwnershipError } from '@apackdev/git';
+import { startTrusted } from '#features/agents/be/answers.ts';
 import { transact } from '#generated/ears.ts';
 import { tell } from '#generated/events.ts';
 import type { AppGitRepository } from '../app-git-repository.ts';
@@ -91,8 +92,9 @@ export async function speedUpStatus(
 const lookAgain = () => tell('code', { type: 'CHECK_FOR_EXTERNAL_CHANGES' });
 
 /**
- * Remembers that the user trusts the repository of `directory`, after which git runs there as it does anywhere. The
- * asker says which it showed the user, and any other is refused: trust is not handed out by name
+ * Remembers that the user trusts the repository of `directory`, after which git runs there as it does anywhere, and the
+ * agents that wait for that start. The asker says which it showed the user, and any other is refused: trust is not handed
+ * out by name
  */
 export async function trustRepository(
   { directory, repository: shown }: { directory: string; repository: string },
@@ -101,7 +103,10 @@ export async function trustRepository(
   await writing(directory, refuse, async (repository) => {
     const { repository: asking } = await repository.readTrust();
     if (!asking || asking !== shown) throw new Error('Another repository is open now');
-    transact(() => rememberTrust(asking));
+    transact(() => {
+      rememberTrust(asking);
+      startTrusted(asking);
+    });
   });
   lookAgain();
 }

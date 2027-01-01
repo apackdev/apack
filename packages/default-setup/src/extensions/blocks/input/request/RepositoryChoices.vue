@@ -1,7 +1,8 @@
 <template>
   <div class="space-y-3">
     <p class="text-sm text-fg-muted">
-      Trust it only if you know where it came from. Every agent, and Git, then goes by what its files name, also once they change.
+      Trust it only if you know where it came from. Every agent{{ request.gitUnseen ? '' : ', and Git,' }} then goes by what its files name,
+      also once they change.
     </p>
     <div class="flex flex-wrap gap-2">
       <Button

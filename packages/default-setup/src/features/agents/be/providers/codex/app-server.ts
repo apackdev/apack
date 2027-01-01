@@ -189,7 +189,7 @@ async function begin(onGone: () => void): Promise<AppServer> {
       return;
     }
     const asked = { method, id, params } as CodexRequest;
-    const files = changing.get(threadId)?.get(asked.params.itemId) ?? [];
+    const files = ('itemId' in asked.params && changing.get(threadId)?.get(asked.params.itemId)) || [];
     const listener = listeners.get(threadId);
     if (!listener) {
       askForAgent(asked, threadId, files).catch((error: unknown) => {

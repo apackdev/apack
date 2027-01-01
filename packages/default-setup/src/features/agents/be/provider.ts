@@ -82,8 +82,8 @@ export interface AgentProvider {
 
   /**
    * What of its own a message to it may begin with, after a slash: its user's skills and commands, those of the folder, and
-   * those that come with it, but for what is of no use here. It is asked, and nothing runs for that which the folder names.
-   * Without a folder it has its user's alone
+   * those that come with it, but for what is of no use here. It is asked, and nothing runs for that which a folder names that
+   * isn't trusted. Without a folder it has its user's alone
    */
   skillsIn(folder: SessionFolder | undefined, signal: AbortSignal): Promise<FoundSkills>;
   /** The models it can be set to there, and what it goes by where nobody chooses. It is asked in the same way */
@@ -173,7 +173,7 @@ export interface FoundModels {
 export interface AgentConfig {
   read(key: string, cwd?: string): Promise<unknown>;
   write(key: string, value: unknown): Promise<void>;
-  /** The key of the folders it may use in every session, beside the one it works in */
+  /** The key of the folders it may use in every session that begins, beside the one it works in */
   readonly folders: string;
 }
 
@@ -197,6 +197,11 @@ export interface SessionInput extends Grants {
   cwd: string;
   /** Whether it may go by what the repository there names (`trust.ts`). It is started without that otherwise */
   trustsRepository: boolean;
+  /**
+   * Whether it may go by what that comes to name while it works, too, as another branch of it does. Not where nobody was asked,
+   * because it named nothing: its user is, before the next turn
+   */
+  trustsChanges: boolean;
   /** Those of `addDirs` that it is given for their files alone, as it may not go by what they name */
   filesAlone: string[];
   /** Added to the agent's own instructions */
@@ -290,10 +295,17 @@ export interface TurnSink {
   request(id: string, request: AskedRequest): void;
   /** It no longer waits for the answer */
   withdrawn(id: string): void;
+  /** A server that it uses wanted something of the user that the chat can't ask, and was told no. `message` is how it asked */
+  unasked(wanted: WantedByServer): void;
   /** Why nothing comes for now; and with nothing, that it goes on, however often that is said */
   delayed(by?: TurnDelay): void;
   usage(usage: { tokens?: TurnUsage; cost?: number; window?: ContextWindow }): void;
   ended(end: TurnEnd): void;
+}
+
+export interface WantedByServer {
+  server: string;
+  message: string;
 }
 
 /** What a turn runs on. What is left out was not said */

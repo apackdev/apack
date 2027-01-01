@@ -25,4 +25,8 @@ describe('what a message calls', () => {
 it('is told sign by sign as it was typed, where it calls something, and otherwise in its Markdown', () => {
   expect(toldAs('/tidy \\*.ts and a\\_b')).toBe('/tidy *.ts and a_b');
   expect(toldAs('Tidy \\*.ts')).toBe('Tidy \\*.ts');
+  // What stands in code is what was typed
+  expect(toldAs('/tidy `a\\|b` and \\*.ts')).toBe('/tidy `a\\|b` and *.ts');
+  const block = '/tidy this:\n\n```sh\nfind . -name \\*.log -exec rm {} \\;\n```';
+  expect(toldAs(block)).toBe(block);
 });

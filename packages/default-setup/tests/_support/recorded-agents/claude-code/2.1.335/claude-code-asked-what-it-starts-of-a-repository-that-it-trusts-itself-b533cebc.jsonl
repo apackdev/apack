@@ -1,0 +1,20 @@
+{"process":1,"agent":"claude-code","args":["mcp","add","own","--","node","own.js"],"cwd":"<project>"}
+{"process":1,"printed":"Added stdio MCP server own with command: node own.js to local config\nFile modified: <claude-home>/.claude.json [project: <project>]\n"}
+{"process":1,"ended":{"code":0,"signal":null}}
+{"seen":{"servers":["own"]}}
+{"seen":{"ran":[],"by":"mcp add own -- node own.js"}}
+{"process":2,"agent":"claude-code","args":["mcp","list"],"cwd":"<project>"}
+{"process":2,"printed":"Checking MCP server health…\n\ntheirs: touch <stage>/elsewhere/ran/server - ✘ Failed to connect — CONNECTION_CLOSED: Connection closed\nown: node own.js - ✘ Failed to connect — ENOENT: Executable not found in $PATH: \"node\"\n"}
+{"process":2,"ended":{"code":0,"signal":null}}
+{"seen":{"servers":["own"]}}
+{"seen":{"ran":["server"],"by":"mcp list"}}
+{"process":3,"agent":"claude-code","args":["mcp","get","theirs"],"cwd":"<project>"}
+{"process":3,"printed":"theirs:\n  Scope: Project config (shared via .mcp.json)\n  Status: ✘ Failed to connect\n  Issue: CONNECTION_CLOSED: Connection closed\n  Type: stdio\n  Command: touch\n  Args: <stage>/elsewhere/ran/server\n\nTo remove this server, run: claude mcp remove theirs -s project\n"}
+{"process":3,"ended":{"code":0,"signal":null}}
+{"seen":{"servers":["own"]}}
+{"seen":{"ran":["server"],"by":"mcp get theirs"}}
+{"process":4,"agent":"claude-code","args":["mcp","remove","own"],"cwd":"<project>"}
+{"process":4,"printed":"Removed MCP server \"own\" from local config\nFile modified: <claude-home>/.claude.json [project: <project>]\n"}
+{"process":4,"ended":{"code":0,"signal":null}}
+{"seen":{"servers":[]}}
+{"seen":{"ran":[],"by":"mcp remove own"}}

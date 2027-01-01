@@ -159,6 +159,8 @@ export type AgentThreadData = {
   turn?: ChatTurn;
   /** The folder its agent works in, once it does */
   cwd?: string;
+  /** It has none yet, for its user is to choose it */
+  asksFolder?: boolean;
 };
 
 /**

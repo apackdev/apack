@@ -4,12 +4,14 @@ import { join } from 'node:path';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { settles } from '@apackdev/sdk/testing';
 import { addSession, addTurn, changeSession } from '#features/agents/be/repository.ts';
+import { slash } from '#features/agents/be/slash.ts';
 import { revert, summarize } from '#features/agents/be/turn-back.ts';
 import { transact } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { threadQueries, chatCommands } from '#features/threads/be/repository/index.ts';
+import { settingsOf } from '#generated/settings.ts';
 import { agentsAtWork, toldTo } from './_support/agents-at-work.ts';
-import { AGENTS, chatWith, failing, namesLate, restartApp, scope, slowly, toldToFlows } from './_support/chats.ts';
+import { AGENTS, chatWith, failing, namesLate, restartApp, scope, slowly, toldToFlows, type Chat } from './_support/chats.ts';
 
 const work = agentsAtWork();
 
@@ -38,6 +40,21 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       },
       hidden: () => threadQueries.messages(thread).flatMap(({ compacted, text }) => (compacted ? [text] : [])),
     };
+  };
+  /** Has the agent be another program, or none */
+  const runs = (program: string) => {
+    provider.close?.();
+    settingsOf('agents').set({ path: ['agents', provider.id], value: { program } });
+  };
+  const its = () => work.agents.paths[provider.id as keyof typeof work.agents.paths];
+  /** Has the turn of a message be over before the agent hears of it. It was started, and has no name of the agent's */
+  const passedOver = async (one: Chat, text: string): Promise<IdOf> => {
+    const goOn = slowly(provider, 'namedIn');
+    const { messageId } = one.say(text);
+    one.stop();
+    goOn();
+    await one.quiet();
+    return messageId;
   };
 
   describe('a revert', () => {
@@ -158,6 +175,30 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       expect(toldTo(work.agents)).toMatch(/You go on with a conversation the user had before.*say one/);
     });
 
+    it('that the agent can not follow leaves nothing to shorten, and the chat says why', async () => {
+      const one = chat();
+      const [, second] = await one.converse('say one', 'say two');
+      failing(provider, 'It lost its notes');
+      one.revert(second);
+      await one.quiet();
+      slash({ threadId: one.thread, agent: provider.id, name: 'compact', text: '' }, scope);
+      expect(await one.quiet()).toMatchObject({ state: 'failed', compacts: true });
+      expect(one.shown().at(-1)).toBe('system: ⚠️ It lost its notes');
+    });
+
+    it('leaves the agent its session where it can not be started, for when it can', async () => {
+      const one = chat();
+      const [, second] = await one.converse('say one', 'say two');
+      runs('/no/such/program');
+      one.revert(second);
+      const [failed] = await one.converse('say three');
+      expect(one.shown().slice(2)).toEqual(['user: say three', expect.stringMatching(/^assistant: ⚠️ .*\/no\/such\/program/)]);
+      one.revert(failed);
+      runs(its());
+      expect(await one.recalled()).toBe('assistant: I was told: say one | recall');
+      expect(toldTo(work.agents)).not.toContain('You go on with a conversation the user had before');
+    });
+
     it('takes back a goal that was set since, and leaves one from before', async () => {
       const one = chat();
       const [first, second] = await one.converse('say one', 'say two');
@@ -209,6 +250,35 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       expect(await readFile(file, 'utf8')).toBe(kept ? 'before' : 'now\n');
       const why = `system: ⚠️ Couldn't restore the files. ${provider.name} doesn't keep copies of them.`;
       expect(one.shown().includes(why)).toBe(!kept);
+    });
+
+    it('go back to where a turn began that changed them, past one that never got to the agent and a compaction', async () => {
+      const file = join(work.folder, 'notes.txt');
+      await writeFile(file, 'before');
+      const one = chat();
+      await one.converse('say one');
+      const passed = await passedOver(one, 'say two');
+      transact(() => {
+        const at = { thread: one.thread, session: one.session().id };
+        addTurn({ ...at, state: 'done', requests: [], compacts: true, ref: 'c/', startedAt: 1, endedAt: 2 });
+      });
+      await one.converse('write notes.txt after');
+      one.revert(passed, true);
+      await one.quiet();
+      expect(await readFile(file, 'utf8')).toBe(provider.rewindFiles ? 'before' : 'after\n');
+    });
+
+    it('stay as the user left them with an earlier revert, whatever one after that takes back', async () => {
+      const file = join(work.folder, 'notes.txt');
+      await writeFile(file, 'before');
+      const one = chat();
+      const [, second] = await one.converse('say one', 'write notes.txt kept');
+      one.revert(second);
+      await one.quiet();
+      one.revert(await passedOver(one, 'say two'), true);
+      await one.quiet();
+      expect(await readFile(file, 'utf8')).toBe('kept\n');
+      expect(one.shown()).toEqual(['user: say one', 'assistant: one']);
     });
   });
 
@@ -272,6 +342,17 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       expect(await one.recalled()).toBe('assistant: I was told: say one | say two then fail at it | recall');
     });
 
+    it('that its agent can not be started for leaves it its session', async () => {
+      const one = chat();
+      const [, second] = await one.converse('say one', 'say two');
+      runs('/no/such/program');
+      one.summarize(second);
+      expect(await one.quiet()).toMatchObject({ state: 'failed', compacts: true });
+      runs(its());
+      expect(await one.recalled()).toBe('assistant: I was told: say one | say two | recall');
+      expect(toldTo(work.agents)).not.toContain('You go on with a conversation the user had before');
+    });
+
     it('is asked of the agent that answered, and not of another that only shortened its own session since', async () => {
       const one = chat();
       const [, second] = await one.converse('say one', 'say two');
@@ -303,4 +384,19 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       expect(toldTo(work.agents)).toMatch(/this was said here without you:.*say two/);
     });
   });
+});
+
+it('files do not go back to before Claude Code has summed up its session, and the chat says why', async () => {
+  const [{ provider, free }] = AGENTS;
+  const file = join(work.folder, 'notes.txt');
+  const one = chatWith(work, provider, free);
+  const { messageId } = one.say('write notes.txt then');
+  await one.quiet();
+  slash({ threadId: one.thread, agent: provider.id, name: 'compact', text: '' }, scope);
+  await one.quiet();
+  revert({ threadId: one.thread, messageId, restoreFiles: true }, scope);
+  await one.quiet();
+  expect(await readFile(file, 'utf8')).toBe('then\n');
+  const why = "Claude Code no longer has this message in its session, as after /compact, so it can't go back to it.";
+  expect(one.shown()).toEqual([`system: ⚠️ Couldn't restore the files. ${why}`]);
 });

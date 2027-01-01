@@ -5,7 +5,8 @@ import * as crypto from 'node:crypto';
 import type { SecretRedaction } from '@apackdev/sdk/runtime';
 
 const digests = new Set<string>();
-const lengths = new Set<number>();
+/** How long they are, each length once, the longest first */
+let lengths: readonly number[] = [];
 const sha256 = (text: string) => crypto.hash('sha256', text, 'hex');
 
 /**
@@ -15,11 +16,11 @@ const sha256 = (text: string) => crypto.hash('sha256', text, 'hex');
 export function registerSecretValue(value: string): void {
   if (value === '') return;
   digests.add(sha256(value));
-  lengths.add(value.length);
+  if (!lengths.includes(value.length)) lengths = [...lengths, value.length].sort((one, other) => other - one);
 }
 
 /** What the app binds as `HostRuntime.redaction` */
 export const secretRedaction: SecretRedaction = {
-  // The length check comes first, so a run that can't be a stored value is never copied or hashed
-  matchesSecret: (text, from, to) => lengths.has(to - from) && digests.has(sha256(text.slice(from, to))),
+  lengths: () => lengths,
+  matchesSecret: (text, from, to) => digests.has(sha256(text.slice(from, to))),
 };

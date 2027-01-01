@@ -3,12 +3,13 @@
 // it was typed
 import type { TiptapEditorHTMLElement } from '@tiptap/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ref } from 'vue';
 import type { AgentSkill, FoundSkills } from '#features/agents/be/provider.ts';
 import type { PageCommand } from '#features/pages/views.ts';
 import type { PageId } from '#features/pages/entities.ts';
 import type { MessageReferences } from '#features/threads/be/types.ts';
 import type { Written } from '#features/threads/fe/chat/composables/useSaying.ts';
-import { settle } from '@apackdev/sdk/testing/fe';
+import { byRole, settle } from '@apackdev/sdk/testing/fe';
 import { closeChatInput, openChatInput, type FindSkills } from '../../../_support/chat-input.ts';
 import { press } from '../../../_support/page.ts';
 
@@ -36,16 +37,22 @@ const TIDY = skill('tidy', 'Keeps a place tidy');
 let said: { text: string; command?: string; references?: MessageReferences }[];
 let startedAnew: number;
 let findSkills: ReturnType<typeof vi.fn<FindSkills>>;
+/** The folder that the agent works in where the message goes */
+const folder = ref('');
 let props: Record<string, unknown>;
 beforeEach(async () => {
   said = [];
   startedAnew = 0;
+  folder.value = '/open';
   findSkills = vi.fn<FindSkills>(async () => ({ skills: [TIDY] }));
   const say = async ({ references, ...written }: Written) => {
     said.push({ ...written, references: await references });
     return true;
   };
-  props = await openChatInput({ say, onStartAnew: () => void startedAnew++ }, { pages: PAGES, findSkills: (where) => findSkills(where) });
+  props = await openChatInput(
+    { say, onStartAnew: () => void startedAnew++ },
+    { pages: PAGES, findSkills: (where) => findSkills(where), folder: () => folder.value },
+  );
 });
 afterEach(closeChatInput);
 
@@ -134,6 +141,19 @@ describe('the list of them', () => {
     expect(findSkills).toHaveBeenCalledOnce();
   });
 
+  it('is of the folder that the agent works in there, also where that becomes another, as Code goes to one', async () => {
+    await open();
+    const { promise, resolve } = Promise.withResolvers<FoundSkills>();
+    findSkills.mockClear().mockReturnValue(promise);
+    folder.value = '/another';
+    await settle();
+    expect([listed(), note()]).toEqual([OTHERS, 'Asking Claude Code for its skills…']);
+    expect(findSkills.mock.calls).toEqual([[props.where]]);
+    resolve({ skills: [skill('sweep')] });
+    await settle();
+    expect(listed()).toEqual([...OTHERS, '/sweepDoes itClaude Code']);
+  });
+
   it('has the agent be asked for as long as it is open, and not once it is closed', async () => {
     await open();
     await press('Escape');
@@ -183,6 +203,40 @@ it.each([
   await settle();
   await press('Enter');
   await expect.poll(() => said).toEqual([{ text: typed }]);
+});
+
+const pressSend = async () => {
+  const send = byRole('button', 'Send');
+  send.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+  await settle();
+  send.click();
+  await settle();
+};
+
+it('takes one that is typed in full where the message is sent by its button', async () => {
+  await type('/greet');
+  await pressSend();
+  await expect.poll(() => said).toEqual([{ command: 'greet', text: '' }]);
+  await type('/clear');
+  await pressSend();
+  expect([startedAnew, said.length, editor().getText()]).toEqual([1, 1, '']);
+});
+
+it('starts another chat also where the list was left on the name of that', async () => {
+  await type('/clear');
+  await press('Escape');
+  await pressSend();
+  expect([startedAnew, said, editor().getText()]).toEqual([1, [], '']);
+});
+
+it('has the one that is typed in full marked, also where the agent says only then that it has it', async () => {
+  const { promise, resolve } = Promise.withResolvers<FoundSkills>();
+  findSkills.mockReturnValue(promise);
+  await type('/sum');
+  resolve({ skills: [skill('sum')] });
+  await settle();
+  await press('Enter');
+  expect(editor().getText()).toBe('/sum ');
 });
 
 it.each(['new', 'clear'])('starts another chat with /%s, for which what is written after it stays', async (name) => {

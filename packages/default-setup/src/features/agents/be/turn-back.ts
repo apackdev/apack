@@ -48,7 +48,11 @@ export function revert(
       async run() {
         await over;
         if (!restoreFiles) return;
-        for (const { session, left } of shortened) if (left.dropped.length > 0) await putFilesBack(session, left.dropped[0]);
+        for (const session of shortened) {
+          // Of this one's alone: in those of an earlier revert the user has left the files as they were. A compaction changed none
+          const first = cut.dropped.find(({ session: of, ref, compacts }) => of === session.id && ref !== undefined && !compacts);
+          if (first) await putFilesBack(session, first.ref!);
+        }
       },
     }));
     emitFlowEvent('thread.revert', { threadId, messageId, kind: restoreFiles ? 'rewind' : 'revert', deletedMessageIds: deletedIds });

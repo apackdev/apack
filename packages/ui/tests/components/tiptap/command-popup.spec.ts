@@ -128,6 +128,22 @@ it.each([
   expect([editor.getText(), chosen()]).toEqual(['/review it', undefined]);
 });
 
+it('takes one that is typed in full with a press elsewhere, as on the button that sends it', async () => {
+  await type('/review');
+  await pressElsewhere();
+  expect([editor.getText(), chosen(), listed()]).toEqual(['/review ', 'review', []]);
+  expect(commandIn(editor)).toEqual({ command: { name: 'review' }, text: '' });
+});
+
+it('marks the one that is typed in full, also where it comes only once others are listed', async () => {
+  props.commands = [{ name: 'pr2md' }];
+  await type('/pr');
+  props.commands = [...props.commands, { name: 'pr' }];
+  await settle();
+  await press('Enter');
+  expect(chosen()).toBe('pr');
+});
+
 it('opens again for a slash that is written anew', async () => {
   await type('/re');
   await press('Escape');

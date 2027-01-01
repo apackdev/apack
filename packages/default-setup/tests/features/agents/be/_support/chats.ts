@@ -41,7 +41,7 @@ export const AGENTS: Agent[] = [
 
 /** What a command refuses with, as an error that says its kind */
 export const scope = {
-  refuse: (kind: string, message: string) => Object.assign(new Error(message), { kind }),
+  refuse: (kind: string, message: string, detail?: unknown) => Object.assign(new Error(message), { kind, detail }),
   signal: new AbortController().signal,
   progress: () => {},
 };
@@ -151,6 +151,31 @@ export function namesLate(provider: AgentProvider): { release: () => void } {
     spy.mockRestore();
   });
   return { release: resolve };
+}
+
+/** Has an agent read of what its turn is set to only once it is let, which is over when the app has done what comes of that */
+export function readsLate(provider: AgentProvider): () => Promise<void> {
+  const { promise, resolve } = Promise.withResolvers<void>();
+  const read: Array<Promise<void>> = [];
+  const { start } = provider;
+  const spy = vi.spyOn(provider, 'start').mockImplementation(async (...args) => {
+    const running = await start(...args);
+    const retune = () => {
+      const late = promise.then(() => running.retune());
+      read.push(late);
+      return late;
+    };
+    return { ...running, retune };
+  });
+  onTestFinished(() => {
+    resolve();
+    spy.mockRestore();
+  });
+  return async () => {
+    resolve();
+    await Promise.allSettled(read);
+    await new Promise((done) => setImmediate(done));
+  };
 }
 
 /** Has an agent leave nothing of a session that is cut: it fails with `why`, or has nothing of what is kept */

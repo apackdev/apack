@@ -328,6 +328,15 @@ describe('what goes on in the background', () => {
     expect(heard.tools.get('tool-1')!.details).not.toMatchObject({ output: 'It goes on' });
   });
 
+  it('is a workflow, of which it does not say that it goes on in the background', async () => {
+    const started = { type: 'system', subtype: 'task_started', tool_use_id: 'tool-1', task_type: 'local_workflow' };
+    const over = { type: 'system', subtype: 'task_notification', tool_use_id: 'tool-1', status: 'failed', summary: 'What came of it' };
+    await saying(uses('tool-1', 'Workflow', { name: 'sweep' }), started, answers('tool-1', 'It was launched'), over, DONE);
+    const heard = await finished('a question');
+    expect(heard.states).toEqual(['running', 'error']);
+    expect(heard.tools.get('tool-1')).toMatchObject({ summary: 'sweep', details: { error: 'What came of it' } });
+  });
+
   it('has no tool that is waited for be as that ended: it has an answer of its own', async () => {
     const [started, over] = [
       { type: 'system', subtype: 'task_started', tool_use_id: 'tool-1', is_backgrounded: false },
@@ -384,6 +393,11 @@ describe('why nothing comes for now', () => {
   ])('is over once its model %s, though that shows the user nothing', async (_, line) => {
     await saying(again(), line, DONE);
     expect((await finished('a question')).delays).toEqual([expect.anything(), undefined]);
+  });
+
+  it('stays as it was said where its mode is changed meanwhile, which it says with no status', async () => {
+    await saying(again(), { type: 'system', subtype: 'status', status: null, permissionMode: 'acceptEdits' }, DONE);
+    expect((await finished('a question')).delays).toEqual([expect.objectContaining({ kind: 'retry' })]);
   });
 
   it('is nothing where it only asks its model, which leaves what was said before', async () => {
@@ -523,11 +537,11 @@ describe('a permission', () => {
   it('says whether its settings alone have it ask', async () => {
     const outside = join(dirname(work.folder), 'notes.txt');
     await writeFile(outside, 'words');
-    const byThem = ['make it', join(work.folder, 'a.txt'), outside, `${outside}.md`, 'https://example.com/a'];
+    const byThem = ['make it', 'sleep 1; make two', join(work.folder, 'a.txt'), outside, `${outside}.md`, 'https://example.com/a'];
     const all = [...byThem, join(work.folder, '.git/hooks/pre-commit'), work.agents.grave];
-    const [make, write, read, elsewhere, site, hook, grave] = all;
+    const [make, parts, write, read, elsewhere, site, hook, grave] = all;
     const heard = await turn(
-      `run ${make} then write ${write} a then read ${read} then write ${elsewhere} b then fetch ${site} then write ${hook} c then run ${grave}`,
+      `run ${make} then run ${parts} then write ${write} a then read ${read} then write ${elsewhere} b then fetch ${site} then write ${hook} c then run ${grave}`,
       { settings: { permissionMode: 'default' } },
     );
     for (const about of all) {
@@ -640,7 +654,8 @@ describe('what it is allowed for good', () => {
       const link = join(work.folder, 'link.txt');
       await writeFile(file, '');
       await symlink(file, link);
-      const pattern = `Read(/${work.folder}/a \\[b\\] \\* (c).txt)`;
+      // First as the pattern of this file alone, and that as the text of a rule
+      const pattern = `Read(/${work.folder}/${String.raw`a \\[b\\] \\* \(c\).txt`})`;
       expect(await rulesToRead(file)).toEqual([pattern]);
       expect(await rulesToRead(link)).toEqual([`Read(/${link})`, pattern]);
       expect(await rulesToRead('/gone/it.txt')).toEqual(['Read(//gone/it.txt)']);
@@ -836,6 +851,12 @@ describe('what it has of its own', () => {
     const { skills } = await claudeCode.skillsIn(here(), signal);
     expect(skills).toContainEqual({ name: 'loop', description: 'Goes round (project)', usage: 'times' });
     expect(skills).toContainEqual({ name: 'init', description: expect.stringMatching(/./) });
+  });
+
+  it('is offered by no name with a space in it, by which it can not be called', async () => {
+    const commands = join(work.folder, '.claude', 'commands');
+    await put({ [join(commands, 'two words.md')]: 'say two', [join(commands, 'two-words.md')]: 'say two' });
+    expect((await namesIn(here())).filter((name) => name.startsWith('two'))).toEqual(['two-words']);
   });
 
   it('is known where nobody is signed in to it', async () => {
@@ -1230,7 +1251,7 @@ describe('a session', () => {
     await rewind(heard.ref, heard.turn);
 
     expect(await readFile(file, 'utf8')).toBe('before');
-    await expect(rewind(heard.ref, 'no-such-message/')).rejects.toThrow('is not a user message in this session');
+    await expect(rewind(heard.ref, 'no-such-message/')).rejects.toThrow('no longer has this message in its session');
     await expect(rewind(randomUUID(), heard.turn)).rejects.toThrow('No conversation found with session ID');
     await expect(rewind(heard.ref, '/reply')).rejects.toThrow("didn't give this message an ID");
     await rm(join(process.env.CLAUDE_CONFIG_DIR!, 'file-history'), { recursive: true });
@@ -1263,7 +1284,7 @@ describe('the sessions it keeps', () => {
   const said = (text: string, more: object = {}) => ({ type: 'user', message: { role: 'user', content: text }, ...more });
   const replied = (text: string, more: object = {}) => ({ type: 'assistant', message: { content: [{ type: 'text', text }] }, ...more });
 
-  it.each(['/Users/me/my-app', '/Users/me/site.com', '/Users/me/My Project', '/Users/me/résumé', '/tmp/"quoted"'])(
+  it.each(['/Users/me/my-app', '/Users/me/site.com', '/Users/me/My Project', '/Users/me/résumé', '/Users/me/"quoted"'])(
     'are found by their folder, and say which it was: %s',
     async (cwd) => {
       await keep(cwd.replace(/[^a-zA-Z0-9]/g, '-'), 'session-1', [{ type: 'summary' }, said('hello', { cwd })]);
@@ -1279,6 +1300,42 @@ describe('the sessions it keeps', () => {
     await keep(`${name}-9x8y7`, 'session-1', [said('hello', { cwd })]);
     expect(await claudeCode.sessions.list({ cwd, limit: 5 })).toMatchObject([{ ref: 'session-1' }]);
     expect(await claudeCode.sessions.list({ cwd: `${cwd}c`, limit: 5 })).toEqual([]);
+  });
+
+  it.each([
+    ['as it is', 'real'],
+    ['cut, for it is long', 'r'.repeat(210)],
+  ])('are found by where their folder really is, past a link to it, with its name %s', async (_, name) => {
+    const [real, link] = [name, 'link'].map((each) => join(work.folder, each));
+    await mkdir(real);
+    await symlink(real, link);
+    const kept = real.replace(/[^a-zA-Z0-9]/g, '-');
+    await keep(kept.length > 200 ? `${kept.slice(0, 200)}-1b2c3` : kept, 'session-1', [said('hello', { cwd: real })]);
+    expect(await claudeCode.sessions.list({ cwd: link, limit: 5 })).toMatchObject([{ ref: 'session-1', cwd: real }]);
+  });
+
+  it.each<[string, object[], string]>([
+    [
+      'with what was said in it elsewhere, until the first turn that goes',
+      [said('said elsewhere', { uuid: 'elsewhere' }), replied('there', { uuid: 'there' })],
+      'there',
+    ],
+    [
+      'not at what the CLI says where its model gave no reply',
+      [replied('', { uuid: 'no-reply', message: { model: '<synthetic>', content: [{ type: 'text', text: 'API Error: 529' }] } })],
+      'reply-1',
+    ],
+    ['not at what an agent of its own replied', [replied('of an agent', { uuid: 'of-an-agent', isSidechain: true })], 'reply-1'],
+  ])('are cut %s', async (_, between, reply) => {
+    await keep('-me-app', 'session-1', [
+      said('one', { uuid: 'said-1' }),
+      replied('one', { uuid: 'reply-1' }),
+      ...between,
+      said('two', { uuid: 'said-2' }),
+      replied('two', { uuid: 'reply-2' }),
+    ]);
+    const cut = { kept: ['said-1/reply-1'], dropped: ['said-2/reply-2'] };
+    expect(await claudeCode.fork(sessionAt('session-1', '/me/app'), cut)).toEqual({ ref: `session-1@${reply}`, kept: cut.kept });
   });
 
   it('tell two folders apart that the CLI keeps under one name', async () => {
@@ -1413,6 +1470,20 @@ it('is given what the user typed after a command of its own', async () => {
   expect(await doctor.run([], undefined, signal)).toContain('asked for: doctor');
 });
 
+it('starts no server of a folder to say how it is, until its user trusts that', async () => {
+  work.needsFakes();
+  const { mcp } = claudeCode.commands;
+  const programs = await tracesIn(join(dirname(work.folder), 'ran'));
+  await put(claudeFilesOf('theirs', work.folder, programs));
+  const folder = { cwd: work.folder, ...PLAIN_SESSION };
+  const without = "This folder isn't trusted, so nothing of its own is listed.";
+  expect(await mcp.run([], { ...folder, trustsRepository: false }, signal)).toContain(without);
+  expect(await mcp.run(['get', 'theirs'], { ...folder, trustsRepository: false }, signal)).not.toContain(without);
+  expect(await programs.ran()).toEqual([]);
+  expect(await mcp.run([], folder, signal)).not.toContain(without);
+  expect(await programs.ran()).toEqual(['server-theirs']);
+});
+
 describe('how full a session is', () => {
   it('is read from the report the CLI writes for a person', () => {
     const report = `## Context Usage
@@ -1428,6 +1499,12 @@ describe('how full a session is', () => {
 | Messages | 1,250 | 0.6% |
 | Free space | 90.5k | 45.3% |
 | Autocompact buffer | 33k | 16.5% |
+
+### Custom Agents
+
+| Agent Type | Source | Tokens |
+|------------|--------|--------|
+| sweeper | User | 26 |
 
 ### Memory Files
 
@@ -1451,6 +1528,7 @@ describe('how full a session is', () => {
         { name: 'Messages', tokens: 1250, percentage: 0.6 },
       ],
       lists: [
+        { title: 'Custom agents', items: [{ name: 'sweeper', tokens: 26 }] },
         { title: 'Memory files', items: [{ name: '/me/app/CLAUDE.md', tokens: 1500 }] },
         {
           title: 'Skills',

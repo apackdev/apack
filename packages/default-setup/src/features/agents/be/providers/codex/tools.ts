@@ -9,15 +9,22 @@ const TOOLS = new Set<string>(['commandExecution', 'fileChange', 'mcpToolCall'] 
 export const isTool = (item: CodexItem): item is ToolItem => TOOLS.has(item.type);
 
 export function createToolReader(sink: Pick<TurnSink, 'tool' | 'changed'>) {
+  /** The tools that it uses now, by item */
+  const running = new Map<string, string>();
   return {
     started(item: ToolItem): void {
-      sink.tool(item.id, { ...describe(item), status: 'running' });
+      const described = describe(item);
+      running.set(item.id, described.tool);
+      sink.tool(item.id, { ...described, status: 'running' });
     },
     completed(item: ToolItem): void {
+      running.delete(item.id);
       const { durationMs } = item;
       sink.tool(item.id, { ...describe(item), status: statusOf(item), ...(durationMs && { durationMs }) });
       if (item.type === 'fileChange' && item.status === 'completed') sink.changed(filesIn(item.changes));
     },
+    /** The item that a tool is used in now, and the last of them where there are several */
+    itemOf: (tool: string) => [...running].findLast(([, name]) => name === tool)?.[0],
   };
 }
 

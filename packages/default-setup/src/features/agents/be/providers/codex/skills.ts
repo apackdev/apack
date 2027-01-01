@@ -26,16 +26,20 @@ export async function skillsIn(folder: SessionFolder | undefined): Promise<Found
 
 /**
  * What the user said, as Codex is told it. One that calls a skill by a slash and its name, as the chat lists them, has its sign
- * for that in the place of the slash, and the skill comes with it. Codex looks for its sign in all that it is told, so that alone
- * would do; with the skill there too, it is the very one that was looked up here
+ * for that in the place of the slash, and the skill comes with it. Codex looks for its sign in all that a turn says, so that
+ * alone would do; with the skill there too, it is the very one that was looked up here. Behind its sign a name ends at a space, so
+ * one that has a space in it is left as it was typed, and the skill alone is what calls it
  */
 export async function saidTo(
   server: AppServer,
   { text, composed, cwd }: Pick<TurnInput, 'text' | 'composed' | 'cwd'>,
 ): Promise<{ text: string; skill?: UserInput }> {
-  const called = composed ? undefined : calledIn(text);
-  const skill = called && (await skillsAt(server, cwd)).find(({ name }) => name === called.name);
-  if (!called || !skill) return { text };
-  const { name, path } = skill;
-  return { text: `$${name} ${called.words}`.trimEnd(), skill: { type: 'skill', name, path } };
+  // A path calls nothing, and no skill is looked for
+  if (composed || !calledIn(text)) return { text };
+  const said = text.slice('/'.length);
+  const isCalled = ({ name }: CodexSkill) => said.startsWith(name) && /^(?:\s|$)/.test(said.slice(name.length));
+  const [called] = (await skillsAt(server, cwd)).filter(isCalled).sort((one, other) => other.name.length - one.name.length);
+  if (!called) return { text };
+  const { name, path } = called;
+  return { text: /\s/.test(name) ? text : `$${said}`, skill: { type: 'skill', name, path } };
 }

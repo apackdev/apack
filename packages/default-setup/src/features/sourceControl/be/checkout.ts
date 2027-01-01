@@ -35,8 +35,8 @@ export function foldersFrom(folder: string, upTo?: string): string[] {
 /** Where the git state of what is checked out in a folder lies: in it, or where a file there says */
 async function stateOf(root: string): Promise<string | undefined> {
   const entry = path.join(root, '.git');
-  const [, named] = /^gitdir:\s*(.+?)\s*$/m.exec((await readText(entry)) ?? '') ?? [];
-  const state = named === undefined ? entry : path.resolve(root, named);
+  const named = /^gitdir:(.+)$/m.exec((await readText(entry)) ?? '')?.[1]?.trim();
+  const state = named ? path.resolve(root, named) : entry;
   return (await readText(path.join(state, 'HEAD'))) === undefined ? undefined : realPathOf(state);
 }
 
@@ -54,6 +54,6 @@ async function repositoryOf(root: string, state: string): Promise<Omit<Checkout,
   }
   if (state === entry) return { repository: state };
   // A submodule's says where it is checked out
-  const [, worktree] = /^\s*worktree\s*=\s*(.+)$/m.exec((await read('config')) ?? '') ?? [];
+  const worktree = /^[ \t]*worktree[ \t]*=(.+)$/m.exec((await read('config')) ?? '')?.[1]?.trim();
   return { repository: (await named(worktree)) === root ? state : root };
 }

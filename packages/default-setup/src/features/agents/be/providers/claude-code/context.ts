@@ -7,16 +7,23 @@ const COUNT = String.raw`[~<]?\s*(\d[\d,.]*[kKmM]?)`;
 /** What it has not filled, which it lists with what fills it */
 const NOT_FILLED = new Set(['Free space', 'Autocompact buffer']);
 
+/** What it lists one by one, in the order it does, each with the column that the names of them are in */
+const LISTS = [
+  { heading: 'Custom Agents', title: 'Custom agents', nameIn: 0 },
+  { heading: 'Memory Files', title: 'Memory files', nameIn: 1 },
+  { heading: 'Skills', title: 'Skills', nameIn: 0 },
+] as const;
+
 export function windowIn(report: string): ContextWindow | undefined {
   const tokens = new RegExp(String.raw`\*\*Tokens:\*\*\s*${COUNT}\s*/\s*${COUNT}\s*\((\d+)%\)`).exec(report);
   if (!tokens) return undefined;
   const categories = [...report.matchAll(new RegExp(String.raw`\|\s*([^|\n]+?)\s*\|\s*${COUNT}\s*\|\s*([\d.]+)%\s*\|`, 'g'))]
     .map(([, name, count, share]) => ({ name, tokens: countOf(count), percentage: Number(share) }))
     .filter(({ name }) => !NOT_FILLED.has(name));
-  const lists = [
-    { title: 'Memory files', items: rowsUnder(report, 'Memory Files').map(([, name, tokens]) => ({ name, tokens })) },
-    { title: 'Skills', items: rowsUnder(report, 'Skills').map(([name, , tokens]) => ({ name, tokens })) },
-  ].filter(({ items }) => items.length > 0);
+  const lists = LISTS.map(({ heading, title, nameIn }) => ({
+    title,
+    items: rowsUnder(report, heading).map((row) => ({ name: row[nameIn], tokens: row[2] })),
+  })).filter(({ items }) => items.length > 0);
   return {
     tokens: countOf(tokens[1]),
     max: countOf(tokens[2]),

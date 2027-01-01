@@ -25,14 +25,18 @@ describe.each(AGENTS)('$provider.name', ({ provider }) => {
   const { command, oldest, install } = provider.program;
   const { version, option } = BEFORE[provider.id as AgentId];
   const what = `${name} ${version} is too old for apack, which needs ${oldest} or newer`;
-  const tooOld = { state: 'failed', error: `${what}. Update it with \`${command} update\`.` };
+  const tooOld = () => {
+    const program = work.agents.paths[provider.id as AgentId];
+    const error = `${what}. Update "${program}" with \`${command} update\`, or set another in Settings → Agents.`;
+    return { state: 'failed', error };
+  };
 
   it('is told nothing where it is too old, and takes what it is told once it is updated', async () => {
     const fakes = work.needsFakes();
     fakes.be(version);
     const chat = chatWith(work, provider);
     chat.say('say one');
-    expect(await chat.quiet()).toMatchObject(tooOld);
+    expect(await chat.quiet()).toMatchObject(tooOld());
     expect(toldTo(fakes)).not.toContain('say one');
     fakes.be(oldest);
     chat.say('say two');
@@ -48,7 +52,7 @@ describe.each(AGENTS)('$provider.name', ({ provider }) => {
     fakes.forget(option);
     const chat = chatWith(work, provider);
     chat.say('say one');
-    expect(await chat.quiet()).toMatchObject(tooOld);
+    expect(await chat.quiet()).toMatchObject(tooOld());
     fakes.be(oldest);
     chat.say('say two');
     expect(await chat.quiet()).toMatchObject({ state: 'failed', error: expect.stringContaining(option) });
@@ -65,7 +69,7 @@ describe.each(AGENTS)('$provider.name', ({ provider }) => {
     work.needsFakes().be(version);
     const app = await startApp({ systems: ['threads'] });
     const why = await refused(app.ask('agents', 'findSkills', { agent: provider.id, folder: work.folder }));
-    expect(why).toMatchObject({ kind: 'not-there', message: tooOld.error });
+    expect(why).toMatchObject({ kind: 'not-there', message: tooOld().error });
   });
 
   it.each([
