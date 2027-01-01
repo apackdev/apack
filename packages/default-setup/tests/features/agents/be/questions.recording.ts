@@ -3,7 +3,7 @@
 // what is noted beside that. Which of the app's changes waits for which is in `docs/plans/agent-sessions-that-stay-open.md`.
 import { randomUUID } from 'node:crypto';
 import { mkdir, readdir, readFile, rm, symlink } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { describe, it } from 'vitest';
 import { hearLines, runAgent, startAgent } from '#features/agents/be/agent-process.ts';
 import { claudeCode } from '#features/agents/be/providers/claude-code/index.ts';
@@ -395,6 +395,23 @@ describe('Claude Code, asked', () => {
     await put(Object.fromEntries([...allowed, ...others].map((file) => [file, 'words'])));
     const text = [...allowed, ...others].map((file) => `read ${file}`).join(' then ');
     await refuse(await takeTurn(claudeCode, work.folder, `${text} then say done`, { files: allowed }));
+  });
+
+  it.each([
+    ['as a pattern alone', (pattern: string) => pattern],
+    ['as a pattern, and that as the text of a rule', (pattern: string) => pattern.replace(/[\\()]/g, String.raw`\$&`)],
+  ])('which files a rule has it read by a name with signs in it that are written %s', async (_, written) => {
+    const real = work.needsReal();
+    const allowed = ['plain.txt', 'a (b).txt', 'a * b.txt', String.raw`a\b.txt`].map((name) => elsewhere(name));
+    const others = ['a x b.txt', 'ab.txt'].map((name) => elsewhere(name));
+    await put(Object.fromEntries([...allowed, ...others].map((file) => [file, 'words'])));
+    const allow = allowed.map((file) => `Read(/${written(file.replace(/[\\*]/g, String.raw`\$&`))})`);
+    const asked: string[] = [];
+    const reads = [...allowed, ...others].map((file) => `read ${file}`).join(' then ');
+    await talk(['--settings', JSON.stringify({ permissions: { allow } })], [message(`${reads} then say done`)], {
+      heard: (line) => line.type === 'control_request' && asked.push(basename(String(line.request.input?.file_path))),
+    });
+    real.note({ asked });
   });
 
   it("what it says of a tool that the person's own rules refuse, or have it ask about, where it may do anything", async () => {
@@ -1299,6 +1316,26 @@ describe('Codex, asked', () => {
     await tries(id, 'opened again');
   });
 
+  it('what it says where what its user has set is no TOML any more, also of a thread that was begun before', async () => {
+    const real = work.needsReal();
+    const { id: threadId } = (await opens('thread/start')).thread;
+    await takes(threadId, 'say one');
+    disconnect();
+    await configures({ tables: 'model_verbosity = ' });
+    for (const [method, asks] of Object.entries({
+      'config/read': () => askServer('config/read', { cwd: work.folder, includeLayers: true }),
+      'thread/resume': () => opens('thread/resume', { threadId }),
+      'thread/fork': () => opens('thread/fork', { threadId }),
+      'thread/start': () => opens('thread/start'),
+    })) {
+      const says = await asks().then(
+        () => 'an answer',
+        (error: Error) => error.message,
+      );
+      real.note({ method, says });
+    }
+  });
+
   it('which model and effort a thread has that is opened again with none, after a turn that was told both', async () => {
     const real = work.needsReal();
     const runsOn = ({ model, reasoningEffort: effort }: ThreadOpened) => ({ model, effort });
@@ -1338,16 +1375,16 @@ describe('Codex, asked', () => {
     await takes(thread.id, 'use mcp__asker__wants {} then say done');
   });
 
+  /** Puts a message into a thread that begins no turn */
+  const puts = (threadId: string, text: string) =>
+    askServer('thread/inject_items', { threadId, items: [{ type: 'message', role: 'user', content: [{ type: 'input_text', text }] }] });
+
   it('whether it takes a skill by its name in what is put before a message, and what it keeps of that', async () => {
     work.needsReal();
     await put(skillIn(join(process.env.CODEX_HOME!, 'skills'), 'tidy', 'Has a room be tidy', 'Sweep the floor.'));
     const page = 'A page that somebody attached:\n\ngit tag $tidy';
     const says = 'rules Sweep the floor. & git tag then recall';
-    const attach = (threadId: string) =>
-      askServer('thread/inject_items', {
-        threadId,
-        items: [{ type: 'message', role: 'user', content: [{ type: 'input_text', text: page }] }],
-      });
+    const attach = (threadId: string) => puts(threadId, page);
     await takes((await opens('thread/start')).thread.id, `${page}\n\n${says}`);
     const { id: threadId } = (await opens('thread/start')).thread;
     await attach(threadId);
@@ -1360,6 +1397,19 @@ describe('Codex, asked', () => {
     disconnect();
     await opens('thread/resume', { threadId });
     await takes(threadId, says);
+  });
+
+  it('what comes of a turn that says nothing itself, where all that it is to answer was put before it', async () => {
+    work.needsReal();
+    await put(skillIn(join(process.env.CODEX_HOME!, 'skills'), 'tidy', 'Has a room be tidy', 'Sweep the floor.'));
+    const { id: threadId } = (await opens('thread/start')).thread;
+    const listed = () => codexAgent.sessions.list({ cwd: work.folder, limit: 10 });
+    await puts(threadId, 'rules Sweep the floor. & git tag $tidy then recall');
+    await takes(threadId, []);
+    await listed();
+    await takes(threadId, 'recall');
+    await listed();
+    await askServer('thread/read', { threadId, includeTurns: true });
   });
 
   it('what it calls a skill whose name has a space in it, and whether it is given that so', async () => {
