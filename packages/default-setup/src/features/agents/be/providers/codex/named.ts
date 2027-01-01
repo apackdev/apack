@@ -27,6 +27,7 @@ const HARMLESS = namesIn(`
 
 /** What it says of a layer that its user has said not to trust, in words that it keeps for others to know that by */
 const DISTRUSTED = 'is marked as untrusted in the effective configuration';
+const isDistrusted = ({ disabledReason }: ConfigLayer) => disabledReason?.includes(DISTRUSTED) ?? false;
 
 type ProjectLayer = ConfigLayer & { folder: string };
 
@@ -37,6 +38,20 @@ interface Project {
   said: string[];
   /** Whether a thread asks before it does what its sandbox does not allow, as its user has it, whatever the repository says of that */
   approvalPolicy: unknown;
+}
+
+/**
+ * What is set where a thread works, file by file, beginning with the one that goes before the others. What a repository sets is
+ * there where that is trusted, by the app and by what its user has told Codex. Without a folder it is the user's alone
+ */
+export async function layersIn(
+  server: AppServer,
+  folder: Pick<SessionInput, 'cwd' | 'trustsRepository'> | undefined,
+): Promise<ConfigLayer[]> {
+  const { layers } = await server.request('config/read', { ...(folder && { cwd: folder.cwd }), includeLayers: true });
+  return (layers ?? []).filter((layer) =>
+    layer.name.dotCodexFolder ? folder?.trustsRepository && !isDistrusted(layer) : !layer.disabledReason,
+  );
 }
 
 async function readProject(server: AppServer, cwd: string): Promise<Project> {
@@ -71,8 +86,6 @@ async function rulesIn(folder: string): Promise<NamedByRepository[]> {
   const texts = await Promise.all(files.map(async (file) => ({ file, value: (await readText(file))?.trim() })));
   return texts.flatMap(({ file, value }) => (value ? [{ what: `Rules ${path.basename(file)}`, value: asWritten(value), file }] : []));
 }
-
-const isDistrusted = ({ disabledReason }: ConfigLayer) => disabledReason?.includes(DISTRUSTED) === true;
 
 export interface RepositoryTrust {
   projects?: object;

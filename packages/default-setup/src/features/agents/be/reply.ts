@@ -39,7 +39,8 @@ export interface Reply {
   drop(): void;
 }
 
-export function createReply(turn: Turn): Reply {
+/** `plans` says whether its agent does as it uses a tool, which the header of its tools says */
+export function createReply(turn: Turn, plans: () => boolean): Reply {
   /** The message being written, which is added once there is something to write in it */
   let message: MessageWriter | undefined;
   /** The tools of each message so far, the last message's last */
@@ -67,7 +68,7 @@ export function createReply(turn: Turn): Reply {
       }
       const { id: messageId, thinking } = current();
       thinking.close();
-      if (tools.at(-1)?.messageId !== messageId) tools.push(createToolWriter(messageId, turn.plan === true));
+      if (tools.at(-1)?.messageId !== messageId) tools.push(createToolWriter(messageId, plans()));
       tools.at(-1)!.write(id, use);
     },
     pause() {
@@ -235,9 +236,9 @@ function createThinkingWriter(messageId: IdOf) {
 }
 
 /** The tools a message used, each a row while the turn goes on, and all of them in their block once it is over */
-function createToolWriter(messageId: IdOf, planning: boolean) {
+function createToolWriter(messageId: IdOf, isPlanning: boolean) {
   const type = 'tool-activity';
-  const props = { state: 'streaming', defaultOpen: false, ...(planning && { phase: 'plan' }) };
+  const props = { state: 'streaming', defaultOpen: false, ...(isPlanning && { isPlanning }) };
   const block = chat.updateMessageBlock(messageId, { type, props });
   const uses = new Map<string, { row?: IdOf; entry: ToolActivityEntry }>();
 

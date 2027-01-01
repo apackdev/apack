@@ -1,7 +1,7 @@
 <template>
   <div>
-    <LoadState inset :of="[agents, newThread]" what="the agents" />
-    <div v-if="agents.data && newThread.data" class="divide-y divide-line">
+    <LoadState inset :of="[agents, inNewThreads]" what="the agents" />
+    <div v-if="agents.data && inNewThreads.data" class="divide-y divide-line">
       <AgentRow
         v-for="agent in agents.data"
         :key="agent.id"
@@ -43,7 +43,7 @@ import AgentRow from './AgentRow.vue';
 /** The agents there are, and which of them is meant where nobody says */
 const { view } = useFeature('agents');
 const agents = view.agents();
-const newThread = view.newThread();
+const inNewThreads = view.chosen({});
 const settings = useSettings('agents');
 const nameOf = useAgentName();
 
@@ -55,5 +55,5 @@ const choices = (unset: string) => [{ value: undefined, label: unset }, ...on.va
 const ifOn = (chosen: string | undefined) => on.value.find((id) => id === chosen);
 const newThreads = computed(() => ifOn(settings.value.value?.defaultAgent));
 /** The name of the one a new thread talks to as it is now */
-const ofNewThreads = computed(() => newThread.data && nameOf(newThread.data.agent));
+const ofNewThreads = computed(() => inNewThreads.data && nameOf(inNewThreads.data.agent));
 </script>

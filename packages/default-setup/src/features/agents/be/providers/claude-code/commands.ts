@@ -46,8 +46,8 @@ export const claudeCommands: Readonly<Record<string, AgentCommand>> = {
   agents: {
     description: 'List the agents it can have do something',
     async run(_words, folder, signal) {
-      const { agents } = await inventoryIn(folder, signal);
-      const lines = agents.map(({ name, description }) => lineOf(name, description));
+      const { inventory } = await inventoryIn(folder, signal);
+      const lines = inventory.agents.map(({ name, description }) => lineOf(name, description));
       return listOf(lines, 'No agents found.', leftOut(folder));
     },
   },

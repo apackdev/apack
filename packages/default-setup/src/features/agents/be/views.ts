@@ -1,12 +1,15 @@
 // What the windows read of the agents, live.
 import { query } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
-import { cliService } from '#features/code/be/services/cli.ts';
 import { inOneLine } from '#features/threads/one-line.ts';
-import { agentOfNewThreads, plansNext } from './defaults.ts';
+import { sessionAt, type Where } from './agents.ts';
+import { modelNow, modelsFor, type KnownModels, type ModelNow } from './models.ts';
+import type { AgentMode } from './provider.ts';
 import { agentProviders, providerOf } from './providers/index.ts';
-import { sessionById, sessionsOf, turnsIn, turnsOf, turnsSince } from './repository.ts';
-import { settingsNow } from './session-settings.ts';
+import { latestTurnOf, sessionById, sessionsOf, turnsIn, turnsOf, turnsSince } from './repository.ts';
+import { folderOf } from './session-input.ts';
+import { placeOfWork } from './session-place.ts';
+import { isHeldByGoal, modeNow, settingsNow } from './session-settings.ts';
 import type { SettingsSchema } from './settings-schema.ts';
 import { commandsOf } from './slash-commands.ts';
 import type { Grants, OpenRequest, TurnUsage } from './types.ts';
@@ -20,7 +23,9 @@ export interface AgentInfo {
   /** What a thread may set for it */
   settings: SettingsSchema;
   /** Which of them a turn under way goes by as soon as they are changed. The others hold from the next one on */
-  atOnce: string[];
+  atOnce: readonly string[];
+  /** The ways to work that it can be put in, in the order they are offered in */
+  modes: ModeInfo[];
   /** What may be typed for it after a slash */
   commands: Array<{ name: string; description: string; usage?: string }>;
   /** What installs it, typed in a terminal, and what signs a person in to it there */
@@ -28,17 +33,35 @@ export interface AgentInfo {
   signIn: string;
 }
 
+/** One of an agent's modes */
+export interface ModeInfo extends Omit<AgentMode, 'settings' | 'plans'> {
+  /** It changes nothing until the user has approved its plan */
+  plans?: true;
+  /** A turn under way goes by all of it at once. Otherwise it does so by a part at most, and the next one by all */
+  atOnce: boolean;
+}
+
+/** What a message goes to that is written here: an agent, and how that one is to work */
+export interface Chosen extends ModelNow {
+  /** By its id */
+  agent: string;
+  /** The folder it works in: for a thread that is still to start, the one that Code is over, unless another was chosen */
+  folder?: string;
+  /** The mode it is in, by its id; absent where its settings are of none of them */
+  mode?: string;
+  /** Its goal has it be in that one, for as long as it works towards that */
+  isModeHeld: boolean;
+  /** It is in a turn, which goes on with what it began with, but for what holds at once (`atOnce`) */
+  isInTurn: boolean;
+  /** All that its next turn goes by */
+  settings: Record<string, unknown>;
+}
+
 /** A thread's session with an agent, as the panel shows it */
 export interface SessionInfo
   extends Grants, Pick<AgentSession, 'id' | 'ref' | 'cwd' | 'worktreeOf' | 'distrusts' | 'model' | 'window' | 'goal'> {
   /** The agent, by its id */
   agent: string;
-  /** What its next turn goes by */
-  settings: Record<string, unknown>;
-  /** Whether that turn plans, changing nothing until the plan is approved, whatever it may do by its settings. A goal's does not */
-  plan: boolean;
-  /** The settings that hold for as long as it works towards its goal, whatever the thread has set */
-  fixed: string[];
   turns: number;
   /** Why the thread's last turn failed, where that was one of its */
   error?: string;
@@ -75,28 +98,42 @@ export const agentViews = {
       id: agent.id,
       name: agent.name,
       settings: agent.settings,
-      atOnce: Object.keys(agent.bypass),
+      atOnce: agent.atOnce,
+      modes: agent.modes.map(({ settings, plans, ...mode }) => ({
+        ...mode,
+        ...(plans && { plans: true as const }),
+        atOnce: Object.keys(settings).every((name) => agent.atOnce.includes(name)),
+      })),
       commands: Object.entries(commandsOf(agent)).map(([name, { description, usage }]) => ({ name, description, usage })),
       install: agent.program.install,
       signIn: agent.program.signIn,
     })),
 
-  /** What a chat that has not started is set to, and the folder it works in where none is chosen for it */
-  newThread: (): { agent: string; plan: boolean; folder?: string } => ({
-    agent: agentOfNewThreads().id,
-    plan: plansNext(),
-    folder: cliService.workingFolder(),
-  }),
+  /** What a message goes to that is written there: in a thread, or in one that is started with it */
+  chosen: (where: Where): Chosen => {
+    const session = sessionAt(where);
+    return {
+      agent: session.provider,
+      folder: folderOf(session),
+      mode: modeNow(session)?.id,
+      isModeHeld: isHeldByGoal(session),
+      isInTurn: isInTurn(session.provider, where.threadId),
+      settings: settingsNow(session),
+      ...modelNow(session),
+    };
+  },
+
+  /** The models that its agent has there, as that last said (`findModels`) */
+  models: (where: Where): KnownModels => modelsFor(sessionAt(where)),
 
   /** A thread's session with each agent it has talked to, the first it talked to first */
   sessions: ({ threadId }: { threadId: IdOf }): SessionInfo[] => {
     const turns = turnsOf(threadId);
     const last = turns.at(-1);
-    const plans = plansNext(query.ids(threadId).ofType('Thread').first(['plan']));
     return sessionsOf(threadId)
       .toSorted((a, b) => a.createdAt - b.createdAt)
       .map((session) => {
-        const { id, provider, ref, cwd, worktreeOf, distrusts, addDirs = [], allowedTools = [], model, window, goal } = session;
+        const { id, provider, ref, worktreeOf, distrusts, addDirs = [], allowedTools = [], model, window, goal } = session;
         const agent = providerOf(provider);
         const own = turns.filter((turn) => turn.session === id);
         const costs = own.flatMap(({ cost }) => (cost === undefined ? [] : [cost]));
@@ -104,7 +141,7 @@ export const agentViews = {
           id,
           agent: provider,
           ref,
-          cwd,
+          cwd: placeOfWork(threadId, session).cwd,
           worktreeOf,
           distrusts,
           addDirs,
@@ -112,9 +149,6 @@ export const agentViews = {
           model,
           window,
           goal,
-          settings: settingsNow(session),
-          plan: plans && goal?.state !== 'active',
-          fixed: goal?.state === 'active' ? Object.keys(agent.towardsGoal ?? {}) : [],
           turns: own.length,
           ...(last?.session === id && last.error !== undefined && { error: last.error }),
           usage: totalOf(own.map(({ usage }) => usage)),
@@ -152,6 +186,14 @@ export const agentViews = {
     };
   },
 };
+
+/** Whether an agent goes on with what it began a turn with. One that waits for the folder it is to work in has not begun */
+function isInTurn(agent: string, thread: IdOf | undefined): boolean {
+  const turn = thread && latestTurnOf(thread);
+  if (!turn || turn.startedAt === undefined || turn.endedAt !== undefined) return false;
+  if (sessionById(turn.session)!.provider !== agent) return false;
+  return !providerOf(agent).endsWithPlan || turn.requests.every(({ kind }) => kind !== 'plan');
+}
 
 function totalOf(usages: Array<TurnUsage | undefined>): Required<TurnUsage> {
   const total = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, reasoning: 0 };

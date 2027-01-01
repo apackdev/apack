@@ -6,9 +6,20 @@ export const click = (element: Element, given: MouseEventInit = {}): boolean =>
   element.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, ...given }));
 
 const menuItems = () => [...document.querySelectorAll<HTMLElement>('[role^="menuitem"]')];
-const labelOf = (item: HTMLElement) => item.textContent!.trim();
+// One that says more of itself is called by its label alone
+const labelOf = (item: HTMLElement) => item.getAttribute('aria-label') ?? item.textContent!.trim();
 /** What the menus that are open offer, by its label */
 export const offered = (): string[] => menuItems().map(labelOf);
+/** What of it is on, and what can not be chosen */
+export const checked = (): string[] => labelsWith('aria-checked');
+export const disabled = (): string[] => labelsWith('aria-disabled');
+const labelsWith = (state: string) =>
+  menuItems()
+    .filter((item) => item.getAttribute(state) === 'true')
+    .map(labelOf);
+/** What each of it says more of itself */
+export const descriptions = (): string[] =>
+  menuItems().map((item) => document.getElementById(item.getAttribute('aria-describedby') ?? '')?.textContent?.trim() ?? '');
 
 /** Opens the menu of a button, of a row in a tree, or of the space beside its rows, and answers what it has */
 export async function openMenu(from: HTMLElement): Promise<string[]> {
@@ -22,9 +33,21 @@ export async function openMenu(from: HTMLElement): Promise<string[]> {
   return offered();
 }
 
+/** Opens the menu of a right click on something, and answers what it has */
+export async function rightClick(from: HTMLElement): Promise<string[]> {
+  from.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+  await settle();
+  return offered();
+}
+
 /** Chooses something from a menu, and from the ones within it, once it is there */
 export async function choose(from: HTMLElement, ...labels: string[]): Promise<void> {
   await openMenu(from);
+  await take(...labels);
+}
+
+/** Chooses something from the menu that is open, and from the ones within it */
+export async function take(...labels: string[]): Promise<void> {
   for (const label of labels) {
     await expect.poll(offered).toContain(label);
     menuItems()

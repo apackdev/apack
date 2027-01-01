@@ -5,6 +5,13 @@ import * as fs from 'node:fs';
 export const AGENT_IDS = ['claude-code', 'codex'] as const;
 export type AgentId = (typeof AGENT_IDS)[number];
 
+/** What a model is asked for an answer on: which one it is, and as far as it is said how much that is to think and how fast it is to be */
+export interface AskedOn {
+  model: string;
+  effort?: string;
+  speed?: string;
+}
+
 /** Something an agent was started with, or was told by the app, or said to it */
 export interface JournalEntry {
   pid: number;
@@ -22,6 +29,8 @@ export interface JournalEntry {
   asked?: string;
   /** What a case of a recording noted, by its own names */
   seen?: Record<string, unknown>;
+  /** What a model was asked for an answer on */
+  model?: { on?: AskedOn };
 }
 
 export interface AgentPrograms {
@@ -42,6 +51,9 @@ export interface AgentPrograms {
   /** A command that they ask about whatever they are set to, since it may take what can't be brought back */
   grave: string;
 }
+
+/** On what the agents' models were asked for each answer so far */
+export const askedOn = (agents: AgentPrograms): AskedOn[] => agents.journal().flatMap(({ model }) => model?.on ?? []);
 
 /** The entries of a journal, a line each */
 export function readJournal<Entry = JournalEntry>(file: string): Entry[] {

@@ -44,5 +44,5 @@ it.each(cases)('says "%s" of tools that are %s', (label, state, ...uses) => {
 });
 
 it('says that it plans while its first tool is awaited', () => {
-  expect(labelOf([], 'streaming', 'plan')).toBe('Planning');
+  expect(labelOf([], 'streaming', true)).toBe('Planning');
 });

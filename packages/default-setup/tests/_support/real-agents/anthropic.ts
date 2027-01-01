@@ -14,6 +14,8 @@ type Block =
 
 export interface AnthropicRequest {
   model: string;
+  output_config?: { effort?: string };
+  speed?: string;
   system?: string | Block[];
   messages: Array<{ role: 'user' | 'assistant' | 'system'; content: string | Block[] }>;
   tools?: Array<{ name: string }>;
@@ -67,6 +69,8 @@ export const anthropic = (folder: string): Protocol<AnthropicRequest> => ({
       tools: toolsFor(sent, cwd),
     };
   },
+
+  on: ({ model, output_config: { effort } = {}, speed }) => ({ model, effort, speed }),
 
   async *write(acts, { request: { model }, isFull, id }) {
     const usage = isFull

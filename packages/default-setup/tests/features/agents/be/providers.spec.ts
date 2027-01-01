@@ -5,15 +5,25 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { settles } from '@apackdev/sdk/testing';
-import type { AskedRequest, SessionAt, SessionFolder } from '#features/agents/be/provider.ts';
+import type { AgentModel, AskedRequest, SessionAt, SessionFolder } from '#features/agents/be/provider.ts';
 import { agentProviders } from '#features/agents/be/providers/index.ts';
 import { settingsOf } from '#features/agents/be/settings-schema.ts';
 import type { PermissionRequest } from '#features/agents/be/types.ts';
 import { settingsOf as featureSettingsOf } from '#generated/settings.ts';
-import type { AgentId } from '../../../_support/agent-programs.ts';
-import { agentsAtWork, listener, PIXEL, PLAIN_SESSION, takeTurn, toldTo, type HeardTurn } from './_support/agents-at-work.ts';
+import { askedOn, type AgentId } from '../../../_support/agent-programs.ts';
+import {
+  agentsAtWork,
+  inMode,
+  listener,
+  PIXEL,
+  PLAIN_SESSION,
+  takeTurn,
+  toldTo,
+  type HeardTurn,
+  type TunableTurn,
+} from './_support/agents-at-work.ts';
 import { AGENTS } from './_support/chats.ts';
-import { ownSkillsOf, put, skillIn, THEIRS, theirsIn, tidyIn, tracesIn, type Traces } from './_support/named-programs.ts';
+import { modelIn, ownSkillsOf, put, skillIn, THEIRS, theirsIn, tidyIn, tracesIn, type Traces } from './_support/named-programs.ts';
 import { repositoryAt } from './_support/repository-folder.ts';
 
 const work = agentsAtWork();
@@ -57,6 +67,12 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
   /** Has a file be there for it to read */
   const leave = (name: string) => writeFileSync(join(work.folder, name), `the contents of ${name}\n`);
   const allowing = (request: AskedRequest) => (request as PermissionRequest).choices.find(({ allows }) => allows)!.id;
+  /** Approves the plan it asks about, to be carried out in the mode of that id */
+  const approve = async (heard: TunableTurn, mode = 'edits') => {
+    const { id } = await heard.asks();
+    heard.set(inMode(provider, mode));
+    heard.running.answer(id, { kind: 'plan', decision: 'approve' });
+  };
 
   describe('a turn', () => {
     it('is heard as it is written, with the session it is in, what it is called and what it used', async () => {
@@ -65,7 +81,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
 
       expect(heard.text).toBe('one two three');
       expect(heard.pieces).toBeGreaterThan(1);
-      expect(heard.sessions[0]).toMatchObject({ ref: expect.stringMatching(/./), cwd: work.folder, model: expect.stringMatching(/./) });
+      expect(heard.sessions[0]).toEqual({ ref: expect.stringMatching(/./), cwd: work.folder });
       expect(heard.turn).not.toBe('');
       expect(heard.usage.tokens).toEqual(expect.objectContaining({ input: 100, output: 3, cacheRead: 20 }));
       expect(heard.late).toEqual([]);
@@ -133,13 +149,6 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       expect(readFileSync(join(work.folder, 'notes.txt'), 'utf8')).toBe('words\n');
     });
 
-    it('runs on the model and the effort it is set to', async () => {
-      const heard = await turn('say done', { settings: { model: 'fake-large', effort: 'high' } });
-      await heard.ended;
-      expect(heard.sessions[0].model).toBe('fake-large');
-      expect(toldTo(work.agents)).toMatch(/effort[":,]+high/);
-    });
-
     it("goes on past what can't be read, as another version of the agent may write it, and has the agent go on past what it asks so", async () => {
       work.needsFakes();
       const heard = await turn('say before then mumble then say after');
@@ -169,6 +178,101 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       await one.ended;
       expect([one.text, other.text]).toEqual(['left', 'right']);
       expect(one.ref).not.toBe(other.ref);
+    });
+  });
+
+  describe('the model that it is on', () => {
+    const folder = (over: Partial<SessionFolder> = {}): SessionFolder => ({ ...PLAIN_SESSION, cwd: work.folder, ...over });
+    const found = (where = folder()) => provider.modelsIn(where, new AbortController().signal);
+    /** What a turn says that it runs on, and its model is asked on, for one of its models */
+    const nameOf = ({ id, runs = id }: AgentModel) => runs;
+    /** What the models were asked on since this was last asked */
+    let told = 0;
+    beforeEach(() => void (told = 0));
+    const asked = () => {
+      const all = askedOn(work.agents);
+      const since = all.slice(told);
+      told = all.length;
+      return since;
+    };
+
+    it('is the one that it says it has itself, which thinks as much as it says of that', async () => {
+      const { models, own } = await found();
+      expect(models.map(({ label }) => label)).not.toContain('');
+      expect(new Set(models.map(({ id }) => id)).size).toBe(models.length);
+      const its = models.find(({ id }) => id === own)!;
+      expect(its.efforts).toContain(its.effort);
+      const on = { model: nameOf(its), effort: its.effort };
+      const heard = await finished('say done');
+      expect(heard.runsOn).toEqual({ ...on, fast: false });
+      expect(asked()).toEqual([on]);
+    });
+
+    it('is the one that was chosen, which it stays on, while how much that thinks is chosen for a turn alone', async () => {
+      const { models, own } = await found();
+      const its = models.find(({ id }) => id === own)!;
+      const chosen = models.find((model) => nameOf(model) !== nameOf(its) && model.efforts.length > 1)!;
+      const effort = chosen.efforts.find((each) => each !== chosen.effort)!;
+      const one = await finished('say one', { settings: { model: chosen.id, effort } });
+      const on = { model: nameOf(chosen), effort };
+      expect(one.runsOn).toMatchObject(on);
+      expect(asked()).toMatchObject([on]);
+
+      const byItself = chosen.effort ?? expect.not.stringMatching(effort);
+      const two = await finished('say two', { ref: one.ref });
+      expect(two.runsOn).toMatchObject({ model: nameOf(chosen), effort: byItself });
+      expect(asked()).toMatchObject([{ model: nameOf(chosen), effort: byItself }]);
+
+      // What shortens the session is asked on what is chosen by then
+      const { heard, sink } = listener();
+      await provider.compact({ ...sessionAt(two.ref), settings: () => settingsOf(provider.settings, { model: own, effort }) }, sink);
+      expect(await heard.ended).toEqual({ outcome: 'done' });
+      expect(heard.runsOn).toMatchObject({ model: nameOf(its), effort });
+      expect(asked().at(-1)).toMatchObject({ model: nameOf(its), effort });
+    });
+
+    it('is one that it does not list, where that was chosen, and thinks as much as was chosen with that', async () => {
+      const heard = await finished('say done', { settings: { model: 'fake-large', effort: 'high' } });
+      expect(heard.runsOn).toMatchObject({ model: 'fake-large', effort: 'high' });
+      expect(asked()).toMatchObject([{ model: 'fake-large', effort: 'high' }]);
+    });
+
+    it('answers fast where that was chosen, for that turn alone', async () => {
+      const { models } = await found();
+      const chosen = models.find(({ fast, isFast }) => fast && !isFast)!;
+      const one = await finished('say one', { settings: { model: chosen.id, fast: true } });
+      expect(one.runsOn).toEqual({ model: nameOf(chosen), effort: chosen.effort, fast: true });
+      expect(asked()).toEqual([{ model: nameOf(chosen), effort: chosen.effort, speed: expect.stringMatching(/./) }]);
+      const two = await finished('say two', { ref: one.ref });
+      expect(two.runsOn).toEqual({ model: nameOf(chosen), effort: chosen.effort, fast: false });
+      expect(asked()).toEqual([{ model: nameOf(chosen), effort: chosen.effort }]);
+    });
+
+    it('is said not to answer fast, and why, where that was chosen for one that can not', async () => {
+      const heard = await finished('say done', { settings: { model: 'fake-large', fast: true } });
+      expect(heard.runsOn).toMatchObject({ fast: false, withoutFast: 'The model it is on has none.' });
+      expect(asked()[0]).not.toHaveProperty('speed');
+    });
+
+    it('is the one that the folder names, where that is trusted', async () => {
+      const { models, own } = await found();
+      const its = models.find(({ id }) => id === own)!;
+      const named = models.find((model) => nameOf(model) !== nameOf(its) && model.efforts.length > 1)!;
+      const effort = named.efforts.find((each) => each !== named.effort)!;
+      await repositoryAt(work.folder);
+      await put(modelIn(work.folder, { id: named.id, effort }));
+
+      const there = await found();
+      expect(there.own).toBe(named.id);
+      expect(there.models.find(({ id }) => id === named.id)).toEqual({ ...named, effort });
+      const trusted = await finished('say done');
+      expect(trusted.runsOn).toMatchObject({ model: nameOf(named), effort });
+      expect(asked()).toMatchObject([{ model: nameOf(named), effort }]);
+
+      expect(await found(folder({ trustsRepository: false }))).toMatchObject({ own });
+      const others = await finished('say done', { trustsRepository: false });
+      expect(others.runsOn).toMatchObject({ model: nameOf(its), effort: its.effort });
+      expect(asked()).toMatchObject([{ model: nameOf(its), effort: its.effort }]);
     });
   });
 
@@ -300,7 +404,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
 
     it('is a question, answered by an option or in words', async () => {
       // Codex asks one as it plans, and no other time
-      const heard = await turn('ask Which colour? red, blue then ask And why? because, no reason', { plan: true });
+      const heard = await turn('ask Which colour? red, blue then ask And why? because, no reason', { settings: inMode(provider, 'plan') });
       for (const answer of [{ selected: ['blue'] }, { selected: [], words: 'it is calm' }]) {
         const { id, request } = await heard.asks();
         if (request.kind !== 'question') throw new Error(`It asked for ${request.kind}`);
@@ -323,16 +427,36 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     });
 
     it('is a plan, which is changed as the user says and then carried out', async () => {
-      const heard = await turn('plan one storey then say built', { plan: true });
+      const heard = await turn('plan one storey then say built', { settings: inMode(provider, 'plan') });
       const first = await heard.asks();
       expect(first.request).toEqual({ kind: 'plan', plan: 'one storey' });
       heard.running.answer(first.id, { kind: 'plan', decision: 'revise', words: 'plan two storeys then say built higher' });
       const second = await heard.asks();
       expect(second.request).toEqual({ kind: 'plan', plan: 'two storeys' });
+      heard.set(inMode(provider, 'edits'));
       heard.running.answer(second.id, { kind: 'plan', decision: 'approve' });
 
       expect(await heard.ended).toEqual({ outcome: 'done' });
       expect(heard.text).toBe('built higher');
+    });
+
+    it('is a plan, which is made anew where another mode was chosen as it waited, and is carried out in that one', async () => {
+      const heard = await turn('plan one storey then say built', { settings: inMode(provider, 'plan') });
+      const { id: first } = await heard.asks();
+      heard.set(inMode(provider, 'everything'));
+      await heard.running.retune();
+      heard.set(inMode(provider, 'plan'));
+      const words = 'plan two storeys then run make it then say built higher';
+      heard.running.answer(first, { kind: 'plan', decision: 'revise', words });
+      const { id: second, request } = await heard.asks();
+      expect(request).toEqual({ kind: 'plan', plan: 'two storeys' });
+      heard.set(inMode(provider, 'everything'));
+      heard.running.answer(second, { kind: 'plan', decision: 'approve' });
+
+      expect(await heard.ended).toEqual({ outcome: 'done' });
+      await expect(heard.asks()).rejects.toThrow('asked nothing');
+      expect(heard.text).toBe('built higher');
+      expect(heard.modes).toEqual([]);
     });
   });
 
@@ -399,10 +523,10 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     });
 
     it.each([
-      ['a permission', 'run make it', false],
-      ['a plan', 'plan one storey', true],
-    ])('ends so while it waits for %s', async (_, text, plan) => {
-      const heard = await turn(text, { plan });
+      ['a permission', 'run make it', 'edits'],
+      ['a plan', 'plan one storey', 'plan'],
+    ])('ends so while it waits for %s', async (_, text, mode) => {
+      const heard = await turn(text, { settings: inMode(provider, mode) });
       await heard.asks();
       heard.running.stop();
       expect(await heard.ended).toEqual({ outcome: 'stopped' });
@@ -472,16 +596,16 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
 
     it('is without a turn that planned and then did it, where that is dropped', async () => {
       const { ref, turns } = await converse('say one');
-      const planned = await turn('plan one storey then say built', { ref, plan: true });
-      planned.running.answer((await planned.asks()).id, { kind: 'plan', decision: 'approve' });
+      const planned = await turn('plan one storey then say built', { ref, settings: inMode(provider, 'plan') });
+      await approve(planned);
       await planned.ended;
       const cut = await provider.fork(sessionAt(planned.ref), { kept: turns, dropped: [planned.turn] });
       expect(await recalled(cut?.ref)).toBe('I was told: say one | recall');
     });
 
     it('has all of a turn that planned and then did it, where what came after that is dropped', async () => {
-      const planned = await turn('plan one storey then say built', { plan: true });
-      planned.running.answer((await planned.asks()).id, { kind: 'plan', decision: 'approve' });
+      const planned = await turn('plan one storey then say built', { settings: inMode(provider, 'plan') });
+      await approve(planned);
       await planned.ended;
       const asItWas = await provider.fork(sessionAt(planned.ref), { kept: [planned.turn], dropped: [] });
       const next = await turn('say two', { ref: planned.ref });

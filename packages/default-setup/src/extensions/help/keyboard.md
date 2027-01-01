@@ -10,6 +10,11 @@ These keys act on the item that has the focus. Tab and Shift+Tab move it, and in
 - **Cmd or Ctrl+P** opens it on the files of the folder that is open, in Code. Before you type, those you opened last come first.
 - **Cmd or Ctrl+Shift+U** goes to what needs you next, such as an agent that asks something.
 
+**In the message box**
+- **Shift+Tab** takes the next of the agent's modes, which say what it does without asking.
+- **Ctrl+Tab** takes the next agent.
+- **/** as the first character opens the list of commands.
+
 **Menus**
 - **Shift+F10, or the Menu key** opens the menu a right click opens. Mac keyboards have no Menu key, and their F10 needs Fn held as well unless the function keys are set to work as function keys.
 - **Up, Down, Enter and Escape** move between an open menu's items, choose one, and close the menu.

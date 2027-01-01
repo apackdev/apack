@@ -110,7 +110,7 @@ export function createKeyboardHandler({
     if (event.key === 'Tab') {
       if (!cfg.editable) return false;
       if (event.shiftKey) {
-        if (cfg.enterSubmit) return true; // chat input: bubble to form for cyclePhase
+        if (cfg.enterSubmit) return true; // The form around a message has a use of its own for it
         event.preventDefault();
         return false; // editor: let ProseMirror handle liftListItem
       }

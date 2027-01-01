@@ -20,7 +20,7 @@ const chat = () =>
   scope.run(() =>
     useSaying(
       () => open.value,
-      () => ({ agent: 'codex', plan: true }),
+      () => ({ agent: 'codex', mode: 'plan' }),
     ),
   )!;
 /** What reached the agents: where, and what */
@@ -58,7 +58,7 @@ it('starts one thread with the first message and says the second in it, though t
     [undefined, 'With a picture'],
     [STARTED, 'And this'],
   ]);
-  expect(ask.mock.calls[0]).toEqual(['agents', 'send', { agent: 'codex', plan: true, text: 'With a picture', references }]);
+  expect(ask.mock.calls[0]).toEqual(['agents', 'send', { agent: 'codex', mode: 'plan', text: 'With a picture', references }]);
   expect(show).toHaveBeenCalledExactlyOnceWith('threads', { type: 'OPEN_THREAD_CHAT', threadId: STARTED });
 });
 

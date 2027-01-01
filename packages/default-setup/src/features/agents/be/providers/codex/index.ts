@@ -4,9 +4,10 @@ import { connect, disconnect } from './app-server.ts';
 import { codexCommands } from './commands.ts';
 import { codexConfig } from './config.ts';
 import { askExec } from './exec.ts';
+import { modelsIn } from './models.ts';
 import { namedIn } from './named.ts';
 import { codex } from './program.ts';
-import { codexSettings } from './settings.ts';
+import { codexModes, codexSettings } from './settings.ts';
 import { skillsIn } from './skills.ts';
 import { forkThread, listThreads, readThread, renameThread } from './threads.ts';
 import { compact, startTurn } from './turn.ts';
@@ -14,9 +15,9 @@ import { compact, startTurn } from './turn.ts';
 export const codexAgent: AgentProvider = {
   ...codex,
   settings: codexSettings,
-  bypass: { approvals: 'auto_review' },
-  bypassMeans:
-    "has its own reviewer approve or deny what the sandbox doesn't allow. It still asks you where its rules say that a person has to decide",
+  atOnce: ['approvals'],
+  modes: codexModes,
+  endsWithPlan: true,
   namedIn,
   doesWithout: 'leaves out the instructions and rules there too',
   start: startTurn,
@@ -30,6 +31,7 @@ export const codexAgent: AgentProvider = {
     commandFor: (ref) => `codex resume ${ref}`,
   },
   skillsIn,
+  modelsIn,
   commands: codexCommands,
   config: codexConfig,
   ask: askExec,

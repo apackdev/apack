@@ -3,8 +3,10 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { settles, testRootEvents } from '@apackdev/sdk/testing';
+import { choose } from '#features/agents/be/agents.ts';
 import { changeSession, findSession, queuedTurnsOf } from '#features/agents/be/repository.ts';
 import { slash, type SlashArgs } from '#features/agents/be/slash.ts';
+import { modeAfterPlanning, modeNow } from '#features/agents/be/session-settings.ts';
 import { commandsOf } from '#features/agents/be/slash-commands.ts';
 import type { Message } from '#features/threads/entities.ts';
 import { transact } from '#generated/ears.ts';
@@ -13,8 +15,8 @@ import { threadQueries, threadCommands } from '#features/threads/be/repository/i
 import { settingsOf } from '#generated/settings.ts';
 import type { AgentId } from '../../../_support/agent-programs.ts';
 import { writeAnew } from '../../../_support/shipped-scripts.ts';
-import { agentsAtWork, toldTo } from './_support/agents-at-work.ts';
-import { AGENTS, chatWith, inThread, scope, toldToFlows, type Chat } from './_support/chats.ts';
+import { agentsAtWork, takeTurn, toldTo } from './_support/agents-at-work.ts';
+import { AGENTS, chatWith, inThread, reply, scope, toldToFlows, type Chat } from './_support/chats.ts';
 import { ownSkillsOf, put, skillIn, tidyIn } from './_support/named-programs.ts';
 
 const work = agentsAtWork();
@@ -65,18 +67,18 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
   });
 
   it('keeps the command and its answer in the thread, and tells neither to an agent', async () => {
-    const one = chat();
+    const one = chat(strict);
     const told = await toldToFlows(async () => {
-      expect(await one.types('/model')).toMatchObject({ text: "The model is the agent's default." });
+      expect(await one.types('/goal')).toMatchObject({ text: 'No goal is set.' });
     });
     expect(told).toMatchObject([
       {
         name: 'user.command',
-        payload: { threadId: one.thread, command: 'model', text: '', agent: provider.id, plan: expect.any(Boolean) },
+        payload: { threadId: one.thread, command: 'goal', text: '', agent: provider.id, mode: 'ask' },
       },
     ]);
     expect(messagesIn(one.thread)).toMatchObject([
-      { sender: 'user', text: '/model', isCommand: true, command: 'model', id: told[0].payload.messageId },
+      { sender: 'user', text: '/goal', isCommand: true, command: 'goal', id: told[0].payload.messageId },
       { sender: 'assistant', isCommand: true },
     ]);
     expect(one.turns()).toEqual([]);
@@ -85,11 +87,11 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     expect(one.shown().at(-1)).toBe('assistant: I was told: say hello | recall');
   });
 
-  it('starts a thread that is named after it', async () => {
-    const sent = type(undefined, '/model fake-large', { agent: provider.id, folder: work.folder });
+  it('starts a thread that is named after it, with what was chosen for that', async () => {
+    const sent = type(undefined, '/goal show', { agent: provider.id, folder: work.folder, model: 'fake-large' });
     expect(sent.started).toBe(true);
     await answerIn(sent.threadId);
-    expect(threadOf(sent.threadId)).toMatchObject({ topic: '/model fake-large', agent: provider.id });
+    expect(threadOf(sent.threadId)).toMatchObject({ topic: '/goal show', agent: provider.id });
     expect(findSession(sent.threadId, provider.id)).toMatchObject({ settings: { model: 'fake-large' }, cwd: work.folder });
   });
 
@@ -101,12 +103,11 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     expect((await one.types('/add-dir nowhere')).text).toBe(`⚠️ /add-dir: There's no folder \`${path.join(work.folder, 'nowhere')}\``);
   });
 
-  it('takes a folder, a model and a setting as they were typed, and prose as the Markdown the chat writes', async () => {
+  it('takes a folder and a setting as they were typed, and prose as the Markdown the chat writes', async () => {
     const one = chat();
     const folder = path.join(work.folder, '_drafts [old]');
     fs.mkdirSync(folder);
     expect((await one.types('/add-dir \\_drafts \\[old\\]')).text).toContain(`\`${folder}\``);
-    expect((await one.types('/model fake\\[1m\\]')).text).toBe('The model is `fake[1m]` from the next turn on.');
     expect((await one.types('/config set some.key {"deep": \\[1, "a &lt; b"\\]}')).text).toBe('`some.key` is now `{"deep":[1,"a < b"]}`.');
     await one.types('/instructions 1\\. Read \\_this');
     const made = threadQueries.all().find(({ id }) => id !== one.thread);
@@ -138,7 +139,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     await one.hears('say hello');
     const later = (await one.types('/status')).text;
     expect(later).toContain(`- Session: \`${provider.sessions.nameOf(one.session().ref!)}\``);
-    expect(later).toMatch(/- Model: fake-c/);
+    expect(later).toMatch(/- Model: fake-c\w+, \w+ effort\n/);
     expect(later).toContain('- Turns: 1');
 
     provider.close?.();
@@ -146,16 +147,6 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     const missing = (await one.types('/status')).text;
     expect(missing).toMatch(/- Version: .*\/no\/such\/program/);
     expect(missing).toMatch(/- Account: .*\/no\/such\/program/);
-  });
-
-  it('/model chooses what its turns run on', async () => {
-    const one = chat();
-    expect((await one.types('/model fake-large')).text).toBe('The model is `fake-large` from the next turn on.');
-    await one.hears('say hello');
-    expect(one.session()).toMatchObject({ model: 'fake-large' });
-    expect((await one.types('/model')).text).toBe('The model is `fake-large`.');
-    await one.types('/model default');
-    expect(one.session().settings).toEqual(free);
   });
 
   it('/config reads and changes what holds wherever it is started', async () => {
@@ -232,16 +223,6 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     expect(asked).toEqual([expect.stringContaining('[User] say hello\n\n[Assistant] hello')]);
   });
 
-  it('/bypass has it ask for as little as it can, says what it asks about all the same, and has it ask again', async () => {
-    const one = chat(strict);
-    expect((await one.types('/bypass')).text).toBe(`In this thread, ${provider.name} ${provider.bypassMeans}.`);
-    expect(one.session().settings).toMatchObject(provider.bypass);
-    one.say('run make it then say done');
-    expect(await one.quiet()).toMatchObject({ state: 'done' });
-    expect((await one.types('/bypass')).text).toBe('The agent asks for permission again.');
-    for (const setting of Object.keys(provider.bypass)) expect(one.session().settings).not.toHaveProperty(setting);
-  });
-
   it('/goal gives it one, and says, holds and takes it back', async () => {
     const one = chat();
     const goal = () => one.session().goal;
@@ -273,7 +254,8 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
 
   it.runIf(provider.towardsGoal)('/goal says what it may do for that, from there on and until it is paused', async () => {
     const one = chat(strict);
-    const allowed = `While it works on this goal, ${provider.name} ${provider.bypassMeans}.`;
+    const { means } = provider.modes.find(({ id }) => id === provider.towardsGoal)!;
+    const allowed = `While it works on this goal, ${provider.name} ${means}.`;
     one.say('wait go then run one then wait further then run two then say done');
     await settles(() => expect(toldTo(work.agents)).toContain('wait go'));
     expect((await one.types('/goal say GOAL_MET')).text).toBe(`After this turn, the agent starts on this goal: say GOAL_MET\n\n${allowed}`);
@@ -292,19 +274,43 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
   });
 
   it.runIf(provider.towardsGoal)(
-    '/bypass answers what its settings alone made it ask, also where a goal is set by then, which answers nothing',
+    '/goal settles nothing that was asked before it, which the mode that asks for nothing still does then',
     async () => {
       const one = chat(strict);
       one.say('run one then say done');
       await one.asked();
       await one.types('/goal say GOAL_MET');
       expect(one.turns()).toMatchObject([{ state: 'waiting' }]);
-      await one.types('/bypass');
+      one.work('everything');
       expect(one.turns()).not.toMatchObject([{ state: 'waiting' }]);
       await one.quiet();
       expect(one.turns()).toMatchObject([{ state: 'done' }, { state: 'done' }]);
     },
   );
+
+  it('/goal says how it works towards it where it is set to plan, and has it do so once the turn is over that plans', async () => {
+    const one = chat(strict);
+    one.say('wait go then plan # A house then say built', { mode: 'plan' });
+    await settles(() => expect(toldTo(work.agents)).toContain('wait go'));
+    const needed = provider.modes.find(({ id }) => id === provider.towardsGoal);
+    const { means } = needed ?? provider.modes.find(({ id }) => id === 'ask')!;
+    const how = `While it works on this goal, ${provider.name} ${needed ? means : `doesn't plan first. It ${means}`}.`;
+    expect((await one.types('/goal say GOAL_MET')).text).toBe(`After this turn, the agent starts on this goal: say GOAL_MET\n\n${how}`);
+    work.agents.release('go');
+    const asked = await one.asked();
+    expect(asked.request).toMatchObject({ kind: 'plan', mode: 'ask' });
+    reply(asked, { kind: 'plan', decision: 'revise', words: 'write b.txt two then say done' });
+    expect((await one.asked()).request).toMatchObject({ kind: 'permission' });
+    expect(modeNow(one.session())?.id).toBe('plan');
+    expect(toldTo(work.agents)).not.toContain('set_permission_mode');
+    one.stop();
+    await one.quiet();
+
+    expect((await one.types('/goal wait further then say GOAL_MET')).text).toBe(how);
+    work.agents.release('further');
+    expect(await one.quiet()).toMatchObject({ state: 'done' });
+    expect(modeNow(one.session())?.id).toBe('plan');
+  });
 
   it('/goal takes it back at any of its words for that, alone', async () => {
     const one = chat();
@@ -439,6 +445,17 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     expect(findSession(shown, provider.id)).toMatchObject({ cwd: work.folder, settings: free });
   });
 
+  it('/set-dir has a plan that is made there be carried out as this thread was set before it planned', async () => {
+    const other = path.join(work.folder, 'other');
+    fs.mkdirSync(other);
+    const one = chat(strict);
+    one.say('say hello', { mode: 'plan' });
+    await one.quiet();
+    const [shown] = await shownDuring(() => one.types(`/set-dir ${other}`));
+    const there = findSession(shown, provider.id)!;
+    expect([modeNow(there)?.id, modeAfterPlanning(there)?.id]).toEqual(['plan', 'ask']);
+  });
+
   it('/skills lists what the agent has of its own in the folder, but for what the app or the chat does by the same name', async () => {
     const mine = ownSkillsOf(provider.id as AgentId);
     await put({
@@ -451,6 +468,31 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     expect(text).toMatch(/^- `\/tidy`: Keeps a place tidy/m);
     expect(text).not.toMatch(/\/(status|new)`/);
     expect((await one.types('/status')).text).toContain(`- Folder: \`${work.folder}\``);
+  });
+
+  it('is asked where its thread works by then, also where it was chosen before that and has taken no turn', async () => {
+    const one = chatWith(work, AGENTS.find((agent) => agent.provider !== provider)!.provider);
+    choose({ threadId: one.thread, agent: provider.id, mode: 'ask' }, scope);
+    const folder = path.join(work.folder, 'moved to');
+    const sub = path.join(folder, 'sub');
+    await put({ ...tidyIn(folder), [path.join(folder, 'CLAUDE.md')]: 'Be brief.', [path.join(sub, 'notes.txt')]: 'Notes' });
+    for (const where of [work.folder, folder]) await takeTurn(provider, where, 'say here');
+    transact(() => changeSession(one.session().id, { cwd: folder }));
+
+    const says = async (line: string) => {
+      type(one.thread, line, { agent: provider.id });
+      return (await answerIn(one.thread)).text;
+    };
+    expect(await says('/status')).toContain(`- Folder: \`${folder}\``);
+    expect(await says('/skills')).toContain('`/tidy`');
+    // Codex has settings of a folder, and Claude Code more commands of its own
+    await says('/config get model');
+    if (provider.id === 'codex') expect(toldTo(work.agents)).toContain(`{"includeLayers":false,"cwd":${JSON.stringify(folder)}}`);
+    else expect(await says('/memory')).toContain(path.join(folder, 'CLAUDE.md'));
+    expect(await says('/resume')).toBe('1 session');
+    expect(await says('/import')).toBe('Imported 1 session.');
+    expect(await says('/add-dir sub')).toContain(`\`${sub}\``);
+    expect(await says('/set-dir sub')).toContain(`\`${sub}\``);
   });
 
   it.each(Object.keys(provider.commands))('/%s, which is for it alone, is asked of it', async (name) => {
@@ -466,7 +508,7 @@ it('leaves what is under way as it is, and what waits for it', async () => {
   const one = chatWith(work, provider);
   one.say('wait go then say one');
   one.say('say two');
-  type(one.thread, '/model');
+  type(one.thread, '/goal');
   await answerIn(one.thread);
   expect(queuedTurnsOf(one.thread)).toHaveLength(1);
   work.agents.release('go');

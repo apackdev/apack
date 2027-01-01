@@ -6,10 +6,11 @@ import { homedir } from 'node:os';
 import { dirname, join, posix, sep } from 'node:path';
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { settles } from '@apackdev/sdk/testing';
-import type { SessionAt, SessionFolder, TurnInput } from '#features/agents/be/provider.ts';
+import type { RunsOn, SessionAt, SessionFolder } from '#features/agents/be/provider.ts';
 import { windowIn } from '#features/agents/be/providers/claude-code/context.ts';
 import { claudeCode } from '#features/agents/be/providers/claude-code/index.ts';
-import type { PermissionResult, PermissionUpdate, ToolRequest } from '#features/agents/be/providers/claude-code/protocol.ts';
+import { speedOf } from '#features/agents/be/providers/claude-code/models.ts';
+import type { PermissionResult, PermissionUpdate, SpeedSaid, ToolRequest } from '#features/agents/be/providers/claude-code/protocol.ts';
 import { rulesToRead } from '#features/agents/be/providers/claude-code/rules.ts';
 import { summaryOf } from '#features/agents/be/providers/claude-code/tools.ts';
 import { settingsOf } from '#features/agents/be/settings-schema.ts';
@@ -19,6 +20,7 @@ import { writeAnew } from '../../../../_support/shipped-scripts.ts';
 import {
   agentsAtWork,
   agentThat,
+  inMode,
   leftRunning,
   listener,
   PIXEL,
@@ -26,9 +28,10 @@ import {
   PLAIN_TURN,
   takeTurn,
   toldTo,
+  type TunableTurn,
 } from '../_support/agents-at-work.ts';
 import { chatWith, scope } from '../_support/chats.ts';
-import { claudeFilesOf, put, tidyIn, tracesIn } from '../_support/named-programs.ts';
+import { claudeFilesOf, modelIn, put, tidyIn, tracesIn } from '../_support/named-programs.ts';
 import { repositoryAt } from '../_support/repository-folder.ts';
 
 const work = agentsAtWork();
@@ -414,16 +417,23 @@ it.each([
   expect(summaryOf(input)).toBe(line);
 });
 
+/** Approves the plan it asks about, to be carried out in the mode of that id */
+async function approve(heard: TunableTurn, mode: string): Promise<void> {
+  const { id } = await heard.asks();
+  heard.set(inMode(claudeCode, mode));
+  heard.running.answer(id, { kind: 'plan', decision: 'approve' });
+}
+
 const answered = async (told: () => Promise<Told[]>) =>
   (await told()).filter(({ type }) => type === 'control_response').map(({ response }) => response);
 
 describe('a permission', () => {
   it.each([
-    ['the plan it writes down while it plans', true, asks('Write', { file_path: '/me/.claude/plans/a.md' })],
-    ['a question with nothing in it', false, asks('AskUserQuestion', { questions: [] })],
-  ])('is given unasked to %s', async (_, plan, request) => {
+    ['the plan it writes down while it plans', 'plan', asks('Write', { file_path: '/me/.claude/plans/a.md' })],
+    ['a question with nothing in it', 'ask', asks('AskUserQuestion', { questions: [] })],
+  ])('is given unasked to %s', async (_, mode, request) => {
     const told = await saying(request, DONE);
-    const heard = await turn('a question', { settings: { permissionMode: 'default' }, plan });
+    const heard = await turn('a question', { settings: inMode(claudeCode, mode) });
     await heard.ended;
     expect(await answered(told)).toEqual([
       { subtype: 'success', request_id: 'request-1', response: { behavior: 'allow', updatedInput: request.request.input } },
@@ -432,39 +442,21 @@ describe('a permission', () => {
   });
 
   it.each([
-    ['a file while it plans', { permissionMode: 'acceptEdits' }, true, asks('Write', { file_path: 'a.md' }), 'permission'],
-    [
-      'a file that only looks like its plan',
-      { permissionMode: 'acceptEdits' },
-      true,
-      asks('Write', { file_path: '/me/.claude/plans/../settings.md' }),
-      'permission',
-    ],
-    [
-      'an edit it asks about where the session takes edits',
-      { permissionMode: 'acceptEdits' },
-      false,
-      asks('Edit', { file_path: 'a.txt' }),
-      'permission',
-    ],
-    [
-      'a command it asks about where the session allows everything',
-      { permissionMode: 'bypassPermissions' },
-      false,
-      asks('Bash', { command: 'ls' }),
-      'permission',
-    ],
-    ['a plan, whatever the session allows', { permissionMode: 'bypassPermissions' }, false, asks('ExitPlanMode', { plan: '# It' }), 'plan'],
+    ['a file while it plans', 'plan', asks('Write', { file_path: 'a.md' }), 'permission'],
+    ['a file that only looks like its plan', 'plan', asks('Write', { file_path: '/me/.claude/plans/../settings.md' }), 'permission'],
+    ['a plan file where it does not plan', 'ask', asks('Write', { file_path: '/me/.claude/plans/a.md' }), 'permission'],
+    ['an edit it asks about where the session takes edits', 'edits', asks('Edit', { file_path: 'a.txt' }), 'permission'],
+    ['a command it asks about where the session allows everything', 'everything', asks('Bash', { command: 'ls' }), 'permission'],
+    ['a plan, whatever the session allows', 'everything', asks('ExitPlanMode', { plan: '# It' }), 'plan'],
     [
       'a question, whatever the session allows',
-      { permissionMode: 'bypassPermissions' },
-      false,
+      'everything',
       asks('AskUserQuestion', { questions: [{ question: 'Which one?', options: [{ label: 'A' }] }] }),
       'question',
     ],
-  ])('is asked of the user for %s', async (_, settings, plan, request, kind) => {
+  ])('is asked of the user for %s', async (_, mode, request, kind) => {
     await saying(request);
-    const heard = await turn('a question', { settings, plan });
+    const heard = await turn('a question', { settings: inMode(claudeCode, mode) });
     expect((await heard.asks()).request.kind).toBe(kind);
     heard.running.stop();
     await heard.ended;
@@ -516,7 +508,7 @@ describe('a permission', () => {
   });
 
   it('for every edit is offered where the session takes none unasked, and it does not plan', async () => {
-    for (const over of [{ settings: { permissionMode: 'acceptEdits' } }, { settings: { permissionMode: 'default' }, plan: true }]) {
+    for (const over of [{ settings: inMode(claudeCode, 'edits') }, { settings: inMode(claudeCode, 'plan') }]) {
       await saying(asks('Edit', EDIT, { decision_reason_type: 'mode' }));
       const heard = await turn('a question', over);
       expect((await heard.asks()).request).toMatchObject({ choices: [allow, deny] });
@@ -563,11 +555,8 @@ describe('a permission', () => {
   });
 
   it('is asked for a plan file too once the plan is approved', async () => {
-    const heard = await turn('plan a house then write .claude/plans/house.md a house', {
-      plan: true,
-      settings: { permissionMode: 'default' },
-    });
-    heard.running.answer((await heard.asks()).id, { kind: 'plan', decision: 'approve' });
+    const heard = await turn('plan a house then write .claude/plans/house.md a house', { settings: inMode(claudeCode, 'plan') });
+    await approve(heard, 'ask');
     expect((await heard.asks()).request).toMatchObject({ kind: 'permission', tool: 'Write' });
     heard.running.stop();
     await heard.ended;
@@ -706,6 +695,7 @@ describe('a folder that is not trusted', () => {
       await claudeCode.rewindFiles!(session, message);
       const rewound = await ran();
       await claudeCode.skillsIn(session, signal);
+      await claudeCode.modelsIn(session, signal);
       await claudeCode.commands.agents.run([], session, signal);
       return { read, rewound, listed: await ran() };
     };
@@ -906,14 +896,85 @@ describe('what it has of its own', () => {
   });
 });
 
+describe('the models that it has', () => {
+  const found = (folder: SessionFolder | undefined = { cwd: work.folder, ...PLAIN_SESSION }) => claudeCode.modelsIn(folder, signal);
+  const usersOwn = (settings: object) => put({ [join(process.env.CLAUDE_CONFIG_DIR!, 'settings.json')]: settings });
+
+  it('are each called by its whole name, and the one that it begins with says which it stands for', async () => {
+    const { models, own } = await found();
+    const [first, ...others] = models;
+    expect(first.id).toBe(own);
+    expect(first.standsFor).toBe(others.find(({ runs }) => runs === first.runs)!.label);
+    for (const { label, description, standsFor } of others) {
+      expect(label).toMatch(/^\w+ \d/);
+      expect(description).toMatch(/./);
+      expect(description).not.toContain(label);
+      expect(standsFor).toBeUndefined();
+    }
+  });
+
+  it('are with the one that is set, whether or not it knows that', async () => {
+    const before = await found();
+    await usersOwn({ model: 'fake-large' });
+    const { models, own } = await found();
+    expect(own).toBe('fake-large');
+    expect(models.map(({ id }) => id)).toEqual([...before.models.map(({ id }) => id), 'fake-large']);
+    expect(models.at(-1)).toMatchObject({ label: 'fake-large', effort: expect.stringMatching(/./) });
+  });
+
+  it('are what its user has alone where no folder is chosen yet', async () => {
+    const { models, own } = await found();
+    // It is started in their home folder then, whose files count as those of any other
+    await put(modelIn(homedir(), { id: models.at(-1)!.id, effort: 'low' }));
+    expect(await claudeCode.modelsIn(undefined, signal)).toMatchObject({ own });
+  });
+
+  it('are none that answers fast where its user may use none that can, which it says', async () => {
+    const slow = (await found()).models.flatMap(({ id, fast }) => (fast ? [] : [id]));
+    await usersOwn({ availableModels: slow });
+    const { models, withoutFast } = await found();
+    expect(models.slice(1).map(({ id }) => id)).toEqual(slow);
+    expect(withoutFast).toBe('None of the models you may use has it.');
+    const heard = await finished('say done', { settings: { fast: true } });
+    expect(heard.runsOn).toMatchObject({ fast: false, withoutFast });
+  });
+
+  it('are with the modes that it can not be in, and why', async () => {
+    expect(await found()).not.toHaveProperty('withoutModes');
+    await usersOwn({ permissions: { disableAutoMode: 'disable' } });
+    expect((await found()).withoutModes).toEqual({ auto: 'Auto mode disabled by settings.' });
+  });
+
+  it.each<[string, SpeedSaid, boolean, RunsOn]>([
+    ['where it is', { fast_mode_state: 'on' }, true, { fast: true }],
+    ['until it may be so again, at its limit', { fast_mode_state: 'cooldown' }, true, { fast: true }],
+    ['where it was not to be', { fast_mode_state: 'off', fast_mode_disabled_reason: 'sdk_opt_in_required' }, false, { fast: false }],
+    ['where nothing is said of it', {}, true, {}],
+    ['before it knows', { fast_mode_state: 'off', fast_mode_disabled_reason: 'pending' }, true, {}],
+    [
+      'with a reason in words, where there are any for it',
+      { fast_mode_state: 'off', fast_mode_disabled_reason: 'free' },
+      true,
+      { fast: false, withoutFast: 'It needs a paid plan.' },
+    ],
+    [
+      'without one where it has none',
+      { fast_mode_state: 'off', fast_mode_disabled_reason: 'network_error' },
+      true,
+      { fast: false, withoutFast: "It doesn't say why." },
+    ],
+  ])('are said to answer fast, or not to, %s', (_, said, isSet, speed) => {
+    expect(speedOf(said, isSet)).toEqual(speed);
+  });
+});
+
 describe('the mode it is in', () => {
-  /** Has it take a turn whose settings the spec may change while it runs */
-  async function tunable(text: string, permissionMode: string, over: Partial<TurnInput> = {}) {
-    const settings = { permissionMode };
-    const { heard, sink } = listener();
-    const turnOf = { ...PLAIN_TURN, cwd: work.folder, text, settings: () => settings, ...over };
-    return { heard, settings, running: await claudeCode.start(turnOf, sink) };
-  }
+  const started = (text: string, mode: string) => turn(text, { settings: inMode(claudeCode, mode) });
+  /** Has it told that it is to go into a mode, as the user does while its turn is under way */
+  const putInto = ({ running, set }: TunableTurn, mode: string) => {
+    set(inMode(claudeCode, mode));
+    return running.retune();
+  };
   /** The modes it was told to go into: as it was started, by themselves, and with an answer */
   const told = () =>
     work.agents.journal().flatMap(({ args, told: line }) => {
@@ -929,80 +990,211 @@ describe('the mode it is in', () => {
     });
 
   it('is told to it as it changes, and once', async () => {
-    const { heard, settings, running } = await tunable('wait go then run one then say done', 'default');
-    await running.retune();
-    settings.permissionMode = 'bypassPermissions';
-    await running.retune();
-    await running.retune();
+    const heard = await started('wait go then run one then say done', 'ask');
+    await heard.running.retune();
+    await putInto(heard, 'everything');
+    await heard.running.retune();
     work.agents.release('go');
     expect(await heard.ended).toEqual({ outcome: 'done' });
     expect(told()).toEqual(['started in default', 'bypassPermissions']);
+    expect(heard.modes).toEqual([]);
     await expect(heard.asks()).rejects.toThrow('asked nothing');
+  });
+
+  it('is the last of several that are chosen in a moment, and of those that it is told one after another none is news', async () => {
+    const heard = await started('wait go then run one then say done', 'ask');
+    await Promise.all(['plan', 'everything', 'edits'].map((mode) => putInto(heard, mode)));
+    expect(told()).toEqual(['started in default', 'acceptEdits']);
+    const answers = [];
+    for (const mode of ['plan', 'edits', 'everything', 'edits']) {
+      answers.push(putInto(heard, mode));
+      // It is told by then, and has not answered
+      await Promise.resolve();
+    }
+    await Promise.all(answers);
+    work.agents.release('go');
+    const { id, request } = await heard.asks();
+    expect(request).toMatchObject({ kind: 'permission', about: 'one' });
+    heard.running.answer(id, { kind: 'permission', choice: 'allow' });
+    expect(await heard.ended).toEqual({ outcome: 'done' });
+    expect(told().slice(2)).toEqual(['plan', 'acceptEdits', 'bypassPermissions', 'acceptEdits']);
+    expect(heard.modes).toEqual([]);
   });
 
   it('is told to it with the answer that changes it', async () => {
-    const { heard, settings, running } = await tunable('write a.txt one then write b.txt two then say done', 'default');
+    const heard = await started('write a.txt one then write b.txt two then say done', 'ask');
     const { id } = await heard.asks();
-    settings.permissionMode = 'acceptEdits';
-    running.answer(id, { kind: 'permission', choice: 'allow-edits' });
-    await running.retune();
+    heard.set(inMode(claudeCode, 'edits'));
+    heard.running.answer(id, { kind: 'permission', choice: 'allow-edits' });
+    await heard.running.retune();
     expect(await heard.ended).toEqual({ outcome: 'done' });
     expect(told()).toEqual(['started in default', 'acceptEdits, with an answer']);
+    expect(heard.modes).toEqual([]);
     await expect(heard.asks()).rejects.toThrow('asked nothing');
   });
 
-  it('is to plan until its plan is approved, and what it is set to from there on', async () => {
-    const { heard, settings, running } = await tunable('plan a house then write house.md a house then say built', 'default', {
-      plan: true,
-    });
-    const { id } = await heard.asks();
-    settings.permissionMode = 'acceptEdits';
-    await running.retune();
-    expect(told()).toEqual(['started in plan']);
-    running.answer(id, { kind: 'plan', decision: 'approve' });
+  it('is to plan until its plan is approved, and the one it is to be carried out in from there on', async () => {
+    const heard = await started('plan a house then write house.md a house then say built', 'plan');
+    await approve(heard, 'edits');
+    await heard.running.retune();
     expect(await heard.ended).toEqual({ outcome: 'done' });
     expect(told()).toEqual(['started in plan', 'acceptEdits, with an answer']);
-  });
-
-  it('is to plan where its model has it do so by itself, and what it is set to once that plan is approved', async () => {
-    const { heard, running } = await tunable('use EnterPlanMode {} then plan a house then run make it then say built', 'bypassPermissions');
-    running.answer((await heard.asks()).id, { kind: 'plan', decision: 'approve' });
-    expect(await heard.ended).toEqual({ outcome: 'done' });
-    expect(told()).toEqual(['started in bypassPermissions', 'bypassPermissions, with an answer']);
+    expect(heard.modes).toEqual([]);
     await expect(heard.asks()).rejects.toThrow('asked nothing');
   });
 
-  it('is told to it again where it could not be, unless it is in that one by then', async () => {
-    work.needsFakes().forget('set_permission_mode');
-    const { heard, settings, running } = await tunable('wait go then say done', 'default');
-    settings.permissionMode = 'acceptEdits';
-    for (let times = 0; times < 2; times++) await expect(running.retune()).rejects.toThrow('set_permission_mode');
-    settings.permissionMode = 'default';
-    await running.retune();
+  it('is asked for as it is chosen while something waits for an answer, which does not name it', async () => {
+    const heard = await started('run one then wait go then run two then say done', 'ask');
+    const { id } = await heard.asks();
+    const chosen = putInto(heard, 'everything');
+    heard.running.answer(id, { kind: 'permission', choice: 'allow' });
+    await chosen;
     work.agents.release('go');
     expect(await heard.ended).toEqual({ outcome: 'done' });
-    expect(told()).toEqual(['started in default', 'acceptEdits', 'acceptEdits']);
+    expect(told()).toEqual(['started in default', 'bypassPermissions']);
+    expect(heard.modes).toEqual([]);
+    await expect(heard.asks()).rejects.toThrow('asked nothing');
+  });
+
+  it.each([
+    ['auto', 'auto'],
+    ['everything', 'bypassPermissions'],
+  ])('is asked for before it is named with the approval of a plan, where its settings may forbid it, as %s', async (mode, its) => {
+    const heard = await started('plan a house then write house.md a house then say built', 'plan');
+    await approve(heard, mode);
+    expect(await heard.ended).toEqual({ outcome: 'done' });
+    expect(told()).toEqual(['started in plan', its, `${its}, with an answer`]);
+    expect(heard.modes).toEqual([]);
+    await expect(heard.asks()).rejects.toThrow('asked nothing');
+  });
+
+  it('is the last that is chosen before it is told that its plan is approved', async () => {
+    const heard = await started('plan a house then write house.md a house then say built', 'plan');
+    await approve(heard, 'everything');
+    await putInto(heard, 'edits');
+    expect(await heard.ended).toEqual({ outcome: 'done' });
+    expect(told()).toEqual(['started in plan', 'bypassPermissions', 'acceptEdits', 'acceptEdits, with an answer']);
+    expect(heard.modes).toEqual([]);
+    await expect(heard.asks()).rejects.toThrow('asked nothing');
+  });
+
+  it('is to plan once more before it is told what to change of its plan, where it was told of another while that waited', async () => {
+    const heard = await started('plan a house then say built', 'plan');
+    const { id } = await heard.asks();
+    await putInto(heard, 'edits');
+    heard.set(inMode(claudeCode, 'plan'));
+    const words = 'plan a shed then write shed.md a shed then say built smaller';
+    heard.running.answer(id, { kind: 'plan', decision: 'revise', words });
+    await approve(heard, 'edits');
+    expect(await heard.ended).toEqual({ outcome: 'done' });
+    expect(told()).toEqual(['started in plan', 'acceptEdits', 'plan', 'acceptEdits, with an answer']);
+    expect(heard.modes).toEqual([]);
+    await expect(heard.asks()).rejects.toThrow('asked nothing');
+  });
+
+  it('is named with the approval of a plan also where it was told of it while that waited', async () => {
+    const heard = await started('plan a house then write house.md a house then say built', 'plan');
+    const { id } = await heard.asks();
+    await putInto(heard, 'edits');
+    heard.running.answer(id, { kind: 'plan', decision: 'approve' });
+    expect(await heard.ended).toEqual({ outcome: 'done' });
+    expect(told()).toEqual(['started in plan', 'acceptEdits', 'acceptEdits, with an answer']);
+    expect(heard.modes).toEqual([]);
+    await expect(heard.asks()).rejects.toThrow('asked nothing');
+  });
+
+  it('is to plan where its model has it do so by itself, which it says, and what it is set to once that plan is approved', async () => {
+    const heard = await started('use EnterPlanMode {} then plan a house then run make it then say built', 'everything');
+    await approve(heard, 'everything');
+    expect(await heard.ended).toEqual({ outcome: 'done' });
+    expect(heard.modes).toEqual([{ mode: 'plan' }]);
+    expect(told()).toEqual(['started in bypassPermissions', 'bypassPermissions', 'bypassPermissions, with an answer']);
+    await expect(heard.asks()).rejects.toThrow('asked nothing');
+  });
+
+  it.each([
+    ['goes on in none that it names', 'default', { leftPlanning: 1, modes: [] }],
+    ['has it go into another', 'acceptEdits', { leftPlanning: 0, modes: [{ mode: 'edits' }] }],
+  ])("is not refused where a hook of its user's approves its plan and %s", async (_, permissionMode, heardOfIt) => {
+    await saying(
+      asks('ExitPlanMode', { plan: 'a house' }),
+      { type: 'control_cancel_request', request_id: 'request-1' },
+      { type: 'system', subtype: 'status', status: null, permissionMode },
+      DONE,
+    );
+    const heard = await started('plan a house', 'plan');
+    expect(await heard.ended).toEqual({ outcome: 'done' });
+    expect(heard).toMatchObject({ withdrawn: ['request-1'], ...heardOfIt });
   });
 
   it('may not be the one that asks for the least where that is forbidden: every other is, and it says so', async () => {
     work.needsFakes().forbidBypass();
-    const { heard, settings, running } = await tunable('wait go then say done', 'acceptEdits');
+    const heard = await started('wait go then say done', 'edits');
     // It ended over the word for that, and was started again without it
     await settles(() => expect(told()).toEqual(['started in acceptEdits', 'started in acceptEdits']));
     expect(heard.startedOver).toEqual([]);
-    settings.permissionMode = 'bypassPermissions';
-    await expect(running.retune()).rejects.toThrow('Cannot set permission mode to bypassPermissions');
-    await running.retune();
+    await putInto(heard, 'everything');
+    const why = 'The session was not launched with --dangerously-skip-permissions.';
+    expect(heard.modes).toEqual([{ mode: 'edits', refused: { why } }]);
     work.agents.release('go');
     expect(await heard.ended).toEqual({ outcome: 'done' });
     expect(told().slice(2)).toEqual(['bypassPermissions']);
 
-    const next = await turn('say one', { settings });
+    const next = await started('say one', 'everything');
     expect(await next.ended).toEqual({ outcome: 'failed', error: expect.stringContaining('cannot be used with root') });
+  });
+
+  it('is the one in which it can check nothing that it does, and keeps itself from it, with nobody signed in', async () => {
+    await writeFile(join(work.folder, 'notes.txt'), 'words');
+    const heard = await started('read notes.txt then run make it then run make more then say done', 'auto');
+    expect(await heard.ended).toEqual({ outcome: 'done' });
+    expect([...heard.tools.values()].map(({ status }) => status)).toEqual(['ok', 'denied', 'denied']);
+    expect(heard.warnings).toEqual([expect.stringMatching(/^Auto mode can't check actions in this session\./)]);
+    expect(heard.modes).toEqual([]);
+    await expect(heard.asks()).rejects.toThrow('asked nothing');
+  });
+
+  describe('where its own settings forbid the one in which it checks what it does', () => {
+    beforeEach(async () => {
+      const permissions = { disableAutoMode: 'disable' };
+      await writeFile(join(process.env.CLAUDE_CONFIG_DIR!, 'settings.json'), JSON.stringify({ permissions }));
+    });
+
+    it('is another from its start, and it says so', async () => {
+      const heard = await started('run make it then say done', 'auto');
+      const { id, request } = await heard.asks();
+      expect(request).toMatchObject({ about: 'make it' });
+      expect(heard.modes).toEqual([{ mode: 'ask', refused: {} }]);
+      heard.running.answer(id, { kind: 'permission', choice: 'allow' });
+      expect(await heard.ended).toEqual({ outcome: 'done' });
+      // It would go into it where that were named with the answer
+      expect(told()).toEqual(['started in auto']);
+    });
+
+    it('is the one in which it asks once a plan is approved with it, and it says why', async () => {
+      const heard = await started('plan a house then run make it then say built', 'plan');
+      await approve(heard, 'auto');
+      const { id, request } = await heard.asks();
+      expect(request).toMatchObject({ about: 'make it' });
+      expect(heard.modes).toEqual([{ mode: 'ask', refused: { why: 'Auto mode disabled by settings.' } }]);
+      expect(told()).toEqual(['started in plan', 'auto', 'default, with an answer']);
+      heard.running.answer(id, { kind: 'permission', choice: 'allow' });
+      expect(await heard.ended).toEqual({ outcome: 'done' });
+    });
+
+    it('stays as it was in a turn, and it says why', async () => {
+      const heard = await started('wait go then say done', 'edits');
+      await settles(() => expect(heard.sessions).toHaveLength(1));
+      await putInto(heard, 'auto');
+      expect(heard.modes).toEqual([{ mode: 'edits', refused: { why: 'Auto mode disabled by settings.' } }]);
+      work.agents.release('go');
+      expect(await heard.ended).toEqual({ outcome: 'done' });
+    });
   });
 
   describe('where its own settings forbid the one that asks for the least', () => {
     const KEPT = "Claude Code can't run with “Everything” here, so it asks";
+    const why = 'It is disabled by settings or configuration.';
     const forbid = () => {
       const permissions = { disableBypassPermissionsMode: 'disable' };
       return writeFile(join(process.env.CLAUDE_CONFIG_DIR!, 'settings.json'), JSON.stringify({ permissions }));
@@ -1010,35 +1202,70 @@ describe('the mode it is in', () => {
 
     it('is another, in which it asks and says that it is for them', async () => {
       await forbid();
-      const heard = await turn('run make it then say done', { settings: { permissionMode: 'bypassPermissions' } });
+      const heard = await started('run make it then say done', 'everything');
       const { id, request } = await heard.asks();
       expect(request).toMatchObject({ about: 'make it', reason: KEPT });
+      expect(heard.modes).toEqual([{ mode: 'ask', refused: {} }]);
       heard.running.answer(id, { kind: 'permission', choice: 'allow' });
       expect(await heard.ended).toEqual({ outcome: 'done' });
     });
 
     it('is another once a plan is approved, too', async () => {
       await forbid();
-      const settings = { permissionMode: 'bypassPermissions' };
-      const heard = await turn('plan a house then run make it then say built', { plan: true, settings });
-      heard.running.answer((await heard.asks()).id, { kind: 'plan', decision: 'approve' });
+      const heard = await started('plan a house then run make it then say built', 'plan');
+      await approve(heard, 'everything');
       const { id, request } = await heard.asks();
       expect(request).toMatchObject({ about: 'make it', reason: KEPT });
+      expect(heard.modes).toEqual([{ mode: 'ask', refused: { why } }]);
+      expect(told()).toEqual(['started in plan', 'bypassPermissions', 'default, with an answer']);
       heard.running.answer(id, { kind: 'permission', choice: 'allow' });
       expect(await heard.ended).toEqual({ outcome: 'done' });
     });
 
+    it('is not changed as something waits for an answer either, and it says why', async () => {
+      await forbid();
+      const heard = await started('run one then wait go then run two then say done', 'ask');
+      const { id } = await heard.asks();
+      const chosen = putInto(heard, 'everything');
+      heard.running.answer(id, { kind: 'permission', choice: 'allow' });
+      await chosen;
+      expect(heard.modes).toEqual([{ mode: 'ask', refused: { why } }]);
+      work.agents.release('go');
+      const next = await heard.asks();
+      expect(next.request).toMatchObject({ about: 'two', reason: KEPT });
+      heard.running.answer(next.id, { kind: 'permission', choice: 'allow' });
+      expect(await heard.ended).toEqual({ outcome: 'done' });
+      expect(told()).toEqual(['started in default', 'bypassPermissions']);
+    });
+
+    it('is the one that was chosen between two tries, and it says so of the last alone', async () => {
+      await forbid();
+      const heard = await started('wait go then write a.txt one then say done', 'ask');
+      await settles(() => expect(heard.sessions).toHaveLength(1));
+      const answers = [];
+      for (const mode of ['everything', 'edits', 'everything']) {
+        answers.push(putInto(heard, mode));
+        // It is told by then, and has not answered
+        await Promise.resolve();
+      }
+      await Promise.all(answers);
+      expect(heard.modes).toEqual([{ mode: 'edits', refused: { why } }]);
+      work.agents.release('go');
+      expect(await heard.ended).toEqual({ outcome: 'done' });
+      await expect(heard.asks()).rejects.toThrow('asked nothing');
+    });
+
     it('is not changed in a turn either, and it says why', async () => {
       await forbid();
-      const { heard, settings, running } = await tunable('wait go then run make it then say done', 'default');
+      const heard = await started('wait go then run make it then say done', 'ask');
       // As it is changed, the turn is under way
       await settles(() => expect(heard.sessions).toHaveLength(1));
-      settings.permissionMode = 'bypassPermissions';
-      await expect(running.retune()).rejects.toThrow('it is disabled by settings or configuration');
+      await putInto(heard, 'everything');
+      expect(heard.modes).toEqual([{ mode: 'ask', refused: { why } }]);
       work.agents.release('go');
       const { id, request } = await heard.asks();
       expect(request).toMatchObject({ about: 'make it', reason: KEPT });
-      running.answer(id, { kind: 'permission', choice: 'allow' });
+      heard.running.answer(id, { kind: 'permission', choice: 'allow' });
       expect(await heard.ended).toEqual({ outcome: 'done' });
       expect(told()).toEqual(['started in default', 'bypassPermissions']);
     });
@@ -1053,19 +1280,12 @@ describe('the mode it is in', () => {
 });
 
 describe('a plan', () => {
-  it('has a session that asks before each change take them unasked, once it is approved', async () => {
-    const heard = await turn('plan a house', { plan: true, settings: { permissionMode: 'default' } });
-    expect((await heard.asks()).request).toEqual({ kind: 'plan', plan: 'a house', settings: { permissionMode: 'acceptEdits' } });
-    heard.running.stop();
-    await heard.ended;
-  });
-
   it.each([
-    ['made', true, 'advice-planning'],
-    ['carried out', false, 'advice-editing'],
-  ])('is %s on advice the user may change, or take away', async (_, plan, advice) => {
+    ['made', 'plan', 'advice-planning'],
+    ['carried out', 'edits', 'advice-editing'],
+  ])('is %s on advice the user may change, or take away', async (_, mode, advice) => {
     const rules = async (instructions?: string) => {
-      const heard = await turn('rules Be kind & Take your time', { plan, instructions });
+      const heard = await turn('rules Be kind & Take your time', { settings: inMode(claudeCode, mode), instructions });
       await heard.ended;
       return heard.text;
     };
@@ -1083,7 +1303,7 @@ describe('a plan', () => {
         allowedPrompts: [{ tool: 'Bash', prompt: 'run the tests' }, { prompt: 'push' }],
       }),
     );
-    const heard = await turn('a question', { plan: true });
+    const heard = await turn('a question', { settings: inMode(claudeCode, 'plan') });
     expect((await heard.asks()).request).toEqual({
       kind: 'plan',
       plan: '# A house\n\nOf bricks.\n\nRequested permissions:\n\n- Bash: run the tests\n- Bash: push',
@@ -1290,6 +1510,14 @@ describe('the sessions it keeps', () => {
       title: 'one',
       turns: [{ ref: 'user-1/reply-2', user: 'one', reply: 'It runs.\n\nIt is done.' }],
     });
+  });
+
+  it('say which model replied last, which is none where the CLI speaks in its place', async () => {
+    const by = (model: string, more: object = {}) =>
+      replied('ok', { message: { model, content: [{ type: 'text', text: 'ok' }] }, ...more });
+    const ofItsOwn = by('of-an-agent', { isSidechain: true });
+    await keep('-me-app', 'session-1', [said('one'), by('first'), said('two'), by('last'), ofItsOwn, said('three'), by('<synthetic>')]);
+    expect(await claudeCode.sessions.read('session-1')).toMatchObject({ model: 'last' });
   });
 
   it('are none by a name that leads out of where they are kept', async () => {

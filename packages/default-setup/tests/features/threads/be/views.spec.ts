@@ -42,7 +42,7 @@ describe('a streamed reply', () => {
     const app = await startApp({ systems: ['threads'] });
     // The clocks of the reply, neither of which is to run while the views are waited for
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
-    const reply = createReply(turnById(turn)!);
+    const reply = createReply(turnById(turn)!, () => false);
     reply.say('x', 'words');
     vi.advanceTimersByTime(300);
     vi.useRealTimers();

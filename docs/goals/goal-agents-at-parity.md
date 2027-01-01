@@ -18,7 +18,7 @@ without the owner's word, copy nothing from pull request 390, and publish, push 
 
 # Agents at parity with their own apps
 
-Status: phase 1 is written since 2026-12-30, and waits to be merged.
+Status: phase 1 is written since 2026-12-30 and the pickers of phase 4 since 2026-12-31. Both wait to be merged.
 
 ## Scope
 
@@ -63,17 +63,19 @@ Entry points: `packages/default-setup/src/features/agents` (`be/provider.ts`, `b
 
 ## Current handoff
 
-- Phase 1 is written, on the branch `session/agents-parity-plan`, which has this document,
+- Phase 1 is in [pull request 764](https://github.com/apackdev/apack/pull/764), with this document,
   [the design](../plans/agent-sessions-that-stay-open.md) and
-  [the decision](../references/adr/agents-by-their-own-protocol.md) too.
-- The installed programs were recorded on 2026-12-30, Claude Code 2.1.335 and Codex 0.174.0, with `npm run record:agents`.
+  [the decision](../references/adr/agents-by-their-own-protocol.md). The pickers of phase 4 (*Under the message*) are on the
+  branch `session/agent-pickers`, which goes on from there.
+- The installed programs were recorded on 2026-12-30 and 31, Claude Code 2.1.335 and Codex 0.174.0, with
+  `npm run record:agents`.
   [What they do](../references/evidence/agents-at-parity.md) is written down. The specs play every recorded turn to the app,
   and those that play the fake programs refuse what no recording has.
 - Done, and shown by the recordings: *What Claude Code asks all the same*, *What Codex asks all the same*, *What is read and
   fetched unasked*, *The programs a repository names*, *Taking a Codex thread back*, *What Codex is asked beside a thread*,
-  *What a turn cost*, *What goes on in the background*, *Its skills and commands*, *Why nothing happens*, *A wide table*, and
-  the oldest version of each agent (decision 10).
-- Next: the pickers of phase 4, which come before phase 2.
+  *What a turn cost*, *What goes on in the background*, *Its skills and commands*, *Why nothing happens*, *A wide table*, the
+  oldest version of each agent (decision 10), and of phase 4 *Under the message*.
+- Next: phase 2.
 
 ## Decisions
 
@@ -83,9 +85,9 @@ Entry points: `packages/default-setup/src/features/agents` (`be/provider.ts`, `b
    not. The chat draws what the contract says and knows no agent by name. A thing that one agent alone has shows only there.
 3. **A session stays open between turns.** [The design](../plans/agent-sessions-that-stay-open.md).
 4. **The app's own place for each thing.** A command that opens a dialog in the terminal leads to where the app has that:
-   `/usage` to Usage, `/permissions`, `/plan` and `/effort` to the pickers under the message, `/tasks` to what runs, `/btw`
-   to a side question, `/clear` to a new thread. Each phase adds the commands that lead to what it makes. What the app has no
-   command for goes to the agent as it was typed.
+   `/usage` to Usage, `/model`, `/effort`, `/fast`, `/plan` and `/permissions` to the pickers under the message, `/tasks` to
+   what runs, `/btw` to a side question, `/clear` to a new thread. Each phase adds the commands that lead to what it makes.
+   What the app has no command for goes to the agent as it was typed.
 5. **A repository's own programs run once the person said so.** There is one list of trusted repositories, the one git asks
    for already (`TrustedRepository`), since to trust a repository's hooks is to trust its code. A folder outside any
    repository counts as one. Nobody is asked about a repository that names nothing to run, but for the start into a new
@@ -102,21 +104,20 @@ Entry points: `packages/default-setup/src/features/agents` (`be/provider.ts`, `b
     the app says that it has to be updated, and how.
 11. **No clock asks GitHub.** Nothing tells a desktop app that a check failed. So the state of a pull request is read when
     its page opens, when the window comes to the front, and when an agent's turn has pushed.
-12. **Planning is one of the modes.** The switch between *Plan* and *Edit* goes, and the model with its effort stands in its
-    place. An agent names its modes: Claude Code those it has itself (*Ask*, *Edits*, *Plan*, *Auto*, *Everything*); Codex
-    *Plan*, and sets of what its panel holds one by one (who approves, and what the sandbox lets it change). What an approved
-    plan goes on in is chosen as it is approved.
+12. **Planning is one of the modes**, and has no switch of its own. An agent names its modes: Claude Code those it has itself
+    (*Ask*, *Edits*, *Plan*, *Auto*, *Everything*); Codex *Plan*, and sets of what its panel holds one by one (who approves,
+    and what the sandbox lets it change). What an approved plan goes on in is chosen as it is approved.
+13. **A new thread starts in *Edits*,** with either agent, until the person has new ones start in another. The owner said so
+    on 2026-12-31. No key leads into *Everything*: it is chosen by its name.
 
 ### Open
 
 1. **Who runs the real programs for the recordings of the later phases.** No test may, and no session does without being told
    to. [The script](../plans/agent-sessions-that-stay-open.md#recordings-of-the-real-programs) gives them a stand-in for the
-   model and folders of their own, so it takes a word, and neither an account nor money. The owner gave it for phase 1 on
-   2026-12-30, for as many runs as that took. Blocks the start of phase 2.
+   model and folders of their own, so it takes a word, and neither an account nor money. The owner gave it for phase 1 and for
+   the pickers of phase 4, for as many runs as each took. Blocks the start of phase 2.
 2. **How many sessions stay open that have nothing to do.** Decided by a measurement, made along with the recordings of
    phase 2.
-3. **In which mode a new thread starts.** Today it plans first (`plansFirst`), which neither agent does by itself. *Edits* is
-   what is proposed. Blocks the pickers of phase 4.
 
 ## Parity
 
@@ -124,7 +125,7 @@ What a person can do, where they have it, and what there is of it here for each 
 the goal is done when both last columns say "done", or that the agent has no such thing. "Desktop" is the Code tab of Claude
 Desktop, "CLI" Claude Code in a terminal.
 
-| | What a person can do | Elsewhere | Here with Claude Code, 2026-12-30 | Here with Codex |
+| | What a person can do | Elsewhere | Here with Claude Code, 2026-12-31 | Here with Codex |
 |---|---|---|---|---|
 | **1** | Be asked what the agent still asks in the mode they chose | both | Done: asked with its reason, and another mode holds at once | Done, for an agent that Codex started too. *Auto-review* holds at once |
 | | Be asked before it reads elsewhere, and before it fetches from a site | both | Done: asked about each, and before it searches the web, once or for the rest of the thread | It reads all. Its commands have no network until that is switched on, and it searches the web, in cached pages, from the start |
@@ -140,12 +141,12 @@ Desktop, "CLI" Claude Code in a terminal.
 | | See what fills the conversation | both | After each turn that is done, by one more start of the program | How full it is, and its protocol says no more |
 | | Go on in a terminal, and come back | both | Opens in a terminal, with the whole of it even after a revert. What is said there does not come back | The same |
 | **3** | Say something while it works, to be read at once or when the turn is over | both | One message waits for the end of the turn, and the next one replaces it | The same |
-| **4** | Change model, effort and mode where one writes, planning among the modes | both | A switch for planning stands there. The rest is in the session's panel, or `/model` and `/bypass` do it, the model by typing its name | The same |
+| **4** | Change model, effort and mode where one writes, planning among the modes | both | Done, and its fast mode. Another mode holds at once | Done, and its fast mode. Who decides changes at once, and the rest of a mode with the next turn |
 | | See and choose where one writes: the folder, the branch, a worktree | Desktop | The folder is shown, and chosen as a thread is begun. A worktree is chosen in the panel, and the branch is shown nowhere | The same, without a worktree |
-| | Let it decide by itself what is safe (auto mode), and see what it refused | both | No | Its reviewer can be chosen. What that refused is not shown |
+| | Let it decide by itself what is safe (auto mode), and see what it refused | both | It is one of the modes, where it can be had. What it refused says why, and can't be allowed after all | It is one of the modes, as its own reviewer. What that refused is not shown |
 | | See who asks and why, and allow something for good, for this session, project or everywhere | CLI | Who and why, and also for the session | Why, and also for the session |
 | | Say no, and what to do instead, and have it go on | CLI | The turn ends, and a new one is told. A plan takes words | The same |
-| | Change a plan by hand, and choose how it is carried out as it is approved | both | Approve, approve in a new thread, or ask for changes | The same |
+| | Change a plan by hand, and choose how it is carried out as it is approved | both | It is approved with the mode that it goes on in, here or in a new thread, or changes are asked for in words | The same |
 | | Compare what a question offers | CLI | Names and descriptions, no previews | Done: it has no previews |
 | | Keep its commands in a sandbox | CLI | With `/config`, for every session at once | Done |
 | | Choose how it writes: short, explaining | CLI | With `/config`, for every session at once | It has no such thing any more: its `personality` changes nothing |
@@ -199,8 +200,8 @@ it ends before it has said so: an older one may not know what it was started wit
   one has to, and where the reviewer comes to no decision. And an agent that Codex started asks in a thread of its own, which
   names the one it works for (`thread/read`). Both are asked in the turn, the second with what the agent is called
   (`app-server.ts`). *Auto-review* is told to a turn under way (`turn/settings/update`, experimental, from 0.156.0 on), and
-  answers nothing that is open: it says who decides, and allows nothing by itself. `/bypass` and a goal, which takes a Claude
-  Code session into *Everything*, say what is asked all the same.
+  answers nothing that is open: it says who decides, and allows nothing by itself. The menu of the modes says what is asked
+  all the same, and so does a goal, which takes a Claude Code session into *Everything*.
 - *What is read and fetched unasked* (written). A web page or a file with instructions in it can have an agent carry away
   what it reads, since an address can hold that. So Claude Code is told of nothing it may do unasked but what the thread
   allowed, and asks by its own rules: before it reads most files outside its folders, before it searches the web, and before
@@ -350,11 +351,13 @@ third go once the turn is over.
 
 **Deliverable.**
 
-- *Under the message*: the agent, its model, and its mode, each a picker with what the agent has. The model's holds the
-  effort too and, where the model has it, fast mode. The mode's holds planning, and takes the place of the switch between
-  *Plan* and *Edit*, of the names and colors those have in the settings, and of `/bypass`. It is colored where the agent does
-  everything unasked. Shift+Tab goes through the modes, as in both command lines. A mode holds at once with Claude Code, and
-  all else by the next turn. A right click says what new threads start with, as it does for the agent today.
+- *Under the message* (written): the agent, its model, and its mode, each a picker with what the agent has. The model's holds
+  the effort too and, where the model has it, fast mode. The mode's holds planning, and is colored where the agent does
+  everything unasked. Shift+Tab goes through the modes, as in both command lines, but not into that one. `/model`, `/effort`,
+  `/fast`, `/plan` and `/permissions` choose the same from within the message, and are told to no agent. A mode holds at once
+  with Claude Code. With Codex who decides does, and the rest of it by the next turn, as another model does with both. The
+  mode that a message is sent with, as the words after `/plan` are, is for the turn that answers it (`Turn.mode`): the one
+  under way goes on as it was set. A right click says what new threads start with, as it does for the agent.
 - *Where it works* stands there too: the folder, its branch, and whether that is a worktree. Each can be chosen until the
   thread has begun.
 - *The panel* keeps the rest, and gets two that Claude Code has: a sandbox, in which its commands change nothing outside the
@@ -375,9 +378,8 @@ third go once the turn is over.
 - *`!`* before a line has the app run it in the thread's folder, as the person's own command. What comes out stands in the
   chat, and the agent hears of it with the next message.
 
-**Dependencies.** Phase 3, for what is typed while it waits, and the recordings of this one. The pickers need phase 1 alone,
-which tells a running agent its mode and asks each what it has, the models among it: they come first, before phase 2. What a
-permission says, the previews, `@` and `!` need nothing.
+**Dependencies.** Phase 3, for what is typed while it waits, and the recordings of this one. The pickers needed phase 1
+alone. What a permission says, the previews, `@` and `!` need nothing.
 
 **Done when** each is a case both agents pass or are said not to have, the design's among them; the agent doesn't ask again,
 in a new session either, about what a rule allows; and an end-to-end test changes the permission in the middle of a turn and
@@ -468,6 +470,8 @@ survey rests on, all of 2026-12-30:
   [which files it keeps copies of](https://code.claude.com/docs/en/agent-sdk/file-checkpointing) and
   [an address of one's own for the model](https://code.claude.com/docs/en/llm-gateway), as
   [Codex has it too](https://learn.chatgpt.com/docs/config-file/config-advanced).
+- *Read there for the pickers*, on 2026-12-31: [its models and efforts](https://code.claude.com/docs/en/model-config) and
+  [its fast mode](https://code.claude.com/docs/en/fast-mode).
 - *Read in Codex's published source*: `thread/rollback` is in the protocol of 0.155.0 and not in that of 0.156.0, nor in any
   read since, up to 0.180.0. It was the only one of the 29 names the app used of that protocol that is gone. Its `exec` has
   had no `--ask-for-approval` in any release read, from 0.100.0 on. Codex's own text on its app server has the rest that is

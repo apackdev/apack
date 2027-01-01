@@ -4,11 +4,11 @@ import { given, within, type Read } from '@apackdev/state';
 import type { IdOf } from '@apackdev/sdk/define';
 import { state } from '#generated/fe.ts';
 import type { AgentThreadData, StreamedText } from '../../be/types.ts';
-import type { Where } from '#features/agents/be/agents.ts';
+import type { Choice, Where } from '#features/agents/be/agents.ts';
 import { noMessages, withMessages, withRow, withText, type MessageStore } from './messages.ts';
 import { MESSAGE_PAGE_SIZE, defaultChatThread } from './shared.ts';
 
-/** How a chat that has not started is to start: with which agent, whether with a plan, and in which folder */
+/** How a chat that has not started is to start: with which agent, how that one is to work, and in which folder */
 export type NewChat = Omit<Where, 'threadId'>;
 
 /**
@@ -42,7 +42,8 @@ export type ActiveChatEvent =
   /** Closes the chat where this thread is the one that is open in it */
   | { type: 'CLOSE_CHAT'; threadId: string }
   | { type: 'START_CHAT'; chat: NewChat }
-  | { type: 'CHOOSE'; choice: Pick<Where, 'agent' | 'plan'> }
+  /** Has another agent answer, or the same one work in another way */
+  | { type: 'CHOOSE'; choice: Choice }
   | { type: 'LOAD_MORE_MESSAGES' }
   /** Asks for the messages anew, which could not be read */
   | { type: 'READ_AGAIN' }
@@ -115,7 +116,12 @@ export const threadsActiveChatState = state<ActiveChatShape, ActiveChatEvent>()(
     empty: {
       data: { newChat: {} },
       on: {
-        CHOOSE: ({ choice }, { data }) => ({ data: { newChat: { ...data.newChat, ...choice } } }),
+        CHOOSE: ({ choice }, { data: { newChat } }) => {
+          // Each agent has models of its own
+          const isAnother = choice.agent !== undefined && choice.agent !== newChat.agent;
+          const before = isAnother ? { ...newChat, model: undefined, effort: undefined, fast: undefined } : newChat;
+          return { data: { newChat: { ...before, ...choice } } };
+        },
       },
     },
     open: {
@@ -134,8 +140,9 @@ export const threadsActiveChatState = state<ActiveChatShape, ActiveChatEvent>()(
           tell('threads', { type: 'VIEW_THREAD', threadId });
           return closed;
         },
-        // Shown at once. The thread's own row says it a moment later
-        CHOOSE: ({ choice }, { data }) => ({ data: { currentThread: { ...data.currentThread, ...choice } } }),
+        // Shown at once. The thread's own row says it a moment later, and how the agent works its session says
+        CHOOSE: ({ choice: { agent } }, { data }) =>
+          agent === undefined ? undefined : { data: { currentThread: { ...data.currentThread, agent } } },
         MESSAGE_TEXT_APPENDED: (streamed, { data }) => ({ data: withText(data, streamed) }),
       },
       states: {
@@ -191,13 +198,13 @@ export const threadsActiveChatState = state<ActiveChatShape, ActiveChatEvent>()(
       tell('threads', { type: 'VIEW_THREAD', threadId, left: open === threadId ? undefined : open });
       if (open === threadId) return;
       // The composer goes on showing the agent it showed until the thread says which it has
-      const { agent, plan } = within(snapshot, 'empty') ? snapshot.data.newChat : data.currentThread;
+      const { agent } = within(snapshot, 'empty') ? snapshot.data.newChat : data.currentThread;
       return {
         at: 'open',
         data: {
           ...noMessages,
           threadId,
-          currentThread: { ...defaultChatThread, id: threadId as IdOf, agent, plan },
+          currentThread: { ...defaultChatThread, id: threadId as IdOf, agent },
           openedBy: by,
           messagePagination: { hasMore: false, isLoading: true },
           focusMessage: data.focusMessage?.threadId === threadId ? data.focusMessage : null,

@@ -65,6 +65,37 @@ async function answerOnce() {
   print(`${begun}\n${say({ type: 'item.completed', item }, { type: 'turn.completed', usage })}`);
 }
 
+/** Its fast mode, as a speed that a model may have beside its usual one */
+const FAST = { id: 'priority', name: 'Fast', description: '1.5x speed, increased usage' };
+const modelCalled = (id, displayName, description, [defaultReasoningEffort, ...others], more = {}) => ({
+  id,
+  model: id,
+  displayName,
+  description,
+  isDefault: false,
+  hidden: false,
+  supportedReasoningEfforts: ['low', 'medium', 'high', 'xhigh']
+    .filter((effort) => [defaultReasoningEffort, ...others].includes(effort))
+    .map((reasoningEffort) => ({ reasoningEffort, description: `Thinks with ${reasoningEffort} effort` })),
+  defaultReasoningEffort,
+  serviceTiers: [],
+  defaultServiceTier: null,
+  ...more,
+});
+/** The models that it offers. A model that begins with one of its efforts is given that first */
+const MODELS = [
+  modelCalled('fake-codex', 'Fake Codex', 'For everyday work.', ['medium', 'low', 'high', 'xhigh'], {
+    isDefault: true,
+    serviceTiers: [FAST],
+  }),
+  modelCalled('fake-codex-mini', 'Fake Codex Mini', 'For small things.', ['low', 'medium']),
+  modelCalled('fake-codex-quick', 'Fake Codex Quick', 'Meant to be fast.', ['medium', 'low'], {
+    serviceTiers: [FAST],
+    defaultServiceTier: FAST.id,
+  }),
+  modelCalled('fake-codex-old', 'Fake Codex Old', 'The one before.', ['medium'], { hidden: true }),
+];
+
 /** What a thread's sandbox is as a turn is told it */
 const POLICIES = { 'read-only': 'readOnly', 'workspace-write': 'workspaceWrite', 'danger-full-access': 'dangerFullAccess' };
 
@@ -107,21 +138,41 @@ function serve() {
   };
   const opened = (thread) => ({
     thread: described(thread),
-    model: thread.model ?? 'fake-codex',
-    reasoningEffort: 'medium',
+    model: modelOf(thread),
+    reasoningEffort: effortOf(thread),
+    serviceTier: thread.serviceTier ?? null,
     cwd: thread.cwd,
   });
-  const described = ({ id, name, cwd, updatedAt, turns, agent }, withTurns = false) => ({
-    id,
-    name,
-    cwd,
-    updatedAt,
-    parentThreadId: agent?.worksFor ?? null,
-    agentNickname: agent?.name ?? null,
-    agentRole: agent?.role ?? null,
-    preview: textOf(turns.flatMap(messagesOf)[0]?.content ?? []),
-    turns: withTurns ? turns : [],
-  });
+  /** The one that a thread was last told, or else the one that is configured where it works */
+  const modelOf = (thread) => thread.model ?? configured(thread, 'model') ?? MODELS.find(({ isDefault }) => isDefault).id;
+  const effortOf = (thread) => thread.effort ?? configured(thread, 'model_reasoning_effort') ?? null;
+  /** What a thread's model is asked on. An effort that this hasn't got is the most that it has */
+  const runningOn = (thread) => {
+    const model = modelOf(thread);
+    const { supportedReasoningEfforts = [], defaultReasoningEffort, serviceTiers = [] } = MODELS.find(({ id }) => id === model) ?? {};
+    const efforts = supportedReasoningEfforts.map(({ reasoningEffort }) => reasoningEffort);
+    const wanted = effortOf(thread) ?? defaultReasoningEffort;
+    const effort = efforts.length === 0 || efforts.includes(wanted) ? wanted : efforts.at(-1);
+    // A speed that it doesn't know the model to have it leaves out, but for the slow one
+    const speed = [...serviceTiers.map(({ id }) => id), 'flex'].find((id) => id === thread.serviceTier);
+    return { model, ...(effort && { effort }), ...(speed && { speed }) };
+  };
+  const described = (thread, withTurns = false) => {
+    const { id, name, cwd, updatedAt, turns, agent } = thread;
+    return {
+      id,
+      name,
+      cwd,
+      model: modelOf(thread),
+      reasoningEffort: effortOf(thread),
+      updatedAt,
+      parentThreadId: agent?.worksFor ?? null,
+      agentNickname: agent?.name ?? null,
+      agentRole: agent?.role ?? null,
+      preview: textOf(turns.flatMap(messagesOf)[0]?.content ?? []),
+      turns: withTurns ? turns : [],
+    };
+  };
   /** One of its own, or a copy where it is made of another */
   const newThread = (from = {}) => {
     const thread = { name: null, turns: [], ...from, id: randomUUID(), updatedAt: Math.floor(Date.now() / 1000) };
@@ -134,7 +185,7 @@ function serve() {
   const configFile = path.join(codexHome, 'config.json');
   /** What it knows of its configuration, as far as anything here asks for it. Any other key it writes down, and does not give back */
   const KNOWN = ['model', 'approval_policy', 'sandbox_workspace_write', 'desktop', 'projects'];
-  const readConfig = () => (fs.existsSync(configFile) ? JSON.parse(fs.readFileSync(configFile, 'utf8')) : { model: 'fake-codex' });
+  const readConfig = () => (fs.existsSync(configFile) ? JSON.parse(fs.readFileSync(configFile, 'utf8')) : {});
   const writeConfig = (keyPath, value) => {
     const config = readConfig();
     const names = keyPath.split('.');
@@ -192,13 +243,19 @@ function serve() {
         const config = fs.existsSync(file) ? readToml(fs.readFileSync(file, 'utf8')) : {};
         return { dotCodexFolder: path.dirname(file), config, trust: trustOf(folder, told) };
       });
-  const layersOf = (cwd) =>
-    projectsOf(cwd).map(({ dotCodexFolder, config, trust }) => ({
+  /** What holds in a folder, file by file, beginning with the one that goes before the others */
+  const layersOf = (cwd, told) => [
+    ...projectsOf(cwd, told).map(({ dotCodexFolder, config, trust }) => ({
       name: { type: 'project', dotCodexFolder },
       version: '1',
       config,
       ...(trust.trust !== 'trusted' && { disabledReason: whyDisabled(trust) }),
-    }));
+    })),
+    { name: { type: 'user', file: configFile, profile: null }, version: '1', config: readConfig() },
+  ];
+  /** What a thread goes by that is told nothing */
+  const configured = ({ cwd, config: { projects } = {} }, key) =>
+    layersOf(cwd, projects).find(({ config, disabledReason }) => !disabledReason && config[key] !== undefined)?.config[key];
   /**
    * Takes a repository for trusted that nobody has said anything of, where it may write there: itself and not a folder above it,
    * whatever is said of that
@@ -263,6 +320,10 @@ function serve() {
         .sort((a, b) => b.updatedAt - a.updatedAt),
       nextCursor: null,
     }),
+    'thread/settings/update': ({ threadId, ...settings }) => {
+      setTo(live(threadId), settings);
+      return {};
+    },
     'thread/name/set': ({ threadId, name }) => {
       known(threadId).name = name;
       keep();
@@ -292,21 +353,13 @@ function serve() {
     'config/read': ({ cwd = codexHome, includeLayers }) => {
       const set = readConfig();
       const config = Object.fromEntries(KNOWN.map((key) => [key, set[key] ?? null]));
-      const own = { name: { type: 'user', file: configFile, profile: null }, version: '1', config: set };
-      return { config, origins: {}, layers: includeLayers ? [...layersOf(cwd), own] : null };
+      return { config, origins: {}, layers: includeLayers ? layersOf(cwd) : null };
     },
     'config/value/write': ({ keyPath, value }) => {
       writeConfig(keyPath, value);
       return { status: 'ok' };
     },
-    'model/list': ({ includeHidden = false }) => ({
-      data: [
-        { id: 'fake-codex', model: 'fake-codex', displayName: 'Fake Codex', isDefault: true, hidden: false },
-        { id: 'fake-codex-mini', model: 'fake-codex-mini', displayName: 'Fake Codex Mini', isDefault: false, hidden: false },
-        { id: 'fake-codex-old', model: 'fake-codex-old', displayName: 'Fake Codex Old', isDefault: false, hidden: true },
-      ].filter(({ hidden }) => includeHidden || !hidden),
-      nextCursor: null,
-    }),
+    'model/list': ({ includeHidden = false }) => ({ data: MODELS.filter(({ hidden }) => includeHidden || !hidden), nextCursor: null }),
     'account/read': () => ({
       account: fs.existsSync(path.join(HOME, 'signed-out')) ? null : { type: 'chatgpt', email: 'user@example.com', planType: 'plus' },
       requiresOpenaiAuth: true,
@@ -350,6 +403,7 @@ function serve() {
   const sayUsed = ({ used }, say) => used && say('thread/tokenUsage/updated', { tokenUsage: used });
   /** Has the model of a thread give an answer. It is told 120 tokens, 20 of them from its cache, and each word is one */
   function answer(thread, say, { said, thought }) {
+    note({ model: { on: runningOn(thread) } });
     const outputTokens = said + thought;
     const last = { totalTokens: 120 + outputTokens, inputTokens: 120, cachedInputTokens: 20, outputTokens, reasoningOutputTokens: thought };
     const { total } = thread.used ?? { total: NOTHING };
@@ -402,10 +456,20 @@ function serve() {
     say('item/completed', { item });
   }
 
-  async function act({ id, rootTurnId, thread, say, signal }, { input, collaborationMode, model, approvalsReviewer, sandboxPolicy }) {
+  /** Has a thread run on what it is told, from then on */
+  function setTo(thread, { collaborationMode, model, effort, serviceTier, approvalsReviewer, sandboxPolicy }) {
     if (model) thread.model = model;
+    if (effort) thread.effort = effort;
+    // What its mode has goes before the turn's own
+    if (collaborationMode) thread.effort = collaborationMode.settings.reasoning_effort ?? undefined;
+    if (serviceTier !== undefined) thread.serviceTier = serviceTier;
     if (approvalsReviewer) thread.approvalsReviewer = approvalsReviewer;
     if (sandboxPolicy) thread.sandboxPolicy = sandboxPolicy;
+  }
+
+  async function act({ id, rootTurnId, thread, say, signal }, { input, ...settings }) {
+    const { collaborationMode } = settings;
+    setTo(thread, settings);
     const items = [];
     thread.turns.push({ id, status: 'completed', items });
     // Kept as it goes, so that a server that is ended meanwhile leaves what there is of it
@@ -600,9 +664,10 @@ function serve() {
           break;
         }
         case 'delegate': {
-          const { cwd, sandbox: opened, sandboxPolicy: policy, approvalPolicy, approvalsReviewer: reviewer } = thread;
+          const { cwd, sandbox: opened, sandboxPolicy: policy, approvalPolicy, approvalsReviewer: reviewer, model, effort } = thread;
           const agent = { worksFor: thread.id, name: 'Ada', role: 'worker' };
-          const child = newThread({ cwd, sandbox: opened, sandboxPolicy: policy, approvalPolicy, approvalsReviewer: reviewer, agent });
+          const set = { cwd, sandbox: opened, sandboxPolicy: policy, approvalPolicy, approvalsReviewer: reviewer, model, effort };
+          const child = newThread({ ...set, agent });
           threads.set(child.id, child);
           loaded.add(child.id);
           const item = { type: 'collabAgentToolCall', id: randomUUID(), tool: 'spawnAgent', senderThreadId: thread.id, prompt: words };

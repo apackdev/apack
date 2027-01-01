@@ -121,8 +121,11 @@ export interface Grants {
 export interface PlanRequest {
   kind: 'plan';
   plan: string;
-  /** What of the session's settings approving it changes, for it to be carried out without asking about each step */
-  settings?: Record<string, unknown>;
+  /**
+   * The mode it is carried out in once it is approved, by its id, where the session still plans by then and no other is chosen. Absent
+   * where the session was set to what no mode has before it planned, and is again then
+   */
+  mode?: string;
   /** Where the plan is kept */
   artifactId: IdOf;
 }
@@ -188,10 +191,16 @@ export interface NamedByRepository {
 /** What a request is answered with, by its kind */
 export type RequestAnswer =
   | { kind: 'permission'; choice: string }
-  /** `approve-afresh` has a thread of its own do it, which starts from the plan alone. `words` say what to change */
-  | { kind: 'plan'; decision: 'approve' | 'approve-afresh' | 'revise' | 'deny'; words?: string }
+  /**
+   * `approve-afresh` has a thread of its own do it, which starts from the plan alone. `mode` is the one it is done in, by its id, and
+   * `words` say what to change
+   */
+  | { kind: 'plan'; decision: 'approve' | 'approve-afresh' | 'revise' | 'deny'; mode?: string; words?: string }
   | { kind: 'question'; answers: Record<string, QuestionAnswer> }
   | { kind: 'input'; values: Record<string, string> }
   | { kind: 'folder'; path: string; worktree?: boolean }
   /** Where it isn't trusted, the agent works without what it names, for the rest of the thread */
   | { kind: 'repository'; trusted: boolean };
+
+/** What the user answers on a plan */
+export type PlanAnswer = Extract<RequestAnswer, { kind: 'plan' }>;

@@ -42,7 +42,7 @@ const board = named('main [role="radiogroup"] label', 'Board');
 const atWork = 'section[aria-label="In Progress"]';
 const said = (words: string) => holding('[data-message-id] > *', words);
 const inToolbar = (name: string) => named('nav[aria-label="Views"] button', name);
-const goesTo = (agent: string) => named('[aria-label="Agent and mode"] button', agent);
+const goesTo = (agent: string) => named('[aria-label="Agent, model and mode"] button', agent);
 const startsWith = (words: string) => new RegExp(`^${words.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`);
 
 const ENTER = { key: 'Enter', code: 'Enter' };
@@ -62,7 +62,7 @@ export const CHAPTERS: Chapter[] = [
     async play({ begin, press, say }) {
       await begin('First, some work for three agents');
       await press(board);
-      for (const { thread: threadId, agent, request: text } of AT_WORK) await ask('agents', 'send', { threadId, agent, text, plan: false });
+      for (const { thread: threadId, agent, request: text } of AT_WORK) await ask('agents', 'send', { threadId, agent, text });
       await say({
         title: 'Three agents at work',
         text: "Two are Claude Code, one is Codex. You don't have to watch them.",

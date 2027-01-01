@@ -7,14 +7,13 @@ import { claudeCommands } from './commands.ts';
 import { claudeConfig } from './config.ts';
 import { windowIn } from './context.ts';
 import { skillsIn } from './inventory.ts';
+import { modelsIn } from './models.ts';
 import { namedIn, namedInAdded } from './named.ts';
 import { claude, claudeEnv, NO_HOOKS, sourcesFor, USER_ALONE } from './program.ts';
 import { copyOf, idOf, resuming } from './session-ref.ts';
 import { listSessions, loadedOf, readSession, renameSession } from './sessions.ts';
-import { BYPASS, claudeSettings } from './settings.ts';
-import { converse, startTurn } from './turn.ts';
-
-const bypass = { permissionMode: BYPASS };
+import { claudeModes, claudeSettings } from './settings.ts';
+import { compact, startTurn } from './turn.ts';
 
 /** What it says of a message that it was told and no longer reads, for it stands before a summary of the session */
 const NOT_READ = 'is not a user message in this session';
@@ -22,18 +21,14 @@ const NOT_READ = 'is not a user message in this session';
 export const claudeCode: AgentProvider = {
   ...claude,
   settings: claudeSettings,
-  bypass,
-  bypassMeans:
-    'does nearly everything without asking. It still asks before a command that could remove your home folder or the whole disk, and where your own permission rules say so',
-  towardsGoal: bypass,
+  atOnce: ['permissionMode'],
+  modes: claudeModes,
+  towardsGoal: 'everything',
   namedIn,
   namedInAdded,
   doesWithout: 'leaves out the instructions, skills and permission rules there too',
   start: startTurn,
-  compact: ({ words, ...session }, sink) =>
-    converse({ ...session, plan: true }, sink, {
-      opening: { args: [...sourcesFor(session), ...resuming(session.ref)], content: `/compact ${words ?? ''}`.trim() },
-    }),
+  compact,
 
   // It makes the copy as it takes the next turn
   fork: cutTo,
@@ -67,6 +62,7 @@ export const claudeCode: AgentProvider = {
   },
 
   skillsIn,
+  modelsIn,
   commands: claudeCommands,
   config: claudeConfig,
 

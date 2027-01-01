@@ -10,6 +10,7 @@ import type {
   ControlResponseLine,
   ModelUsage,
   ResultLine,
+  SpeedSaid,
   SystemLine,
   UserLine,
 } from './protocol.ts';
@@ -27,6 +28,8 @@ export interface Exchange {
   answered(line: ControlResponseLine): void;
   /** The mode it is in from here on */
   isIn(mode: string): void;
+  /** Whether it is in its fast mode */
+  runsAt(speed: SpeedSaid): void;
 }
 
 /**
@@ -38,7 +41,7 @@ export async function readTurn(
   cli: AgentProcess,
   sink: TurnSink,
   tools: ToolReader,
-  { aboveId, ask, withdrawn, answered, isIn }: Exchange,
+  { aboveId, ask, withdrawn, answered, isIn, runsAt }: Exchange,
 ): Promise<TurnEnd> {
   const results: ResultLine[] = [];
   /** What the session calls the user's message, and the last of the reply so far */
@@ -66,7 +69,9 @@ export async function readTurn(
     if (line.permissionMode) isIn(line.permissionMode);
     switch (line.subtype) {
       case 'init':
-        if (line.session_id && !hasForgotten) sink.session({ ref: line.session_id, cwd: line.cwd, model: line.model });
+        if (line.session_id && !hasForgotten) sink.session({ ref: line.session_id, cwd: line.cwd });
+        if (line.model) sink.runsOn({ model: line.model });
+        runsAt(line);
         break;
       case 'api_retry':
         sink.delayed(delayOf(line));
@@ -98,6 +103,9 @@ export async function readTurn(
         break;
       case 'permission_denied':
         tools.denied(line.tool_use_id, line.decision_reason);
+        break;
+      case 'informational':
+        if (line.level === 'warning') sink.warns(line.content);
     }
   };
 
@@ -169,6 +177,7 @@ export async function readTurn(
       case 'result':
         if (line.user_message_uuid === aboveId) break;
         results.push(line);
+        runsAt(line);
         if (!saysState) void cli.close();
         break;
     }

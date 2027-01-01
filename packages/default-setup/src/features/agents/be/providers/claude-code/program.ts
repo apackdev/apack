@@ -50,6 +50,9 @@ export const ASKING_OF_CHANGES = {
   request: { ...INITIALIZE.request, hooks: { ConfigChange: [{ hookCallbackIds: ['changed'] }] } },
 };
 
+/** Asks it what it goes by (`SettingsAnswer`), which no line of a turn says all of */
+export const WHAT_HOLDS = { subtype: 'get_settings' };
+
 /** Has it go by what is its user's alone, and by nothing that the folder it works in has for it */
 export const USER_ALONE = ['--setting-sources', 'user'];
 
@@ -64,8 +67,14 @@ export function foldersFor({ addDirs, filesAlone }: Pick<SessionInput, 'addDirs'
   return folders.length > 0 ? ['--add-dir', ...folders] : [];
 }
 
+/** What it is to go by over all that it finds. It takes one of these alone, so all there is to say is said in it */
+export const settingsGiven = (given: { permissions?: object; fastMode?: true; disableAllHooks?: true }): string[] => [
+  '--settings',
+  JSON.stringify(given),
+];
+
 /** Has it run no hooks, for what is no turn: its user's own are for the sessions they work in */
-export const NO_HOOKS = ['--settings', JSON.stringify({ disableAllHooks: true })];
+export const NO_HOOKS = settingsGiven({ disableAllHooks: true });
 
 export const claudeEnv = {
   // Its tools are listed to the model from the start. Left to search for them, it finds no `ExitPlanMode` in a session's

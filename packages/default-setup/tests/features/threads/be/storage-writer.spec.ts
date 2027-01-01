@@ -14,7 +14,7 @@ function begin() {
     const { id: thread } = threadCommands.create({ topic: 'Writer', instructions: '' });
     return addTurn({ thread, session: addSession({ thread, provider: 'codex' }), state: 'running', requests: [] });
   });
-  return { reply: createReply(turnById(turn)!), messageId: () => turnById(turn)!.reply! };
+  return { reply: createReply(turnById(turn)!, () => false), messageId: () => turnById(turn)!.reply! };
 }
 
 type Work = ReturnType<typeof measureStorage>['work'];

@@ -4,20 +4,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick, reactive } from 'vue';
 import type { IdOf } from '@apackdev/sdk/define';
 import { byRole, fakeSettings, mount, press, settle, startFeTestRuntime, stopFeTestRuntime, unmountAll } from '@apackdev/sdk/testing/fe';
-import { claudeSettings } from '../../../../src/features/agents/be/providers/claude-code/settings.ts';
-import { codexSettings } from '../../../../src/features/agents/be/providers/codex/settings.ts';
 import type { AgentGoal } from '../../../../src/features/agents/be/types.ts';
+import type { SettingSchema } from '../../../../src/features/agents/be/settings-schema.ts';
 import type { AgentInfo, SessionInfo } from '../../../../src/features/agents/be/views.ts';
 import { formatCost, formatTokens } from '../../../../src/features/agents/words.ts';
 import SessionPanel from '../../../../src/extensions/artifacts/viewers/SessionPanel.vue';
+import { CLAUDE_CODE, CODEX, NOTHING_CHOSEN, THIRD } from '../../../_support/agent-infos.ts';
 
-const doors = vi.hoisted(() => ({ ask: vi.fn(), openSurface: vi.fn(), agents: vi.fn(), sessions: vi.fn() }));
+const doors = vi.hoisted(() => ({ ask: vi.fn(), openSurface: vi.fn(), agents: vi.fn(), sessions: vi.fn(), chosen: vi.fn() }));
 vi.mock('#generated/events.ts', () => ({ ask: doors.ask }));
 vi.mock('#generated/fe.ts', async (load) => ({
   ...(await load<object>()),
   openSurface: doors.openSurface,
   useFeature: () => ({
-    view: { agents: doors.agents, sessions: doors.sessions },
+    view: { agents: doors.agents, sessions: doors.sessions, chosen: doors.chosen },
     run: {
       revoke: (args: object) => doors.ask('agents', 'revoke', args),
       forgetDistrust: (args: object) => doors.ask('agents', 'forgetDistrust', args),
@@ -25,53 +25,7 @@ vi.mock('#generated/fe.ts', async (load) => ({
   }),
 }));
 
-const CLAUDE: AgentInfo = {
-  id: 'claude-code',
-  name: 'Claude Code',
-  settings: claudeSettings,
-  atOnce: ['permissionMode'],
-  commands: [],
-  install: 'npm install -g claude',
-  signIn: 'claude login',
-};
-const CODEX: AgentInfo = {
-  id: 'codex',
-  name: 'Codex',
-  settings: codexSettings,
-  atOnce: ['approvals'],
-  commands: [],
-  install: 'npm install -g codex',
-  signIn: 'codex login',
-};
-/** One this pack knows nothing of, but that it is there */
-const THIRD: AgentInfo = {
-  id: 'third',
-  name: 'Third',
-  settings: {
-    type: 'object',
-    properties: {
-      pace: {
-        type: 'string',
-        title: 'Pace',
-        enum: ['slow', 'fast'],
-        default: 'slow',
-        'x-labels': { slow: 'Slowly', fast: 'Quickly' },
-        'x-control': 'segmented',
-      },
-    },
-  },
-  atOnce: [],
-  commands: [],
-  install: 'brew install third',
-  signIn: 'third login',
-};
-/** What an agent is set to for as long as it works towards a goal */
-const TOWARDS_GOAL: Record<string, Record<string, unknown>> = {
-  'claude-code': { permissionMode: 'bypassPermissions' },
-  codex: { approvals: 'auto_review', sandbox: 'workspace-write' },
-};
-
-interface Row extends Omit<SessionInfo, 'settings' | 'fixed'> {
+interface Row extends SessionInfo {
   thread: string;
   /** What the thread has set, which may be less than what holds */
   set: Record<string, unknown>;
@@ -84,14 +38,19 @@ const rowOf = (agent: string, more: Partial<Row> = {}): Row => ({
   addDirs: [],
   allowedTools: [],
   set: {},
-  plan: false,
   turns: 0,
   took: 0,
   usage: NO_USAGE,
   ...more,
 });
 
-let app: { agents: AgentInfo[] | undefined; rows: Row[]; error?: string };
+let app: {
+  agents: AgentInfo[] | undefined;
+  rows: Row[];
+  /** What a session starts with that is not there yet, where that is not what its agent has by itself */
+  first: Record<string, unknown>;
+  error?: string;
+};
 const defaultsOf = (agent: string) =>
   Object.fromEntries(
     Object.entries(app.agents!.find(({ id }) => id === agent)!.settings.properties).flatMap(([name, setting]) =>
@@ -99,12 +58,8 @@ const defaultsOf = (agent: string) =>
     ),
   );
 const sessionsOf = (thread: string): SessionInfo[] =>
-  app.rows
-    .filter((row) => row.thread === thread)
-    .map(({ thread: _thread, set, ...row }) => {
-      const pinned = row.goal?.state === 'active' ? (TOWARDS_GOAL[row.agent] ?? {}) : {};
-      return { ...row, settings: { ...defaultsOf(row.agent), ...set, ...pinned }, fixed: Object.keys(pinned) };
-    });
+  app.rows.filter((row) => row.thread === thread).map(({ thread: _thread, set: _set, ...row }) => row);
+const rowFor = (thread: string, agent: string) => app.rows.find((row) => row.thread === thread && row.agent === agent);
 
 interface Asked {
   threadId: string;
@@ -114,11 +69,8 @@ interface Asked {
   grant: string;
 }
 function carryOut(command: string, { threadId, agent, change, text, grant }: Asked) {
-  let row = app.rows.find((one) => one.thread === threadId && one.agent === agent);
-  if (!row) {
-    app.rows.push(rowOf(agent, { thread: threadId }));
-    row = app.rows.at(-1)!;
-  }
+  if (!rowFor(threadId, agent)) app.rows.push(rowOf(agent, { thread: threadId, set: { ...app.first } }));
+  const row = rowFor(threadId, agent)!;
   if (command === 'changeSettings') {
     row.set = Object.fromEntries(Object.entries({ ...row.set, ...change }).filter(([, value]) => value !== null));
     return {};
@@ -140,7 +92,7 @@ function carryOut(command: string, { threadId, agent, change, text, grant }: Ask
 }
 
 beforeEach(() => {
-  app = reactive({ agents: [CLAUDE, CODEX], rows: [] });
+  app = reactive({ agents: [CLAUDE_CODE, CODEX], rows: [], first: {} });
   doors.agents.mockReturnValue({
     get data() {
       return app.agents;
@@ -152,6 +104,12 @@ beforeEach(() => {
     },
     get error() {
       return app.error;
+    },
+  }));
+  doors.chosen.mockImplementation((args: () => { threadId: string; agent: string }) => ({
+    get data() {
+      const { threadId, agent } = args();
+      return { ...NOTHING_CHOSEN, agent, settings: { ...defaultsOf(agent), ...(rowFor(threadId, agent)?.set ?? app.first) } };
     },
   }));
   doors.ask.mockImplementation(async (_feature: string, command: string, args: Asked) => ({ ok: true, value: carryOut(command, args) }));
@@ -194,14 +152,6 @@ async function enter(name: string, words: string) {
   await press('Enter');
   await settle();
 }
-/** Chooses from a list with the keys, the arrows from the one that is chosen on */
-async function pick(name: string, ...arrows: Array<'ArrowDown' | 'ArrowUp'>) {
-  byRole('combobox', name).focus();
-  for (const key of ['Enter', ...arrows, 'Enter']) {
-    await press(key);
-    await settle();
-  }
-}
 const asked = () => doors.ask.mock.calls.map(([feature, command, args]) => ({ feature, command, ...args }));
 const isChecked = (name: string) => (byRole('radio', name) as HTMLInputElement).checked;
 const refuse = (message: string) => doors.ask.mockResolvedValue({ ok: false, failure: { kind: 'failed', message } });
@@ -210,19 +160,6 @@ describe('a setting', () => {
   /** How a person changes each there is, and what they see of it from then on */
   const CHANGES: Record<string, Array<{ setting: string; to: unknown; by: () => Promise<void>; shown: () => boolean }>> = {
     'claude-code': [
-      { setting: 'permissionMode', to: 'default', by: () => choose('radio', 'Ask'), shown: () => isChecked('Ask') },
-      {
-        setting: 'model',
-        to: 'opus',
-        by: () => enter('Model', 'opus'),
-        shown: () => (byRole('textbox', 'Model') as HTMLInputElement).value === 'opus',
-      },
-      {
-        setting: 'effort',
-        to: 'medium',
-        by: () => pick('Effort', 'ArrowDown', 'ArrowDown'),
-        shown: () => byRole('combobox', 'Effort').textContent!.trim() === 'Medium',
-      },
       {
         setting: 'worktree',
         to: true,
@@ -240,24 +177,15 @@ describe('a setting', () => {
         shown: () => byRole('switch', 'Network').ariaChecked === 'true',
       },
       { setting: 'webSearch', to: 'live', by: () => choose('radio', 'Live'), shown: () => isChecked('Live') },
-      {
-        setting: 'model',
-        to: 'gpt',
-        by: () => enter('Model', 'gpt'),
-        shown: () => (byRole('textbox', 'Model') as HTMLInputElement).value === 'gpt',
-      },
-      {
-        setting: 'effort',
-        to: 'minimal',
-        by: () => pick('Effort', 'ArrowDown'),
-        shown: () => byRole('combobox', 'Effort').textContent!.trim() === 'Minimal',
-      },
     ],
   };
 
-  it.each([CLAUDE, CODEX])('of $name is changed by itself, every one of them, and shown as what the next turn goes by', async (agent) => {
+  const isHere = ([, setting]: [string, SettingSchema]) => !setting['x-under-message'];
+  it.each([CLAUDE_CODE, CODEX])('of $name is changed by itself, each but what is chosen under the message, and shown', async (agent) => {
     const changes = CHANGES[agent.id]!;
-    expect(changes.map(({ setting }) => setting)).toEqual(Object.keys(agent.settings.properties));
+    const all = Object.entries(agent.settings.properties);
+    expect(all.filter(isHere).length).toBeLessThan(all.length);
+    expect(changes.map(({ setting }) => setting)).toEqual(all.filter(isHere).map(([name]) => name));
     await open([rowOf(agent.id)]);
     for (const { setting, to, by, shown } of changes) {
       expect(shown()).toBe(false);
@@ -275,83 +203,57 @@ describe('a setting', () => {
   });
 
   it('is said to hold from when it does: at once for what the agent asks about, or else from the next turn on', async () => {
-    const all = 'Changes apply from the next turn.';
-    await open([rowOf('claude-code')]);
-    expect(text()).toContain('A change to Permissions applies at once, any other from the next turn.');
-    // One that can't be changed for now is no change to speak of
-    app.rows[0]!.goal = { text: 'Every spec passes', state: 'active', turns: 3 };
-    await settle();
-    expect(text()).toContain(all);
-    unmountAll();
-    app.agents = [THIRD];
-    await open([rowOf('third')]);
-    expect(text()).toContain(all);
-  });
-
-  it('is said not to be all where the next turn plans', async () => {
-    const planning = 'Plan mode is on: the agent changes nothing until you approve its plan';
-    await open([rowOf('claude-code', { plan: true })]);
-    expect(text()).toContain(planning);
-    app.rows[0]!.plan = false;
-    await settle();
-    expect(text()).not.toContain(planning);
+    await open([rowOf('codex')]);
+    expect(text()).toContain('A change to Approvals applies at once, any other from the next turn.');
+    // What of this one holds at once is chosen under the message
+    for (const agent of [CLAUDE_CODE, THIRD]) {
+      unmountAll();
+      app.agents = [agent];
+      await open([rowOf(agent.id)]);
+      expect(text()).toContain('Changes apply from the next turn.');
+    }
   });
 
   it('is what the agent has it be before anybody chose', async () => {
-    await open([rowOf('claude-code')]);
-    expect(isChecked('Edits')).toBe(true);
-    expect(isChecked('Ask')).toBe(false);
-    expect(byRole('combobox', 'Effort').textContent).toContain("Claude Code's default");
+    await open([rowOf('codex')]);
+    expect(isChecked('Folder')).toBe(true);
+    expect(isChecked('Read only')).toBe(false);
   });
 
-  it.each([
-    { setting: 'permissionMode', back: () => choose('button', 'Reset Permissions') },
-    { setting: 'model', back: () => enter('Model', '') },
-    { setting: 'effort', back: () => pick('Effort', 'ArrowUp') },
-  ])("goes back to the agent's own: $setting", async ({ setting, back }) => {
-    await open([rowOf('claude-code', { set: { permissionMode: 'default', model: 'opus', effort: 'low' } })]);
-    await back();
-    expect(asked().map(({ change }) => change)).toEqual([{ [setting]: null }]);
-    expect(app.rows[0]!.set).not.toHaveProperty(setting);
+  it("goes back to the agent's own", async () => {
+    await open([rowOf('codex', { set: { sandbox: 'read-only', network: true } })]);
+    await choose('button', 'Reset Sandbox');
+    expect(asked().map(({ change }) => change)).toEqual([{ sandbox: null }]);
+    expect(app.rows[0]!.set).toEqual({ network: true });
   });
 
   it('stays as it is where the change is refused, and says why beside it', async () => {
-    await open([rowOf('claude-code')]);
+    await open([rowOf('codex')]);
     refuse('The thread is gone');
-    await choose('radio', 'Ask');
+    await choose('radio', 'Read only');
     expect(text()).toContain('The thread is gone');
-    expect(isChecked('Edits')).toBe(true);
+    expect(isChecked('Folder')).toBe(true);
   });
 
-  it('that its goal needs as it is can not be changed until it stops working towards that, and says so', async () => {
-    const goal: AgentGoal = { text: 'Every spec passes', state: 'active', turns: 3 };
-    await open([rowOf('codex', { goal, set: { sandbox: 'read-only' } })]);
-    expect(text()).toContain("SandboxFolderThis can't be changed while the agent works on its goal.");
-    expect(text()).toContain("ApprovalsAuto-reviewThis can't be changed while the agent works on its goal.");
-    expect(has('radio', 'Read only')).toBe(false);
-    expect(has('switch', 'Network')).toBe(true);
-
-    await choose('button', 'Pause');
-    expect(isChecked('Read only')).toBe(true);
-    expect(text()).not.toContain("can't be changed");
-  });
-
-  it('can be chosen before the first message', async () => {
+  it('is what the first session starts with before there is one, and can be chosen for that', async () => {
+    app.first = { sandbox: 'read-only' };
     await open([], { agent: 'codex' });
     expect(text()).toContain('The session starts with your first message');
-    expect(text()).toContain('npm install -g codex');
+    expect(text()).toContain('install-codex');
+    expect([isChecked('Read only'), isChecked('Folder')]).toEqual([true, false]);
     await choose('switch', 'Network');
-    expect(app.rows).toMatchObject([{ thread: 'Thread-1', agent: 'codex', set: { network: true } }]);
-    expect(byRole('switch', 'Network').ariaChecked).toBe('true');
+    expect(app.rows).toMatchObject([{ thread: 'Thread-1', agent: 'codex', set: { sandbox: 'read-only', network: true } }]);
+    expect([byRole('switch', 'Network').ariaChecked, isChecked('Read only')]).toEqual(['true', true]);
   });
 
   it('that is still being written goes to the thread it was written for', async () => {
-    const props = await open([rowOf('claude-code'), rowOf('claude-code', { thread: 'Thread-2' })]);
-    await write('Model', 'opus');
+    app.agents = [THIRD];
+    const props = await open([rowOf('third'), rowOf('third', { thread: 'Thread-2' })]);
+    await write('Voice', 'calm');
     props.threadId = 'Thread-2';
     await settle();
-    expect(asked()).toMatchObject([{ threadId: 'Thread-1', change: { model: 'opus' } }]);
-    expect(byRole('textbox', 'Model')).toHaveProperty('value', '');
+    expect(asked()).toMatchObject([{ threadId: 'Thread-1', change: { voice: 'calm' } }]);
+    expect(byRole('textbox', 'Voice')).toHaveProperty('value', '');
   });
 });
 
@@ -585,7 +487,7 @@ describe('a thread', () => {
 
     await choose('radio', 'Claude Code');
     expect(text()).toContain('one');
-    expect(has('radio', 'Edits')).toBe(true);
+    expect(has('switch', 'Worktree')).toBe(true);
 
     props.agent = 'claude-code';
     await settle();
@@ -602,10 +504,10 @@ describe('a thread', () => {
   it('shows any agent that is registered, by the name it has here', async () => {
     stopFeTestRuntime();
     startFeTestRuntime({ settings: fakeSettings({ features: { 'default-setup/agents': { agents: { third: { name: 'My own' } } } } }) });
-    app.agents = [CLAUDE, CODEX, THIRD];
+    app.agents = [CLAUDE_CODE, CODEX, THIRD];
     await open([], { agent: 'third' });
     expect(byRole('heading', 'My own')).toBeTruthy();
-    expect(text()).toContain('brew install third');
+    expect(text()).toContain('install-third');
     await choose('radio', 'Quickly');
     expect(asked()).toMatchObject([{ agent: 'third', change: { pace: 'fast' } }]);
     expect(isChecked('Quickly')).toBe(true);

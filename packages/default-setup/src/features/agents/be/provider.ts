@@ -29,12 +29,17 @@ export interface AgentProvider {
    * has a session made in a git worktree of its own, whose folder it says once it has it
    */
   readonly settings: SettingsSchema;
-  /** The settings under which it asks for as little as it can */
-  readonly bypass: Readonly<Record<string, unknown>>;
-  /** What it does under them, and what it asks about all the same: the rest of a sentence that begins with its name */
-  readonly bypassMeans: string;
-  /** What of them holds while it works towards a goal, for an agent that would stop to ask about each step */
-  readonly towardsGoal?: Readonly<Record<string, unknown>>;
+  /** Which of them a turn under way goes by as soon as they are changed. The others hold from the next one on */
+  readonly atOnce: readonly string[];
+  /**
+   * The ways to work that a thread can have it in, from the one that asks about the most on. With every setting as it is by default
+   * it is in one of them, which doesn't plan
+   */
+  readonly modes: readonly AgentMode[];
+  /** The one it is in for as long as it works towards a goal, by its id, for an agent that would stop to ask about each step */
+  readonly towardsGoal?: string;
+  /** It is over with its own turn once it has made a plan. What the user answers begins another, which goes by all that is set by then */
+  readonly endsWithPlan?: true;
 
   /**
    * What it would go by unasked, as it is started in a folder, that the user of the repository there did not choose: programs
@@ -83,6 +88,8 @@ export interface AgentProvider {
    * isn't trusted. Without a folder it has its user's alone
    */
   skillsIn(folder: SessionFolder | undefined, signal: AbortSignal): Promise<FoundSkills>;
+  /** The models it can be set to there, and what it goes by where nobody chooses. It is asked in the same way */
+  modelsIn(folder: SessionFolder | undefined, signal: AbortSignal): Promise<FoundModels>;
   /** What the user may type for the app to do that no other agent has, by name. What there is for each agent is in `slash-commands.ts` */
   readonly commands: Readonly<Record<string, AgentCommand>>;
   /** The user's own configuration of it, which holds wherever it is started */
@@ -94,6 +101,20 @@ export interface AgentProvider {
   account(): Promise<string | undefined>;
   /** Ends whatever it keeps running between turns */
   close?(): void;
+}
+
+/** A way for an agent to work: what it may change, whom it asks, and whether it plans first */
+export interface AgentMode {
+  readonly id: string;
+  readonly label: string;
+  /** What it does in it, and what it asks about: the rest of a sentence that begins with its name */
+  readonly means: string;
+  /** What it is made of. All of an agent's modes set the same of its settings, so none leaves anything of another behind */
+  readonly settings: Readonly<Record<string, unknown>>;
+  /** It changes nothing until the user has approved its plan: those of its settings that have it do so, whatever the others are */
+  readonly plans?: Readonly<Record<string, unknown>>;
+  /** It does all it can without asking */
+  readonly unasked?: true;
 }
 
 export interface AgentCommand {
@@ -116,6 +137,38 @@ export interface FoundSkills {
   skills: AgentSkill[];
   /** Which others there may be, and why they are not among these: a sentence for the user */
   without?: string;
+}
+
+/**
+ * A model that an agent can be set to. Every agent's settings have `model`, which is the id of one, `effort`, which is one of its
+ * efforts, and `fast`. Whatever of these is not set, the agent decides
+ */
+export interface AgentModel {
+  readonly id: string;
+  readonly label: string;
+  readonly description?: string;
+  /** What a turn says that it runs on with this one, where that isn't the id: a short name may stand for whichever is the latest */
+  readonly runs?: string;
+  /** What the one is called that it stands for at present, where its label doesn't say which */
+  readonly standsFor?: string;
+  /** How much it can think before it answers, from the least on */
+  readonly efforts: readonly string[];
+  /** How much it thinks there where nobody says, as far as the agent tells */
+  readonly effort?: string;
+  /** What its fast mode gives and takes, where it has one: a sentence for the user */
+  readonly fast?: string;
+  /** It is in that there where nobody says */
+  readonly isFast?: true;
+}
+
+export interface FoundModels {
+  models: AgentModel[];
+  /** The one it goes by there where nobody chose, by its id; absent where it doesn't say */
+  own?: string;
+  /** Why none of them can be in its fast mode there, whichever has one: a sentence for the user */
+  withoutFast?: string;
+  /** The modes that it can't work in there, by their ids, each with why: a sentence for the user */
+  withoutModes?: Readonly<Record<string, string>>;
 }
 
 /** A key is a name in the configuration, or a path to one that is inside another: `sandbox.network` */
@@ -189,8 +242,6 @@ export interface TurnInput extends SessionInput {
   unheard?: string;
   /** All that was said in the thread before, which goes there instead where the session is new, or turns out to be gone */
   history?: string;
-  /** Whether it plans, changing nothing */
-  plan: boolean;
 }
 
 export interface TurnImage {
@@ -212,13 +263,20 @@ export interface RunningTurn {
   stop(): void;
 }
 
-/** What a request is as the agent asks it. The runner keeps a plan as an artifact, which the agent knows nothing of */
-export type AskedRequest = PermissionRequest | Omit<PlanRequest, 'artifactId'> | QuestionRequest | InputRequest;
+/** What a request is as the agent asks it. Where a plan is kept, and what it is carried out in, the runner says */
+export type AskedRequest = PermissionRequest | Omit<PlanRequest, 'artifactId' | 'mode'> | QuestionRequest | InputRequest;
 
 /** Where a provider says what a turn does, as it does it. Nothing is heard after `ended` */
 export interface TurnSink {
   /** The session the turn is in, once it is known, and again whenever the agent moves it */
-  session(session: { ref: string; cwd?: string; model?: string }): void;
+  session(session: { ref: string; cwd?: string }): void;
+  /**
+   * It begins with what it is set to by now, as an agent says that goes on with that until it says so again, whatever else is chosen
+   * meanwhile. Of any other the mode is the one that it is set to at the time
+   */
+  begins(): void;
+  /** What answers in it, as far as the agent says */
+  runsOn(on: RunsOn): void;
   /**
    * It starts a new session in place of the one it was to go on with, and is told what was said. `why` is what kept it
    * from that one, absent where it no longer has it
@@ -226,6 +284,15 @@ export interface TurnSink {
   startsOver(why?: string): void;
   /** What the agent calls the turn, the last said counting: what `fork` and `rewindFiles` are given */
   turn(ref: string): void;
+  /**
+   * The mode it is in from here on, by its id, where that isn't the one it is set to: its model may have it plan first. Where it
+   * can't be in the one it is set to, `refused` says so, and why if it knows
+   */
+  mode(id: string, refused?: { why?: string }): void;
+  /** It plans no longer, though nobody answered here: a hook of the user's approved its plan. In which mode it goes on was not said */
+  leavesPlanning(): void;
+  /** Something it has its user know of the turn, which is none of the reply: in its own words */
+  warns(text: string): void;
   /** More of the reply. Each `part` is a paragraph of its own */
   text(delta: string, part: string): void;
   thinking(delta: string, part: string): void;
@@ -248,6 +315,18 @@ export interface TurnSink {
 export interface WantedByServer {
   server: string;
   message: string;
+}
+
+/** What a turn runs on. What is left out was not said */
+export interface RunsOn {
+  /** The model, as the agent calls it */
+  model?: string;
+  /** How much that thinks */
+  effort?: string;
+  /** Whether it is in its fast mode */
+  fast?: boolean;
+  /** Why it isn't, though it is set to be: a sentence for the user */
+  withoutFast?: string;
 }
 
 export type TurnEnd = { outcome: 'done' | 'stopped' } | { outcome: 'failed'; error: string };
@@ -276,6 +355,8 @@ export interface SessionSummary {
 
 /** What was said in a session, turn by turn, as a thread shows it. A reply is empty where the agent only did things */
 export interface SessionTranscript extends SessionSummary {
+  /** The model that it was on last, as the agent calls it, which it goes on with */
+  model?: string;
   turns: Array<{ ref: string; user: string; reply: string; at?: number }>;
 }
 

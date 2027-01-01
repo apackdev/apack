@@ -59,9 +59,8 @@ interface AskedForAgent {
 export interface OpenThread {
   /** What only opening it could set (`threads.ts`) */
   openedOn: string;
-  /** What it runs on, as the server said */
+  /** What it is on: what the server said as it opened it, or what a turn of it was told since */
   model?: string;
-  effort?: string | null;
 }
 
 /** A line from the server: an answer to a request, something it asks or something it says */

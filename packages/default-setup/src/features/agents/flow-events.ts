@@ -1,4 +1,4 @@
-import { bool, choice, id, json, list, object, optional, text } from '@apackdev/sdk/define';
+import { choice, id, json, list, object, optional, text } from '@apackdev/sdk/define';
 import type { MessageReferences } from '#features/threads/be/types.ts';
 
 const threadId = id('Thread');
@@ -15,9 +15,9 @@ const ofMessage = {
   threadId,
   messageId: id('Message'),
   text: text(),
-  /** The agent it was said to, by its id, and whether that one is to plan */
+  /** The agent it was said to, by its id, and the mode that one is in; absent where it is in none of its own */
   agent: text(),
-  plan: bool(),
+  mode: optional(text()),
   references: optional(json<MessageReferences>()),
 };
 

@@ -1,10 +1,9 @@
 // The slash commands that the app does: those there are for every agent, here, and for one alone, which its provider has. What
-// carries one out is `slash.ts`, but for those that the chat does itself (`CHAT_COMMANDS`). An agent's own skills and commands are
+// carries one out is `slash.ts`. Those that the chat does itself are in `chat-commands.ts`. An agent's own skills and commands are
 // no such thing: a message that begins with the name of one goes to the agent, as it was typed.
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { isDeepStrictEqual } from 'node:util';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { transact, update } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
@@ -12,23 +11,24 @@ import { realPathOf } from '#features/code/be/utils/real-path.ts';
 import { pullRequestAsMarkdown, pullRequestNamed } from '#features/pullRequests/be/as-markdown.ts';
 import { chatCommands, threadCommands, threadQueries } from '#features/threads/be/repository/index.ts';
 import type { BlockConfig } from '#features/threads/be/types.ts';
-import { CHAT_COMMANDS } from '#features/threads/chat-commands.ts';
+import { chatCommandsWith } from '#features/threads/chat-commands.ts';
 import { runAgent } from './agent-process.ts';
-import { changeSettings, topicFrom } from './agents.ts';
+import { topicFrom } from './agents.ts';
 import { askWindow } from './context-window.ts';
 import { workFrom } from './defaults.ts';
 import { fork } from './fork.ts';
 import { sayGoal } from './goal-command.ts';
 import { importSessions } from './import.ts';
 import { inShort, lineOf, listOf } from './lists.ts';
+import { modelInWords } from './models.ts';
 import type { AgentCommand, AgentProvider, FoundSkills, SessionSummary } from './provider.ts';
 import { providerOf } from './providers/index.ts';
 import { recapOf, titleOf } from './recap.ts';
 import { addSession, addTurn, changeSession, sessionById, turnsOf } from './repository.ts';
 import { folderOf, sessionFolderOf } from './session-input.ts';
+import { sessionInPlace } from './session-place.ts';
 import type { SessionMakings } from './session-settings.ts';
 import { findNamed, isUnused, startThreadWith, takeOver, threadsBySession } from './sessions.ts';
-import { settingsOf } from './settings-schema.ts';
 import { forFilesAlone } from './trust.ts';
 import { assertFree, takeNext } from './turn.ts';
 
@@ -75,7 +75,7 @@ const asSlashCommand = (agent: AgentProvider, { description, usage, run }: Agent
   usage,
   async run(text, { session, meanwhile, signal }) {
     meanwhile(`Asking ${agent.name}…`);
-    return run(wordsIn(text), await sessionFolderOf(sessionById(session)!), signal);
+    return run(wordsIn(text), await sessionFolderOf(sessionInPlace(session)), signal);
   },
 });
 
@@ -83,7 +83,7 @@ const asSlashCommand = (agent: AgentProvider, { description, usage, run }: Agent
 export async function skillsOf(session: SessionMakings, signal: AbortSignal): Promise<FoundSkills> {
   const agent = providerOf(session.provider);
   const { skills, without } = await agent.skillsIn(await sessionFolderOf(session), signal);
-  const taken = new Set([...CHAT_COMMANDS, ...Object.keys(commandsOf(agent))]);
+  const taken = new Set<string>([...chatCommandsWith(agent.modes), ...Object.keys(commandsOf(agent))]);
   const free = skills.filter(({ name }) => !taken.has(name));
   return { skills: free.map((skill) => ({ ...skill, description: inShort(skill.description) })), without };
 }
@@ -92,38 +92,23 @@ const everyAgents: Readonly<Record<string, SlashCommand>> = {
   'status': {
     description: "Show the agent's version, account, folder and model",
     async run(_text, { thread, session: id, meanwhile, signal }) {
-      const session = sessionById(id)!;
+      const session = sessionInPlace(id);
       const agent = providerOf(session.provider);
       meanwhile(`Asking ${agent.name}…`);
       const [version, account] = await Promise.all([
         runAgent(agent, ['--version'], { signal }).catch(errorMessage),
         agent.account().then((who) => who ?? 'not signed in', errorMessage),
       ]);
-      const { ref, model, goal, settings } = session;
+      const { ref, goal } = session;
       return [
         `- Version: ${version}`,
         `- Account: ${account}`,
         `- Session: ${ref === undefined ? 'none yet' : `\`${agent.sessions.nameOf(ref)}\``}`,
         `- Folder: ${folderOf(session) ? `\`${folderOf(session)}\`` : 'none yet'}`,
-        `- Model: ${settings.model ?? model ?? 'default'}`,
+        `- Model: ${modelInWords(session)}`,
         `- Turns: ${turnsOf(thread).filter((turn) => turn.session === id).length}`,
         ...(goal ? [`- Goal: ${goal.text} (${goal.state})`] : []),
       ].join('\n');
-    },
-  },
-
-  'model': {
-    description: 'Show or change the model for this thread',
-    usage: '[model | default]',
-    run(name, { thread, session: id }) {
-      const { provider, model, settings } = sessionById(id)!;
-      if (!name)
-        return settings.model
-          ? `The model is \`${settings.model}\`.`
-          : `The model is the agent's default${model ? ` (last used: \`${model}\`)` : ''}.`;
-      const chosen = name === 'default' ? null : name;
-      changeSettings({ threadId: thread, agent: provider, change: { model: chosen } }, saying);
-      return `The model is ${chosen ? `\`${chosen}\`` : "the agent's default"} from the next turn on.`;
     },
   },
 
@@ -131,7 +116,7 @@ const everyAgents: Readonly<Record<string, SlashCommand>> = {
     description: "Read or change the agent's own settings, which apply outside apack too",
     usage: 'get <key> | set <key> <value>',
     async run(text, { session: id }) {
-      const session = sessionById(id)!;
+      const session = sessionInPlace(id);
       const { config } = providerOf(session.provider);
       const [, key] = /^get\s+(\S+)$/.exec(text) ?? [];
       if (key) {
@@ -199,19 +184,6 @@ const everyAgents: Readonly<Record<string, SlashCommand>> = {
     },
   },
 
-  'bypass': {
-    description: 'Let the agent do nearly everything without asking, or have it ask again',
-    run(_text, { thread, session }) {
-      const { provider, settings } = sessionById(session)!;
-      const { name, bypass, bypassMeans, settings: schema } = providerOf(provider);
-      const now = settingsOf(schema, settings);
-      const isOn = Object.entries(bypass).every(([setting, value]) => isDeepStrictEqual(now[setting], value));
-      const change = isOn ? Object.fromEntries(Object.keys(bypass).map((setting) => [setting, null])) : bypass;
-      changeSettings({ threadId: thread, agent: provider, change }, saying);
-      return isOn ? 'The agent asks for permission again.' : `In this thread, ${name} ${bypassMeans}.`;
-    },
-  },
-
   'goal': {
     description: "Give the agent a goal to work on turn after turn, until it says it's done",
     usage: '<goal> | show | pause | resume | clear',
@@ -230,7 +202,7 @@ const everyAgents: Readonly<Record<string, SlashCommand>> = {
   'skills': {
     description: "List the agent's own skills and commands",
     async run(_text, { session: id, meanwhile, signal }) {
-      const session = sessionById(id)!;
+      const session = sessionInPlace(id);
       meanwhile(`Asking ${providerOf(session.provider).name}…`);
       const { skills, without } = await skillsOf(session, signal);
       const lines = skills.map(({ name, description }) => lineOf(`/${name}`, description));
@@ -259,7 +231,7 @@ const everyAgents: Readonly<Record<string, SlashCommand>> = {
     usage: '[session | title]',
     async run(named, place) {
       const { thread, session: id, show } = place;
-      const session = sessionById(id)!;
+      const session = sessionInPlace(id);
       const agent = providerOf(session.provider);
       const cwd = folderOf(session);
       if (!named) return listed(agent, await agent.sessions.list({ cwd, limit: 50 }));
@@ -292,7 +264,7 @@ const everyAgents: Readonly<Record<string, SlashCommand>> = {
     async run(text, { session: id, meanwhile, signal }) {
       const words = wordsIn(text);
       if (words.some((word) => word !== 'all' && word !== 'no-limit')) throw new NotItsUsage();
-      const session = sessionById(id)!;
+      const session = sessionInPlace(id);
       const agent = providerOf(session.provider);
       const cwd = folderOf(session);
       const sessions = await agent.sessions.list({
@@ -330,7 +302,7 @@ const everyAgents: Readonly<Record<string, SlashCommand>> = {
     async run(text, { thread, session: id, meanwhile }) {
       const named = pullRequestNamed(text);
       if (text && !named) throw new NotItsUsage();
-      const folder = folderOf(sessionById(id)!);
+      const folder = folderOf(sessionInPlace(id));
       if (!folder) return 'This thread has no folder yet.';
       meanwhile('Reading the pull request…');
       const read = await pullRequestAsMarkdown(await realPathOf(folder), named);
@@ -345,7 +317,7 @@ const everyAgents: Readonly<Record<string, SlashCommand>> = {
     description: 'Give the agent access to another folder',
     usage: '<folder> [--remember]',
     async run(text, { session: id }) {
-      const session = sessionById(id)!;
+      const session = sessionInPlace(id);
       const typed = text.replace(REMEMBER, '').trim();
       if (!typed) throw new NotItsUsage();
       const folder = folderTyped(typed, folderOf(session));
@@ -369,7 +341,7 @@ const everyAgents: Readonly<Record<string, SlashCommand>> = {
     usage: '<folder>',
     run(typed, { thread, session: id, show }) {
       if (!typed) throw new NotItsUsage();
-      const session = sessionById(id)!;
+      const session = sessionInPlace(id);
       const folder = folderTyped(typed, folderOf(session));
       const whatElse = 'The folder is open in Code too, so new threads work there as well.';
       return transact(() => {
@@ -379,10 +351,10 @@ const everyAgents: Readonly<Record<string, SlashCommand>> = {
           return `This thread now works in \`${folder}\`. ${whatElse}`;
         }
         // A session stays where it was started
-        const { provider, addDirs, settings } = session;
+        const { provider, addDirs, settings, beforePlanning } = session;
         const { id: other } = threadCommands.create({ topic: `New session in ${path.basename(folder)}`, instructions: '' });
-        update(other, { agent: provider, plan: threadQueries.byId(thread)!.plan });
-        addSession({ thread: other, provider, cwd: folder, addDirs, settings });
+        update(other, { agent: provider });
+        addSession({ thread: other, provider, cwd: folder, addDirs, settings, beforePlanning });
         show(other);
         return `Started **${topicOf(other)}**. ${whatElse}`;
       });

@@ -9,7 +9,7 @@
       @contextmenu="ask"
       ><slot
     /></Slot>
-    <MenuPanel :open="isOpen" :items="shown" side="right" align="start" :reference="place" :label="label">
+    <MenuPanel :open="isOpen" :opening="openings" :items="shown" side="right" align="start" :reference="place" :label="label">
       <template v-for="name in rows" :key="name" #[name]><slot :name="name" /></template>
     </MenuPanel>
   </DropdownMenuRoot>
@@ -50,6 +50,8 @@ const slots = useSlots();
 const rows = computed(() => Object.keys(slots).filter((name) => name !== 'default'));
 
 const isOpen = ref(false);
+/** How often it was opened */
+const openings = ref(0);
 const pointer = shallowRef({ x: 0, y: 0 });
 const place = computed(() => {
   const { x, y } = pointer.value;
@@ -80,6 +82,7 @@ function isText(element: Element): boolean {
 function open(element: Element, items: readonly MenuItem[], x: number, y: number) {
   offered.value = items;
   pointer.value = { x, y };
+  openings.value += 1;
   isOpen.value = true;
   emit('open', element);
 }

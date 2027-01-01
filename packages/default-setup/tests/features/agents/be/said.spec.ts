@@ -178,7 +178,7 @@ it.each(AGENTS)(
     const text = '/nothing 1 \\* 2';
     one.say(text);
     await one.quiet();
-    send({ threadId: one.thread, agent: provider.id, plan: false, text }, scope);
+    send({ threadId: one.thread, agent: provider.id, text }, scope);
     await one.quiet();
     expect(one.shown().filter((line) => line.startsWith('assistant:'))).toEqual(
       ['/nothing 1 * 2', text].map((said) => `assistant: I heard: ${said}`),
@@ -214,16 +214,12 @@ describe('a file that Claude Code is told of after an `@`', () => {
         return one.say('look').threadId;
       },
     ],
-    [
-      'a flow said',
-      'nothing',
-      ({ thread: threadId }) => send({ threadId, agent: provider.id, plan: false, text: 'look @secret.txt' }, scope).threadId,
-    ],
+    ['a flow said', 'nothing', ({ thread: threadId }) => send({ threadId, agent: provider.id, text: 'look @secret.txt' }, scope).threadId],
     [
       'stands in a plan, which is carried out in a thread of its own',
       'nothing',
       async (one) => {
-        one.say('plan look @secret.txt', { plan: true });
+        one.say('plan look @secret.txt', { mode: 'plan' });
         return reply(await one.asked(), { kind: 'plan', decision: 'approve-afresh' }).threadId!;
       },
     ],

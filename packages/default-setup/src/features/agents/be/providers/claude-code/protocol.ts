@@ -20,14 +20,22 @@ export type SystemLine = {
   type: 'system';
   /** The mode it is in from here on, on whichever of these lines says it */
   permissionMode?: string;
-} & (InitLine | StatusLine | StateLine | TasksLine | TaskStartLine | TaskEndLine | RetryLine | DenialLine);
+} & (InitLine | StatusLine | StateLine | TasksLine | TaskStartLine | TaskEndLine | RetryLine | DenialLine | NoticeLine);
 
 /** Comes first: the session it runs in, and the folder, which for a new worktree is known only from here */
-interface InitLine {
+interface InitLine extends SpeedSaid {
   subtype: 'init';
   session_id?: string;
   model?: string;
   cwd?: string;
+}
+
+/** Whether it is in its fast mode, which it says as a turn begins, as one ends, and with what it has */
+export interface SpeedSaid {
+  /** In `cooldown` it is at a limit, and answers at its usual speed until it may go on */
+  fast_mode_state?: 'on' | 'off' | 'cooldown';
+  /** Why it is off, by a word for each reason. It gives none where its model has no such mode */
+  fast_mode_disabled_reason?: string;
 }
 
 interface StatusLine {
@@ -85,6 +93,14 @@ interface DenialLine {
   tool_use_id: string;
   /** For a person, as a terminal shows it: colors and all */
   decision_reason?: string;
+}
+
+/** Something it has its user know, which its model doesn't say */
+interface NoticeLine {
+  subtype: 'informational';
+  content: string;
+  /** `warning` where it is one, and others for what is only good to know */
+  level: string;
 }
 
 /** An event of the model's own stream, passed on as it came */
@@ -186,7 +202,7 @@ export interface ControlResponseLine {
 }
 
 /** What it answers as it is told that a conversation begins: what it has where it was started */
-export interface Inventory {
+export interface Inventory extends SpeedSaid {
   /** Which version it is. An older one leaves that out */
   claude_code_version?: string;
   /** What a message may begin with after a slash. At the end of what each does it says whose it is, where it doesn't come with the CLI */
@@ -200,13 +216,35 @@ export interface Inventory {
   }>;
   /** The agents that it can have do something */
   agents: Array<{ name: string; description: string }>;
+  models: ListedModel[];
+}
+
+/** One of the models it offers. The first is called `default`, which is whichever its maker takes for the best one to begin with */
+export interface ListedModel {
+  /** What `--model` names it by: a short name such as `opus`, or a whole one that its user's settings have */
+  value: string;
+  /** The one that it stands for at present */
+  resolvedModel?: string;
+  displayName: string;
+  /** What it is good for. Where it is called by a short name, the whole one comes first: `Opus 5.5 · Best for …` */
+  description: string;
+  supportedEffortLevels?: string[];
+  supportsFastMode?: boolean;
+}
+
+/** What it answers as it is asked for its settings, as far as it is read here. All that its user has set is in it, keys too */
+export interface SettingsAnswer {
+  /** What its files say, one over the other */
+  effective: { model?: string };
+  /** What it goes by, whoever or whatever decided that */
+  applied: { model: string; effort?: string | null };
 }
 
 /**
  * Its model has said all it has to. What it left under way in the background goes on: once that is done, its model is asked
  * again, and another of these comes. The last says how it went
  */
-export interface ResultLine {
+export interface ResultLine extends SpeedSaid {
   type: 'result';
   /** `success`, or the kind of error. One the model's API gave is a success with `is_error`, and in `result` */
   subtype?: string;

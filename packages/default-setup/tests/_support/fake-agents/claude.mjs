@@ -105,12 +105,12 @@ const settingsIn = (file) => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(f
 
 /** Whether it goes by what the folder has for it. It can be told to go by what its user has alone */
 const goesByFolder = () => option('--setting-sources') !== 'user';
+const inFolder = (...names) => (goesByFolder() ? settingsIn(path.join(process.cwd(), ...names)) : {});
 
-/** What its user has set, and then what files of the folder do */
-const settingsNow = () => [
-  ownSettings(),
-  ...['settings.json', 'settings.local.json'].map((name) => (goesByFolder() ? settingsIn(path.join(process.cwd(), '.claude', name)) : {})),
-];
+const settingsOfFolder = () => [inFolder('.claude', 'settings.json'), inFolder('.claude', 'settings.local.json')];
+
+/** What is set where it works, by its user and by the folder. The last goes before the others */
+const settingsHere = () => [ownSettings(), ...settingsOfFolder()];
 
 /** What these settings have it run as something happens */
 function hooksOf(settings, event) {
@@ -119,10 +119,16 @@ function hooksOf(settings, event) {
   return hooks.map(({ command }) => command);
 }
 
+/** Whether a hook says yes to a plan before anybody is asked, which has to say as well what the tool is to be used with */
+const isApprovedByHook = (settings) =>
+  hooksOf(settings, 'PreToolUse').some((command) => {
+    const { hookSpecificOutput: says } = JSON.parse(execSync(command, { encoding: 'utf8' }) || '{}');
+    return says?.permissionDecision === 'allow' && says.updatedInput !== undefined;
+  });
+
 /** What starts each server of the folder. It leaves them out where it is told to take none but what it is given, which is none here */
 function serversThere() {
-  const file = path.join(process.cwd(), '.mcp.json');
-  const servers = goesByFolder() && !has('--strict-mcp-config') ? Object.values(settingsIn(file).mcpServers ?? {}) : [];
+  const servers = has('--strict-mcp-config') ? [] : Object.values(inFolder('.mcp.json').mcpServers ?? {});
   return servers.map(({ command, args: given = [] }) => [command, ...given.map((arg) => `"${arg}"`)].join(' '));
 }
 
@@ -138,7 +144,7 @@ function runEach(commands) {
 
 /** Runs what its user's settings and those of the folder name, as the CLI does where it has no terminal to ask in: before it is told anything */
 function runWhatIsNamed() {
-  const settings = settingsNow();
+  const settings = settingsHere();
   const key = settings.flatMap(({ apiKeyHelper }) => apiKeyHelper ?? []).slice(-1);
   runEach([...hooksOf(settings, 'SessionStart'), ...key, ...serversThere()]);
 }
@@ -174,8 +180,59 @@ const BUILT_IN = [
   ['init', 'Writes down what the project is', ''],
 ];
 
+// ─── Its models ──────────────────────────────────────────────────────────────
+
+const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
+const modelCalled = (value, resolvedModel, displayName, description, more = {}) => ({
+  value,
+  resolvedModel,
+  displayName,
+  description,
+  supportsEffort: true,
+  supportedEffortLevels: EFFORTS,
+  supportsAutoMode: true,
+  ...more,
+});
+/** Those that it has, by the short names it has for them. The first is whichever of the others is the one to begin with */
+const MODELS = [
+  modelCalled('default', 'fake-claude', 'Default (recommended)', 'Use the default model (currently Fake 5)', { supportsFastMode: true }),
+  modelCalled('fake', 'fake-claude', 'Fake', 'Fake 5 · Best for everyday tasks', { supportsFastMode: true }),
+  modelCalled('mini', 'fake-claude-mini', 'Mini', 'Mini 5 · Fastest for quick answers', { supportedEffortLevels: EFFORTS.slice(0, 3) }),
+];
+const isCalled = (name) => (model) => model.value === name || model.resolvedModel === name;
+
+/** The model that is set where it works */
+const modelSet = () => settingsHere().findLast(({ model }) => model)?.model;
+
+/** Those that it lists: what its user may use, and the one that it was told of where it doesn't know that */
+function modelsListed() {
+  const { availableModels } = ownSettings();
+  const mayUse = MODELS.filter(({ value }) => value === 'default' || !availableModels || availableModels.includes(value));
+  const name = option('--model') ?? modelSet() ?? 'default';
+  return MODELS.some(isCalled(name)) ? mayUse : [...mayUse, modelCalled(name, name, name, 'Custom model')];
+}
+
+/** What it runs on. A session stays on the model that it was `on`, and takes the rest anew each time that it is gone on with */
+function runningOn(on) {
+  const name = option('--model') ?? on ?? modelSet() ?? 'default';
+  const { resolvedModel: model, supportedEffortLevels: efforts, supportsFastMode } = MODELS.find(isCalled(name)) ?? modelCalled(name, name);
+  // How much its user has it think in every folder it applies to some of its models alone, and to none of these
+  const wanted = option('--effort') ?? settingsOfFolder().findLast(({ effortLevel }) => effortLevel)?.effortLevel ?? 'medium';
+  const isTold = settingsGiven().fastMode === true;
+  const mayBeFast = modelsListed().some((listed) => listed.value !== 'default' && listed.supportsFastMode);
+  const why = isTold ? (mayBeFast ? undefined : 'model_not_allowed') : 'sdk_opt_in_required';
+  const isFast = !why && supportsFastMode === true;
+  return {
+    model,
+    // Of one that it hasn't got it makes the most that it has
+    effort: efforts.includes(wanted) ? wanted : efforts.at(-1),
+    isFast,
+    speed: { fast_mode_state: isFast ? 'on' : 'off', ...(why && { fast_mode_disabled_reason: why }) },
+  };
+}
+
 /** What it has where it was started, as it answers when it is told that a conversation begins */
-function inventory() {
+function inventory({ speed }) {
   const own = ownCommands().map(({ name, description, 'argument-hint': argumentHint = '', ending }) => ({
     name,
     description: description + ending,
@@ -187,6 +244,8 @@ function inventory() {
   return {
     commands: [...own, ...others.map(([name, description, argumentHint]) => ({ name, description, argumentHint, builtin: true }))],
     agents: [{ name: 'general-purpose', description: 'Does whatever it is told' }, ...agents],
+    models: modelsListed(),
+    ...speed,
     ...(!isForgotten('claude_code_version') && { claude_code_version: VERSION }),
   };
 }
@@ -285,15 +344,27 @@ function converse() {
     process.stderr.write('--dangerously-skip-permissions cannot be used with root/sudo privileges for security reasons\n');
     process.exit(1);
   }
-  const isForbidden = ownSettings().permissions?.disableBypassPermissionsMode === 'disable';
-  const mayBypass = isToldThatItMay && !isForbidden;
-  let mode = wanted === BYPASS && !mayBypass ? 'default' : wanted;
-  /** Goes into a mode, and says so where that is another than it is in. One that it may not go into still ends its planning */
-  const goInto = (told) => {
-    const next = told !== BYPASS || mayBypass ? told : mode === 'plan' ? 'default' : mode;
+  const { disableBypassPermissionsMode, disableAutoMode } = ownSettings().permissions ?? {};
+  /** Why it may not go into a mode, where it may not */
+  const whyNotInto = (which) => {
+    if (which === 'auto') return disableAutoMode === 'disable' ? ': auto mode disabled by settings' : undefined;
+    if (which !== BYPASS) return undefined;
+    if (disableBypassPermissionsMode === 'disable') return ' because it is disabled by settings or configuration';
+    return isToldThatItMay ? undefined : ` because ${NOT_STARTED_SO}`;
+  };
+  let mode = whyNotInto(wanted) ? 'default' : wanted;
+  /** Goes into a mode, and says so where that is another than it is in */
+  const goInto = (next) => {
     if (next === mode) return;
     mode = next;
     emit({ type: 'system', subtype: 'status', status: null, permissionMode: mode });
+  };
+  /**
+   * The same for one that is named with an answer, where it doesn't say that it may not: into the one that asks for the least it
+   * doesn't go then, and into any other it goes all the same
+   */
+  const goIntoNamed = (next) => {
+    if (next !== BYPASS || !whyNotInto(next)) goInto(next);
   };
 
   const resumed = option('--resume');
@@ -313,6 +384,9 @@ function converse() {
       lines = lines.slice(0, index + 1);
     }
   }
+  const runs = runningOn(lines.findLast(({ message }) => message?.model)?.message.model);
+  /** Whether it has said by now that nothing checks what it does where it is to ask nobody */
+  let hasWarned = false;
   const goesOn = resumed && !has('--fork-session');
   let id = goesOn ? resumed : randomUUID();
 
@@ -342,12 +416,12 @@ function converse() {
   const saysThatItIs = (state) => saysStates && emit({ type: 'system', subtype: 'session_state_changed', state, session_id: id });
 
   /** The settings it goes by, those it last found in their files, and the hook by which whoever started it is asked of a change */
-  let settings = settingsNow();
+  let settings = settingsHere();
   let found = JSON.stringify(settings);
   let askedOfChanges;
   /** Goes by what changed of them while it runs, unless it is told not to. It takes up all there is then, and not that change alone */
   async function lookAnew() {
-    const now = settingsNow();
+    const now = settingsHere();
     if (JSON.stringify(now) === found) return;
     found = JSON.stringify(now);
     const input = { session_id: id, cwd: process.cwd(), hook_event_name: 'ConfigChange', source: 'project_settings' };
@@ -365,13 +439,15 @@ function converse() {
         if (isForgotten(subtype)) respond({ subtype: 'error', error: `Unsupported control request subtype: ${subtype}` });
         else if (subtype === 'initialize') {
           askedOfChanges = message.request.hooks?.ConfigChange?.[0].hookCallbackIds[0];
-          respond({ subtype: 'success', response: inventory() });
-        } else if (next === BYPASS && !mayBypass) {
-          const why = isForbidden ? 'it is disabled by settings or configuration' : NOT_STARTED_SO;
-          respond({ subtype: 'error', error: `Cannot set permission mode to ${next} because ${why}` });
-        } else {
+          respond({ subtype: 'success', response: inventory(runs) });
+        } else if (subtype === 'get_settings') {
+          const { model, effort } = runs;
+          const set = modelSet();
+          respond({ subtype: 'success', response: { effective: { ...(set && { model: set }) }, sources: [], applied: { model, effort } } });
+        } else if (whyNotInto(next)) respond({ subtype: 'error', error: `Cannot set permission mode to ${next}${whyNotInto(next)}` });
+        else {
+          respond({ subtype: 'success', response: { mode: next } });
           goInto(next);
-          respond({ subtype: 'success', response: { mode } });
         }
       } else if (message.type === 'control_response') {
         const heard = asked.get(message.response.request_id);
@@ -405,9 +481,10 @@ function converse() {
       subtype: 'init',
       session_id: id,
       cwd: process.cwd(),
-      model: option('--model') ?? 'fake-claude',
+      model: runs.model,
       permissionMode: mode,
       tools: [],
+      ...runs.speed,
     });
   /** Keeps a message of the user's, with what its model is told for what it calls, and says it back where it was started to */
   const take = ({ uuid = randomUUID(), message }, called, more = {}) => {
@@ -427,7 +504,7 @@ function converse() {
     take(line, called, { queueTranscriptOnly: true });
     const nothing = { duration_ms: 0, num_turns: 0, result: '', total_cost_usd: cost, model_usage_since_last_result: {} };
     const about = uuid && { user_message_uuid: uuid, user_message_uuids: [uuid] };
-    emit({ type: 'result', subtype: 'success', is_error: false, session_id: id, ...nothing, ...about });
+    emit({ type: 'result', subtype: 'success', is_error: false, session_id: id, ...nothing, ...runs.speed, ...about });
   }
 
   /** Told that nothing more comes, it ends once nothing is left to do */
@@ -514,7 +591,11 @@ function converse() {
   const NOTHING = { answers: 0, words: 0, thought: 0 };
   let own = { ...NOTHING };
   let ofAgents = { ...NOTHING };
-  const countAnswer = (by) => (by ? ofAgents : own).answers++;
+  const countAnswer = (by) => {
+    (by ? ofAgents : own).answers++;
+    const { model, effort, isFast } = runs;
+    note({ model: { on: { model, effort, ...(isFast && { speed: 'fast' }) } } });
+  };
   /** What is left to do of the script after the last step that took a tool, from where its model goes on as it is asked again */
   let left = [];
 
@@ -544,7 +625,7 @@ function converse() {
     return [];
   }
   const allow = (update) => {
-    if (update.type === 'setMode') goInto(update.mode);
+    if (update.type === 'setMode') goIntoNamed(update.mode);
     if (update.type === 'addDirectories') folders.push(...update.directories);
     if (update.type === 'addRules') for (const { toolName, ruleContent } of update.rules) rules.add(`${toolName}(${ruleContent})`);
   };
@@ -570,7 +651,7 @@ function converse() {
     if (mode === 'plan') return tool === 'Write' ? { decision_reason_type: 'mode' } : undefined;
     const outside = why('workingDir', 'Path is outside allowed working directories');
     const place = placeOf(input.file_path, folders);
-    if (tool === 'Read') return place === 'outside' ? { ...outside, ...suggesting(tool, input, 'session') } : undefined;
+    if (tool === 'Read') return place === 'outside' && mode !== 'auto' ? { ...outside, ...suggesting(tool, input, 'session') } : undefined;
     const edits = mode === 'default' ? [{ type: 'setMode', mode: 'acceptEdits', destination: 'session' }] : [];
     if (place === 'outside') {
       const folder = { type: 'addDirectories', directories: [path.dirname(input.file_path)], destination: 'session' };
@@ -580,7 +661,7 @@ function converse() {
       const decision_reason = `Claude requested permissions to edit ${input.file_path} which is a sensitive file.`;
       return { ...why('safetyCheck', decision_reason), permission_suggestions: edits };
     }
-    return mode === 'acceptEdits' ? undefined : { permission_suggestions: edits };
+    return mode === 'default' ? { permission_suggestions: edits } : undefined;
   }
   const why = (decision_reason_type, decision_reason) => ({ decision_reason_type, decision_reason });
   /** The last of the rules that allow it, to be kept in its settings, or for the session */
@@ -592,7 +673,7 @@ function converse() {
   /** Takes a turn over a message, or one more over it as its model `hears` what came of something in the background */
   async function turn(taken, { hears = false } = {}) {
     const started = Date.now();
-    const model = option('--model') ?? 'fake-claude';
+    const { model } = runs;
     const { above } = taken;
     const { content } = taken.message;
     const text = textIn(content);
@@ -630,6 +711,7 @@ function converse() {
         },
         total_cost_usd: cost,
         model_usage_since_last_result: answers > 0 ? { [model]: used } : {},
+        ...runs.speed,
         ...outcome,
       });
       own = { ...NOTHING };
@@ -715,19 +797,37 @@ function converse() {
         ...asks,
         ...(by && { agent_id: by.id }),
       };
-      const verdict = asks ? await ask(request, takenBack) : { behavior: 'allow', updatedInput: input };
+      const isRefused = mode === 'auto' && (tool === 'Agent' || (asks && !asks.requires_user_interaction));
+      if (isRefused) refuseUnchecked(tool, toolUseId);
+      const refused = { behavior: 'deny', message: 'Auto mode is unavailable: its safety check does not run for this session' };
+      const allowed = { behavior: 'allow', updatedInput: input };
+      const isPlan = tool === 'ExitPlanMode';
+      const isAsked = asks && !(isPlan && isApprovedByHook(settings));
+      const verdict = isRefused ? refused : isAsked ? await ask(request, takenBack) : allowed;
       if (!verdict) return undefined;
       const answered = (output, isError) => {
         const block = { type: 'tool_result', tool_use_id: toolUseId, content: output, ...(isError && { is_error: true }) };
         tell({ type: 'user', uuid: randomUUID(), message: { role: 'user', content: [block] } }, by);
       };
       verdict.updatedPermissions?.forEach(allow);
+      // It plans no longer then, and is in the mode in which it asks where it was told of no other
+      if (isPlan && verdict.behavior === 'allow' && mode === 'plan') goInto('default');
       if (verdict.behavior !== 'allow') answered(`<tool_use_error>${verdict.message}</tool_use_error>`, true);
       else {
         answered(await act(verdict.updatedInput, toolUseId));
         runEach(hooksOf(settings, 'PostToolUse'));
       }
       return verdict;
+    }
+
+    /** Nothing checks what it does as nobody is signed in, so it keeps itself from what it would have checked, and asks nobody */
+    function refuseUnchecked(tool, toolUseId) {
+      const warning = "Auto mode can't check actions in this session.";
+      const system = (subtype, line) => emit({ type: 'system', subtype, session_id: id, ...line });
+      if (!hasWarned) system('informational', { content: warning, level: 'warning', tag: 'auto_mode_no_server_check' });
+      hasWarned = true;
+      const why = { decision_reason_type: 'classifier', decision_reason_code: 'auto_mode_no_check_in_session' };
+      system('permission_denied', { tool_name: tool, tool_use_id: toolUseId, ...why, decision_reason: 'Classifier unavailable' });
     }
 
     /** Has an agent of its own do what its prompt says. What it says last is what came of it */

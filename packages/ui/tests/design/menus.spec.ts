@@ -73,6 +73,18 @@ describe('a menu', () => {
     expect(byRole('menuitem', 'Copy').hasAttribute('aria-checked')).toBe(false);
   });
 
+  it('says below a row what its name does not, which is read after the name', async () => {
+    const saved = { label: 'Save a copy', description: 'Your changes stay in this file too.' };
+    await openMenu({
+      items: [saved, { label: 'Open with', description: 'Another app', items: [{ label: 'Preview' }] }, { label: 'Close' }],
+    });
+    const readAfter = (name: string) => {
+      const id = byRole('menuitem', name).getAttribute('aria-describedby');
+      return id && document.getElementById(id)!.textContent;
+    };
+    expect(['Save a copy', 'Open with', 'Close'].map(readAfter)).toEqual(['Your changes stay in this file too.', 'Another app', null]);
+  });
+
   it('stays open for what is turned on and off one after another, and runs it at once', async () => {
     const run = vi.fn();
     const done = vi.fn();
@@ -114,6 +126,31 @@ describe('a menu', () => {
     expect(run).toHaveBeenCalledOnce();
     expect(items()).toEqual([]);
     expect(focused()).toBe(button);
+  });
+
+  it('stays at the row that the keys went to where others come and go, also such as are called the same', async () => {
+    const ran: string[] = [];
+    const row = (id: string, label = id) => ({ label, run: () => ran.push(id) });
+    const rows = [row('Ask'), { separator: true as const }, row('Auto'), row('Everything')];
+    const all = [{ heading: 'From the next turn on' }, { separator: true as const }, row('first', 'Same'), ...rows, row('last', 'Same')];
+    const nameOf = (item: (typeof all)[number]) => ('label' in item ? item.label : 'heading' in item ? item.heading : 'separator');
+    const shown = () =>
+      [...document.querySelector('[role="menu"]')!.children].map((one) => one.textContent!.trim() || one.getAttribute('role'));
+    const more = () => h('button', { type: 'button' }, 'More');
+    const { props } = await mountHeld(Menu, { items: all }, [], { default: more });
+    byRole('button', 'More').focus();
+    await press('Enter');
+    await settle();
+    byRole('menuitem', 'Auto').focus();
+    for (const items of [rows, all, [...rows, row('last', 'Same')], rows]) {
+      props.items = items;
+      await settle();
+      expect(shown()).toEqual(items.map(nameOf));
+      expect(focused()).toBe(byRole('menuitem', 'Auto'));
+    }
+    await press('Enter');
+    await settle();
+    expect(ran).toEqual(['Auto']);
   });
 
   it('asks what it offers each time it opens', async () => {
@@ -200,6 +237,20 @@ describe('a context menu', () => {
     expect(closed).toHaveBeenCalled();
     expect(focused()).toBe(a);
     expect(isAnyMenuOpen.value).toBe(false);
+  });
+
+  it('has nothing open beside its rows for the next one, also where those are called the same', async () => {
+    const offer = ({ id }: Element) => [{ label: 'Rename' }, { label: 'Move to', items: [{ label: `Away from ${id}` }] }];
+    await mount(ContextMenu, { items: offer }, { default: () => list() });
+    for (const id of ['a', 'b']) {
+      rightClick(document.getElementById(id)!);
+      await settle();
+      expect(items()).toEqual(['Rename', 'Move to']);
+      byRole('menuitem', 'Move to').focus();
+      await press('Enter');
+      await settle();
+      expect(items()).toEqual(['Rename', 'Move to', `Away from ${id}`]);
+    }
   });
 
   it('stays about what was clicked while others come before it, where what is offered is found by its place', async () => {

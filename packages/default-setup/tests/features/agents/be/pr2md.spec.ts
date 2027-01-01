@@ -1,15 +1,18 @@
 // `/pr2md` in a thread that works in a checkout, whose remote is on a stand-in for GitHub on this machine.
 import { beforeEach, expect, it, onTestFinished } from 'vitest';
 import { settles } from '@apackdev/sdk/testing';
+import { choose } from '#features/agents/be/agents.ts';
+import { changeSession, findSession } from '#features/agents/be/repository.ts';
 import { slash } from '#features/agents/be/slash.ts';
 import { listArtifacts, readArtifact } from '#features/threads/be/artifacts.ts';
-import { threadQueries } from '#features/threads/be/repository/index.ts';
+import { threadCommands, threadQueries } from '#features/threads/be/repository/index.ts';
+import { transact } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { ownSecrets } from '#generated/settings.ts';
 import { signInWith } from '../../pullRequests/be/_support/github-sign-in.ts';
 import { pullRequestNode, startGitHubApiStandIn, type RecordedRequest } from '../../pullRequests/be/_support/github-api-stand-in.ts';
 import { agentsAtWork } from './_support/agents-at-work.ts';
-import { AGENTS, chatWith, scope } from './_support/chats.ts';
+import { AGENTS, chatWith, scope, type Chat } from './_support/chats.ts';
 import { folderAt } from './_support/repository-folder.ts';
 
 const work = agentsAtWork();
@@ -66,9 +69,8 @@ beforeEach(async () => {
   await git('remote', 'add', 'origin', `${standIn.endpoints.web}/octo/repo.git`);
 });
 
-/** Types the command in a new thread. Answers what is said of it, and what is with the thread then */
-async function pr2md(text = '') {
-  const { thread } = chatWith(work, AGENTS[0].provider);
+/** Types the command, in a new thread if there is none yet. Answers what is said of it, and what is with the thread then */
+async function pr2md(text = '', { thread }: Pick<Chat, 'thread'> = chatWith(work, AGENTS[0].provider)) {
   slash({ threadId: thread, name: 'pr2md', text }, scope);
   const answer = await settles(() => {
     const last = threadQueries.messages(thread).at(-1)!;
@@ -111,6 +113,14 @@ Is this the high water?
 > See the table.
 `,
   );
+});
+
+it('keeps that of the folder that the thread works in by then, whichever agent it is asked with', async () => {
+  const { id: thread } = transact(() => threadCommands.create({ topic: 'From the board', instructions: '' }));
+  for (const { provider } of AGENTS) choose({ threadId: thread, agent: provider.id, mode: 'ask' }, scope);
+  expect((await pr2md('', { thread })).answer).toMatch(/^⚠️|no folder/);
+  transact(() => changeSession(findSession(thread, AGENTS[0].provider.id)!.id, { cwd: work.folder }));
+  expect((await pr2md('', { thread })).answer).toBe("Saved **PR #7: Add the thing** to this thread's artifacts.");
 });
 
 it('takes one by its number, and one of another repository by its address', async () => {

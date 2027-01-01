@@ -361,7 +361,7 @@ describe.each(PROGRAMS)('asked as by %s', (_, program) => {
     expect(answers.said).toEqual(['one', 'two', 'three']);
     expect(commandsIn(answers)).toEqual(['one', 'two']);
     const sumsUp = [{ waits: 'shorten' }, { says: 'A summary of 1 messages\nsay two then run two then say three' }];
-    expect(noted).toContainEqual({ does: sumsUp });
+    expect(noted).toContainEqual(expect.objectContaining({ does: sumsUp }));
   });
 
   it('waits until it is let go on, and no longer than somebody listens', async () => {

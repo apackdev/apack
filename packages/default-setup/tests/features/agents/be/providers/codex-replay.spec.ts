@@ -69,12 +69,17 @@ function turnsIn(entries: JournalEntry[]): RecordedTurn[] {
   const results = new Map(entries.flatMap(({ said }) => (said && isAnswer(said) ? [[said.id, said.result] as const] : [])));
   /** How each thread was opened, whichever way */
   const opened = new Map<string, unknown>();
-  /** What it was not asked in every case: that nothing is set, and that it stops */
-  const others: Played['answers'] = { 'config/read': { config: {}, layers: [] }, 'turn/interrupt': {} };
+  /** What it was not asked in every case: that nothing is set, which models it has, what a thread runs on, and that it stops */
+  const others: Played['answers'] = {
+    'config/read': { config: {}, layers: [] },
+    'model/list': { data: [] },
+    'thread/settings/update': {},
+    'turn/interrupt': {},
+  };
   for (const { told } of entries) {
     const result = (told && results.get(told.id)) as { thread?: { id: string } } | undefined;
     if (!told || !result) continue;
-    if (told.method === 'initialize' || told.method === 'config/read') others[told.method] = result;
+    if (['initialize', 'config/read', 'model/list'].includes(told.method as string)) others[told.method as string] = result;
     else if (told.method === 'thread/read') others[`thread/read ${paramsOf(told).threadId}`] = result;
     else if (result.thread) opened.set(result.thread.id, result);
   }
@@ -178,8 +183,8 @@ describe.each(recordingsOf('codex'))('Codex $version', ({ cases }) => {
       await playing('codex', work.folder, played);
       const { outcome, plan, texts, thoughts, tools } = inLines(said);
       const { heard: hearing, sink } = listener();
-      const settings = () => settingsOf(codexAgent.settings);
-      const turn = { ...PLAIN_TURN, ref, cwd: work.folder, text: 'a question', plan: kind === 'plan', settings };
+      const settings = () => settingsOf(codexAgent.settings, { planning: kind === 'plan' });
+      const turn = { ...PLAIN_TURN, ref, cwd: work.folder, text: 'a question', settings };
       const running = await (kind === 'compact' ? codexAgent.compact(turn, sink) : codexAgent.start(turn, sink));
       const heard = Object.assign(hearing, { running });
       await answerAsRecorded(heard, (id, request) => {

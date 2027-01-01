@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { takeGoalTurn } from '#features/agents/be/goal.ts';
 import { changeSession, queuedTurnsOf } from '#features/agents/be/repository.ts';
+import { modeNow } from '#features/agents/be/session-settings.ts';
 import { startTurn } from '#features/agents/be/turn.ts';
 import type { AgentGoal } from '#features/agents/be/types.ts';
 import { MAX_GOAL_TURNS } from '#features/agents/limits.ts';
@@ -78,6 +79,20 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     one.say('say as you say');
     await one.quiet();
     expect(one.shown().at(-1)).toBe('system: Goal reached: say GOAL_MET');
+  });
+
+  it('is not planned for, where the thread is set to plan, which it does again after that', async () => {
+    const one = chat();
+    one.work('plan');
+    one.worksTowards('say on it', MAX_GOAL_TURNS - 2);
+    await one.quiet();
+    expect(one.turns()).toMatchObject([{ state: 'done' }, { state: 'done' }]);
+    // How full a session is, Claude Code is asked apart, in the mode in which it changes nothing
+    const told = toldTo(work.agents)
+      .split('\n')
+      .filter((line) => !line.includes('"/context"'));
+    expect(told.join('\n')).not.toMatch(/"mode":"plan"|"--permission-mode","plan"/);
+    expect(modeNow(one.session())?.id).toBe('plan');
   });
 
   it('has no file read in that it names, for the agent is told of it anew with every turn', async () => {

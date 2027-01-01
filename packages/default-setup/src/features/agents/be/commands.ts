@@ -2,17 +2,20 @@
 import { afterCommit } from '@apackdev/sdk/ears';
 import type { CommandScope } from '@apackdev/sdk/framework';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
-import { query, update } from '#generated/ears.ts';
+import { query } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { broadcast, emitFlowEvent } from '#generated/events.ts';
 import { AgentNotFound } from './agent-process.ts';
 import {
+  agentAt,
   changeSettings,
+  choose,
   forgetDistrust,
   revoke,
   send,
   sessionAt,
   type ChangeSettingsArgs,
+  type ChooseArgs,
   type RevokeArgs,
   type SendArgs,
   type Sent,
@@ -21,26 +24,21 @@ import {
 import { answer, type AnswerArgs, type Answered } from './answers.ts';
 import { fork, type ForkArgs } from './fork.ts';
 import { stop, unqueue } from './messages.ts';
+import { findModels } from './models.ts';
 import { askOnce } from './one-off.ts';
 import type { FoundSkills } from './provider.ts';
 import { agentProviders } from './providers/index.ts';
+import { findSession, turnById } from './repository.ts';
+import { modeNow } from './session-settings.ts';
 import { checkAgent, findFolders, setUp, type CheckedAgent, type FoundFolder, type SetUp, type SetUpArgs } from './setup.ts';
 import { slash, type SlashArgs } from './slash.ts';
 import { skillsOf } from './slash-commands.ts';
 import { takeBack, type TakeBackArgs } from './take-back.ts';
 import { revert, summarize, type TurnBackArgs } from './turn-back.ts';
 
-export interface ChooseArgs {
-  threadId: IdOf;
-  /** The agent the next message goes to, by its id */
-  agent?: string;
-  /** Whether it plans first */
-  plan?: boolean;
-}
-
 export const agentCommands = {
   /** Says something to a thread's agent, or starts a thread with it */
-  send(args: SendArgs, scope: CommandScope<'gone' | 'no-agent'>): Sent {
+  send(args: SendArgs, scope: CommandScope<'gone' | 'no-agent' | 'invalid'>): Sent {
     const sent = send(args, scope);
     if (sent.started) showUnlessAsked(sent.threadId, scope);
     // What a flow says is not told, or one that answers would answer itself
@@ -49,7 +47,7 @@ export const agentCommands = {
   },
 
   /** Carries out a slash command in a thread, or starts one with it. What comes of it is said there */
-  slash(args: SlashArgs, scope: CommandScope<'gone' | 'no-agent'>): Sent {
+  slash(args: SlashArgs, scope: CommandScope<'gone' | 'no-agent' | 'invalid'>): Sent {
     const sent = slash(args, scope);
     if (sent.started) showUnlessAsked(sent.threadId, scope);
     return sent;
@@ -68,11 +66,8 @@ export const agentCommands = {
     return answered;
   },
 
-  /** Keeps what the composer of a thread is set to, for what is said in it next */
-  choose({ threadId, agent, plan }: ChooseArgs, { refuse }: CommandScope<'gone'>): void {
-    if (!query.ids(threadId).exists()) throw refuse('gone', 'This thread was deleted');
-    update(threadId, { agent, plan });
-  },
+  /** Keeps which agent a thread talks to, and how that one is to work from there on */
+  choose: (args: ChooseArgs, scope: CommandScope<'gone' | 'no-agent' | 'invalid'>): void => choose(args, scope),
 
   /** Changes what an agent is set to in a thread */
   changeSettings: (args: ChangeSettingsArgs, scope: CommandScope<'invalid'>): void => changeSettings(args, scope),
@@ -120,12 +115,22 @@ export const agentCommands = {
   },
 
   /** The skills and commands of its own that an agent has where something would be said to it, for a message to begin with */
-  async findSkills(where: Omit<Where, 'plan'>, scope: CommandScope<'gone' | 'no-agent' | 'not-there'>): Promise<FoundSkills> {
-    const session = sessionAt(where, scope);
+  async findSkills(where: Where, { refuse, signal }: CommandScope<'gone' | 'no-agent' | 'not-there'>): Promise<FoundSkills> {
+    agentAt(where, { refuse });
     try {
-      return await skillsOf(session, scope.signal);
+      return await skillsOf(sessionAt(where), signal);
     } catch (error) {
-      throw scope.refuse('not-there', whyNotThere(error));
+      throw refuse('not-there', whyNotThere(error));
+    }
+  },
+
+  /** Has an agent say which models it has where something would be said to it. From there on the view `models` tells of them */
+  async findModels(where: Where, { refuse, signal }: CommandScope<'gone' | 'no-agent' | 'not-there'>): Promise<void> {
+    agentAt(where, { refuse });
+    try {
+      await findModels(sessionAt(where), signal);
+    } catch (error) {
+      throw refuse('not-there', whyNotThere(error));
     }
   },
 
@@ -146,6 +151,9 @@ function showUnlessAsked(threadId: IdOf, { client }: Pick<CommandScope, 'client'
 
 /** Tells the flows what the user said */
 function tellFlowsOfMessage({ threadId, messageId }: Sent, { text, references }: SendArgs): void {
-  const { agent, plan } = query.ids(threadId).ofType('Thread').first(['agent', 'plan'])!;
-  emitFlowEvent('user.message', { threadId, messageId, text, agent: agent!, plan: plan!, ...(references && { references }) });
+  const agent = query.ids(threadId).ofType('Thread').first(['agent'])!.agent!;
+  const turn = query.ids(messageId).ofType('Message').first(['turn'])!.turn!;
+  // One that waits is in the mode it was sent with as it begins
+  const mode = turnById(turn)!.mode ?? modeNow(findSession(threadId, agent)!)?.id;
+  emitFlowEvent('user.message', { threadId, messageId, text, agent, ...(mode && { mode }), ...(references && { references }) });
 }

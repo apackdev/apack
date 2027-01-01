@@ -23,7 +23,9 @@ import type {
   RepositoryRequest,
   RequestAnswer,
 } from '../../../src/features/agents/be/types.ts';
+import type { Chosen } from '../../../src/features/agents/be/views.ts';
 import RequestInput from '../../../src/extensions/blocks/input/RequestInput.vue';
+import { CLAUDE_CODE, NOTHING_CHOSEN } from '../../_support/agent-infos.ts';
 
 const doors = vi.hoisted(() => ({ ask: vi.fn(), sendToSurface: vi.fn(), openSurface: vi.fn() }));
 const views = vi.hoisted((): Record<string, unknown> => ({}));
@@ -31,7 +33,14 @@ vi.mock('#generated/events.ts', () => doors);
 vi.mock('#generated/fe.ts', async (load) => ({
   ...(await load<object>()),
   openSurface: doors.openSurface,
-  useFeature: () => ({ view: { waiting: () => ({ data: views.waiting }), agents: () => ({ data: views.agents }) } }),
+  useFeature: () => ({
+    view: {
+      waiting: () => ({ data: views.waiting }),
+      agents: () => ({ data: views.agents }),
+      chosen: () => ({ data: views.chosen }),
+      models: () => ({ data: views.models }),
+    },
+  }),
 }));
 
 const selectDirectory = vi.fn<() => Promise<string | null>>();
@@ -61,6 +70,8 @@ beforeEach(() => {
     },
   );
   doors.ask.mockResolvedValue({ ok: true, value: {} });
+  views.chosen = undefined;
+  views.models = { models: [] };
 });
 afterEach(() => {
   // A window remembers that its last request was answered with the keys, until the pointer is used
@@ -88,7 +99,7 @@ const COMMAND: PermissionRequest = {
     { id: 'deny', label: 'Deny', allows: false },
   ],
 };
-const PLAN: PlanRequest = { kind: 'plan', plan: '# Move the cache', artifactId: 'Artifact-7' };
+const PLAN: PlanRequest = { kind: 'plan', plan: '# Move the cache', artifactId: 'Artifact-7', mode: 'edits' };
 const DATABASE = {
   id: 'db',
   question: 'Which database?',
@@ -146,6 +157,9 @@ const REPOSITORY: RepositoryRequest = {
 
 let blocks = 0;
 
+/** What the thread's agent is set to work in */
+const inMode = (mode?: string, isModeHeld = false): Chosen => ({ ...NOTHING_CHOSEN, agent: 'coder', mode, isModeHeld });
+
 interface Shown {
   request: AgentRequest;
   threadId: string;
@@ -158,13 +172,9 @@ interface Shown {
 /** Draws a request in the chat, whose row says what becomes of it. Each has a block of its own, unless one is named */
 async function show(request: AgentRequest, given: Partial<Shown> = {}) {
   const props = reactive<Shown>({ request, threadId: 'Thread-1', messageId: 'Message-1', blockId: `Block-${++blocks}`, ...given });
-  views.waiting = [{ blockId: props.blockId, agent: 'coder' }];
-  views.agents = [
-    {
-      id: 'coder',
-      settings: { type: 'object', properties: { permissionMode: { title: 'Permissions', 'x-labels': { acceptEdits: 'Edits' } } } },
-    },
-  ];
+  views.waiting = [{ blockId: props.blockId, agent: 'coder', threadId: props.threadId }];
+  views.agents = [{ ...CLAUDE_CODE, id: 'coder' }];
+  views.chosen ??= inMode('plan');
   const root = await mount(RequestInput, props as unknown as Record<string, unknown>);
   return { root, props };
 }
@@ -257,7 +267,7 @@ describe('a permission', () => {
   it('says what a choice changes for the turns that follow', async () => {
     await show(COMMAND);
     const note = byRole('button', 'Allow all edits').getAttribute('aria-describedby')!;
-    expect(document.getElementById(note)!.textContent).toBe('“Allow all edits” also changes Permissions to “Edits”.');
+    expect(document.getElementById(note)!.textContent).toBe('“Allow all edits” also changes Mode to “Edits”.');
     expect(byRole('button', 'Allow').hasAttribute('aria-describedby')).toBe(false);
   });
 
@@ -299,14 +309,100 @@ describe('a permission', () => {
 });
 
 describe('a plan', () => {
+  const carriedOutIn = () => byRole('combobox', 'Mode once approved');
+  const said = (name: string) =>
+    byRole('button', name)
+      .getAttribute('aria-describedby')
+      ?.split(' ')
+      .map((id) => document.getElementById(id)!.textContent!.trim());
+  const MODE = 'Once approved, the agent works in the mode';
+  const AFRESH = 'In a new thread, the agent starts with only the plan, not this conversation.';
+
   it.each([
-    ['Approve', 'approve'],
-    ['Approve in a new thread', 'approve-afresh'],
-    ['Deny', 'deny'],
-  ])('is answered with %s', async (name, decision) => {
+    ['Approve', { decision: 'approve', mode: 'edits' }, [MODE]],
+    ['Approve in a new thread', { decision: 'approve-afresh', mode: 'edits' }, [AFRESH, MODE]],
+    ['Deny', { decision: 'deny' }, undefined],
+  ])('is answered with %s, which says what comes of it', async (name, answer, notes) => {
     await show(PLAN);
+    expect(said(name)).toEqual(notes);
     await choose(name);
-    expect(answered()).toEqual({ kind: 'plan', decision });
+    expect(answered()).toEqual({ kind: 'plan', ...answer });
+  });
+
+  const options = () => [...document.querySelectorAll('[role="option"]')];
+  /** Looks at the modes there are, and answers what each says, and which of them can't be chosen */
+  async function look() {
+    carriedOutIn().focus();
+    await press('Enter');
+    await settle();
+    const isOff = (option: Element) => option.getAttribute('aria-disabled') === 'true' || option.hasAttribute('data-disabled');
+    return { offered: options().map(({ textContent }) => textContent!.trim()), off: options().map(isOff) };
+  }
+  /** Goes from the one that is chosen to another, and chooses that */
+  async function take(...keys: string[]) {
+    for (const key of [...keys, 'Enter']) {
+      await press(key);
+      await settle();
+    }
+  }
+
+  it('is carried out in the mode that is chosen for it, among those that do not plan', async () => {
+    await show(PLAN);
+    expect(carriedOutIn().textContent!.trim()).toBe('Edits');
+    expect(await look()).toEqual({ offered: ['Ask', 'Edits', 'Auto', 'Everything'], off: [false, false, false, false] });
+    await take('ArrowUp');
+    expect(carriedOutIn().textContent!.trim()).toBe('Ask');
+    await choose('Approve');
+    expect(answered()).toEqual({ kind: 'plan', decision: 'approve', mode: 'ask' });
+  });
+
+  it('is carried out in the one that the thread was put in while it waits', async () => {
+    views.chosen = inMode('auto');
+    await show(PLAN);
+    expect(carriedOutIn().textContent!.trim()).toBe('Auto');
+    await choose('Approve');
+    expect(answered()).toEqual({ kind: 'plan', decision: 'approve', mode: 'auto' });
+  });
+
+  it.each([
+    ['as the agent was set before it planned', 'plan', undefined],
+    ['as the thread was set while it waits', undefined, 'edits'],
+  ])('is carried out %s where that is no mode of it, unless one is chosen', async (_, now, mode) => {
+    for (const isChosen of [false, true]) {
+      views.chosen = inMode(now);
+      await show({ ...PLAN, mode });
+      expect(carriedOutIn().textContent!.trim()).toBe('Custom');
+      if (isChosen) {
+        expect((await look()).offered).toEqual(['Ask', 'Edits', 'Auto', 'Everything', expect.stringMatching(/^Custom/)]);
+        await take('ArrowUp');
+      }
+      await choose('Approve');
+      expect(answered()).toEqual({ kind: 'plan', decision: 'approve', ...(isChosen && { mode: 'everything' }) });
+      unmountAll();
+      doors.ask.mockClear();
+    }
+  });
+
+  it('is carried out in no mode that the agent can not be in there, and says why', async () => {
+    views.models = { models: [], withoutModes: { auto: 'Auto mode disabled by settings.' } };
+    await show({ ...PLAN, mode: 'auto' });
+    // It is the one in which it asks about the most, until another is chosen
+    expect(carriedOutIn().textContent!.trim()).toBe('Ask');
+    const { offered, off } = await look();
+    expect([offered[2], off]).toEqual(['AutoAuto mode disabled by settings.', [false, false, true, false]]);
+    await take('ArrowDown', 'ArrowDown');
+    expect(carriedOutIn().textContent!.trim()).toBe('Everything');
+    await choose('Approve');
+    expect(answered()).toEqual({ kind: 'plan', decision: 'approve', mode: 'everything' });
+  });
+
+  it('is carried out in the one that the goal needs, which nobody chooses here', async () => {
+    views.chosen = inMode('everything', true);
+    await show(PLAN);
+    expect(carriedOutIn).toThrow();
+    expect([said('Approve'), said('Approve in a new thread')]).toEqual([undefined, [AFRESH]]);
+    await choose('Approve');
+    expect(answered()).toEqual({ kind: 'plan', decision: 'approve' });
   });
 
   it('is sent back with what should be different', async () => {
@@ -329,12 +425,6 @@ describe('a plan', () => {
     await choose('Approve in a new thread');
     await settle();
     expect(doors.sendToSurface).toHaveBeenCalledExactlyOnceWith('threads', { type: 'OPEN_THREAD_CHAT', threadId: 'Thread-2' });
-  });
-
-  it('says what approving it changes', async () => {
-    await show({ ...PLAN, settings: { permissionMode: 'acceptEdits' } });
-    const notes = byRole('button', 'Approve').getAttribute('aria-describedby')!;
-    expect(document.getElementById(notes)!.textContent).toBe('Approving also changes Permissions to “Edits”.');
   });
 });
 

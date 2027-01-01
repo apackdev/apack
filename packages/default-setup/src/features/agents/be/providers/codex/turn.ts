@@ -2,9 +2,11 @@
 // made it is over, and what the user answers is told in another: the app's turn is as many of the server's as that takes.
 import { createLogger } from '@apackdev/sdk/events';
 import type { RunningTurn, SessionAt, SessionInput, TurnEnd, TurnImage, TurnInput, TurnSink } from '../../provider.ts';
+import type { RequestAnswer } from '../../types.ts';
 import { connect, type AppServer, type Asker } from './app-server.ts';
 import { delayOf } from './delays.ts';
 import { reasonIn } from './failures.ts';
+import { readOffer, runOf, type Run } from './models.ts';
 import {
   UNANSWERED,
   type CodexItem,
@@ -38,7 +40,7 @@ export async function startTurn(turn: TurnInput, sink: TurnSink): Promise<Runnin
   const above = [thread.isNew ? turn.history : turn.unheard, turn.attached, text].filter((each) => each !== undefined && each !== '');
   const isTyped = text !== '' && !turn.composed;
   const said = isTyped || !above.at(-1)?.includes('$') ? above.pop() : undefined;
-  const conversation = converse(server, thread, turn, sink, turn.plan);
+  const conversation = converse(server, thread, turn, sink);
   const input = [...(skill ? [skill] : []), ...(said === undefined ? [] : [textInput(said)]), ...turn.images.map(imageInput)];
   await conversation.say(input, above.join('\n\n'));
   return conversation;
@@ -48,26 +50,24 @@ export async function startTurn(turn: TurnInput, sink: TurnSink): Promise<Runnin
 export async function compact(session: SessionAt, sink: TurnSink): Promise<RunningTurn> {
   const server = await connect();
   const thread = await reopenThread(server, session);
-  const conversation = converse(server, thread, session, sink, false);
-  await conversation.begin(() => server.request('thread/compact/start', { threadId: thread.id }));
+  const conversation = converse(server, thread, session, sink);
+  await conversation.begin(async (options) => {
+    // It takes none of them with what asks for the summary
+    await server.request('thread/settings/update', { threadId: thread.id, ...options });
+    await server.request('thread/compact/start', { threadId: thread.id });
+  });
   return conversation;
 }
 
 interface Conversation extends RunningTurn {
-  /** Has the server start a turn. Rejects where it does not take it up */
-  begin(start: () => Promise<unknown>): Promise<void>;
+  /** Has the server start a turn, on what the session is set to by then. Rejects where it does not take it up */
+  begin(start: (options: TurnOptions) => Promise<unknown>): Promise<void>;
   /** Has it start one that says this, once it has put what is to stand above that into the thread */
   say(input: UserInput[], above?: string): Promise<void>;
 }
 
 /** Hears the thread to the end of the app's turn, and tells it what the user answers */
-function converse(
-  server: AppServer,
-  { id: threadId, ...runsOn }: RunningThread,
-  session: SessionInput,
-  sink: TurnSink,
-  plan: boolean,
-): Conversation {
+function converse(server: AppServer, { id: threadId, model: opened }: RunningThread, session: SessionInput, sink: TurnSink): Conversation {
   const settings = () => session.settings() as unknown as CodexSettings;
   const tools = createToolReader(sink);
   /** What the server calls its turns so far, by which this one is dropped from the thread again */
@@ -79,8 +79,8 @@ function converse(
   let reviewer: string | undefined;
   let stopped = false;
   let over = false;
-  let planning = plan;
-  /** The plan it made in the turn that goes on */
+  /** Whether it was to plan in the server's turn that goes on, and the plan it made in that */
+  let isPlanning = false;
   let made = '';
   /** What went wrong in it */
   let problem: string | undefined;
@@ -122,7 +122,7 @@ function converse(
     current = undefined;
     if (status === 'interrupted') end({ outcome: 'stopped' });
     else if (status === 'failed') fail(error ? reasonIn(error) : "Codex didn't say what went wrong");
-    else if (planning && made && !stopped) {
+    else if (isPlanning && made && !stopped) {
       asked.set(PLAN, PLAN);
       sink.request(PLAN, { kind: 'plan', plan: made });
     } else end({ outcome: 'done' });
@@ -180,29 +180,33 @@ function converse(
   };
 
   const forget = server.listen(threadId, { heard, used: createTokenCounter(sink), asked: ask, gone: fail });
-  sink.session({ ref: threadId, cwd: session.cwd, model: runsOn.model });
+  sink.session({ ref: threadId, cwd: session.cwd });
 
-  const begin = async (start: () => Promise<unknown>) => {
+  const begin = async (start: (options: TurnOptions) => Promise<unknown>) => {
     starting = Promise.withResolvers();
     made = '';
     problem = undefined;
+    const now = settings();
+    sink.begins();
+    reviewer = now.approvals;
+    isPlanning = now.planning;
     try {
-      await start();
+      const { run, runsOn } = runOf(await readOffer(server, session), { ...now, model: now.model || opened });
+      sink.runsOn(runsOn);
+      await start(optionsOf(session, now, run));
+      const open = server.open.get(threadId);
+      if (open) open.model = run.model;
     } catch (error) {
       startIsOver();
       if (turns.length === 0) forget();
       throw error;
     }
   };
-  const say = (input: UserInput[], above?: string) => {
-    const now = settings();
-    reviewer = now.approvals;
-    return begin(async () => {
-      const options = optionsOf(session, now, runsOn, planning);
+  const say = (input: UserInput[], above?: string) =>
+    begin(async (options) => {
       if (above) await server.request('thread/inject_items', { threadId, items: [messageOf(above)] });
       await server.request('turn/start', { threadId, input, ...options });
     });
-  };
 
   return {
     begin,
@@ -212,9 +216,9 @@ function converse(
       if (!request) return;
       asked.delete(requestId);
       if (request !== PLAN) return server.answer(request.id, resultOf(request, answer));
-      planning = !(answer.kind === 'plan' && answer.decision === 'approve');
-      const words = answer.kind === 'plan' && planning ? answer.words : undefined;
-      say([textInput(words || 'Approved. Implement the plan now.')]).catch((error: Error) => fail(error.message));
+      const { decision, words } = answer as Extract<RequestAnswer, { kind: 'plan' }>;
+      const said = decision === 'approve' ? 'Approved. Implement the plan now.' : words || 'Change the plan.';
+      say([textInput(said)]).catch((error: Error) => fail(error.message));
     },
     async retune() {
       await starting?.promise;
@@ -245,29 +249,22 @@ const messageOf = (text: string): ModelMessage => ({ type: 'message', role: 'use
 const textInput = (text: string): UserInput => ({ type: 'text', text });
 const imageInput = ({ mimeType, data }: TurnImage): UserInput => ({ type: 'image', url: `data:${mimeType};base64,${data}` });
 
-/** What a turn runs on. A thread stays in the mode it was last in, so each turn says which: planning, or not */
-function optionsOf(
-  { cwd, addDirs }: SessionInput,
-  settings: CodexSettings,
-  runsOn: Pick<RunningThread, 'model' | 'effort'>,
-  planning: boolean,
-): TurnOptions {
-  const model = settings.model || runsOn.model;
-  const effort = settings.effort || runsOn.effort;
-  if (!model && planning)
-    throw new Error(
-      "Codex didn't say which model it uses, and it can't plan without one. Choose a model in the thread's session settings.",
-    );
+/** What a turn is told. A thread stays in the mode it was last in, so each says which: planning, or not */
+function optionsOf({ cwd, addDirs }: SessionInput, settings: CodexSettings, { model, effort, serviceTier }: Run): TurnOptions {
+  if (!model && settings.planning) {
+    throw new Error("Codex didn't say which model it uses, and it can't plan without one. Choose a model under the message.");
+  }
   return {
     cwd,
     ...(model && { model }),
     ...(effort && { effort }),
+    serviceTier,
     approvalsReviewer: settings.approvals,
     sandboxPolicy: sandboxPolicyOf(settings, addDirs),
     ...(model && {
       collaborationMode: {
-        mode: planning ? 'plan' : 'default',
-        settings: { model, reasoning_effort: effort || null, developer_instructions: null },
+        mode: settings.planning ? 'plan' : 'default',
+        settings: { model, reasoning_effort: effort ?? null, developer_instructions: null },
       },
     }),
   };

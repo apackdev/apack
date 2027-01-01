@@ -38,6 +38,7 @@
           <Composer
             ref="composer"
             :where="where"
+            :chosen="known"
             :messages="messages"
             :is-working="isWorking"
             :can-stop="isWorking || thread.turn?.state === 'waiting'"
@@ -98,7 +99,8 @@ import Dialog from '@apackdev/ui/design/Dialog';
 import ImageLightbox from '@apackdev/ui/design/ImageLightbox';
 import PanelResizer from '@apackdev/ui/design/PanelResizer';
 import Setup from '#extensions/app/Setup.vue';
-import type { Where } from '#features/agents/be/agents.ts';
+import type { Choice, Where } from '#features/agents/be/agents.ts';
+import type { Chosen } from '#features/agents/be/views.ts';
 import { openSurface, useFeature, useSettings, useState } from '#generated/fe.ts';
 import type { ShownMessage } from '../../be/types.ts';
 import AgentCanvas from '../canvas/agent/canvas.vue';
@@ -145,21 +147,35 @@ function openPicture(src: string) {
 }
 
 // ─── Who answers ────────────────────────────────────────────────────
-const newThread = useFeature('agents').view.newThread();
 /** What was chosen for a chat that has not started */
 const newChat = computed((): NewChat => (chat.value && within(chat.value, 'empty') ? chat.value.data.newChat : {}));
-const agent = computed(() => thread.value.agent ?? newChat.value.agent ?? newThread.data?.agent);
-const plan = computed(() => thread.value.plan ?? newChat.value.plan ?? newThread.data?.plan ?? false);
-/** Where a message goes: the thread that is open, or how one is started */
-const where = computed((): Where => ({
-  ...(thread.value.id ? { threadId: thread.value.id } : newChat.value),
-  agent: agent.value,
-  plan: plan.value,
-}));
+/** The thread that is open, or how one is to start, with the agent as far as one was chosen */
+const place = computed((): Where => (thread.value.id ? { threadId: thread.value.id, agent: thread.value.agent } : newChat.value));
+const { view } = useFeature('agents');
+const agents = view.agents();
+/** What the agents say of each: who answers, and how that one works. That of a new chat is there before one is started */
+const ofThread = view.chosen(() => (thread.value.id ? place.value : undefined));
+const ofNewChat = view.chosen(() => newChat.value, { keepPrevious: true });
+/** What was known last stands while that of another thread is read. A new chat has nothing of the thread that was left */
+const known = computed<Chosen | undefined>((before) => {
+  if (!thread.value.id) return ofNewChat.data;
+  return ofThread.data ?? (ofThread.status === 'loading' ? before : undefined);
+});
+const agent = computed(() => place.value.agent ?? known.value?.agent);
+/** Where a message goes */
+const where = computed((): Where => ({ ...place.value, agent: agent.value }));
 
-function choose(choice: Pick<Where, 'agent' | 'plan'>) {
-  sendChat({ type: 'CHOOSE', choice });
+function choose(choice: Choice) {
+  // A model is one of the agent's, whichever that is by the time the message is sent
+  sendChat({ type: 'CHOOSE', choice: { agent: agent.value, ...leftBehind(choice), ...choice } });
   if (thread.value.id) void actions.choose(thread.value.id, choice);
+}
+
+/** A mode goes along to another agent. Which one does everything unasked, the user says of each, as in a thread (`makingsFor`) */
+function leftBehind(choice: Choice): Choice {
+  if (choice.agent === undefined || choice.agent === agent.value) return {};
+  const { modes = [] } = agents.data?.find(({ id }) => id === agent.value) ?? {};
+  return modes.find(({ id }) => id === newChat.value.mode)?.unasked ? { mode: undefined } : {};
 }
 
 // A thread the user opens is written in at once. One that is shown to them leaves the keys where they are, in another text maybe
@@ -195,10 +211,7 @@ function startChat(chat: NewChat) {
   composer.value?.focus();
 }
 
-/**
- * The same with the agent that this is with, in its folder, or asking for one where this does. It begins as any new one does,
- * whether with a plan or not
- */
+/** The same with the agent that this is with, in its folder, or asking for one where this does. It works as in any new one */
 function startAnew() {
   const { cwd: folder, asksFolder } = thread.value;
   const where = folder ? { folder } : asksFolder && { pickFolder: true };

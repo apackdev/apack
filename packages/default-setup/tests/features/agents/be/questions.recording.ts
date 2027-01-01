@@ -8,13 +8,19 @@ import { describe, it } from 'vitest';
 import { hearLines, runAgent, startAgent } from '#features/agents/be/agent-process.ts';
 import { claudeCode } from '#features/agents/be/providers/claude-code/index.ts';
 import { claude, claudeEnv } from '#features/agents/be/providers/claude-code/program.ts';
-import type { ClaudeLine } from '#features/agents/be/providers/claude-code/protocol.ts';
+import type { ClaudeLine, ControlRequestLine, PermissionUpdate } from '#features/agents/be/providers/claude-code/protocol.ts';
 import { textOf } from '#features/agents/be/providers/claude-code/tools.ts';
 import { converse } from '#features/agents/be/providers/claude-code/turn.ts';
 import { connect, disconnect } from '#features/agents/be/providers/codex/app-server.ts';
 import { codexAgent } from '#features/agents/be/providers/codex/index.ts';
 import { codex } from '#features/agents/be/providers/codex/program.ts';
-import { UNANSWERED, type CodexRequest, type ThreadOpened, type UserInput } from '#features/agents/be/providers/codex/protocol.ts';
+import {
+  UNANSWERED,
+  type CodexRequest,
+  type ThreadOpened,
+  type TurnOptions,
+  type UserInput,
+} from '#features/agents/be/providers/codex/protocol.ts';
 import {
   agentsAtWork,
   agentThat,
@@ -138,7 +144,7 @@ async function turnWith(args: string[], content: string): Promise<HeardTurn> {
   const { heard, sink } = listener();
   const settings = () => ({ permissionMode: 'default' });
   return Object.assign(heard, {
-    running: await converse({ ...PLAIN_SESSION, cwd: work.folder, plan: false, settings }, sink, { opening: { args, content } }),
+    running: await converse({ ...PLAIN_SESSION, cwd: work.folder, settings }, sink, { opening: { args, content, isFast: false } }),
   });
 }
 
@@ -192,6 +198,12 @@ interface Talking {
   later?: object;
   /** Whether that is the line after which it is told that nothing comes, where that is not the answer to the last */
   isLast?(line: ClaudeLine): boolean;
+  /** What it is told over a line that it says */
+  over?(line: ClaudeLine): object | undefined;
+  /** What it is asked before it is answered on a tool, and has to answer first */
+  before?(line: ControlRequestLine): (object & { request_id: string }) | undefined;
+  /** What a tool that it may use is allowed with */
+  changes?: PermissionUpdate[];
   heard?(line: ClaudeLine): void;
 }
 
@@ -202,7 +214,7 @@ interface Talking {
 async function talk(
   args: string[],
   lines: object[],
-  { refuses, allowed, cwd = work.folder, later, isLast, heard }: Talking = {},
+  { refuses, allowed, cwd = work.folder, later, isLast, over, before, changes, heard }: Talking = {},
 ): Promise<string> {
   let session = '';
   const speaks = ['--print', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose'];
@@ -212,14 +224,19 @@ async function talk(
   const answers = (line: ClaudeLine, told: object) =>
     'request_id' in told ? line.type === 'control_response' && line.response.request_id === told.request_id : line.type === 'result';
   const answersLast = (line: ClaudeLine) => answers(line, lines.at(-1) ?? INITIALIZE);
+  /** What it is told once it has answered what stands before that, by the id of this */
+  const next = new Map<string, () => void>();
   await hearLines(claude, cli, (line: ClaudeLine) => {
     if (answers(line, INITIALIZE)) for (const each of lines) cli.write(each);
     if (later && isIdle(line)) {
       cli.write(later);
       later = undefined;
     } else if ((isLast ?? answersLast)(line)) void cli.close();
+    const more = over?.(line);
+    if (more) cli.write(more);
     heard?.(line);
     if (line.type === 'result') session = line.session_id ?? '';
+    if (line.type === 'control_response') next.get(line.response.request_id)?.();
     if (line.type !== 'control_request') return;
     const { request_id, request } = line;
     const answer = (response: object) => cli.write({ type: 'control_response', response: { subtype: 'success', request_id, response } });
@@ -229,7 +246,12 @@ async function talk(
     }
     if (request.subtype === 'elicitation') return void answer({ action: 'decline' });
     const isAllowed = request.tool_name === allowed;
-    answer(isAllowed ? { behavior: 'allow', updatedInput: request.input } : { behavior: 'deny', message: 'No' });
+    const yes = { behavior: 'allow', updatedInput: request.input, ...(changes && { updatedPermissions: changes }) };
+    const decide = () => void answer(isAllowed ? yes : { behavior: 'deny', message: 'No' });
+    const first = before?.(line);
+    if (!first) return decide();
+    next.set(first.request_id, decide);
+    cli.write(first);
   });
   return session;
 }
@@ -314,6 +336,182 @@ describe('Claude Code, asked', () => {
       await talk([...args, ...may], [message(first + everything())], { allowed: 'EnterPlanMode' });
   });
 
+  const MODES = ['default', 'acceptEdits', 'plan', 'auto', 'bypassPermissions'];
+  const goingInto = (mode: string) => ({ ...asking({ subtype: 'set_permission_mode', mode }), request_id: `into ${mode}` });
+  const ownSettings = (settings: object) => put({ [join(process.env.CLAUDE_CONFIG_DIR!, 'settings.json')]: settings });
+  const IN_AUTO = ['--permission-mode', 'auto'];
+
+  it.each([
+    ['', {}],
+    [' where its user has switched that off', { permissions: { disableAutoMode: 'disable' } }],
+  ])('what it does in the mode auto, with nobody signed in%s', async (_, settings) => {
+    work.needsReal();
+    await files();
+    await ownSettings(settings);
+    await talk(IN_AUTO, [message(everything())]);
+  });
+
+  it('what it says of each mode that it is told to go into, before it has a message and after that', async () => {
+    work.needsReal();
+    const intoEach = MODES.toReversed().map(goingInto);
+    await talk(['--allow-dangerously-skip-permissions'], [...intoEach, message('say done')]);
+  });
+
+  it('what it says as it is told to go into the mode auto where its user has switched that off', async () => {
+    work.needsReal();
+    await ownSettings({ permissions: { disableAutoMode: 'disable' } });
+    await talk([], [goingInto('auto'), message('write a.txt words then run make it then say done')]);
+  });
+
+  /** What it says of all its settings, those that hold among them */
+  const WHAT_HOLDS = asking({ subtype: 'get_settings' });
+  /** Has it say what it has and what holds, and whether it can go into the mode auto, told nothing but that it is to be in fast mode */
+  const hasSayWhatHolds = (args: string[] = []) =>
+    talk(['--settings', '{"disableAllHooks":true,"fastMode":true}', ...args], [WHAT_HOLDS, goingInto('auto')]);
+
+  it.each([
+    ['', {}],
+    [
+      ' where its user has switched the mode auto off, and set it to a model without fast mode',
+      { permissions: { disableAutoMode: 'disable' }, model: 'haiku' },
+    ],
+    [' where its user has set it to a model that it does not list', { model: 'fake-large' }],
+    [' where its user has it offer some of its models alone', { availableModels: ['sonnet', 'haiku'] }],
+    [' where its user has set how much it is to think', { effortLevel: 'low' }],
+    [' where its user has set it to a model by its whole name', { model: 'claude-sonnet-5-5', effortLevel: 'max' }],
+  ])('what it says that there is to choose from, and what holds where nothing is chosen%s', async (_, settings) => {
+    work.needsReal();
+    await ownSettings(settings);
+    await hasSayWhatHolds();
+  });
+
+  it('what it says that holds in a folder that names a model, as it goes by that and as it does not', async () => {
+    work.needsReal();
+    await ownSettings({ model: 'opus', effortLevel: 'high' });
+    await put({ [join(work.folder, '.claude', 'settings.json')]: { model: 'haiku', effortLevel: 'low' } });
+    await hasSayWhatHolds();
+    await hasSayWhatHolds(['--setting-sources', 'user']);
+  });
+
+  it('what it says that holds where it was told a model, how much that is to think, and neither', async () => {
+    work.needsReal();
+    await ownSettings({ model: 'sonnet', effortLevel: 'low' });
+    for (const args of [
+      ['--model', 'default'],
+      ['--effort', 'max'],
+      ['--model', 'haiku', '--effort', 'max'],
+      ['--model', 'no-such-model'],
+    ])
+      await hasSayWhatHolds(args);
+  });
+
+  it.each([
+    ['plan', 'acceptEdits'],
+    ['plan', 'default'],
+    ['plan', 'bypassPermissions'],
+    ['plan', 'auto'],
+    ['acceptEdits', 'plan'],
+    ['acceptEdits', 'default'],
+    ['acceptEdits', 'auto'],
+    ['bypassPermissions', 'plan'],
+    ['auto', 'default'],
+  ])('what it asks about from there on as it goes from the mode %s into %s in the middle of a turn', async (from, into) => {
+    work.needsReal();
+    await files();
+    const text = 'read notes.txt then wait mode then write a.txt words then run make it then say done';
+    let isTold = false;
+    await talk(['--permission-mode', from, '--allow-dangerously-skip-permissions'], [message(text)], {
+      isLast: isResult,
+      over(line) {
+        // Once it has read, and waits
+        if (isTold || line.type !== 'user' || typeof line.message?.content === 'string') return undefined;
+        isTold = true;
+        return goingInto(into);
+      },
+      heard: (line) => line.type === 'control_response' && line.response.request_id === `into ${into}` && work.agents.release('mode'),
+    });
+  });
+
+  it.each(MODES)('what it goes on in once its plan is approved with the mode %s', async (mode) => {
+    work.needsReal();
+    await talk(
+      ['--permission-mode', 'plan', '--allow-dangerously-skip-permissions'],
+      [message('plan Do it then write a.txt words then run make it then say done')],
+      { allowed: 'ExitPlanMode', changes: [{ type: 'setMode', mode, destination: 'session' }] },
+    );
+  });
+
+  it.each([
+    ['another', [{ type: 'setMode', mode: 'default', destination: 'session' }] satisfies PermissionUpdate[]],
+    ['none', undefined],
+  ])('what it goes on in where it was told of a mode while its plan waited, and the plan is approved with %s', async (_, changes) => {
+    work.needsReal();
+    let isTold = false;
+    await talk(['--permission-mode', 'plan'], [message('plan Do it then write a.txt words then run make it then say done')], {
+      allowed: 'ExitPlanMode',
+      changes,
+      isLast: isResult,
+      // It says that it goes into the mode before it is answered on its plan
+      before: (line) => {
+        if (isTold || line.request.tool_name !== 'ExitPlanMode') return undefined;
+        isTold = true;
+        return goingInto('acceptEdits');
+      },
+    });
+  });
+
+  it.each(['a permission', 'a plan'].flatMap((on) => ['auto', 'bypassPermissions'].map((mode) => [mode, on] as const)))(
+    'what it goes on in where the mode %s, which its user has switched off, is named with the answer on %s',
+    async (mode, on) => {
+      work.needsReal();
+      await ownSettings({ permissions: { disableAutoMode: 'disable', disableBypassPermissionsMode: 'disable' } });
+      const [permissionMode, allowed, first] =
+        on === 'a plan' ? ['plan', 'ExitPlanMode', 'plan Do it'] : ['default', 'Bash', 'run make it'];
+      await talk(
+        ['--permission-mode', permissionMode, '--allow-dangerously-skip-permissions'],
+        [message(`${first} then write a.txt words then run make more then say done`)],
+        { allowed, changes: [{ type: 'setMode', mode, destination: 'session' }] },
+      );
+    },
+  );
+
+  it('what it goes on in where its plan is approved after it was told of another mode, and with none', async () => {
+    work.needsReal();
+    const plans = message('plan Do it then write a.txt words then run make it then say done');
+    await talk(['--permission-mode', 'plan'], [plans], { allowed: 'ExitPlanMode' });
+    let isTold = false;
+    await talk(['--permission-mode', 'plan'], [plans], {
+      allowed: 'Write',
+      isLast: isResult,
+      over(line) {
+        if (isTold || line.type !== 'control_request') return undefined;
+        isTold = true;
+        return goingInto('acceptEdits');
+      },
+    });
+  });
+
+  it.each([
+    ['nothing', {}, []],
+    ['fast mode', {}, ['--settings', '{"fastMode":true}']],
+    ['fast mode, by its own settings', { fastMode: true }, []],
+    ['fast mode, by its own settings, and to do without', { fastMode: true }, ['--settings', '{"fastMode":false}']],
+    [
+      'a model by its short name, how much that is to think and fast mode',
+      {},
+      ['--model', 'opus', '--effort', 'xhigh', '--settings', '{"fastMode":true}'],
+    ],
+    ['a model that has no fast mode, and that', {}, ['--model', 'haiku', '--effort', 'max', '--settings', '{"fastMode":true}']],
+    ['a model as its own settings name it', { model: 'sonnet', effortLevel: 'low' }, []],
+    ['its default, where its own settings name another', { model: 'sonnet', effortLevel: 'low' }, ['--model', 'default']],
+  ])('what it says of its models, and what it asks one on, where it is told %s', async (_, settings, args) => {
+    work.needsReal();
+    await ownSettings(settings);
+    const session = await talk(args, [WHAT_HOLDS, message('say done')]);
+    // What a session was started on, a turn that is told nothing of it goes on in
+    await talk(['--resume', session], [WHAT_HOLDS, message('say done')]);
+  });
+
   it.each(['acceptEdits', 'bypassPermissions'])('what becomes of what it has asked, as the mode %s is set', async (mode) => {
     work.needsReal();
     const settings = { permissionMode: 'default' };
@@ -335,13 +533,18 @@ describe('Claude Code, asked', () => {
     await talk([], [asking(request)]);
   });
 
-  /** Has a hook of the person's own say something as `event` comes, and takes a turn that it is about */
-  async function withHook(event: string, says: object, permissionMode: string): Promise<HeardTurn> {
+  /** Has a hook of the person's own say something as `event` comes for a tool, and takes a turn that it is about */
+  async function withHook(
+    event: string,
+    says: object,
+    permissionMode: string,
+    { tool = 'Bash', text = 'run make it then say done' } = {},
+  ): Promise<HeardTurn> {
     const said = JSON.stringify({ hookSpecificOutput: { hookEventName: event, ...says } });
     // It thinks for a moment, in which the app was asked too
     const hook = { type: 'command', command: `sleep 1; echo '${said}'` };
-    await put({ [join(process.env.CLAUDE_CONFIG_DIR!, 'settings.json')]: { hooks: { [event]: [{ matcher: 'Bash', hooks: [hook] }] } } });
-    return takeTurn(claudeCode, work.folder, 'run make it then say done', { settings: { permissionMode } });
+    await ownSettings({ hooks: { [event]: [{ matcher: tool, hooks: [hook] }] } });
+    return takeTurn(claudeCode, work.folder, text, { settings: { permissionMode } });
   }
 
   it.each(['allow', 'deny'])("what it says where a hook of the person's own answers what it asks, with %s", async (behavior) => {
@@ -349,6 +552,30 @@ describe('Claude Code, asked', () => {
     const heard = await withHook('PermissionRequest', { decision: { behavior } }, 'default');
     await heard.ended;
     real.note({ asked: (await heard.asks().catch(() => undefined)) ?? 'nothing', withdrawn: heard.withdrawn.length });
+  });
+
+  /** It takes no yes of a hook on a plan, or on a question, that doesn't say what the tool is to be used with */
+  const APPROVES = { behavior: 'allow', updatedInput: { plan: 'Do it' } };
+  it.each([
+    ['as it asks about that', 'PermissionRequest', { decision: APPROVES }],
+    [
+      'as it asks about that, with a mode',
+      'PermissionRequest',
+      {
+        decision: {
+          ...APPROVES,
+          updatedPermissions: [{ type: 'setMode', mode: 'acceptEdits', destination: 'session' }] satisfies PermissionUpdate[],
+        },
+      },
+    ],
+    ['before it asks about that', 'PreToolUse', { permissionDecision: 'allow', updatedInput: APPROVES.updatedInput }],
+  ])("what it goes on in where a hook of the person's own approves its plan %s", async (_, event, says) => {
+    work.needsReal();
+    const text = 'plan Do it then write a.txt words then run make it then say done';
+    const heard = await withHook(event, says, 'plan', { tool: 'ExitPlanMode', text });
+    // The app is asked about it too, until the hook has answered
+    if (event === 'PermissionRequest') await heard.asks();
+    await refuse(heard);
   });
 
   it.each(['default', 'bypassPermissions'])("what it says where a hook of the person's own has it ask, in the mode %s", async (mode) => {
@@ -1117,10 +1344,13 @@ async function takes(
   });
   const input = typeof said === 'string' ? [{ type: 'text', text: said }] : said;
   const sandboxPolicy = { type: 'workspaceWrite', writableRoots: [], networkAccess: false };
-  await askServer('turn/start', { threadId, cwd: work.folder, input, approvalsReviewer: 'user', sandboxPolicy, ...more });
-  const turn = await over.promise;
-  leave();
-  return { turn, asked: asked.length };
+  const always = { cwd: work.folder, approvalsReviewer: 'user', sandboxPolicy, serviceTier: null };
+  try {
+    await askServer('turn/start', { threadId, input, ...always, ...more });
+    return { turn: await over.promise, asked: asked.length };
+  } finally {
+    leave();
+  }
 }
 
 /** A turn of a thread that is opened with `config` over what its user has set. It is refused all that it asks. Answers which thread that was */
@@ -1167,6 +1397,50 @@ describe('Codex, asked', () => {
     work.needsReal();
     await put({ [join(work.folder, 'notes.txt')]: 'words', [elsewhere('notes.txt')]: 'words' });
     await refuse(await takeTurn(codexAgent, work.folder, everything(), { settings }));
+  });
+
+  /**
+   * Turns of a thread, one after another, each started with what is said of it, and with no more than that: the app says each time
+   * how fast one is to be. One that it does not start is passed over
+   */
+  async function turnsWith(each: Array<Partial<TurnOptions>>): Promise<void> {
+    const { thread } = await opens('thread/start');
+    for (const more of each) await takes(thread.id, 'say done', { more: { serviceTier: undefined, ...more } }).catch(() => undefined);
+  }
+
+  it('what holds of a model, an effort and a speed that a turn is started with, for that turn and for those after it', async () => {
+    work.needsReal();
+    const another = { model: 'gpt-6-sol', effort: 'max', serviceTier: 'priority' };
+    await turnsWith([{}, another, {}, { effort: 'low', serviceTier: null }, {}, { serviceTier: 'default' }, {}]);
+  });
+
+  it('which effort a turn has that is told none, and whose mode is told that it has none, after one that was', async () => {
+    work.needsReal();
+    const model = 'gpt-6-sol';
+    const inMode = (mode: 'default' | 'plan') => ({
+      model,
+      collaborationMode: { mode, settings: { model, reasoning_effort: null, developer_instructions: null } },
+    });
+    await turnsWith([{ ...inMode('default'), effort: 'max' }, inMode('default'), inMode('plan'), inMode('default')]);
+  });
+
+  it.each([
+    ['an effort that there is none of', { effort: 'nonsense' }],
+    ['an effort that its model does not have', { model: 'gpt-5.5', effort: 'ultra' }],
+    ['a speed that there is none of', { serviceTier: 'nonsense' }],
+    ['a model that there is none of', { model: 'nonsense' }],
+  ])('what it says to %s', async (_, options) => {
+    work.needsReal();
+    await turnsWith([options]);
+  });
+
+  it('what it goes by of the model, the effort and the speed that its own configuration names, and what it says of that', async () => {
+    work.needsReal();
+    await configures({ keys: 'model = "gpt-6-sol"\nmodel_reasoning_effort = "low"\nservice_tier = "fast"' });
+    const server = await connect();
+    await server.request('config/read', { cwd: work.folder, includeLayers: false });
+    await server.request('model/list', { limit: 100, includeHidden: true });
+    await turnsWith([{}, { serviceTier: null }, {}]);
   });
 
   it('how it asks a question that it does not wait for', async () => {
@@ -1360,7 +1634,7 @@ describe('Codex, asked', () => {
 
   it('which model and effort a thread has that is opened again with none, after a turn that was told both', async () => {
     const real = work.needsReal();
-    const runsOn = ({ model, reasoningEffort: effort }: ThreadOpened) => ({ model, effort });
+    const runsOn = ({ model, reasoningEffort: effort }: ThreadOpened & { reasoningEffort?: string }) => ({ model, effort });
     const first = await opens('thread/start');
     const threadId = first.thread.id;
     await takes(threadId, 'say one', { more: { model: 'gpt-6-sol', effort: 'high' } });

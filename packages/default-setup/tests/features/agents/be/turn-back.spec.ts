@@ -3,7 +3,9 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { settles } from '@apackdev/sdk/testing';
+import { modeWith } from '#features/agents/be/modes.ts';
 import { addSession, addTurn, changeSession } from '#features/agents/be/repository.ts';
+import { modeNow } from '#features/agents/be/session-settings.ts';
 import { slash } from '#features/agents/be/slash.ts';
 import { revert, summarize } from '#features/agents/be/turn-back.ts';
 import { transact } from '#generated/ears.ts';
@@ -11,7 +13,7 @@ import type { IdOf } from '@apackdev/sdk/define';
 import { threadQueries, chatCommands } from '#features/threads/be/repository/index.ts';
 import { settingsOf } from '#generated/settings.ts';
 import { agentsAtWork, toldTo } from './_support/agents-at-work.ts';
-import { AGENTS, chatWith, failing, namesLate, restartApp, scope, slowly, toldToFlows, type Chat } from './_support/chats.ts';
+import { AGENTS, chatWith, failing, restartApp, saysLate, scope, slowly, toldToFlows, type Chat } from './_support/chats.ts';
 
 const work = agentsAtWork();
 
@@ -147,7 +149,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     it('takes back a message the agent has no name for yet', async () => {
       const one = chat();
       await one.converse('say one');
-      const { release } = namesLate(provider);
+      const { release } = saysLate(provider, 'turn');
       const { messageId } = one.say('say two then wait for-ever');
       await settles(() => expect(one.shown()).toContain('assistant: two'));
       one.revert(messageId);
@@ -318,6 +320,23 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       one.stop();
       goOn();
       expect(await one.quiet()).toMatchObject({ state: 'stopped' });
+    });
+
+    it('is asked for in the mode that changes nothing unasked, for one that plans would end with a plan. The thread stays in its own', async () => {
+      const one = chat();
+      await one.converse('say one');
+      const start = vi.spyOn(provider, 'start');
+      onTestFinished(() => start.mockRestore());
+      const startedIn = () => modeWith(provider, start.mock.lastCall![0].settings())?.id;
+      for (const mode of ['plan', 'everything']) {
+        const [message] = await one.converse('say two');
+        one.work(mode);
+        one.summarize(message);
+        expect(await one.quiet()).toMatchObject({ state: 'done', compactsFrom: message });
+        expect([startedIn(), modeNow(one.session())?.id]).toEqual(['ask', mode]);
+      }
+      await one.converse('say three');
+      expect(startedIn()).toBe('everything');
     });
 
     it('that is stopped hides nothing, and that it was asked for is forgotten', async () => {

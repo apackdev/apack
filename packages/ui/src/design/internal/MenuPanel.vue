@@ -11,7 +11,7 @@
       :aria-label="label"
       @close-auto-focus="giveFocusBack"
     >
-      <MenuEntries :items="items" @choose="chosen = $event">
+      <MenuEntries :key="opening" :items="items" @choose="chosen = $event">
         <template v-for="name in Object.keys($slots)" :key="name" #[name]><slot :name="name" /></template>
       </MenuEntries>
     </DropdownMenuContent>
@@ -30,6 +30,8 @@ import type { Side } from './place-beside.ts';
 /** The panel of a menu, whatever it was opened from: a button, or a place on the page */
 const props = defineProps<{
   open: boolean;
+  /** For one that is opened for another place while it is open: which time this is. Each has rows of its own, with nothing open beside them */
+  opening?: number;
   items: readonly MenuItem[];
   side: Side;
   align: 'start' | 'center' | 'end';

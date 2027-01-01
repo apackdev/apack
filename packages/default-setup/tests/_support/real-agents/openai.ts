@@ -31,6 +31,8 @@ type Item =
 
 export interface OpenAIRequest {
   model: string;
+  reasoning?: { effort?: string } | null;
+  service_tier?: string;
   instructions?: string;
   input: Item[];
   tools?: OfferedTool[];
@@ -103,6 +105,8 @@ export const openai = (folder: string): Protocol<OpenAIRequest> => ({
       tools: toolsFor(folder, sent),
     };
   },
+
+  on: ({ model, reasoning, service_tier: speed }) => ({ model, effort: reasoning?.effort, speed }),
 
   async *write(acts, { request, isFull, id }) {
     yield { type: 'response.created', response: { id: `resp_${id}` } };

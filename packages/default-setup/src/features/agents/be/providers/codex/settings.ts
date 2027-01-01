@@ -1,9 +1,53 @@
-import type { SettingsSchema } from '../../settings-schema.ts';
+import type { AgentMode } from '../../provider.ts';
+import { MODEL_SETTINGS, type SettingsSchema } from '../../settings-schema.ts';
 import type { SandboxPolicy } from './protocol.ts';
+
+/** Codex itself has one of them, planning. The others are what its panel has one by one: who approves, and what the sandbox lets it do */
+export const codexModes: readonly AgentMode[] = [
+  {
+    id: 'ask',
+    label: 'Ask',
+    means: 'reads files, and asks before it changes one',
+    settings: { planning: false, approvals: 'user', sandbox: 'read-only' },
+  },
+  {
+    id: 'edits',
+    label: 'Edits',
+    means: 'changes the files in its folder and runs commands there, and asks about anything else',
+    settings: { planning: false, approvals: 'user', sandbox: 'workspace-write' },
+  },
+  {
+    id: 'plan',
+    label: 'Plan',
+    means: 'makes a plan, and changes nothing until you approve it',
+    settings: { planning: true, approvals: 'user', sandbox: 'read-only' },
+    plans: { planning: true },
+  },
+  {
+    id: 'auto',
+    label: 'Auto',
+    means: 'works in its folder, and has its own reviewer approve or deny anything else',
+    settings: { planning: false, approvals: 'auto_review', sandbox: 'workspace-write' },
+  },
+  {
+    id: 'everything',
+    label: 'Everything',
+    means:
+      'does everything without asking, with no sandbox to keep it from anything. It still asks where its rules say that a person has to decide',
+    settings: { planning: false, approvals: 'auto_review', sandbox: 'danger-full-access' },
+    unasked: true,
+  },
+];
 
 export const codexSettings: SettingsSchema = {
   type: 'object',
   properties: {
+    planning: {
+      type: 'boolean',
+      title: 'Plan first',
+      default: false,
+      'x-under-message': true,
+    },
     approvals: {
       type: 'string',
       title: 'Approvals',
@@ -37,31 +81,20 @@ export const codexSettings: SettingsSchema = {
       'x-labels': { disabled: 'Off', cached: 'Cached', live: 'Live' },
       'x-control': 'segmented',
     },
-    model: {
-      type: 'string',
-      title: 'Model',
-      description: 'The name of the model to use.',
-      'x-placeholder': "Codex's default",
-    },
-    effort: {
-      type: 'string',
-      title: 'Effort',
-      description: 'How much the model thinks before it answers. Not every model has every level.',
-      enum: ['minimal', 'low', 'medium', 'high', 'xhigh'],
-      'x-labels': { minimal: 'Minimal', low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Very high' },
-      'x-placeholder': "Codex's default",
-    },
+    ...MODEL_SETTINGS,
   },
 };
 
 /** The session's settings, as each is named above */
 export interface CodexSettings {
+  planning: boolean;
   approvals: string;
   sandbox: string;
   network: boolean;
   webSearch: string;
   model?: string;
   effort?: string;
+  fast?: boolean;
 }
 
 /** What a turn may touch, as the app server is told it */

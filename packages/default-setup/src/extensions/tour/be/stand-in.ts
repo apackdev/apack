@@ -23,14 +23,14 @@ type Pause = (ms: number, signal?: AbortSignal) => Promise<unknown>;
 
 /** What stands in for `agent`, in a tour */
 export function standInFor(agent: AgentProvider, pause: Pause = (ms, signal) => after(ms, undefined, { signal })): AgentProvider {
-  const { id, name, program, settings, bypass, bypassMeans, towardsGoal, doesWithout, config } = agent;
+  const { id, name, program, settings, atOnce, modes, towardsGoal, doesWithout, config } = agent;
   return {
     id,
     name,
     program,
     settings,
-    bypass,
-    bypassMeans,
+    atOnce,
+    modes,
     towardsGoal,
     // It goes by nothing there
     namedIn: async () => [],
@@ -39,7 +39,7 @@ export function standInFor(agent: AgentProvider, pause: Pause = (ms, signal) => 
     compact: (session, sink) =>
       perform(({ say }) => say('A stand-in has nothing to shorten.'), {
         agent: id,
-        turn: { ...session, text: '', composed: false, images: [], files: [], plan: false },
+        turn: { ...session, text: '', composed: false, images: [], files: [] },
         sink,
         pause,
       }),
@@ -53,6 +53,7 @@ export function standInFor(agent: AgentProvider, pause: Pause = (ms, signal) => 
       commandFor: () => 'echo "Only the agent itself can go on in a terminal. This was a stand-in."',
     },
     skillsIn: async () => ({ skills: [] }),
+    modelsIn: async () => ({ models: [] }),
     commands: {},
     config: { folders: config.folders, read: async () => undefined, write: async () => {} },
     async ask(question) {

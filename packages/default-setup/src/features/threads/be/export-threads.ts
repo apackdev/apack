@@ -1,6 +1,8 @@
 // Writes the threads to a folder, with all that was said and made in them and the pictures they show.
 import { copyMediaByRef, createExportDir, extractMediaRefs, writeExportJson } from '@apackdev/sdk/utils';
 import { query } from '#generated/ears.ts';
+import { findSession } from '#features/agents/be/repository.ts';
+import { modeOfItsOwn } from '#features/agents/be/session-settings.ts';
 import type { Message } from '../entities.ts';
 import {
   ARTIFACT_FIELDS,
@@ -28,7 +30,8 @@ export function exportThreads(directory: string): { filePath: string; threadCoun
 }
 
 function exportedThread(thread: ThreadEntity): ExportedThread {
-  const { id, topic, instructions, status, tags, shortCode, createdAt, pinned, agent, plan } = thread;
+  const { id, topic, instructions, status, tags, shortCode, createdAt, pinned, agent } = thread;
+  const session = agent && findSession(id, agent);
   return {
     id,
     topic,
@@ -39,7 +42,7 @@ function exportedThread(thread: ThreadEntity): ExportedThread {
     createdAt,
     pinned,
     agent,
-    plan,
+    mode: session ? modeOfItsOwn(session)?.id : undefined,
     messages: threadQueries.messages(id).map(exportedMessage),
     // A block on it is the blocking thread's link, and goes along with that one
     linkedThreads: threadQueries

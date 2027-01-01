@@ -37,13 +37,13 @@ const TIDY = skill('tidy', 'Keeps a place tidy');
 let said: { text: string; command?: string; references?: MessageReferences }[];
 let startedAnew: number;
 let findSkills: ReturnType<typeof vi.fn<FindSkills>>;
-/** The folder that is open in Code */
-const workingFolder = ref('');
+/** The folder that the agent works in where the message goes */
+const folder = ref('');
 let props: Record<string, unknown>;
 beforeEach(async () => {
   said = [];
   startedAnew = 0;
-  workingFolder.value = '/open';
+  folder.value = '/open';
   findSkills = vi.fn<FindSkills>(async () => ({ skills: [TIDY] }));
   const say = async ({ references, ...written }: Written) => {
     said.push({ ...written, references: await references });
@@ -51,7 +51,7 @@ beforeEach(async () => {
   };
   props = await openChatInput(
     { say, onStartAnew: () => void startedAnew++ },
-    { pages: PAGES, findSkills: (where) => findSkills(where), workingFolder: () => workingFolder.value },
+    { pages: PAGES, findSkills: (where) => findSkills(where), folder: () => folder.value },
   );
 });
 afterEach(closeChatInput);
@@ -74,10 +74,21 @@ const note = () => document.querySelector('[role="listbox"] ~ [role="status"]')?
 
 describe('the list of them', () => {
   const ANOTHER = 'Start another chat in the same folder';
-  const OTHERS = [`/new${ANOTHER}`, `/clear${ANOTHER}`, '/goalWork until it is reached', '/greet', '/sum-upIn a few lines'];
+  const OTHERS = [
+    `/new${ANOTHER}`,
+    `/clear${ANOTHER}`,
+    '/modelChoose the model that answers',
+    '/effortChoose how much the model thinks',
+    '/fastTurn fast mode on or off',
+    '/planHave the agent make a plan first',
+    '/permissionsChoose what the agent does without asking',
+    '/goalWork until it is reached',
+    '/greet',
+    '/sum-upIn a few lines',
+  ];
 
   it('has those of the chat, the app’s for the agent, the pages, and what the agent has itself, and a name that two have once', async () => {
-    findSkills.mockResolvedValue({ skills: [skill('greet'), skill('clear'), TIDY, skill('goal')] });
+    findSkills.mockResolvedValue({ skills: [skill('greet'), skill('clear'), TIDY, skill('goal'), skill('plan')] });
     await open();
     expect(listed()).toEqual([...OTHERS, '/tidyKeeps a place tidyClaude Code']);
     expect(note()).toBeUndefined();
@@ -108,7 +119,7 @@ describe('the list of them', () => {
 
   it('is of the place where the message goes, also where that becomes another while it is open', async () => {
     await open();
-    const where = { agent: 'claude-code', plan: false };
+    const where = { agent: 'claude-code' };
     for (const other of [
       { ...where, folder: '/work' },
       { ...where, threadId: 'Thread-1' },
@@ -123,35 +134,30 @@ describe('the list of them', () => {
       await settle();
       expect(listed()).toEqual([...OTHERS, '/sweepDoes itClaude Code']);
     }
-    // Whether it is planned there first makes no difference
-    props.where = { ...where, threadId: 'Thread-1', plan: true };
+    // The mode it is in there makes no difference
+    props.where = { ...where, threadId: 'Thread-1', mode: 'plan' };
     await settle();
     expect(listed()).toEqual([...OTHERS, '/sweepDoes itClaude Code']);
     expect(findSkills).toHaveBeenCalledOnce();
   });
 
-  it('is of the folder that the agent works in there, or that is open in Code where it has none', async () => {
+  it('is of the folder that the agent works in there, also where that becomes another, as Code goes to one', async () => {
     await open();
-    for (const change of [() => (workingFolder.value = '/another'), () => (props.folder = '/its-own')]) {
-      const { promise, resolve } = Promise.withResolvers<FoundSkills>();
-      findSkills.mockClear().mockReturnValue(promise);
-      change();
-      await settle();
-      expect([listed(), note()]).toEqual([OTHERS, 'Asking Claude Code for its skills…']);
-      expect(findSkills.mock.calls).toEqual([[props.where]]);
-      resolve({ skills: [skill('sweep')] });
-      await settle();
-      expect(listed()).toEqual([...OTHERS, '/sweepDoes itClaude Code']);
-    }
-    workingFolder.value = '/a-third';
+    const { promise, resolve } = Promise.withResolvers<FoundSkills>();
+    findSkills.mockClear().mockReturnValue(promise);
+    folder.value = '/another';
     await settle();
-    expect(findSkills).toHaveBeenCalledOnce();
+    expect([listed(), note()]).toEqual([OTHERS, 'Asking Claude Code for its skills…']);
+    expect(findSkills.mock.calls).toEqual([[props.where]]);
+    resolve({ skills: [skill('sweep')] });
+    await settle();
+    expect(listed()).toEqual([...OTHERS, '/sweepDoes itClaude Code']);
   });
 
   it('has the agent be asked for as long as it is open, and not once it is closed', async () => {
     await open();
     await press('Escape');
-    props.where = { agent: 'claude-code', plan: false, folder: '/work' };
+    props.where = { agent: 'claude-code', folder: '/work' };
     await settle();
     await type(' and some words');
     expect(findSkills).toHaveBeenCalledOnce();
@@ -160,7 +166,7 @@ describe('the list of them', () => {
   it('says what is missing and why', async () => {
     findSkills.mockResolvedValue({ skills: [TIDY], without: 'This folder isn’t trusted.' });
     await open();
-    expect(listed()).toHaveLength(6);
+    expect(listed()).toHaveLength(OTHERS.length + 1);
     expect(note()).toBe('This folder isn’t trusted.');
     findSkills.mockRejectedValue(new Error('It is too old. Update it with `brew upgrade it`.'));
     await open();

@@ -1,4 +1,5 @@
 import { bool, choice, entity, id, json, list, number, optional, type RowOf, text } from '@apackdev/sdk/define';
+import type { FoundModels } from './be/provider.ts';
 import type { AgentGoal, AllowedAlready, ContextWindow, OpenRequest, SessionCut, TurnDelay, TurnUsage } from './be/types.ts';
 
 /**
@@ -16,7 +17,7 @@ export const AgentSession = entity(
     former: optional(list(text())),
     /** What the agent is still to forget, the thread having been taken back since it took a turn */
     cut: optional(json<SessionCut>()),
-    /** The folder its turns run in */
+    /** The folder its turns run in. One that took none yet may have no place of its own (`be/session-place.ts`) */
     cwd: optional(text()),
     /** The user is to be asked for it, once, before the app's own folder is taken */
     asksFolder: optional(bool()),
@@ -30,8 +31,18 @@ export const AgentSession = entity(
     allowedTools: optional(list(text())),
     /** What the thread changed of the agent's settings, whose schema has the default of each of the others */
     settings: json<Record<string, unknown>>(),
-    /** The model the agent said its last turn ran on */
+    /**
+     * What planning took the place of in `settings`: each as it was there, and `null` for one that was not. Its plan is meant to be
+     * carried out with these. Absent where it planned from its start
+     */
+    beforePlanning: optional(json<Record<string, unknown>>()),
+    /**
+     * What the agent said its last turn ran on: the model, how much that thinks, and whether it was in its fast mode. The last two
+     * are cleared once something else is chosen
+     */
     model: optional(text()),
+    effort: optional(text()),
+    fast: optional(bool()),
     /** How full the conversation is, as the agent last said */
     window: optional(json<ContextWindow>()),
     /** How full the thread was last told it is, of the shares it is told at (`context-window.ts`) */
@@ -43,6 +54,16 @@ export const AgentSession = entity(
   },
 );
 export type AgentSession = RowOf<typeof AgentSession>;
+
+/** The models that an agent has, as it last said in a folder: one of these for each that it was asked in lately */
+export const AgentModels = entity({
+  /** The agent, by its id */
+  provider: text(),
+  /** That folder, by whose settings it goes too. Absent where it was asked in none */
+  folder: optional(text()),
+  found: json<FoundModels>(),
+});
+export type AgentModels = RowOf<typeof AgentModels>;
 
 /** One go of an agent at a thread, from what it was told to its last word */
 export const Turn = entity(
@@ -59,8 +80,8 @@ export const Turn = entity(
     text: optional(text()),
     /** Its message is not one the user typed: a flow said it, or the app, which had it hold a plan an agent made */
     composed: optional(bool()),
-    /** It plans, and changes nothing. Once its plan is approved, it plans no more */
-    plan: optional(bool()),
+    /** The mode that its message was sent with, by its id, until the session goes into that as it begins */
+    mode: optional(text()),
     /** It shortens the session to a summary, which is not a reply */
     compacts: optional(bool()),
     /** Where that is to sum up only what was said from a message on, and leave the rest as it is: that message */

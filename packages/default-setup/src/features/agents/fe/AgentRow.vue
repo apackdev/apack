@@ -7,7 +7,7 @@
         :model-value="!own.off"
         :disabled="isOnly"
         :hint="isOnly ? 'At least one agent must be enabled.' : undefined"
-        @update:model-value="(isOn) => keep({ off: !isOn })"
+        @update:model-value="(isOn) => keep({ off: isOn ? undefined : true })"
       />
     </div>
     <div class="flex min-w-0 flex-wrap items-end gap-3">
@@ -29,11 +29,12 @@
       <Button :loading="checks[agent.id] === 'checking'" :aria-label="`Check ${agent.name}`" @click="checkIt">Check</Button>
     </div>
     <AgentState :agent="agent" :check="program === checkedAt ? checks[agent.id] : undefined" />
+    <NewThreadsWith v-if="!own.off" ref="newThreads" :agent="agent" :own="own" @change="keep" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, useTemplateRef } from 'vue';
 import { notify, useSavedSetting } from '@apackdev/sdk/fe';
 import { useDebouncedSave } from '@apackdev/ui/composables/useDebounce';
 import Button from '@apackdev/ui/design/Button';
@@ -43,6 +44,7 @@ import { useAgentChecks } from '#extensions/app/agent-checks.ts';
 import AgentState from '#extensions/app/AgentState.vue';
 import { useSettings } from '#generated/fe.ts';
 import type { AgentInfo } from '../be/views.ts';
+import NewThreadsWith, { type ForNewThreads } from './NewThreadsWith.vue';
 
 /** What can be set of an agent, and whether it can be talked to */
 const { agent } = defineProps<{
@@ -51,7 +53,7 @@ const { agent } = defineProps<{
   isOnly: boolean;
 }>();
 
-interface Own {
+interface Own extends ForNewThreads {
   name?: string;
   off?: boolean;
   program?: string;
@@ -67,9 +69,10 @@ const { value: own, change } = useSavedSetting<Own>(
   },
 );
 
-/** Keeps what was changed, without what it leaves as it is by itself */
-function keep(changed: Own) {
-  change(Object.fromEntries(Object.entries({ ...own.value, ...changed }).filter(([, value]) => value)));
+/** Keeps what was changed, without what is to be as it is by itself */
+function keep(changed: { [Name in keyof Own]: Own[Name] | null }) {
+  const kept = Object.entries({ ...own.value, ...changed }).filter(([, value]) => value !== undefined && value !== null);
+  change(Object.fromEntries(kept));
 }
 
 /** What is being written, which is kept once the user pauses */
@@ -77,7 +80,10 @@ const typed = ref<Pick<Own, 'name' | 'program'>>({});
 const { debounced: keepSoon, flush: keepNow } = useDebouncedSave(() => {
   const { name, program } = typed.value;
   typed.value = {};
-  keep({ ...(name !== undefined && { name: name.trim() }), ...(program !== undefined && { program: program.trim() }) });
+  keep({
+    ...(name !== undefined && { name: name.trim() || undefined }),
+    ...(program !== undefined && { program: program.trim() || undefined }),
+  });
 });
 function write(change: Pick<Own, 'name' | 'program'>) {
   Object.assign(typed.value, change);
@@ -88,9 +94,12 @@ const { checks, check } = useAgentChecks();
 /** The path it is looked for at. What came of a check says nothing of another one */
 const program = computed(() => (typed.value.program ?? own.value.program ?? '').trim());
 const checkedAt = ref<string>();
-function checkIt() {
+const newThreads = useTemplateRef('newThreads');
+async function checkIt() {
   checkedAt.value = program.value;
   keepNow();
-  void check(agent.id);
+  const { isThere } = await check(agent.id);
+  // By its program alone it is known which models it has
+  if (isThere) void newThreads.value?.lookAnew();
 }
 </script>

@@ -1,10 +1,10 @@
 // A chat with an agent as the app has it: what is said in it, its turns and what they ask, with a fake taking them.
 import { onTestFinished, vi } from 'vitest';
 import { settles, testRootEvents } from '@apackdev/sdk/testing';
-import { changeSettings, send, type SendArgs } from '#features/agents/be/agents.ts';
+import { changeSettings, choose, send, type Choice, type SendArgs } from '#features/agents/be/agents.ts';
 import { answer } from '#features/agents/be/answers.ts';
 import { stop } from '#features/agents/be/messages.ts';
-import type { AgentProvider } from '#features/agents/be/provider.ts';
+import type { AgentProvider, TurnSink } from '#features/agents/be/provider.ts';
 import { claudeCode } from '#features/agents/be/providers/claude-code/index.ts';
 import { codexAgent } from '#features/agents/be/providers/codex/index.ts';
 import { addSession, findSession, latestTurnOf, turnsOf } from '#features/agents/be/repository.ts';
@@ -63,10 +63,12 @@ export function chatWith(work: AgentsAtWork, provider: AgentProvider, settings: 
 export function inThread(thread: IdOf, { id: agent }: AgentProvider) {
   return {
     thread,
-    say: (text: string, over: Partial<SendArgs> = {}) =>
-      send({ threadId: thread, agent, plan: false, text, ...over }, { ...scope, client: 'window-1' }),
+    say: (text: string, over: Partial<SendArgs> = {}) => send({ threadId: thread, agent, text, ...over }, { ...scope, client: 'window-1' }),
     stop: () => stop({ threadId: thread }),
     set: (change: Record<string, unknown>) => changeSettings({ threadId: thread, agent, change }, scope),
+    choose: (choice: Choice) => choose({ threadId: thread, agent, ...choice }, scope),
+    /** Puts the agent in one of its modes, by its id */
+    work: (mode: string) => choose({ threadId: thread, agent, mode }, scope),
     session: () => findSession(thread, agent)!,
     turns: () => turnsOf(thread),
     shown: () => shownIn(thread),
@@ -83,14 +85,17 @@ export async function quietIn(thread: IdOf): Promise<Turn> {
   return latestTurnOf(thread)!;
 }
 
-/** The first thing that waits for the user in a thread, once something does */
+/** The first thing that waits for the user in a thread, once something does. Fails where the thread has nothing under way any more */
 export async function askedIn(thread: IdOf): Promise<AskedOfUser> {
-  return settles(() => {
+  const shown = () => shownIn(thread).join(' | ');
+  const asked = await settles(() => {
     const [open] = latestTurnOf(thread)?.requests ?? [];
-    const asked = open && findOpenRequest(open.messageId, open.blockId);
-    if (!asked) throw new Error(`Nothing is asked in the thread: ${shownIn(thread).join(' | ')}`);
-    return asked;
+    const found = open && findOpenRequest(open.messageId, open.blockId);
+    if (!found && isHeld(thread)) throw new Error(`Nothing is asked in the thread yet: ${shown()}`);
+    return found;
   });
+  if (!asked) throw new Error(`Nothing was asked in the thread: ${shown()}`);
+  return asked;
 }
 
 export const reply = ({ open: { messageId, blockId } }: AskedOfUser, response: RequestAnswer) =>
@@ -137,13 +142,17 @@ export function slowly(provider: AgentProvider, what: 'fork' | 'start' | 'namedI
   return resolve;
 }
 
-/** Has an agent say what it calls the turns it takes from here on only once it is let */
-export function namesLate(provider: AgentProvider): { release: () => void } {
+/** Has an agent say what it calls the turns it takes from here on, or what they run on, only once it is let */
+export function saysLate(provider: AgentProvider, what: 'turn' | 'runsOn'): { release: () => void } {
   const { promise, resolve } = Promise.withResolvers<void>();
   const { start } = provider;
-  const spy = vi
-    .spyOn(provider, 'start')
-    .mockImplementation((turn, sink) => start(turn, { ...sink, turn: (ref) => void promise.then(() => sink.turn(ref)) }));
+  const spy = vi.spyOn(provider, 'start').mockImplementation((turn, sink) => {
+    const late: Pick<TurnSink, typeof what> = {
+      turn: (ref) => void promise.then(() => sink.turn(ref)),
+      runsOn: (on) => void promise.then(() => sink.runsOn(on)),
+    };
+    return start(turn, { ...sink, [what]: late[what] });
+  });
   onTestFinished(() => {
     resolve();
     spy.mockRestore();

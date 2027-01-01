@@ -4,7 +4,7 @@ import { writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { settles } from '@apackdev/sdk/testing';
-import type { SessionAt, ToolUse, TurnInput } from '#features/agents/be/provider.ts';
+import type { SessionAt, ToolUse } from '#features/agents/be/provider.ts';
 import { connect, type Asker } from '#features/agents/be/providers/codex/app-server.ts';
 import { commandIn } from '#features/agents/be/providers/codex/command-line.ts';
 import { answerIn } from '#features/agents/be/providers/codex/exec.ts';
@@ -24,9 +24,11 @@ import { settingsOf } from '#features/agents/be/settings-schema.ts';
 import { slash } from '#features/agents/be/slash.ts';
 import { revert } from '#features/agents/be/turn-back.ts';
 import type { PermissionRequest, RequestAnswer, TurnDelay } from '#features/agents/be/types.ts';
+import { refusalOfChoice } from '#features/agents/model-choice.ts';
 import { threadQueries } from '#features/threads/be/repository/index.ts';
 import { settingsOf as featureSettingsOf } from '#generated/settings.ts';
-import { agentsAtWork, listener, PLAIN_SESSION, PLAIN_TURN, takeTurn } from '../_support/agents-at-work.ts';
+import { askedOn } from '../../../../_support/agent-programs.ts';
+import { agentsAtWork, inMode, listener, PLAIN_SESSION, takeTurn } from '../_support/agents-at-work.ts';
 import { chatWith, scope } from '../_support/chats.ts';
 import { codexFilesOf, placesIn, put, skillIn, tidyIn, tracesIn } from '../_support/named-programs.ts';
 
@@ -89,19 +91,12 @@ describe('its settings', () => {
   });
 
   describe('of who decides on what the sandbox does not allow', () => {
-    /** Has it take a turn whose settings the spec may change while it runs */
-    async function tunable(text: string, over: Partial<TurnInput> = {}) {
-      const settings = settingsOf(codexAgent.settings);
-      const { heard, sink } = listener();
-      const turnOf = { ...PLAIN_TURN, cwd: work.folder, text, settings: () => settings, ...over };
-      return { heard, settings, running: await codexAgent.start(turnOf, sink) };
-    }
-
     it('are told to a turn under way as they change, and once. What it has asked by then stays with the user', async () => {
-      const { heard, settings, running } = await tunable('run one then run two then say done');
+      const heard = await turn('run one then run two then say done');
+      const { running } = heard;
       await running.retune();
       const { id } = await heard.asks();
-      settings.approvals = 'auto_review';
+      heard.set({ approvals: 'auto_review' });
       await running.retune();
       await running.retune();
       expect(askedOf('turn/settings/update')).toEqual([{ threadId: heard.ref, turnId: heard.turn, approvalsReviewer: 'auto_review' }]);
@@ -111,27 +106,36 @@ describe('its settings', () => {
       await expect(heard.asks()).rejects.toThrow('asked nothing');
     });
 
-    it('go with the turn that carries a plan out, where they change while the plan waits', async () => {
-      const { heard, settings, running } = await tunable('plan a house then run one then say built', { plan: true });
+    it('go with the turn that carries a plan out, as all of the mode do that this is done in', async () => {
+      const heard = await turn('plan a house then run one then say built', { settings: inMode(codexAgent, 'plan') });
+      const { running } = heard;
       const { id } = await heard.asks();
-      settings.approvals = 'auto_review';
+      heard.set(inMode(codexAgent, 'auto'));
       await running.retune();
       running.answer(id, { kind: 'plan', decision: 'approve' });
       await running.retune();
       expect(await heard.ended).toEqual({ outcome: 'done' });
-      expect(askedOf('turn/start').map(({ approvalsReviewer }) => approvalsReviewer)).toEqual(['user', 'auto_review']);
+      const told = askedOf('turn/start').map(({ approvalsReviewer, sandboxPolicy, collaborationMode }) => [
+        approvalsReviewer,
+        (sandboxPolicy as { type: string }).type,
+        (collaborationMode as { mode: string }).mode,
+      ]);
+      expect(told).toEqual([
+        ['user', 'readOnly', 'plan'],
+        ['auto_review', 'workspaceWrite', 'default'],
+      ]);
       expect(askedOf('turn/settings/update')).toEqual([]);
     });
 
     it('are said not to be taken by a version that can not be told, each time it is to be', async () => {
       work.needsFakes().forget('turn/settings/update');
-      const { heard, settings, running } = await tunable('wait go then say done');
-      settings.approvals = 'auto_review';
+      const heard = await turn('wait go then say done');
+      heard.set({ approvals: 'auto_review' });
       const refused = 'unknown variant `turn/settings/update`';
-      for (let times = 0; times < 2; times++) await expect(running.retune()).rejects.toThrow(refused);
+      for (let times = 0; times < 2; times++) await expect(heard.running.retune()).rejects.toThrow(refused);
       // It goes by this one all along
-      settings.approvals = 'user';
-      await running.retune();
+      heard.set({ approvals: 'user' });
+      await heard.running.retune();
       expect(askedOf('turn/settings/update')).toHaveLength(2);
       work.agents.release('go');
       expect(await heard.ended).toEqual({ outcome: 'done' });
@@ -211,15 +215,96 @@ describe('a skill', () => {
   });
 });
 
-it('lists the models that it can be set to, and those it hides once it is asked for them as well', async () => {
-  const list = (...words: string[]) => codexAgent.commands.models.run(words, undefined, new AbortController().signal);
-  const shown = await list();
-  expect(shown).toMatch(/^- `[^`]+`.* \(default\)$/m);
-  expect(shown).not.toContain('hidden');
-  const all = await list('--hidden');
-  expect(all.split('\n')).toEqual(expect.arrayContaining(shown.split('\n')));
-  expect(all).toMatch(/^- `[^`]+`.* \(hidden\)$/m);
-  expect(await list('hidden')).toBe(all);
+describe('the models that it has', () => {
+  const found = () => codexAgent.modelsIn({ cwd: work.folder, ...PLAIN_SESSION }, new AbortController().signal);
+  const configure = async (config: Record<string, unknown>) => {
+    for (const [key, value] of Object.entries(config)) await codexAgent.config.write(key, value);
+  };
+  /** What a turn says that it runs on, and what its model was asked on */
+  const runs = async (settings: Record<string, unknown>) => {
+    const heard = await turn('say done', { settings });
+    expect(await heard.ended).toEqual({ outcome: 'done' });
+    return { says: heard.runsOn, asked: askedOn(work.agents).at(-1)! };
+  };
+
+  it('are those that it shows, and the one that is configured, which it may hide or not know', async () => {
+    const before = (await found()).models.map(({ id }) => id);
+    const { data } = await (await connect()).request('model/list', { limit: 100, includeHidden: true });
+    const hidden = data.find((model) => model.hidden)!;
+    expect(before).not.toContain(hidden.id);
+    for (const [id, label, isKnown] of [
+      [hidden.id, hidden.displayName, true],
+      ['fake-large', 'fake-large', false],
+    ] as const) {
+      await configure({ model: id });
+      const { models, own } = await found();
+      expect(own).toBe(id);
+      expect(models.map((model) => model.id).sort()).toEqual([...before, id].sort());
+      const { label: its, efforts } = models.find((model) => model.id === id)!;
+      expect(its).toBe(label);
+      // What one has that it doesn't know nobody says. It may be told whatever all of the others have
+      const [first, ...others] = models.filter((model) => model.id !== id);
+      const shared = first!.efforts.filter((effort) => others.every((other) => other.efforts.includes(effort)));
+      expect(shared).not.toEqual([]);
+      if (!isKnown) expect(efforts).toEqual(shared);
+      for (const effort of efforts) expect(refusalOfChoice({ effort }, { models }, { model: id }, 'Codex')).toBeUndefined();
+      expect(efforts).not.toEqual([]);
+    }
+  });
+
+  it('think as much as is configured, where they can', async () => {
+    const [lacking, ...others] = (await found()).models.toSorted((one, other) => one.efforts.length - other.efforts.length);
+    const most = others.at(-1)!;
+    const effort = most.efforts.find((each) => !lacking.efforts.includes(each))!;
+    await configure({ model_reasoning_effort: effort });
+    const now = new Map((await found()).models.map((model) => [model.id, model]));
+    expect(now.get(most.id)).toMatchObject({ effort });
+    expect(await runs({ model: most.id })).toMatchObject({ says: { effort }, asked: { effort } });
+    // Codex makes another of it there, and doesn't say which
+    expect(now.get(lacking.id)).not.toHaveProperty('effort');
+    expect((await runs({ model: lacking.id })).says.effort).toBeUndefined();
+    const [least] = lacking.efforts;
+    expect(await runs({ model: lacking.id, effort: least })).toMatchObject({ says: { effort: least }, asked: { effort: least } });
+  });
+
+  it.each([
+    ['fast, where nothing is configured', {}, 'priority'],
+    ['at its usual speed, where that is', { service_tier: 'default' }, undefined],
+    ['at its usual speed, where none is to be fast by itself', { 'notice.fast_default_opt_out': true }, undefined],
+    ['at its usual speed, where its fast mode is turned off', { 'features.fast_mode': false }, undefined],
+    ['slower, where that is', { service_tier: 'flex' }, 'flex'],
+  ])('answer %s, in one that is meant to be fast', async (_, config, speed) => {
+    const quick = (await found()).models.find(({ isFast }) => isFast)!;
+    await configure(config);
+    const isFast = speed === 'priority';
+    expect((await found()).models.find(({ id }) => id === quick.id)?.isFast ?? false).toBe(isFast);
+    const { says, asked } = await runs({ model: quick.id });
+    expect([says.fast, asked.speed]).toEqual([isFast, speed]);
+    // What is chosen goes before all of that
+    const usual = await runs({ model: quick.id, fast: false });
+    expect([usual.says.fast, usual.asked.speed]).toEqual([false, undefined]);
+  });
+
+  it('answer fast in every one that can, where that is configured', async () => {
+    const other = (await found()).models.find(({ fast, isFast }) => fast && !isFast)!;
+    await configure({ service_tier: 'fast' });
+    expect((await found()).models.filter(({ fast, isFast }) => fast && !isFast)).toEqual([]);
+    expect(await runs({ model: other.id })).toMatchObject({ says: { fast: true }, asked: { speed: 'priority' } });
+    // One that it doesn't know answers at its usual speed, and nothing is said of that
+    const unlisted = await runs({ model: 'fake-large' });
+    expect(unlisted.says).not.toHaveProperty('fast');
+    expect(unlisted.asked).not.toHaveProperty('speed');
+  });
+
+  it('can not be told to answer fast where that is turned off, which is said', async () => {
+    const quick = (await found()).models.find(({ fast }) => fast)!;
+    await configure({ 'features.fast_mode': false });
+    const withoutFast = 'The setting `features.fast_mode` of Codex turns it off.';
+    expect(await found()).toMatchObject({ withoutFast });
+    const { says, asked } = await runs({ model: quick.id, fast: true });
+    expect(says).toMatchObject({ fast: false, withoutFast });
+    expect(asked).not.toHaveProperty('speed');
+  });
 });
 
 describe('a folder that names programs', () => {

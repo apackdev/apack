@@ -7,6 +7,7 @@ import { restoreMediaRefs } from '@apackdev/sdk/utils';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { get, transact, update } from '#generated/ears.ts';
 import { settingsOf } from '#generated/settings.ts';
+import { takeInMode } from '#features/agents/be/agents.ts';
 import { EXPORT_FILE, EXPORT_VERSION, MESSAGE_FIELDS, type ExportedMessage, type ExportedThread } from './export-types.ts';
 import { chatCommands, threadCommands } from './repository/index.ts';
 import { ThreadRelations, type BlockConfig, type ThreadLink } from './types.ts';
@@ -63,7 +64,7 @@ function readThreads(folder: string): { threads: ExportedThread[] } | { error: s
 
 /** Makes a thread with all that was said and made in it, and answers what of that it had to leave out */
 function takeIn(thread: ExportedThread, folder: string): string[] {
-  const { id, topic, createdAt, pinned, agent, plan } = thread;
+  const { id, topic, createdAt, pinned, agent, mode } = thread;
   const { statuses, tags } = settingsOf('threads').get();
   threadCommands.create({
     id,
@@ -74,7 +75,8 @@ function takeIn(thread: ExportedThread, folder: string): string[] {
     status: statuses.some(({ label }) => label === thread.status) ? thread.status : undefined,
     tags: thread.tags?.filter((tag) => tags.some(({ name }) => name === tag)),
   });
-  update(id, { agent, plan });
+  update(id, { agent });
+  if (agent && mode) takeInMode(id, agent, mode);
   for (const message of thread.messages) takeInMessage(id, message, folder);
 
   return thread.artifacts.flatMap(({ title = '', ...artifact }) => {

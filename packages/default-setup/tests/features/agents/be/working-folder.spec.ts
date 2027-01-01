@@ -16,7 +16,7 @@ import { AGENTS, askedIn, chatWith, quietIn, reply, scope } from './_support/cha
 const work = agentsAtWork();
 const [{ provider }] = AGENTS;
 
-const say = (text: string, over: { pickFolder?: boolean } = {}) => send({ agent: provider.id, plan: false, text, ...over }, scope).threadId;
+const say = (text: string, over: { pickFolder?: boolean } = {}) => send({ agent: provider.id, text, ...over }, scope).threadId;
 
 it.each([
   [

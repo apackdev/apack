@@ -6,14 +6,14 @@ import type { SendArgs, Refusing } from './agents.ts';
 import { addTurn, changeTurn, latestTurnOf, queuedTurnsOf, turnById } from './repository.ts';
 import { cancelQueued, isHeld, startTurn, stopTurn } from './turn.ts';
 
-type Said = Pick<SendArgs, 'text' | 'references'> & Record<'plan' | 'composed', boolean>;
+type Said = Pick<SendArgs, 'text' | 'references' | 'mode'> & { composed: boolean };
 
 /** Adds a message and the turn that answers it. A turn under way is finished first; one that waits for the user gives way */
-export function say(thread: IdOf, session: IdOf, { text, references, plan, composed }: Said): IdOf {
+export function say(thread: IdOf, session: IdOf, { text, references, mode, composed }: Said): IdOf {
   // One message waits at most: a later one takes its place
   cancelQueued(queuedTurnsOf(thread).filter(({ message }) => message));
   const waits = isHeld(thread);
-  const turn = addTurn({ thread, session, state: 'queued', requests: [], ...(plan && { plan }), ...(composed && { composed }) });
+  const turn = addTurn({ thread, session, state: 'queued', requests: [], mode, ...(composed && { composed }) });
   const { id: messageId } = chatCommands.addMessage({
     threadId: thread,
     text,

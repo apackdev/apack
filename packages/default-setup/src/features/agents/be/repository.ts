@@ -1,8 +1,9 @@
-// The agents feature's rows: a thread's sessions and its turns, read and written. What they mean is the runner's.
+// The agents feature's rows: a thread's sessions and its turns, read and written, and what each agent said of its models. What
+// they mean is the runner's.
 import type { BaseEntity } from '@apackdev/sdk/ears';
 import { create, destroy, query, update } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
-import type { AgentSession, Turn } from '../entities.ts';
+import type { AgentModels, AgentSession, Turn } from '../entities.ts';
 
 /** What a change writes: a field given as `undefined` is cleared, and one that is not given is left as it is */
 type Change<Row extends BaseEntity, Fixed extends keyof Row = never> = Partial<Omit<Row, keyof BaseEntity | Fixed>>;
@@ -33,6 +34,22 @@ export function changeSession(id: IdOf, change: SessionChange): void {
 /** The agent that was talked to last, in whichever thread */
 export const lastAgent = (): string | undefined =>
   query.of('Thread').where('agent', { isPresent: true }).orderBy('lastMessageTimestamp', 'desc').first(['agent'])?.agent;
+
+/** What an agent said of its models in each folder it was asked in lately, the last one first */
+export const modelsSaidBy = (provider: string): AgentModels[] =>
+  query.of('AgentModels').where('provider', provider).orderBy('updatedAt', 'desc').all();
+
+/** For how many folders that is kept. In one that it was asked in before those, it is asked again */
+const FOLDERS_KEPT = 20;
+
+/** Keeps what one says of them in a folder, in the place of what it said there before */
+export function keepModels(models: Omit<AgentModels, keyof BaseEntity>): void {
+  const before = modelsSaidBy(models.provider);
+  const there = before.find(({ folder }) => folder === models.folder);
+  if (there) return applyChange(there.id, models);
+  create('AgentModels', models);
+  for (const { id } of before.slice(FOLDERS_KEPT - 1)) destroy(id);
+}
 
 export const turnById = (id: IdOf): Turn | undefined => query.ids(id).ofType('Turn').first() ?? undefined;
 

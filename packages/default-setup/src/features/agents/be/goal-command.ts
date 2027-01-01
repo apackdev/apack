@@ -1,11 +1,14 @@
 // `/goal`: gives a thread's agent a goal in place of the one it has, and says, holds or takes that one back.
 import { transact } from '#generated/ears.ts';
 import { takeGoalTurn } from './goal.ts';
+import { modeCalled } from './modes.ts';
 import { providerOf } from './providers/index.ts';
 import { changeSession, latestTurnOf, sessionById } from './repository.ts';
+import { modeAfterPlanning, modeOfItsOwn } from './session-settings.ts';
 import type { CommandPlace } from './slash-commands.ts';
 import { assertFree, retune, takeNext } from './turn.ts';
 import type { AgentGoal } from './types.ts';
+import type { AgentSession } from '../entities.ts';
 
 /** How long one may be, in characters: it is told with every turn */
 const LONGEST = 4000;
@@ -60,8 +63,7 @@ function workTowards({ thread, session }: CommandPlace, goal: AgentGoal): string
   if (goal.text.length > LONGEST) {
     throw new Error(`A goal can have up to ${LONGEST} characters, and this one has ${goal.text.length}`);
   }
-  const { name, towardsGoal, bypassMeans } = providerOf(sessionById(session)!.provider);
-  const allowed = towardsGoal && `While it works on this goal, ${name} ${bypassMeans}.`;
+  const allowed = allowedFor(sessionById(session)!);
   const last = latestTurnOf(thread);
   // One that is being stopped is not gone on from
   if (last && last.endedAt === undefined && last.state !== 'stopped') {
@@ -78,4 +80,14 @@ function workTowards({ thread, session }: CommandPlace, goal: AgentGoal): string
     takeNext(thread);
   });
   return allowed;
+}
+
+/** How a session's agent works towards a goal, in a sentence, where that isn't as the session is set to */
+function allowedFor(session: AgentSession): string | undefined {
+  const provider = providerOf(session.provider);
+  const needed = modeCalled(provider, provider.towardsGoal);
+  if (needed) return `While it works on this goal, ${provider.name} ${needed.means}.`;
+  if (!modeOfItsOwn(session)?.plans) return undefined;
+  const mode = modeAfterPlanning(session);
+  return `While it works on this goal, ${provider.name} doesn't plan first. It ${mode ? mode.means : 'works as it was set before it planned'}.`;
 }

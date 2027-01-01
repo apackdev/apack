@@ -2,8 +2,11 @@
 import { query, update } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { threadCommands, chatCommands } from '#features/threads/be/repository/index.ts';
+import { modeOfNewThreads, settingsOfNewThreads } from './defaults.ts';
 import type { AgentProvider, SessionSummary, SessionTranscript } from './provider.ts';
-import { addSession, addTurn, changeSession, changeTurn, turnsOf } from './repository.ts';
+import { providerOf } from './providers/index.ts';
+import { addSession, addTurn, changeSession, changeTurn, sessionById, turnsOf } from './repository.ts';
+import { MODEL_SETTINGS } from './settings-schema.ts';
 import type { AgentSession } from '../entities.ts';
 
 /** The most that are looked through for one by its title */
@@ -38,19 +41,27 @@ export async function findNamed(agent: AgentProvider, named: string, cwd: string
 /** Whether nothing was said in a thread yet, so that it can take up what was said elsewhere */
 export const isUnused = (thread: IdOf): boolean => turnsOf(thread).length === 0;
 
-/** Starts a thread that goes on with a session, in the unit of whoever calls it */
+/** Starts a thread that goes on with a session, in the unit of whoever calls it. Its agent is in the mode that new threads start in */
 export function startThreadWith(agent: AgentProvider, session: SessionTranscript, topic: string, tags: string[] = []): IdOf {
   const { id: thread } = threadCommands.create({ topic, instructions: '', tags });
   update(thread, { agent: agent.id });
-  takeOver(addSession({ thread, provider: agent.id }), thread, session);
+  const { settings } = modeOfNewThreads(agent);
+  takeOver(addSession({ thread, provider: agent.id, settings: { ...settings } }), thread, session);
   // A list of the threads that were last used has it where it was
   update(thread, { lastVisitedTimestamp: session.turns.at(-1)?.at ?? session.updatedAt ?? Date.now() });
   return thread;
 }
 
 /** Has a thread that is unused hold what was said in a session, and go on with it. In the unit of whoever calls it */
-export function takeOver(id: AgentSession['id'], thread: IdOf, { ref, cwd, updatedAt, turns }: SessionTranscript): void {
-  changeSession(id, { ref, cwd, worktreeOf: undefined, cut: undefined, window: undefined, model: undefined });
+export function takeOver(id: AgentSession['id'], thread: IdOf, { ref, cwd, model, updatedAt, turns }: SessionTranscript): void {
+  const { provider, settings: all } = sessionById(id)!;
+  // It goes on with the model that it has, but where another was chosen here than new threads start with
+  const ofNewThreads = settingsOfNewThreads(providerOf(provider));
+  const settings = Object.fromEntries(
+    Object.entries(all).filter(([name, value]) => !(name in MODEL_SETTINGS) || value !== ofNewThreads[name]),
+  );
+  const unknown = { window: undefined, effort: undefined, fast: undefined };
+  changeSession(id, { ref, cwd, settings, model, worktreeOf: undefined, cut: undefined, ...unknown });
   let last: IdOf | undefined;
   for (const { ref: name, user, reply, at = updatedAt ?? Date.now() } of turns) {
     // Its start is left out, for how long it took isn't known
