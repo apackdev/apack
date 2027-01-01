@@ -119,6 +119,7 @@ it('is not the mode of another agent in which that does everything unasked: the 
     expect(threads()).toHaveLength(1);
     return threads() as IdOf[];
   });
+  await showsSaid('Look at the tides');
   expect(agentViews.chosen({ threadId: started })).toMatchObject({ agent: 'codex', mode: 'edits' });
 });
 
@@ -284,6 +285,7 @@ it('is what its agent goes by now, where a command has that be asked, which is j
     return what;
   });
   expect(said).toBe('Fast mode: On');
+  await settles(() => byRole('img', 'Fast mode'));
   await shows('Claude Code', 'Fake 5 Medium', 'Edits');
   expect(agentViews.chosen({ threadId: id })).toMatchObject({ model: 'default', fast: true });
 });

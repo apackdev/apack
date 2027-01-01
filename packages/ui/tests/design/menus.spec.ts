@@ -239,6 +239,20 @@ describe('a context menu', () => {
     expect(isAnyMenuOpen.value).toBe(false);
   });
 
+  it('has nothing open beside its rows for the next one, also where those are called the same', async () => {
+    const offer = ({ id }: Element) => [{ label: 'Rename' }, { label: 'Move to', items: [{ label: `Away from ${id}` }] }];
+    await mount(ContextMenu, { items: offer }, { default: () => list() });
+    for (const id of ['a', 'b']) {
+      rightClick(document.getElementById(id)!);
+      await settle();
+      expect(items()).toEqual(['Rename', 'Move to']);
+      byRole('menuitem', 'Move to').focus();
+      await press('Enter');
+      await settle();
+      expect(items()).toEqual(['Rename', 'Move to', `Away from ${id}`]);
+    }
+  });
+
   it('stays about what was clicked while others come before it, where what is offered is found by its place', async () => {
     const files = ref(['a', 'b']);
     const ran: string[] = [];
