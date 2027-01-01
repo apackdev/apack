@@ -150,16 +150,19 @@ function takeUpAgain({ turn, open, request }: AskedOfUser, response: RequestAnsw
   settleRequest(turn, open, response);
   const left = turnById(turn.id)!;
   settleTurn(left, { outcome: 'stopped' });
+  // Its model may have planned without being told to, which no turn says of itself
+  const isPlanning = left.plan || (response.kind === 'plan' && response.decision === 'revise');
   const next = addTurn({
     thread: turn.thread,
     session: turn.session,
     state: 'queued',
     requests: [],
     text: inWords(request, response),
-    ...(left.plan && { plan: true }),
+    ...(isPlanning && { plan: true }),
+    ...(request.kind === 'permission'
+      && response.kind === 'permission' && { allowed: { tool: request.tool, input: request.input, choice: response.choice } }),
   });
-  const allowed = request.kind === 'permission' && response.kind === 'permission' && { ...request, choice: response.choice };
-  startTurn(next, allowed ? { allowed } : {});
+  startTurn(next);
 }
 
 /** An answer as an agent is told it that no longer waits for it */

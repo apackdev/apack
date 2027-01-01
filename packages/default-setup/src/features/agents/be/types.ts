@@ -93,6 +93,11 @@ export interface PermissionRequest {
   choices: PermissionChoice[];
 }
 
+/** Something the user has allowed, which they are not asked for again */
+export interface AllowedAlready extends Pick<PermissionRequest, 'tool' | 'input'> {
+  choice: string;
+}
+
 export interface PermissionChoice {
   id: string;
   label: string;

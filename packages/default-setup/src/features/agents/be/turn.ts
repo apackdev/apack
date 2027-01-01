@@ -16,7 +16,7 @@ import { chatCommands } from '#features/threads/be/repository/index.ts';
 import * as chat from '#features/threads/be/services/chat.ts';
 import { diffOfTurn, noteWritten, startOfTurn } from './changes.ts';
 import { noteWindow } from './context-window.ts';
-import { dropTurn, dropTurns, forgetDropped } from './cut.ts';
+import { dropTurn, dropTurns, forgetDropped, type LostSession } from './cut.ts';
 import { goOnWithGoal } from './goal.ts';
 import { toldAs } from './own-command.ts';
 import { keepPlan, noteBranch } from './plans.ts';
@@ -44,7 +44,7 @@ import { movedByWorktree, needsWorktree } from './session-settings.ts';
 import { createSummary } from './summary.ts';
 import { requestForTrust } from './trust.ts';
 import { createTurnSlots } from './turn-slots.ts';
-import type { AgentRequest, OpenRequest, PermissionRequest, RepositoryRequest, RequestAnswer } from './types.ts';
+import type { AgentRequest, OpenRequest, RepositoryRequest, RequestAnswer } from './types.ts';
 import { stopAsides, untilStopped } from './until-stopped.ts';
 import type { Turn } from '../entities.ts';
 
@@ -120,11 +120,8 @@ export function endAllTurns(): void {
   stopAsides();
 }
 
-/** Something the user has allowed already, and is not asked about again */
-export type AllowedAlready = Pick<PermissionRequest, 'tool' | 'input'> & { choice: string };
-
 /** Starts a turn, which its thread has to be free for. One with no folder to work in asks for one first */
-export function startTurn(id: IdOf, { allowed }: { allowed?: AllowedAlready } = {}): void {
+export function startTurn(id: IdOf): void {
   transact(() => {
     const turn = turnById(id)!;
     const before = sessionById(turn.session)!;
@@ -141,7 +138,7 @@ export function startTurn(id: IdOf, { allowed }: { allowed?: AllowedAlready } = 
     }
     if (!session.cwd) changeSession(session.id, { cwd });
     changeTurn(id, { state: 'running', startedAt: Date.now() });
-    holdThread(turn.thread, (held) => takeTurn(id, held, allowed));
+    holdThread(turn.thread, (held) => takeTurn(id, held));
   });
 }
 
@@ -211,7 +208,7 @@ export function settleTurns(): void {
 }
 
 /** The turn itself: what its thread is held for */
-function takeTurn(id: IdOf, held: () => boolean, allowed: AllowedAlready | undefined): Work {
+function takeTurn(id: IdOf, held: () => boolean): Work {
   let agent: Promise<RunningTurn> | undefined;
   let reply: Reply | undefined;
   let stopping = false;
@@ -259,6 +256,9 @@ function takeTurn(id: IdOf, held: () => boolean, allowed: AllowedAlready | undef
     reply = written;
     if (!turn.compacts) emitFlowEvent('agent.turn.started', named(turn, provider.id));
 
+    let { allowed } = turn;
+    /** The session that it can't go on with, until it has begun another */
+    let lost: LostSession | undefined;
     let start = turn.compacts ? undefined : startOfTurn(session.cwd!);
     const edited: string[] = [];
     const ended = Promise.withResolvers<TurnEnd>();
@@ -275,7 +275,11 @@ function takeTurn(id: IdOf, held: () => boolean, allowed: AllowedAlready | undef
         const moved = cwd !== undefined && needsWorktree(now);
         // What is changed from here on is changed there
         if (moved && start) start = startOfTurn(cwd);
-        transact(() => changeSession(session.id, { ref, ...(model && { model }), ...(moved && { cwd, worktreeOf: now.cwd }) }));
+        transact(() => {
+          lost?.giveUp();
+          lost = undefined;
+          changeSession(session.id, { ref, ...(model && { model }), ...(moved && { cwd, worktreeOf: now.cwd }) });
+        });
       }),
       startsOver: heard((why) => {
         const lost = why ? "couldn't resume its session" : 'no longer has its session';
@@ -336,12 +340,12 @@ function takeTurn(id: IdOf, held: () => boolean, allowed: AllowedAlready | undef
     };
 
     await start;
-    if (!stopping) await forgetDropped(session.id, provider, held);
+    if (!stopping) lost = await forgetDropped(session.id, provider, held);
     if (stopping) ended.resolve({ outcome: 'stopped' });
     else {
       // That it is asked for a summary is no part of the conversation, so it is to forget that, however it ends
       if (turn.compactsFrom) transact(() => void dropTurns(turn.thread, { kept: turnsOf(turn.thread), dropped: [turn] }));
-      agent = begin(turn, provider, sink);
+      agent = begin(turn, provider, sink, lost);
       agent.catch((error: unknown) => ended.resolve({ outcome: 'failed', error: errorMessage(error) }));
     }
     const end = await ended.promise;
@@ -396,13 +400,13 @@ function takeTurn(id: IdOf, held: () => boolean, allowed: AllowedAlready | undef
   };
 }
 
-/** Tells the agent what the turn is told, in the session it has of the thread */
-async function begin(turn: Turn, provider: AgentProvider, sink: TurnSink): Promise<RunningTurn> {
-  const session = sessionById(turn.session)!;
+/** Tells the agent what the turn is told, in the session it has of the thread: a new one where that is lost */
+async function begin(turn: Turn, provider: AgentProvider, sink: TurnSink, lost?: LostSession): Promise<RunningTurn> {
+  const session = { ...sessionById(turn.session)!, ...(lost && { ref: undefined }) };
   const { ref } = session;
   const at = await inputOf(session);
   if (turn.compacts && !turn.compactsFrom) {
-    if (ref === undefined) throw new Error(`Nothing to compact: ${provider.name} has no session in this thread`);
+    if (ref === undefined) throw new Error(lost?.why ?? `Nothing to compact: ${provider.name} has no session in this thread`);
     return provider.compact({ ...at, ref, words: turn.text }, sink);
   }
   const message = turn.message && query.ids(turn.message).ofType('Message').first(['text', 'references']);

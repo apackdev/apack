@@ -27,6 +27,7 @@ import {
   AGENTS,
   chatWith,
   inThread,
+  permit,
   quietIn,
   reply,
   restartApp,
@@ -59,7 +60,7 @@ function startedForTurnsAlone(provider: AgentProvider): void {
   onTestFinished(() => spy.mockRestore());
 }
 
-describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))('$name', ({ provider, free }) => {
+describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))('$name', ({ provider, free, strict }) => {
   const { named, runs } = THEIRS[provider.id as AgentId];
   const chat = () => chatWith(work, provider, free);
   /** A thread that works in another folder */
@@ -76,6 +77,29 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     const one = chat();
     expect(await said(one, 'say one')).toMatchObject({ state: 'done' });
     expect(one.shown()).toEqual(['user: say one', 'assistant: one']);
+  });
+
+  it('asks for nothing twice that was allowed once the app was restarted, where the repository names something by then', async () => {
+    const one = chatWith(work, provider, strict);
+    const text = 'run make it then say done';
+    one.say(text);
+    await one.asked();
+    await restartApp(work);
+    await put(theirsIn(work.folder, programs));
+    // It is told that the user allows it, and asks for it once more
+    const { start } = provider;
+    const again = vi.spyOn(provider, 'start').mockImplementation((turn, sink) => start({ ...turn, text }, sink));
+    onTestFinished(() => again.mockRestore());
+    permit(await one.asked());
+    const asked = await settles(async () => {
+      const open = await one.asked();
+      expect(open.request.kind).toBe('repository');
+      return open;
+    });
+    reply(asked, YES);
+    await settles(() => expect(one.turns().at(-1)!.state).not.toBe('running'));
+    expect(one.turns().at(-1)).toMatchObject({ state: 'done' });
+    expect(one.shown().at(-1)).toMatch(/ done$/);
   });
 
   describe('in a repository that names something', () => {

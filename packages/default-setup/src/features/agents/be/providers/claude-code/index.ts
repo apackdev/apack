@@ -1,4 +1,5 @@
 // Claude Code, by its command line: a process for each turn, which goes on with a session it keeps in a file.
+import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { runAgent } from '../../agent-process.ts';
 import type { AgentProvider, SessionAt, SessionLeft } from '../../provider.ts';
 import type { SessionCut } from '../../types.ts';
@@ -14,6 +15,9 @@ import { BYPASS, claudeSettings } from './settings.ts';
 import { converse, startTurn } from './turn.ts';
 
 const bypass = { permissionMode: BYPASS };
+
+/** What it says of a message that it was told and no longer reads, for it stands before a summary of the session */
+const NOT_READ = 'is not a user message in this session';
 
 export const claudeCode: AgentProvider = {
   ...claude,
@@ -38,7 +42,14 @@ export const claudeCode: AgentProvider = {
     const [message] = turnRef.split('/');
     if (!message) throw new Error("Claude Code didn't give this message an ID");
     const args = ['-p', '--resume', idOf(ref), '--rewind-files', message, ...sourcesFor({ trustsRepository }), ...NO_HOOKS];
-    await runAgent(claude, args, { cwd, env: claudeEnv });
+    try {
+      await runAgent(claude, args, { cwd, env: claudeEnv });
+    } catch (error) {
+      if (!errorMessage(error).includes(NOT_READ)) throw error;
+      throw new Error("Claude Code no longer has this message in its session, as after /compact, so it can't go back to it.", {
+        cause: error,
+      });
+    }
   },
 
   sessions: {

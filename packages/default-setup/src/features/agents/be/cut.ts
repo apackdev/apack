@@ -35,15 +35,14 @@ export function cutSession({ id, cut }: AgentSession, { kept, dropped }: ThreadC
   return { kept: namesOf(kept), dropped: [...namesOf(dropped), ...(cut?.dropped ?? [])] };
 }
 
-/** Has the agents forget the turns a cut drops (`forgetDropped`). Answers what it leaves each session that has any of them */
-export function dropTurns(thread: IdOf, cut: ThreadCut): Array<{ session: AgentSession; left: SessionCut }> {
+/** Has the agents forget the turns a cut drops (`forgetDropped`). Answers the sessions that have any of them */
+export function dropTurns(thread: IdOf, cut: ThreadCut): AgentSession[] {
   return sessionsOf(thread).flatMap((session) => {
     // One that was started may be in the session, though the agent never said what it calls it
     const isIn = (turn: Turn) => turn.session === session.id && (turn.ref !== undefined || turn.startedAt !== undefined);
     if (session.ref === undefined || !cut.dropped.some(isIn)) return [];
-    const left = cutSession(session, cut);
-    changeSession(session.id, { cut: left });
-    return [{ session, left }];
+    changeSession(session.id, { cut: cutSession(session, cut) });
+    return [session];
   });
 }
 
@@ -55,29 +54,32 @@ export function dropTurn(id: IdOf, ref: string): void {
   changeSession(id, { cut: { kept, dropped: [ref, ...dropped] } });
 }
 
+/** A session that its agent can't forget in what it is to, so that it starts again, and is told what is left */
+export interface LostSession {
+  /** What kept it from that, where it says */
+  why?: string;
+  /** Gives it up, once there is one in its place. The agent may be unable to start that either, and has this one until then */
+  giveUp(): void;
+}
+
 /**
  * Has an agent forget what was dropped from its session, which is done as it takes its next turn: by then the thread may
- * have been taken back further. Where it can't, it starts again, and is told what is left. `held` says whether the turn still
- * has the thread: where it doesn't, this is for the next one to do.
+ * have been taken back further. Answers the session where it can't. `held` says whether the turn still has the thread: where it
+ * doesn't, this is for the next one to do.
  */
-export async function forgetDropped(id: IdOf, provider: AgentProvider, held: () => boolean): Promise<void> {
+export async function forgetDropped(id: IdOf, provider: AgentProvider, held: () => boolean): Promise<LostSession | undefined> {
   const session = sessionById(id);
-  if (!session?.cut) return;
+  if (!session?.cut) return undefined;
   const { thread, ref, cut } = session;
   let left: SessionLeft | undefined;
-  let why = '';
+  let why: string | undefined;
   try {
     left = ref === undefined ? undefined : await provider.fork({ ...(await inputOf(session)), ref }, cut);
   } catch (error) {
-    why = ` ${errorMessage(error)}`;
+    why = errorMessage(error);
   }
-  if (!held()) return;
-  // With nothing of its own to keep, it has nothing to forget by starting again
-  if (ref !== undefined && !left && cut.kept.length > 0) {
-    const text = `⚠️ Couldn't take ${provider.name}'s session back, so it starts a new one and is given the messages left here.${why}`;
-    chat.sendSystemMessage({ threadId: thread, text });
-  }
-  transact(() => {
+  if (!held()) return undefined;
+  const goOn = () => {
     const now = sessionById(id)?.cut;
     if (!now) return;
     // Taken back further while the agent was at it
@@ -85,7 +87,20 @@ export async function forgetDropped(id: IdOf, provider: AgentProvider, held: () 
     // How full it is now, it has yet to say
     changeSession(id, { cut: dropped.length > 0 ? { ...now, dropped } : undefined, window: undefined });
     goOnWithLeft(id, cut, left);
-  });
+  };
+  // With nothing of its own to keep, it loses nothing by starting again
+  if (left || ref === undefined || (why === undefined && cut.kept.length === 0)) {
+    transact(goOn);
+    return undefined;
+  }
+  return {
+    why,
+    giveUp() {
+      const text = `⚠️ Couldn't take ${provider.name}'s session back, so it starts a new one and is given the messages left here.`;
+      chat.sendSystemMessage({ threadId: thread, text: why === undefined ? text : `${text} ${why}` });
+      goOn();
+    },
+  };
 }
 
 /** Has a session go on with what its agent left of it. The turns it was to keep and does not have, it is told again */

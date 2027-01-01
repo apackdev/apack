@@ -371,6 +371,18 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
   });
 });
 
+it('a plan that Claude Code made by itself is changed in a turn that plans, where the app was restarted before the answer', async () => {
+  const [{ provider }] = AGENTS;
+  const one = chatWith(work, provider, { permissionMode: 'acceptEdits' });
+  one.say('use EnterPlanMode {} then plan # A house then say built');
+  await one.asked();
+  await restartApp(work);
+  reply(await one.asked(), { kind: 'plan', decision: 'revise', words: 'plan # A shed then say built' });
+  const { request } = await one.asked();
+  expect(request).toMatchObject({ kind: 'plan' });
+  expect(one.turns()).toMatchObject([{ state: 'stopped' }, { state: 'waiting', plan: true }]);
+});
+
 describe('what is open once the thread is set to ask for as little as its agent can', () => {
   it.each([
     { ...AGENTS[0], left: ['dangerously two'], since: 'its settings alone had it ask for the other' },
