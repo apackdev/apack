@@ -87,7 +87,7 @@ function act(asked: AskedOfUser, response: RequestAnswer): Answered {
 
 /** Allows what a turn still asks, where something else the user did settles it */
 export function allowOpen(turn: IdOf, isSettled: (request: PermissionRequest) => boolean): void {
-  for (const { messageId, blockId } of turnById(turn)!.requests) {
+  for (const { messageId, blockId } of turnById(turn)?.requests ?? []) {
     const asked = findOpenRequest(messageId, blockId);
     if (asked?.request.kind !== 'permission' || !isSettled(asked.request)) continue;
     act(asked, { kind: 'permission', choice: asked.request.choices.find(({ allows }) => allows)!.id });

@@ -12,14 +12,7 @@ export const claude: AgentIdentity = {
     command: 'claude',
     places: {
       win32: ['~/.local/bin/claude.exe', '%LOCALAPPDATA%/Programs/claude-code/claude.exe', '%APPDATA%/npm/claude.cmd'],
-      unix: [
-        '~/.local/bin/claude',
-        '/opt/homebrew/bin/claude',
-        '/usr/local/bin/claude',
-        '~/.nvm/versions/node/*/bin/claude',
-        // Where nothing installs it any more. What is left there gets no updates
-        '~/.claude/local/claude',
-      ],
+      unix: ['~/.local/bin/claude', '/opt/homebrew/bin/claude', '/usr/local/bin/claude', '~/.nvm/versions/node/*/bin/claude'],
     },
     oldest: '2.1.335',
     install: 'npm install -g @anthropic-ai/claude-code',

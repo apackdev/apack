@@ -15,6 +15,9 @@ it.each([
   ['\\~/Projects/\\_drafts  \\[old\\]', '~/Projects/_drafts  [old]'],
   ['{ "less": "1 &lt; 2" }\n', '{ "less": "1 < 2" }\n'],
   ['C:\\\\work\\dir &amp; more', 'C:\\work\\dir &amp; more'],
+  // Code has no sign of the editor's in it, and a backtick that begins none has one before it
+  ['`\\.` and `` a`\\. `` \\`\\.\\` &lt; `&lt;`', '`\\.` and `` a`\\. `` `.` < `&lt;`'],
+  ['\\*:\n\n````sh\n```\nrm \\*\n````\n\n\\*', '*:\n\n````sh\n```\nrm \\*\n````\n\n*'],
 ])('says %j as it was typed', (written, typed) => {
   expect(asTyped(written)).toBe(typed);
 });

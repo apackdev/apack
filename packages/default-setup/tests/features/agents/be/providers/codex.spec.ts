@@ -182,6 +182,17 @@ describe('a skill', () => {
     expect(await replyTo('/tidy rules Sweep the floor & Mop the floor')).toBe('My rules: Sweep the floor');
   });
 
+  it('is called by a name with a space in it, and not by the first word of that', async () => {
+    await put({
+      ...skillIn(skillsOf(ours), 'Doc', 'Reads', 'Read the sheet.'),
+      ...skillIn(skillsOf(ours), 'Doc Writer', 'Writes', 'Sweep the floor.'),
+    });
+    expect(await offered('Doc', 'Doc Writer')).toHaveLength(2);
+    expect(await replyTo('/Doc Writer\nrules Sweep the floor & Read the sheet')).toBe('My rules: Sweep the floor');
+    expect(await replyTo('/Doc\nrules Sweep the floor & Read the sheet')).toBe('My rules: Read the sheet');
+    expect(await replyTo('/Doc Writers')).toBe('I heard: $Doc Writers');
+  });
+
   it('is offered in the words that it has for a person: those in a file of their own, else those in its header', async () => {
     const inHeader = 'metadata:\n  short-description: Its header says so\n';
     const skill = (name: string, more?: string) => skillIn(skillsOf(ours), name, 'Words for the model', 'Sweep the floor.', more);

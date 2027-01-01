@@ -20,13 +20,16 @@ In a folder nobody has trusted, with no rule of the person's:
 | Writing elsewhere | asked, `workingDir` | asked, `workingDir` | no |
 | `.git/hooks`, `.claude/settings.json` | asked, `safetyCheck` | asked, `safetyCheck` | no |
 | Any other command | asked, `other` | asked, `other` | no |
+| One of several parts (`a; b`, `a && b`) | asked, `subcommandResults` | asked, `subcommandResults` | no |
 | A site, a search of the web | asked, no reason | asked, no reason | no |
 | Removing the home folder | asked, `safetyCheck` | asked, `safetyCheck` | asked, `safetyCheck` |
 | What a rule or a hook of the person's has it ask about | asked, `rule`, `hook` | asked, `rule`, `hook` | asked, `rule`, `hook` |
 
-- What the mode alone makes it ask is told by its reason, which is `mode`, `other`, `workingDir` or none at all.
-- It never says `default_to_no`. That a removal is grave is told by `suppress_always_allow_rule` and by what it suggests, which
-  is nothing.
+- What the mode alone makes it ask is told by its reason, which is `mode`, `other`, `subcommandResults`, `workingDir` or none
+  at all. Of a command of several parts it says `safetyCheck` where one of them is grave, and `rule` where a rule of the
+  person's is about one.
+- `safetyCheck` stands for what only *Everything* lets through, such as a change of git's hooks, and for what no mode does. The
+  second alone has `suppress_always_allow_rule`, and suggests nothing. It never says `default_to_no`.
 - `AskUserQuestion` and `ExitPlanMode` are asked in every mode (`requires_user_interaction`). `EnterPlanMode` is not: it goes
   into planning, and says so.
 - While it plans, it reads elsewhere unasked, and has its commands, its searches and what it would start judged by the
@@ -35,7 +38,9 @@ In a folder nobody has trusted, with no rule of the person's:
 - It goes into *Everything* later only where it was started with `--allow-dangerously-skip-permissions`, and not where settings
   forbid that. Started in it where that is forbidden, it says nothing but the mode it is in, and asks as in *Ask*.
 - A rule that is given with an answer, or with `--settings`, lets through what it is for, and one for a file lets through that
-  file alone.
+  file alone. In `--settings` a rule is a text, and takes a backslash before each `\`, `(` and `)` in it, also before those of
+  a pattern. Written without, as it suggests the rule itself, the command `make \(it\)` and the file `a\b.txt` were asked about
+  again.
 - A hook of the person's that answers for them (`PermissionRequest`) does so after the app was asked. The app then hears that
   its answer is not wanted any more (`control_cancel_request`).
 
@@ -177,9 +182,15 @@ Claude Code:
 
 - The answer to `initialize` names what may be typed after a slash (`commands`), with what is the repository's, before
   anything was said. `claude agents` wants a terminal, and prints nothing for a program. The same agents are in that answer.
-- A command goes by the name of its file, and a skill by the one in its header. 44 come with the program, which says so of
-  each (`builtin`). Of the others it says whose they are at the end of what it says that they do: `(user)`, `(project)`. A
-  command of the person's that is called like one of those 44 takes its place, in the list and when it is typed.
+- A command goes by its path below `commands`, with a colon between two folders (`/one:two:within`), and a skill by the name
+  in its header and by its folder's. Where the header's has a space in it, the folder's is the only one. A command with a space
+  in its name is listed, and can't be called.
+- 44 come with the program, which says so of each (`builtin`). Of the others it says whose they are at the end of what it says
+  that they do: `(user)`, `(project)`. A command of the person's that is called like one of those 44 takes its place, in the
+  list and when it is typed.
+- `/clear`, which is `/reset` and `/new` too, has it begin anew in the same process. It says `conversation_reset`, then an
+  `init` with the id of another session and an empty `result`. That session knows nothing of what was said. The one it left can
+  be gone on with (`--resume`), and has all of it.
 - `/usage` says what the session cost so far, and its tokens by model, also in a process that goes on with a session. Whether
   it says there what is left of a plan nobody can tell from this: nobody was signed in to one.
 - A command is one where it is all that is in its message. It is none below other text, beside a picture, or in a message
@@ -194,7 +205,8 @@ Claude Code:
 - Its model is told such a line together with the message, as a text right before that, and has it in later turns too. It
   sees a picture in it. An `@` and a path in it are replaced by that file, as in any message, unless it says that it was
   composed. A hook of the person's that is shown each message (`UserPromptSubmit`) is not shown this one.
-- `--rewind-files` takes the name of the message, and not that of the line above it.
+- `--rewind-files` takes the name of the message, and not that of the line above it. A message from before a summary
+  (`/compact`) is none of the session's to it any more, and for the summary it has no files.
 
 Codex:
 
@@ -203,7 +215,8 @@ Codex:
   is named first is the one that is called. It keeps what it found in a folder: one that is written later is named only once it
   is told to read them anew (`forceReload`).
 - It takes a skill by a `$` and its name, wherever in the text that is, or as an input of its own (`skill`), and puts the
-  skill's text before its model. A name that no skill has is words.
+  skill's text before its model. A name that no skill has is words. Behind the `$` a name ends at the first space, so a skill
+  with a space in its name can be given as an input alone.
 
 ## Who is signed in
 
@@ -228,3 +241,5 @@ Codex:
   provider's error can be JSON.
 - Codex says nothing of a command that its sandbox stops at once.
 - Codex wants `initialized` without parameters.
+- A mistake in the person's `config.toml` has Codex refuse `thread/start`, `thread/resume` and `thread/fork`, as well as
+  `config/read`, each time with the place it is at. One in the file of a repository that isn't trusted counts for nothing.

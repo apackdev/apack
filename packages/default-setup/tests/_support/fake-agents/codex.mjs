@@ -623,7 +623,7 @@ function serve() {
           await write('agentMessage', sightOf(imagesIn(input)));
           break;
         case 'rules':
-          await write('agentMessage', knownOf(words, thread.developerInstructions, toldIn(thread)));
+          await write('agentMessage', knownOf(words, thread.developerInstructions, toldIn(thread, readConfig().skills?.config)));
           break;
         case 'again': {
           const httpStatusCode = words === 'nothing' ? null : Number(words);
@@ -723,12 +723,19 @@ function skillsAt(cwd, set = []) {
 /** Where the turns of a thread begin that its model has as they were: after the last time that it was compacted */
 const compactedIn = ({ turns }) => turns.findLastIndex(({ items: [{ type }] }) => type === 'contextCompaction') + 1;
 
-/** What its model has of what its user said, with the text of each skill that came with a message */
-const toldIn = (thread) =>
-  thread.turns.slice(compactedIn(thread)).flatMap(({ items: [{ content }] }) => {
-    const skills = content.filter(({ type }) => type === 'skill');
-    return [...skills.map((skill) => textOfSkill(skill.path)), textOf(content)];
+/**
+ * What its model has of what its user said, with the text of each skill that a message calls: one that came with it, or that it
+ * names behind a `$`, which is a name up to the first space
+ */
+function toldIn(thread, set) {
+  const found = skillsAt(thread.cwd, set).filter(({ enabled }) => enabled);
+  return thread.turns.slice(compactedIn(thread)).flatMap(({ items: [{ content }] }) => {
+    const text = textOf(content);
+    const named = Array.from(text.matchAll(/\$([\w:-]+)/g), ([, name]) => found.find((each) => each.name === name) ?? []).flat();
+    const called = new Map([...named, ...content.filter(({ type }) => type === 'skill')].map(({ name, path: file }) => [name, file]));
+    return [...Array.from(called.values(), textOfSkill), text];
   });
+}
 
 /** The messages of the user's a thread holds, those from before it was last compacted as a summary */
 function told(thread) {

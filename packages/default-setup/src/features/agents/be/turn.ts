@@ -56,8 +56,8 @@ interface Hold {
   stop(): void;
   /** What the user answered to something it asked, and goes on with */
   answer?(open: OpenRequest, answer: RequestAnswer): void;
-  /** Has it go by what its session is set to now */
-  retune?(): void;
+  /** Has it go by what its session is set to now, and says whether it does */
+  retune?(): Promise<boolean>;
   /** Settles once nothing of it runs */
   readonly over: Promise<void>;
 }
@@ -173,12 +173,16 @@ export function goOnWith(thread: IdOf, open: OpenRequest, answer: RequestAnswer)
   return hold !== undefined;
 }
 
-/** Has a session's turn go by what the session is set to now, where one is under way. Any other goes by it as it starts */
-export function retune(session: IdOf): void {
+/**
+ * Has a session's turn go by what the session is set to now, and says once it does. False where it can't, and where none is under
+ * way: one goes by it as it starts
+ */
+export async function retune(session: IdOf): Promise<boolean> {
   const { thread } = sessionById(session)!;
   const turn = latestTurnOf(thread);
   // One that shortens the conversation asks about nothing
-  if (turn?.session === session && !turn.compacts) slots.getHandle(thread)?.retune?.();
+  if (turn?.session !== session || turn.compacts) return false;
+  return (await slots.getHandle(thread)?.retune?.()) ?? false;
 }
 
 /** Takes back what waits for a thread to be free: the agent is never told it */
@@ -216,7 +220,7 @@ function takeTurn(id: IdOf, held: () => boolean): Work {
   let unheeded: string | undefined;
 
   /** Has the agent hear something, once it is there to */
-  const say = (what: (running: RunningTurn) => void) => void agent?.then(what, () => {});
+  const say = async (what: (running: RunningTurn) => void | Promise<void>) => agent?.then(what, () => {});
 
   const stop = () => {
     if (!held()) reply?.drop();
@@ -378,19 +382,21 @@ function takeTurn(id: IdOf, held: () => boolean): Work {
       if (transact(() => settleRequest(turnById(id)!, open, answer))) reply?.goOn();
       say((running) => running.answer(open.id, answer));
     },
-    retune: () =>
-      say((running) => {
-        running.retune().catch((error: unknown) => {
-          if (stopping || !held()) return;
-          const turn = turnById(id)!;
-          const { id: agent, name } = providerOf(sessionById(turn.session)!.provider);
-          logger.warn('a turn under way goes by what was set before', { agent, error: errorMessage(error) });
-          const text = `⚠️ ${name} goes on in this turn as it was set before: ${errorMessage(error)}`;
-          if (text === unheeded) return;
-          unheeded = text;
-          chat.sendSystemMessage({ threadId: turn.thread, text });
-        });
-      }),
+    async retune() {
+      try {
+        await say((running) => running.retune());
+        return true;
+      } catch (error) {
+        if (stopping || !held()) return false;
+        const turn = turnById(id)!;
+        const { id: agent, name } = providerOf(sessionById(turn.session)!.provider);
+        logger.warn('a turn under way goes by what was set before', { agent, error: errorMessage(error) });
+        const text = `⚠️ ${name} goes on in this turn as it was set before: ${errorMessage(error)}`;
+        if (text !== unheeded) chat.sendSystemMessage({ threadId: turn.thread, text });
+        unheeded = text;
+        return false;
+      }
+    },
     run: () =>
       run().catch((error: unknown) => {
         // No agent's doing, and still no reason to have the thread wait for ever, or to leave the user without a word
@@ -412,13 +418,15 @@ async function begin(turn: Turn, provider: AgentProvider, sink: TurnSink, lost?:
   const message = turn.message && query.ids(turn.message).ofType('Message').first(['text', 'references']);
   const attached = readAttached(message ? message.references : undefined);
   const words = turn.text ?? (message ? message.text : '');
+  const composed = turn.composed === true || turn.text !== undefined;
   return provider.start(
     {
       ...at,
       ref,
       ...toldBefore(turn, session),
-      text: toldAs(words),
-      composed: turn.composed === true || turn.text !== undefined,
+      // What nobody typed has no signs of an editor in it, and is told as it stands
+      text: composed ? words : toldAs(words),
+      composed,
       ...(attached.text && { attached: attached.text }),
       images: attached.images,
       files: attached.files,

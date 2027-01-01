@@ -179,9 +179,9 @@ Desktop, "CLI" Claude Code in a terminal.
 **Deliverable.** The script that
 [records the real programs](../plans/agent-sessions-that-stay-open.md#recordings-of-the-real-programs) (written), and with
 its first recordings an oldest version of each agent (decision 10, written). One that is older is told nothing: the chat, the
-`/` list and the screens that check an agent say so, with the command that updates it, which goes by what installed it
-(`be/versions.ts`). Each says which version it is as it is started, so no program is started for that, unless it ends before
-it has said so: an older one may not know what it was started with. And these changes, each by itself:
+`/` list and the screens that check an agent say so, with which program that is and the command that updates it, which goes by
+what installed it (`be/versions.ts`). Each says which version it is as it is started, so no program is started for that, unless
+it ends before it has said so: an older one may not know what it was started with. And these changes, each by itself:
 
 - *What Claude Code asks all the same* (written). It asks about some things in every mode, and
   [which](../references/evidence/agents-at-parity.md#what-claude-code-asks-about) was recorded. In *Edits* they are a file
@@ -191,9 +191,10 @@ it has said so: an older one may not know what it was started with. And these ch
   while it works (`retune` of `RunningTurn`), as a setting is changed and as a goal begins, pauses or ends, and with the
   answer where that is what changes it. How a running program is brought into *Everything*, and which mode follows a plan,
   stands in [the design](../plans/agent-sessions-that-stay-open.md#claude-codes-half). Choosing *Everything* also answers
-  what is open, where the mode alone made it ask, which each request tells by its reason, or by giving none. Another mode
-  answers nothing. Where the person's settings, or a company's, forbid *Everything*, the chat says that it was not taken, and
-  each question says why it comes.
+  what is open, where the mode alone made it ask, which each request tells by its reason, or by giving none; and what it asked
+  before it had read of that, once it says that it goes by it. Another mode answers nothing. Nor does a goal, which takes the
+  session into *Everything* for its own turns: to what was asked before, nobody said yes. Where the person's settings, or a
+  company's, forbid *Everything*, the chat says that it was not taken, and each question says why it comes.
 - *What Codex asks all the same* (written). While its own reviewer decides, a person is still asked where a rule says that
   one has to, and where the reviewer comes to no decision. And an agent that Codex started asks in a thread of its own, which
   names the one it works for (`thread/read`). Both are asked in the turn, the second with what the agent is called
@@ -236,7 +237,9 @@ it has said so: an older one may not know what it was started with. And these ch
   agents keep the one before it, and `/import` leaves that out. By Codex's own tests a copy calls its turns what they were
   called, so it can be cut again. One that ends before the thread was shortened has all that was said by then. One that ends
   after that stays short, for the app keeps the name of the turn that shortened it too. What Codex names in place of the
-  lost request, `thread/revert`, refuses a thread whose history it doesn't keep in pages.
+  lost request, `thread/revert`, refuses a thread whose history it doesn't keep in pages. A session of either agent that can't
+  be copied is given up once another has begun in its place, and no sooner: a mistake in the agent's configuration, over which
+  it doesn't start at all, costs the thread nothing.
 - *What Codex is asked beside a thread* (written). A commit message, a recap, the question of a flow and whatever else has no
   thread goes to `codex exec`. The app gave it an option that the program has in a terminal alone (`--ask-for-approval`), and
   `exec` refuses that, so nothing was answered. That nobody is there to be asked is a word of its configuration now
@@ -265,7 +268,9 @@ it has said so: an older one may not know what it was started with. And these ch
   and no server runs for that. In a folder that isn't trusted Claude Code goes without the project's, and the list says so.
   Codex goes by them either way. What is of no use here is left out too: what is about its own terminal, such as `/color`,
   and what needs a session that stays open, such as `/loop`. Of two with one name, the app's own is meant before a page, and a
-  page before the agent's. `/new` and `/clear` start another chat with the same agent in the same folder.
+  page before the agent's. `/new` and `/clear` start another chat with the same agent in the same folder. Claude Code has a
+  third name for that, `/reset`, and would go on in a session that knows nothing, below all that the chat shows. So the chat
+  keeps the session it had, and says how another is started.
   What is chosen goes to the agent as it is written, and not through the app's own commands. Claude Code takes a message for a
   command only where nothing else is in it, so what was said before, what is attached and pictures go above it, in a line of
   their own that begins no turn (`shouldQuery: false`), and its model is given that with the message. Codex finds a skill by a
@@ -283,11 +288,11 @@ it has said so: an older one may not know what it was started with. And these ch
 - *A wide table* (written). The box around a message cut off what was wider than it: of a table with twelve columns, a chat
   of 640 pixels showed eight, and the rest couldn't be reached (measured with the app's stylesheet on 2026-12-30). Now it
   scrolls, as the one in an editor does.
-- *What else the recordings showed* (written). The app looked for Claude Code where an old installer had put it, before it
-  looked where the one lies that is kept up to date. How full a session is was not shown, for the program writes some of its
-  counts as `~480` or `< 20`. To read that, and to put files back, ran the person's own hooks for the start and the end of a
-  session each time. Why a model refused came to the chat as the JSON that Codex passes on, and a command as the whole line of
-  the shell. And an agent could still be started as the app was closing, with nothing to end it.
+- *What else the recordings showed* (written). The app looked for Claude Code where an old installer had put it, whose program
+  nothing keeps up to date, and now it doesn't. How full a session is was not shown, for the program writes some of its counts
+  as `~480` or `< 20`. To read that, and to put files back, ran the person's own hooks for the start and the end of a session
+  each time. Why a model refused came to the chat as the JSON that Codex passes on, and a command as the whole line of the
+  shell. And an agent could still be started as the app was closing, with nothing to end it.
 
 **Done when** each is a spec, with the fake programs where an agent is in it:
 

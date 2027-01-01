@@ -37,6 +37,9 @@ export function leftOut(folder: SessionFolder | undefined): string | undefined {
   return folder?.filesAlone.length ? "A folder that was added isn't trusted, so nothing of its own is listed." : undefined;
 }
 
+/** The CLI takes a name up to the first space in a message, so it can't be called by one that has a space in it */
+const canBeCalled = (name: string) => !/\s/.test(name);
+
 /**
  * What comes with the CLI and is of no use here. Whoever types one of these all the same gets what the CLI has to say to it, and
  * one of the user's own that has such a name is another
@@ -68,7 +71,7 @@ export async function skillsIn(folder: SessionFolder | undefined, signal: AbortS
   const { commands } = await inventoryIn(folder, signal);
   return {
     skills: commands
-      .filter(({ name, builtin }) => !builtin || !OF_NO_USE_HERE.has(name))
+      .filter(({ name, builtin }) => canBeCalled(name) && !(builtin && OF_NO_USE_HERE.has(name)))
       .map(({ name, description, argumentHint }) => ({ name, description, ...(argumentHint && { usage: argumentHint }) })),
     without: leftOut(folder),
   };

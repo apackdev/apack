@@ -129,12 +129,17 @@ export function changeSettings({ threadId, agent, change }: ChangeSettingsArgs, 
     const { id, settings } = before;
     const changed = Object.entries({ ...settings, ...change }).filter(([, value]) => value !== null);
     changeSession(id, { settings: Object.fromEntries(changed) });
-    retune(id);
+    const heard = retune(id);
 
-    // Set to ask for as little as it can, it would not ask any more what it did by its settings alone. All else is still the user's
-    const asksLess = !asksLeast(before) && asksLeast(sessionById(id)!);
+    // What a goal adds to them is for its own turns, and settles nothing that was asked before
+    const isLeast = (session = sessionById(id)) => session !== undefined && asksLeast({ ...session, goal: undefined });
     const turn = latestTurnOf(threadId);
-    if (asksLess && turn?.session === id) allowOpen(turn.id, ({ bySettings }) => bySettings === true);
+    if (turn?.session !== id || isLeast(before) || !isLeast()) return;
+    // Set to ask for as little as it can, it would not ask any more what it did by its settings alone. All else is still the user's
+    const allow = () => allowOpen(turn.id, ({ bySettings }) => bySettings === true);
+    allow();
+    // Nor what it asked before it read of that, unless it may not go by it
+    void heard.then((isHeard) => isHeard && isLeast() && transact(allow));
   });
 }
 

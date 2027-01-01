@@ -11,6 +11,8 @@ export type ClaudeLine =
   | ControlRequestLine
   | ControlResponseLine
   | { type: 'control_cancel_request'; request_id: string }
+  /** It has begun anew, in a session that knows nothing of what was said: what its own `/clear` does, and the other names of that */
+  | { type: 'conversation_reset' }
   | ResultLine;
 
 /** Something of the session itself. It has more kinds of these */

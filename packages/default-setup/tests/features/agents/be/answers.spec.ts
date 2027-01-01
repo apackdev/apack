@@ -14,7 +14,7 @@ import { query, transact } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { threadQueries } from '#features/threads/be/repository/index.ts';
 import { agentsAtWork, toldTo } from './_support/agents-at-work.ts';
-import { AGENTS, askedIn, chatWith, permit, quietIn, reply, restartApp, shownIn, type Chat } from './_support/chats.ts';
+import { AGENTS, askedIn, chatWith, permit, quietIn, readsLate, reply, restartApp, shownIn, type Chat } from './_support/chats.ts';
 
 const work = agentsAtWork();
 
@@ -400,10 +400,54 @@ describe('what is open once the thread is set to ask for as little as its agent 
     expect(one.shown().at(-1)).toBe('assistant: [ok] done');
   });
 
+  it('is no command of several parts, which Claude Code would not ask about any more either', async () => {
+    const [{ provider, strict }] = AGENTS;
+    const one = chatWith(work, provider, strict);
+    one.say('run sleep 1; make it then say done');
+    await one.asked();
+    one.set(provider.bypass);
+    expect(one.turns()).toMatchObject([{ state: 'running' }]);
+    expect(await one.quiet()).toMatchObject({ state: 'done' });
+  });
+
+  /** Sets a chat to ask for the least while it asks something, which it did before it reads of that */
+  async function askedTooEarly() {
+    const [{ provider, strict }] = AGENTS;
+    const read = readsLate(provider);
+    const one = chatWith(work, provider, strict);
+    one.say('wait go then run make it then say done');
+    await settles(() => expect(toldTo(work.agents)).toContain('wait go'));
+    one.set(provider.bypass);
+    work.agents.release('go');
+    const asked = await one.asked();
+    await read();
+    return { one, asked };
+  }
+  /** Keeps Claude Code from the mode in which it asks for the least, as a company may */
+  const forbid = () => {
+    const permissions = { disableBypassPermissionsMode: 'disable' };
+    return writeFile(path.join(process.env.CLAUDE_CONFIG_DIR!, 'settings.json'), JSON.stringify({ permissions }));
+  };
+
+  it('is not what Claude Code asked before it read of that, once it goes by it', async () => {
+    const { one } = await askedTooEarly();
+    expect(one.turns()).not.toMatchObject([{ state: 'waiting' }]);
+    expect(await one.quiet()).toMatchObject({ state: 'done' });
+    expect(askedLines(one)).toEqual(['asked: ✓ Approved — make it']);
+  });
+
+  it('is that too where it may not go by it', async () => {
+    await forbid();
+    const { one, asked } = await askedTooEarly();
+    expect(one.shown()).toContainEqual(expect.stringMatching(/^system: ⚠️ Claude Code goes on in this turn as it was set before/));
+    expect(one.turns()).toMatchObject([{ state: 'waiting' }]);
+    permit(asked, false);
+    expect(await one.quiet()).toMatchObject({ state: 'stopped' });
+  });
+
   it('is all of it where the thread was set so before, and Claude Code may not go into that mode', async () => {
     const [{ provider }] = AGENTS;
-    const permissions = { disableBypassPermissionsMode: 'disable' };
-    await writeFile(path.join(process.env.CLAUDE_CONFIG_DIR!, 'settings.json'), JSON.stringify({ permissions }));
+    await forbid();
     const one = chatWith(work, provider, provider.bypass);
     one.say('run make it then say done');
     const asked = await one.asked();
@@ -490,6 +534,16 @@ describe('what is read and fetched', () => {
     expect(left.request).toMatchObject({ about: 'https://example.org' });
     permit(left);
     expect(await one.quiet()).toMatchObject({ state: 'done' });
+  });
+
+  it('is not asked about again in the thread that was allowed it, whatever signs are in it', async () => {
+    const one = chatWith(work, provider, edits);
+    one.say(String.raw`run make \(it\) then say done`);
+    permitAll(await one.asked());
+    await one.quiet();
+    one.say(String.raw`run make \(it\) then say done again`);
+    await settles(() => expect(one.turns().at(-1)!.state).not.toBe('running'));
+    expect(one.turns()).toMatchObject([{ state: 'done' }, { state: 'done' }]);
   });
 
   it('is allowed for the thread over a restart of the app, whichever turn asked for it', async () => {

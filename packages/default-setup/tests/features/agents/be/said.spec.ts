@@ -171,6 +171,35 @@ it('is told by the app to agents that take turns', async () => {
   expect(shownIn(id)).toHaveLength(8);
 });
 
+it.each(AGENTS)(
+  'has the signs of an editor taken out of a call that was typed, and out of nothing that nobody typed: $provider.name',
+  async ({ provider }) => {
+    const one = chatWith(work, provider);
+    const text = '/nothing 1 \\* 2';
+    one.say(text);
+    await one.quiet();
+    send({ threadId: one.thread, agent: provider.id, plan: false, text }, scope);
+    await one.quiet();
+    expect(one.shown().filter((line) => line.startsWith('assistant:'))).toEqual(
+      ['/nothing 1 * 2', text].map((said) => `assistant: I heard: ${said}`),
+    );
+  },
+);
+
+it.each(['/clear', '/reset', '/new it'])('is all that it was told, also after Claude Code would forget that: %s', async (command) => {
+  const one = chatWith(work, AGENTS[0].provider);
+  for (const text of ['say apples', command, 'recall']) {
+    one.say(text);
+    await one.quiet();
+  }
+  expect(one.shown().slice(2)).toEqual([
+    `user: ${command}`,
+    'assistant: ⚠️ This would have it forget what was said here. `/new` starts another chat.',
+    'user: recall',
+    expect.stringMatching(/^assistant: I was told: say apples \| .*recall$/s),
+  ]);
+});
+
 describe('a file that Claude Code is told of after an `@`', () => {
   const [{ provider, free }, { provider: other }] = AGENTS;
 

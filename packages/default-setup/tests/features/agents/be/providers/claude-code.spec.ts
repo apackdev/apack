@@ -531,11 +531,11 @@ describe('a permission', () => {
   it('says whether its settings alone have it ask', async () => {
     const outside = join(dirname(work.folder), 'notes.txt');
     await writeFile(outside, 'words');
-    const byThem = ['make it', join(work.folder, 'a.txt'), outside, `${outside}.md`, 'https://example.com/a'];
+    const byThem = ['make it', 'sleep 1; make two', join(work.folder, 'a.txt'), outside, `${outside}.md`, 'https://example.com/a'];
     const all = [...byThem, join(work.folder, '.git/hooks/pre-commit'), work.agents.grave];
-    const [make, write, read, elsewhere, site, hook, grave] = all;
+    const [make, parts, write, read, elsewhere, site, hook, grave] = all;
     const heard = await turn(
-      `run ${make} then write ${write} a then read ${read} then write ${elsewhere} b then fetch ${site} then write ${hook} c then run ${grave}`,
+      `run ${make} then run ${parts} then write ${write} a then read ${read} then write ${elsewhere} b then fetch ${site} then write ${hook} c then run ${grave}`,
       { settings: { permissionMode: 'default' } },
     );
     for (const about of all) {
@@ -651,7 +651,8 @@ describe('what it is allowed for good', () => {
       const link = join(work.folder, 'link.txt');
       await writeFile(file, '');
       await symlink(file, link);
-      const pattern = `Read(/${work.folder}/a \\[b\\] \\* (c).txt)`;
+      // First as the pattern of this file alone, and that as the text of a rule
+      const pattern = `Read(/${work.folder}/${String.raw`a \\[b\\] \\* \(c\).txt`})`;
       expect(await rulesToRead(file)).toEqual([pattern]);
       expect(await rulesToRead(link)).toEqual([`Read(/${link})`, pattern]);
       expect(await rulesToRead('/gone/it.txt')).toEqual(['Read(//gone/it.txt)']);
@@ -846,6 +847,12 @@ describe('what it has of its own', () => {
     const { skills } = await claudeCode.skillsIn(here(), signal);
     expect(skills).toContainEqual({ name: 'loop', description: 'Goes round (project)', usage: 'times' });
     expect(skills).toContainEqual({ name: 'init', description: expect.stringMatching(/./) });
+  });
+
+  it('is offered by no name with a space in it, by which it can not be called', async () => {
+    const commands = join(work.folder, '.claude', 'commands');
+    await put({ [join(commands, 'two words.md')]: 'say two', [join(commands, 'two-words.md')]: 'say two' });
+    expect((await namesIn(here())).filter((name) => name.startsWith('two'))).toEqual(['two-words']);
   });
 
   it('is known where nobody is signed in to it', async () => {
@@ -1122,7 +1129,7 @@ describe('a session', () => {
     await rewind(heard.ref, heard.turn);
 
     expect(await readFile(file, 'utf8')).toBe('before');
-    await expect(rewind(heard.ref, 'no-such-message/')).rejects.toThrow('is not a user message in this session');
+    await expect(rewind(heard.ref, 'no-such-message/')).rejects.toThrow('no longer has this message in its session');
     await expect(rewind(randomUUID(), heard.turn)).rejects.toThrow('No conversation found with session ID');
     await expect(rewind(heard.ref, '/reply')).rejects.toThrow("didn't give this message an ID");
     await rm(join(process.env.CLAUDE_CONFIG_DIR!, 'file-history'), { recursive: true });

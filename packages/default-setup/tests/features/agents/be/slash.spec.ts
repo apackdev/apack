@@ -291,6 +291,21 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     expect(await one.quiet()).toMatchObject({ state: 'done' });
   });
 
+  it.runIf(provider.towardsGoal)(
+    '/bypass answers what its settings alone made it ask, also where a goal is set by then, which answers nothing',
+    async () => {
+      const one = chat(strict);
+      one.say('run one then say done');
+      await one.asked();
+      await one.types('/goal say GOAL_MET');
+      expect(one.turns()).toMatchObject([{ state: 'waiting' }]);
+      await one.types('/bypass');
+      expect(one.turns()).not.toMatchObject([{ state: 'waiting' }]);
+      await one.quiet();
+      expect(one.turns()).toMatchObject([{ state: 'done' }, { state: 'done' }]);
+    },
+  );
+
   it('/goal takes it back at any of its words for that, alone', async () => {
     const one = chat();
     for (const word of ['clear', 'stop', 'off', 'reset', 'none', 'cancel']) {

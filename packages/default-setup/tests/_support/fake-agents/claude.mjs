@@ -310,7 +310,7 @@ function converse() {
     }
   }
   const goesOn = resumed && !has('--fork-session');
-  const id = goesOn ? resumed : randomUUID();
+  let id = goesOn ? resumed : randomUUID();
 
   const keep = (line) => {
     lines.push({ sessionId: id, cwd: process.cwd(), timestamp: new Date().toISOString(), ...line });
@@ -524,7 +524,16 @@ function converse() {
     const top = file?.replace(/^([a-z]):/i, (_, drive) => `/${drive.toLowerCase()}`).replaceAll('\\', '/');
     if (tool === 'Read') return [`Read(/${top})`, `Read(/${path.posix.dirname(top)}/**)`];
     if (tool === 'WebFetch') return [`WebFetch(domain:${new URL(url).hostname})`];
-    if (tool === 'Bash') return [`Bash(${command.split(' ').slice(0, 2).join(' ')} *)`];
+    // Of a command of several parts, for the last
+    if (tool === 'Bash')
+      return [
+        `Bash(${command
+          .split(/; | && /)
+          .at(-1)
+          .split(' ')
+          .slice(0, 2)
+          .join(' ')} *)`,
+      ];
     return [];
   }
   const allow = (update) => {
@@ -545,7 +554,11 @@ function converse() {
     }
     if (tool === 'Agent' || tool === 'EnterPlanMode' || mode === BYPASS || rulesFor(tool, input).some((rule) => rules.has(rule)))
       return undefined;
-    if (tool === 'Bash') return { ...why('other', 'This command requires approval'), ...suggesting(tool, input) };
+    if (tool === 'Bash') {
+      const hasParts = /; | && /.test(input.command);
+      const itsWhy = hasParts ? { decision_reason_type: 'subcommandResults' } : why('other', 'This command requires approval');
+      return { ...itsWhy, ...suggesting(tool, input) };
+    }
     if (tool === 'WebFetch') return suggesting(tool, input);
     if (mode === 'plan') return tool === 'Write' ? { decision_reason_type: 'mode' } : undefined;
     const outside = why('workingDir', 'Path is outside allowed working directories');
@@ -577,8 +590,11 @@ function converse() {
     const { content } = taken.message;
     const text = textIn(content);
     /** What it calls, where it is nothing but text that somebody typed */
-    const called = typeof content === 'string' && !taken.client_composed ? calledBy(content) : undefined;
-    sayWhereItIs();
+    const isTyped = typeof content === 'string' && !taken.client_composed;
+    const called = isTyped ? calledBy(content) : undefined;
+    /** It leaves the session for one that knows nothing, by the three names that it has for that */
+    const leaves = isTyped && !called && /^\/(?:clear|reset|new)(?:\s|$)/.test(content);
+    if (!leaves) sayWhereItIs();
     let answer = '';
     /** The assistant message being written, which a tool's answer ends */
     let writing = false;
@@ -614,6 +630,14 @@ function converse() {
       own = { ...NOTHING };
       ofAgents = { ...NOTHING };
     };
+    if (leaves) {
+      emit({ type: 'conversation_reset', trigger: 'clear', session_id: id });
+      id = randomUUID();
+      lines = [];
+      sayWhereItIs();
+      result({ subtype: 'success', num_turns: 0, result: '' });
+      return;
+    }
     if (text.trim() === '/context') {
       result({ subtype: 'success', result: CONTEXT_REPORT });
       return;

@@ -972,6 +972,16 @@ describe('Claude Code, asked', () => {
     }
   });
 
+  it('whether it goes on with a session that it left to begin anew, by any name of its command for that', async () => {
+    const real = work.needsReal();
+    const session = await talk([], [message('say one')], { isLast: isIdle });
+    for (const name of ['clear', 'reset', 'new']) {
+      const left = await talk(['--resume', session], [message(`/${name}`)], { isLast: isIdle });
+      real.note({ by: name, isInAnother: left !== session });
+      await talk(['--resume', session], [message('recall')], { isLast: isIdle });
+    }
+  });
+
   it('what it calls a skill and a command whose name has a space in it', async () => {
     work.needsReal();
     const own = process.env.CLAUDE_CONFIG_DIR!;

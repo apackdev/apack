@@ -8,7 +8,7 @@ import type { PageCommand } from '#features/pages/views.ts';
 import type { PageId } from '#features/pages/entities.ts';
 import type { MessageReferences } from '#features/threads/be/types.ts';
 import type { Written } from '#features/threads/fe/chat/composables/useSaying.ts';
-import { settle } from '@apackdev/sdk/testing/fe';
+import { byRole, settle } from '@apackdev/sdk/testing/fe';
 import { closeChatInput, openChatInput, type FindSkills } from '../../../_support/chat-input.ts';
 import { press } from '../../../_support/page.ts';
 
@@ -172,6 +172,40 @@ it.each([
   await settle();
   await press('Enter');
   await expect.poll(() => said).toEqual([{ text: typed }]);
+});
+
+const pressSend = async () => {
+  const send = byRole('button', 'Send');
+  send.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+  await settle();
+  send.click();
+  await settle();
+};
+
+it('takes one that is typed in full where the message is sent by its button', async () => {
+  await type('/greet');
+  await pressSend();
+  await expect.poll(() => said).toEqual([{ command: 'greet', text: '' }]);
+  await type('/clear');
+  await pressSend();
+  expect([startedAnew, said.length, editor().getText()]).toEqual([1, 1, '']);
+});
+
+it('starts another chat also where the list was left on the name of that', async () => {
+  await type('/clear');
+  await press('Escape');
+  await pressSend();
+  expect([startedAnew, said, editor().getText()]).toEqual([1, [], '']);
+});
+
+it('has the one that is typed in full marked, also where the agent says only then that it has it', async () => {
+  const { promise, resolve } = Promise.withResolvers<FoundSkills>();
+  findSkills.mockReturnValue(promise);
+  await type('/sum');
+  resolve({ skills: [skill('sum')] });
+  await settle();
+  await press('Enter');
+  expect(editor().getText()).toBe('/sum ');
 });
 
 it.each(['new', 'clear'])('starts another chat with /%s, for which what is written after it stays', async (name) => {

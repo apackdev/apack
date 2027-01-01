@@ -82,29 +82,30 @@ const props = defineProps<{
 const emit = defineEmits<{
   choose: [item: Item];
   back: [];
-  /** With Escape, or by a press somewhere else. What was typed is left as it is */
-  close: [];
+  /** With Escape, or by a press somewhere else, as on the button that sends the text. What was typed is left as it is */
+  close: [by: 'escape' | 'press'];
 }>();
 
 const listId = useId();
 const panel = useTemplateRef('panel');
-const startOf = () =>
+const startIn = (items: readonly Item[], start?: string) =>
   Math.max(
-    props.items.findIndex(({ id }) => id === props.start),
+    items.findIndex(({ id }) => id === start),
     0,
   );
-const marked = ref(startOf());
-/** What was written as the mark was last put at the start. Until something else is, what comes or goes leaves it on what it is on */
+const marked = ref(startIn(props.items, props.start));
+/**
+ * What was written as the mark was last put at the start. Until something else is, what comes or goes leaves the mark on what it
+ * is on. A start that comes itself takes it, unless the user has put it on another
+ */
 let written = props.editor.state.doc;
-watch(
-  () => props.items,
-  (items, before) => {
-    const { doc } = props.editor.state;
-    const stays = doc === written ? items.findIndex(({ id }) => id === before[marked.value]?.id) : -1;
-    written = doc;
-    void mark(stays < 0 ? startOf() : stays);
-  },
-);
+watch([() => props.items, () => props.start], ([items, start], [before, startBefore]) => {
+  const { doc } = props.editor.state;
+  const isAnew = doc !== written || (start !== startBefore && marked.value === startIn(before, startBefore));
+  const stays = isAnew ? -1 : items.findIndex(({ id }) => id === before[marked.value]?.id);
+  written = doc;
+  void mark(stays < 0 ? startIn(items, start) : stays);
+});
 
 const place = ref({ left: 0, top: 0 });
 function putInPlace() {
@@ -148,7 +149,7 @@ const KEYS: Record<string, () => void> = {
   ArrowUp: () => void mark(marked.value - 1),
   Enter: choose,
   Tab: choose,
-  Escape: () => emit('close'),
+  Escape: () => emit('close', 'escape'),
 };
 
 function choose() {
@@ -166,7 +167,7 @@ function onKeydown(event: KeyboardEvent) {
 }
 
 function onPress({ target }: MouseEvent) {
-  if (!panel.value?.contains(target as Node)) emit('close');
+  if (!panel.value?.contains(target as Node)) emit('close', 'press');
 }
 
 onMounted(() => {

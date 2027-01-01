@@ -230,9 +230,11 @@ async function submit() {
   if (!editor || (!written && !isAnyAttached.value)) return;
 
   const begins = commandIn(editor);
-  if (begins && CHAT_COMMANDS.includes(begins.command.name)) {
+  // Also where the list of them was closed on its name. An agent may know that one too, and forget what was said here
+  const name = begins?.command.name ?? /^\/(\S+)$/.exec(written)?.[1];
+  if (name !== undefined && CHAT_COMMANDS.includes(name)) {
     // What follows its name stays, with what is attached, for the chat that starts
-    write(begins.text);
+    write(begins?.text ?? '');
     return emit('start-anew');
   }
   const { context: ofPage, ...said } = saidBy(written, begins);

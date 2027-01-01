@@ -27,11 +27,14 @@ export function grantsIn(updates: PermissionUpdate[]): Grants {
   };
 }
 
-const inWords = ({ toolName, ruleContent }: PermissionRule) => (ruleContent === undefined ? toolName : `${toolName}(${ruleContent})`);
+/** A rule as it is read from a text: with a backslash before each sign that would end it, or be taken for such a backslash */
+const ruleFor = (tool: string, what: string) => `${tool}(${what.replace(/[\\()]/g, '\\$&')})`;
+
+const inWords = ({ toolName, ruleContent }: PermissionRule) => (ruleContent === undefined ? toolName : ruleFor(toolName, ruleContent));
 
 /** The rules by which it reads a file, wherever that is. Where links lead to it, the path without them is to be allowed too */
 export const rulesToRead = async (file: string): Promise<string[]> =>
-  [...new Set([file, await realPathOf(file)])].map((path) => `Read(/${asPattern(path)})`);
+  [...new Set([file, await realPathOf(file)])].map((path) => ruleFor('Read', `/${asPattern(path)}`));
 
 /** A path as its rules have one: from the top of a disk, `C:\a` as `/c/a`, and with nothing in it that a pattern has a use for */
 function asPattern(path: string): string {
